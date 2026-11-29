@@ -118,7 +118,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   // 物の通り道（docs/create-throughput.md「物の通り道（#127）」）。届く物は、処理時間のレシピを決めるのにも使う
   const path = traceItemPaths(
     ctx.ports.filter((p) => p.kind === ITEM_INPUT_PORT_KIND),
-    { bp, recipes, log, rpmAt, bulkPressing: values.bulkPressing().value },
+    { bp, recipes, log, rpmAt, bulkPressing: values.bulkPressing().value, bulkCutting: values.bulkCutting().value },
   )
   const env: ThroughputEnv = { bp, values, recipes, log, pathItems: (pos) => path.itemsAt(pos) }
   const flow = flowLinks(bp, graph, rpmAt)

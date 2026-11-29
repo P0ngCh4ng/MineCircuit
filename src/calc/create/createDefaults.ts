@@ -81,4 +81,6 @@ export const DEFAULT_LOGISTICS = {
   extractionTimer: 8,
   /** `recipes.bulkPressing` */
   bulkPressing: false,
+  /** `recipes.bulkCutting`（#282） */
+  bulkCutting: false,
 } as const

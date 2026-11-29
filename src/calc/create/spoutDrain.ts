@@ -8,7 +8,7 @@ import type { NbtCompound, RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { recipeTypeId, recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
-import { nbtBoolean, nbtCompound, nbtPos, nbtString } from '../nbtValues'
+import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
 import { resolved } from '../provenance'
 import { recipeAccepts, type RecipeChoice } from './createThroughput'
 import { AXES, clockwise, directionAxis } from './kineticBlocks'
@@ -23,12 +23,25 @@ export function stillFluid(id: string): string {
   return id.replace(/:flowing_/, ':')
 }
 
+/** 生データのタンクの液体と量 */
+interface TankContent {
+  readonly fluid: string
+  /** 量（1.18 は `Amount`、1.21 は `amount`）。なければ null */
+  readonly amount: number | null
+}
+
 /** 生データのタンクの液体（`Tanks`・`InputTanks`・`OutputTanks` の `TankContent`、または `TankContent`）。空なら null */
 export function tankFluid(be: RawNbt | null): string | null {
+  return tankContent(be)?.fluid ?? null
+}
+
+/** 生データのタンクの液体と量（#282）。空なら null */
+function tankContent(be: RawNbt | null): TankContent | null {
   if (!be) return null
-  const fromContent = (c: NbtCompound | null): string | null => {
+  const fromContent = (c: NbtCompound | null): TankContent | null => {
     const name = nbtString(c, 'FluidName') ?? nbtString(c, 'id')
-    return name !== null && !EMPTY_FLUIDS.has(name) ? stillFluid(name) : null
+    if (name === null || EMPTY_FLUIDS.has(name)) return null
+    return { fluid: stillFluid(name), amount: nbtNumber(c, 'Amount') ?? nbtNumber(c, 'amount') }
   }
   const direct = fromContent(nbtCompound(be, 'TankContent'))
   if (direct) return direct
@@ -166,8 +179,13 @@ export type BlockedReason = 'no-pump' | 'stopped' | 'reversed' | 'too-far'
 export interface SpoutFluid {
   /** 液体の ID（`minecraft:lava`）。分からなければ null */
   readonly fluid: string | null
-  /** 'tank' は生データのタンク、'pipe' は管からたどった、'unknown' は分からない */
-  readonly from: 'tank' | 'pipe' | 'unknown'
+  /**
+   * 'tank' は生データのタンク、'pipe' は管からたどった、'empty' は生データのタンクが空で管から送られない（TP-JAM-SPOUT）、
+   * 'unknown' は生データがなく管から送られないので分からない
+   */
+  readonly from: 'tank' | 'pipe' | 'empty' | 'unknown'
+  /** 生データのタンクの液体の量。tank でないか、量がなければ null（TP-JAM-SPOUT） */
+  readonly amount: number | null
   /** 回っているポンプが管で送る液体（名前順）。あれば、タンクに補給される（TP-SPOUT-REFILL） */
   readonly candidates: readonly string[]
   /** 管の先にあるが、ポンプで送られない液体（名前順。candidates にあるものを除く） */
@@ -270,9 +288,30 @@ export function spoutFluid(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, faces
     offEdge,
     assumedPumps,
   }
-  const own = tankFluid(bp.blockEntityAt(pos))
-  if (own) return { fluid: own, from: 'tank', ...rest }
-  return candidates.length > 0 ? { fluid: candidates[0]!, from: 'pipe', ...rest } : { fluid: null, from: 'unknown', ...rest }
+  const be = bp.blockEntityAt(pos)
+  const own = tankContent(be)
+  if (own) return { fluid: own.fluid, from: 'tank', amount: own.amount, ...rest }
+  if (candidates.length > 0) return { fluid: candidates[0]!, from: 'pipe', amount: null, ...rest }
+  return { fluid: null, from: be ? 'empty' : 'unknown', amount: null, ...rest }
+}
+
+/**
+ * アイテムドレインのタンクから液体を抜く管があるか（TP-JAM-DRAIN）。上以外の面の隣が、ドレインの側につながる管
+ * （液体の管・開いたバルブ）か、軸がドレインを向くポンプなら抜ける
+ */
+export function drainHasOutlet(bp: Blueprint, pos: Vec3, speed?: KineticSpeed): boolean {
+  return DIRECTIONS.some((d) => {
+    if (d === 'up') return false
+    const next = addVec3(pos, directionVector(d))
+    const s = bp.get(next)
+    if (!s) return false
+    if (s.id.toString() === 'create:mechanical_pump') {
+      const front = pumpFront(s, bp.blockEntityAt(next))
+      return front !== null && directionAxis(front) === directionAxis(d)
+    }
+    const faces = pipeOpenFaces(s, next, speed)
+    return faces !== null && faces.includes(oppositeDirection(d))
+  })
 }
 
 /** 生データの `InputTanks` の液体（ベイスンの入れる側のタンク。TP-BASIN-FLUID）。名前順 */
@@ -365,6 +404,21 @@ function generic(type: 'filling' | 'emptying', item: string, result: string, rul
     },
     assumption,
   }
+}
+
+/**
+ * スパウトで液体を入れられる物か（TP-JAM-SPOUT。`FillingBySpout.canItemBeFilled`）：`create:filling` のレシピの材料、
+ * バケツ、ガラス瓶。Modpack のレシピがなく、バケツでもガラス瓶でもなければ、分からないので null
+ */
+export function canBeFilled(item: string, book: RecipeBook | null): boolean | null {
+  if (item === 'minecraft:bucket' || item === 'minecraft:glass_bottle') return true
+  if (!book) return null
+  return recipesOfKind(book, 'filling').some((r) => recipeAccepts(r, item, book))
+}
+
+/** スパウトが1回に入れる液体の量（レシピの液体の材料の amount）。分からなければ null（TP-JAM-SPOUT） */
+export function requiredFluidAmount(proc: FluidProcess): number | null {
+  return proc.recipe.fluidAmount ?? null
 }
 
 /** スパウトで液体を入れた物（TP-SPOUT）。入れられなければ null */

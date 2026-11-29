@@ -8,6 +8,7 @@ import { craftingJsonFromScript, snakeCase } from '../kubejsScripts/scriptRecipe
 import { itemOf, toFluidIngredients, toIngredients, toResults } from '../kubejsScripts/scriptValues'
 import {
   collectFluidIngredients,
+  fluidIngredientAmount,
   collectIngredients,
   readCraftingRecipe,
   readResults,
@@ -84,7 +85,8 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
   const fluids = new Set<string>()
   const fluidTags = new Set<string>()
   collectFluidIngredients(data.ingredients, fluids, fluidTags)
-  const withFluids = { ...recipe, fluids: [...fluids], fluidTags: [...fluidTags] }
+  const amount = fluidIngredientAmount(data.ingredients)
+  const withFluids = { ...recipe, fluids: [...fluids], fluidTags: [...fluidTags], ...(amount !== null ? { fluidAmount: amount } : {}) }
   // 1.18 は heatRequirement、1.21（Create 6.0）は heat_requirement
   return HEAT_TYPES.includes(type) ? withHeat(withFluids, heatOf(data.heatRequirement ?? data.heat_requirement)) : withFluids
 }
