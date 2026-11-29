@@ -218,7 +218,7 @@ describe('ソー・粉砕ホイールが出す（#280）', () => {
           .place([1, 1, 1], 'create:crushing_wheel_controller', { facing: 'down' })
           .place([1, 0, 1], below),
         [port([1, 1, 1], 'minecraft:gravel')],
-        { '0,1,1': 64, '2,1,1': -64 },
+        { '0,1,1': -64, '2,1,1': 64 },
         BOOK,
       )
     expect(sinkOf(crush('create:depot').result, '1,0,1', 'minecraft:flint')).toBe(1)
