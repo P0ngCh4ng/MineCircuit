@@ -190,11 +190,15 @@ export const BLOCKED_REASON_TEXT: Readonly<Record<BlockedReason, string>> = {
   'too-far': `ポンプから ${PUMP_RANGE} ブロックより遠い`,
 }
 
+/** スパウトが管とつながる面（上と横） */
+const SPOUT_FACES: readonly Direction[] = DIRECTIONS.filter((d) => d !== 'down')
+
 /**
  * スパウトの液体を決める（TP-SPOUT-FLUID）。生データのタンクの液体、なければ上と横につながった管をたどり、
- * 回っているポンプがスパウトへ送る液体（TP-SPOUT-PUMP）。speed はバルブとポンプの回転数（TP-SPOUT-VALVE）
+ * 回っているポンプがスパウトへ送る液体（TP-SPOUT-PUMP）。speed はバルブとポンプの回転数（TP-SPOUT-VALVE）。
+ * faces は管とつながる面（ベイスンは全部の面。TP-BASIN-FLUID）
  */
-export function spoutFluid(bp: Blueprint, pos: Vec3, speed?: KineticSpeed): SpoutFluid {
+export function spoutFluid(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, faces: readonly Direction[] = SPOUT_FACES): SpoutFluid {
   const found = new Set<string>()
   const dead = new Set<string>()
   const reasons = new Set<BlockedReason>()
@@ -253,7 +257,7 @@ export function spoutFluid(bp: Blueprint, pos: Vec3, speed?: KineticSpeed): Spou
       if (reach === 'spout') reasons.add('no-pump')
     }
   }
-  for (const d of DIRECTIONS) if (d !== 'down') visit(pos, d, 'spout', 0)
+  for (const d of faces) visit(pos, d, 'spout', 0)
   for (let node = queue.shift(); node; node = queue.shift()) {
     // 来た面へは戻らない
     for (const d of node.faces) if (d !== oppositeDirection(node.came)) visit(node.pos, d, node.reach, node.dist)
@@ -269,6 +273,20 @@ export function spoutFluid(bp: Blueprint, pos: Vec3, speed?: KineticSpeed): Spou
   const own = tankFluid(bp.blockEntityAt(pos))
   if (own) return { fluid: own, from: 'tank', ...rest }
   return candidates.length > 0 ? { fluid: candidates[0]!, from: 'pipe', ...rest } : { fluid: null, from: 'unknown', ...rest }
+}
+
+/** 生データの `InputTanks` の液体（ベイスンの入れる側のタンク。TP-BASIN-FLUID）。名前順 */
+export function inputTankFluids(be: RawNbt | null): string[] {
+  const list = be?.value.get('InputTanks')
+  if (list?.type !== 'list') return []
+  const found = new Set<string>()
+  for (const t of list.value) {
+    if (t.type !== 'compound') continue
+    const c = nbtCompound(t, 'TankContent')
+    const name = nbtString(c, 'FluidName') ?? nbtString(c, 'id')
+    if (name !== null && !EMPTY_FLUIDS.has(name)) found.add(stillFluid(name))
+  }
+  return [...found].sort()
 }
 
 function key(p: Vec3): string {

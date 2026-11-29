@@ -26,6 +26,11 @@ function recipeTypeId(name: string): string | null {
   return format ? `${format.namespace}:${type}` : null
 }
 
+/** 作ったレシピの値に続けて呼べる関数（読み方の表の `recipeMethods` をまとめたもの。#283） */
+const RECIPE_METHODS: ReadonlyMap<string, (recipe: ProcessingRecipe, args: readonly unknown[]) => ProcessingRecipe> = new Map(
+  RECIPE_FORMATS.flatMap((f) => Object.entries(f.script?.recipeMethods ?? {})),
+)
+
 /** `createMilling` → Create の `milling` の関数（`prefixedNames` の Mod だけ）。ほかは null */
 function prefixedBuilder(name: string): RecipeScriptBuilder | null {
   for (const f of RECIPE_FORMATS) {
@@ -322,7 +327,16 @@ export class FakeKubeJs {
           }
         }
         if (key === 'then' || typeof key === 'symbol') return undefined
-        // 熱（heatRequirement）など、処理時間と材料に関わらないもの
+        // Mod の読み方が足す呼び出し（Create の `.heated()` など。#283）
+        const method = RECIPE_METHODS.get(key)
+        if (method) {
+          return (...args: unknown[]) => {
+            current = method(current, args)
+            this.recipes.set(current.id, current)
+            return builder
+          }
+        }
+        // ほかの、処理時間と材料に関わらないもの
         return () => builder
       },
     })

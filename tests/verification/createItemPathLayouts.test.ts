@@ -330,9 +330,9 @@ const LAYOUTS: readonly LayoutDef[] = [
         join(
           cells({ pos: [3, 2, 4], state: wheel }, { pos: [5, 2, 4], state: wheel }, { pos: [4, 2, 4], state: controller }, chest([4, 1, 4])),
           items('minecraft:gravel', [4, 2, 4]),
-          // 2つのホイールは逆に回す
-          source([3, 2, 4], RPM),
-          source([5, 2, 4], -RPM),
+          // 2つのホイールは内向きに回す（西のホイールが負。TP-CRUSHING-FACING）
+          source([3, 2, 4], -RPM),
+          source([5, 2, 4], RPM),
         ),
       ]
     },

@@ -85,7 +85,8 @@ describe('応力の初期値', () => {
 
 describe('物の通り道', () => {
   const types = blockEntityTypes()
-  const itemPathSource = source('createItemPath.ts')
+  // 粉砕ホイールの組は crushingWheel.ts で見る（#283）
+  const itemPathSource = source('createItemPath.ts') + source('crushingWheel.ts')
   /** 物の通り道のコードに名前が出てくるが、たどる対象ではないブロック */
   const MENTIONED_ONLY = new Set(['create:encased_fan'])
 

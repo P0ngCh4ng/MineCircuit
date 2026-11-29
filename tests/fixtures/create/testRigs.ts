@@ -362,4 +362,90 @@ const THROUGHPUT_RIGS: readonly TestRig[] = RIG_SPEEDS.flatMap((rpm): TestRig[] 
   },
 ])
 
-export const TEST_RIGS: readonly TestRig[] = [...STRESS_RIGS, ...THROUGHPUT_RIGS]
+/**
+ * 粉砕ホイールの組（#283）。軸 Z のホイール2つ（西 x=1、東 x=3）を、南を向いたモーター2台で回す。
+ * 2台とも同じ値なので、ホイールは同じ向きに回り、処理しない
+ */
+function crushingDirectionRig(): BlueprintFixture {
+  return rig()
+    .size([5, 3, 3])
+    .place([1, 1, 0], 'create:creative_motor', { facing: 'south' }, motor(16))
+    .place([3, 1, 0], 'create:creative_motor', { facing: 'south' }, motor(16))
+    .place([1, 1, 1], 'create:crushing_wheel', { axis: 'z' })
+    .place([2, 1, 1], 'create:crushing_wheel_controller', { valid: 'false' })
+    .place([3, 1, 1], 'create:crushing_wheel', { axis: 'z' })
+    .place([2, 0, 1], 'create:depot', W)
+}
+
+/**
+ * ベイスンと2段上のミキサー（#283）。ミキサーは東の小歯車とかみ合い、上を向いたモーターが小歯車を回す。
+ * 真下の (1,0,1) は空けておき、ゲームでブレイズバーナーを置く
+ */
+function basinHeatRig(): BlueprintFixture {
+  return rig()
+    .size([4, 5, 3])
+    .place([2, 2, 1], 'create:creative_motor', { facing: 'up' }, motor(64))
+    .place([2, 3, 1], 'create:cogwheel', { axis: 'y', ...W })
+    .place([1, 3, 1], 'create:mechanical_mixer', {})
+    .place([1, 1, 1], 'create:basin', { facing: 'down' })
+}
+
+/** 東へ吹く扇風機と、2マス先のデポ（#283）。間の (2,1,1) は空けておき、ゲームでブレイズバーナーを置く */
+function fanBurnerRig(): BlueprintFixture {
+  return rig()
+    .size([5, 3, 3])
+    .place([0, 1, 1], 'create:creative_motor', { facing: 'east' }, motor(64))
+    .place([1, 1, 1], 'create:encased_fan', { facing: 'east' })
+    .place([3, 1, 1], 'create:depot', W)
+}
+
+const START_RIGS: readonly TestRig[] = [
+  {
+    id: 'start-1-crushing-direction',
+    issue: 283,
+    title: '粉砕ホイールは内向きに回るときだけ砕く',
+    rules: ['TP-CRUSHING-PAIR', 'TP-CRUSHING-FACING'],
+    build: crushingDirectionRig,
+    ports: [itemInput([2, 1, 1], 'minecraft:gravel', 1)],
+    steps: [
+      '2台のモーターは同じ 16 RPM。2つのホイールの間に上から砂利を1個落とす。砕かれずに残るか、上へはじかれるかを見る（アプリは「同じ向きに回っていて処理しない」）',
+      '西のモーター（1,1,0）を −16 にする。砂利を落とし、砕かれて下のデポに出るかを見る（アプリは中心の向きを下とする）',
+      '西のモーターを +16、東のモーター（3,1,0）を −16 にする。砂利を落とし、上へはじき返されるかを見る（アプリは中心の向きを上とし、処理しない）',
+    ],
+    watch: [{ pos: [2, 1, 1], label: '粉砕ホイールの中心' }],
+    check: (r) => [...expectRpm(r, [1, 1, 1], 16), ...expectRpm(r, [3, 1, 1], 16)],
+  },
+  {
+    id: 'start-2-basin-heat',
+    issue: 283,
+    title: 'ベイスンの熱する・液体の要るレシピは、条件を満たすときだけ混ぜる',
+    rules: ['TP-BASIN-HEAT', 'TP-BURNER-HEAT', 'TP-BASIN-FLUID', 'TP-BASIN-FILTER'],
+    build: basinHeatRig,
+    steps: [
+      'ベイスンの真下（1,0,1）にブレイズバーナー（ブレイズ入り）を置く。燃料は入れない',
+      '銅インゴットと亜鉛インゴットを1個ずつベイスンに入れる（真鍮は熱するレシピ）。混ぜないかを見る',
+      'バーナーに石炭を1個入れる。燃えて、真鍮ができるかを見る',
+      'バーナーの燃料が切れて火が小さくなったあと（ゴーグルで熱を見る）、もう一度入れて、混ぜないかを見る',
+      'JEI で、ミキサーの水の要るレシピを1つ選び、材料の物だけを入れる。混ぜないかを見る。水バケツで水を入れると混ぜるかを見る',
+      'ベイスンのフィルターに、できる物と違う物を入れる。条件を満たしても混ぜないかを見る',
+    ],
+    watch: [{ pos: [1, 3, 1], label: 'ミキサー' }],
+    check: (r) => expectRpm(r, [1, 3, 1], -64),
+  },
+  {
+    id: 'start-3-fan-burner',
+    issue: 283,
+    title: '燃料のないブレイズバーナーを通る風は燻すだけ',
+    rules: ['TP-BURNER-HEAT', 'TP-FAN-CATALYST'],
+    build: fanBurnerRig,
+    steps: [
+      '扇風機の前（2,1,1）にブレイズバーナー（ブレイズ入り）を置く。燃料は入れない',
+      'デポに生の牛肉と鉄の原石を置く。牛肉は焼けて（燻す）、原石は変わらないかを見る',
+      'バーナーに石炭を入れる。鉄の原石が鉄インゴットになる（焼く）かを見る',
+    ],
+    watch: [{ pos: [1, 1, 1], label: '扇風機' }],
+    check: (r) => expectRpm(r, [1, 1, 1], 64),
+  },
+]
+
+export const TEST_RIGS: readonly TestRig[] = [...STRESS_RIGS, ...THROUGHPUT_RIGS, ...START_RIGS]

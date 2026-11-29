@@ -324,7 +324,7 @@ describe('レシピのない物と、2回届く物', () => {
     const { result } = trace(
       fx,
       [port([1, 1, 0], 'minecraft:stone'), port([4, 1, 0], 'minecraft:stone')],
-      { '0,1,0': 64, '2,1,0': -64, '4,3,0': 64 },
+      { '0,1,0': -64, '2,1,0': 64, '4,3,0': 64 },
     )
     expect(at(result, '1,1,0')?.noRecipe).toEqual(['minecraft:stone'])
     expect(at(result, '1,0,0')).toBeUndefined()

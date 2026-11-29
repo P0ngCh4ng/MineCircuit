@@ -272,10 +272,17 @@ export function recipeAccepts(recipe: ProcessingRecipe, item: string, book: Reci
  * どのレシピか（docs/create-throughput.md「どのレシピか」）。
  * itemIds は、物の通り道で届く物（1）があればそれを、なければ生データの物（2）を、優先する順に渡す。
  * 材料はアイテムの ID とタグで照らす（3）。合うレシピが2つ以上あれば ID の名前順で最初のものを使い、仮定に載せる（4）。
- * 決まらなければ、その種類のレシピの範囲と初期値（5）。Modpack がなければ初期値だけ（6）
+ * 決まらなければ、その種類のレシピの範囲と初期値（5）。Modpack がなければ初期値だけ（6）。
+ * usable を渡すと、それが false のレシピ（機械が処理を始める条件に合わないもの。#283）は使わない
  */
-export function chooseRecipe(type: CreateRecipeKind, itemIds: readonly string[], book: RecipeBook | null): RecipeChoice {
-  const recipes = recipesOfKind(book, type)
+export function chooseRecipe(
+  type: CreateRecipeKind,
+  itemIds: readonly string[],
+  book: RecipeBook | null,
+  usable?: (recipe: ProcessingRecipe) => boolean,
+): RecipeChoice {
+  const all = recipesOfKind(book, type)
+  const recipes = usable ? all.filter(usable) : all
   const name = RECIPE_MACHINE_NAMES[type]
   for (const item of itemIds) {
     const matches = recipes.filter((r) => recipeAccepts(r, item, book)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
@@ -296,8 +303,8 @@ export function chooseRecipe(type: CreateRecipeKind, itemIds: readonly string[],
   }
   const fallback = DEFAULT_RECIPE_DURATION[type]
   let range = ''
-  if (recipes.length > 0) {
-    const durations = recipes.map((r) => effectiveDuration(type, r.duration))
+  if (all.length > 0) {
+    const durations = all.map((r) => effectiveDuration(type, r.duration))
     const min = Math.min(...durations)
     const max = Math.max(...durations)
     range = min === max ? `${formatNumber(min)} tick` : `${formatNumber(min)}〜${formatNumber(max)} tick`

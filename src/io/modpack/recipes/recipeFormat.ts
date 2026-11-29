@@ -26,7 +26,12 @@ export interface ProcessingRecipe {
   readonly fluidTags?: string[]
   /** 材料の並び。並びのある種類（作業台など）だけが持つ（#235） */
   readonly grid?: CraftingGrid
+  /** 熱の条件。熱の要る種類のレシピで、条件があるものだけが持つ（#283） */
+  readonly heat?: HeatRequirement
 }
+
+/** レシピの熱の条件。`heated` は熱する、`superheated` は強く熱する */
+export type HeatRequirement = 'heated' | 'superheated'
 
 /** 1マス分の材料。どれか1つが合えばよい */
 export interface CraftingIngredient {
@@ -87,6 +92,11 @@ export interface RecipeScriptApi {
   readonly eventMethods?: Readonly<Record<string, RecipeScriptBuilder>>
   /** スクリプトに見せる大域（Mod の KubeJS の連携が足すもの。`CreateItem` など） */
   readonly globals?: Readonly<Record<string, unknown>>
+  /**
+   * 作ったレシピの値に続けて呼べる関数（`.heated()` など。#283）。名前 → レシピを変える関数。
+   * そのレシピに関わらない呼び出しなら、レシピをそのまま返す
+   */
+  readonly recipeMethods?: Readonly<Record<string, (recipe: ProcessingRecipe, args: readonly unknown[]) => ProcessingRecipe>>
 }
 
 /** ある Mod（namespace）のレシピの読み方 */

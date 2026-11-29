@@ -232,6 +232,23 @@ describe('runKubeJsScripts（1.19 からの書き方）', () => {
     expect(out.recipes.find((r) => r.type === 'create:mixing')?.duration).toBe(81)
   })
 
+  it('[TP-RECIPE-HEAT] ベイスンのレシピの .heated()・.superheated()・.heatRequirement() で熱の条件を付ける。液体の材料も持つ（#283）', () => {
+    const out = run({
+      'heat.js': `
+        ServerEvents.recipes(e => {
+          e.recipes.create.mixing('minecraft:a', ['minecraft:sand', Fluid.of('minecraft:water', 250)]).heated().id('pack:a')
+          e.recipes.createCompacting('minecraft:b', 'minecraft:sand').superheated().processingTime(5).id('pack:b')
+          e.recipes.create.mixing('minecraft:c', 'minecraft:sand').heatRequirement('SUPERHEATED').heatRequirement('none').id('pack:c')
+          e.recipes.create.milling('minecraft:d', 'minecraft:sand').heated().id('pack:d')
+        })`,
+    })
+    const by = (id: string) => out.recipes.find((r) => r.id === id)
+    expect(by('pack:a')).toMatchObject({ heat: 'heated', fluids: ['minecraft:water'] })
+    expect(by('pack:b')).toMatchObject({ heat: 'superheated', duration: 5 })
+    expect(by('pack:c')).not.toHaveProperty('heat')
+    expect(by('pack:d')).not.toHaveProperty('heat')
+  })
+
   it('[TP-KJS-FOR-EACH] forEachRecipe・findRecipes は、読む種類のレシピだけを条件で選んで渡す', () => {
     const out = run({
       'each.js': `
