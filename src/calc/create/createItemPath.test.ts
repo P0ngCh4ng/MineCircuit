@@ -1250,7 +1250,7 @@ describe('物の通り道の分かれ道（#237）', () => {
       .place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: points }))
       .place([0, 0, 0], 'create:depot')
       .place([2, 0, 0], 'create:depot')
-      .place([1, 0, 1], 'minecraft:chest', chest)
+      .place([1, 0, 1], 'create:depot')
     const moving = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '1,0,0': 64 }).result
     expect(sinkOf(moving, '2,0,0', 'minecraft:stone')).toBe(1)
     expect(at(moving, '1,0,1')).toBeUndefined()
@@ -1852,14 +1852,14 @@ describe('レッドストーンの信号で止まるブロック（#281）', () 
 
   it('[TP-BLOCK-ARM-POWERED][TP-PATH-REDSTONE] 機械アーム：Powered=true なら運ばず、取る点に溜まる。Powered がなければ運び、仮定に載せる', () => {
     const points = nbt.list('compound', [
-      nbt.compound({ Pos: nbt.intArray([-1, 0, 0]), Mode: nbt.string('TAKE') }),
-      nbt.compound({ Pos: nbt.intArray([1, 0, 0]), Mode: nbt.string('DEPOSIT') }),
+      nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.intArray([-1, 0, 0]), Mode: nbt.string('TAKE') }),
+      nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.intArray([1, 0, 0]), Mode: nbt.string('DEPOSIT') }),
     ])
     const build = (extra: Record<string, ReturnType<typeof nbt.byte>>) =>
       blueprintFixture()
         .place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: points, ...extra }))
-        .place([0, 0, 0], 'minecraft:chest', chest)
-        .place([2, 0, 0], 'minecraft:chest', chest)
+        .place([0, 0, 0], 'create:depot')
+        .place([2, 0, 0], 'create:depot')
     const speeds = { '1,0,0': 64 }
 
     const powered = trace(build({ Powered: nbt.byte(1) }), [port([0, 0, 0], 'minecraft:stone', 2)], speeds)

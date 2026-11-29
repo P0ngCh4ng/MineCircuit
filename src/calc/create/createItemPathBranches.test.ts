@@ -157,6 +157,21 @@ describe('ベルトの上で変わった物と、次の区間の真鍮のトン�
   })
 })
 
+describe('向きの違う隣の区間（#285）', () => {
+  it('[TP-BLOCK-BELT][ST-LINK-BELT-CHAIN] ゲームが壊さない並びでも、向きの違う隣の区間へは進まず、端の先へ渡す', () => {
+    // (1,0,0) の区間の前は (0,0,0) の start（向きは北）。壊れないが、同じ向きの前後の区間はない
+    const fx = blueprintFixture({ size: [3, 1, 2] })
+      .place([0, 0, 1], 'create:belt', { facing: 'north', slope: 'horizontal', part: 'start' })
+      .place([0, 0, 0], 'create:belt', { facing: 'north', slope: 'horizontal', part: 'end' })
+      .place([1, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'middle' })
+      .place([2, 0, 1], 'minecraft:chest', chest)
+    const east = trace(fx, [port([1, 0, 1], 'minecraft:stone')], { '1,0,1': -16 }).result
+    expect(sinkOf(east, '2,0,1', 'minecraft:stone')).toBe(1)
+    const west = trace(fx, [port([1, 0, 1], 'minecraft:stone')], { '1,0,1': 16 }).result
+    expect(rateOf(west, '0,0,1', 'minecraft:stone')).toBe(1)
+  })
+})
+
 describe('真鍮のトンネルの組', () => {
   /** 東へ進む2本のベルト z = 1, 2（x = 0..2）。それぞれの上 (1,1,z) に真鍮のトンネル、端の先にチェスト */
   const pair = (neighbor: NbtCompound | undefined) => {

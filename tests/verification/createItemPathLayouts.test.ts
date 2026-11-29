@@ -147,7 +147,10 @@ interface LayoutDef {
   readonly name: string
   /** この置き方で状態をすべて変えて確かめるブロック */
   readonly ids: readonly string[]
-  /** 状態を持たないので、置き方の中に置くだけで確かめるブロック（デポ） */
+  /**
+   * 置き方の中に置くだけで確かめるブロック。状態を持たないもの（デポ）と、ゲームと同じに敷いた並びでしか
+   * 働かないもの（ベルト。1区間だけではゲームが壊す。ST-LINK-BELT-CHAIN、#285）
+   */
   readonly fixed?: readonly string[]
   /** 状態 s のブロックを置いた置き方。回転数（ベルトの向き）と生データの違いごとに1つ */
   readonly build: (s: BlockState) => Layout[]
@@ -166,6 +169,7 @@ const LAYOUTS: readonly LayoutDef[] = [
   {
     name: 'ベルトの上のベルトのファンネル（まわりにチェスト）',
     ids: ['create:andesite_belt_funnel', 'create:brass_belt_funnel'],
+    fixed: ['create:belt'],
     build: (s) =>
       BOTH.map((rpm) =>
         join(
