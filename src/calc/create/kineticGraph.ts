@@ -24,13 +24,14 @@ import {
   poweredShaftEngine,
   runningSteamEngines,
   runningWindmillSpeed,
+  unmovableBySetting,
   type GlueBox,
   type RunningEngine,
   type WindmillSettings,
 } from './createRunning'
 import type { CreateAddonKineticTable, CreateAddonTables } from './createAddons'
 import type { CreateValueResolver } from './createValueResolver'
-import { largeWheelSpace, waterWheelFlow } from './waterWheel'
+import { largeWheelSpace, waterWheelFlow, waterWheelSideBarrier } from './waterWheel'
 import { beltChains } from './beltChain'
 import {
   axisIndex,
@@ -255,11 +256,12 @@ export class KineticGraph {
               minimumSails: values.minimumWindmillSails().value,
               sailsPerRPM: values.windmillSailsPerRPM().value,
               maxBlocksMoved: values.maxBlocksMoved().value,
+              unmovable: unmovableBySetting((key) => values.contraptionMovement(key).value),
             },
           }
         : null
     let fluids: FluidField | null = null
-    const wheel: WheelContext = { bp, mode, fluids: () => (fluids ??= new FluidField(bp)) }
+    const wheel: WheelContext = { bp, mode, fluids: () => (fluids ??= new FluidField(bp, undefined, waterWheelSideBarrier)) }
 
     // ベルトの並び（ST-LINK-BELT-CHAIN）。壊れる区間はノードにしない
     const belts = beltChains(bp, log)
@@ -862,9 +864,16 @@ function waterWheelScore(
   issues: CalcIssue[],
 ): Resolved<number> {
   const saved = wheel.mode === 'saved' ? nbtNumber(be, 'FlowScore') : null
-  if (saved !== null) return resolved(saved, 'blueprint')
   const field = wheel.fluids()
   const flow = waterWheelFlow(wheel.bp, field, pos, axis, large)
+  if (saved !== null) {
+    // ゲームは FlowScore を 60 tick ごとに決め直す（WaterWheelBlockEntity.lazyTick）。設計図の水だけで決まり、回転数が変わるなら仮定に載せる
+    const clamp = (s: number): number => Math.max(-1, Math.min(1, s))
+    if (!flow.outside && !flow.simulated && field.settled && clamp(flow.score) !== clamp(saved)) {
+      log.add(`保存された FlowScore（${saved}）は、設計図の水から決め直した値（${flow.score}）と違う。ゲームでは決め直した値で回る`, pos)
+    }
+    return resolved(saved, 'blueprint')
+  }
   if (flow.outside) log.add('水車の周りのマスが設計図の外にあるので、外は空気とみなした', pos)
   if (flow.simulated) log.add('水車に当たる水の流れを、設計図の水を広げて計算した', pos)
   if (!field.settled) log.add('水の広がりが計算の上限までに落ち着かなかったので、そこまでの状態を使った', pos)

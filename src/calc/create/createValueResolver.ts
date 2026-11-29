@@ -3,8 +3,15 @@
 // 個体の設定値（nbt）は kineticGraph.ts で、設計図 → 内蔵の初期値の順に読む。
 
 import { candidate, resolveWith, resolved, type Resolved } from '../provenance'
-import type { CreateServerConfig } from './createConfig'
-import { DEFAULT_CAPACITY, DEFAULT_IMPACT, DEFAULT_FLUIDS, DEFAULT_KINETICS, DEFAULT_LOGISTICS } from './createDefaults'
+import type { ContraptionMovementKey, CreateServerConfig } from './createConfig'
+import {
+  DEFAULT_CAPACITY,
+  DEFAULT_CONTRAPTION_MOVEMENT,
+  DEFAULT_FLUIDS,
+  DEFAULT_IMPACT,
+  DEFAULT_KINETICS,
+  DEFAULT_LOGISTICS,
+} from './createDefaults'
 
 export class CreateValueResolver {
   /** config がなければ内蔵の初期値だけを使う */
@@ -51,6 +58,11 @@ export class CreateValueResolver {
   /** 仕掛けとして一緒に動かせるブロックの数の上限（#279） */
   maxBlocksMoved(): Resolved<number> {
     return this.setting((c) => c.maxBlocksMoved, DEFAULT_KINETICS.maxBlocksMoved)
+  }
+
+  /** 仕掛けで動かせるかの設定（MOVABLE・NO_PICKUP・UNMOVABLE。#279） */
+  contraptionMovement(key: ContraptionMovementKey): Resolved<string> {
+    return this.setting((c) => c.movement[key], DEFAULT_CONTRAPTION_MOVEMENT[key])
   }
 
   /** ファンネルが取り出す間隔（tick）。docs/create-throughput.md「設定ファイルの項目」 */

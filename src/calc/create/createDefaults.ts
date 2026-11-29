@@ -57,6 +57,19 @@ export const DEFAULT_KINETICS = {
   maxBlocksMoved: 2048,
 } as const
 
+/** 流体タンクの組の高さの上限（CFluids.java の fluidTankMaxHeight。#279） */
+export const FLUID_TANK_MAX_HEIGHT = 32
+
+/** 流体タンクの組の幅の上限（FluidTankBlockEntity.MAX_SIZE。#279） */
+export const FLUID_TANK_MAX_WIDTH = 3
+
+/** 仕掛けで動かせるかの設定の初期値（CKinetics.java の obsidianMovement・spawnerMovement・amethystMovement。#279） */
+export const DEFAULT_CONTRAPTION_MOVEMENT = {
+  movableObsidian: 'UNMOVABLE',
+  movableSpawners: 'NO_PICKUP',
+  amethystMovement: 'NO_PICKUP',
+} as const
+
 /** 蒸気エンジンが弱い熱だけで動くときの効率（BoilerData.passiveEngineEfficiency。#243） */
 export const PASSIVE_ENGINE_EFFICIENCY = 1 / 8
 

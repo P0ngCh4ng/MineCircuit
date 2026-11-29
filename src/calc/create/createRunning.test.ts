@@ -45,12 +45,17 @@ interface BoilerOptions {
   pipe?: boolean
 }
 
-/** face の面だけつながった管のプロパティ */
-function pipeProps(face: string): Record<string, string> {
+/** faces の面だけつながった管のプロパティ */
+function pipeProps(...faces: string[]): Record<string, string> {
   const props: Record<string, string> = { waterlogged: 'false' }
-  for (const d of ['north', 'south', 'east', 'west', 'up', 'down']) props[d] = String(d === face)
+  for (const d of ['north', 'south', 'east', 'west', 'up', 'down']) props[d] = String(faces.includes(d))
   return props
 }
+
+/** 管の先が設計図の外へ続く（外から水が来るとみなす）ときの仮定 */
+const WATER_ASSUMED = 'ボイラーの管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした'
+/** 管がポンプを通って水に届くときの仮定 */
+const WATER_PUMPED = 'ボイラーの水は足りているとみなした（ポンプの回転数で決まる水の量は見ていない）'
 
 /** タンクの組と真下の熱源を置く */
 function boiler(f: BlueprintFixture, o: BoilerOptions = {}): BlueprintFixture {
@@ -67,7 +72,8 @@ function boiler(f: BlueprintFixture, o: BoilerOptions = {}): BlueprintFixture {
       }
     }
   }
-  if (o.pipe !== false) f.place([x0, y0 + height - 1, z0 - 1], 'create:fluid_pipe', pipeProps('south'))
+  // 管は北へ延び、設計図の北の端の外へ続く（外から水が来るとみなす）
+  if (o.pipe !== false) for (let z = z0 - 1; z >= 0; z--) f.place([x0, y0 + height - 1, z], 'create:fluid_pipe', pipeProps('north', 'south'))
   const heater = o.heater === undefined ? { id: 'create:blaze_burner', props: { blaze: 'kindled', facing: 'south' } } : o.heater
   if (heater) {
     for (let dx = 0; dx < width; dx++) {
@@ -125,7 +131,7 @@ describe('動かしたとき：ボイラー', () => {
     expect(Math.abs(r.speed(c))).toBe(48)
     // 容量 = 効率 × 1024 × 16
     expect(r.capacity(a)).toBeCloseTo((2 / 3) * 1024 * 16)
-    expect(r.notes()).toContain('ボイラーの水は足りているとみなした（管の先の水の量は見ていない）')
+    expect(r.notes()).toContain(WATER_ASSUMED)
   })
 
   it('[ST-RUN-BOILER-TANK] 主の生データがなければ、縦の1列を幅 1 とみなす', () => {
@@ -135,7 +141,35 @@ describe('動かしたとき：ボイラー', () => {
     const shaft = engine(f, [1, 2, 1], 'east', 'y')
     const r = evaluate(f.toBlueprint())
     expect(r.speed(shaft)).toBe(64)
-    expect(r.notes()).toContain('タンクの組の生データ（Size・Height）がないので、縦の1列を幅 1 のボイラーとみなした')
+    expect(r.notes()).toContain('タンクの組の生データ（Size・Height）がないので、ゲームが置いたときに作る組（幅 1）とみなした')
+  })
+
+  it('[ST-RUN-BOILER-TANK] 主の生データのない 2×2 のタンクは、ゲームと同じく1つの組（幅 2）にする', () => {
+    // 2×2×2（大きさ 8 → 上限 2）、強い熱 2 × 4 → 段階 2。エンジン 2 台 → 効率 1 → 64 RPM
+    const f = blueprintFixture({ size: [8, 4, 8] })
+    boiler(f, { width: 2, height: 2, controllerNbt: false, heater: { id: 'create:blaze_burner', props: { blaze: 'seething', facing: 'south' } } })
+    const a = engine(f, [2, 1, 1], 'east', 'y')
+    const b = engine(f, [2, 2, 2], 'east', 'y')
+    const r = evaluate(f.toBlueprint())
+    expect(Math.abs(r.speed(a))).toBe(64)
+    expect(Math.abs(r.speed(b))).toBe(64)
+    expect(r.notes()).toContain('タンクの組の生データ（Size・Height）がないので、ゲームが置いたときに作る組（幅 2）とみなした')
+  })
+
+  it('[ST-RUN-BOILER-TANK] 生データのないタンクは、幅ごとの段の数で一番多く入る幅を選ぶ。違うタンクとは組まない', () => {
+    // 2×2 の1段（4 個）と、その角の上に続く 1×1 の5段（角を含め 6 個）→ 幅 1 の 6 個の組と、残り 3 個の組
+    const f = blueprintFixture({ size: [5, 9, 5] })
+    for (const p of [[1, 1, 1], [2, 1, 1], [1, 1, 2], [2, 1, 2]] as const) f.place(p, 'create:fluid_tank', { bottom: 'true', top: 'false', shape: 'plain' })
+    for (let y = 2; y <= 6; y++) f.place([1, y, 1], 'create:fluid_tank', { bottom: 'false', top: String(y === 6), shape: 'plain' })
+    // 違うブロック（クリエイティブのタンク）は組に入らない
+    f.place([1, 7, 1], 'create:creative_fluid_tank', { bottom: 'true', top: 'true', shape: 'plain' })
+    f.place([1, 0, 1], 'create:blaze_burner', { blaze: 'seething', facing: 'south' })
+    const shaft = engine(f, [1, 3, 1], 'east', 'y')
+    f.place([1, 6, 0], 'create:fluid_pipe', pipeProps('north', 'south'))
+    const r = evaluate(f.toBlueprint())
+    // 大きさ 6 → 上限 1、熱 2 → 段階 1 → 効率 1
+    expect(r.speed(shaft)).toBe(64)
+    expect(r.notes()).toContain('タンクの組の生データ（Size・Height）がないので、ゲームが置いたときに作る組（幅 1）とみなした')
   })
 
   it('[ST-RUN-BOILER-TANK] 組の一部が設計図の外なら、中の分だけを数え、仮定に載せる', () => {
@@ -144,7 +178,7 @@ describe('動かしたとき：ボイラー', () => {
     f.place([1, 1, 1], 'create:fluid_tank', { bottom: 'true', top: 'false', shape: 'plain' }, nbt.compound({ Size: nbt.int(2), Height: nbt.int(3) }))
     for (const p of [[2, 1, 1], [1, 2, 1], [2, 2, 1]] as const) f.place(p, 'create:fluid_tank', { bottom: 'false', top: 'false', shape: 'plain' })
     f.place([1, 0, 1], 'create:blaze_burner', { blaze: 'seething', facing: 'south' })
-    f.place([1, 1, 0], 'create:fluid_pipe', pipeProps('south'))
+    f.place([1, 1, 0], 'create:fluid_pipe', pipeProps('north', 'south'))
     const shaft = engine(f, [2, 1, 1], 'east', 'y')
     const r = evaluate(f.toBlueprint())
     expect(r.speed(shaft)).toBe(64)
@@ -218,7 +252,7 @@ describe('動かしたとき：ボイラー', () => {
     f.place([0, 1, 1], 'create:powered_shaft', { axis: 'x', waterlogged: 'false' })
     const r = evaluate(f.toBlueprint())
     expect(r.speed([0, 1, 1])).toBe(0)
-    expect(r.notes()).not.toContain('ボイラーの水は足りているとみなした（管の先の水の量は見ていない）')
+    expect(r.notes()).not.toContain(WATER_ASSUMED)
   })
 
   it('[ST-RUN-BOILER-ENGINES] 床と天井のエンジンも数える', () => {
@@ -256,24 +290,27 @@ describe('動かしたとき：ボイラーの水と燃料（#279）', () => {
     expect(evaluate(f.toBlueprint()).speed(shaft2)).toBe(0)
   })
 
-  it('[ST-RUN-BOILER-WATER] タンクに向いた Create の管とポンプは口になる。向きの違うものはならない', () => {
-    const pipe = (face: string) => ({ id: 'create:fluid_pipe', props: pipeProps(face) })
+  it('[ST-RUN-BOILER-WATER] タンクに向いた Create の管・バルブ・ポンプは口になり、先が設計図の外なら水が来るとみなす。向きの違うものはならない', () => {
+    const pipe = (...faces: string[]) => ({ id: 'create:fluid_pipe', props: pipeProps(...faces) })
     const inlets = [
-      pipe('south'),
-      { id: 'create:encased_fluid_pipe', props: pipeProps('south') },
+      pipe('north', 'south'),
+      { id: 'create:encased_fluid_pipe', props: pipeProps('north', 'south') },
       { id: 'create:glass_fluid_pipe', props: { axis: 'z' } },
-      { id: 'create:fluid_valve', props: { axis: 'z' } },
-      { id: 'create:mechanical_pump', props: { facing: 'north' } },
+      // facing が x なら、管の軸は y・z の 2 つ目（axis_along_first=true）が z
+      { id: 'create:fluid_valve', props: { facing: 'east', axis_along_first: 'true', enabled: 'true' } },
+      { id: 'create:mechanical_pump', props: { facing: 'south' } },
       { id: 'create:smart_fluid_pipe', props: { face: 'wall', facing: 'south' } },
     ]
     for (const block of inlets) {
       const { r, shaft } = withInlet(block)
       expect(r.speed(shaft)).toBe(64)
-      expect(r.notes()).toContain('ボイラーの水は足りているとみなした（管の先の水の量は見ていない）')
+      expect(r.notes()).toContain(WATER_ASSUMED)
     }
     const notInlets = [
       pipe('east'),
       { id: 'create:glass_fluid_pipe', props: { axis: 'x' } },
+      { id: 'create:fluid_valve', props: { facing: 'east', axis_along_first: 'false', enabled: 'true' } },
+      { id: 'create:fluid_valve', props: {} },
       { id: 'create:mechanical_pump', props: { facing: 'up' } },
       { id: 'create:mechanical_pump', props: {} },
       { id: 'create:andesite_casing' },
@@ -282,13 +319,75 @@ describe('動かしたとき：ボイラーの水と燃料（#279）', () => {
     for (const block of notInlets) {
       const { r, shaft } = withInlet(block)
       expect(r.speed(shaft)).toBe(0)
+      expect(r.issues()).toContain('ボイラーに水を入れる管がありません。タンクに管かポンプをつなぎ、水を入れ続けてください')
     }
   })
 
   it('[ST-RUN-BOILER-WATER] ほかの Mod のブロックが隣にあれば、水が入るとみなして仮定に載せる', () => {
     const { r, shaft } = withInlet({ id: 'othermod:pipe' })
     expect(r.speed(shaft)).toBe(64)
-    expect(r.notes()).toContain('ボイラーの隣のほかの Mod のブロックから、水が足りるだけ入るとみなした')
+    expect(r.notes()).toContain(WATER_ASSUMED)
+  })
+
+  describe('[ST-RUN-BOILER-WATER] 管をたどって水に届くか', () => {
+    /** ボイラー（1,1..4,2）の北（z=1）から北へ延びる管の先に、blocks を置く。管は z=1 に1本 */
+    const run = (blocks: [Vec3, string, Record<string, string>][]) => {
+      const f = blueprintFixture({ size: [5, 6, 5] })
+      boiler(f, { at: [1, 1, 2], pipe: false })
+      for (const [p, id, props] of blocks) f.place(p, id, props)
+      const shaft = engine(f, [1, 1, 2], 'east', 'y')
+      return { r: evaluate(f.toBlueprint()), shaft }
+    }
+    const pipe = pipeProps('north', 'south')
+
+    it('ポンプを通って水源に届けば、水は足りるとみなす', () => {
+      const { r, shaft } = run([
+        [[1, 4, 1], 'create:mechanical_pump', { facing: 'south' }],
+        [[1, 4, 0], 'minecraft:water', { level: '0' }],
+      ])
+      expect(r.speed(shaft)).toBe(64)
+      expect(r.notes()).toContain(WATER_PUMPED)
+    })
+
+    it('ポンプを通らずに水に届く・ポンプが逆に押すなら、ポンプがないと問題に出す', () => {
+      for (const first of [
+        [[1, 4, 1], 'create:fluid_pipe', pipe],
+        [[1, 4, 1], 'create:mechanical_pump', { facing: 'north' }],
+      ] as [Vec3, string, Record<string, string>][]) {
+        const { r, shaft } = run([first, [[1, 4, 0], 'minecraft:water', { level: '0' }]])
+        expect(r.speed(shaft)).toBe(0)
+        expect(r.issues()).toContain('ボイラーへ水を送るポンプがありません。水の管にポンプを付け、ボイラーの向きに回してください')
+      }
+    })
+
+    it('管の先に水がなければ（行き止まり・溶岩）、水が届かないと問題に出す', () => {
+      const cases: [Vec3, string, Record<string, string>][][] = [
+        [[[1, 4, 1], 'create:fluid_pipe', pipeProps('south')]],
+        [
+          [[1, 4, 1], 'create:mechanical_pump', { facing: 'south' }],
+          [[1, 4, 0], 'minecraft:lava', { level: '0' }],
+        ],
+      ]
+      for (const blocks of cases) {
+        const { r, shaft } = run(blocks)
+        expect(r.speed(shaft)).toBe(0)
+        expect(r.issues()).toContain('ボイラーに水が届きません。ボイラーにつないだ管の先を、水源か水の入ったタンクにつないでください')
+      }
+    })
+
+    it('クリエイティブの流体タンクのボイラーは、管がなくても水が足りる', () => {
+      const f = blueprintFixture({ size: [5, 6, 3] })
+      for (let y = 1; y <= 4; y++) {
+        const props = { bottom: String(y === 1), top: String(y === 4), shape: 'plain' }
+        f.place([1, y, 1], 'create:creative_fluid_tank', props, y === 1 ? nbt.compound({ Size: nbt.int(1), Height: nbt.int(4) }) : undefined)
+      }
+      f.place([1, 0, 1], 'create:blaze_burner', { blaze: 'kindled', facing: 'south' })
+      const shaft = engine(f, [1, 1, 1], 'east', 'y')
+      const r = evaluate(f.toBlueprint())
+      expect(r.speed(shaft)).toBe(64)
+      expect(r.issues().filter((m) => m.includes('ボイラー'))).toEqual([])
+      expect(r.notes().filter((m) => m.includes('ボイラーの水') || m.includes('ボイラーの管'))).toEqual([])
+    })
   })
 
   it('[ST-RUN-BOILER-HEAT] 燃えているバーナーは燃料を入れ続けるとみなす。クリエイティブのケーキなら仮定に載せない', () => {
@@ -438,7 +537,9 @@ describe('動かしたとき：蒸気エンジンの軸と向き', () => {
     const build = (enginePos?: Vec3) => {
       const f = blueprintFixture({ size: [3, 6, 9] })
       boiler(f, { at: [1, 1, 1] })
-      boiler(f, { at: [1, 1, 7] })
+      // 南のボイラーの管は、南の端の外へ続く
+      boiler(f, { at: [1, 1, 7], pipe: false })
+      f.place([1, 4, 8], 'create:fluid_pipe', pipeProps('north', 'south'))
       f.place([1, 1, 2], 'create:steam_engine', { face: 'wall', facing: 'south', waterlogged: 'false' })
       f.place([1, 1, 6], 'create:steam_engine', { face: 'wall', facing: 'north', waterlogged: 'false' })
       const be = enginePos
@@ -571,7 +672,59 @@ describe('動かしたとき：風車', () => {
       .place([0, 0, 0], 'minecraft:slime_block')
       .place([1, 0, 0], 'minecraft:bedrock')
       .toBlueprint()
-    expect(windmillStructure(side, [0, 0, 1], 'north', [])).toEqual({ sails: 0, blocks: 1, blocked: false })
+    expect(windmillStructure(side, [0, 0, 1], 'north', [])).toEqual({ sails: 0, blocks: 1, blocked: false, otherMods: false })
+  })
+
+  it('[ST-RUN-WINDMILL-ASSEMBLE] 金床・磁石石・線路・create:non_movable のタグのブロックは動かせない', () => {
+    for (const id of ['minecraft:anvil', 'minecraft:lodestone', 'minecraft:spawner', 'create:track', 'railways:track_oak', 'immersiveengineering:connector_lv']) {
+      const bp = blueprintFixture({ size: [1, 1, 2] }).place([0, 0, 1], 'create:windmill_bearing', { facing: 'north' }).place([0, 0, 0], id).toBlueprint()
+      // spawner は初期値（NO_PICKUP）では動かせる
+      expect(windmillStructure(bp, [0, 0, 1], 'north', []).blocked).toBe(id !== 'minecraft:spawner')
+    }
+  })
+
+  it('[ST-RUN-WINDMILL-ASSEMBLE] 黒曜石・スポナー・芽生えたアメジストは、設定（kinetics.contraptions）が UNMOVABLE なら動かせない', () => {
+    const front = (id: string) =>
+      blueprintFixture({ size: [1, 1, 2] }).place([0, 0, 1], 'create:windmill_bearing', { facing: 'north' }).place([0, 0, 0], id).toBlueprint()
+    const issue = '風車の軸受の正面に、動かせないブロックがあります。風車を組み立てられません。'
+    // 初期値：黒曜石は UNMOVABLE、スポナーとアメジストは NO_PICKUP
+    expect(evaluate(front('minecraft:crying_obsidian')).issues()).toContain(issue)
+    expect(evaluate(front('minecraft:budding_amethyst')).issues()).not.toContain(issue)
+    const config = readCreateServerConfig(
+      '[kinetics]\n\t[kinetics.contraptions]\n\t\tmovableObsidian = "MOVABLE"\n\t\tmovableSpawners = "UNMOVABLE"\n\t\tamethystMovement = "UNMOVABLE"\n\t\tmaxBlocksMoved = 4\n',
+      'create-server.toml',
+    )
+    expect(config.maxBlocksMoved).toBe(4)
+    expect(config.movement).toEqual({ movableObsidian: 'MOVABLE', movableSpawners: 'UNMOVABLE', amethystMovement: 'UNMOVABLE' })
+    expect(evaluate(front('minecraft:obsidian'), 'running', config).issues()).not.toContain(issue)
+    expect(evaluate(front('minecraft:spawner'), 'running', config).issues()).toContain(issue)
+    expect(evaluate(front('minecraft:budding_amethyst'), 'running', config).issues()).toContain(issue)
+    // 値が文字でなければ使わない
+    expect(readCreateServerConfig('[kinetics.contraptions]\nmovableObsidian = 1\n', 'a').movement.movableObsidian).toBeNull()
+  })
+
+  it('[ST-RUN-WINDMILL-SAILS] ほかの Mod のブロックは動かせて、帆ではないとみなし、仮定に載せる', () => {
+    const bp = blueprintFixture({ size: [2, 1, 2] })
+      .place([0, 0, 1], 'create:windmill_bearing', { facing: 'north' })
+      .place([0, 0, 0], 'minecraft:slime_block')
+      .place([1, 0, 0], 'chipped:white_wool_1')
+      .toBlueprint()
+    expect(windmillStructure(bp, [0, 0, 1], 'north', [])).toEqual({ sails: 0, blocks: 2, blocked: false, otherMods: true })
+    expect(evaluate(bp).notes()).toContain('風車につながるほかの Mod のブロックは、動かせて、帆ではないとみなした')
+  })
+
+  it('[ST-RUN-WINDMILL-SAILS] コピーキャットのパネルは、中身（Material）が帆か羊毛なら帆に数える', () => {
+    const panel = (material: string | null) =>
+      material === null ? undefined : nbt.compound({ Material: nbt.compound({ Name: nbt.string(material) }) })
+    // 軸受の前に東へ並べたスライムの上に、パネルを1枚ずつ置く
+    const f = blueprintFixture({ size: [5, 2, 2] }).place([0, 0, 1], 'create:windmill_bearing', { facing: 'north' })
+    const materials = ['minecraft:white_wool', 'create:white_sail', 'minecraft:stone', 'wool', null]
+    materials.forEach((m, i) => {
+      f.place([i, 0, 0], 'minecraft:slime_block')
+      f.place([i, 1, 0], 'create:copycat_panel', { facing: 'up', waterlogged: 'false' }, panel(m))
+    })
+    expect(windmillStructure(f.toBlueprint(), [0, 0, 1], 'north', []).blocks).toBe(10)
+    expect(countSails(f.toBlueprint(), [0, 0, 1], 'north', [])).toBe(2)
   })
 
   it('[ST-RUN-WINDMILL-ASSEMBLE] 一緒に動くブロックが maxBlocksMoved より多ければ組み立てられない', () => {

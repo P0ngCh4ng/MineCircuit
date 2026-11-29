@@ -9,9 +9,11 @@ import type { NbtTag, RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue } from '../calcPlugin'
-import { nbtBoolean, nbtNumber, nbtPos } from '../nbtValues'
-import { MAX_BOILER_LEVEL, PASSIVE_ENGINE_EFFICIENCY } from './createDefaults'
-import { directionAxis, isPositive } from './kineticBlocks'
+import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
+import type { ContraptionMovementKey } from './createConfig'
+import { DEFAULT_CONTRAPTION_MOVEMENT, FLUID_TANK_MAX_HEIGHT, FLUID_TANK_MAX_WIDTH, MAX_BOILER_LEVEL, PASSIVE_ENGINE_EFFICIENCY } from './createDefaults'
+import { AXES, directionAxis, isPositive } from './kineticBlocks'
+import { spoutFluid } from './spoutDrain'
 
 /** 動かしたときの蒸気エンジン1台が軸に与えるもの */
 export interface RunningEngine {
@@ -26,8 +28,13 @@ function key(p: Vec3): string {
   return `${p[0]},${p[1]},${p[2]}`
 }
 
-function isTank(state: BlockState | null): boolean {
-  return state?.id.toString() === 'create:fluid_tank'
+/** ボイラーになるタンク（ST-RUN-BOILER-TANK）。組は同じブロックだけでできる */
+const TANK_IDS = new Set(['create:fluid_tank', 'create:creative_fluid_tank'])
+
+/** タンクのブロックの ID。タンクでなければ null */
+function tankId(state: BlockState | null): string | null {
+  const id = state?.id.toString()
+  return id !== undefined && TANK_IDS.has(id) ? id : null
 }
 
 /** 熱：'passive' は弱い熱。数は強い熱の量。なしは 0 */
@@ -86,8 +93,13 @@ function isCreateInlet(state: BlockState, toTank: Direction): boolean {
     case 'encased_fluid_pipe':
       return state.properties[toTank] === 'true'
     case 'glass_fluid_pipe':
-    case 'fluid_valve':
       return axis === directionAxis(toTank)
+    case 'fluid_valve': {
+      // 管の軸は facing の軸を除いた2つのうち、axis_along_first=false なら1つ目、true なら2つ目（FluidValveBlock.getPipeAxis）
+      if (!facing || !isDirection(facing)) return false
+      const others = AXES.filter((a) => a !== directionAxis(facing))
+      return others[state.properties.axis_along_first === 'true' ? 1 : 0] === directionAxis(toTank)
+    }
     case 'mechanical_pump':
       return facing !== undefined && isDirection(facing) && directionAxis(facing) === directionAxis(toTank)
     case 'smart_fluid_pipe':
@@ -97,10 +109,19 @@ function isCreateInlet(state: BlockState, toTank: Direction): boolean {
   }
 }
 
-/** ボイラーの組に水を入れる口（ST-RUN-BOILER-WATER）。create は Create の管、other はほかの Mod のブロック */
-function boilerInlet(bp: Blueprint, group: TankGroup): 'create' | 'other' | null {
+/**
+ * ボイラーの組に入る水（ST-RUN-BOILER-WATER）。
+ * creative はクリエイティブのタンク、pumped はポンプを通って水に届く管、assumed は管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）、
+ * no-pump は水に届くがポンプを通らない、no-water は管が水に届かない、null は口がない
+ */
+type BoilerWater = 'creative' | 'pumped' | 'assumed' | 'no-pump' | 'no-water' | null
+
+function boilerWater(bp: Blueprint, group: TankGroup): BoilerWater {
+  if (group.creative) return 'creative'
   const members = new Set(group.members.map(key))
-  let other = false
+  let assumed = false
+  let noPump = false
+  let inlet = false
   for (const tank of group.members) {
     for (const d of DIRECTIONS) {
       const p = addVec3(tank, directionVector(d))
@@ -108,11 +129,41 @@ function boilerInlet(bp: Blueprint, group: TankGroup): 'create' | 'other' | null
       const state = bp.get(p)
       if (!state || isAir(state)) continue
       const ns = state.id.namespace
-      if (ns === 'create' && isCreateInlet(state, oppositeDirection(d))) return 'create'
-      if (ns !== 'create' && ns !== 'minecraft') other = true
+      if (ns !== 'create') {
+        if (ns !== 'minecraft') assumed = true
+        continue
+      }
+      if (!isCreateInlet(state, oppositeDirection(d))) continue
+      inlet = true
+      if (state.id.path === 'smart_fluid_pipe') {
+        assumed = true
+        continue
+      }
+      // 管をたどる（スパウトと同じたどり方。TP-SPOUT-PUMP）。回転数はまだ分からないので、ポンプは回っているとみなす
+      const traced = spoutFluid(bp, tank, undefined, [d])
+      if (traced.candidates.includes(WATER)) return 'pumped'
+      if (traced.offEdge) assumed = true
+      // 水はあるが、ポンプがないか、ポンプが逆に押す
+      if (traced.blocked.includes(WATER)) noPump = true
     }
   }
-  return other ? 'other' : null
+  if (assumed) return 'assumed'
+  if (noPump) return 'no-pump'
+  return inlet ? 'no-water' : null
+}
+
+const WATER = 'minecraft:water'
+
+const WATER_NOTES: Readonly<Record<'creative' | 'pumped' | 'assumed', string | null>> = {
+  creative: null,
+  pumped: 'ボイラーの水は足りているとみなした（ポンプの回転数で決まる水の量は見ていない）',
+  assumed: 'ボイラーの管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした',
+}
+
+const WATER_ISSUES: Readonly<Record<'no-pump' | 'no-water' | 'none', string>> = {
+  'no-pump': 'ボイラーへ水を送るポンプがありません。水の管にポンプを付け、ボイラーの向きに回してください',
+  'no-water': 'ボイラーに水が届きません。ボイラーにつないだ管の先を、水源か水の入ったタンクにつないでください',
+  none: 'ボイラーに水を入れる管がありません。タンクに管かポンプをつなぎ、水を入れ続けてください',
 }
 
 /** 蒸気エンジンの付いている向き（SteamEngineBlock.getFacing）。床なら上、天井なら下、壁なら facing */
@@ -153,6 +204,8 @@ interface TankGroup {
   readonly height: number
   /** 組の中にあるタンクの位置 */
   readonly members: readonly Vec3[]
+  /** クリエイティブの流体タンクの組。水は管がなくても足りる */
+  readonly creative: boolean
 }
 
 /** 設計図のタンクを組に分ける（ST-RUN-BOILER-TANK） */
@@ -160,7 +213,7 @@ function tankGroups(bp: Blueprint, log: AssumptionLog): TankGroup[] {
   const tanks: Vec3[] = []
   for (const region of bp.regions) {
     region.forEachBlock((x, y, z, state) => {
-      if (isTank(state)) tanks.push(addVec3([x, y, z], region.offset))
+      if (tankId(state)) tanks.push(addVec3([x, y, z], region.offset))
     })
   }
   const assigned = new Set<string>()
@@ -171,6 +224,7 @@ function tankGroups(bp: Blueprint, log: AssumptionLog): TankGroup[] {
     const width = nbtNumber(be, 'Size')
     const height = nbtNumber(be, 'Height')
     if (width === null || height === null || width < 1 || height < 1 || assigned.has(key(pos))) continue
+    const id = tankId(bp.get(pos))
     const members: Vec3[] = []
     let outside = false
     for (let dy = 0; dy < height; dy++) {
@@ -178,28 +232,51 @@ function tankGroups(bp: Blueprint, log: AssumptionLog): TankGroup[] {
         for (let dz = 0; dz < width; dz++) {
           const p: Vec3 = [pos[0] + dx, pos[1] + dy, pos[2] + dz]
           if (bp.locate(p) === null) outside = true
-          if (!isTank(bp.get(p)) || assigned.has(key(p))) continue
+          if (tankId(bp.get(p)) !== id || assigned.has(key(p))) continue
           assigned.add(key(p))
           members.push(p)
         }
       }
     }
     if (outside) log.add('タンクの組の一部が設計図の外にあるので、中にある分だけをボイラーの大きさに数えた', pos)
-    groups.push({ min: pos, width, height, members })
+    groups.push({ min: pos, width, height, members, creative: id === 'create:creative_fluid_tank' })
   }
-  // 主の生データがないタンクは、bottom から top まで縦に続く1列を幅 1 の組とみなす
-  for (const pos of tanks) {
-    if (assigned.has(key(pos)) || bp.get(pos)?.properties.bottom !== 'true') continue
-    const members: Vec3[] = []
-    for (let p = pos; isTank(bp.get(p)) && !assigned.has(key(p)); p = addVec3(p, [0, 1, 0])) {
-      assigned.add(key(p))
-      members.push(p)
-      if (bp.get(p)?.properties.top === 'true') break
+  // 主の生データがないタンクは、ゲームが置いたときに組を作り直す（ConnectivityHandler.formMulti）。
+  // 下の段から角を選び、角から上へ続く幅 × 幅の段に入るタンクが一番多い幅で組にする（tryToFormNewMulti）
+  const rest = tanks.filter((p) => !assigned.has(key(p))).sort((a, b) => a[1] - b[1] || comparePos(a, b))
+  for (const pos of rest) {
+    if (assigned.has(key(pos))) continue
+    const id = tankId(bp.get(pos))
+    let best: Vec3[] = []
+    let bestWidth = 1
+    for (let width = 1; width <= FLUID_TANK_MAX_WIDTH; width++) {
+      const members = tankLayers(bp, pos, width, id, assigned)
+      if (members.length < best.length) continue
+      best = members
+      bestWidth = width
     }
-    log.add('タンクの組の生データ（Size・Height）がないので、縦の1列を幅 1 のボイラーとみなした', pos)
-    groups.push({ min: pos, width: 1, height: members.length, members })
+    for (const p of best) assigned.add(key(p))
+    log.add(`タンクの組の生データ（Size・Height）がないので、ゲームが置いたときに作る組（幅 ${bestWidth}）とみなした`, pos)
+    groups.push({ min: pos, width: bestWidth, height: best.length / (bestWidth * bestWidth), members: best, creative: id === 'create:creative_fluid_tank' })
   }
   return groups
+}
+
+/** 角 origin から上へ続く、幅 × 幅の段がすべて同じタンク（組に入っていないもの）である間のタンク（tryToFormNewMultiOfWidth） */
+function tankLayers(bp: Blueprint, origin: Vec3, width: number, id: string | null, assigned: ReadonlySet<string>): Vec3[] {
+  const members: Vec3[] = []
+  for (let dy = 0; dy < FLUID_TANK_MAX_HEIGHT; dy++) {
+    const layer: Vec3[] = []
+    for (let dx = 0; dx < width; dx++) {
+      for (let dz = 0; dz < width; dz++) {
+        const p: Vec3 = [origin[0] + dx, origin[1] + dy, origin[2] + dz]
+        if (tankId(bp.get(p)) === id && !assigned.has(key(p))) layer.push(p)
+      }
+    }
+    if (layer.length < width * width) break
+    members.push(...layer)
+  }
+  return members
 }
 
 /** 位置の小さい順（x・y・z） */
@@ -245,15 +322,19 @@ export function runningSteamEngines(bp: Blueprint, log: AssumptionLog, issues: C
     for (const f of fuel) log.add(FUEL_NOTES[f], group.min)
 
     // 水（ST-RUN-BOILER-WATER）
-    const inlet = boilerInlet(bp, group)
-    if (inlet === 'create') log.add('ボイラーの水は足りているとみなした（管の先の水の量は見ていない）', group.min)
-    else if (inlet === 'other') log.add('ボイラーの隣のほかの Mod のブロックから、水が足りるだけ入るとみなした', group.min)
-    else issues.push({ pos: group.min, message: 'ボイラーに水を入れる管がありません。タンクに管かポンプをつなぎ、水を入れ続けてください' })
+    const water = boilerWater(bp, group)
+    const supplied = water === 'creative' || water === 'pumped' || water === 'assumed'
+    if (supplied) {
+      const note = WATER_NOTES[water]
+      if (note) log.add(note, group.min)
+    } else {
+      issues.push({ pos: group.min, message: WATER_ISSUES[water ?? 'none'] })
+    }
 
     // 段階と効率
     const size = group.members.length
     const forSize = Math.min(MAX_BOILER_LEVEL, Math.floor(size / 4))
-    const forWater = inlet ? MAX_BOILER_LEVEL : 0
+    const forWater = supplied ? MAX_BOILER_LEVEL : 0
     const level = Math.min(active, forWater, forSize)
     const n = engines.length
     let efficiency: number
@@ -309,12 +390,20 @@ export function runningSteamEngines(bp: Blueprint, log: AssumptionLog, issues: C
   return result
 }
 
-/** 帆（windmill_sails のタグ）か */
-function isSail(state: BlockState): boolean {
-  const ns = state.id.namespace
-  const path = state.id.path
+/** 帆（windmill_sails のタグ）の ID か */
+function isSailId(ns: string, path: string): boolean {
   if (ns === 'create') return path === 'sail_frame' || path.endsWith('_sail')
   return ns === 'minecraft' && path.endsWith('_wool')
+}
+
+/** 帆か。コピーキャットのパネルは、生データの Material のブロックで決める（BearingContraption.getSailBlock） */
+function isSail(state: BlockState, be: RawNbt | null): boolean {
+  if (state.id.toString() === 'create:copycat_panel') {
+    const name = nbtString(nbtCompound(be, 'Material'), 'Name')
+    const colon = name?.indexOf(':') ?? -1
+    return name !== null && colon > 0 && isSailId(name.slice(0, colon), name.slice(colon + 1))
+  }
+  return isSailId(state.id.namespace, state.id.path)
 }
 
 /** 帆のブロック（SailBlock。羊毛は含まない） */
@@ -393,19 +482,55 @@ const IMMOVABLE = new Set([
   'minecraft:end_portal',
   'minecraft:end_gateway',
   'minecraft:light',
-  // ピストンで押せない（PushReaction.BLOCK）
-  'minecraft:obsidian',
-  'minecraft:crying_obsidian',
-  'minecraft:respawn_anchor',
   'minecraft:reinforced_deepslate',
+  // ピストンで押せない（PushReaction.BLOCK。1.18 の Material の HEAVY_METAL・PORTAL）
+  'minecraft:anvil',
+  'minecraft:chipped_anvil',
+  'minecraft:damaged_anvil',
+  'minecraft:lodestone',
   'minecraft:nether_portal',
-  // Create の線路と駅
+  // 線路と駅（ITrackBlock・StationBlock。c:relocation_not_supported の create:track も）
   'create:track',
   'create:track_station',
+  // Create の jar の create:non_movable のタグ
+  'immersiveengineering:connector_lv',
+  'immersiveengineering:connector_lv_relay',
+  'immersiveengineering:connector_mv',
+  'immersiveengineering:connector_mv_relay',
+  'immersiveengineering:connector_hv',
+  'immersiveengineering:connector_hv_relay',
+  'immersiveengineering:connector_bundled',
+  'immersiveengineering:connector_structural',
+  'immersiveengineering:connector_redstone',
+  'immersiveengineering:connector_probe',
+  'immersiveengineering:breaker_switch',
+  'bitsandchisels:bits_block',
 ])
 
-function isImmovable(state: BlockState): boolean {
-  return IMMOVABLE.has(state.id.toString())
+/** 設定で動かせなくなるブロック（ContraptionMovementSetting.registerDefaults） */
+const SETTING_BLOCKS: Readonly<Record<ContraptionMovementKey, readonly string[]>> = {
+  movableObsidian: ['minecraft:obsidian', 'minecraft:crying_obsidian', 'minecraft:respawn_anchor'],
+  movableSpawners: ['minecraft:spawner'],
+  amethystMovement: ['minecraft:budding_amethyst'],
+}
+
+/** 設定が UNMOVABLE のブロック（ST-RUN-WINDMILL-ASSEMBLE）。setting は設定の名前から値（MOVABLE・NO_PICKUP・UNMOVABLE） */
+export function unmovableBySetting(setting: (key: ContraptionMovementKey) => string): ReadonlySet<string> {
+  const result = new Set<string>()
+  for (const key of Object.keys(SETTING_BLOCKS) as ContraptionMovementKey[]) {
+    if (setting(key) === 'UNMOVABLE') for (const id of SETTING_BLOCKS[key]) result.add(id)
+  }
+  return result
+}
+
+/** 設定の初期値のときに動かせないブロック */
+const DEFAULT_UNMOVABLE = unmovableBySetting((key) => DEFAULT_CONTRAPTION_MOVEMENT[key])
+
+function isImmovable(state: BlockState, unmovable: ReadonlySet<string>): boolean {
+  const id = state.id.toString()
+  // Steam 'n' Rails の線路（ITrackBlock）
+  if (state.id.namespace === 'railways' && state.id.path.startsWith('track_')) return true
+  return IMMOVABLE.has(id) || unmovable.has(id)
 }
 
 /** 面がスライムを支えないか（BlockMovementChecksImpl.isNotSupportiveFallback の一部）。帆の表と裏、じゅうたんの上 */
@@ -416,8 +541,16 @@ function isNotSupportive(state: BlockState, face: Direction): boolean {
 }
 
 /** 隣のブロックが一緒に動くか（Contraption.moveBlock の一部）。d は from から to への向き */
-function moves(from: BlockState, fromPos: Vec3, to: BlockState, toPos: Vec3, d: Direction, glue: readonly GlueBox[]): boolean {
-  if (isImmovable(to)) return false
+function moves(
+  from: BlockState,
+  fromPos: Vec3,
+  to: BlockState,
+  toPos: Vec3,
+  d: Direction,
+  glue: readonly GlueBox[],
+  unmovable: ReadonlySet<string>,
+): boolean {
+  if (isImmovable(to, unmovable)) return false
   // 帆は、自分の facing の軸と違う向きの隣とつながる（BlockMovementChecks.isBlockAttachedTowards）
   const facing = to.properties.facing
   if (isSailBlock(to) && facing && isDirection(facing) && directionAxis(facing) !== directionAxis(d)) return true
@@ -435,31 +568,44 @@ export interface WindmillStructure {
   readonly blocks: number
   /** 正面のブロックが動かせない */
   readonly blocked: boolean
+  /** 一緒に動くブロックに、ほかの Mod（minecraft・create 以外）のブロックがある */
+  readonly otherMods: boolean
 }
 
-/** 風車の仕掛け（ST-RUN-WINDMILL-SAILS・ST-RUN-WINDMILL-ASSEMBLE）。軸受の facing の先から、一緒に動くブロックをたどる */
-export function windmillStructure(bp: Blueprint, bearing: Vec3, facing: Direction, glue: readonly GlueBox[]): WindmillStructure {
+/**
+ * 風車の仕掛け（ST-RUN-WINDMILL-SAILS・ST-RUN-WINDMILL-ASSEMBLE）。軸受の facing の先から、一緒に動くブロックをたどる。
+ * unmovable は設定で動かせないブロック（unmovableBySetting）
+ */
+export function windmillStructure(
+  bp: Blueprint,
+  bearing: Vec3,
+  facing: Direction,
+  glue: readonly GlueBox[],
+  unmovable: ReadonlySet<string> = DEFAULT_UNMOVABLE,
+): WindmillStructure {
   const start = addVec3(bearing, directionVector(facing))
   const first = bp.get(start)
-  if (isAir(first)) return { sails: 0, blocks: 0, blocked: false }
-  if (isImmovable(first!)) return { sails: 0, blocks: 0, blocked: true }
+  if (isAir(first)) return { sails: 0, blocks: 0, blocked: false, otherMods: false }
+  if (isImmovable(first!, unmovable)) return { sails: 0, blocks: 0, blocked: true, otherMods: false }
   const visited = new Set<string>([key(bearing), key(start)])
   const queue: Vec3[] = [start]
   let sails = 0
+  let otherMods = false
   for (let i = 0; i < queue.length; i++) {
     const pos = queue[i]!
     const state = bp.get(pos)!
-    if (isSail(state)) sails++
+    if (isSail(state, bp.blockEntityAt(pos))) sails++
+    if (state.id.namespace !== 'minecraft' && state.id.namespace !== 'create') otherMods = true
     for (const d of DIRECTIONS) {
       const next = addVec3(pos, directionVector(d))
       if (visited.has(key(next))) continue
       const nextState = bp.get(next)
-      if (isAir(nextState) || !moves(state, pos, nextState!, next, d, glue)) continue
+      if (isAir(nextState) || !moves(state, pos, nextState!, next, d, glue, unmovable)) continue
       visited.add(key(next))
       queue.push(next)
     }
   }
-  return { sails, blocks: queue.length, blocked: false }
+  return { sails, blocks: queue.length, blocked: false, otherMods }
 }
 
 /** 風車の帆の数（ST-RUN-WINDMILL-SAILS） */
@@ -467,11 +613,13 @@ export function countSails(bp: Blueprint, bearing: Vec3, facing: Direction, glue
   return windmillStructure(bp, bearing, facing, glue).sails
 }
 
-/** 風車の設定（create-server.toml の [kinetics]） */
+/** 風車の設定（create-server.toml の [kinetics]・[kinetics.contraptions]） */
 export interface WindmillSettings {
   readonly minimumSails: number
   readonly sailsPerRPM: number
   readonly maxBlocksMoved: number
+  /** 設定で動かせないブロック（unmovableBySetting）。省略なら設定の初期値 */
+  readonly unmovable?: ReadonlySet<string>
 }
 
 /**
@@ -492,7 +640,8 @@ export function runningWindmillSpeed(
   const facing = state.properties.facing
   /* v8 ignore if -- ゲームは風車の軸受に必ず facing を残す */
   if (!facing || !isDirection(facing)) return 0
-  const structure = windmillStructure(bp, pos, facing, glue)
+  const structure = windmillStructure(bp, pos, facing, glue, settings.unmovable)
+  if (structure.otherMods) log.add('風車につながるほかの Mod のブロックは、動かせて、帆ではないとみなした', pos)
   if (structure.blocked) {
     issues.push({ pos: [pos[0], pos[1], pos[2]], message: '風車の軸受の正面に、動かせないブロックがあります。風車を組み立てられません。' })
     return 0

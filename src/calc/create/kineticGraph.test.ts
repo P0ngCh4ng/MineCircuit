@@ -1036,6 +1036,40 @@ describe('KineticGraph：規則の分かれ道（#237）', () => {
       expect(evaluate(wheel('true')).speed([1, 1, 0])).toBe(-8)
     })
 
+    it('[ST-WATER-WHEEL-FLOW] 保存された FlowScore が設計図の水から決め直した値と違えば、仮定に載せる（ゲームは決め直す）', () => {
+      const wheel = (score: number) =>
+        blueprintFixture()
+          .size([3, 3, 1])
+          .place([1, 1, 0], 'create:water_wheel', { facing: 'south' }, nbt.compound({ FlowScore: nbt.int(score) }))
+          .place([2, 1, 0], 'minecraft:bubble_column', { drag: 'false' })
+          .place([2, 0, 0], 'minecraft:soul_sand', {})
+          .place([0, 1, 0], 'minecraft:glass', {})
+          .place([1, 2, 0], 'minecraft:glass', {})
+          .place([1, 0, 0], 'minecraft:glass', {})
+          .place([2, 2, 0], 'minecraft:glass', {})
+          .toBlueprint()
+      const note = (r: Evaluated) => r.log.list().some((a) => a.message.startsWith('保存された FlowScore（'))
+      const wrong = evaluate(wheel(-1))
+      expect(wrong.speed([1, 1, 0])).toBe(-8)
+      expect(note(wrong)).toBe(true)
+      // −1〜1 に収めて同じなら載せない
+      expect(note(evaluate(wheel(3)))).toBe(false)
+      // 決め直す値が設計図の外や広げた水に頼るときは載せない
+      const edge = evaluate(blueprintFixture().place([0, 0, 0], 'create:water_wheel', { facing: 'south' }, nbt.compound({ FlowScore: nbt.int(1) })).toBlueprint())
+      expect(note(edge)).toBe(false)
+    })
+
+    it('[ST-WATER-WHEEL-FLOW] 逆向きに回る水車を同じ軸につなぐと、動力源の向きがぶつかる', () => {
+      const bp = blueprintFixture()
+        .size([1, 1, 2])
+        .place([0, 0, 0], 'create:water_wheel', { facing: 'south' }, nbt.compound({ FlowScore: nbt.int(1) }))
+        .place([0, 0, 1], 'create:water_wheel', { facing: 'south' }, nbt.compound({ FlowScore: nbt.int(-1) }))
+        .toBlueprint()
+      const r = evaluate(bp)
+      expect(r.issuesAt([0, 0, 0])).toContain('動力源の回転の向きがぶつかっています。ゲームではブロックが壊れます。')
+      expect(r.speed([0, 0, 0])).toBe(0)
+    })
+
     it('[ST-WATER-WHEEL-FLOW] 水の広がりが上限までに落ち着かなければ、仮定に載せる', () => {
       const spy = vi.spyOn(FluidField.prototype, 'settled', 'get').mockReturnValue(false)
       try {
@@ -1056,9 +1090,9 @@ describe('KineticGraph：規則の分かれ道（#237）', () => {
       // 大きい水車 [3,3,1]（軸 z）の上、2つ先の段 y=5 を東へ流れる水路
       const fx = walls(blueprintFixture().size([8, 7, 3]), 5, 1, 5)
         .place([3, 3, 1], 'create:large_water_wheel', { axis: 'z' })
-        .place([2, 4, 1], 'create:water_wheel_structure', { facing: 'south' })
+        .place([2, 4, 1], 'create:water_wheel_structure', { facing: 'down' })
         .place([3, 4, 1], 'create:water_wheel_structure', { facing: 'down' })
-        .place([4, 4, 1], 'create:water_wheel_structure', { facing: 'south' })
+        .place([4, 4, 1], 'create:water_wheel_structure', { facing: 'west' })
         .place([1, 4, 1], 'minecraft:glass', {})
         .place([1, 5, 1], 'minecraft:water', { level: '0' })
         .place([0, 5, 1], 'minecraft:glass', {})
@@ -1071,29 +1105,47 @@ describe('KineticGraph：規則の分かれ道（#237）', () => {
     const message = '大きな水車の周りがふさがっています。軸に垂直な 3×3 のマスを空けてください（水車は壊れます）'
     const flow = nbt.compound({ FlowScore: nbt.int(1) })
     // 水車 [1,1,1]（軸 z）。[2,2,1] に block を置く
-    const wheel = (block: { id: string; props?: Record<string, string> } | null, at: Vec3 = [2, 2, 1]) => {
-      const f = blueprintFixture({ size: [3, 3, 3] }).place([1, 1, 1], 'create:large_water_wheel', { axis: 'z', extension: 'false' }, flow)
+    const wheel = (block: { id: string; props?: Record<string, string> } | null, at: Vec3 = [2, 2, 1], dataVersion?: number) => {
+      const f = blueprintFixture({ size: [3, 3, 3], dataVersion }).place([1, 1, 1], 'create:large_water_wheel', { axis: 'z', extension: 'false' }, flow)
       if (block) f.place(at, block.id, block.props ?? {})
       return evaluate(f.toBlueprint())
     }
+    // 1.18.2（初期値）の設計図。[2,2,1] は東上の角で、羽の台は西（上の隣へ）を向く
     const open: ({ id: string; props?: Record<string, string> } | null)[] = [
       null,
-      { id: 'create:water_wheel_structure', props: { facing: 'south' } },
+      { id: 'create:water_wheel_structure', props: { facing: 'west' } },
       { id: 'minecraft:water', props: { level: '0' } },
+      { id: 'minecraft:grass' },
       { id: 'minecraft:short_grass' },
+      { id: 'minecraft:glow_lichen' },
+      { id: 'minecraft:hanging_roots' },
+      { id: 'minecraft:nether_sprouts' },
       { id: 'minecraft:snow', props: { layers: '1' } },
+      { id: 'minecraft:snow', props: { layers: '7' } },
     ]
     for (const block of open) {
       const r = wheel(block)
       expect(r.speed([1, 1, 1])).toBe(4)
       expect(r.issuesAt([1, 1, 1])).not.toContain(message)
     }
-    for (const block of [{ id: 'minecraft:stone' }, { id: 'minecraft:snow', props: { layers: '2' } }]) {
+    const blocked: { id: string; props?: Record<string, string> }[] = [
+      { id: 'minecraft:stone' },
+      // 向きの違う羽の台（下の隣へ向く）は置き換えられない
+      { id: 'create:water_wheel_structure', props: { facing: 'south' } },
+      { id: 'create:water_wheel_structure', props: { facing: 'down' } },
+    ]
+    for (const block of blocked) {
       const r = wheel(block)
       expect(r.speed([1, 1, 1])).toBe(0)
       expect(r.network([1, 1, 1]).capacity).toBe(0)
       expect(r.issuesAt([1, 1, 1])).toContain(message)
     }
+    // 1.20 からの設計図では、雪は層が1つのときだけ置き換えられる
+    expect(wheel({ id: 'minecraft:snow', props: { layers: '1' } }, [2, 2, 1], 3465).speed([1, 1, 1])).toBe(4)
+    expect(wheel({ id: 'minecraft:snow', props: { layers: '2' } }, [2, 2, 1], 3465).speed([1, 1, 1])).toBe(0)
+    // 隣の4マスの羽の台は中心を向く（[2,1,1] は西へ）
+    expect(wheel({ id: 'create:water_wheel_structure', props: { facing: 'west' } }, [2, 1, 1]).speed([1, 1, 1])).toBe(4)
+    expect(wheel({ id: 'create:water_wheel_structure', props: { facing: 'up' } }, [2, 1, 1]).speed([1, 1, 1])).toBe(0)
     // 軸の向き（z）の隣は 3×3 に入らない
     expect(wheel({ id: 'minecraft:stone' }, [1, 1, 2]).speed([1, 1, 1])).toBe(4)
     // 3×3 が設計図の外にかかれば、空いているとみなして仮定に載せる

@@ -2,9 +2,10 @@
 // 出典は Create の WaterWheelBlockEntity（determineAndApplyFlowScore・getFlowVectorAtPosition）。
 import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
+import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidField } from '../fluidFlow'
-import { AXES, type Axis } from './kineticBlocks'
+import { AXES, directionAxis, type Axis } from './kineticBlocks'
 
 export interface WaterWheelFlow {
   /** 足し合わせた向きの数（−1〜1 に収める前） */
@@ -33,55 +34,128 @@ export function waterWheelOffsets(axis: Axis, large: boolean): Vec3[] {
   return result
 }
 
-/** 置き換えられるブロック（BlockState.canBeReplaced が true のもの。よく使うものだけ） */
+/** 置き換えられるブロック（1.18 の Material の isReplaceable が true のもの。1.20 からは canBeReplaced） */
 const REPLACEABLE = new Set([
+  // 空気
   'minecraft:air',
   'minecraft:cave_air',
   'minecraft:void_air',
+  'minecraft:structure_void',
+  'minecraft:light',
+  // 液体と火
   'minecraft:water',
   'minecraft:lava',
   'minecraft:bubble_column',
+  'minecraft:fire',
+  'minecraft:soul_fire',
+  // 置き換えられる草（REPLACEABLE_PLANT・REPLACEABLE_FIREPROOF_PLANT・REPLACEABLE_WATER_PLANT）。grass は 1.20.3 から short_grass
+  'minecraft:grass',
   'minecraft:short_grass',
   'minecraft:tall_grass',
   'minecraft:fern',
   'minecraft:large_fern',
   'minecraft:dead_bush',
+  'minecraft:vine',
+  'minecraft:glow_lichen',
+  'minecraft:hanging_roots',
+  'minecraft:nether_sprouts',
+  'minecraft:crimson_roots',
+  'minecraft:warped_roots',
   'minecraft:seagrass',
   'minecraft:tall_seagrass',
-  'minecraft:vine',
-  'minecraft:fire',
-  'minecraft:soul_fire',
-  'minecraft:light',
-  'minecraft:structure_void',
 ])
 
-function isReplaceable(state: BlockState): boolean {
+/** 1.20 の DataVersion。これより前の雪は、層の数によらず置き換えられる（Material の TOP_SNOW） */
+const DATA_VERSION_1_20 = 3463
+
+function isReplaceable(state: BlockState, dataVersion: number): boolean {
   const id = state.id.toString()
-  if (id === 'create:water_wheel_structure') return true
-  if (id === 'minecraft:snow') return state.properties.layers === '1'
+  if (id === 'minecraft:snow') return dataVersion < DATA_VERSION_1_20 || state.properties.layers === '1'
   return REPLACEABLE.has(id)
 }
 
-/** 大きな水車の周りの空き（ST-WATER-WHEEL-LARGE-SPACE）。ふさいでいるマスと、設計図の外があったか */
+/** 軸のまわりに時計回りに 90° 回した向き（Minecraft の Direction.getClockWise(Axis)）。軸の向きは渡さない */
+export function clockwiseAround(d: Direction, axis: Axis): Direction {
+  const cycle: readonly Direction[] =
+    axis === 'x' ? ['north', 'down', 'south', 'up'] : axis === 'y' ? ['north', 'east', 'south', 'west'] : ['up', 'east', 'down', 'west']
+  return cycle[(cycle.indexOf(d) + 1) % 4]
+}
+
+/**
+ * 大きな水車の周りの空き（ST-WATER-WHEEL-LARGE-SPACE。LargeWaterWheelBlock.tick）。ふさいでいるマスと、設計図の外があったか。
+ * 羽の台は、水車が置く向きのものだけを空きとみなす（隣の4マスは中心へ、角の4マスは時計回りの隣へ向く）
+ */
 export function largeWheelSpace(bp: Blueprint, pos: Vec3, axis: Axis): { blocked: Vec3 | null; outside: boolean } {
-  const a = AXES.indexOf(axis)
   let outside = false
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dz = -1; dz <= 1; dz++) {
-        const d: Vec3 = [dx, dy, dz]
-        if (d[a] !== 0 || (dx === 0 && dy === 0 && dz === 0)) continue
-        const p = addVec3(pos, d)
-        if (!bp.locate(p)) {
-          outside = true
-          continue
-        }
-        const state = bp.get(p)
-        if (state && !isReplaceable(state)) return { blocked: p, outside }
+  for (const side of DIRECTIONS) {
+    if (directionAxis(side) === axis) continue
+    for (const corner of [false, true]) {
+      const target = corner ? clockwiseAround(side, axis) : side
+      const p = addVec3(corner ? addVec3(pos, directionVector(side)) : pos, directionVector(target))
+      if (!bp.locate(p)) {
+        outside = true
+        continue
       }
+      const state = bp.get(p)
+      if (!state) continue
+      if (state.id.toString() === 'create:water_wheel_structure') {
+        if (state.properties.facing === oppositeDirection(target)) continue
+        return { blocked: p, outside }
+      }
+      if (!isReplaceable(state, bp.dataVersion)) return { blocked: p, outside }
     }
   }
   return { blocked: null, outside }
+}
+
+/** 羽の台が向く先 */
+function structureTarget(pos: Vec3, state: BlockState): { pos: Vec3; axis: Axis } | null {
+  const facing = state.properties.facing
+  if (!facing || !isDirection(facing)) return null
+  return { pos: addVec3(pos, directionVector(facing)), axis: directionAxis(facing) }
+}
+
+/**
+ * 羽の台がつながった大きな水車の位置（WaterWheelStructuralBlock.stillValid・getMaster）。
+ * 台の向く先が、向きの軸と違う軸の大きな水車か、そういう水車に向く台なら、その水車。つながっていなければ null
+ */
+export function structureMaster(bp: Blueprint, pos: Vec3, state: BlockState): Vec3 | null {
+  const first = structureTarget(pos, state)
+  if (!first) return null
+  const next = bp.get(first.pos)
+  if (next?.id.toString() === 'create:water_wheel_structure') {
+    const second = structureTarget(first.pos, next)
+    return second ? towardsLargeWheel(bp, second) : null
+  }
+  return towardsLargeWheel(bp, first)
+}
+
+/** 台の向く先が、向きの軸と違う軸の大きな水車なら、その位置 */
+function towardsLargeWheel(bp: Blueprint, target: { pos: Vec3; axis: Axis }): Vec3 | null {
+  const state = bp.get(target.pos)
+  return state?.id.toString() === 'create:large_water_wheel' && state.properties.axis !== target.axis ? target.pos : null
+}
+
+/**
+ * 水車の上から横へ液体が広がらないか（ST-FLUID-SPREAD。Create の WaterWheelFluidSpreadMixin）。
+ * from の真下が小さい水車か、大きな水車につながった羽の台で、その水車の軸が dir の軸と同じなら広がらない
+ */
+export function waterWheelSideBarrier(bp: Blueprint, from: Vec3, dir: Direction): boolean {
+  const belowPos: Vec3 = [from[0], from[1] - 1, from[2]]
+  const below = bp.get(belowPos)
+  const id = below?.id.toString()
+  let axis: string | undefined
+  if (id === 'create:water_wheel_structure') {
+    const master = structureMaster(bp, belowPos, below!)
+    if (!master) return false
+    axis = bp.get(master)!.properties.axis
+  } else if (id === 'create:water_wheel') {
+    const facing = below!.properties.facing
+    axis = facing && isDirection(facing) ? directionAxis(facing) : undefined
+  } else {
+    return false
+  }
+  return axis === directionAxis(dir)
 }
 
 /** 中心からマスへの向きを軸のまわりに 90° 回したもの（羽の進む向き） */
