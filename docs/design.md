@@ -892,6 +892,8 @@ class CreateStressPlugin implements CalcPlugin {
 - レシピの処理時間を使う機械（石臼・粉砕ホイール・ソー・ミキサー）のために、`CalcModpack` に `recipeBook?(): Promise<RecipeBook>` を足す。持たない実装もあるので省略できる。
 - レシピは jar の読み込みのときに `data/<namespace>/recipes/`（1.21 は `recipe/`）から、読み方の表（上の「レシピ（Mod ごとの読み方）」）にある種類だけを材料と処理時間に縮めて `JarSummary.recipes` に入れる。形を変えたので保存の版を 3 にした。
 - Modpack の `kubejs/data/` のレシピは jar より優先する。`kubejs/server_scripts/` のスクリプトは動かして、レシピとタグの変更を集める（下の「KubeJS のスクリプトを動かす」）。
+- タグはアイテム・ブロック・液体の3種類を同じ形（`ItemTagFiles`。`io/modpack/itemTags.ts`）で読み、`JarSummary`・kubejs/data・スクリプトの入出力（`ScriptRunInput`・`ScriptRunOutput`）に種類ごとに持つ。`RecipeBook` は入れ子をたどって平らにした `itemTags`・`fluidTags`・`blockTags` を持つ（#310。ブロックのタグを足したので保存の版を 13 にした）。集め方の規則は [create-throughput.md](create-throughput.md)「タグの集め方」。
+- 計算の側は、規則に使うタグを Mod の場所に置く（Create は `calc/create/createBlockTags.ts`。Modpack のタグと内蔵の表のどちらかにあれば入る）。タグの名前は Mod ごとのものなので、共通の層には置かない。
 - Worker の中のプラグインは、画面側の Modpack に `recipes` で問い合わせる（`config`・`list` と同じ形）。
 
 #### KubeJS のスクリプトを動かす（#145）

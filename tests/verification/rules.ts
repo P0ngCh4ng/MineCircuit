@@ -182,6 +182,9 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-RECIPE-BY-PATH': tpApp('このアプリの決め方（物の通り道で届く物）'),
   'TP-RECIPE-BY-CONTENTS': tpApp('このアプリの決め方（生データの入れ物の中身）'),
   'TP-RECIPE-TAGS': tp('Minecraft のタグの読み込み（入れ子のタグ・replace）'),
+  // タグの集め方（#310）
+  'TP-TAG-SOURCES': tp('Minecraft 1.18.2 の TagLoader（data/<ns>/tags/<種類>/、replace、入れ子のタグ、required）と KubeJS の kubejs/data/・タグのイベント'),
+  'TP-TAG-BLOCK': tp('Create Fabric 0.5.1-f の jar の data/create/tags/（fan_transparent・fan_processing_catalysts・passive_boiler_heaters）と、それを見る AirCurrent.getFlowLimit・AllFanProcessingTypes.isValidAt・BasinBlockEntity.getHeatLevelOf。内蔵の表を足し合わせるのはこのアプリの決めごと'),
   'TP-RECIPE-TIE': tpApp('このアプリの決め方（ID の名前順）'),
   'TP-RECIPE-FALLBACK': tpApp('このアプリの仮定（初期値は MillstoneBlockEntity・CrushingWheelControllerBlockEntity・SawBlockEntity・MechanicalMixerBlockEntity）'),
   'TP-RECIPE-NO-PACK': tpApp('このアプリの仮定（Modpack なし）'),

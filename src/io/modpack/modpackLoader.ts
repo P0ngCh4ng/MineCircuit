@@ -84,7 +84,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 12
+export const JAR_SUMMARY_FORMAT = 13
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -242,7 +242,14 @@ export class ModpackLoader {
     const ordered = orderScripts(read.files, modIds)
     const base = baseRecipeSources(summaries, vanilla, kubejsRecipes)
     onStart()
-    return this.scripts({ files: ordered.files, recipes: base.recipes, itemTags: base.itemTags, modIds: [...modIds].sort() })
+    return this.scripts({
+      files: ordered.files,
+      recipes: base.recipes,
+      itemTags: base.itemTags,
+      blockTags: base.blockTags,
+      fluidTags: base.fluidTags,
+      modIds: [...modIds].sort(),
+    })
   }
 
   /**
@@ -331,6 +338,7 @@ export class ModpackLoader {
           recipes: [],
           itemTags: {},
           fluidTags: {},
+          blockTags: {},
         }
         try {
           await this.cache.put(key, summary)

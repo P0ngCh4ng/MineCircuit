@@ -3,6 +3,8 @@ import { blueprintFixture, type BlueprintFixture } from '../../../tests/fixtures
 import { BlockState } from '../../domain/blockState'
 import { ResourceLocation } from '../../domain/resourceLocation'
 import type { Vec3 } from '../../domain/vec3'
+import type { RecipeBook } from '../../io/modpack/recipes'
+import { createTags } from './createBlockTags'
 import { fanAirflowDirection, fanCatalyst, fanMaxDistance, findFanCurrents, type FanCurrents } from './fanCurrent'
 
 /** 回転数の表（"x,y,z" → RPM）で風を求める */
@@ -99,6 +101,8 @@ describe('扇風機の風（#235）', () => {
     expect(fanCatalyst(state('minecraft:soul_campfire', { lit: 'false' }))).toBeNull()
     expect(fanCatalyst(state('create:lit_blaze_burner', { flame_type: 'soul' }))).toBe('haunting')
     expect(fanCatalyst(state('create:lit_blaze_burner', { flame_type: 'regular' }))).toBe('smoking')
+    // flame_type がなければ、置いたばかりの regular とみなす
+    expect(fanCatalyst(state('create:lit_blaze_burner'))).toBe('smoking')
     expect(fanCatalyst(state('minecraft:fire'))).toBe('smoking')
     expect(fanCatalyst(state('minecraft:campfire', { lit: 'true', waterlogged: 'false' }))).toBe('smoking')
     expect(fanCatalyst(state('minecraft:campfire', { lit: 'false', waterlogged: 'false' }))).toBeNull()
@@ -128,6 +132,46 @@ describe('扇風機の風（#235）', () => {
     expect(kindAt([4, 0, 0])).toEqual([])
     expect(c.cellsAt([5, 2, 1])[0]?.kind).toBe('splashing')
     expect(kindAt([4, 1, 1])).toEqual([])
+  })
+})
+
+describe('扇風機の風と Modpack のタグ（#310）', () => {
+  const book: RecipeBook = {
+    recipes: [],
+    scriptsChangeRecipes: false,
+    itemTags: {},
+    blockTags: {
+      'create:fan_transparent': ['createdeco:brass_catwalk', 'deco:fence'],
+      'create:fan_processing_catalysts/haunting': ['pack:soul_lantern'],
+      'create:fan_processing_catalysts/smoking': ['pack:brazier', 'pack:hot_burner'],
+      'minecraft:campfires': ['pack:campfire'],
+    },
+    fluidTags: { 'create:fan_processing_catalysts/splashing': ['pack:brine'], 'create:fan_processing_catalysts/blasting': ['pack:magma'] },
+  }
+  const tags = createTags(book)
+
+  it('[TP-TAG-BLOCK][TP-FAN] Modpack のタグ create:fan_transparent のブロックは風を通す。タグがなければ手前で止まる', () => {
+    const fx = blueprintFixture({ size: [8, 1, 1] })
+      .place([0, 0, 0], 'create:encased_fan', { facing: 'east' })
+      .place([2, 0, 0], 'createdeco:brass_catwalk')
+      .place([3, 0, 0], 'deco:fence')
+      .place([5, 0, 0], 'minecraft:stone')
+    const withTags = findFanCurrents(fx.toBlueprint(), () => 64, tags)
+    expect(kindsAlongX(withTags, 0, 0, 7)).toEqual(['0', '0', '0', '0', '-', '-', '-'])
+    const builtin = findFanCurrents(fx.toBlueprint(), () => 64)
+    expect(kindsAlongX(builtin, 0, 0, 7)).toEqual(['0', '-', '-', '-', '-', '-', '-'])
+  })
+
+  it('[TP-TAG-BLOCK][TP-FAN-CATALYST] 処理の種類は Modpack の液体のタグ・ブロックのタグでも決める。火の消えた焚き火・熱の強さの条件はタグのブロックにも当てはめる', () => {
+    expect(fanCatalyst(state('pack:brine', { level: '0' }), null, tags)).toBe('splashing')
+    expect(fanCatalyst(state('pack:magma', { level: '0' }), null, tags)).toBe('blasting')
+    expect(fanCatalyst(state('pack:soul_lantern'), null, tags)).toBe('haunting')
+    expect(fanCatalyst(state('pack:brazier', { lit: 'false' }), null, tags)).toBe('smoking')
+    expect(fanCatalyst(state('pack:campfire', { lit: 'false' }), null, tags)).toBeNull()
+    expect(fanCatalyst(state('pack:hot_burner', { blaze: 'kindled' }), null, tags)).toBeNull()
+    expect(fanCatalyst(state('pack:hot_burner', { blaze: 'smouldering' }), null, tags)).toBe('smoking')
+    // タグを読まなければ、どれも何もしない
+    for (const id of ['pack:brine', 'pack:magma', 'pack:soul_lantern', 'pack:brazier']) expect(fanCatalyst(state(id))).toBeNull()
   })
 })
 

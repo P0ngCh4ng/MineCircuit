@@ -6,7 +6,8 @@ import type { Blueprint } from '../../domain/blueprint'
 import { directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
-import { burnerHeat } from './blazeBurner'
+import { burnerHeat, isHeatLevel, type HeatLevel } from './blazeBurner'
+import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 import { directionAxis } from './kineticBlocks'
 
 /** 扇風機の処理の種類（優先度の高い順。AllFanProcessingTypes の getPriority） */
@@ -45,20 +46,6 @@ const FAN_DISTANCE = 20
 /** `fanRotationArgmax` の初期値 */
 const FAN_ROTATION_ARGMAX = 256
 
-/** 扇風機を通すブロック（タグ `create:fan_transparent`。0.5.1 と 6.0 の jar の中身） */
-const FAN_TRANSPARENT = new Set([
-  'create:blaze_burner',
-  'create:lit_blaze_burner',
-  'create:sail_frame',
-  'create:andesite_bars',
-  'create:brass_bars',
-  'create:copper_bars',
-  'create:copycat_base',
-  'minecraft:iron_bars',
-  'minecraft:mangrove_roots',
-  'minecraft:campfire',
-  'minecraft:soul_campfire',
-])
 /** 当たり判定のないブロック（風を止めない） */
 const NO_COLLISION = new Set([
   'minecraft:air',
@@ -88,29 +75,43 @@ export function fanMaxDistance(rpm: number): number {
 }
 
 /**
- * マスのブロックの処理の種類（FanProcessingType.getAt）。なければ null。
+ * マスの液体（FluidState）の ID。`waterlogged=true` のブロックは水、ほかはブロックの ID をそのまま液体の ID とみなす
+ * （水・溶岩のブロックと、Mod の液体のブロックの多くは、液体と同じ ID。TP-FAN-CATALYST）。
+ * 液体でないブロックの ID は液体のタグに入らないので、当たらない
+ */
+function fluidAt(id: string, p: Readonly<Record<string, string>>): string {
+  return p.waterlogged === 'true' ? 'minecraft:water' : id
+}
+
+/** 熱の強さを持つブロックの熱（`blaze`。HEAT_LEVEL）。ブレイズバーナーは燃料から決めた強さ（TP-BURNER-HEAT）。持たなければ null */
+function heatProperty(state: BlockState, blockEntity: RawNbt | null): HeatLevel | null {
+  const burner = burnerHeat(state, blockEntity)
+  if (burner) return burner.level
+  const saved = state.properties.blaze
+  return isHeatLevel(saved) ? saved : null
+}
+
+/**
+ * マスのブロックの処理の種類（FanProcessingType.getAt、AllFanProcessingTypes の isValidAt）。なければ null。
+ * 種類を決める液体のタグ・ブロックのタグ（`create:fan_processing_catalysts/<種類>`）は tags で決める（TP-TAG-BLOCK）。
  * ブレイズバーナーは、生データの燃料から決めた熱の強さを使う（TP-BURNER-HEAT）
  */
-export function fanCatalyst(state: BlockState | null, blockEntity: RawNbt | null = null): FanProcessingKind | null {
+export function fanCatalyst(state: BlockState | null, blockEntity: RawNbt | null = null, tags: CreateTags = BUILTIN_CREATE_TAGS): FanProcessingKind | null {
   if (!state) return null
   const id = state.id.toString()
   const p = state.properties
-  if (id === 'minecraft:water' || p.waterlogged === 'true') return 'splashing'
-  if (id === 'minecraft:soul_fire') return 'haunting'
-  if (id === 'minecraft:soul_campfire') return p.lit === 'false' ? null : 'haunting'
-  if (id === 'create:lit_blaze_burner') {
-    if (p.flame_type === 'soul') return 'haunting'
-    /* v8 ignore next -- ゲームは flame_type に regular か soul を必ず残すので、ここは regular だけが来る */
-    return p.flame_type === 'regular' || p.flame_type === undefined ? 'smoking' : null
-  }
-  if (id === 'minecraft:fire') return 'smoking'
-  if (id === 'minecraft:campfire') return p.lit === 'false' ? null : 'smoking'
-  const burner = burnerHeat(state, blockEntity)
-  if (burner) {
-    if (burner.level === 'smouldering') return 'smoking'
-    return burner.level === 'none' ? null : 'blasting'
-  }
-  if (id === 'minecraft:lava') return 'blasting'
+  const fluid = fluidAt(id, p)
+  // 火の消えた焚き火（タグ minecraft:campfires の lit=false）は、どの種類にもならない
+  const unlit = p.lit === 'false' && tags.block('minecraft:campfires', id)
+  // 火のついたブレイズバーナーの flame_type。ゲームは必ず残すので、ないときは置いたばかりの regular とみなす
+  const flame = p.flame_type ?? (id === 'create:lit_blaze_burner' ? 'regular' : undefined)
+  const heat = heatProperty(state, blockEntity)
+  const catalyst = (kind: FanProcessingKind): boolean =>
+    tags.fluid(`create:fan_processing_catalysts/${kind}`, fluid) || tags.block(`create:fan_processing_catalysts/${kind}`, id)
+  if (catalyst('splashing')) return 'splashing'
+  if (!unlit && (flame === undefined || flame === 'soul') && catalyst('haunting')) return 'haunting'
+  if (!unlit && (flame === undefined || flame === 'regular') && (heat === null || heat === 'smouldering') && catalyst('smoking')) return 'smoking'
+  if ((heat === null || (heat !== 'none' && heat !== 'smouldering')) && catalyst('blasting')) return 'blasting'
   return null
 }
 
@@ -118,13 +119,11 @@ export function fanCatalyst(state: BlockState | null, blockEntity: RawNbt | null
  * 風がマスをどう通るか（AirCurrent.getFlowLimit。計算の決めごとは書類の表）。
  * 'pass' は通す、'into' はそのマスまで届いて止まる、'stop' はそのマスの手前で止まる
  */
-function flowThrough(state: BlockState | null, air: Direction): 'pass' | 'into' | 'stop' {
+function flowThrough(state: BlockState | null, air: Direction, tags: CreateTags): 'pass' | 'into' | 'stop' {
   if (!state) return 'pass'
   const id = state.id.toString()
-  if (NO_COLLISION.has(id) || FAN_TRANSPARENT.has(id)) return 'pass'
-  const path = state.id.path
-  if (id.startsWith('minecraft:') && (path.endsWith('_fence') || path.endsWith('_leaves'))) return 'pass'
-  if (/^minecraft:(waxed_)?(exposed_|weathered_|oxidized_)?copper_grate$/.test(id)) return 'pass'
+  // 当たり判定のないブロック（液体のブロックも）と、扇風機を通すブロック（タグ `create:fan_transparent`。TP-TAG-BLOCK）
+  if (NO_COLLISION.has(id) || tags.fluidBlock(id) || tags.block('create:fan_transparent', id)) return 'pass'
   if (id === 'create:andesite_funnel' || id === 'create:brass_funnel') {
     const f = state.properties.facing
     return (f === 'up' || f === 'down') && directionAxis(air) !== 'y' ? 'pass' : 'into'
@@ -133,8 +132,11 @@ function flowThrough(state: BlockState | null, air: Direction): 'pass' | 'into' 
   return 'stop'
 }
 
-/** 設計図の扇風機の風を求める。rpmAt は回るブロックの回転数（止まっていれば 0） */
-export function findFanCurrents(bp: Blueprint, rpmAt: (pos: Vec3) => number | null): FanCurrents {
+/**
+ * 設計図の扇風機の風を求める。rpmAt は回るブロックの回転数（止まっていれば 0）。
+ * tags は扇風機を通すブロックと処理の種類を決めるタグ（TP-TAG-BLOCK。省略なら内蔵の表だけ）
+ */
+export function findFanCurrents(bp: Blueprint, rpmAt: (pos: Vec3) => number | null, tags: CreateTags = BUILTIN_CREATE_TAGS): FanCurrents {
   const cells = new Map<string, FanCell[]>()
   const handlers = new Map<string, FanCell[]>()
   const add = (map: Map<string, FanCell[]>, pos: Vec3, cell: FanCell): void => {
@@ -148,7 +150,7 @@ export function findFanCurrents(bp: Blueprint, rpmAt: (pos: Vec3) => number | nu
   const catalyst = (p: Vec3): FanProcessingKind | null => {
     const state = bp.get(p)
     const be = bp.blockEntityAt(p)
-    const kind = fanCatalyst(state, be)
+    const kind = fanCatalyst(state, be, tags)
     if (kind && burnerHeat(state, be)?.fuelAssumed) fuelAssumed.set(p.join(','), p)
     return kind
   }
@@ -174,7 +176,7 @@ export function findFanCurrents(bp: Blueprint, rpmAt: (pos: Vec3) => number | nu
     let limit = 0
     for (let i = 1; i <= max; i++) {
       if (!bp.locate(at(i))) break
-      const how = flowThrough(bp.get(at(i)), facing)
+      const how = flowThrough(bp.get(at(i)), facing, tags)
       if (how === 'stop') break
       limit = i
       if (how === 'into') break

@@ -1,9 +1,9 @@
 // KubeJS のレシピ（docs/create-throughput.md「レシピ」）。
-// kubejs/data/ のレシピ JSON とアイテムのタグ（#127）を読み、kubejs/server_scripts/ のスクリプトがレシピを変えているかを調べる。
+// kubejs/data/ のレシピ JSON とタグ（アイテム #127、ブロック・液体 #310）を読み、kubejs/server_scripts/ のスクリプトがレシピを変えているかを調べる。
 
 import { FileNotFoundError, isDirectoryEntry, type FileSource } from '../fileSource'
 import { parseLenientJson } from './jarScanner'
-import { ITEM_TAG_PATH, mergeItemTagFile, readItemTagFile, type ItemTagFiles } from './itemTags'
+import { mergeItemTagFile, readItemTagFile, tagFileOf, tagsOfKind, type ItemTagFiles } from './itemTags'
 import { KUBEJS_DIR } from './kubejs'
 import { RECIPE_PATH, readRecipe, type ProcessingRecipe } from './recipes'
 
@@ -22,13 +22,17 @@ export interface KubeJsRecipes {
   readonly scriptsChangeRecipes: boolean
   /** kubejs/data/<namespace>/tags/items/（1.21 は tags/item/）のアイテムのタグ。入れ子のタグはたどらない（itemTags.ts） */
   readonly itemTags: ItemTagFiles
+  /** kubejs/data/<namespace>/tags/blocks/（1.21 は tags/block/）のブロックのタグ（#310） */
+  readonly blockTags: ItemTagFiles
+  /** kubejs/data/<namespace>/tags/fluids/（1.21 は tags/fluid/）の液体のタグ（#310） */
+  readonly fluidTags: ItemTagFiles
   readonly problems: string[]
 }
 
-/** kubejs/data/<namespace>/recipes/ のレシピ、tags/items/ のアイテムのタグと、kubejs/server_scripts/ のスクリプトがレシピを変えているかを読む */
+/** kubejs/data/<namespace>/recipes/ のレシピ、tags/ のアイテム・ブロック・液体のタグと、kubejs/server_scripts/ のスクリプトがレシピを変えているかを読む */
 export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecipes> {
   const recipes: ProcessingRecipe[] = []
-  const itemTags: ItemTagFiles = {}
+  const tagSet = { itemTags: {} as ItemTagFiles, blockTags: {} as ItemTagFiles, fluidTags: {} as ItemTagFiles }
   const problems: string[] = []
   const decoder = new TextDecoder('utf-8')
   let scriptsChangeRecipes = false
@@ -57,11 +61,11 @@ export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecip
 
   await visit(KUBEJS_DATA_DIR, 0, async (path) => {
     const relative = path.slice(KUBEJS_DIR.length + 1)
-    const tag = ITEM_TAG_PATH.exec(relative)
+    const tag = tagFileOf(relative)
     if (tag) {
       const file = readItemTagFile(parseLenientJson(decoder.decode(await source.read(path))))
-      const id = `${tag[1]}:${tag[2]}`
-      if (file) itemTags[id] = mergeItemTagFile(Object.hasOwn(itemTags, id) ? itemTags[id] : undefined, file)
+      const tags = tagsOfKind(tagSet, tag.kind)
+      if (file) tags[tag.id] = mergeItemTagFile(Object.hasOwn(tags, tag.id) ? tags[tag.id] : undefined, file)
       return
     }
     const m = RECIPE_PATH.exec(relative)
@@ -73,5 +77,5 @@ export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecip
     if (scriptsChangeRecipes || !path.toLowerCase().endsWith('.js')) return
     if (RECIPE_EVENT.test(decoder.decode(await source.read(path)))) scriptsChangeRecipes = true
   })
-  return { recipes, scriptsChangeRecipes, itemTags, problems }
+  return { recipes, scriptsChangeRecipes, ...tagSet, problems }
 }

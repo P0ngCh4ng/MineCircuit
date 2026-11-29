@@ -209,12 +209,33 @@ describe('scanJar のレシピ', () => {
     expect(isWantedJarEntry('data/c/tags/fluid/milk.json')).toBe(true)
   })
 
+  it('ブロックのタグ（tags/blocks/、1.21 は tags/block/）も読む。jar の中の jar の分は外の jar のあとに足す（#310）', () => {
+    const inner = fakeJar({ files: { 'data/create/tags/blocks/fan_transparent.json': JSON.stringify({ values: ['inner:grate'] }) } })
+    const s = scanJar('deco.jar', fakeJar({
+      files: {
+        'data/create/tags/blocks/fan_transparent.json': JSON.stringify({ values: ['createdeco:brass_bars', '#minecraft:fences'] }),
+        'data/minecraft/tags/block/fences.json': JSON.stringify({ values: ['deco:fence'] }),
+        'data/create/tags/blocks/broken.json': '{ broken',
+      },
+      nestedJars: { 'inner.jar': inner },
+    }))
+    expect(s.blockTags).toEqual({
+      'create:fan_transparent': { replace: false, values: ['createdeco:brass_bars', '#minecraft:fences', 'inner:grate'] },
+      'minecraft:fences': { replace: false, values: ['deco:fence'] },
+    })
+    expect(s.itemTags).toEqual({})
+    expect(s.fluidTags).toEqual({})
+  })
+
   it('isWantedJarEntry はレシピの JSON を取り出し、ほかの data/ は取り出さない', () => {
     expect(isWantedJarEntry('data/create/recipes/milling/wheat.json')).toBe(true)
     expect(isWantedJarEntry('data/create/recipe/milling/wheat.json')).toBe(true)
     expect(isWantedJarEntry('data/create/tags/items/x.json')).toBe(true)
     expect(isWantedJarEntry('data/create/tags/item/x.json')).toBe(true)
-    expect(isWantedJarEntry('data/create/tags/blocks/x.json')).toBe(false)
+    // ブロックのタグも読む（#310）
+    expect(isWantedJarEntry('data/create/tags/blocks/x.json')).toBe(true)
+    expect(isWantedJarEntry('data/create/tags/block/x.json')).toBe(true)
+    expect(isWantedJarEntry('data/create/tags/entity_types/x.json')).toBe(false)
     expect(isWantedJarEntry('data/create/loot_tables/x.json')).toBe(false)
     expect(isWantedJarEntry('data/create/recipes/x.nbt')).toBe(false)
   })

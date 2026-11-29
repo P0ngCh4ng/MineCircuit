@@ -1,6 +1,7 @@
 // アイテムのタグ（#127）。jar・データパックの data/<namespace>/tags/items/（1.21 は tags/item/）の JSON を読み、
 // 読み込みの順にまとめ、入れ子のタグ（`#forge:ores`）をたどって、タグ → アイテムの ID の一覧にする。
 // レシピの材料のタグ（`forge:ores/iron`）がどのアイテムを指すかを調べるのに使う。
+// ブロックのタグ（tags/blocks/）と液体のタグ（tags/fluids/）も同じ形なので、同じ関数で読む（#284・#310）。
 
 /** jar・データパックの中のアイテムのタグのパス。1: namespace、2: tags/items/ の下のパス（.json なし） */
 export const ITEM_TAG_PATH = /^data\/([^/]+)\/tags\/items?\/(.+)\.json$/
@@ -10,6 +11,40 @@ export const ITEM_TAG_PATH = /^data\/([^/]+)\/tags\/items?\/(.+)\.json$/
  * ファイルの形はアイテムのタグと同じなので、同じ関数で読む（#284）
  */
 export const FLUID_TAG_PATH = /^data\/([^/]+)\/tags\/fluids?\/(.+)\.json$/
+
+/**
+ * jar・データパックの中のブロックのタグのパス（1.21 は tags/block/）。1: namespace、2: tags/blocks/ の下のパス（.json なし）。
+ * ファイルの形はアイテムのタグと同じなので、同じ関数で読む（#310）
+ */
+export const BLOCK_TAG_PATH = /^data\/([^/]+)\/tags\/blocks?\/(.+)\.json$/
+
+/** タグの種類（アイテム・ブロック・液体）。読み方と持ち方は同じで、置き場所だけが違う */
+export type TagKind = 'item' | 'block' | 'fluid'
+
+/** jar・データパックの中のタグのファイルなら、種類とタグの名前（`namespace:path`）。ほかは null */
+export function tagFileOf(path: string): { kind: TagKind; id: string } | null {
+  for (const [kind, re] of [
+    ['item', ITEM_TAG_PATH],
+    ['block', BLOCK_TAG_PATH],
+    ['fluid', FLUID_TAG_PATH],
+  ] as const) {
+    const m = re.exec(path)
+    if (m) return { kind, id: `${m[1]}:${m[2]}` }
+  }
+  return null
+}
+
+/** 3つの種類のタグのファイルの集まり */
+export interface TagFileSet {
+  readonly itemTags: ItemTagFiles
+  readonly blockTags: ItemTagFiles
+  readonly fluidTags: ItemTagFiles
+}
+
+/** 種類のタグの集まりを選ぶ */
+export function tagsOfKind(set: TagFileSet, kind: TagKind): ItemTagFiles {
+  return kind === 'item' ? set.itemTags : kind === 'block' ? set.blockTags : set.fluidTags
+}
 
 /**
  * タグのファイル1つ分（または、同じタグのファイルを読み込みの順にまとめたもの）。

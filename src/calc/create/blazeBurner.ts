@@ -5,13 +5,14 @@ import type { BlockState } from '../../domain/blockState'
 import type { RawNbt } from '../../domain/nbt'
 import type { HeatRequirement } from '../../io/modpack/recipes'
 import { nbtBoolean, nbtNumber } from '../nbtValues'
+import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 
 /** 熱の強さ（BlazeBurnerBlock.HeatLevel）。弱い順 */
 export type HeatLevel = 'none' | 'smouldering' | 'fading' | 'kindled' | 'seething'
 
 const HEAT_LEVELS: readonly HeatLevel[] = ['none', 'smouldering', 'fading', 'kindled', 'seething']
 
-function isHeatLevel(v: string | undefined): v is HeatLevel {
+export function isHeatLevel(v: string | undefined): v is HeatLevel {
   return (HEAT_LEVELS as readonly (string | undefined)[]).includes(v)
 }
 
@@ -51,24 +52,22 @@ export function burnerHeat(state: BlockState | null, blockEntity: RawNbt | null)
   return { level, fuelAssumed: true }
 }
 
-/** 弱い熱（`smouldering`）を出すブロック（タグ `create:passive_boiler_heaters`。BasinBlockEntity.getHeatLevelOf） */
-const PASSIVE_HEATERS = new Set([
-  'create:lit_blaze_burner',
-  'minecraft:magma_block',
-  'minecraft:lava',
-  'minecraft:fire',
-  'minecraft:soul_fire',
-  'minecraft:campfire',
-  'minecraft:soul_campfire',
-])
-
-/** ベイスンの真下のブロックの熱の強さ（TP-BASIN-HEAT）。ブレイズバーナーは TP-BURNER-HEAT */
-export function heatBelow(state: BlockState | null, blockEntity: RawNbt | null): BurnerHeat {
+/**
+ * ベイスンの真下のブロックの熱の強さ（TP-BASIN-HEAT。BasinBlockEntity.getHeatLevelOf）。ブレイズバーナーは TP-BURNER-HEAT。
+ * ほかに熱の強さ（`blaze`）を持つブロックはその値。持たなければ、弱い熱を出すブロック（タグ `create:passive_boiler_heaters`。TP-TAG-BLOCK）は
+ * `smouldering`、ほかは熱なし
+ */
+export function heatBelow(state: BlockState | null, blockEntity: RawNbt | null, tags: CreateTags = BUILTIN_CREATE_TAGS): BurnerHeat {
   const burner = burnerHeat(state, blockEntity)
   if (burner) return burner
-  if (!state || !PASSIVE_HEATERS.has(state.id.toString())) return { level: 'none', fuelAssumed: false }
+  if (!state) return { level: 'none', fuelAssumed: false }
+  const saved = state.properties.blaze
+  if (isHeatLevel(saved)) return { level: saved, fuelAssumed: false }
+  const id = state.id.toString()
+  if (!tags.block('create:passive_boiler_heaters', id)) return { level: 'none', fuelAssumed: false }
   // 火の消えた焚き火は熱なし（BlockHelper.isNotUnheated）
-  return { level: state.properties.lit === 'false' ? 'none' : 'smouldering', fuelAssumed: false }
+  const unlit = state.properties.lit === 'false' && tags.block('minecraft:campfires', id)
+  return { level: unlit ? 'none' : 'smouldering', fuelAssumed: false }
 }
 
 /** 熱の条件を満たすか（HeatCondition.testBlazeBurner）。条件がなければ満たす */
