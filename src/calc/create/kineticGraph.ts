@@ -31,6 +31,7 @@ import {
   type WindmillSettings,
 } from './createRunning'
 import type { CreateAddonKineticTable, CreateAddonTables } from './createAddons'
+import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 import type { CreateValueResolver } from './createValueResolver'
 import { largeWheelSpace, waterWheelFlow, waterWheelSideBarrier } from './waterWheel'
 import { beltChains } from './beltChain'
@@ -243,6 +244,8 @@ export class KineticGraph {
     mode: CalcMode = 'saved',
     addons: CreateAddonTables = new Map(),
     boilerWater: BoilerWaterFlow = new BoilerWaterFlow(values.pumpRange().value),
+    /** ブロックのタグ（動かしたときのボイラーの熱・風車の帆・動かせないブロック。ST-RUN-TAGS） */
+    tags: CreateTags = BUILTIN_CREATE_TAGS,
   ): KineticGraph {
     const nodes: KineticNode[] = []
     const byPos = new Map<string, number>()
@@ -253,13 +256,14 @@ export class KineticGraph {
       mode === 'running'
         ? {
             bp,
-            engines: runningSteamEngines(bp, log, issues, boilerWater),
+            engines: runningSteamEngines(bp, log, issues, boilerWater, tags),
             glue: glueBoxes(bp),
             windmill: {
               minimumSails: values.minimumWindmillSails().value,
               sailsPerRPM: values.windmillSailsPerRPM().value,
               maxBlocksMoved: values.maxBlocksMoved().value,
               unmovable: unmovableBySetting((key) => values.contraptionMovement(key).value),
+              tags,
             },
           }
         : null

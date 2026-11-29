@@ -241,10 +241,12 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   | --- | --- | --- | --- |
   | `create:fan_transparent`（ブロック） | 扇風機を通すブロック（`TP-FAN`） | ブレイズバーナー・火のついたブレイズバーナー・帆の枠・安山岩・真鍮・銅の格子・コピーキャットの土台・鉄格子、`#minecraft:campfires`・`#minecraft:fences`・`#minecraft:leaves`（本体の `*_fence`・`*_leaves`）。6.0 の `mangrove_roots`・銅の格子（`*copper_grate`）も入れる | Create Deco の格子・キャットウォーク、Copycats+ の土台。`#minecraft:fences`・`#minecraft:leaves` に入る他の Mod の柵・葉（Create Deco・Tinkers' Construct・Tech Reborn・Ad Astra・Chipped など） |
   | `create:fan_processing_catalysts/<種類>`（ブロックと液体） | 扇風機の処理の種類（`TP-FAN-CATALYST`） | 下の `TP-FAN-CATALYST` の表 | なし |
-  | `create:passive_boiler_heaters`（ブロック） | ベイスンの真下の弱い熱（`TP-BASIN-HEAT`） | ブレイズバーナー・火のついたブレイズバーナー・マグマブロック・溶岩、`#minecraft:campfires`・`#minecraft:fire` | Create Crafts & Additions の液体のブレイズバーナー（`createaddition:liquid_blaze_burner`） |
+  | `create:passive_boiler_heaters`（ブロック） | ベイスンの真下の弱い熱（`TP-BASIN-HEAT`）、ボイラーの弱い熱（create-stress.md の `ST-RUN-BOILER-HEAT`） | ブレイズバーナー・火のついたブレイズバーナー・マグマブロック・溶岩、`#minecraft:campfires`・`#minecraft:fire` | Create Crafts & Additions の液体のブレイズバーナー（`createaddition:liquid_blaze_burner`） |
   | `minecraft:campfires`（ブロック） | 火の消えた焚き火（`lit=false`）は熱も処理の種類も出さない（`BlockHelper.isNotUnheated`、`AllFanProcessingTypes`） | 焚き火・ソウル焚き火 | なし |
+  | `create:windmill_sails`（ブロック） | 風車の帆（create-stress.md の `ST-RUN-WINDMILL-SAILS`） | 帆の枠・16 色の帆、`#minecraft:wool`（本体の `*_wool`） | `#minecraft:wool` に入るほかの Mod の羊毛（Chipped など）、Ad Astra の毛皮 |
+  | `create:non_movable`・`c:relocation_not_supported`（ブロック） | 動かせないブロック（create-stress.md の `ST-RUN-WINDMILL-ASSEMBLE`） | Immersive Engineering のコネクタ・Bits and Chisels のブロック、`create:track` | 調べていない |
 
-- 応力の計算の規則のうちブロックのタグで決まるもの（ボイラーの熱 `passive_boiler_heaters`、風車の帆 `windmill_sails`、動かせないブロック `non_movable`）は、まだ内蔵の表で決める（create-stress.md の `ST-RUN-BOILER-HEAT`・`ST-RUN-WINDMILL-SAILS`・`ST-RUN-WINDMILL-ASSEMBLE`。#313）。
+- 応力の計算（動かしたとき）も、同じ使い分けでブロックのタグを使う（create-stress.md の `ST-RUN-TAGS`。#313）。
 - タグで決まらない規則は、内蔵の表のまま。大きな水車の周りの置き換えられるブロック（`ST-WATER-WHEEL-LARGE-SPACE`）は、1.18 は Material、1.20 からはブロックの性質（`canBeReplaced`）で決まり、タグではない。Farmer's Delight の jar が足す `create:fan_heaters` は、Create の jar にこのタグのファイルがなく、扇風機の規則（`AllFanProcessingTypes`）が見るのは `fan_processing_catalysts` のタグなので使わない。
 
 ### 機械が使うレシピの種類（#283）

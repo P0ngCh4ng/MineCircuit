@@ -1,4 +1,5 @@
 // Create の計算が使うブロックのタグと液体のタグ（docs/create-throughput.md「ブロックのタグ・液体のタグ」。#310）。
+// 応力の計算（動かしたとき）のタグも答える（docs/create-stress.md の ST-RUN-TAGS。#313）。
 // タグの持ち主（namespace の Mod）の jar を読めたときは Modpack のタグ（RecipeBook の blockTags・fluidTags）だけで決め、
 // 読めないときは内蔵の表（Create の jar と Minecraft 本体の jar の中身）で補う（TP-TAG-BLOCK。#316）。
 // 属性フィルターの in_tag（TP-FILTER-ATTRIBUTE）のために、アイテムのタグも答える。
@@ -27,7 +28,15 @@ const vanillaSuffix = (suffix: string) => (id: string) => id.startsWith('minecra
 type CatalystTag = `create:fan_processing_catalysts/${'splashing' | 'haunting' | 'smoking' | 'blasting'}`
 
 /** Create の計算が使うブロックのタグ（`#` なし） */
-export type CreateBlockTag = 'minecraft:campfires' | 'minecraft:fire' | 'create:fan_transparent' | 'create:passive_boiler_heaters' | CatalystTag
+export type CreateBlockTag =
+  | 'minecraft:campfires'
+  | 'minecraft:fire'
+  | 'create:fan_transparent'
+  | 'create:passive_boiler_heaters'
+  | 'create:windmill_sails'
+  | 'create:non_movable'
+  | 'c:relocation_not_supported'
+  | CatalystTag
 /** Create の計算が使う液体のタグ（`#` なし） */
 export type CreateFluidTag = CatalystTag
 
@@ -35,6 +44,39 @@ export type CreateFluidTag = CatalystTag
 const CAMPFIRES = ['minecraft:campfire', 'minecraft:soul_campfire']
 /** 本体の `minecraft:fire` */
 const FIRE = ['minecraft:fire', 'minecraft:soul_fire']
+/** 帆の色（`create:<色>_sail`） */
+const SAIL_COLORS = [
+  'white',
+  'orange',
+  'magenta',
+  'light_blue',
+  'yellow',
+  'lime',
+  'pink',
+  'gray',
+  'light_gray',
+  'cyan',
+  'purple',
+  'blue',
+  'brown',
+  'green',
+  'red',
+  'black',
+]
+/** Immersive Engineering のコネクタ（Create の jar の `create:non_movable`） */
+const IE_NON_MOVABLE = [
+  'connector_lv',
+  'connector_lv_relay',
+  'connector_mv',
+  'connector_mv_relay',
+  'connector_hv',
+  'connector_hv_relay',
+  'connector_bundled',
+  'connector_structural',
+  'connector_redstone',
+  'connector_probe',
+  'breaker_switch',
+].map((path) => `immersiveengineering:${path}`)
 
 /**
  * 内蔵の表（Create Fabric 0.5.1-f の jar の `data/create/tags/`、入れ子の本体のタグは 1.18.2 の中身。6.0 で足したものも入れる）。
@@ -65,6 +107,15 @@ const BUILTIN_BLOCK_TAGS: Readonly<Record<CreateBlockTag, BuiltinTag>> = {
     // #minecraft:campfires・#minecraft:fire
     vanilla: { ids: [...CAMPFIRES, ...FIRE] },
   },
+  'create:windmill_sails': {
+    ids: ['create:sail_frame', ...SAIL_COLORS.map((c) => `create:${c}_sail`)],
+    // #minecraft:wool
+    vanilla: { ids: [], test: vanillaSuffix('_wool') },
+  },
+  // 0.5.1-f は Bits and Chisels も入れる（6.0 は Immersive Engineering の分だけ）
+  'create:non_movable': { ids: [...IE_NON_MOVABLE, 'bitsandchisels:bits_block'] },
+  // c は Mod ではないので、持ち主の jar を読めたことにはならず、いつも内蔵の表でも補う
+  'c:relocation_not_supported': { ids: ['create:track'] },
   'create:fan_processing_catalysts/splashing': { ids: [] },
   'create:fan_processing_catalysts/haunting': { ids: ['create:lit_blaze_burner', 'minecraft:soul_fire', 'minecraft:soul_campfire'] },
   'create:fan_processing_catalysts/smoking': { ids: ['create:blaze_burner', 'create:lit_blaze_burner', 'minecraft:fire', 'minecraft:campfire'] },

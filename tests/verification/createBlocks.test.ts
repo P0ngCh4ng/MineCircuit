@@ -54,6 +54,8 @@ describe('ブロックの一覧', () => {
       // ブロックのタグの名前（createBlockTags.ts。#310）
       'fan_transparent',
       'passive_boiler_heaters',
+      'windmill_sails',
+      'non_movable',
       // 属性フィルターと、その data component・属性の種類の名前（attributeFilter.ts。#316）
       'attribute_filter',
       'attribute_filter_whitelist_mode',
