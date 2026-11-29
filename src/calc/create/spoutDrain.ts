@@ -153,11 +153,11 @@ function worldFluid(s: BlockState): string | null {
 }
 
 /**
- * ホースプーリーの液体（TP-SPOUT-HOSE-PULLEY）。管は `horizontal_facing` の反時計回りの面だけにつながる。
+ * ホースプーリーの液体（TP-SPOUT-HOSE-PULLEY）。管は `facing` の反時計回りの面だけにつながる。
  * 生データの `Tank` の液体、空なら真下の空気でない最初のブロックの液体の水源
  */
 function hosePulleyFluid(bp: Blueprint, pos: Vec3, s: BlockState, entered: Direction): string | null {
-  const facing = s.properties.horizontal_facing
+  const facing = s.properties.facing
   if (!facing || !isDirection(facing) || clockwise(facing) !== entered) return null
   const tank = nbtCompound(bp.blockEntityAt(pos), 'Tank')
   const name = nbtString(tank, 'FluidName') ?? nbtString(tank, 'id') ?? nbtString(nbtCompound(tank, 'Fluid'), 'id')

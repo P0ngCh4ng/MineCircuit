@@ -599,7 +599,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 計算では、生データのタンクに液体があればその液体を使う。そのうえで、回っているポンプが管でスパウトに液体を送っていなければ、「タンクの中身を使い切ると止まる」と仮定に載せる（物は止めずに、入れ続けるとして計算する）。
   - 出典：`fluids/spout/SpoutBlockEntity.java`（`whenItemHeld`）。
 - `TP-SPOUT-HOSE-PULLEY` ホースプーリー（`create:hose_pulley`）を液体の出どころとして読む：
-  - 管がつながるのは、`horizontal_facing` の反時計回りの面だけ（`HosePulleyBlock.hasPipeTowards`）。ほかの面から来た管は、ホースプーリーにつながらない。
+  - 管がつながるのは、`facing` の反時計回りの面だけ（`HosePulleyBlock.hasPipeTowards`）。ほかの面から来た管は、ホースプーリーにつながらない。
   - 液体は、生データの `Tank`（1.18 は `FluidName`、1.21 は `Fluid.id` か `id`）に液体があればその液体。空なら、ホースプーリーの真下を 128 ブロック（設定の `hosePulleyRange`、初期値 128）まで見て、空気でない最初のブロックが液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）ならその液体（ホースは空気の中を下り、液体に入って吸う）。どちらでもなければ出どころにしない。
   - 出典：`fluids/hosePulley/HosePulleyBlock.java`（`hasPipeTowards`）、`fluids/hosePulley/HosePulleyBlockEntity.java`（`write` の `Tank`・`Offset`）、`infrastructure/config/CFluids.java`（`hosePulleyRange`）。真下の見方は、このアプリの決めごと（ホースの長さ `Offset` は見ない）。
 - `TP-SPOUT-VALVE` 液体のバルブ（`create:fluid_valve`）：
