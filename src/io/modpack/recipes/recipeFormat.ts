@@ -39,6 +39,8 @@ export interface ProcessingRecipe {
   readonly fluidIngredients?: FluidIngredient[]
   /** できる液体の ID。液体ができる種類で、液体ができるものだけが持つ（#283。TP-BASIN-FLUID-RESULT） */
   readonly fluidResults?: string[]
+  /** できる液体の量（1つ目の液体の `amount`）。ドレインのレシピ（`create:emptying`）で、書いてあるものだけが持つ（#315。TP-ITEM-DRAIN-AMOUNT） */
+  readonly fluidResultAmount?: number
 }
 
 /** 液体の材料1つ分。どれか1つが合えばよい */
@@ -275,6 +277,14 @@ export function readFluidResults(value: unknown): string[] {
     if (id !== null) out.push(id)
   }
   return out
+}
+
+/** できる液体の量（1つ目の液体の `amount`。`EmptyingRecipe.getResultingFluid`）。なければ null（#315） */
+export function fluidResultAmount(value: unknown): number | null {
+  if (!Array.isArray(value)) return null
+  const first = value.find((v) => isObject(v) && ('amount' in v || 'fluid' in v))
+  const amount = isObject(first) ? first.amount : null
+  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : null
 }
 
 /** 液体の材料の量（最初に見つかった液体の材料の `amount`）。なければ null（#282） */

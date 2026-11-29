@@ -57,6 +57,7 @@ import {
   type FluidUnit,
   type SpoutFluid,
 } from './spoutDrain'
+import type { PipedSupply } from './pipePressure'
 import {
   CRAFTER_ID,
   crafterCovered,
@@ -901,7 +902,7 @@ class ItemTracer {
       } else {
         this.env.log.add('アイテムドレインで抜いた液体は、つながった管から抜けるとした', pos)
         const unit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(pos))
-        limit = this.pipedLimit(outlet.rpm, drainedAmount(proc, unit), unit, outlet.branched, '抜いた液体の行き先は、受け取り続けるとした')
+        limit = this.pipedLimit(outlet.supply, drainedAmount(proc, unit), unit, '抜いた液体の行き先は、受け取り続けるとした')
       }
     }
     const flows = proc ? this.applyFluidProcess(pos, proc, flow, { pos, from }, limit) : [flow]
@@ -1118,19 +1119,21 @@ class ItemTracer {
   }
 
   /**
-   * 管で送る液体で決まる、1分に処理できる数（TP-PUMP-FLOW）。rpm は送る道のポンプの |回転数|（分からなければ null。
+   * 管で送る液体で決まる、1分に処理できる数（TP-PUMP-FLOW）。supply は 1 tick に届く量（分からなければ null。
    * 回っているとしたことは仮定に載せてある）、need は1回に使う量（分からなければ null）。抑えないときは null。
    * endless は液体の出どころ・行き先の仮定の文
    */
-  private pipedLimit(rpm: number | null, need: number | null, unit: FluidUnit, branched: boolean, endless: string): PipedLimit | null {
-    if (need === null || rpm === null) return null
-    const r = pipedRate(rpm, need, unit)
+  private pipedLimit(supply: PipedSupply | null, need: number | null, unit: FluidUnit, endless: string): PipedLimit | null {
+    if (need === null || supply === null) return null
+    const r = pipedRate(supply.perTick, need, unit)
     const assumptions = [endless]
-    if (branched) assumptions.push('液体の管が分かれているが、圧力と液体は分かれないとして、ポンプが送る量を出した（ゲームでは送る量が減る）')
+    // ほかの行き先が受け取らなくなると、その分はここへ回る（FluidNetwork.tick）
+    if (supply.shared) assumptions.push('液体の管の行き先が2つ以上あるので、ほかの行き先も受け取り続けるとして、送る量を等しく分けた')
+    const why = [supply.reduced ? '管の分かれ目で圧力が分かれた' : null, supply.shared ? 'ほかの行き先と等しく分けた' : null].filter((t) => t !== null)
     return {
       perMinute: r.perMinute,
-      source: branched ? 'assumed' : 'builtin',
-      note: `ポンプ（${formatRate(rpm)} RPM）が送る液体は ${formatRate(r.mbPerSecond)} mB/秒。1回に ${fluidAmountText(need, unit)} 使うので、1分に ${formatRate(r.perMinute)} 回まで`,
+      source: supply.shared ? 'assumed' : 'builtin',
+      note: `ポンプが送る液体は ${formatRate(r.mbPerSecond)} mB/秒${why.length > 0 ? `（${why.join('・')}量）` : ''}。1回に ${fluidAmountText(need, unit)} 使うので、1分に ${formatRate(r.perMinute)} 回まで`,
       assumptions,
     }
   }
@@ -1259,7 +1262,7 @@ class ItemTracer {
     const supplied = sf.supply[fluid]
     const unit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos))
     const limit =
-      supplied === undefined ? null : this.pipedLimit(supplied, requiredFluidAmount(proc), unit, sf.branched, 'スパウトへ送る液体の出どころは尽きないとした')
+      supplied === undefined ? null : this.pipedLimit(supplied, requiredFluidAmount(proc), unit, 'スパウトへ送る液体の出どころは尽きないとした')
     return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom }, limit)
   }
 
@@ -1552,11 +1555,13 @@ class ItemTracer {
         const first = fluidIngredientsOf(r)[0]
         if (!first) return null
         if (inputTankFluids(be).some((f) => fluidAccepts(first, f, this.env.recipes))) return null
-        const rpms = piped.candidates.filter((f) => fluidAccepts(first, f, this.env.recipes)).map((f) => piped.supply[f] ?? null)
-        if (rpms.length === 0) return null
-        const known = rpms.filter((v): v is number => v !== null)
-        const rpm = known.length > 0 ? Math.max(...known) : null
-        return this.pipedLimit(rpm, r.fluidAmount ?? null, fluidUnitOf(bp, be), piped.branched, 'ベイスンへ送る液体の出どころは尽きないとした')
+        // 合う液体が2つ以上届くなら、一番多く届くもの
+        const known = piped.candidates
+          .filter((f) => fluidAccepts(first, f, this.env.recipes))
+          .map((f) => piped.supply[f] ?? null)
+          .filter((v): v is PipedSupply => v !== null)
+        const best = known.sort((a, b) => b.perTick - a.perTick)[0] ?? null
+        return this.pipedLimit(best, r.fluidAmount ?? null, fluidUnitOf(bp, be), 'ベイスンへ送る液体の出どころは尽きないとした')
       },
     }
   }
@@ -2454,7 +2459,7 @@ interface RecipeGate {
 /** 管で送る液体で決まる、1分に処理できる数（TP-PUMP-FLOW。#305） */
 interface PipedLimit {
   readonly perMinute: number
-  /** 出どころ。管が分かれていれば仮定 */
+  /** 出どころ。行き先が2つ以上で、送る量をほかの行き先と等しく分けたなら仮定（TP-PUMP-FLOW） */
   readonly source: Provenance
   /** この数で抑えたときに、プローブに書く文 */
   readonly note: string

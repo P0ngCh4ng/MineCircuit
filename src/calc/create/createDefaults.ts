@@ -76,6 +76,9 @@ export const PASSIVE_ENGINE_EFFICIENCY = 1 / 8
 /** ボイラーの段階の上限（BoilerData。#243） */
 export const MAX_BOILER_LEVEL = 18
 
+/** ボイラーの段階1つに要る水（mB/tick。BoilerData.waterSupplyPerLevel。Fabric は 81 倍の droplet。#315） */
+export const BOILER_WATER_PER_LEVEL = 10
+
 /** 回転数を nbt の設定値で決めるブロックの初期値（CreativeMotorBlockEntity・SpeedControllerBlockEntity の DEFAULT_SPEED） */
 export const DEFAULT_SCROLL_SPEED = 16
 

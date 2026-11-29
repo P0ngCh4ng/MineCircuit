@@ -198,7 +198,21 @@ describe('readRecipe', () => {
       duration: 0,
       results: [{ item: 'minecraft:glass_bottle', count: 1, chance: 1 }],
       ingredients: [{ items: ['minecraft:honey_bottle'], tags: [] }],
+      fluidResultAmount: 250,
     })
+  })
+
+  it('[TP-ITEM-DRAIN-AMOUNT] 液体を抜くレシピ（#315）は、できる液体の量を持つ。1.18 の { fluid, amount } と 1.21 の { id, amount }。量がなければ持たない', () => {
+    const emptying = (results: unknown[]) => readRecipe('x:emptying/jar', { type: 'create:emptying', ingredients: [{ item: 'x:jar' }], results })
+    expect(emptying([{ item: 'x:empty_jar' }, { fluid: 'x:jam', amount: 20250 }])?.fluidResultAmount).toBe(20250)
+    expect(emptying([{ id: 'x:empty_jar' }, { id: 'x:jam', amount: 500 }])?.fluidResultAmount).toBe(500)
+    for (const results of [[{ item: 'x:empty_jar' }, { fluid: 'x:jam' }], [{ fluid: 'x:jam', amount: 0 }], [{ item: 'x:empty_jar' }]]) {
+      const r = emptying(results)
+      expect(r && 'fluidResultAmount' in r).toBe(false)
+    }
+    expect(readRecipe('x:emptying/odd', { type: 'create:emptying', ingredients: [{ item: 'x:jar' }], results: 'x:jam' })).not.toHaveProperty('fluidResultAmount')
+    // 液体を抜くレシピのほかは、できる液体の量を読まない
+    expect(readRecipe('x:mixing/jam', { type: 'create:mixing', ingredients: [{ item: 'x:berry' }], results: [{ fluid: 'x:jam', amount: 250 }] })).not.toHaveProperty('fluidResultAmount')
   })
 
   it('[TP-RECIPE-TYPES] 料理のレシピ（#235）：材料は ingredient、できる物は result（1.18 は文字列、1.21 は { id, count }）。cookingtime は読まない', () => {
