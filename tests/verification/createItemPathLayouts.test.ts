@@ -87,6 +87,10 @@ const CHEST = state('minecraft:chest', { facing: 'north', type: 'single', ...W }
 const CHEST_NBT = nbt.compound({ Items: nbt.list('compound') })
 const chest = (pos: Vec3): Cell => ({ pos, state: CHEST, nbt: CHEST_NBT })
 const DEPOT = state('create:depot')
+const depot = (pos: Vec3): Cell => ({ pos, state: DEPOT })
+/** 下向きのホッパー。落ちてきた物を拾う（チェストは拾わない。TP-RECEIVE-DROP） */
+const HOPPER = state('minecraft:hopper', { enabled: 'true', facing: 'down' })
+const hopper = (pos: Vec3): Cell => ({ pos, state: HOPPER })
 const WATER = state('minecraft:water', { level: '0' })
 const SPOUT_WATER = nbt.compound({ Tanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound({ FluidName: nbt.string('minecraft:water') }) })]) })
 /** 上だけがつながる液体の管（アイテムドレインの下に置くと、液体を抜く管になる） */
@@ -113,11 +117,11 @@ const BELT_2 = belt(5)
 const cased = (cs: readonly Cell[]): Cell[] =>
   cs.map((c) => ({ ...c, state: new BlockState(c.state.id, { ...c.state.properties, casing: 'true' }) }))
 
-/** ベルトの両端の先のチェストと、両端の物の入口・プーリーの動力源。回転数の符号で進む向きが変わる。casing ならケースを付ける */
+/** ベルトの両端の先のデポ（チェストはベルトから受け取らない。TP-RECEIVE-BELT）と、両端の物の入口・プーリーの動力源。回転数の符号で進む向きが変わる。casing ならケースを付ける */
 function beltLine(rpm: number, item: string, z = 4, casing = false): Layout {
   const line = z === 4 ? BELT : BELT_2
   return {
-    cells: [...(casing ? cased(line) : line), chest([1, 1, z]), chest([7, 1, z])],
+    cells: [...(casing ? cased(line) : line), depot([1, 1, z]), depot([7, 1, z])],
     items: [
       { pos: [2, 1, z], item },
       { pos: [6, 1, z], item },
@@ -176,7 +180,7 @@ const LAYOUTS: readonly LayoutDef[] = [
       BOTH.map((rpm) =>
         join(
           beltLine(rpm, 'minecraft:cobblestone'),
-          cells({ pos: [4, 2, 4], state: s }, chest([3, 2, 4]), chest([5, 2, 4]), chest([4, 2, 3]), chest([4, 2, 5])),
+          cells({ pos: [4, 2, 4], state: s }, depot([3, 2, 4]), depot([5, 2, 4]), depot([4, 2, 3]), depot([4, 2, 5])),
           // 後ろのチェストから押し出す物
           items('minecraft:stick', [3, 2, 4], [5, 2, 4], [4, 2, 3], [4, 2, 5]),
         ),
@@ -235,14 +239,14 @@ const LAYOUTS: readonly LayoutDef[] = [
     holds: true,
     build: (s) => [
       join(
-        cells({ pos: [4, 1, 4], state: DEPOT }, { pos: [4, 3, 4], state: s }, extractor([5, 1, 4], 'east'), chest([5, 0, 4])),
+        cells({ pos: [4, 1, 4], state: DEPOT }, { pos: [4, 3, 4], state: s }, extractor([5, 1, 4], 'east'), hopper([5, 0, 4])),
         items('minecraft:iron_ingot', [4, 1, 4]),
         source([4, 3, 4]),
       ),
     ],
   },
   {
-    name: 'ベイスンの上のプレス・ミキサー（下のまわりにチェスト）',
+    name: 'ベイスンの上のプレス・ミキサー（下のまわりにホッパー）',
     ids: ['create:basin', 'create:mechanical_mixer'],
     holds: true,
     build: (s) => {
@@ -260,10 +264,10 @@ const LAYOUTS: readonly LayoutDef[] = [
             cells(
               { pos: [4, 1, 4], state: b },
               { pos: [4, 3, 4], state: m },
-              chest([3, 0, 4]),
-              chest([5, 0, 4]),
-              chest([4, 0, 3]),
-              chest([4, 0, 5]),
+              hopper([3, 0, 4]),
+              hopper([5, 0, 4]),
+              hopper([4, 0, 3]),
+              hopper([4, 0, 5]),
               // 下向きのベイスンから取り出す
               extractor([3, 1, 4], 'west'),
             ),
@@ -312,7 +316,7 @@ const LAYOUTS: readonly LayoutDef[] = [
     build: (s) => BOTH.map((rpm) => join(beltLine(rpm, 'minecraft:bucket'), cells({ pos: [4, 3, 4], state: s, nbt: SPOUT_WATER }))),
   },
   {
-    name: 'ベルトの端のアイテムドレイン（先にチェスト）',
+    name: 'ベルトの端のアイテムドレイン（先にデポ）',
     ids: ['create:item_drain'],
     holds: true,
     build: (s) =>
@@ -324,8 +328,8 @@ const LAYOUTS: readonly LayoutDef[] = [
           { pos: [7, 1, 4] as Vec3, state: s },
           { pos: [1, 0, 4] as Vec3, state: DRAIN_OUTLET },
           { pos: [7, 0, 4] as Vec3, state: DRAIN_OUTLET },
-          chest([0, 1, 4]),
-          chest([8, 1, 4]),
+          depot([0, 1, 4]),
+          depot([8, 1, 4]),
         ],
         items: beltLine(rpm, 'minecraft:potion').items,
         sources: beltLine(rpm, 'minecraft:potion').sources,
@@ -336,11 +340,11 @@ const LAYOUTS: readonly LayoutDef[] = [
     ids: ['create:millstone'],
     holds: true,
     build: (s) => [
-      join(cells({ pos: [4, 2, 4], state: s }, extractor([5, 2, 4], 'east'), chest([5, 1, 4])), items('minecraft:wheat', [4, 2, 4]), source([4, 2, 4])),
+      join(cells({ pos: [4, 2, 4], state: s }, extractor([5, 2, 4], 'east'), hopper([5, 1, 4])), items('minecraft:wheat', [4, 2, 4]), source([4, 2, 4])),
     ],
   },
   {
-    name: '粉砕ホイールの組（下にチェスト）',
+    name: '粉砕ホイールの組（下にデポ）',
     ids: ['create:crushing_wheel', 'create:crushing_wheel_controller'],
     holds: true,
     build: (s) => {
@@ -348,7 +352,7 @@ const LAYOUTS: readonly LayoutDef[] = [
       const controller = s.id.path === 'crushing_wheel_controller' ? s : state('create:crushing_wheel_controller', { valid: 'true' })
       return [
         join(
-          cells({ pos: [3, 2, 4], state: wheel }, { pos: [5, 2, 4], state: wheel }, { pos: [4, 2, 4], state: controller }, chest([4, 1, 4])),
+          cells({ pos: [3, 2, 4], state: wheel }, { pos: [5, 2, 4], state: wheel }, { pos: [4, 2, 4], state: controller }, depot([4, 1, 4])),
           items('minecraft:gravel', [4, 2, 4]),
           // 2つのホイールは内向きに回す（西のホイールが負。TP-CRUSHING-FACING）
           source([3, 2, 4], -RPM),
@@ -358,13 +362,13 @@ const LAYOUTS: readonly LayoutDef[] = [
     },
   },
   {
-    name: 'ソー（まわりにチェスト）',
+    name: 'ソー（まわりにデポ）',
     ids: ['create:mechanical_saw'],
     holds: true,
     build: (s) =>
       BOTH.map((rpm) =>
         join(
-          cells({ pos: [4, 2, 4], state: s }, chest([3, 2, 4]), chest([5, 2, 4]), chest([4, 2, 3]), chest([4, 2, 5])),
+          cells({ pos: [4, 2, 4], state: s }, depot([3, 2, 4]), depot([5, 2, 4]), depot([4, 2, 3]), depot([4, 2, 5])),
           items('minecraft:oak_log', [4, 2, 4]),
           source([4, 2, 4], rpm),
         ),
@@ -388,7 +392,7 @@ const LAYOUTS: readonly LayoutDef[] = [
           { pos: [4, 1, 6], state: DEPOT },
           { pos: [4, 3, 6], state: state('create:mechanical_press', { facing: 'east' }) },
           extractor([5, 1, 6], 'east'),
-          chest([5, 0, 6]),
+          hopper([5, 0, 6]),
         ),
         items('minecraft:iron_ingot', [4, 1, 2]),
         source([4, 1, 4]),
@@ -413,7 +417,7 @@ const LAYOUTS: readonly LayoutDef[] = [
         const depot = addVec3(c, [v[0] * 2, v[1] * 2, v[2] * 2])
         const side: Direction = d === 'up' || d === 'down' ? 'east' : clockwise(d)
         const funnel = addVec3(depot, directionVector(side))
-        parts.push({ pos: addVec3(c, v), state: WATER }, { pos: depot, state: DEPOT }, extractor(funnel, side), chest(addVec3(funnel, [0, -1, 0])))
+        parts.push({ pos: addVec3(c, v), state: WATER }, { pos: depot, state: DEPOT }, extractor(funnel, side), hopper(addVec3(funnel, [0, -1, 0])))
         depots.push(depot)
       }
       return BOTH.map((rpm) => join(cells(...parts), items('minecraft:gravel', ...depots), source(c, rpm)))

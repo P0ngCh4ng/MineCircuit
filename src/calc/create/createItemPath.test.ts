@@ -150,7 +150,7 @@ describe('物の通り道', () => {
 
   it('[TP-BLOCK-BELT] ベルト：進む向きは (回転数 < 0) XOR (軸が X) なら負の向き。端の先の入れ物に渡す', () => {
     const fx = () =>
-      belt(blueprintFixture().place([0, 0, 0], 'minecraft:chest', chest).place([4, 0, 0], 'minecraft:chest', chest), 0, 0, [1, 2, 3], 'east')
+      belt(blueprintFixture().place([0, 0, 0], 'create:depot').place([4, 0, 0], 'create:depot'), 0, 0, [1, 2, 3], 'east')
     const speeds = (rpm: number) => ({ '1,0,0': rpm, '2,0,0': rpm, '3,0,0': rpm })
     // 軸が X で回転数 > 0 なら負の向き（west）
     const west = trace(fx(), [port([2, 0, 0], 'minecraft:stone')], speeds(32)).result
@@ -163,12 +163,12 @@ describe('物の通り道', () => {
     const south = blueprintFixture()
       .place([0, 0, 0], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'start' })
       .place([0, 0, 1], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'end' })
-      .place([0, 0, 2], 'minecraft:barrel', chest)
+      .place([0, 0, 2], 'create:depot')
     expect(sinkOf(trace(south, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': 8, '0,0,1': 8 }).result, '0,0,2', 'minecraft:stone')).toBe(1)
   })
 
   it('[TP-PATH-MOTIONS][TP-MOTION-SHAPE] 物の動き：ベルトは区間ごとに回転数 ÷ 24 の速さで、端の先へもベルトの速さで動く（#231、#233）', () => {
-    const fx = belt(blueprintFixture().place([4, 0, 0], 'minecraft:chest', chest), 0, 0, [1, 2, 3], 'east')
+    const fx = belt(blueprintFixture().place([4, 0, 0], 'create:depot'), 0, 0, [1, 2, 3], 'east')
     const { result } = trace(fx, [port([1, 0, 0], 'minecraft:stone', 2)], { '1,0,0': -48, '2,0,0': -48, '3,0,0': -48 })
     expect(result.moves).toEqual([
       { from: [1, 0, 0], to: [2, 0, 0], item: 'minecraft:stone', rate: 2, seconds: 0.5, hold: 0 },
@@ -296,7 +296,7 @@ describe('物の通り道', () => {
   it('[TP-EJECTOR] イジェクター：生データの距離のマスへ放物線で投げる。距離がなければ横 1 と仮定、止まっていれば投げない（#233）', () => {
     const fx = blueprintFixture({ size: [5, 4, 2] })
       .place([0, 0, 0], 'create:weighted_ejector', { facing: 'east' }, nbt.compound({ HorizontalDistance: nbt.int(3), VerticalDistance: nbt.int(1) }))
-      .place([3, 1, 0], 'minecraft:chest', chest)
+      .place([3, 1, 0], 'create:depot')
       .place([0, 0, 1], 'create:weighted_ejector', { facing: 'east' })
       .place([1, 0, 1], 'create:depot')
     const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:stone'), port([0, 0, 1], 'minecraft:dirt')], { '0,0,0': 32, '0,0,1': 32 })
@@ -323,8 +323,8 @@ describe('物の通り道', () => {
       belt(f, 0, 1, [0, 1, 2], 'east')
       belt(f, 0, 2, [0, 1, 2], 'east')
       return f
-        .place([3, 0, 1], 'minecraft:chest', chest)
-        .place([3, 0, 2], 'minecraft:chest', chest)
+        .place([3, 0, 1], 'create:depot')
+        .place([3, 0, 2], 'create:depot')
         .place([1, 1, 2], 'create:brass_tunnel')
     }
     const speeds = { '0,0,1': -24, '1,0,1': -24, '2,0,1': -24, '0,0,2': -24, '1,0,2': -24, '2,0,2': -24 }
@@ -352,7 +352,7 @@ describe('物の通り道', () => {
 
   it('[TP-ANDESITE-TUNNEL] 安山岩のトンネル：1個ずつ流れるとして、横へは分けずに素通りし、横に口があれば仮定に載せる（#233）', () => {
     const fx = belt(blueprintFixture({ size: [4, 2, 2] }), 0, 1, [0, 1, 2], 'east')
-      .place([3, 0, 1], 'minecraft:chest', chest)
+      .place([3, 0, 1], 'create:depot')
       .place([1, 1, 1], 'create:andesite_tunnel')
       .place([1, 0, 0], 'create:depot')
     const { result, log } = trace(fx, [port([0, 0, 1], 'minecraft:stone')], { '0,0,1': -24, '1,0,1': -24, '2,0,1': -24 })
@@ -381,7 +381,7 @@ describe('物の通り道', () => {
     const fx = belt(blueprintFixture({ size: [4, 1, 2] }), 0, 0, [0, 1], 'east')
       .place([2, 0, 0], 'create:item_drain')
       .place([2, 0, 1], 'create:fluid_pipe', outletPipe)
-      .place([3, 0, 0], 'minecraft:chest', chest)
+      .place([3, 0, 0], 'create:depot')
     const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,0': -24, '1,0,0': -24 })
     expect(sinkOf(result, '3,0,0', 'minecraft:bucket')).toBe(1)
     expect(result.moves.find((m) => m.to.join(',') === '3,0,0')?.seconds).toBe(0.4)
@@ -407,7 +407,7 @@ describe('物の通り道', () => {
     })
     const fx = belt(blueprintFixture({ size: [4, 3, 1] }), 0, 0, [0, 1, 2], 'east')
       .place([1, 2, 0], 'create:spout', {}, water)
-      .place([3, 0, 0], 'minecraft:chest', chest)
+      .place([3, 0, 0], 'create:depot')
     const speeds = { '0,0,0': -24, '1,0,0': -24, '2,0,0': -24 }
     const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:glass_bottle')], speeds)
     expect(sinkOf(result, '3,0,0', 'minecraft:potion')).toBe(1)
@@ -432,8 +432,8 @@ describe('物の通り道', () => {
       .place([1, 0, 0], 'create:belt', { facing: 'east', slope: 'upward', part: 'start' })
       .place([2, 1, 0], 'create:belt', { facing: 'east', slope: 'upward', part: 'middle' })
       .place([3, 2, 0], 'create:belt', { facing: 'east', slope: 'upward', part: 'end' })
-      .place([0, 0, 0], 'minecraft:chest', chest)
-      .place([4, 0, 0], 'minecraft:chest', chest)
+      .place([0, 0, 0], 'create:depot')
+      .place([4, 0, 0], 'create:depot')
     const speeds = (rpm: number) => ({ '1,0,0': rpm, '2,1,0': rpm, '3,2,0': rpm })
     // 東へ：端（3,2,0）の先（4,2,0）は空気なので、下の（4,0,0）に落ちる
     const up = trace(fx, [port([1, 0, 0], 'minecraft:stone')], speeds(-16))
@@ -454,7 +454,7 @@ describe('物の通り道', () => {
   })
 
   it('[TP-BLOCK-BELT-MACHINE] ベルトの上の機械：2段上のプレスで押し、デプロイヤーは通すだけ。間にブロックがあれば処理しない', () => {
-    const fx = belt(blueprintFixture().place([4, 0, 0], 'minecraft:chest', chest), 0, 0, [0, 1, 2, 3], 'east')
+    const fx = belt(blueprintFixture().place([4, 0, 0], 'create:depot'), 0, 0, [0, 1, 2, 3], 'east')
       .place([1, 2, 0], 'create:mechanical_press', { facing: 'north' })
       .place([2, 2, 0], 'create:deployer', { facing: 'down' })
       .place([3, 1, 0], 'minecraft:stone')
@@ -524,7 +524,8 @@ describe('物の通り道', () => {
     expect(sinkOf(result, '0,1,0', 'minecraft:stone')).toBe(1)
     expect(at(result, '0,1,0')?.sinks[0]?.source).toBe('assumed')
     expect(messages(log)).toContain('シュートに扇風機がつながっているが、物は下へ流れるとした')
-    expect(messages(log)).toContain('シュートは上からしか受け取らないので、物はここで止まる')
+    // 斜めのシュートは口が閉じているので、ベルトの端で止まる（TP-RECEIVE-BELT）
+    expect(at(result, '2,2,0')?.notes).toContain('create:chute（(1, 2, 0)）はこの向きからは受け取らないので、物はここで止まる')
     expect(rateOf(result, '1,2,0', 'minecraft:dirt')).toBe(0)
   })
 
@@ -533,7 +534,7 @@ describe('物の通り道', () => {
       .place([0, 1, 0], 'create:crushing_wheel', { axis: 'z' })
       .place([1, 1, 0], 'create:crushing_wheel_controller', { facing: 'down' })
       .place([2, 1, 0], 'create:crushing_wheel', { axis: 'z' })
-      .place([1, 0, 0], 'minecraft:chest', chest)
+      .place([1, 0, 0], 'create:depot')
       // 上下に重ねたホイールの中心は横向き
       .place([1, 3, 2], 'create:crushing_wheel', { axis: 'x' })
       .place([1, 4, 2], 'create:crushing_wheel_controller', { facing: 'east' })
@@ -552,10 +553,10 @@ describe('物の通り道', () => {
   it('[TP-BLOCK-SAW] ソー（上向き）：軸が Z なら回転数 > 0 で +X、軸が X なら回転数 > 0 で −Z へ', () => {
     const fx = blueprintFixture()
       .place([1, 0, 1], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' })
-      .place([2, 0, 1], 'minecraft:chest', chest)
-      .place([0, 0, 1], 'minecraft:chest', chest)
+      .place([2, 0, 1], 'create:depot')
+      .place([0, 0, 1], 'create:depot')
       .place([1, 0, 4], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'true' })
-      .place([1, 0, 3], 'minecraft:chest', chest)
+      .place([1, 0, 3], 'create:depot')
     const { result } = trace(
       fx,
       [port([1, 0, 1], 'minecraft:oak_log', 0.2), port([1, 0, 4], 'minecraft:oak_log', 0.2)],
@@ -576,7 +577,7 @@ describe('物の通り道', () => {
       .place([3, 1, 0], 'create:basin', { facing: 'down' })
       .place([3, 3, 0], 'create:mechanical_press', { facing: 'north' })
       .place([4, 1, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' })
-      .place([4, 0, 0], 'minecraft:chest', chest)
+      .place([4, 0, 0], 'create:depot')
     const { result, log } = trace(
       fx,
       // ミキサーは 256 RPM で1分に 21 回なので、入る数はそれより少なくする
@@ -606,7 +607,9 @@ describe('物の通り道', () => {
     expect(rateOf(result, '1,1,0', 'minecraft:stone')).toBe(1)
     expect(sinkOf(result, '2,0,0', 'minecraft:stone')).toBe(1)
     expect(at(result, '3,1,0')).toBeUndefined()
-    expect(messages(log)).toContain('ファンネルは口の前からしか受け取らないので、物はここで止まる')
+    // ベルトの端の先の、口が横を向いたファンネルは受け取らない（TP-RECEIVE-BELT）
+    expect(at(result, '2,1,1')?.notes).toContain('create:brass_funnel（(1, 1, 1)）はこの向きからは受け取らないので、物はここで止まる')
+    expect(messages(log)).toEqual([])
 
     const fall = trace(fx, [port([0, 3, 1], 'minecraft:stone')])
     expect(messages(fall.log)).toContain('出す先（(0, 2, 2)）が空気で、3 段下までにブロックがないので、その先はたどらない')
@@ -698,7 +701,7 @@ describe('物の通り道', () => {
     expect(at(stopped, '1,0,1')?.notes).toContain('止まっているので、物はここで止まる')
   })
 
-  it('[TP-BLOCK-BLAZE-BURNER] ブレイズバーナー：届いた物は燃料として燃え、溜まらず、仮定にも載せない', () => {
+  it('[TP-BLOCK-BLAZE-BURNER] ブレイズバーナー：機械アームが入れた物は燃料として燃え、溜まらない。燃料になるかは仮定に載せる', () => {
     const points = nbt.list('compound', [
       nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.compound({ X: nbt.int(-1), Y: nbt.int(0), Z: nbt.int(0) }), Mode: nbt.string('TAKE') }),
       nbt.compound({ Type: nbt.string('create:blaze_burner'), Pos: nbt.compound({ X: nbt.int(1), Y: nbt.int(0), Z: nbt.int(0) }), Mode: nbt.string('DEPOSIT') }),
@@ -715,6 +718,9 @@ describe('物の通り道', () => {
     expect(sinkOf(result, '2,0,0', 'minecraft:charcoal')).toBe(0)
     expect(at(result, '2,0,0')?.notes).toContain('燃料として燃やすので、物はここでなくなる')
     expect(messages(log).some((m) => m.includes('blaze_burner'))).toBe(false)
+    expect(messages(log)).toContain(
+      'minecraft:charcoal が燃料になるかと燃える時間は調べていないので、届く物は全部燃やすとした（ゲームでは、燃料でない物は受け取らず、燃える時間が 500 tick 以下になるまで次を受け取らない）',
+    )
     expect(result.moves.filter((m) => m.to.join(',') === '2,0,0')).toHaveLength(1)
   })
 
@@ -940,7 +946,7 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
       .place([0, 1, 0], 'create:crushing_wheel', { axis: 'z' })
       .place([1, 1, 0], 'create:crushing_wheel_controller', { facing: 'down' })
       .place([2, 1, 0], 'create:crushing_wheel', { axis: 'z' })
-      .place([1, 0, 0], 'minecraft:chest', chest)
+      .place([1, 0, 0], 'create:depot')
     const { result } = trace(fx, [port([1, 1, 0], 'minecraft:iron_ore')], { '0,1,0': -64, '2,1,0': 64 })
     expect(moveOf(result, '1,1,0', '1,1,0')?.hold).toBe(machineCycleTicks('crushing_wheel', 64, 250)! / 20)
     const fall = moveOf(result, '1,1,0', '1,0,0', 'create:crushed_raw_iron')!
@@ -953,7 +959,7 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
   it('[TP-MOTION-SAW] 物の動き：ソーは上で処理1回分待ち、できた物を上から回転の向きへ、上向き 1/8 ブロック/tick で放り出す', () => {
     const fx = blueprintFixture()
       .place([1, 0, 1], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' })
-      .place([2, 0, 1], 'minecraft:chest', chest)
+      .place([2, 0, 1], 'create:depot')
     const { result } = trace(fx, [port([1, 0, 1], 'minecraft:oak_log')], { '1,0,1': 32 })
     expect(moveOf(result, '1,0,1', '1,0,1')?.hold).toBe(machineCycleTicks('mechanical_saw', 32, 50)! / 20)
     const thrown = moveOf(result, '1,0,1', '2,0,1', 'minecraft:stripped_oak_log')!
@@ -1021,18 +1027,18 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
     expect(at(bulk, '1,0,3')?.capacityPerMinute).toBe((1200 / sawTicks(64, 50, 64)!) * 64)
   })
 
-  it('[TP-BLOCK-INVENTORY] ほかのブロックは入れ物とみなす。ブロックエンティティがなければ仮定に載せる', () => {
-    const fx = belt(blueprintFixture(), 0, 0, [0, 1], 'east')
-      .place([2, 0, 0], 'minecraft:barrel')
-      .place([0, 0, 2], 'create:item_vault', nbt.compound({}))
-    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:stone'), port([0, 0, 2], 'minecraft:dirt')], {
-      '0,0,0': -48,
-      '1,0,0': -48,
-    })
-    expect(sinkOf(result, '2,0,0', 'minecraft:stone')).toBe(1)
-    expect(sinkOf(result, '0,0,2', 'minecraft:dirt')).toBe(1)
-    expect(messages(log)).toContain('minecraft:barrel を物の入れ物とみなした')
-    expect(messages(log)).not.toContain('create:item_vault を物の入れ物とみなした')
+  it('[TP-BLOCK-INVENTORY] 入れ物は、表のブロックとブロックエンティティのあるブロック。ほかのブロックは受け取らない（#280）', () => {
+    const fx = blueprintFixture()
+      .place([0, 0, 0], 'minecraft:barrel')
+      .place([1, 0, 0], 'minecraft:red_shulker_box')
+      .place([2, 0, 0], 'create:item_vault')
+      .place([3, 0, 0], 'othermod:crate', {}, nbt.compound({}))
+      .place([4, 0, 0], 'minecraft:stone')
+    const items = ['minecraft:stone', 'minecraft:dirt', 'minecraft:sand', 'minecraft:clay', 'minecraft:gravel']
+    const { result, log } = trace(fx, items.map((item, x) => port([x, 0, 0], item)))
+    for (let x = 0; x < 4; x++) expect(sinkOf(result, `${x},0,0`, items[x]!)).toBe(1)
+    expect(at(result, '4,0,0')).toBeUndefined()
+    expect(messages(log)).toEqual(['minecraft:stone は入れ物でないので、物を受け取らない'])
   })
 
   it('[TP-BLOCK-UNKNOWN][TP-FAN] 表にない Create のブロック（扇風機・鳩時計）は、そこで止めて仮定に載せる（#235）', () => {
@@ -1110,7 +1116,7 @@ describe('物の通り道の分かれ道（#237）', () => {
     ]) {
       const fx = belt(blueprintFixture(), 0, 0, [0, 1, 2], 'east')
         .place([1, 1, 0], 'create:brass_belt_funnel', funnel)
-        .place([3, 0, 0], 'minecraft:chest', chest)
+        .place([3, 0, 0], 'create:depot')
       const { result } = trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds3(-48))
       expect(sinkOf(result, '3,0,0', 'minecraft:stone')).toBe(1)
     }
@@ -1119,7 +1125,7 @@ describe('物の通り道の分かれ道（#237）', () => {
   it('[TP-ANDESITE-TUNNEL] 横に口のない安山岩のトンネルは、仮定に載せずに素通りする', () => {
     const fx = belt(blueprintFixture(), 0, 1, [0, 1, 2], 'east')
       .place([1, 1, 1], 'create:andesite_tunnel')
-      .place([3, 0, 1], 'minecraft:chest', chest)
+      .place([3, 0, 1], 'create:depot')
     const { result, log } = trace(fx, [port([0, 0, 1], 'minecraft:stone')], { '0,0,1': -48, '1,0,1': -48, '2,0,1': -48 })
     expect(sinkOf(result, '3,0,1', 'minecraft:stone')).toBe(1)
     expect(rateOf(result, '1,1,1', 'minecraft:stone')).toBe(1)
@@ -1148,8 +1154,7 @@ describe('物の通り道の分かれ道（#237）', () => {
   it('[TP-BLOCK-BELT-MACHINE][TP-PATH-STOPPED] 止まっているベルトの上のプレスは処理せず、物はそのまま進む', () => {
     const fx = belt(blueprintFixture().place([1, 2, 0], 'create:mechanical_press', { facing: 'north' }), 0, 0, [0, 1, 2], 'east').place(
       [3, 0, 0],
-      'minecraft:chest',
-      chest,
+      'create:depot',
     )
     const { result } = trace(fx, [port([0, 0, 0], 'minecraft:iron_ingot')], { ...speeds3(-24), '1,2,0': 0 })
     expect(at(result, '1,2,0')?.notes).toContain('止まっているので、下を通る物を処理しない')
@@ -1163,16 +1168,16 @@ describe('物の通り道の分かれ道（#237）', () => {
     expect(at(result, '0,0,0')?.sinks).toEqual([])
   })
 
-  it('[TP-BLOCK-CRUSHING] 横から届いた物は受け取らない。粉砕ホイールがなければ止まっているとする', () => {
+  it('[TP-BLOCK-CRUSHING][TP-RECEIVE-BELT] ベルトの端からは横からでも受け取る（DirectBeltInput。#280）。粉砕ホイールがなければ止まっているとする', () => {
     const fx = belt(blueprintFixture(), 0, 0, [0, 1], 'east')
       .place([2, 0, 0], 'create:crushing_wheel_controller', { facing: 'down' })
       .place([2, 0, 2], 'create:crushing_wheel_controller', { facing: 'down' })
-    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:iron_ore'), port([2, 0, 2], 'minecraft:iron_ore')], {
+    const { result } = trace(fx, [port([0, 0, 0], 'minecraft:iron_ore'), port([2, 0, 2], 'minecraft:iron_ore')], {
       '0,0,0': -48,
       '1,0,0': -48,
     })
-    expect(messages(log)).toContain('粉砕ホイールは上からしか受け取らないので、物はここで止まる')
-    expect(at(result, '2,0,0')).toBeUndefined()
+    expect(rateOf(result, '2,0,0', 'minecraft:iron_ore')).toBe(1)
+    expect(at(result, '2,0,0')?.notes).toContain('両側に粉砕ホイールがなくて処理しないので、物はここで止まる')
     expect(at(result, '2,0,2')?.notes).toContain('両側に粉砕ホイールがなくて処理しないので、物はここで止まる')
   })
 
@@ -1181,7 +1186,7 @@ describe('物の通り道の分かれ道（#237）', () => {
       .place([0, 0, 0], 'create:mechanical_saw', { facing: 'north', axis_along_first: 'false' })
       .place([2, 0, 0], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' })
       .place([4, 0, 1], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'true' })
-      .place([4, 0, 2], 'minecraft:chest', chest)
+      .place([4, 0, 2], 'create:depot')
     const { result, log } = trace(
       fx,
       [port([0, 0, 0], 'minecraft:oak_log'), port([2, 0, 0], 'minecraft:oak_log'), port([4, 0, 1], 'minecraft:oak_log', 0.2)],
@@ -1350,8 +1355,8 @@ describe('ラージチェスト・フィルター・真鍮のトンネル・ベ�
       belt(f, 0, 1, [0, 1, 2], 'east')
       return f
         .place([1, 1, 1], 'create:brass_belt_funnel', { facing: 'north', shape: 'pulling', powered: 'false' }, filterOf('minecraft:stone'))
-        .place([1, 1, 2], 'minecraft:chest', chest)
-        .place([3, 0, 1], 'minecraft:chest', chest)
+        .place([1, 1, 2], 'create:depot')
+        .place([3, 0, 1], 'create:depot')
     }
     const speeds = { '0,0,1': -24, '1,0,1': -24, '2,0,1': -24 }
     expect(sinkOf(trace(fx(), [port([0, 0, 1], 'minecraft:stone')], speeds).result, '1,1,2', 'minecraft:stone')).toBe(1)
@@ -1366,7 +1371,7 @@ describe('ラージチェスト・フィルター・真鍮のトンネル・ベ�
       return f
         .place([0, 1, 1], 'create:depot')
         .place([1, 1, 1], 'create:brass_belt_funnel', { facing: 'east', shape: 'retracted', powered: 'false' }, filterOf('minecraft:lava_bucket'))
-        .place([3, 0, 1], 'minecraft:chest', chest)
+        .place([3, 0, 1], 'create:depot')
     }
     const pushSpeeds = { '1,0,1': -24, '2,0,1': -24 }
     expect(sinkOf(trace(push(), [port([0, 1, 1], 'minecraft:lava_bucket')], pushSpeeds).result, '3,0,1', 'minecraft:lava_bucket')).toBe(1)
@@ -1380,7 +1385,7 @@ describe('ラージチェスト・フィルター・真鍮のトンネル・ベ�
       return f
         .place([1, 1, 1], 'create:brass_tunnel', { axis: 'x', shape: 'straight' }, be)
         .place([1, 0, 0], 'create:depot')
-        .place([3, 0, 1], 'minecraft:chest', chest)
+        .place([3, 0, 1], 'create:depot')
     }
     const speeds = { '0,0,1': -24, '1,0,1': -24, '2,0,1': -24 }
     const run = (be: NbtCompound) => trace(fx(be), [port([0, 0, 1], 'minecraft:stone')], speeds).result
@@ -1416,7 +1421,7 @@ describe('ラージチェスト・フィルター・真鍮のトンネル・ベ�
       const f = blueprintFixture({ size: [5, 3, 4] })
       belt(f, 0, 1, [0, 1, 2, 3], 'east')
       f.place([2, 1, 1], 'create:brass_tunnel', { axis: 'x', shape: 'straight' }, tunnel([4, 5], [4, 5], [{ side: 4, filter: blacklist('minecraft:lava_bucket') }]))
-      f.place([4, 0, 1], 'minecraft:chest', chest)
+      f.place([4, 0, 1], 'create:depot')
       if (arm) {
         f.place([1, 1, 2], 'create:mechanical_arm', { ceiling: 'false' }, nbt.compound({ InteractionPoints: points }))
         f.place([1, 0, 3], 'create:blaze_burner', { blaze: 'kindled', facing: 'west' })
@@ -1565,7 +1570,7 @@ describe('扇風機の処理（#235）', () => {
     const fx = blueprintFixture({ size: [11, 2, 1] })
       .place([0, 1, 0], 'create:encased_fan', { facing: 'east' })
       .place([1, 1, 0], 'minecraft:water', { level: '0' })
-      .place([10, 0, 0], 'minecraft:chest', chest)
+      .place([10, 0, 0], 'create:basin')
     belt(fx, 0, 0, [2, 3, 4, 5, 6, 7, 8, 9], 'east')
     const speeds = (beltRpm: number): Record<string, number> => {
       const s: Record<string, number> = { '0,1,0': 256 }
@@ -1825,7 +1830,7 @@ describe('メカニカルクラフター（#235）', () => {
   })
 
   it('[TP-CRAFTER-GRID] 入力をつないだクラフターは、どれに入れても組の空いたクラフターに入る。矢印の先が空気なら前に放り出す', () => {
-    // 南向き（右は東）。(0,1,0)→(1,1,0)↓ 空気 → 前（南）の (1,1,1) に放り出し、下のチェスト (1,0,1) へ
+    // 南向き（右は東）。(0,1,0)→(1,1,0)↓ 空気 → 前（南）の (1,1,1) に放り出し、下のデポ (1,0,1) へ（チェストは落ちた物を拾わない）
     const controller = nbt.compound({
       ConnectedInput: nbt.compound({
         Controller: nbt.byte(1),
@@ -1838,7 +1843,7 @@ describe('メカニカルクラフター（#235）', () => {
     const fx = blueprintFixture({ size: [2, 2, 2] })
       .place([0, 1, 0], 'create:mechanical_crafter', crafter('south', 'right'), controller)
       .place([1, 1, 0], 'create:mechanical_crafter', crafter('south', 'down'), member)
-      .place([1, 0, 1], 'minecraft:chest', chest)
+      .place([1, 0, 1], 'create:depot')
     const speeds = allAt([[0, 1, 0], [1, 1, 0]], 256)
     const { result, log } = trace(fx, [port([1, 1, 0], 'minecraft:bamboo')], speeds, CRAFT_BOOK)
     // 1回に竹を2本使う

@@ -1,5 +1,5 @@
 // 物の通り道を、たどるブロックのすべての状態で確かめる（docs/create-verification.md「2. 状態の組み合わせ」）。
-// ブロックを真ん中に置いて6つの面にチェストを並べ、ブロックに物の入口を付ける。回るブロックなら仮の動力源（64 RPM）も付ける。
+// ブロックを真ん中に置いて6つの面にデポを並べ（ベルトの端・イジェクターからも受け取る入れ物。#280）、ブロックに物の入口を付ける。回るブロックなら仮の動力源（64 RPM）も付ける。
 // 期待値はコードの式をなぞらず、「設計図ごとまわす・反転すると、物のつながりも同じだけ動く」という性質で書く。
 // この置き方で物が流れないブロック（デポ・ベルトのファンネル・トンネル・機械など）は createItemPathLayouts.test.ts で確かめる。
 import { describe, expect, it } from 'vitest'
@@ -25,7 +25,6 @@ const NEIGHBORS: readonly Vec3[] = [
   [1, 1, 0],
   [1, 1, 2],
 ]
-const CHEST = { facing: 'north', type: 'single', waterlogged: 'false' }
 
 const TRANSFORMS: readonly { name: string; t: BlockTransform }[] = [
   { name: '90°', t: { translate: [0, 0, 0], quarterTurns: 1, mirror: 'none', pivot: CENTER } },
@@ -45,7 +44,7 @@ const RPM = 64
 
 async function run(state: BlockState, rpm: number): Promise<CalcResult> {
   const fx = blueprintFixture({ size: [3, 3, 3] }).place(CENTER, state)
-  for (const n of NEIGHBORS) fx.place(n, 'minecraft:chest', CHEST)
+  for (const n of NEIGHBORS) fx.place(n, 'create:depot')
   const ports: VirtualPort[] = [PORT]
   if (kineticShape(state.id.path, state)) {
     ports.push({ id: 'source', pos: CENTER, pluginId: CREATE_STRESS_PLUGIN_ID, kind: 'rotation-source', params: { rpm, capacity: Number.MAX_SAFE_INTEGER } })

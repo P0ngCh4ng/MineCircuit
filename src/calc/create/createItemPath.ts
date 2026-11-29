@@ -70,6 +70,7 @@ import { ITEM_INPUT_PORT_KIND, nextBeltSegment, weakerSource } from './kineticGr
 import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
+import { directBeltInput, isBackFacingFunnel, isInventory, picksUpDropped } from './itemReceivers'
 
 /** たどる場所の数の上限（1つの物の入口ごと） */
 export const MAX_PATH_STEPS = 256
@@ -227,6 +228,16 @@ interface FanOnBelt {
 
 /** 移動しない受け渡し */
 const INSTANT: Carry = { seconds: 0 }
+
+/**
+ * 渡し方（docs/create-throughput.md「受け取るブロック（#280）」）。'any' は受け取る側の規則だけで決める。
+ * 'belt' はベルトの端・トンネル・アイテムドレインから（TP-RECEIVE-BELT）、'launch' はイジェクターが投げる（TP-RECEIVE-LAUNCH）、
+ * 'throw' はソー・粉砕ホイールが出す（TP-RECEIVE-THROW）
+ */
+type HandOffInput = 'any' | 'belt' | 'launch' | 'throw'
+
+/** ベルトから入れる先の受け取り方。'funnel' は端の先の水平のファンネル（入るとして仮定に載せる） */
+type BeltEntry = 'accept' | 'funnel' | 'refuse' | null
 
 /** 物を出す先1つ分 */
 interface Destination {
@@ -450,10 +461,7 @@ class ItemTracer {
       case CRAFTER_ID:
         return this.crafter(pos, flow, from, carry)
       case 'create:blaze_burner':
-        // ブレイズバーナーは物を燃料として燃やす。先へは出さず、溜まりもしない
-        this.arrive(pos, flow, from, carry)
-        this.note(pos, '燃料として燃やすので、物はここでなくなる')
-        return
+        return this.blazeBurner(pos, flow, from, carry)
       default:
         if (state.id.namespace === 'create' && !CREATE_INVENTORIES.has(id)) {
           // 扇風機・メカニカルクラフターなど、この版で扱わないブロック（「扱わないもの」）
@@ -461,7 +469,7 @@ class ItemTracer {
           this.stop(pos, `${id} に届いた物の行き先は扱わないので、物はここで止まるとした`, true)
           return
         }
-        return this.inventory(pos, id, flow, from, carry)
+        return this.inventory(pos, state, id, flow, from, carry)
     }
   }
 
@@ -555,10 +563,15 @@ class ItemTracer {
     // 端の1つ先（高さは端の区間と同じ）。ベルトの速さのまま進み、空気なら落ちる
     const end = segments[segments.length - 1]!
     const speed = beltSpeed(this.rpm(end))
-    this.handOff(end, addVec3(end, directionVector(move)), flow, oppositeDirection(move), null, {
-      seconds: travelSeconds(1, speed),
-      dropVy: 0,
-    })
+    this.handOff(
+      end,
+      addVec3(end, directionVector(move)),
+      flow,
+      oppositeDirection(move),
+      null,
+      { seconds: travelSeconds(1, speed), dropVy: 0 },
+      'belt',
+    )
   }
 
   /** ベルトの区間 i から次の区間へ進む物の動きを記録する。端なら何もしない */
@@ -659,19 +672,19 @@ class ItemTracer {
       for (let k = 0; k < MAX_TUNNEL_GROUP; k++) {
         const next = addVec3(cur, directionVector(side))
         if (this.isTunnelBelt(next, move)) {
-          if (this.tunnelOutputOpen(addVec3(next, [0, 1, 0]), move, flow.item)) {
+          if (this.tunnelOutputOpen(addVec3(next, [0, 1, 0]), move, flow.item) && this.tunnelExitOpen(next, move, move)) {
             others.push({ from: next, to: addVec3(next, directionVector(move)), face: oppositeDirection(move) })
           }
           cur = next
           continue
         }
-        if (this.env.bp.get(next) && this.tunnelOutputOpen(addVec3(cur, [0, 1, 0]), side, flow.item)) {
+        if (this.tunnelExitOpen(cur, side, move) && this.tunnelOutputOpen(addVec3(cur, [0, 1, 0]), side, flow.item)) {
           others.push({ from: cur, to: next, face: oppositeDirection(side) })
         }
         break
       }
     }
-    const forward = this.tunnelOutputOpen(tpos, move, flow.item)
+    const forward = this.tunnelOutputOpen(tpos, move, flow.item) && this.tunnelExitOpen(seg, move, move)
     if (!forward && others.length === 0) {
       this.stop(seg, '真鍮のトンネルに物を出せる口がないので、物はここで止まる')
       return
@@ -684,7 +697,27 @@ class ItemTracer {
       this.walkBelt(segments, i + 1, share, move, seg)
     }
     if (outputs === 0) return
-    for (const o of others) this.handOff(o.from, o.to, share, o.face, null, carry(o.to))
+    for (const o of others) this.handOff(o.from, o.to, share, o.face, null, carry(o.to), 'belt')
+  }
+
+  /**
+   * 真鍮のトンネルの下の区間 beltPos から dir の向きの隣へ出せるか（TP-BRASS-TUNNEL-EXIT）。その向きの pulling のベルトの
+   * ファンネルがあれば出さない。隣がベルトから受け取るなら出す。前（move）の隣が空気なら放り出すので出す
+   */
+  private tunnelExitOpen(beltPos: Vec3, dir: Direction, move: Direction): boolean {
+    const offset = addVec3(beltPos, directionVector(dir))
+    const above = this.env.bp.get(addVec3(offset, [0, 1, 0]))
+    if (above && BELT_FUNNELS.has(above.id.toString()) && above.properties.shape === 'pulling' && horizontalFacing(above) === dir) {
+      return false
+    }
+    const state = this.env.bp.get(offset)
+    if (!state) return dir === move
+    const entry = this.beltEntry(offset, state, dir)
+    if (entry === 'accept' || entry === 'funnel') return true
+    if (entry === null && dir === move) {
+      this.env.log.add(`${state.id.toString()} はベルトから物を受け取らないので、面が固いとして、真鍮のトンネルはこの向きに物を出さないとした`, offset)
+    }
+    return false
   }
 
   /**
@@ -804,7 +837,7 @@ class ItemTracer {
     const target = addVec3(addVec3(pos, [0, v, 0]), [dir[0] * Math.max(1, h), 0, dir[2] * Math.max(1, h)])
     const top = blockCenter(pos)
     const motion = ejectorPath([top[0], top[1] + 0.5, top[2]], dir, h, v, blockCenter(target))
-    this.handOff(pos, target, flow, 'up', null, { seconds: motion.seconds, dropVy: 0, motion })
+    this.handOff(pos, target, flow, 'up', null, { seconds: motion.seconds, dropVy: 0, motion }, 'launch')
   }
 
   /**
@@ -833,7 +866,7 @@ class ItemTracer {
         continue
       }
       const exit = oppositeDirection(face)
-      this.handOff(pos, addVec3(pos, directionVector(exit)), out, face, null, { seconds: 1 / DRAIN_SPEED, dropVy: 0 })
+      this.handOff(pos, addVec3(pos, directionVector(exit)), out, face, null, { seconds: 1 / DRAIN_SPEED, dropVy: 0 }, 'belt')
     }
   }
 
@@ -1278,7 +1311,7 @@ class ItemTracer {
     // できた物は下へ放り出す
     const below = addVec3(pos, [0, -1, 0])
     const fall = throwPath(blockCenter(pos), blockCenter(below), 0)
-    for (const out of outs ?? []) this.handOff(pos, below, out, 'up', null, { seconds: fall.seconds, dropVy: 0, motion: fall })
+    for (const out of outs ?? []) this.handOff(pos, below, out, 'up', null, { seconds: fall.seconds, dropVy: 0, motion: fall }, 'throw')
   }
 
   /**
@@ -1303,7 +1336,9 @@ class ItemTracer {
     const side = addVec3(pos, directionVector(dir))
     const top = blockCenter(pos)
     const thrown = throwPath([top[0], top[1] + 0.5, top[2]], blockCenter(side), SAW_THROW_VY)
-    for (const out of outs ?? []) this.handOff(pos, side, out, oppositeDirection(dir), null, { seconds: thrown.seconds, dropVy: 0, motion: thrown })
+    for (const out of outs ?? []) {
+      this.handOff(pos, side, out, oppositeDirection(dir), null, { seconds: thrown.seconds, dropVy: 0, motion: thrown }, 'throw')
+    }
   }
 
   /**
@@ -1585,11 +1620,35 @@ class ItemTracer {
     return t.pass
   }
 
-  /** ほかのブロック（チェストなど）。入れ物とみなし、取り出すファンネルと機械アームで先へ */
-  private inventory(pos: Vec3, id: string, flow: Flow, from: Vec3 | null, carry: Carry): void {
+  /**
+   * ほかのブロック（チェストなど）。入れ物（TP-BLOCK-INVENTORY）なら、取り出すファンネルと機械アームで先へ。
+   * 入れ物でなければ受け取らない
+   */
+  private inventory(pos: Vec3, state: BlockState, id: string, flow: Flow, from: Vec3 | null, carry: Carry): void {
+    if (!isInventory(state, this.env.bp.blockEntityAt(pos) !== null)) {
+      this.refuse(pos, `${id} は入れ物でないので、物を受け取らない`)
+      return
+    }
     this.arrive(pos, flow, from, carry)
-    if (!this.env.bp.blockEntityAt(pos)) this.env.log.add(`${id} を物の入れ物とみなした`, pos)
     this.emit(pos, flow, {})
+  }
+
+  /**
+   * ブレイズバーナー（TP-BLOCK-BLAZE-BURNER）。入れ物を持たないので、燃料を入れられるのは機械アームとデプロイヤーだけ
+   * （物の入口からも入れる）。物は燃やすので、先へは出さず、溜まりもしない
+   */
+  private blazeBurner(pos: Vec3, flow: Flow, from: Vec3 | null, carry: Carry): void {
+    const src = from ? this.env.bp.get(from)?.id.toString() : null
+    if (from && src !== 'create:mechanical_arm' && src !== 'create:deployer') {
+      this.refuse(pos, 'ブレイズバーナーは入れ物を持たず、燃料を入れられるのは機械アームとデプロイヤーだけなので、物を受け取らない')
+      return
+    }
+    this.arrive(pos, flow, from, carry)
+    this.note(pos, '燃料として燃やすので、物はここでなくなる')
+    this.env.log.add(
+      `${flow.item} が燃料になるかと燃える時間は調べていないので、届く物は全部燃やすとした（ゲームでは、燃料でない物は受け取らず、燃える時間が 500 tick 以下になるまで次を受け取らない）`,
+      pos,
+    )
   }
 
   // ---- 出す ----
@@ -1661,13 +1720,20 @@ class ItemTracer {
       if (!facing || !isDirection(facing)) continue
       if (!equalsVec3(addVec3(n, directionVector(oppositeDirection(facing))), pos)) continue
       if (!this.blockFilterPasses(n, item)) continue
-      if (facing === 'up' || facing === 'down') {
+      if (facing === 'up') {
         // 口の前に置く。前が空気なら放り出す
         dests.push({ to: addVec3(n, directionVector(facing)), face: oppositeDirection(facing), via: n, from: n, carry: { seconds: 0, dropVy: 0 } })
-      } else {
-        // 水平の口：物はファンネルの中に出て、真下のブロックに落ちる（TP-BLOCK-FUNNEL-EXTRACT）
-        dests.push({ to: addVec3(n, [0, -1, 0]), face: 'up', via: n, from: n, carry: { seconds: 0, dropVy: 0 } })
+        continue
       }
+      // 下向きと水平の口：物はファンネルの下に落ちる（TP-BLOCK-FUNNEL-EXTRACT）。落ちた物がファンネルとその下に残る間は
+      // 次を出さないので、真下が落ちた物を拾わなければ、1個出したところで止まる（TP-RECEIVE-DROP）
+      const below = addVec3(n, [0, -1, 0])
+      const b = bp.get(below)
+      if (b && !picksUpDropped(b)) {
+        this.note(n, `真下の ${b.id.toString()} は落ちた物を拾わないので、取り出すファンネルは1個出したところで止まる`)
+        continue
+      }
+      dests.push({ to: below, face: 'up', via: n, from: n, carry: { seconds: 0, dropVy: 0 } })
     }
     dests.push(...this.armDestinations(pos))
     return dests
@@ -1714,7 +1780,15 @@ class ItemTracer {
    * from から target へ渡す。target が空気なら、その下（3段まで）の最初のブロックに落ちるとして仮定に載せる。
    * via は間のファンネル（届く物として記録する）
    */
-  private handOff(from: Vec3, target: Vec3, flow: Flow, face: Direction | null, via: Vec3 | null, carry: Carry = INSTANT): void {
+  private handOff(
+    from: Vec3,
+    target: Vec3,
+    flow: Flow,
+    face: Direction | null,
+    via: Vec3 | null,
+    carry: Carry = INSTANT,
+    input: HandOffInput = 'any',
+  ): void {
     const bp = this.env.bp
     if (via) this.arrive(via, flow, from)
     const src = via ?? from
@@ -1722,20 +1796,77 @@ class ItemTracer {
       this.env.log.add('物が設計図の外に出るので、その先はたどらない', src)
       return
     }
-    if (bp.get(target)) {
-      this.deliver(target, flow, src, face, carry)
+    const state = bp.get(target)
+    if (state) {
+      const entry = input === 'any' ? face : this.directEntry(src, target, state, face, input)
+      if (entry !== undefined) this.deliver(target, flow, src, entry, carry)
       return
     }
     for (let dy = 1; dy <= FALL_DEPTH; dy++) {
       const below = addVec3(target, [0, -dy, 0])
       if (!bp.locate(below)) break
-      if (bp.get(below)) {
+      const b = bp.get(below)
+      if (b) {
         this.env.log.add(`出す先（${posText(target)}）が空気なので、物は下の ${posText(below)} に落ちるとした`, src)
+        if (!picksUpDropped(b)) {
+          // 落ちた物を拾わないブロックの上には、物が残る（TP-RECEIVE-DROP）
+          this.stop(src, `${b.id.toString()}（${posText(below)}）は落ちた物を拾わないので、物はその上に残る`)
+          return
+        }
         this.deliver(below, { ...flow, source: 'assumed' }, src, 'up', fallCarry(carry.moveFrom ?? src, target, below, carry))
         return
       }
     }
     this.env.log.add(`出す先（${posText(target)}）が空気で、${FALL_DEPTH} 段下までにブロックがないので、その先はたどらない`, src)
+  }
+
+  /**
+   * ベルトの端・トンネル・アイテムドレイン（'belt'）、イジェクター（'launch'）、ソー・粉砕ホイール（'throw'）から、
+   * target のブロックに入れるときの受け取る面。DirectBeltInput は中に直接入れるので、受け取る面は問わない（null。
+   * アイテムドレインだけは、入った面から通り抜ける）。入らなければ undefined（渡す元 src で止める）
+   */
+  private directEntry(
+    src: Vec3,
+    target: Vec3,
+    state: BlockState,
+    face: Direction | null,
+    input: 'belt' | 'launch' | 'throw',
+  ): Direction | null | undefined {
+    const id = state.id.toString()
+    const inside = id === 'create:item_drain' ? face : null
+    /* v8 ignore next -- ベルト・イジェクター・ソー・粉砕ホイールから渡すときは、いつも受け取る面を付ける */
+    if (face === null) return null
+    if (input === 'launch') {
+      // イジェクターは DirectBeltInput に面を問わずに入れる。なければ物として落とし、拾うブロックだけが受け取る（TP-RECEIVE-LAUNCH）
+      if (directBeltInput(this.env.bp, target, 'down', this.env.rpmAt) !== null) return inside
+      if (picksUpDropped(state)) return face
+      this.stop(src, `${id}（${posText(target)}）はイジェクターから受け取らないので、物はその上に落ちて残る`)
+      return undefined
+    }
+    const entry = input === 'belt' ? this.beltEntry(target, state, oppositeDirection(face)) : directBeltInput(this.env.bp, target, oppositeDirection(face), this.env.rpmAt)
+    if (entry === 'accept') return inside
+    if (entry === null && input === 'throw') {
+      // ソー・粉砕ホイールは、DirectBeltInput がなければ物として放り出す。拾うブロックだけが受け取る（TP-RECEIVE-THROW）
+      if (picksUpDropped(state)) return face
+      this.stop(src, `${id}（${posText(target)}）は放り出された物を拾わないので、物はその上か手前に落ちる（落ちた物の行き先はたどらない）`, true)
+      return undefined
+    }
+    if (entry === 'funnel') {
+      this.env.log.add('ベルトから水平のファンネルの口へは、物が入るとした（Create のソースでは入らないように読めるが、ゲームで確かめていない）', target)
+      return face
+    }
+    if (entry === 'refuse') {
+      this.stop(src, `${id}（${posText(target)}）はこの向きからは受け取らないので、物はここで止まる`)
+      return undefined
+    }
+    this.stop(src, `${id}（${posText(target)}）はベルトから物を受け取らないので、物はここで止まるか前に放り出される（放り出された物の行き先はたどらない）`, true)
+    return undefined
+  }
+
+  /** move の向きに進んできた物を、ベルトから pos のブロックに入れられるか（TP-RECEIVE-BELT） */
+  private beltEntry(pos: Vec3, state: BlockState, move: Direction): BeltEntry {
+    const entry = directBeltInput(this.env.bp, pos, move, this.env.rpmAt)
+    return entry === 'refuse' && isBackFacingFunnel(state, move) ? 'funnel' : entry
   }
 
   // ---- レシピ ----

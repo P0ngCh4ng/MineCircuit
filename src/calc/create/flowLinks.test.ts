@@ -9,13 +9,13 @@ const scroll = (v: number) => nbt.compound({ ScrollValue: nbt.int(v) })
 const text = (links: readonly CalcLink[] | undefined, kind: CalcLink['kind']) =>
   (links ?? []).filter((l) => l.kind === kind).map((l) => `${l.from.join(',')}>${l.to.join(',')}`)
 
-function beltLine(rpm: number) {
+function beltLine(rpm: number, end = 'create:depot') {
   return blueprintFixture({ size: [4, 1, 3] })
     .place([0, 0, 0], 'create:creative_motor', { facing: 'south' }, scroll(rpm))
     .place([0, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'start' })
     .place([1, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'middle' })
     .place([2, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'end' })
-    .place([3, 0, 1], 'minecraft:chest')
+    .place([3, 0, 1], end)
     .toBlueprint()
 }
 
@@ -40,10 +40,16 @@ describe('flowLinks（#207）', () => {
     expect(text(result.links, 'power')).toEqual(['0,0,0>1,0,0'])
   })
 
-  it('ベルトは物の進む向きにつなぎ、端の先にブロックがあればそこへも', async () => {
+  it('[TP-RECEIVE-BELT] ベルトは物の進む向きにつなぎ、端の先のブロックがベルトから受け取るならそこへも（#280）', async () => {
     // 軸が X のベルトは、回転数 < 0 で正の向き（east）
     const east = await runCreateStress(beltLine(-32), { pack: null, ports: [] })
     expect(text(east.links, 'item')).toEqual(['0,0,1>1,0,1', '1,0,1>2,0,1', '2,0,1>3,0,1'])
+    // チェストはベルトから受け取らないので、端の先へはつながない
+    const chest = await runCreateStress(beltLine(-32, 'minecraft:chest'), { pack: null, ports: [] })
+    expect(text(chest.links, 'item')).toEqual(['0,0,1>1,0,1', '1,0,1>2,0,1'])
+    // 向きの分からないベルトにも渡さない
+    const stopped = await runCreateStress(beltLine(-32, 'create:belt'), { pack: null, ports: [] })
+    expect(text(stopped.links, 'item')).toEqual(['0,0,1>1,0,1', '1,0,1>2,0,1'])
     // 逆に回すと west。端の先（-1）にはブロックがない
     const west = await runCreateStress(beltLine(32), { pack: null, ports: [] })
     expect(text(west.links, 'item')).toEqual(['1,0,1>0,0,1', '2,0,1>1,0,1'])

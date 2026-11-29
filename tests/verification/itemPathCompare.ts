@@ -1,5 +1,5 @@
 // 物の通り道を、まわす・反転する前と後で比べるための道具（docs/create-verification.md「2. 状態の組み合わせ」）。
-// createItemPathStates.test.ts（真ん中に置いて6つの面にチェスト）と createItemPathLayouts.test.ts（ブロックごとの置き方）で使う。
+// createItemPathStates.test.ts（真ん中に置いて6つの面にデポ）と createItemPathLayouts.test.ts（ブロックごとの置き方）で使う。
 import type { CalcResult } from '../../src/calc/calcPlugin'
 import { axisDirections, kineticShape } from '../../src/calc/create/kineticBlocks'
 import type { BlockState } from '../../src/domain/blockState'
@@ -10,7 +10,7 @@ import { blockEntityTypes } from './createBlockCatalog'
 import { ITEM_PATH_ROLES } from './itemPathRoles'
 
 /**
- * 真ん中に置いて6つの面にチェストを並べる置き方（createItemPathStates.test.ts）で、物が流れるはずのブロック。
+ * 真ん中に置いて6つの面にデポを並べる置き方（createItemPathStates.test.ts）で、物が流れるはずのブロック。
  * ほかのたどるブロックは、ブロックごとの置き方（createItemPathLayouts.test.ts）で確かめる。
  * ベルトは1区間だけではゲームが壊すので（ST-LINK-BELT-CHAIN、#285）、ここでは流れない
  */
