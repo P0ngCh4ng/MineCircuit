@@ -3,12 +3,67 @@ import { CREATE_RECIPE_TYPES } from './createRecipes'
 import { mayBeKnownRecipe, mergeRecipes, RECIPE_PATH, RECIPE_TYPE_IDS, readRecipe, type ProcessingRecipe } from './index'
 
 describe('readRecipe', () => {
+  it('[TP-RECIPE-STONECUTTING] 石切台のレシピ：材料は ingredient、できる物は result と count（1.18）、{ id, count }（1.21）', () => {
+    expect(readRecipe('minecraft:stone_slab_from_stonecutting', { type: 'minecraft:stonecutting', ingredient: { item: 'minecraft:stone' }, result: 'minecraft:stone_slab', count: 2 })).toEqual({
+      id: 'minecraft:stone_slab_from_stonecutting',
+      type: 'minecraft:stonecutting',
+      items: ['minecraft:stone'],
+      tags: [],
+      duration: 0,
+      results: [{ item: 'minecraft:stone_slab', count: 2, chance: 1 }],
+    })
+    expect(readRecipe('minecraft:x', { type: 'minecraft:stonecutting', ingredient: { tag: 'c:stones' }, result: 'minecraft:stone_bricks' })?.results).toEqual([
+      { item: 'minecraft:stone_bricks', count: 1, chance: 1 },
+    ])
+    expect(readRecipe('minecraft:y', { type: 'minecraft:stonecutting', ingredient: 'minecraft:stone', result: { id: 'minecraft:stone_stairs', count: 1 } })?.results).toEqual([
+      { item: 'minecraft:stone_stairs', count: 1, chance: 1 },
+    ])
+    expect(mayBeKnownRecipe('{"type":"minecraft:stonecutting"}')).toBe(true)
+  })
+
+  it('[TP-RECIPE-INGREDIENT-LIST] Create の処理のレシピの材料の並び（同じ物は2つ、配列はどれか1つ）、液体の材料の並び、できる液体（1.18・1.21）', () => {
+    const r = readRecipe('create:mixing/x', {
+      type: 'create:mixing',
+      ingredients: [
+        { item: 'minecraft:iron_nugget' },
+        { item: 'minecraft:iron_nugget' },
+        [{ item: 'minecraft:sand' }, { tag: 'c:sand' }],
+        { fluid: 'minecraft:water', amount: 250 },
+        { fluidTag: 'c:milk', amount: 250 },
+        { type: 'neoforge:tag', tag: 'c:tea', amount: 250 },
+        { unknown: 1 },
+        { amount: 10 },
+      ],
+      results: [{ fluid: 'create:chocolate', amount: 250 }, { id: 'create:honey', amount: 100 }, { amount: 5 }],
+    })
+    const nugget = { items: ['minecraft:iron_nugget'], tags: [] }
+    expect(r).toMatchObject({
+      items: ['minecraft:iron_nugget', 'minecraft:sand'],
+      ingredients: [nugget, nugget, { items: ['minecraft:sand'], tags: ['c:sand'] }],
+      fluidIngredients: [
+        { fluids: ['minecraft:water'], fluidTags: [] },
+        { fluids: [], fluidTags: ['c:milk'] },
+        { fluids: [], fluidTags: ['c:tea'] },
+      ],
+      results: [],
+      fluidResults: ['create:chocolate', 'create:honey'],
+    })
+    // 材料が配列でないとき・できる物が配列でないとき
+    expect(readRecipe('create:compacting/y', { type: 'create:compacting', ingredients: { item: 'minecraft:stone' }, results: { item: 'minecraft:x' } })).toMatchObject({
+      ingredients: [{ items: ['minecraft:stone'], tags: [] }],
+      fluidIngredients: [],
+      results: [],
+    })
+    expect(readRecipe('create:compacting/y', { type: 'create:compacting', ingredients: [] })).not.toHaveProperty('fluidResults')
+  })
+
   it('[TP-RECIPE-TYPES] 石臼・粉砕・ソー・ミキサー・プレス・圧縮・洗う・憑依のレシピを読む。種類は種類の ID', () => {
     for (const type of CREATE_RECIPE_TYPES) {
       if (type === 'mechanical_crafting') continue
       const r = readRecipe(`create:${type}/x`, { type: `create:${type}`, ingredients: [{ item: 'minecraft:wheat' }] })
-      const fluids = ['filling', 'mixing', 'compacting'].includes(type) ? { fluids: [], fluidTags: [] } : {}
-      expect(r).toEqual({ id: `create:${type}/x`, type: `create:${type}`, items: ['minecraft:wheat'], tags: [], duration: 0, results: [], ...fluids })
+      const fluids = ['filling', 'mixing', 'compacting'].includes(type) ? { fluids: [], fluidTags: [], fluidIngredients: [] } : {}
+      const ingredients = [{ items: ['minecraft:wheat'], tags: [] }]
+      expect(r).toEqual({ id: `create:${type}/x`, type: `create:${type}`, items: ['minecraft:wheat'], tags: [], duration: 0, results: [], ingredients, ...fluids })
     }
     expect(RECIPE_TYPE_IDS).toEqual([
       'minecraft:smelting',
@@ -16,6 +71,7 @@ describe('readRecipe', () => {
       'minecraft:smoking',
       'minecraft:crafting_shaped',
       'minecraft:crafting_shapeless',
+      'minecraft:stonecutting',
       'create:milling',
       'create:crushing',
       'create:cutting',
@@ -141,6 +197,7 @@ describe('readRecipe', () => {
       tags: [],
       duration: 0,
       results: [{ item: 'minecraft:glass_bottle', count: 1, chance: 1 }],
+      ingredients: [{ items: ['minecraft:honey_bottle'], tags: [] }],
     })
   })
 
@@ -385,6 +442,7 @@ describe('readRecipe（できる物）', () => {
       tags: ['c:ingots/iron'],
       duration: 0,
       results: [{ item: 'create:iron_sheet', count: 1, chance: 1 }],
+      ingredients: [{ items: [], tags: ['c:ingots/iron'] }],
     })
     const compacting = readRecipe('create:compacting/blaze_cake', {
       type: 'create:compacting',

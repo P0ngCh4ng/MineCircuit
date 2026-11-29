@@ -1,5 +1,5 @@
-// Minecraft 本体のレシピの読み方。料理（smelting・blasting・smoking）と作業台（crafting_shaped・crafting_shapeless）。
-// 料理は Create の扇風機、作業台はメカニカルクラフターの計算が使う（#235）。
+// Minecraft 本体のレシピの読み方。料理（smelting・blasting・smoking）と作業台（crafting_shaped・crafting_shapeless）と石切台（stonecutting）。
+// 料理は Create の扇風機、作業台はメカニカルクラフター（#235）とベイスン（#283）、石切台はソー（#283）の計算が使う。
 
 import { craftingJsonFromScript } from '../kubejsScripts/scriptRecipes'
 import { toIngredients, toResults } from '../kubejsScripts/scriptValues'
@@ -11,6 +11,9 @@ export type CookingRecipeType = 'smelting' | 'blasting' | 'smoking'
 export type CraftingRecipeType = 'crafting_shaped' | 'crafting_shapeless'
 export const COOKING_RECIPE_TYPES: readonly CookingRecipeType[] = ['smelting', 'blasting', 'smoking']
 export const CRAFTING_RECIPE_TYPES: readonly CraftingRecipeType[] = ['crafting_shaped', 'crafting_shapeless']
+/** 石切台のレシピの種類（TP-RECIPE-STONECUTTING） */
+export type StonecuttingRecipeType = 'stonecutting'
+export const STONECUTTING_RECIPE_TYPES: readonly StonecuttingRecipeType[] = ['stonecutting']
 
 /** 料理のレシピ（`event.smelting(出る物, 材料)`）。出る物は1つ。処理時間は読まない */
 function cookingBuilder(type: CookingRecipeType): RecipeScriptBuilder {
@@ -28,24 +31,32 @@ function craftingBuilder(type: CraftingRecipeType): RecipeScriptBuilder {
   }
 }
 
+/** 石切台のレシピ（`event.stonecutting(出る物, 材料)`）。出る物は1つ（個数つき） */
+const stonecuttingBuilder: RecipeScriptBuilder = (ctx, [output, input]) => {
+  const { items, tags } = toIngredients(input)
+  return { id: ctx.nextId(), type: 'minecraft:stonecutting', items, tags, duration: 0, results: toResults(output).slice(0, 1) }
+}
+
 function builder(name: string): RecipeScriptBuilder | null {
   if ((COOKING_RECIPE_TYPES as readonly string[]).includes(name)) return cookingBuilder(name as CookingRecipeType)
   if ((CRAFTING_RECIPE_TYPES as readonly string[]).includes(name)) return craftingBuilder(name as CraftingRecipeType)
+  if (name === 'stonecutting') return stonecuttingBuilder
   return null
 }
 
 export const MINECRAFT_RECIPES: RecipeFormat = {
   namespace: 'minecraft',
-  types: [...COOKING_RECIPE_TYPES, ...CRAFTING_RECIPE_TYPES],
+  types: [...COOKING_RECIPE_TYPES, ...CRAFTING_RECIPE_TYPES, ...STONECUTTING_RECIPE_TYPES],
   read(id, type, data) {
     if (type === 'crafting_shaped' || type === 'crafting_shapeless') {
       return readCraftingRecipe(id, `minecraft:${type}`, data, { shapeless: type === 'crafting_shapeless', readMirrorFlag: false })
     }
-    // 料理のレシピ：材料は ingredient、できる物は result（1.18 は文字列、1.21 は { id, count }）。cookingtime は使わない
+    // 料理・石切台のレシピ：材料は ingredient、できる物は result（1.18 は文字列、1.21 は { id, count }）。cookingtime は使わない。
+    // 石切台の 1.18 の個数は count（TP-RECIPE-STONECUTTING）
     const items = new Set<string>()
     const tags = new Set<string>()
     collectIngredients(data.ingredient, items, tags)
-    const result = typeof data.result === 'string' ? [{ item: data.result }] : [data.result]
+    const result = typeof data.result === 'string' ? [{ item: data.result, count: data.count }] : [data.result]
     return { id, type: `minecraft:${type}`, items: [...items], tags: [...tags], duration: 0, results: readResults(result) }
   },
   script: {
@@ -56,6 +67,7 @@ export const MINECRAFT_RECIPES: RecipeFormat = {
       smoking: cookingBuilder('smoking'),
       shaped: craftingBuilder('crafting_shaped'),
       shapeless: craftingBuilder('crafting_shapeless'),
+      stonecutting: stonecuttingBuilder,
     },
   },
 }

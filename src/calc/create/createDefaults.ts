@@ -96,6 +96,12 @@ export const DEFAULT_LOGISTICS = {
   bulkPressing: false,
   /** `recipes.bulkCutting`（#282） */
   bulkCutting: false,
+  /** `recipes.allowStonecuttingOnSaw`（#283。TP-SAW-STONECUTTING） */
+  allowStonecuttingOnSaw: true,
+  /** `recipes.allowShapedSquareInPress`（#283。TP-BASIN-CRAFTING） */
+  allowShapedSquareInPress: true,
+  /** `recipes.allowShapelessInMixer`（#283。TP-BASIN-CRAFTING） */
+  allowShapelessInMixer: true,
 } as const
 
 /** 液体の設定の初期値（docs/create-throughput.md「設定ファイルの項目」。#284） */

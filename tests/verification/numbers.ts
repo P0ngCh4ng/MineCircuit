@@ -100,7 +100,12 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createThroughput.ts#DEPLOYER_EXTEND': [game([1000], ['TP-DEPLOYER-TIME'])],
   'createThroughput.ts#DEPLOYER_WAIT': [game([500], ['TP-DEPLOYER-TIME'])],
   'createThroughput.ts#ARM_MOVE': [game([1024], ['TP-ARM-RATE'])],
-  'createThroughput.ts#DEFAULT_RECIPE_DURATION': [game([100, 100, 50, 100], ['TP-RECIPE-FALLBACK'])],
+  'createThroughput.ts#DEFAULT_RECIPE_DURATION': [
+    game([100, 100, 50, 100], ['TP-RECIPE-FALLBACK']),
+    game([50], ['TP-SAW-STONECUTTING'], '石切台のレシピの処理時間（SawBlockEntity.start の time = 50）'),
+  ],
+  'createThroughput.ts#SAW_PASS_TIME': [game([10], ['TP-SAW-PASS'], 'SawBlockEntity.start（レシピがなければ remainingTime = 10）')],
+  'machineRecipes.ts#canCompress': [game([4, 9], ['TP-BASIN-CRAFTING'], 'MechanicalPressBlockEntity.canCompress（材料の数が 4 か 9）')],
   'createThroughput.ts#beltSpeed': [game([24], ['TP-BELT-RATE'])],
   'createThroughput.ts#armRoundTripTicks': [game([4], ['TP-ARM-RATE'])],
   'createThroughput.ts#armMoveTicks': [game([256], ['TP-ARM-RATE'])],

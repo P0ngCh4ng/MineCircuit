@@ -10,8 +10,9 @@ describe('Create の計算が使うレシピの種類', () => {
     expect(recipeTypeId('mechanical_crafting')).toBe('create:mechanical_crafting')
     expect(recipeTypeId('smoking')).toBe('minecraft:smoking')
     expect(recipeTypeId('crafting_shaped')).toBe('minecraft:crafting_shaped')
+    expect(recipeTypeId('stonecutting')).toBe('minecraft:stonecutting')
     for (const kind of CREATE_RECIPE_KINDS) expect(recipeKind(recipeTypeId(kind))).toBe(kind)
-    expect(CREATE_RECIPE_KINDS).toHaveLength(16)
+    expect(CREATE_RECIPE_KINDS).toHaveLength(17)
     // Create の計算が使わない種類
     expect(recipeKind('create:deploying')).toBeNull()
     expect(recipeKind('minecraft:campfire_cooking')).toBeNull()

@@ -5,12 +5,23 @@
 // mixing・compacting（ベイスンのレシピ）は、熱の条件と液体の材料も読む（#283）。
 
 import { craftingJsonFromScript, snakeCase } from '../kubejsScripts/scriptRecipes'
-import { itemOf, toFluidIngredients, toIngredients, toResults } from '../kubejsScripts/scriptValues'
+import {
+  itemOf,
+  toFluidIngredientList,
+  toFluidIngredients,
+  toFluidResults,
+  toIngredientList,
+  toIngredients,
+  toResults,
+} from '../kubejsScripts/scriptValues'
 import {
   collectFluidIngredients,
   fluidIngredientAmount,
   collectIngredients,
   readCraftingRecipe,
+  readFluidIngredientList,
+  readFluidResults,
+  readIngredientList,
   readResults,
   type HeatRequirement,
   type ProcessingRecipe,
@@ -80,15 +91,26 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
     tags: [...tags],
     duration: typeof time === 'number' && Number.isFinite(time) && time > 0 ? Math.floor(time) : 0,
     results: readResults(data.results),
+    // 材料の並び（TP-RECIPE-INGREDIENT-LIST。#283）
+    ingredients: readIngredientList(data.ingredients),
   }
   if (!FLUID_INGREDIENT_TYPES.includes(type)) return recipe
   const fluids = new Set<string>()
   const fluidTags = new Set<string>()
   collectFluidIngredients(data.ingredients, fluids, fluidTags)
   const amount = fluidIngredientAmount(data.ingredients)
-  const withFluids = { ...recipe, fluids: [...fluids], fluidTags: [...fluidTags], ...(amount !== null ? { fluidAmount: amount } : {}) }
+  const withFluids = {
+    ...recipe,
+    fluids: [...fluids],
+    fluidTags: [...fluidTags],
+    fluidIngredients: readFluidIngredientList(data.ingredients),
+    ...(amount !== null ? { fluidAmount: amount } : {}),
+  }
+  if (!HEAT_TYPES.includes(type)) return withFluids
+  // ベイスンのレシピは液体もできる（TP-BASIN-FLUID-RESULT）
+  const fluidResults = readFluidResults(data.results)
   // 1.18 は heatRequirement、1.21（Create 6.0）は heat_requirement
-  return HEAT_TYPES.includes(type) ? withHeat(withFluids, heatOf(data.heatRequirement ?? data.heat_requirement)) : withFluids
+  return withHeat(fluidResults.length > 0 ? { ...withFluids, fluidResults } : withFluids, heatOf(data.heatRequirement ?? data.heat_requirement))
 }
 
 /** `event.recipes.create.milling(出る物, 材料)`。処理時間は初期値で、`.processingTime(n)` で変わる */
@@ -102,9 +124,13 @@ function processingBuilder(type: CreateRecipeType): RecipeScriptBuilder {
       tags,
       duration: SCRIPT_PROCESSING_TIME,
       results: toResults(outputs),
+      ingredients: toIngredientList(inputs),
     }
     // スパウトとベイスンのレシピは液体の材料も持つ（`Fluid.of('minecraft:water', 250)`。#235・#283）
-    return FLUID_INGREDIENT_TYPES.includes(type) ? { ...recipe, ...toFluidIngredients(inputs) } : recipe
+    if (!FLUID_INGREDIENT_TYPES.includes(type)) return recipe
+    const withFluids = { ...recipe, ...toFluidIngredients(inputs), fluidIngredients: toFluidIngredientList(inputs) }
+    const fluidResults = HEAT_TYPES.includes(type) ? toFluidResults(outputs) : []
+    return fluidResults.length > 0 ? { ...withFluids, fluidResults } : withFluids
   }
 }
 

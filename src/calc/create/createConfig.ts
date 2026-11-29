@@ -36,6 +36,12 @@ export interface CreateServerConfig {
   readonly mechanicalPumpRange: number | null
   /** ホースプーリーが液体を吸う深さ（`fluids.hosePulleyRange`。#284） */
   readonly hosePulleyRange: number | null
+  /** ソーが石切台のレシピも使うか（`recipes.allowStonecuttingOnSaw`。#283） */
+  readonly allowStonecuttingOnSaw: boolean | null
+  /** ベイスンの上のプレスが作業台の 2×2・3×3 のレシピも使うか（`recipes.allowShapedSquareInPress`。#283） */
+  readonly allowShapedSquareInPress: boolean | null
+  /** ミキサーが作業台の形のないレシピも使うか（`recipes.allowShapelessInMixer`。#283） */
+  readonly allowShapelessInMixer: boolean | null
   /** stressValues の版（v2 なら 2）。表がなければ null */
   readonly stressVersion: number | null
   /** ブロック名（`create:` なし）→ SU/RPM */
@@ -94,6 +100,9 @@ export function readCreateServerConfig(text: string, path: string): CreateServer
     bulkCutting: bool('recipes.bulkCutting'),
     mechanicalPumpRange: num('fluids.mechanicalPumpRange'),
     hosePulleyRange: num('fluids.hosePulleyRange'),
+    allowStonecuttingOnSaw: bool('recipes.allowStonecuttingOnSaw'),
+    allowShapedSquareInPress: bool('recipes.allowShapedSquareInPress'),
+    allowShapelessInMixer: bool('recipes.allowShapelessInMixer'),
     stressVersion: version,
     impact,
     capacity,

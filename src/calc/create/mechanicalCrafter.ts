@@ -8,7 +8,8 @@ import type { NbtTag } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { CraftingIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { nbtBoolean, nbtNumber } from '../nbtValues'
-import { recipeTypeId, recipesOfKind } from './createRecipeTypes'
+import { recipesOfKind } from './createRecipeTypes'
+import { isCraftingRecipe, isManualOnly } from './machineRecipes'
 import { clockwise } from './kineticBlocks'
 
 export const CRAFTER_ID = 'create:mechanical_crafter'
@@ -247,15 +248,15 @@ function byId(a: ProcessingRecipe, b: ProcessingRecipe): number {
 }
 
 /**
- * クラフターの組に入る物で、できる物を決める（TP-CRAFTER-RECIPE）。作業台のレシピ、なければメカニカルクラフターのレシピ。
- * どのクラフターの物も1つに決まっていれば並びで照らし、決まらなければ材料の数と種類だけで照らす
+ * クラフターの組に入る物で、できる物を決める（TP-CRAFTER-RECIPE）。作業台のレシピ（`_manual_only` は除く。TP-RECIPE-MANUAL-ONLY）、
+ * なければメカニカルクラフターのレシピ。どのクラフターの物も1つに決まっていれば並びで照らし、決まらなければ材料の数と種類だけで照らす
  */
 export function matchCrafting(slots: readonly CrafterSlot[], book: RecipeBook): CraftMatch | null {
   const ordered = slots.every((s) => s.items.length === 1)
   const grid = new Map<string, string>()
   if (ordered) for (const s of slots) grid.set(`${s.coord[0]},${s.coord[1]}`, s.items[0]!)
   const tiers = [
-    book.recipes.filter((r) => r.grid && (r.type === recipeTypeId('crafting_shaped') || r.type === recipeTypeId('crafting_shapeless'))),
+    book.recipes.filter((r) => r.grid && isCraftingRecipe(r) && !isManualOnly(r)),
     recipesOfKind(book, 'mechanical_crafting').filter((r) => r.grid),
   ]
   for (const tier of tiers) {

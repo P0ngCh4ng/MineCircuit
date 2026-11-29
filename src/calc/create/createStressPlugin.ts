@@ -126,6 +126,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
       bulkPressing: values.bulkPressing().value,
       bulkCutting: values.bulkCutting().value,
       fluidRanges: { pumpRange: values.pumpRange().value, hosePulleyRange: values.hosePulleyRange().value },
+      recipeSettings: values.recipeSettings(),
     },
   )
   const env: ThroughputEnv = { bp, values, recipes, log, pathItems: (pos) => path.itemsAt(pos) }

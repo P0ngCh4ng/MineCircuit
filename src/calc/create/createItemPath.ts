@@ -8,8 +8,10 @@ import type { Blueprint } from '../../domain/blueprint'
 import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { NbtCompound } from '../../domain/nbt'
 import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
-import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
-import { recipeKind, recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
+import type { FluidIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
+import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
+import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientUses, machineRecipes, type RecipeSettings } from './machineRecipes'
+import { letsMachineThrough } from './collision'
 import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue, CalcItemMove, CalcSummaryItem } from '../calcPlugin'
@@ -28,6 +30,8 @@ import {
   RECIPE_MACHINE_NAMES,
   recipeAccepts,
   recipeChoice,
+  sawPassPerMinute,
+  sawPassTicks,
   TICKS_PER_SECOND,
   type RecipeChoice,
 } from './createThroughput'
@@ -153,6 +157,8 @@ export interface ItemPathEnv {
   readonly bulkCutting?: boolean
   /** 設定のポンプ・ホースプーリーの届く距離（TP-SPOUT-PUMP・TP-SPOUT-HOSE-PULLEY。#284）。なければ初期値 */
   readonly fluidRanges?: FluidRanges
+  /** 機械が使うレシピの種類の設定（#283。TP-SAW-STONECUTTING・TP-BASIN-CRAFTING）。なければ初期値 */
+  readonly recipeSettings?: RecipeSettings
 }
 
 /** 律速の機械。docs/create-throughput.md「律速（#168）」 */
@@ -1096,13 +1102,12 @@ class ItemTracer {
 
   /**
    * 2段上のプレス・デプロイヤー（ベルト・デポの上）。間の1段に当たり判定のあるブロックがあれば処理しない。
-   * 当たり判定は調べられないので、空気とベルトのファンネル以外はすべて当たり判定があるとみなす。
+   * 当たり判定のないブロックとファンネルは、間にあっても処理する（TP-NO-COLLISION）。
    * プレスなら、できる物（レシピがなければ null）。デプロイヤー・機械なし・止まっているなら 'pass'（物は変わらない。
    * ゲームでも、止まっている機械はベルトの上の物を処理せず通す）
    */
   private processAbove(base: Vec3, flow: Flow, baseFrom: Vec3 | null): Flow[] | null | 'pass' {
-    const between = this.env.bp.get(addVec3(base, [0, 1, 0]))
-    if (between && !BELT_FUNNELS.has(between.id.toString())) return 'pass'
+    if (!letsMachineThrough(this.env.bp.get(addVec3(base, [0, 1, 0])))) return 'pass'
     const mpos = addVec3(base, [0, 2, 0])
     const m = this.env.bp.get(mpos)
     const id = m?.id.toString()
@@ -1354,16 +1359,16 @@ class ItemTracer {
   }
 
   /**
-   * ソーのレシピ（TP-SAW-FILTER）。材料に合う create:cutting のレシピのうち、1つ目のできる物がフィルターに合うものを使い、
-   * 2つ以上なら順に使うので、届く数を等しく分ける。合うレシピがなければ、切らずにそのまま放り出す。
-   * Modpack のレシピがなければ、分からないので止める（process）
+   * ソーのレシピ（TP-SAW-FILTER）。材料に合う create:cutting と石切台のレシピ（TP-SAW-STONECUTTING。`_manual_only` は除く）のうち、
+   * 1つ目のできる物がフィルターに合うものを使い、2つ以上なら順に使うので、届く数を等しく分ける。
+   * 合うレシピがなければ、切らずに待ってからそのまま放り出す（TP-SAW-PASS）。Modpack のレシピがなければ、分からないので止める（process）
    */
   private sawProcess(pos: Vec3, flow: Flow, rpm: number, from: Vec3 | null): Flow[] | null {
     const book = this.env.recipes
     const holdAt = { pos, from }
     if (!book) return this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, holdAt)
     const item = flow.item
-    const all = recipesOfKind(book, 'cutting')
+    const all = machineRecipes(book, 'cutting', this.settings)
       .filter((r) => recipeAccepts(r, item, book))
       // 等しく分けるので、使う順は結果に関わらない。記録の並びをそろえるために ID の名前順にする
       .sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id))
@@ -1381,6 +1386,12 @@ class ItemTracer {
           ? `${item} を切るレシピがないので、切らずにそのまま放り出す`
           : `${item} から、フィルターに合う物を作るレシピがないので、切らずにそのまま放り出す`,
       )
+      // 切らずに待つ間（TP-SAW-PASS）。処理できる数もこの時間で出す
+      this.hold(pos, from, flow, sawPassTicks(rpm))
+      const rec = this.record(pos)
+      rec.machine = 'cutting'
+      rec.capacityPerMinute = sawPassPerMinute(rpm, this.env.bulkCutting === true)
+      rec.capacitySource = 'builtin'
       return [flow]
     }
     if (usable.length > 1) this.note(pos, `${item} に合うレシピが ${usable.length} つあるので、ソーは順に使い、届く数を等しく分ける`)
@@ -1425,7 +1436,10 @@ class ItemTracer {
     const piped = spoutFluid(bp, pos, (p) => this.env.rpmAt(p), DIRECTIONS, this.env.fluidRanges)
     const fluids = [...new Set([...inputTankFluids(be), ...piped.candidates])].sort()
     const filter = nbtCompound(be, 'Filter')
-    const needsFluid = (r: ProcessingRecipe): boolean => (r.fluids?.length ?? 0) + (r.fluidTags?.length ?? 0) > 0
+    const needsFluid = (r: ProcessingRecipe): boolean => fluidIngredientsOf(r).length > 0
+    // 液体の材料ごとに、合う液体が届くか（TP-BASIN-FLUID）
+    const missing = (r: ProcessingRecipe): FluidIngredient[] =>
+      fluidIngredientsOf(r).filter((ing) => !fluids.some((f) => fluidAccepts(ing, f, this.env.recipes)))
     return {
       reject: (r) => {
         if (!heatSatisfies(r.heat, heat.level)) {
@@ -1433,9 +1447,10 @@ class ItemTracer {
           return `レシピ ${r.id} は${need}必要があるが、ベイスンの下は${HEAT_LEVEL_NAMES[heat.level]}なので、処理せず、物はここで止まる`
         }
         // 管が設計図の外へ続くなら、外から届くかもしれないので満たすとみなす（accepted で仮定に載せる）
-        if (needsFluid(r) && !fluids.some((f) => fluidAccepts(r, f, this.env.recipes)) && !piped.offEdge) {
-          const names = [...(r.fluids ?? []), ...(r.fluidTags ?? []).map((t) => `#${t}`)].join('・')
-          const blocked = piped.blocked.some((f) => fluidAccepts(r, f, this.env.recipes))
+        const lacking = missing(r)
+        if (lacking.length > 0 && !piped.offEdge) {
+          const names = lacking.map((ing) => [...ing.fluids, ...ing.fluidTags.map((t) => `#${t}`)].join('・')).join('、')
+          const blocked = piped.blocked.some((f) => lacking.some((ing) => fluidAccepts(ing, f, this.env.recipes)))
           const why = blocked ? `（管の先にはあるが、${blockedReasonsText(piped)}）` : ''
           return `レシピ ${r.id} の液体の材料（${names}）がベイスンに届かない${why}ので、処理せず、物はここで止まる`
         }
@@ -1448,6 +1463,8 @@ class ItemTracer {
       accepted: (r) => {
         const result = r.results[0]?.item
         if (result !== undefined) this.filterPasses(filter, result, pos)
+        // 液体だけができるレシピは、フィルターを液体で照らす。照らせないので合うとする（TP-BASIN-FILTER）
+        else if (filter && (r.fluidResults?.length ?? 0) > 0) this.env.log.add(`レシピ ${r.id} のできる液体は、ベイスンのフィルターに合うとした`, pos)
         if (r.heat && heat.fuelAssumed) this.env.log.add('ベイスンの下のブレイズバーナーに、燃料を入れ続けるとした', below)
         if (needsFluid(r)) {
           const used = fluids.filter((f) => fluidAccepts(r, f, this.env.recipes))
@@ -2026,7 +2043,7 @@ class ItemTracer {
     picked?: RecipeChoice,
   ): Flow[] | null {
     const book = this.env.recipes
-    const choice = picked ?? chooseRecipe(type, [flow.item], book, gate ? (r) => gate.reject(r) === null : undefined)
+    const choice = picked ?? chooseRecipe(type, [flow.item], book, gate ? (r) => gate.reject(r) === null : undefined, this.settings)
     const rec = this.record(pos)
     if (book?.scriptsChangeRecipes) {
       this.env.log.add('KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない')
@@ -2034,8 +2051,8 @@ class ItemTracer {
     const recipe = choice.recipe
     rec.machine = type
     if (!recipe) {
-      // 材料に合うレシピはあるのに、どれも条件に合わない（#283）
-      const blocked = gate ? recipesOfKind(book, type).filter((r) => recipeAccepts(r, flow.item, book)).sort(byRecipeId)[0] : undefined
+      // 材料に合うレシピはあるのに、どれも条件に合わない（#283）。条件があるのはベイスンだけなので、材料の多い順（TP-BASIN-ORDER）
+      const blocked = gate ? machineRecipes(book, type, this.settings).filter((r) => recipeAccepts(r, flow.item, book)).sort(byIngredientCount)[0] : undefined
       if (gate && blocked) {
         this.stop(pos, gate.reject(blocked)!)
         return null
@@ -2057,7 +2074,12 @@ class ItemTracer {
     if (recipe.items.length + recipe.tags.length > 1) {
       this.env.log.add(`レシピ ${recipe.id} のほかの材料は、あるものとした`, pos)
     }
-    rec.capacityPerMinute = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
+    // 届いた物が k 個の材料に合うなら、k 個で1回（TP-BASIN-COUNT）。処理できる数（届く物の個数）も k 倍
+    const uses = ingredientUses(recipe, flow.item, book)
+    if (uses > 1) this.note(pos, `レシピ ${recipe.id} は ${flow.item} を ${uses} 個使うので、届く ${uses} 個ごとに1回処理する`)
+    const cycles = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
+    /* v8 ignore next -- 回っている表の機械なので、処理できる数は null にならない */
+    rec.capacityPerMinute = cycles === null ? null : cycles * uses
     rec.capacitySource = choice.duration.source
     const source = weakerSource(flow.source, choice.duration.source)
     // 処理できる数を超えた分は処理されない（機械の前で詰まる）。できる物は処理できた数から計算する
@@ -2070,7 +2092,7 @@ class ItemTracer {
     this.hold(holdAt.pos, holdAt.from, flow, machineCycleTicks(machine, rpm, choice.duration.value))
     // 同じ物が2つの結果に出るレシピ（小麦 → 小麦粉 と 小麦粉（25%））は、まとめて1つの流れにする
     const outs: ItemOutput[] = []
-    for (const r of recipe.results) addOutput(outs, { item: r.item, rate: processed * r.count * r.chance, source })
+    for (const r of recipe.results) addOutput(outs, { item: r.item, rate: (processed / uses) * r.count * r.chance, source })
     outs.splice(0, outs.length, ...outs.filter((o) => o.rate > EPSILON))
     const existing = rec.recipes.find((a) => a.choice.recipe?.id === recipe.id && a.input === flow.item)
     if (existing) {
@@ -2079,10 +2101,21 @@ class ItemTracer {
       rec.recipes.push({ type, input: flow.item, choice, outputs: outs.map((o) => ({ ...o })) })
     }
     if (outs.length === 0) {
+      // 液体だけができるレシピは、液体をベイスンの出口のタンクに入れる（TP-BASIN-FLUID-RESULT）
+      const fluids = recipe.fluidResults ?? []
+      if (fluids.length > 0) {
+        this.note(pos, `レシピ ${recipe.id} は液体（${fluids.join('・')}）を作り、ベイスンの出口のタンクに入れる。液体の行き先はたどらない`)
+        return []
+      }
       this.stop(pos, `レシピ ${recipe.id} にできる物がないので、物はここで止まる`)
       return null
     }
     return outs
+  }
+
+  /** 機械が使うレシピの種類の設定 */
+  private get settings(): RecipeSettings {
+    return this.env.recipeSettings ?? DEFAULT_RECIPE_SETTINGS
   }
 
   // ---- 扇風機（docs/create-throughput.md「扇風機」） ----
@@ -2315,8 +2348,12 @@ interface RecipeGate {
   accepted(recipe: ProcessingRecipe): void
 }
 
-function byRecipeId(a: ProcessingRecipe, b: ProcessingRecipe): number {
-  return a.id < b.id ? -1 : 1
+/** レシピの液体の材料（TP-BASIN-FLUID）。並びを読めないレシピは、液体の ID とタグの全部を1つの材料（どれか1つ）とする */
+function fluidIngredientsOf(r: ProcessingRecipe): FluidIngredient[] {
+  if (r.fluidIngredients && r.fluidIngredients.length > 0) return r.fluidIngredients
+  const fluids = r.fluids ?? []
+  const fluidTags = r.fluidTags ?? []
+  return fluids.length + fluidTags.length > 0 ? [{ fluids, fluidTags }] : []
 }
 
 /** 管の先にあるのに、回っているポンプで送られない液体の文（TP-SPOUT-PUMP）。なければ '' */
