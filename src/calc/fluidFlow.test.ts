@@ -194,3 +194,19 @@ describe('液体の流れの向き（ST-FLUID-FLOW）', () => {
     expect(logged.flow([0, 2, 0])[1]).toBeGreaterThan(-1)
   })
 })
+
+describe('Mod が止める横への広がり（ST-FLUID-SPREAD）', () => {
+  it('[ST-FLUID-SPREAD] sideBarrier が true の向きへは広がらず、下へ落ちられる所を探すときも通らない', () => {
+    // 床の上の水源 [2,1,1]。x の向きへの広がりだけを止める
+    const fx = basin([5, 2, 3]).place([2, 1, 1], 'minecraft:water', { level: '0' })
+    const blocked = new FluidField(fx.toBlueprint(), undefined, (_bp, _from, dir) => dir === 'east' || dir === 'west')
+    expect(amount(blocked, [3, 1, 1])).toBe(0)
+    expect(amount(blocked, [1, 1, 1])).toBe(0)
+    expect(amount(field(fx), [3, 1, 1])).toBe(7)
+    // 東の穴へは通れないので、穴に近い東を選ばず、北と南へ広がる
+    const hole = basin([5, 3, 5], [[3, 0, 2]]).place([2, 1, 2], 'minecraft:water', { level: '0' })
+    const f = new FluidField(hole.toBlueprint(), undefined, (_bp, from, dir) => from.join() === '2,1,2' && dir === 'east')
+    expect(amount(f, [2, 1, 1])).toBe(7)
+    expect(amount(field(hole), [2, 1, 1])).toBe(0)
+  })
+})

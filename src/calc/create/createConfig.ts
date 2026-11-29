@@ -4,6 +4,9 @@
 import type { CalcModpack } from '../calcPlugin'
 import { parseTomlSubset } from '../tomlSubset'
 
+/** 仕掛けで動かせるかを決める設定の名前（CKinetics の spawnerMovement・amethystMovement・obsidianMovement） */
+export type ContraptionMovementKey = 'movableObsidian' | 'movableSpawners' | 'amethystMovement'
+
 /** create-server.toml から取り出した、計算に使う値 */
 export interface CreateServerConfig {
   /** どのファイルから読んだか（Modpack のフォルダからの相対パス） */
@@ -16,8 +19,13 @@ export interface CreateServerConfig {
   readonly minimumWindmillSails: number | null
   /** 風車の回転数を 1 RPM 上げるのに要る帆の数（`kinetics.windmillSailsPerRPM`。#243） */
   readonly windmillSailsPerRPM: number | null
-  /** 仕掛けとして一緒に動かせるブロックの数の上限（`kinetics.maxBlocksMoved`。#279） */
+  /** 仕掛けとして一緒に動かせるブロックの数の上限（`kinetics.contraptions.maxBlocksMoved`。#279） */
   readonly maxBlocksMoved: number | null
+  /**
+   * 仕掛けで動かせるかの設定（`kinetics.contraptions` の `movableObsidian`・`movableSpawners`・`amethystMovement`。
+   * 値は `MOVABLE`・`NO_PICKUP`・`UNMOVABLE`。#279）
+   */
+  readonly movement: Readonly<Record<ContraptionMovementKey, string | null>>
   /** ファンネルが取り出す間隔（tick。`logistics.defaultExtractionTimer`） */
   readonly extractionTimer: number | null
   /** プレスがスタックごと押すか（`recipes.bulkPressing`） */
@@ -46,6 +54,10 @@ export function readCreateServerConfig(text: string, path: string): CreateServer
     const v = toml.get(key)
     return typeof v === 'boolean' ? v : null
   }
+  const str = (key: string): string | null => {
+    const v = toml.get(key)
+    return typeof v === 'string' ? v : null
+  }
   // kinetics.stressValues.v<番号>.impact|capacity.<ブロック名>。番号が一番大きいものを使う
   const pattern = /^kinetics\.stressValues\.v(\d+)\.(impact|capacity)\.(.+)$/
   let version: number | null = null
@@ -70,7 +82,13 @@ export function readCreateServerConfig(text: string, path: string): CreateServer
     fastSpeed: num('kinetics.stats.fastSpeed'),
     minimumWindmillSails: num('kinetics.minimumWindmillSails'),
     windmillSailsPerRPM: num('kinetics.windmillSailsPerRPM'),
-    maxBlocksMoved: num('kinetics.maxBlocksMoved'),
+    // 0.5.1・6.0 とも [kinetics.contraptions] にある。古い形の [kinetics] も受け付ける
+    maxBlocksMoved: num('kinetics.contraptions.maxBlocksMoved') ?? num('kinetics.maxBlocksMoved'),
+    movement: {
+      movableObsidian: str('kinetics.contraptions.movableObsidian'),
+      movableSpawners: str('kinetics.contraptions.movableSpawners'),
+      amethystMovement: str('kinetics.contraptions.amethystMovement'),
+    },
     extractionTimer: num('logistics.defaultExtractionTimer'),
     bulkPressing: bool('recipes.bulkPressing'),
     bulkCutting: bool('recipes.bulkCutting'),

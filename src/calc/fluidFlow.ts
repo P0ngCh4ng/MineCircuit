@@ -64,7 +64,10 @@ type CellKind =
  * 設計図の水・溶岩を、Minecraft の決まりで落ち着くまで広げた結果（ST-FLUID-SPREAD）。
  * 液体を入れられるのは空気と液体のブロックだけ。ほかのブロックは固いとみなす。
  * 設計図の外は、横と上は空気（液体は出ていくが数えない）、一番下の段の下は地面。
+ * sideBarrier は、Mod が横への広がりを止めるところ（Create の水車の上など）。from から dir の向きへ広がらないなら true
  */
+export type SideBarrier = (bp: Blueprint, from: Vec3, dir: Direction) => boolean
+
 export class FluidField {
   /** 変わる液体（設計図の中の、空気か液体のブロックのマス） */
   private readonly cells = new Map<string, FluidCell>()
@@ -79,6 +82,7 @@ export class FluidField {
   constructor(
     private readonly bp: Blueprint,
     maxTicks = MAX_TICKS,
+    private readonly sideBarrier: SideBarrier | null = null,
   ) {
     for (const region of bp.regions) {
       region.forEachBlock((x, y, z, state) => {
@@ -184,9 +188,10 @@ export class FluidField {
     return f !== null && f.kind === kind && f.source
   }
 
-  /** 同じ液体の水源でなく、液体を入れられる（canPassThrough） */
-  private canPassThrough(pos: Vec3, kind: FluidKind): boolean {
-    return !this.isSource(pos, kind) && this.canHold(pos)
+  /** from から dir の隣へ、同じ液体の水源でなく、液体を入れられる（canPassThrough）。next は from の dir の隣 */
+  private canPassThrough(from: Vec3, dir: Direction, next: Vec3, kind: FluidKind): boolean {
+    if (this.sideBarrier?.(this.bp, from, dir)) return false
+    return !this.isSource(next, kind) && this.canHold(next)
   }
 
   /** pos の下が、同じ液体か、液体を入れられる所（isWaterHole） */
@@ -229,7 +234,7 @@ export class FluidField {
     for (const dir of HORIZONTAL_DIRECTIONS) {
       if (dir === from) continue
       const next = addVec3(pos, directionVector(dir))
-      if (!this.canPassThrough(next, kind)) continue
+      if (!this.canPassThrough(pos, dir, next, kind)) continue
       if (this.isHole(next, kind)) return distance
       if (distance < slopeFindDistance(kind)) {
         best = Math.min(best, this.slopeDistance(next, distance + 1, oppositeDirection(dir), kind))
@@ -244,7 +249,7 @@ export class FluidField {
     let result: [Vec3, FluidCell | null][] = []
     for (const dir of HORIZONTAL_DIRECTIONS) {
       const next = addVec3(pos, directionVector(dir))
-      if (!this.canPassThrough(next, kind)) continue
+      if (!this.canPassThrough(pos, dir, next, kind)) continue
       const distance = this.isHole(next, kind) ? 0 : this.slopeDistance(next, 1, oppositeDirection(dir), kind)
       if (distance < best) result = []
       if (distance <= best) {

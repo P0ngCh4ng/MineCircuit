@@ -11,7 +11,7 @@ Create の回転（RPM）と応力（SU）の規則を、Create のソースコ�
 | ATM10 | NeoForge 1.21.1 | 6.0 系 | [Creators-of-Create/Create](https://github.com/Creators-of-Create/Create) の `mc1.21.1/dev`（commit `7ff2760`、`mod_version = 6.0.11`） |
 | Create Astral | Fabric 1.18.2 | Create Fabric 0.5.1 系 | [Fabricators-of-Create/create](https://github.com/Fabricators-of-Create/create) の `mc1.18/fabric/dev`（commit `80ecefb`、`mod_version = 0.5.1-i`） |
 
-- Create Astral に入っている jar は `create-fabric-0.5.1-f-build.1415+mc1.18.2`（`fabric.mod.json` の `version`。2026-10-25 に手元の Create Astral で確認）。読んだソースの `0.5.1-i` より少し前の版。f と i のコードの違いは確かめていない。Modpack の設定ファイルが書いていないブロックの値（下の「Create Astral の設定」）は、ワールドの設定ファイルに補われた値がこの書類の初期値と一致した。
+- Create Astral に入っている jar は `create-fabric-0.5.1-f-build.1415+mc1.18.2`（`fabric.mod.json` の `version`。2026-10-25 に手元の Create Astral で確認）。読んだソースの `0.5.1-i` より少し前の版。そのため `0.5.1-f` のソース（commit `730774c`、`mod_version = 0.5.1-f`）とも照らした（#279）。応力の初期値・設定の初期値は `0.5.1-f` でも同じ。`0.5.1-f` で確かめた規則は、規則の出典に「0.5.1-f で確かめた」と書く。Modpack の設定ファイルが書いていないブロックの値（下の「Create Astral の設定」）は、ワールドの設定ファイルに補われた値がこの書類の初期値と一致した。
 - 回転の伝わり方（`RotationPropagator`）と応力の合計（`KineticNetwork`）は、2つの版で同じ。違いは書式の細部だけ（下の「バージョンの違い」）。
 - 応力の初期値は、2つの版で同じ（`create:chain_conveyor` は 6.0 だけにある）。
 - Create のコードは MIT License（1.21.1 版は「The Create Team / The Creators of Create」、1.18 Fabric 版は「2019 simibubi」）。`src/main/resources/assets/` 以下（テクスチャ・モデルなど）は All Rights Reserved なので使わない。数値はコードの中の定数なので、MIT の条件（著作権表示と許諾表示）を README の注記に書けば内蔵してよい。
@@ -80,7 +80,7 @@ Create には「個体の設定値の初期値」を変える設定がない。�
 
 - シャフトや歯車にも小さな応力がある。長い軸や歯車の列では、合計が目に見えて変わる。
 - 色付きのバルブのハンドルは、設定ファイルに色ごとの項目（どれも 8）がある。ゲームは色ごとの項目を使わず、`copper_valve_handle` の項目を使う（`ST-CAPACITY-VALVE-HANDLE`。ソースで確かめた）。
-- `maxRotationSpeed`・`maxMotorSpeed` は 256、`disableStress` は false、中速・高速は 30・100 で、初期値のまま。
+- `maxRotationSpeed` は 256（モーターの上限は設定ではなく、`CreativeMotorBlockEntity` の定数 256）、`disableStress` は false、中速・高速は 30・100 で、初期値のまま。
 - **`defaultconfigs/` のファイルは古い形。** `large_water_wheel`（capacity）、`elevator_pulley`・`netherite_backtank`（impact）の項目がない。中速・高速は `[kinetics.stats]` ではなく `[kinetics.stressValues.stats]` に書いてある。ゲームはワールドを作るときにこれを写し、足りない項目を初期値（128・4・4）で補い、中速・高速を正しい場所に移している。
 - **アプリの読み方。** 以前のアプリは `defaultconfigs/` を先に使い、表にないブロックを 0 とみなしていたので、Create Astral では大きい水車の容量が 0 になっていた。ワールドの設定ファイルを先に使い、設定ファイルにない項目は内蔵の初期値を使うように直した（#111）。手元の Create Astral では、大きい水車は 128（ワールドの設定ファイルの値）になる。
 
@@ -319,7 +319,7 @@ nbt の `Connections`（相手への相対位置の集合）に入っている�
 
 `powered=false` のシャフトは、回ると台車を仕掛けとして動かす。台車の歯車とはつながらない（`r = 0`）。台車の応力は 0（`AllBlocks` に `setImpact` がない）。台車は軸の口（上の表）でも、ほかのシャフトとつながる。
 
-`ST-LINK-GANTRY-SUPPORT` 台車（`gantry_carriage`）は、後ろ（`facing` の反対の隣）に、`facing` の軸と違う軸を向いた `gantry_shaft` がないと壊れて落ちる（`GantryCarriageBlock.canSurvive`・`neighborChanged`。0.5.1 は未確認）。そのときは台車を計算に入れず、問題に「ガントリーの台車の後ろにガントリーのシャフトがありません」と出す。後ろが設計図の外なら、シャフトがあるとみなして仮定に載せる。
+`ST-LINK-GANTRY-SUPPORT` 台車（`gantry_carriage`）は、後ろ（`facing` の反対の隣）に、`facing` の軸と違う軸を向いた `gantry_shaft` がないと壊れて落ちる（`GantryCarriageBlock.canSurvive`・`neighborChanged`。0.5.1-f と 6.0 で同じ）。そのときは台車を計算に入れず、問題に「ガントリーの台車の後ろにガントリーのシャフトがありません」と出す。後ろが設計図の外なら、シャフトがあるとみなして仮定に載せる。
 
 ### 10. 動く仕掛け
 
@@ -400,7 +400,7 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 | `ST-SOURCE-CRANK` | `hand_crank` / `*_valve_handle` | 回している間だけ `(Backwards なら −1、それ以外は +1) × 32`。`facing` が負の向きなら符号を反転 | 回しているとみなし（仮定）、向きは nbt の `Backwards` |
 | `ST-SOURCE-STEAM-ENGINE` | `powered_shaft`（蒸気エンジン） | `Direction × 16 × k`。k = 効率が 1 以上なら 4、それ以外は `1 + min(2, floor(効率 × 4))` | nbt の `EnginePower`（効率）、`Direction`、`EngineType`。ないときは 0 とし、仮定に載せる |
 
-`ST-SOURCE-STEAM-ENGINE-VALID` 保存された状態の `powered_shaft` は、軸に垂直な4方向の2つ先のどれかに、この軸を回す蒸気エンジン（`ST-RUN-STEAM-SHAFT` の条件を満たすもの）がなければ、ふつうの軸に戻って何も生まない（`PoweredShaftBlock.stillValid`・`tick`）。そのときは生む回転数と容量を 0 にし、問題に「蒸気エンジンにつながっていないので、この軸は回りません」と出す。見る位置が設計図の外にあり、中にエンジンが見つからないときは、生データの値を使い、仮定に載せる。
+`ST-SOURCE-STEAM-ENGINE-VALID` 保存された状態の `powered_shaft` は、軸に垂直な4方向の2つ先のどれかに、この軸を回す蒸気エンジン（`ST-RUN-STEAM-SHAFT` の条件を満たすもの）がなければ、ふつうの軸に戻って何も生まない（`PoweredShaftBlock.stillValid`・`tick`。0.5.1-f と 6.0 で同じ）。そのときは生む回転数と容量を 0 にし、問題に「蒸気エンジンにつながっていないので、この軸は回りません」と出す。見る位置が設計図の外にあり、中にエンジンが見つからないときは、生データの値を使い、仮定に載せる。
 
 - 蒸気エンジンの容量（1 RPM あたり）は `効率 × capacity(EngineType) / k`。実際の容量は `効率 × 1024 × 16`（効率 1 で 16,384 SU）。効率はボイラー（流体タンク）の大きさと熱で決まる。保存された状態ではタンクから計算せず、生データの `EnginePower` を使う。動かしたときはタンクから計算する（下の「動かしたとき」）。
 - 風車の帆は、組み立て中は仕掛けのエンティティになる。保存された状態では、設計図に帆のブロックがあっても数えない（未確認事項）。動かしたときは帆のブロックを数える（下の「動かしたとき」）。
@@ -415,7 +415,7 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 | 動かしたとき | 蒸気エンジンと風車を、設計図の中身から動かしたものとして計算する。ほかの動力源は保存された状態と同じ |
 
 - ハンドルは、保存された状態でもすでに回っているとみなしている（`ST-SOURCE-CRANK`）。クリエイティブモーターは設定値で回る。見方で変わるのは蒸気エンジン・風車・水車。
-- 水車は、動かしたときはいつも設計図の水から `FlowScore` を計算する（ゲームは 60 tick ごとに決め直すため）。保存された状態では生データの `FlowScore` を使い、ないときだけ計算する（下の「水車の水の流れ」）。
+- 水車は、動かしたときはいつも設計図の水から `FlowScore` を計算する（ゲームは 60 tick ごとに決め直すため。`WaterWheelBlockEntity.lazyTick`）。保存された状態では生データの `FlowScore` を使い、ないときだけ計算する（下の「水車の水の流れ」）。保存された `FlowScore` と、設計図の水から計算した値（設計図の外も、広げた水も使わずに決まったとき）で回転数が違えば、ゲームでは決め直されて変わるので、仮定に載せる。
 - 初めは「動かしたとき」にする。アプリで作った設計図には保存された状態がないので、保存された状態では蒸気エンジンと風車がいつも止まるため。切り替えは docs/ui.md「右パネル」。
 - 動かしたときに推測で埋めた値は、すべて仮定に載せる。
 - 計算のほかの手順（つながり、速度比、応力の合計）は、2つの見方で同じ。
@@ -424,9 +424,9 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 
 出典は `content/fluids/tank/BoilerData.java`・`BoilerHeaters.java`、`content/kinetics/steamEngine/SteamEngineBlockEntity.java`・`SteamEngineBlock.java`、`content/processing/burner/BlazeBurnerBlock.java`。2つの版で同じ（水の量の単位だけ違い、Fabric は 81 倍）。
 
-`ST-RUN-BOILER-TANK` ボイラーは、流体タンク（`fluid_tank`）の組1つ。組の主（一番小さい x・y・z の角）の生データに `Size`（幅）と `Height`（高さ）がある。組は、主から x・z に幅、y に高さの箱で、大きさは `幅 × 幅 × 高さ`（`FluidTankBlockEntity.getTotalTankSize`）。
+`ST-RUN-BOILER-TANK` ボイラーは、流体タンク（`fluid_tank`）か、クリエイティブの流体タンク（`creative_fluid_tank`）の組1つ。組は同じブロックだけでできる。組の主（一番小さい x・y・z の角）の生データに `Size`（幅）と `Height`（高さ）がある。組は、主から x・z に幅、y に高さの箱で、大きさは `幅 × 幅 × 高さ`（`FluidTankBlockEntity.getTotalTankSize`）。
 
-- 主の生データがない（アプリで置いたタンクなど）ときは、`bottom=true` から `top=true` まで縦に続く1列を、幅 1 のタンクとみなし、仮定に載せる。
+- 主の生データがない（アプリで置いたタンクなど）ときは、ゲームが置いたときに組を作り直す（`FluidTankBlock.onPlace`・`ConnectivityHandler.formMulti`）。アプリは、組に入っていないタンクを、下の段から（同じ段では x・z の小さい順に）角に選び、幅 1〜3 のうち、角から上へ続く幅 × 幅の段に入るタンクが一番多い幅（同じなら広いほう）で組にする（`tryToFormNewMulti`）。高さは `fluidTankMaxHeight`（初期値 32）まで。ゲームは置く順番で組み方が変わることがあるので、仮定に載せる。
 - 組が設計図の外にはみ出すときは、中にある分だけを大きさに数え、仮定に載せる（範囲外は空気とみなす規則と同じ考え）。
 
 `ST-RUN-BOILER-HEAT` 熱は、組の一番下の段の真下（幅 × 幅の位置）のブロックごとに決め、合計する（`BoilerData.updateTemperature`）。
@@ -442,10 +442,11 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 
 - 弱い熱は、ほかの熱（1 以上）が1つもないときだけ効く。
 
-`ST-RUN-BOILER-WATER` ゲームのボイラーは、管で入ってくる水の量（1 段あたり毎 tick 10 mB）で段階の上限を決める（`BoilerData.tick`・`getMaxHeatLevelForWaterSupply`）。タンクに水が入っていても、入れ続けなければ動かない。アプリは水の量を出さず、組のタンクの隣に水を入れる口があるかだけを見る。
+`ST-RUN-BOILER-WATER` ゲームのボイラーは、管で入ってくる水の量（1 段あたり毎 tick 10 mB）で段階の上限を決める（`BoilerData.tick`・`getMaxHeatLevelForWaterSupply`）。タンクに水が入っていても、入れ続けなければ動かない。クリエイティブの流体タンクの組は、管がなくても水が足りる（`BoilerData.tick` の `CreativeFluidTankBlockEntity`。0.5.1-f で確かめた）。アプリは水の量を出さず、組のタンクの隣に水を入れる口があるかと、口から管をたどって水に届くかを見る。
 
 - 口になるのは、タンクに向いた Create の管とポンプ：`fluid_pipe`・`encased_fluid_pipe`（タンクの側の面のプロパティが `true`）、`glass_fluid_pipe`・`fluid_valve`（`axis` がタンクへの向きの軸）、`mechanical_pump`（`facing` の軸がタンクへの向きの軸）、`smart_fluid_pipe`（向きは見ない）。
-- 口があれば、水は足りているとみなし、水による段階の上限を 18 にする。仮定に載せる（管の先に水源があるか、量が足りるかは見ていない）。
+- 口から管をたどる（たどり方はスパウトと同じ。docs/create-throughput.md の `TP-SPOUT-PUMP`）。ポンプを通って水（水源・水浸しのブロック・水の入ったタンクなど）に届けば、水は足りているとみなし、水による段階の上限を 18 にする。仮定に載せる（ポンプの回転数で決まる量 `max(1, 回転数 ÷ 2)` mB/tick が足りるかは見ていない）。
+- 管が水に届かない（管の先が行き止まりか、水でない液体だけ）ときは、水による段階の上限を 0 にし、問題に「ボイラーに水が届きません」と出す。水に届くがポンプを通らないか、ポンプがボイラーと逆に押すときは「ボイラーへ水を送るポンプがありません」と出す。ポンプの回転数はまだ分からないので、回っているとみなす。管が設計図の外へ続くときは、外から水が来るとみなして仮定に載せる。
 - Create の口がなく、隣にほかの Mod のブロックがあれば、そこから水が入るかもしれないので、同じく足りているとみなして仮定に載せる。
 - どちらもなければ、水による段階の上限を 0 にし（エンジンは回らない）、問題に「ボイラーに水を入れる管がありません」と出す。
 
@@ -478,11 +479,11 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 
 ### 風車
 
-出典は `content/contraptions/bearing/WindmillBearingBlockEntity.java`・`BearingContraption.java`、`content/contraptions/Contraption.java`（`moveBlock`）・`BlockMovementChecks.java`。2つの版で同じ。
+出典は `content/contraptions/bearing/WindmillBearingBlockEntity.java`・`BearingContraption.java`、`content/contraptions/Contraption.java`（`moveBlock`）・`BlockMovementChecks.java`、`content/contraptions/ContraptionMovementSetting.java`。0.5.1-f と 6.0 で同じ。
 
 `ST-RUN-WINDMILL-SAVED` 生データで回っている（`Running` が true で `LastGenerated` がある）ときは、保存された状態と同じ回転数を使う。回している風車の帆はエンティティになり、設計図のブロックに残らないため。
 
-`ST-RUN-WINDMILL-SAILS` 帆の数は、軸受（`windmill_bearing`）の `facing` の先のブロックから、仕掛けとして一緒に動くブロックをたどって数える。帆は `windmill_sails` のタグのブロック（`sail_frame`・`white_sail`・色付きの `*_sail`・羊毛 `*_wool`）。たどるつながりは次のとおり。
+`ST-RUN-WINDMILL-SAILS` 帆の数は、軸受（`windmill_bearing`）の `facing` の先のブロックから、仕掛けとして一緒に動くブロックをたどって数える。帆は `windmill_sails` のタグのブロック（`sail_frame`・`white_sail`・色付きの `*_sail`・羊毛 `minecraft:*_wool`）。コピーキャットのパネル（`copycat_panel`）は、生データの `Material` の `Name` のブロックで数える（`BearingContraption.getSailBlock`）。羊毛のパネルは帆になる。ほかの Mod が `minecraft:wool` のタグに入れたブロック（Chipped の羊毛など）は、Modpack のブロックのタグを読んでいないので数えない。仕掛けにほかの Mod のブロックがあれば、動かせて帆ではないとみなし、仮定に載せる。たどるつながりは次のとおり。
 
 - 帆（`sail_frame`・`*_sail`）は、自分の `facing` の軸と違う向きの隣とつながる（`BlockMovementChecks.isBlockAttachedTowards`）
 - 接着剤（`super_glue` のエンティティ）の箱の中で隣り合うブロックはつながる
@@ -495,8 +496,13 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 
 `ST-RUN-WINDMILL-ASSEMBLE` 次のときは組み立てられないので 0 とし、問題に出す（`Contraption.moveBlock`・`searchMovedStructure`、`BlockMovementChecksImpl.isMovementAllowedFallback`）。
 
-- 軸受の正面のブロックが動かせない。動かせないのは、壊せないブロック（`bedrock`・`barrier`・コマンドブロック・`structure_block`・`jigsaw`・`end_portal_frame`・`end_portal`・`end_gateway`・`light`）と、ピストンで押せないブロック（`obsidian`・`crying_obsidian`・`respawn_anchor`・`reinforced_deepslate`・`nether_portal`）、Create の `track`・`track_station`。ほかの Mod のブロックとタグ（`create:non_movable`）は見ない。正面以外の動かせないブロックは、つながらないだけで組み立てられる。
-- 一緒に動くブロックが `maxBlocksMoved`（初期値 2048。`create-server.toml` の `[kinetics]`）より多い。
+- 軸受の正面のブロックが動かせない。動かせないのは次のもの。正面以外の動かせないブロックは、つながらないだけで組み立てられる。
+  - 壊せないブロック（`bedrock`・`barrier`・コマンドブロック・`structure_block`・`jigsaw`・`end_portal_frame`・`end_portal`・`end_gateway`・`light`・`reinforced_deepslate`）
+  - ピストンで押せないブロック（`PushReaction.BLOCK`。1.18 の Material の `HEAVY_METAL` の `anvil`・`chipped_anvil`・`damaged_anvil`・`lodestone`、`PORTAL` の `nether_portal`）
+  - 設定で動かせないブロック（`ContraptionMovementSetting`）。`create-server.toml` の `[kinetics.contraptions]` の `movableObsidian`（初期値 `UNMOVABLE`。`obsidian`・`crying_obsidian`・`respawn_anchor`）、`movableSpawners`（初期値 `NO_PICKUP`。`spawner`）、`amethystMovement`（初期値 `NO_PICKUP`。`budding_amethyst`）が `UNMOVABLE` のとき。`MOVABLE`・`NO_PICKUP` なら動かせる（黒曜石はピストンでは押せないが、Create はブロックの `PushReaction` を見るので動かせる）
+  - 線路と駅（`ITrackBlock`・`StationBlock`）。Create の `track`・`track_station`、Steam 'n' Rails の `railways:track_*`
+  - Create の jar の `create:non_movable` のタグ（Immersive Engineering のコネクタなど）。Modpack のほかの jar が足したタグは見ない
+- 一緒に動くブロックが `maxBlocksMoved`（初期値 2048。`create-server.toml` の `[kinetics.contraptions]`）より多い。
 
 `ST-RUN-WINDMILL-SPEED` 組み立てられて、帆が `minimumWindmillSails`（初期値 8）より少なければ組み立てられないので 0 とし、問題に「帆が足りません」と出す。それ以外は `clamp(floor(帆の数 / windmillSailsPerRPM), 1, 16) × 向き`（`windmillSailsPerRPM` の初期値 8）。向きは、軸受の生データの `ScrollValue` が 1（反時計回り）なら −1、それ以外は +1。2つの設定は `create-server.toml` の `[kinetics]` にあれば使う。
 
@@ -513,14 +519,20 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 - 見るマスが設計図の外にあるときは、外は空気とみなして仮定に載せる。
 - 水の広がりを計算で決めたマス（設計図では空気だったマス）の流れを使ったときは、仮定に載せる。
 
-`ST-WATER-WHEEL-LARGE-SPACE` 大きな水車は、軸に垂直な 3×3 の、中心を除く8マスを、羽の台（`water_wheel_structure`）で埋める。そこに置き換えられないブロックがあると、置けず、置いたあとでも壊れる（`LargeWaterWheelBlock.getStateForPlacement`・`tick`）。8マスのどれかが、空気・液体・羽の台・置き換えられる草など（`short_grass`・`tall_grass`・`fern`・`large_fern`・`dead_bush`・`seagrass`・`tall_seagrass`・`vine`・`fire`・`soul_fire`・`light`・`structure_void`・`snow` の `layers=1`）のどれでもないときは、生む回転数と容量を 0 にし、問題に「大きな水車の周りがふさがっています」と出す。8マスに設計図の外があれば、空いているとみなして仮定に載せる。2つの見方で同じ。
+`ST-WATER-WHEEL-LARGE-SPACE` 大きな水車は、軸に垂直な 3×3 の、中心を除く8マスを、羽の台（`water_wheel_structure`）で埋める。そこに置き換えられないブロックがあると、置けず、置いたあとでも壊れる（`LargeWaterWheelBlock.getStateForPlacement`・`tick`。0.5.1-f と 6.0 で同じ）。置き換えられるかは、1.18（0.5.1）は Material の `isReplaceable`、1.20 から（6.0）は `canBeReplaced` で決まる。8マスのどれかが、下のどれでもないときは、生む回転数と容量を 0 にし、問題に「大きな水車の周りがふさがっています」と出す。8マスに設計図の外があれば、空いているとみなして仮定に載せる。2つの見方で同じ。
 
-`ST-FLUID-SPREAD` 液体の広がり（このアプリの計算。Minecraft のソースとはまだ照らしていない）。設計図の水・溶岩（`level` の付いたブロック、`waterlogged=true` のブロック、泡の柱）から始めて、Minecraft の決まりで落ち着くまで広げる。
+- 空気（`air`・`cave_air`・`void_air`・`structure_void`・`light`）、液体（`water`・`lava`・`bubble_column`）、`fire`・`soul_fire`
+- 置き換えられる草（1.18 の Material の `REPLACEABLE_PLANT`・`REPLACEABLE_FIREPROOF_PLANT`・`REPLACEABLE_WATER_PLANT`）：`grass`（1.20.3 から `short_grass`）・`tall_grass`・`fern`・`large_fern`・`dead_bush`・`vine`・`glow_lichen`・`hanging_roots`・`nether_sprouts`・`crimson_roots`・`warped_roots`・`seagrass`・`tall_seagrass`
+- 雪（`snow`）。設計図が 1.20 より前（DataVersion 3463 より前）なら `layers` によらない（Material の `TOP_SNOW`）。1.20 からは `layers=1` だけ
+- 羽の台（`water_wheel_structure`）で、`facing` が、水車が置くはずの向き（中心の隣の4マスは中心へ、角の4マスは、軸のまわりに時計回りの隣へ）のもの。向きの違う羽の台は置き換えられない
+
+`ST-FLUID-SPREAD` 液体の広がり（このアプリの計算。Minecraft のソースとはまだ照らしていない。水車の部分は Create の `WaterWheelFluidSpreadMixin`）。設計図の水・溶岩（`level` の付いたブロック、`waterlogged=true` のブロック、泡の柱）から始めて、Minecraft の決まりで落ち着くまで広げる。
 
 - 水源は `level=0`、流れる液体は `level` 1〜7（量は 8 − level）、落ちる液体は `level` 8 以上（量は 8）。水浸しのブロックと泡の柱は水源。
 - 液体を入れられるのは、空気と、同じ液体のマスだけとする。ほかのブロックは、形が分からないので、すべて液体を通さない固いブロックとみなす（松明・草などは、ゲームでは流されるが、ここでは止める）。
 - 各マスの新しい状態（`getNewLiquid`）：水源はそのまま。横の同じ液体の量の最大から、水は 1、溶岩は 2 を引いた量。真上に同じ液体があれば、落ちる液体（量 8）。水は、横に水源が2つ以上あり、真下が固いブロックか水源なら、水源になる。量が 0 以下なら消える。
 - 広がり（`spread`）：真下に入れられるなら下へ落ちる（横の水源が3つ以上なら横にも広がる）。下へ行けないとき（または水源のとき）、横に広がる。横は、4マス以内（溶岩は2マス）で下へ落ちられる所に一番近い向きだけ。どの向きにもなければ、入れられる向き全部。
+- 水車の上：マスの真下が小さい水車（`water_wheel`。軸は `facing` の軸）か、大きな水車につながった羽の台（`water_wheel_structure`。`WaterWheelStructuralBlock.stillValid` を満たすもの。軸はその大きな水車の `axis`）で、その水車の軸が横の向きの軸と同じなら、そのマスからその向きへは広がらない（下へ落ちられる所を探すときも同じ）。真下が大きな水車の中心のブロックそのもののときは止めない。Create の `WaterWheelFluidSpreadMixin` が `FlowingFluid.canPassThrough` を変えている（0.5.1-f と 6.0 で同じ）。
 - 設計図の外は、横と上は空気とみなす（液体は外へ出ていき、外の液体は数えない）。一番下の段の下は、地面（固いブロック）とみなす。
 - 溶岩は、地上（ネザーでない）の決まりを使う。
 
@@ -903,14 +915,14 @@ ATM10（1.21.1）の未確認事項（Create の版、`defaultconfigs/` の値�
 
 ## 未確認事項
 
-- [ ] ATM10 に入っている Create の正確な版（読んだソースは 6.0.11）。Create Astral は 0.5.1-f と分かった（上の「対象のバージョンと出典」）。0.5.1-f と、読んだ 0.5.1-i のコードの違い
+- [ ] ATM10 に入っている Create の正確な版（読んだソースは 6.0.11）。Create Astral は 0.5.1-f と分かり、応力の初期値は 0.5.1-f のソースでも同じだった（上の「対象のバージョンと出典」。#279）
 - [ ] ATM10 が `defaultconfigs/create-server.toml` で応力の値を変えているか（Create Astral は変えている。上の「Create Astral の設定」）
 - [ ] 色付きのバルブのハンドルで、ゲームが `copper_valve_handle` と色ごとの項目のどちらを使うか
 - [ ] 1.21.1 の設計図で、`Source` などの位置が int 配列で入っているか（実物の .nbt で確認。手元に ATM10 がない）
 - [ ] 風車を回したまま保存した設計図に、帆（仕掛けのエンティティ）が入るか
 - [ ] 1本の `powered_shaft` に蒸気エンジンを2台付けたときの扱い（コードでは1台分の位置しか持たない）
 - [ ] 動かしたとき（#243）のボイラーと風車の回転数・容量が、ゲームで動かしたときと同じか
-- [ ] 動力源が動く条件（#279。`ST-WATER-WHEEL-LARGE-SPACE`・`ST-RUN-BOILER-WATER`・`ST-RUN-STEAM-SHAFT`・`ST-SOURCE-STEAM-ENGINE-VALID`・`ST-LINK-GANTRY-SUPPORT`・`ST-RUN-WINDMILL-ASSEMBLE`・`ST-RUN-WINDMILL-SAILS`）がゲームと同じか。0.5.1（Fabric）のソースとも照らしていない
+- [ ] 動力源が動く条件（#279。`ST-WATER-WHEEL-LARGE-SPACE`・`ST-RUN-BOILER-WATER`・`ST-RUN-STEAM-SHAFT`・`ST-SOURCE-STEAM-ENGINE-VALID`・`ST-LINK-GANTRY-SUPPORT`・`ST-RUN-WINDMILL-ASSEMBLE`・`ST-RUN-WINDMILL-SAILS`）がゲームと同じか。0.5.1-f のソースとは照らした（#279）
 - [ ] 速度コントローラーの出力側に、より速い動力源があるときの結果
 - [ ] 速度コントローラーを出力側の大歯車から回したときの結果（`ST-STEP-CONTROLLER-REVERSE`。ソースから入力側が設定値で回るとした。#245）
 - [ ] ギアボックスの面の係数（この書類で順番によらない形に直したもの）が、輪になった配置でもゲームと一致するか

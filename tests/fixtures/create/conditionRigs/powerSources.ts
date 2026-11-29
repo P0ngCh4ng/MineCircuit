@@ -4,7 +4,9 @@ import type { CalcContext } from '../../../../src/calc/calcPlugin'
 import { runCreateStress } from '../../../../src/calc/create/createStressPlugin'
 import type { Blueprint } from '../../../../src/domain/blueprint'
 import { nbt } from '../../../../src/domain/nbt'
-import type { Vec3 } from '../../../../src/domain/vec3'
+import { addVec3, type Vec3 } from '../../../../src/domain/vec3'
+import { directionVector, oppositeDirection } from '../../../../src/domain/direction'
+import { clockwiseAround } from '../../../../src/calc/create/waterWheel'
 import type { BlueprintFixture } from '../../blueprintFixture'
 import { expectAssumption, expectIssue, expectRpm, hasIssue, motor, rig, type TestRig, W } from '../rigHelpers'
 
@@ -27,11 +29,13 @@ const LARGE_WHEEL_BLOCK: Vec3 = [3, 3, 1]
  */
 function largeWheelRig(blocked: boolean): BlueprintFixture {
   const fx = rig().size([6, 6, 3]).place(LARGE_WHEEL, 'create:large_water_wheel', { axis: 'z', extension: 'false' })
-  for (let dx = -1; dx <= 1; dx++) {
-    for (let dy = -1; dy <= 1; dy++) {
-      if (dx === 0 && dy === 0) continue
-      fx.place([LARGE_WHEEL[0] + dx, LARGE_WHEEL[1] + dy, 1], 'create:water_wheel_structure', {})
-    }
+  // 羽の台の向きは、ゲームが置くのと同じ（隣の4マスは中心へ、角の4マスは時計回りの隣へ。LargeWaterWheelBlock.tick）
+  for (const side of ['up', 'down', 'east', 'west'] as const) {
+    const corner = clockwiseAround(side, 'z')
+    const s = directionVector(side)
+    const c = directionVector(corner)
+    fx.place(addVec3(LARGE_WHEEL, s), 'create:water_wheel_structure', { facing: oppositeDirection(side) })
+    fx.place(addVec3(addVec3(LARGE_WHEEL, s), c), 'create:water_wheel_structure', { facing: oppositeDirection(corner) })
   }
   fx.place([0, 4, 1], 'minecraft:glass', {})
     .place([0, 3, 1], 'minecraft:glass', {})
@@ -174,13 +178,13 @@ export const POWER_SOURCE_RIGS: readonly TestRig[] = [
     steps: [...BOILER_STEPS, WATER_STEP, '蒸気エンジンの東の縦の軸（4,1,1）が回るかを見る。ゴーグルで軸の回転数と、ボイラーの段階を読む'],
     appChecks: [
       OPEN_RUNNING,
-      '仮定に「ボイラーの水は足りているとみなした（管の先の水の量は見ていない）」が出る',
+      '仮定に「ボイラーの管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした」が出る（管が設計図の北の端の外へ続くため）',
       '問題に「ボイラーに水を入れる管がありません」「蒸気エンジンの軸の向きが違います」が出ない',
       '軸（4,1,1）の回転数が 16 RPM',
     ],
     watch: [{ pos: ENGINE_SHAFT, label: '蒸気エンジンの軸' }],
     check: (r) => [
-      ...expectAssumption(r, 'ボイラーの水は足りているとみなした'),
+      ...expectAssumption(r, 'ボイラーの管の先をたどれない'),
       ...(hasIssue(r, NO_WATER) || hasIssue(r, SHAFT_AXIS) ? ['水か軸の問題が出る'] : []),
       ...expectRpm(r, ENGINE_SHAFT, 16),
     ],

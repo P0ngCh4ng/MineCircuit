@@ -7,6 +7,14 @@ import { TEST_RIGS } from './testRigs'
 
 const catalog = CATALOGS.find((c) => c.name === 'create-0.5.1-fabric')!
 
+/**
+ * blockstates には書かれていないが、ゲームが保存するプロパティ。
+ * 羽の台は blockstates が facing を省く（BlockStateGen.mapToAir）が、ブロックは facing を持つ（Create の説明画面の large_water_wheel.nbt で確かめた）
+ */
+const UNLISTED_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
+  'create:water_wheel_structure': ['facing'],
+}
+
 describe('試験台', () => {
   it('ID が重ならない', () => {
     const ids = TEST_RIGS.map((r) => r.id)
@@ -25,7 +33,7 @@ describe('試験台', () => {
               problems.push(`${x},${y},${z} ${s.id} は一覧にない`)
               return
             }
-            const want = Object.keys(entry.properties)
+            const want = [...Object.keys(entry.properties), ...(UNLISTED_PROPERTIES[s.id.toString()] ?? [])]
             const have = Object.keys(s.properties)
             const missing = want.filter((k) => !have.includes(k))
             const extra = have.filter((k) => !want.includes(k) && k !== 'waterlogged')
