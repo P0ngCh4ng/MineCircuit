@@ -164,10 +164,10 @@ describe('向きの違う隣の区間（#285）', () => {
       .place([0, 0, 1], 'create:belt', { facing: 'north', slope: 'horizontal', part: 'start' })
       .place([0, 0, 0], 'create:belt', { facing: 'north', slope: 'horizontal', part: 'end' })
       .place([1, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'middle' })
-      .place([2, 0, 1], 'minecraft:chest', chest)
+      .place([2, 0, 1], 'create:depot')
     const east = trace(fx, [port([1, 0, 1], 'minecraft:stone')], { '1,0,1': -16 }).result
     expect(sinkOf(east, '2,0,1', 'minecraft:stone')).toBe(1)
-    const west = trace(fx, [port([1, 0, 1], 'minecraft:stone')], { '1,0,1': 16 }).result
+    const west = trace(fx, [port([1, 0, 1], 'minecraft:stone')], { '1,0,1': 16, '0,0,1': 16, '0,0,0': 16 }).result
     expect(rateOf(west, '0,0,1', 'minecraft:stone')).toBe(1)
   })
 })

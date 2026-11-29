@@ -283,9 +283,9 @@ describe('真鍮のトンネルの出口（#280）', () => {
     trace(
       more(
         blueprintFixture()
-          .place([0, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'start' })
-          .place([1, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'middle' })
-          .place([2, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'end' })
+          .place([0, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'start', casing: 'true' })
+          .place([1, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'middle', casing: 'true' })
+          .place([2, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'end', casing: 'true' })
           .place([1, 1, 1], 'create:brass_tunnel')
           .place([3, 0, 1], end),
       ),
@@ -314,8 +314,8 @@ describe('真鍮のトンネルの出口（#280）', () => {
     // トンネルを端の区間 (2,1,1) に置き、端の先 (3,0,1) をチェストにする。横 (2,0,0) にデポ
     const { result, log } = trace(
       blueprintFixture()
-        .place([1, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'start' })
-        .place([2, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'end' })
+        .place([1, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'start', casing: 'true' })
+        .place([2, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'end', casing: 'true' })
         .place([2, 1, 1], 'create:brass_tunnel')
         .place([3, 0, 1], 'minecraft:chest')
         .place([2, 0, 0], 'create:depot'),
@@ -330,8 +330,8 @@ describe('真鍮のトンネルの出口（#280）', () => {
   it('[TP-BRASS-TUNNEL-EXIT] 前の先が空気なら、放り出すので前にも分ける', () => {
     const { result } = trace(
       blueprintFixture()
-        .place([1, 1, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'start' })
-        .place([2, 1, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'end' })
+        .place([1, 1, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'start', casing: 'true' })
+        .place([2, 1, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'end', casing: 'true' })
         .place([2, 2, 1], 'create:brass_tunnel')
         .place([3, 0, 1], 'create:depot')
         .place([2, 1, 0], 'create:depot'),

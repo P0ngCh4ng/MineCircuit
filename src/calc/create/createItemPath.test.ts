@@ -2006,8 +2006,8 @@ describe('つながりや形が壊れているブロック（#285）', () => {
         )
       }
       return f
-        .place([3, 0, 1], 'minecraft:chest', chest)
-        .place([3, 0, 2], 'minecraft:chest', chest)
+        .place([3, 0, 1], 'create:depot')
+        .place([3, 0, 2], 'create:depot')
         .place([1, 1, 1], 'create:brass_tunnel')
         .place([1, 1, 2], 'create:brass_tunnel')
     }
