@@ -11,7 +11,7 @@ function recipe(id: string, duration: number): ProcessingRecipe {
 }
 
 function summary(jar: string, partial: Partial<JarSummary>): JarSummary {
-  return { jar, mods: [], namespaces: [], lang: { ja_jp: {}, en_us: {} }, blockStates: {}, problems: [], assets: [], recipes: [], itemTags: {}, ...partial }
+  return { jar, mods: [], namespaces: [], lang: { ja_jp: {}, en_us: {} }, blockStates: {}, problems: [], assets: [], recipes: [], itemTags: {}, fluidTags: {}, ...partial }
 }
 
 describe('Modpack', () => {
@@ -108,7 +108,7 @@ describe('Modpack', () => {
 
   it('KubeJS のレシピがなければ jar のレシピだけで、スクリプトはレシピを変えていない扱い', async () => {
     const pack = new Modpack([summary('a.jar', { recipes: [recipe('create:milling/wheat', 100)] })], null)
-    expect(await pack.recipeBook()).toEqual({ recipes: [recipe('create:milling/wheat', 100)], scriptsChangeRecipes: false, itemTags: {} })
+    expect(await pack.recipeBook()).toEqual({ recipes: [recipe('create:milling/wheat', 100)], scriptsChangeRecipes: false, itemTags: {}, fluidTags: {} })
   })
 
   it('アイテムのタグを Minecraft 本体 → jar の順 → kubejs/data/ の順にまとめ、入れ子のタグを平らにする', async () => {
@@ -142,6 +142,29 @@ describe('Modpack', () => {
     expect(itemTags['minecraft:logs']).toEqual(['minecraft:oak_log', 'minecraft:birch_log', 'a:log'])
     expect(itemTags['forge:ores/iron']).toEqual(['kubejs:iron_ore'])
     expect(itemTags['forge:ores']).toEqual(['kubejs:iron_ore'])
+  })
+
+  it('液体のタグを Minecraft 本体 → jar の順にまとめ、入れ子のタグを平らにする（#284）', async () => {
+    const vanilla = summary('client.jar', { fluidTags: { 'minecraft:water': { replace: false, values: ['minecraft:water', 'minecraft:flowing_water'] } } })
+    const pack = new Modpack(
+      [
+        summary('a.jar', { fluidTags: { 'minecraft:water': { replace: false, values: ['create:honey'] } } }),
+        summary('b.jar', { fluidTags: { 'c:water': { replace: false, values: ['#minecraft:water'] } } }),
+      ],
+      null,
+      [],
+      [],
+      [],
+      {
+        status: { kind: 'found', version: '1.18.2', where: 'Modpack', jarPath: 'versions/1.18.2/1.18.2.jar', jaJp: false },
+        assets: { version: '1.18.2', source: new MemoryFileSource([]), jarPath: 'versions/1.18.2/1.18.2.jar', summary: vanilla, jaJp: {} },
+      },
+    )
+    const { fluidTags } = await pack.recipeBook()
+    expect(fluidTags?.['c:water']).toEqual(['minecraft:water', 'minecraft:flowing_water', 'create:honey'])
+    // 前の形式で保存した結果（fluidTags がない）でも動く
+    const old = { ...summary('old.jar', {}), fluidTags: undefined } as unknown as JarSummary
+    expect((await new Modpack([old], null).recipeBook()).fluidTags).toEqual({})
   })
 })
 

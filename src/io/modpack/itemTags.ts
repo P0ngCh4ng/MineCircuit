@@ -6,6 +6,12 @@
 export const ITEM_TAG_PATH = /^data\/([^/]+)\/tags\/items?\/(.+)\.json$/
 
 /**
+ * jar・データパックの中の液体のタグのパス（1.21 は tags/fluid/）。1: namespace、2: tags/fluids/ の下のパス（.json なし）。
+ * ファイルの形はアイテムのタグと同じなので、同じ関数で読む（#284）
+ */
+export const FLUID_TAG_PATH = /^data\/([^/]+)\/tags\/fluids?\/(.+)\.json$/
+
+/**
  * タグのファイル1つ分（または、同じタグのファイルを読み込みの順にまとめたもの）。
  * IndexedDB に保存し、Worker にも送るので、ただのデータだけにする
  */

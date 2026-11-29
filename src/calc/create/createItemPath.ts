@@ -32,7 +32,7 @@ import {
   type RecipeChoice,
 } from './createThroughput'
 import {
-  BLOCKED_REASON_TEXT,
+  blockedReasonsText,
   canBeFilled,
   drainHasOutlet,
   emptyItem,
@@ -43,6 +43,7 @@ import {
   requiredFluidAmount,
   spoutFluid,
   type FluidProcess,
+  type FluidRanges,
   type SpoutFluid,
 } from './spoutDrain'
 import {
@@ -149,6 +150,8 @@ export interface ItemPathEnv {
   readonly bulkPressing: boolean
   /** 設定の bulkCutting（ソーがスタックごと切るか。TP-SAW-BULK）。なければ false */
   readonly bulkCutting?: boolean
+  /** 設定のポンプ・ホースプーリーの届く距離（TP-SPOUT-PUMP・TP-SPOUT-HOSE-PULLEY。#284）。なければ初期値 */
+  readonly fluidRanges?: FluidRanges
 }
 
 /** 律速の機械。docs/create-throughput.md「律速（#168）」 */
@@ -1126,7 +1129,7 @@ class ItemTracer {
       this.note(mpos, `${item} には液体を入れられないので、物は変わらずに通る`)
       return 'pass'
     }
-    const sf = spoutFluid(this.env.bp, mpos, (p) => this.env.rpmAt(p))
+    const sf = spoutFluid(this.env.bp, mpos, (p) => this.env.rpmAt(p), undefined, this.env.fluidRanges)
     for (const p of sf.assumedPumps) {
       this.env.log.add('ポンプの回転数が分からないので、回っているとした', p)
     }
@@ -1414,7 +1417,7 @@ class ItemTracer {
     const heat = heatBelow(bp.get(below), bp.blockEntityAt(below))
     const be = bp.blockEntityAt(pos)
     // 届く液体：生データのタンクと、回っているポンプが管で送る液体（スパウトと同じたどり方。全部の面から）
-    const piped = spoutFluid(bp, pos, (p) => this.env.rpmAt(p), DIRECTIONS)
+    const piped = spoutFluid(bp, pos, (p) => this.env.rpmAt(p), DIRECTIONS, this.env.fluidRanges)
     const fluids = [...new Set([...inputTankFluids(be), ...piped.candidates])].sort()
     const filter = nbtCompound(be, 'Filter')
     const needsFluid = (r: ProcessingRecipe): boolean => (r.fluids?.length ?? 0) + (r.fluidTags?.length ?? 0) > 0
@@ -1425,10 +1428,10 @@ class ItemTracer {
           return `レシピ ${r.id} は${need}必要があるが、ベイスンの下は${HEAT_LEVEL_NAMES[heat.level]}なので、処理せず、物はここで止まる`
         }
         // 管が設計図の外へ続くなら、外から届くかもしれないので満たすとみなす（accepted で仮定に載せる）
-        if (needsFluid(r) && !fluids.some((f) => fluidAccepts(r, f)) && !piped.offEdge) {
+        if (needsFluid(r) && !fluids.some((f) => fluidAccepts(r, f, this.env.recipes)) && !piped.offEdge) {
           const names = [...(r.fluids ?? []), ...(r.fluidTags ?? []).map((t) => `#${t}`)].join('・')
-          const blocked = piped.blocked.some((f) => fluidAccepts(r, f))
-          const why = blocked ? `（管の先にはあるが、${piped.reasons.map((x) => BLOCKED_REASON_TEXT[x]).join('・')}）` : ''
+          const blocked = piped.blocked.some((f) => fluidAccepts(r, f, this.env.recipes))
+          const why = blocked ? `（管の先にはあるが、${blockedReasonsText(piped)}）` : ''
           return `レシピ ${r.id} の液体の材料（${names}）がベイスンに届かない${why}ので、処理せず、物はここで止まる`
         }
         const result = r.results[0]?.item
@@ -1442,7 +1445,7 @@ class ItemTracer {
         if (result !== undefined) this.filterPasses(filter, result, pos)
         if (r.heat && heat.fuelAssumed) this.env.log.add('ベイスンの下のブレイズバーナーに、燃料を入れ続けるとした', below)
         if (needsFluid(r)) {
-          const used = fluids.filter((f) => fluidAccepts(r, f))
+          const used = fluids.filter((f) => fluidAccepts(r, f, this.env.recipes))
           this.env.log.add(
             used.length > 0
               ? `レシピ ${r.id} の液体の材料は、ベイスンに入り続けるとした（届く液体：${used.join('・')}）`
@@ -2192,7 +2195,7 @@ function byRecipeId(a: ProcessingRecipe, b: ProcessingRecipe): number {
 /** 管の先にあるのに、回っているポンプで送られない液体の文（TP-SPOUT-PUMP）。なければ '' */
 function spoutBlockedText(sf: SpoutFluid): string {
   if (sf.blocked.length === 0) return ''
-  return `管の先の ${sf.blocked.join('・')} は、回っているポンプでスパウトへ送られていない（${sf.reasons.map((r) => BLOCKED_REASON_TEXT[r]).join('・')}）。`
+  return `管の先の ${sf.blocked.join('・')} は、回っているポンプでスパウトへ送られていない（${blockedReasonsText(sf)}）。`
 }
 
 /**

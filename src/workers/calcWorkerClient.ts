@@ -113,6 +113,7 @@ export class WorkerCalcBackend implements CalcBackend {
         scriptsChangeRecipes: book.scriptsChangeRecipes,
         ...(book.scripts ? { scripts: book.scripts } : {}),
         itemTags: Object.fromEntries(Object.entries(book.itemTags).map(([tag, items]) => [tag, [...items]])),
+        ...(book.fluidTags ? { fluidTags: Object.fromEntries(Object.entries(book.fluidTags).map(([tag, f]) => [tag, [...f]])) } : {}),
       }
       this.port.postMessage({ type: 'recipes-reply', callId, book: plain })
     } catch (e) {

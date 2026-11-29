@@ -50,6 +50,14 @@ export function baseRecipeSources(
   }
 }
 
+/** 液体のタグ（#284）。Minecraft 本体の jar → jar（名前順）の順にまとめる（入れ子はたどらない） */
+export function baseFluidTags(summaries: readonly JarSummary[], vanilla: VanillaLoadResult | null): ItemTagFiles {
+  return [vanilla?.assets?.summary.fluidTags, ...summaries.map((s) => s.fluidTags)].reduce<ItemTagFiles>(
+    (all, tags) => (tags ? mergeItemTagFiles(all, tags) : all),
+    {},
+  )
+}
+
 /** 表示名を探す翻訳キーの種類（前にあるものを優先） */
 const NAME_KINDS = ['block', 'item', 'entity', 'fluid'] as const
 
@@ -154,6 +162,7 @@ export class Modpack {
       recipes: sources.recipes,
       scriptsChangeRecipes: used ? false : (kubejsRecipes?.scriptsChangeRecipes ?? false),
       itemTags: flattenItemTags(sources.itemTags),
+      fluidTags: flattenItemTags(baseFluidTags(summaries, vanilla)),
       ...(scripts ? { scripts: scripts.summary } : {}),
     }
     this.assetLocations = [

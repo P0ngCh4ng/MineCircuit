@@ -11,6 +11,7 @@ import { recipeTypeId, recipesOfKind, type CreateRecipeKind } from './createReci
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
 import { resolved } from '../provenance'
 import { recipeAccepts, type RecipeChoice } from './createThroughput'
+import { DEFAULT_FLUIDS } from './createDefaults'
 import { AXES, clockwise, directionAxis } from './kineticBlocks'
 
 /** スパウトが液体を入れる時間、ドレインが液体を抜く時間（tick。`FILLING_TIME`） */
@@ -18,9 +19,21 @@ export const FILLING_TICKS = 20
 const EMPTY_FLUIDS = new Set(['minecraft:empty', ''])
 const AIR_IDS = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air'])
 
-/** 流れる液体を水源の ID にする（`minecraft:flowing_water` → `minecraft:water`） */
+/**
+ * 水源の液体の名前に `still_` が付く namespace（Fabric の Create が入れる milk-lib の `milk:still_milk`・`milk:flowing_milk`。#284）
+ */
+const STILL_PREFIXED_NAMESPACES = new Set(['milk'])
+
+/**
+ * 流れる液体を水源の ID にする（`minecraft:flowing_water` → `minecraft:water`）。
+ * milk-lib の牛乳は `milk:flowing_milk` → `milk:still_milk`（#284）
+ */
 export function stillFluid(id: string): string {
-  return id.replace(/:flowing_/, ':')
+  const colon = id.indexOf(':')
+  const ns = id.slice(0, colon)
+  const name = id.slice(colon + 1)
+  if (!name.startsWith('flowing_')) return id
+  return `${ns}:${STILL_PREFIXED_NAMESPACES.has(ns) ? 'still_' : ''}${name.slice('flowing_'.length)}`
 }
 
 /** 生データのタンクの液体と量 */
@@ -71,10 +84,19 @@ function tankContent(be: RawNbt | null): TankContent | null {
 /** 回るブロック（バルブ・ポンプ）の回転数（回転の計算の結果）。分からなければ null */
 export type KineticSpeed = (pos: Vec3) => number | null
 
-/** ポンプが圧力を届ける距離（`mechanicalPumpRange`。TP-SPOUT-PUMP） */
-export const PUMP_RANGE = 16
-/** ホースプーリーが液体を吸う深さ（`hosePulleyRange`。TP-SPOUT-HOSE-PULLEY） */
-export const HOSE_PULLEY_RANGE = 128
+/** 液体の管をたどる距離（設定ファイルの値。なければ初期値 DEFAULT_FLUIDS。#284） */
+export interface FluidRanges {
+  /** ポンプが圧力を届ける距離（`mechanicalPumpRange`。TP-SPOUT-PUMP） */
+  readonly pumpRange: number
+  /** ホースプーリーが液体を吸う深さ（`hosePulleyRange`。TP-SPOUT-HOSE-PULLEY） */
+  readonly hosePulleyRange: number
+}
+
+/** 設定ファイルがないときの距離 */
+export const DEFAULT_FLUID_RANGES: FluidRanges = {
+  pumpRange: DEFAULT_FLUIDS.mechanicalPumpRange,
+  hosePulleyRange: DEFAULT_FLUIDS.hosePulleyRange,
+}
 
 /**
  * 液体のバルブが開いているか（TP-SPOUT-VALVE）。回転数が正なら開く。回転数が分からなければ、保存された `enabled`
@@ -113,11 +135,11 @@ function pipeOpenFaces(state: BlockState, pos: Vec3, speed: KineticSpeed | undef
 }
 
 /** 管の口の先のブロックにある液体（TP-SPOUT-FLUID の出どころ）。entered はそのブロックに入る向き。なければ null */
-function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction): string | null {
+function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction, hosePulleyRange: number): string | null {
   const s = bp.get(pos)
   if (!s) return null
   const id = s.id.toString()
-  if (id === 'create:hose_pulley') return hosePulleyFluid(bp, pos, s, entered)
+  if (id === 'create:hose_pulley') return hosePulleyFluid(bp, pos, s, entered, hosePulleyRange)
   const own = worldFluid(s)
   if (own) return own
   if (id === 'minecraft:water_cauldron') return 'minecraft:water'
@@ -165,15 +187,15 @@ function worldFluid(s: BlockState): string | null {
 
 /**
  * ホースプーリーの液体（TP-SPOUT-HOSE-PULLEY）。管は `facing` の反時計回りの面だけにつながる。
- * 生データの `Tank` の液体、空なら真下の空気でない最初のブロックの液体の水源
+ * 生データの `Tank` の液体、空なら真下の空気でない最初のブロック（range ブロックまで）の液体の水源
  */
-function hosePulleyFluid(bp: Blueprint, pos: Vec3, s: BlockState, entered: Direction): string | null {
+function hosePulleyFluid(bp: Blueprint, pos: Vec3, s: BlockState, entered: Direction, range: number): string | null {
   const facing = s.properties.facing
   if (!facing || !isDirection(facing) || clockwise(facing) !== entered) return null
   const tank = nbtCompound(bp.blockEntityAt(pos), 'Tank')
   const name = savedFluidName(tank) ?? nbtString(nbtCompound(tank, 'Fluid'), 'id')
   if (name !== null && !EMPTY_FLUIDS.has(name)) return stillFluid(name)
-  for (let depth = 1; depth <= HOSE_PULLEY_RANGE; depth++) {
+  for (let depth = 1; depth <= range; depth++) {
     const below = bp.get([pos[0], pos[1] - depth, pos[2]])
     if (below && !AIR_IDS.has(below.id.toString())) return worldFluid(below)
   }
@@ -207,16 +229,29 @@ export interface SpoutFluid {
   readonly offEdge: boolean
   /** 回転数が分からず、回っているとしたポンプ */
   readonly assumedPumps: readonly Vec3[]
+  /** たどったときのポンプの届く距離（送られない理由の文に使う） */
+  readonly pumpRange: number
 }
 
 const REASON_ORDER: readonly BlockedReason[] = ['no-pump', 'stopped', 'reversed', 'too-far']
 
-/** 送られない理由の文 */
-export const BLOCKED_REASON_TEXT: Readonly<Record<BlockedReason, string>> = {
-  'no-pump': 'ポンプがない',
-  stopped: 'ポンプが止まっている',
-  reversed: 'ポンプがスパウトと逆の向きに押す',
-  'too-far': `ポンプから ${PUMP_RANGE} ブロックより遠い`,
+/** 送られない理由の文。pumpRange はポンプの届く距離 */
+export function blockedReasonText(reason: BlockedReason, pumpRange: number): string {
+  switch (reason) {
+    case 'no-pump':
+      return 'ポンプがない'
+    case 'stopped':
+      return 'ポンプが止まっている'
+    case 'reversed':
+      return 'ポンプがスパウトと逆の向きに押す'
+    case 'too-far':
+      return `ポンプから ${pumpRange} ブロックより遠い`
+  }
+}
+
+/** たどった結果の、送られない理由の文（・でつなぐ） */
+export function blockedReasonsText(sf: SpoutFluid): string {
+  return sf.reasons.map((r) => blockedReasonText(r, sf.pumpRange)).join('・')
 }
 
 /** スパウトが管とつながる面（上と横） */
@@ -225,9 +260,16 @@ const SPOUT_FACES: readonly Direction[] = DIRECTIONS.filter((d) => d !== 'down')
 /**
  * スパウトの液体を決める（TP-SPOUT-FLUID）。生データのタンクの液体、なければ上と横につながった管をたどり、
  * 回っているポンプがスパウトへ送る液体（TP-SPOUT-PUMP）。speed はバルブとポンプの回転数（TP-SPOUT-VALVE）。
- * faces は管とつながる面（ベイスンは全部の面。TP-BASIN-FLUID）
+ * faces は管とつながる面（ベイスンは全部の面。TP-BASIN-FLUID）。ranges はポンプとホースプーリーの届く距離（設定ファイルの値）
  */
-export function spoutFluid(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, faces: readonly Direction[] = SPOUT_FACES): SpoutFluid {
+export function spoutFluid(
+  bp: Blueprint,
+  pos: Vec3,
+  speed?: KineticSpeed,
+  faces: readonly Direction[] = SPOUT_FACES,
+  ranges: FluidRanges = DEFAULT_FLUID_RANGES,
+): SpoutFluid {
+  const range = ranges.pumpRange
   const found = new Set<string>()
   const dead = new Set<string>()
   const reasons = new Set<BlockedReason>()
@@ -273,12 +315,12 @@ export function spoutFluid(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, faces
     const faces = s ? pipeOpenFaces(s, next, speed) : null
     if (faces) {
       if (!faces.includes(oppositeDirection(dir))) return
-      // 管はポンプ（かスパウト）から 15 ブロック目まで。口（出どころ・ポンプ）は 16 ブロック目まで届く
-      if (reach === 'dead' || d < PUMP_RANGE) return push(next, dir, faces, reach, d)
+      // 管はポンプ（かスパウト）から range − 1 ブロック目まで（初期値なら 15）。口（出どころ・ポンプ）は range ブロック目まで届く
+      if (reach === 'dead' || d < range) return push(next, dir, faces, reach, d)
       reasons.add('too-far')
       return push(next, dir, faces, 'dead', d)
     }
-    const f = fluidAt(bp, next, dir)
+    const f = fluidAt(bp, next, dir, ranges.hosePulleyRange)
     if (!f) return
     if (reach === 'pumped') found.add(f)
     else {
@@ -298,6 +340,7 @@ export function spoutFluid(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, faces
     reasons: REASON_ORDER.filter((r) => reasons.has(r)),
     offEdge,
     assumedPumps,
+    pumpRange: range,
   }
   const be = bp.blockEntityAt(pos)
   const own = tankContent(be)
@@ -342,16 +385,28 @@ function key(p: Vec3): string {
   return `${p[0]},${p[1]},${p[2]}`
 }
 
-/** 液体がレシピの液体の材料に合うか（TP-SPOUT の液体のタグ） */
-export function fluidAccepts(recipe: ProcessingRecipe, fluid: string): boolean {
+/** 液体がレシピの液体の材料に合うか（TP-SPOUT の液体のタグ）。book は液体のタグ（`fluidTags`）を読むのに使う */
+export function fluidAccepts(recipe: ProcessingRecipe, fluid: string, book: RecipeBook | null = null): boolean {
   const f = stillFluid(fluid)
   if ((recipe.fluids ?? []).some((x) => stillFluid(x) === f)) return true
-  const path = f.slice(f.indexOf(':') + 1)
-  return (recipe.fluidTags ?? []).some((tag) => {
-    if (tag === 'minecraft:water' || tag === 'minecraft:lava') return tag === f
-    const name = tag.slice(tag.indexOf(':') + 1)
-    return name.slice(name.lastIndexOf('/') + 1) === path
-  })
+  return (recipe.fluidTags ?? []).some((tag) => fluidInTag(tag, f, book))
+}
+
+/**
+ * 液体（水源の ID）がタグに入るか（TP-SPOUT の液体のタグ。#284）。
+ * `minecraft:water`・`minecraft:lava` は水・溶岩を必ず含む（本体の jar がなくても）。
+ * Modpack の液体のタグにあれば、その中身（流れるものも水源にして比べる）。
+ * なければ、タグの名前の最後（`c:honey` の `honey`）が液体の名前（`still_` を除く）と同じなら合うとする
+ */
+function fluidInTag(tag: string, f: string, book: RecipeBook | null): boolean {
+  const vanilla = tag === 'minecraft:water' || tag === 'minecraft:lava'
+  if (vanilla && tag === f) return true
+  const members = book?.fluidTags && Object.hasOwn(book.fluidTags, tag) ? book.fluidTags[tag] : null
+  if (members) return members.some((m) => stillFluid(m) === f)
+  if (vanilla) return false
+  const path = f.slice(f.indexOf(':') + 1).replace(/^still_/, '')
+  const name = tag.slice(tag.indexOf(':') + 1)
+  return name.slice(name.lastIndexOf('/') + 1) === path
 }
 
 /** 液体を入れる・抜く処理1回分 */
@@ -431,19 +486,41 @@ export function requiredFluidAmount(proc: FluidProcess): number | null {
   return proc.recipe.fluidAmount ?? null
 }
 
+/**
+ * 液体（水源の ID）→ その液体のバケツ（`Fluid.getBucket`。TP-SPOUT-BUCKET。#284）。
+ * 牛乳は Fabric の milk-lib の `milk:still_milk`、Forge の `minecraft:milk` のどちらも `minecraft:milk_bucket`
+ */
+const FLUID_BUCKETS: Readonly<Record<string, string>> = {
+  'minecraft:water': 'minecraft:water_bucket',
+  'minecraft:lava': 'minecraft:lava_bucket',
+  'minecraft:milk': 'minecraft:milk_bucket',
+  'milk:still_milk': 'minecraft:milk_bucket',
+  'create:honey': 'create:honey_bucket',
+  'create:chocolate': 'create:chocolate_bucket',
+}
+
+/**
+ * ガラス瓶に Create の決まりで入れる液体と、できる物（`GenericItemFilling.canFillGlassBottleInternally`・`fillItem`。#284）。
+ * 水は水入り瓶、Create のお茶は建築家のお茶
+ */
+const BOTTLE_FILLS: Readonly<Record<string, { readonly result: string; readonly rule: string }>> = {
+  'minecraft:water': { result: 'minecraft:potion', rule: '瓶に水を入れる' },
+  'create:tea': { result: 'create:builders_tea', rule: '瓶にお茶を入れる' },
+}
+
 /** スパウトで液体を入れた物（TP-SPOUT）。入れられなければ null */
 export function fillItem(item: string, fluid: string, book: RecipeBook | null): FluidProcess | null {
   const f = stillFluid(fluid)
-  const recipes = recipesOfKind(book, 'filling').filter((r) => recipeAccepts(r, item, book) && fluidAccepts(r, f))
+  const recipes = recipesOfKind(book, 'filling').filter((r) => recipeAccepts(r, item, book) && fluidAccepts(r, f, book))
   const fromRecipe = fromRecipes('filling', recipes, item, 'スパウト')
   if (fromRecipe) return fromRecipe
   if (item === 'minecraft:bucket') {
-    if (f === 'minecraft:water' || f === 'minecraft:lava') return generic('filling', item, `${f}_bucket`, 'バケツに液体を入れる', null)
+    const known = Object.hasOwn(FLUID_BUCKETS, f) ? FLUID_BUCKETS[f] : null
+    if (known) return generic('filling', item, known, 'バケツに液体を入れる', null)
     return generic('filling', item, `${f}_bucket`, 'バケツに液体を入れる', `${f} のバケツを ${f}_bucket とした`)
   }
-  if (item === 'minecraft:glass_bottle' && f === 'minecraft:water') {
-    return generic('filling', item, 'minecraft:potion', '瓶に水を入れる', null)
-  }
+  const bottle = item === 'minecraft:glass_bottle' && Object.hasOwn(BOTTLE_FILLS, f) ? BOTTLE_FILLS[f] : null
+  if (bottle) return generic('filling', item, bottle.result, bottle.rule, null)
   return null
 }
 

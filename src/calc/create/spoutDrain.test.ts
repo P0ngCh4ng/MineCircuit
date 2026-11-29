@@ -4,12 +4,13 @@ import { nbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe } from '../../io/modpack/recipes'
 import {
+  blockedReasonsText,
   canBeFilled,
   drainHasOutlet,
   emptyItem,
   fillItem,
   fluidAccepts,
-  PUMP_RANGE,
+  DEFAULT_FLUID_RANGES,
   requiredFluidAmount,
   spoutFluid,
   stillFluid,
@@ -29,7 +30,7 @@ const filling = (fluids: string[], fluidTags: string[]): ProcessingRecipe => ({
 })
 
 /** 何も見つからないときの結果 */
-const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', amount: null, candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [] }
+const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', amount: null, candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [], pumpRange: 16 }
 const WEST_PUMP = { facing: 'west', waterlogged: 'false' }
 const glassX = { axis: 'x', waterlogged: 'false' }
 
@@ -51,6 +52,10 @@ describe('スパウトの液体（#235）', () => {
     expect(tankFluid(nbt.compound({ TankContent: fabric('minecraft:empty') }))).toBeNull()
     expect(tankFluid(nbt.compound({ Tanks: nbt.list('string', [nbt.string('x')]) }))).toBeNull()
     expect(stillFluid('minecraft:flowing_water')).toBe('minecraft:water')
+    // Fabric の milk-lib の牛乳は、水源が still_milk（#284）
+    expect(stillFluid('milk:flowing_milk')).toBe('milk:still_milk')
+    expect(stillFluid('milk:still_milk')).toBe('milk:still_milk')
+    expect(stillFluid('create:honey')).toBe('create:honey')
   })
 
   it('[TP-SPOUT-FLUID] 管の口の先：水浸しのブロック、溶岩入りの大釜、液体タンク（まとめ役が中身を持つ）。口がつながらない管はたどらない', () => {
@@ -104,9 +109,48 @@ describe('スパウトの液体（#235）', () => {
     expect(fluidAccepts(filling([], ['forge:honey']), 'create:honey')).toBe(true)
     expect(fluidAccepts(filling([], ['c:fluids/tea']), 'create:tea')).toBe(true)
     expect(fluidAccepts(filling([], ['c:honey']), 'create:chocolate')).toBe(false)
+    // milk-lib の牛乳（still_milk）は、タグのファイルがなくても c:milk に合う（#284）
+    expect(fluidAccepts(filling([], ['c:milk']), 'milk:flowing_milk')).toBe(true)
     // 液体の材料を持たないレシピには合わない
     const { fluids: _f, fluidTags: _t, ...plain } = filling([], [])
     expect(fluidAccepts(plain, 'minecraft:water')).toBe(false)
+  })
+
+  it('[TP-SPOUT] 液体のタグ：Modpack の液体のタグのファイルがあれば、その中身で照らす（#284）', () => {
+    const book = {
+      recipes: [],
+      scriptsChangeRecipes: false,
+      itemTags: {},
+      fluidTags: {
+        'c:milk': ['milk:flowing_milk', 'milk:still_milk'],
+        'c:honey': ['create:flowing_honey', 'create:honey', 'tconstruct:honey'],
+        // Fabric の Create は、ハチミツとチョコレートを minecraft:water のタグに入れる
+        'minecraft:water': ['create:flowing_honey', 'create:honey', 'create:chocolate'],
+      },
+    }
+    expect(fluidAccepts(filling([], ['c:milk']), 'milk:still_milk', book)).toBe(true)
+    expect(fluidAccepts(filling([], ['c:honey']), 'tconstruct:honey', book)).toBe(true)
+    expect(fluidAccepts(filling([], ['c:honey']), 'create:chocolate', book)).toBe(false)
+    // 本体の jar がなくても、minecraft:water のタグに水は入る
+    expect(fluidAccepts(filling([], ['minecraft:water']), 'minecraft:water', book)).toBe(true)
+    expect(fluidAccepts(filling([], ['minecraft:water']), 'create:honey', book)).toBe(true)
+    expect(fluidAccepts(filling([], ['minecraft:water']), 'minecraft:lava', book)).toBe(false)
+    // ファイルのないタグは、名前の最後で照らす
+    expect(fluidAccepts(filling([], ['c:tea']), 'create:tea', book)).toBe(true)
+    expect(fluidAccepts(filling([], ['minecraft:lava']), 'minecraft:lava', book)).toBe(true)
+  })
+
+  it('[TP-SPOUT-BUCKET] バケツは液体のバケツの表、ガラス瓶は水とお茶（#284）', () => {
+    const bucket = (fluid: string) => fillItem('minecraft:bucket', fluid, null)
+    expect(bucket('milk:flowing_milk')?.recipe.results[0]?.item).toBe('minecraft:milk_bucket')
+    expect(bucket('minecraft:milk')?.recipe.results[0]?.item).toBe('minecraft:milk_bucket')
+    expect(bucket('create:honey')).toMatchObject({ recipe: { results: [{ item: 'create:honey_bucket' }] }, assumption: null })
+    expect(bucket('create:chocolate')).toMatchObject({ recipe: { results: [{ item: 'create:chocolate_bucket' }] }, assumption: null })
+    expect(bucket('minecraft:lava')?.assumption).toBeNull()
+    expect(bucket('x:oil')?.assumption).toBe('x:oil のバケツを x:oil_bucket とした')
+    const tea = fillItem('minecraft:glass_bottle', 'create:tea', null)
+    expect(tea?.recipe).toMatchObject({ id: 'Create の決まり（瓶にお茶を入れる）', results: [{ item: 'create:builders_tea' }] })
+    expect(fillItem('minecraft:glass_bottle', 'create:honey', null)).toBeNull()
   })
 
   it('[TP-SPOUT][TP-ITEM-DRAIN] Create の決まり：バケツ・ガラス瓶に入れる、ポーション・液体のバケツから抜く。粉雪のバケツは抜かない', () => {
@@ -255,7 +299,7 @@ describe('ポンプ（#284）', () => {
     expect(spoutFluid(row([[PUMP_W[0], PUMP_W[1], nbt.compound({ Reversed: nbt.byte(0) })], WATER]), [0, 0, 0], () => 32).fluid).toBe('minecraft:water')
   })
 
-  it(`[TP-SPOUT-PUMP] 届くのは、ポンプの前と後ろで別々に ${PUMP_RANGE} ブロックまで（間の管は 15 ブロックまで）`, () => {
+  it(`[TP-SPOUT-PUMP] 届くのは、ポンプの前と後ろで別々に ${DEFAULT_FLUID_RANGES.pumpRange} ブロックまで（間の管は 15 ブロックまで）`, () => {
     const fluid = (pieces: Piece[]) => spoutFluid(row(pieces), [0, 0, 0], () => 32)
     // ポンプと出どころの間
     expect(fluid([PUMP_W, ...pipes(15), WATER]).fluid).toBe('minecraft:water')
@@ -266,6 +310,16 @@ describe('ポンプ（#284）', () => {
     // 向きをそろえたポンプをつなげば、次のポンプからまた届く。逆向きのポンプをはさむと届かない
     expect(fluid([PUMP_W, ...pipes(15), PUMP_W, ...pipes(15), WATER]).fluid).toBe('minecraft:water')
     expect(fluid([PUMP_W, ...pipes(15), PUMP_E, GLASS, PUMP_W, WATER])).toEqual({ ...NOTHING, blocked: ['minecraft:water'], reasons: ['reversed'] })
+  })
+
+  it('[TP-SPOUT-PUMP] 届く距離は設定の mechanicalPumpRange（Create Astral は 25。#284）', () => {
+    const ranges = { pumpRange: 25, hosePulleyRange: 128 }
+    const fluid = (pieces: Piece[]) => spoutFluid(row(pieces), [0, 0, 0], () => 32, undefined, ranges)
+    expect(fluid([PUMP_W, ...pipes(24), WATER]).fluid).toBe('minecraft:water')
+    const far = fluid([PUMP_W, ...pipes(25), WATER])
+    expect(far).toEqual({ ...NOTHING, blocked: ['minecraft:water'], reasons: ['too-far'], pumpRange: 25 })
+    expect(blockedReasonsText(far)).toBe('ポンプから 25 ブロックより遠い')
+    expect(blockedReasonsText({ ...NOTHING, reasons: ['no-pump', 'stopped', 'reversed'] })).toBe('ポンプがない・ポンプが止まっている・ポンプがスパウトと逆の向きに押す')
   })
 
   it('[TP-SPOUT-PUMP] 管・ポンプの口が設計図の外へ向けば offEdge。スパウトのそばの端は数えない', () => {
@@ -324,8 +378,9 @@ describe('ホースプーリー（#284）', () => {
       .place([1, 6, 0], 'create:mechanical_pump', WEST_PUMP)
       .place([2, 6, 0], 'create:hose_pulley', props, data)
     below.forEach(([id, p], i) => fx.place([2, 5 - i, 0], id, p ?? {}))
-    return spoutFluid(fx.toBlueprint(), [0, 6, 0], () => 32).fluid
+    return spoutFluid(fx.toBlueprint(), [0, 6, 0], () => 32, undefined, ranges).fluid
   }
+  let ranges = DEFAULT_FLUID_RANGES
   const NORTH = { facing: 'north', waterlogged: 'false' }
 
   it('[TP-SPOUT-HOSE-PULLEY] 管は facing の反時計回りの面だけにつながる。真下の空気でない最初のブロックが液体の水源なら、その液体', () => {
@@ -339,6 +394,15 @@ describe('ホースプーリー（#284）', () => {
     expect(pulley(NORTH)).toBeNull()
     expect(pulley(NORTH, undefined, [['minecraft:water', { level: '2' }]])).toBeNull()
     expect(pulley(NORTH, undefined, [['minecraft:oak_slab', { type: 'bottom', waterlogged: 'true' }]])).toBe('minecraft:water')
+  })
+
+  it('[TP-SPOUT-HOSE-PULLEY] 真下を見る深さは設定の hosePulleyRange（#284）', () => {
+    const air: Piece = ['minecraft:air']
+    ranges = { pumpRange: 16, hosePulleyRange: 2 }
+    expect(pulley(NORTH, undefined, [air, WATER])).toBe('minecraft:water')
+    expect(pulley(NORTH, undefined, [air, air, WATER])).toBeNull()
+    ranges = DEFAULT_FLUID_RANGES
+    expect(pulley(NORTH, undefined, [air, air, WATER])).toBe('minecraft:water')
   })
 
   it('[TP-SPOUT-HOSE-PULLEY] 生データの Tank に液体があれば、その液体（1.18 の FluidName、1.21 の Fluid.id か id）', () => {

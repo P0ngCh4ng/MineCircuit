@@ -186,6 +186,29 @@ describe('scanJar のレシピ', () => {
     })
   })
 
+  it('液体のタグ（tags/fluids/、1.21 は tags/fluid/）も読む。jar の中の jar の分は外の jar のあとに足す（#284）', () => {
+    const inner = fakeJar({
+      files: { 'data/c/tags/fluids/milk.json': JSON.stringify({ values: [{ id: 'milk:flowing_milk', required: false }, { id: 'milk:still_milk', required: false }] }) },
+    })
+    const s = scanJar('create.jar', fakeJar({
+      files: {
+        'data/c/tags/fluids/honey.json': JSON.stringify({ values: ['create:flowing_honey', 'create:honey'] }),
+        'data/c/tags/fluid/tea.json': JSON.stringify({ values: ['create:tea'] }),
+        'data/c/tags/fluids/milk.json': JSON.stringify({ values: ['outer:milk'] }),
+        'data/c/tags/fluids/broken.json': '{ broken',
+      },
+      nestedJars: { 'milk-lib.jar': inner },
+    }))
+    expect(s.fluidTags).toEqual({
+      'c:honey': { replace: false, values: ['create:flowing_honey', 'create:honey'] },
+      'c:tea': { replace: false, values: ['create:tea'] },
+      'c:milk': { replace: false, values: ['outer:milk', 'milk:flowing_milk', 'milk:still_milk'] },
+    })
+    expect(s.itemTags).toEqual({})
+    expect(isWantedJarEntry('data/c/tags/fluids/milk.json')).toBe(true)
+    expect(isWantedJarEntry('data/c/tags/fluid/milk.json')).toBe(true)
+  })
+
   it('isWantedJarEntry はレシピの JSON を取り出し、ほかの data/ は取り出さない', () => {
     expect(isWantedJarEntry('data/create/recipes/milling/wheat.json')).toBe(true)
     expect(isWantedJarEntry('data/create/recipe/milling/wheat.json')).toBe(true)

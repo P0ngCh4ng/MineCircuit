@@ -73,6 +73,11 @@ export interface RecipeBook {
    * jar と kubejs/data のタグをまとめたもの。KubeJS のスクリプトで変えたタグは入らない
    */
   readonly itemTags: Readonly<Record<string, readonly string[]>>
+  /**
+   * 液体のタグ（`c:milk`、`#` なし）→ そのタグに入る液体の ID（流れるものも）。入れ子はたどってある（#284）。
+   * Minecraft 本体の jar と jar のタグをまとめたもの（kubejs/data・スクリプトのものは入らない）。Modpack がなければない
+   */
+  readonly fluidTags?: Readonly<Record<string, readonly string[]>>
 }
 
 /** 作り物の KubeJS がレシピを作るときに渡す値 */
