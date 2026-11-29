@@ -2030,7 +2030,7 @@ describe('つながりや形が壊れているブロック（#285）', () => {
 
 describe('物が止まる所（#282）', () => {
   /** x = 0..2 の東へ進むベルト（回転数 −24）と、端の先 (3,0,0) のチェスト */
-  const line3 = (size: Vec3 = [5, 4, 3]) => belt(blueprintFixture({ size }), 0, 0, [0, 1, 2], 'east').place([3, 0, 0], 'minecraft:chest', chest)
+  const line3 = (size: Vec3 = [5, 4, 3]) => belt(blueprintFixture({ size }), 0, 0, [0, 1, 2], 'east').place([3, 0, 0], 'create:depot')
   const speeds = (extra: Record<string, number> = {}) => ({ '0,0,0': -24, '1,0,0': -24, '2,0,0': -24, ...extra })
   const stack = (id: string) => nbt.compound({ id: nbt.string(id), Count: nbt.byte(1) })
   const issueAt = (r: ItemPathResult, pos: string) => r.issues.filter((i) => i.pos.join(',') === pos).map((i) => i.message)
@@ -2192,7 +2192,7 @@ describe('物が止まる所（#282）', () => {
   it('[TP-JAM-DRAIN][TP-JAM] アイテムドレインに液体を抜く管がなければ、液体を抜ける物は真ん中で止まる。抜けない物は通る', () => {
     const fx = belt(blueprintFixture({ size: [4, 1, 2] }), 0, 0, [0, 1], 'east')
       .place([2, 0, 0], 'create:item_drain')
-      .place([3, 0, 0], 'minecraft:chest', chest)
+      .place([3, 0, 0], 'create:depot')
     const bucket = trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,0': -24, '1,0,0': -24 }).result
     expect(sinkOf(bucket, '3,0,0', 'minecraft:bucket')).toBe(0)
     expect(issueAt(bucket, '2,0,0')).toEqual([
@@ -2216,7 +2216,7 @@ describe('物が止まる所（#282）', () => {
     const saw = (be?: NbtCompound) =>
       blueprintFixture()
         .place([1, 0, 1], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' }, be)
-        .place([2, 0, 1], 'minecraft:chest', chest)
+        .place([2, 0, 1], 'create:depot')
     const run = (be: NbtCompound | undefined, item: string) => trace(saw(be), [port([1, 0, 1], item, 0.1)], { '1,0,1': 32 }, SAW_BOOK).result
     const filter = (id: string) => nbt.compound({ Filter: stack(id) })
 

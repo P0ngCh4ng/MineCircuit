@@ -187,7 +187,7 @@ describe('ソー・粉砕ホイールが出す（#280）', () => {
         .place([0, 0, 0], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' })
         .place([1, 0, 0], id, props),
       [port([0, 0, 0], 'minecraft:oak_log')],
-      { '0,0,0': 32, ...speeds },
+      { '0,0,0': 256, ...speeds },
       BOOK,
     )
   const CUT = 'minecraft:stripped_oak_log'
