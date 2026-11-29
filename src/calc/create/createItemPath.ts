@@ -83,6 +83,8 @@ import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
 import { directBeltInput, hasItemStorage, isBackFacingFunnel, isInventory, picksUpDropped } from './itemReceivers'
 import { createVersionOf } from './createVersion'
+import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
+import { VAULT, vaultLayout } from './itemVault'
 
 /** たどる場所の数の上限（1つの物の入口ごと） */
 export const MAX_PATH_STEPS = 256
@@ -355,6 +357,8 @@ class ItemTracer {
   private readonly moves = new Map<string, CalcItemMove>()
   private readonly arms: ArmInfo[]
   private readonly belts: BeltChains
+  /** 金庫の位置 → 同じ組の金庫（TP-BLOCK-VAULT）。つながりごとに1度だけ組む */
+  private readonly vaultGroups = new Map<string, readonly Vec3[]>()
   private readonly fans: FanCurrents
   /** いまたどっている道の上の「位置|物」。同じものにまた届いたら輪になっている */
   private readonly ancestors = new Set<string>()
@@ -1673,36 +1677,23 @@ class ItemTracer {
   }
 
   /** pos と1つの入れ物になる位置（pos を含む）。ラージチェスト（TP-BLOCK-DOUBLE-CHEST）とつながった金庫（TP-BLOCK-VAULT） */
-  private inventoryParts(pos: Vec3): Vec3[] {
+  private inventoryParts(pos: Vec3): readonly Vec3[] {
     const partner = this.chestPartner(pos)
     return partner ? [pos, partner] : this.vaultGroup(pos)
   }
 
   /**
-   * 隣り合う、同じ向き（axis）の金庫（TP-BLOCK-VAULT）。ゲームは、つながった金庫を1つの入れ物にする。
-   * 金庫でなければ [pos]
+   * 同じ組の金庫（TP-BLOCK-VAULT）。ゲームは、組になった金庫を1つの入れ物にする。組は生データか、ゲームの組み方で決める
+   * （TP-VAULT-SAVED・TP-VAULT-FORM）。金庫でなければ [pos]
    */
-  private vaultGroup(pos: Vec3): Vec3[] {
-    const bp = this.env.bp
-    const state = bp.get(pos)
-    const group: Vec3[] = [pos]
-    if (state?.id.toString() !== VAULT) return group
-    const axis = state.properties.axis
-    const seen = new Set([posKey(pos)])
-    for (let i = 0; i < group.length; i++) {
-      for (const d of DIRECTIONS) {
-        const n = addVec3(group[i]!, directionVector(d))
-        const o = bp.get(n)
-        if (o?.id.toString() !== VAULT || o.properties.axis !== axis || seen.has(posKey(n))) continue
-        seen.add(posKey(n))
-        group.push(n)
-      }
-    }
-    if (group.length > 1) {
-      this.env.log.add(
-        `隣り合う同じ向きの金庫 ${group.length} 個を、1つの入れ物とした（ゲームでは、幅と長さに上限があり、置き方によっては別の金庫になる）`,
-        pos,
-      )
+  private vaultGroup(pos: Vec3): readonly Vec3[] {
+    if (this.env.bp.get(pos)?.id.toString() !== VAULT) return [pos]
+    let group = this.vaultGroups.get(posKey(pos))
+    if (!group) {
+      const layout = vaultLayout(this.env.bp, pos)
+      for (const [k, g] of layout.groups) this.vaultGroups.set(k, g)
+      if (layout.assumption) this.env.log.add(layout.assumption, pos)
+      group = layout.groups.get(posKey(pos))!
     }
     return group
   }
@@ -1784,8 +1775,8 @@ class ItemTracer {
   }
 
   /**
-   * コンポスター（TP-BLOCK-COMPOSTER）。Fabric API が入れ物にする。上の面からだけ受け取り、堆肥にするので物はなくなる。
-   * 機械アームは上の面から入れる。骨粉（ほかの面から取り出す）の行き先はたどらない
+   * コンポスター（TP-BLOCK-COMPOSTER）。Fabric API が入れ物にする。上の面から、堆肥にできる物だけを受け取る（TP-COMPOSTER-CHANCE）。
+   * 機械アームは上の面から入れる。できた骨粉は下の面から出す（TP-COMPOSTER-OUTPUT）
    */
   private composter(pos: Vec3, flow: Flow, from: Vec3 | null, face: Direction | null, carry: Carry): void {
     const side = face ?? this.insertFace(pos, from)
@@ -1793,12 +1784,27 @@ class ItemTracer {
       this.refuse(pos, 'コンポスターは上の面からしか物を受け取らないので、物を受け取らない')
       return
     }
+    const chance = compostChance(flow.item)
+    if (chance === null) {
+      this.refuse(pos, `${flow.item} は堆肥にできないので、コンポスターは受け取らない`)
+      if (!flow.item.startsWith('minecraft:')) {
+        this.env.log.add(`${flow.item} を堆肥にできるかは分からない（ほかの Mod が足しているかもしれない）ので、受け取らないとした`, pos)
+      }
+      return
+    }
     this.arrive(pos, flow, from, carry)
-    this.note(pos, '堆肥にするので、物はここでなくなる（できた骨粉の行き先はたどらない）')
+    this.note(pos, '堆肥にするので、物はここでなくなり、骨粉ができる')
+    const version = createVersionOf(this.env.bp)
+    // 6.0 の機械アームは Minecraft の入れ物で入れるので、level 0 なら必ず上がる。ほかは Fabric API の入れ物として数える
+    const viaArm = from !== null && this.env.bp.get(from)?.id.toString() === 'create:mechanical_arm'
+    const rule = version === '6.0' && viaArm ? '6.0' : '0.5.1'
+    const perBoneMeal = itemsPerBoneMeal(chance, rule)
     this.env.log.add(
-      `${flow.item} が堆肥にできる物かは調べていないので、届く物は全部堆肥にするとした（ゲームでは、堆肥にできない物と、いっぱい（level 7 以上）のときは受け取らない）`,
+      `${flow.item} は確率 ${chance} で段が上がるので、骨粉 1 個に ${Math.round(perBoneMeal * 100) / 100} 個（期待値）とした。コンポスターに届く物が2種類以上なら、物ごとに別に数えた`,
       pos,
     )
+    const out: Flow = { item: BONE_MEAL, rate: boneMealRate(flow.rate, chance, rule), source: weakerSource(flow.source, 'builtin') }
+    this.emit(pos, out, { chuteBelow: true, bottomOnly: true })
   }
 
   /**
@@ -1863,7 +1869,11 @@ class ItemTracer {
    * chuteBelow なら下のシュート、beltFunnelAbove なら1段上の pulling のベルトのファンネル。
    * 行き先が2つ以上なら数を等しく分け、どれもなければ溜まる
    */
-  private emit(pos: Vec3, flow: Flow, opts: { chuteBelow?: boolean; beltFunnelAbove?: boolean; multiSlot?: boolean }): void {
+  private emit(
+    pos: Vec3,
+    flow: Flow,
+    opts: { chuteBelow?: boolean; beltFunnelAbove?: boolean; multiSlot?: boolean; bottomOnly?: boolean },
+  ): void {
     const dests: Destination[] = []
     const bp = this.env.bp
     if (opts.chuteBelow) {
@@ -1891,7 +1901,7 @@ class ItemTracer {
       }
     }
     // ラージチェストはもう片方の半分（TP-BLOCK-DOUBLE-CHEST）、金庫はつながった金庫（TP-BLOCK-VAULT）に付いたものからも出す
-    for (const p of this.inventoryParts(pos)) dests.push(...this.containerOutputs(p, flow.item, opts.multiSlot === true))
+    for (const p of this.inventoryParts(pos)) dests.push(...this.containerOutputs(p, flow.item, opts.multiSlot === true, opts.bottomOnly === true))
     if (dests.length === 0) {
       this.sink(pos, flow)
       return
@@ -1901,16 +1911,16 @@ class ItemTracer {
 
   /**
    * 入れ物 pos から取り出すもの：下のホッパー、取り出すファンネル・押し出すベルトのファンネル（フィルターに合う物だけ）、
-   * TAKE の点がここの機械アーム
+   * TAKE の点がここの機械アーム。bottomOnly なら下の面から取り出すものだけ（コンポスター。TP-COMPOSTER-OUTPUT）
    */
-  private containerOutputs(pos: Vec3, item: string, multiSlot: boolean): Destination[] {
+  private containerOutputs(pos: Vec3, item: string, multiSlot: boolean, bottomOnly = false): Destination[] {
     const dests: Destination[] = []
     const bp = this.env.bp
     // 下のホッパーは、上の入れ物から吸い込む
     const below = addVec3(pos, [0, -1, 0])
     if (bp.get(below)?.id.toString() === 'minecraft:hopper') dests.push({ to: below, face: null, via: null, from: pos, carry: INSTANT })
     // 取り出すファンネル（facing の反対側がここ。powered=false）
-    for (const d of ALL_OFFSETS) {
+    for (const d of bottomOnly ? ALL_OFFSETS.slice(0, 1) : ALL_OFFSETS) {
       const n = addVec3(pos, d)
       const s = bp.get(n)
       // 押し出すベルトのファンネル：取り出して真下のベルト・デポに置く（移動しない受け渡し）
@@ -1939,6 +1949,13 @@ class ItemTracer {
         continue
       }
       dests.push({ to: below, face: 'up', via: n, from: n, carry: { seconds: 0, dropVy: 0 } })
+    }
+    // 0.5.1 の機械アームはコンポスターの上の面を使うので、骨粉を取り出せない
+    if (bottomOnly && createVersionOf(bp) === '0.5.1') {
+      if (this.arms.some((a) => a.take.some((t) => equalsVec3(t, pos)))) {
+        this.note(pos, '0.5.1 の機械アームはコンポスターの上の面から取るので、骨粉を取り出せない')
+      }
+      return dests
     }
     dests.push(...this.armDestinations(pos, item, multiSlot))
     return dests
@@ -2639,8 +2656,6 @@ const HOPPER_TICKS = 8
 
 /** 2つ並べるとラージチェストになるブロック */
 const CHESTS = new Set(['minecraft:chest', 'minecraft:trapped_chest'])
-/** 金庫（TP-BLOCK-VAULT） */
-const VAULT = 'create:item_vault'
 /** リスポーンアンカーに入る物と、充填の上限（RespawnAnchorBlock の CHARGE の最大。TP-BLOCK-RESPAWN-ANCHOR） */
 const GLOWSTONE = 'minecraft:glowstone'
 const RESPAWN_ANCHOR_MAX_CHARGES = 4
