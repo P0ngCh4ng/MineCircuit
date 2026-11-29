@@ -7,6 +7,7 @@ import type { HeatRequirement, ProcessingRecipe, RecipeBook } from '../../io/mod
 import { AssumptionLog } from '../assumptionLog'
 import type { VirtualPort } from '../virtualPort'
 import { burnerHeat, heatBelow, heatSatisfies } from './blazeBurner'
+import { createTags } from './createBlockTags'
 import { traceItemPaths, type ItemPathResult } from './createItemPath'
 import { recipeTypeId, type CreateRecipeKind } from './createRecipeTypes'
 import { crushingSetup } from './crushingWheel'
@@ -89,6 +90,20 @@ describe('ブレイズバーナーの熱の強さ', () => {
     expect(heatBelow(state('minecraft:stone', {}), null).level).toBe('none')
     expect(heatBelow(null, null).level).toBe('none')
     expect(heatBelow(state('create:blaze_burner', { blaze: 'fading' }), fuel(1))).toEqual({ level: 'fading', fuelAssumed: true })
+  })
+
+  it('[TP-BASIN-HEAT][TP-TAG-BLOCK] Modpack のタグ create:passive_boiler_heaters のブロックも smouldering。熱の強さ（blaze）を持つブロックはその値（#310）', () => {
+    const tags = createTags({
+      recipes: [],
+      scriptsChangeRecipes: false,
+      itemTags: {},
+      blockTags: { 'create:passive_boiler_heaters': ['createaddition:liquid_blaze_burner', 'pack:stove'] },
+    })
+    expect(heatBelow(state('pack:stove', {}), null, tags).level).toBe('smouldering')
+    expect(heatBelow(state('pack:stove', {}), null).level).toBe('none')
+    expect(heatBelow(state('createaddition:liquid_blaze_burner', { blaze: 'kindled' }), null, tags)).toEqual({ level: 'kindled', fuelAssumed: false })
+    expect(heatBelow(state('createaddition:liquid_blaze_burner', {}), null, tags).level).toBe('smouldering')
+    expect(heatBelow(state('pack:stove', { lit: 'false' }), null, tags).level).toBe('smouldering')
   })
 
   it('[TP-BASIN-HEAT] heated は fading 以上、superheated は seething だけ、条件なしはどれでも', () => {

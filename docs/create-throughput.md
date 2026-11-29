@@ -194,11 +194,41 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 
 1. `TP-RECIPE-BY-PATH` 物の入口からたどって、その機械に届く物が分かれば（下の「物の通り道」）、それを材料に持つレシピを使う。
 2. `TP-RECIPE-BY-CONTENTS` 1 で決まらず、機械の生データに入っている物（入れ物の中身）があれば、それを材料に持つレシピを使う。
-3. `TP-RECIPE-TAGS` 材料は、アイテムの ID とタグの両方で照らす。タグは jar・kubejs/data の `data/<ns>/tags/items/`（1.21 は `tags/item/`）を読み、入れ子のタグをたどって平らにしたもの。`replace: true` のファイルは前のファイルの中身を捨てる。KubeJS のスクリプトのタグのイベントで足した・消したものも当てはめる（下の「KubeJS のスクリプトのレシピ」）。
+3. `TP-RECIPE-TAGS` 材料は、アイテムの ID とタグの両方で照らす。タグは jar・kubejs/data の `data/<ns>/tags/items/`（1.21 は `tags/item/`）を読み、入れ子のタグをたどって平らにしたもの。`replace: true` のファイルは前のファイルの中身を捨てる。KubeJS のスクリプトのタグのイベントで足した・消したものも当てはめる（下の「KubeJS のスクリプトのレシピ」）。集め方は下の「タグの集め方」。
 4. `TP-RECIPE-TIE` 材料に合うレシピが2つ以上あれば、レシピの ID の名前順で最初のものを使い、仮定に載せる。
    ベイスンのレシピは、ID の名前順の前に、材料の数の多い順に並べる（`TP-BASIN-ORDER`）。
 5. `TP-RECIPE-FALLBACK` 1〜4 で決まらなければ、その種類のレシピの処理時間の範囲（最短〜最長）を出し、時間はCreate のコードの初期値（石臼・粉砕 100、ソー 50、ミキサー 100 として r = 1）で計算する。初期値を使ったことを仮定に載せる。プレス・圧縮は処理時間を使わないので、仮定には「レシピが分からない」とだけ書く。
 6. `TP-RECIPE-NO-PACK` Modpack がなければ、5 の初期値だけで計算する。
+
+### タグの集め方（#127・#310）
+
+`TP-TAG-SOURCES` アイテム・ブロック・液体のタグを、同じ読み方で集める。
+
+| 種類 | 置き場所（1.21 は単数形） | 使う所 |
+| --- | --- | --- |
+| アイテム | `data/<ns>/tags/items/`（`tags/item/`） | レシピの材料（`TP-RECIPE-TAGS`） |
+| ブロック | `data/<ns>/tags/blocks/`（`tags/block/`） | 計算の規則のうち、Create がブロックのタグで決めるもの（下の `TP-TAG-BLOCK`） |
+| 液体 | `data/<ns>/tags/fluids/`（`tags/fluid/`） | レシピの液体の材料（`TP-SPOUT` の液体のタグ）、扇風機の処理の種類（`TP-FAN-CATALYST`） |
+
+- 読む順：Minecraft 本体の jar → Mod の jar（名前順。jar の中の jar の分は、外の jar のあと）→ `kubejs/data/` → KubeJS のスクリプトのタグのイベント（`TP-KJS-TAGS`）。同じタグのファイルは、後のものが値を足す。`replace: true` のファイルは、それより前の中身を捨てる。
+- 値は ID か入れ子のタグ（`#minecraft:fences`）。`{ "id": …, "required": false }` の形は ID だけを読む（その ID がなくても、ほかの値は使う）。入れ子は最後にたどって平らにする。知らないタグを指す値と、輪になった先は飛ばす。
+- ワールドのデータパック（`saves/<ワールド>/datapacks/`）は読まない（`TP-RECIPE-SOURCES` と同じ）。
+- Create Astral（2026-11-30）で、ブロックのタグは 892、値は平らにして 64577 個あった。KubeJS のスクリプトは `onEvent("tags.blocks", …)` で `minecraft:needs_iron_tool` からダイヤモンドの鉱石を外している（計算には使わないタグ）。
+
+`TP-TAG-BLOCK` Create がブロックのタグ・液体のタグで決める規則は、Modpack のタグで決める。Modpack のタグにあるものと、内蔵の表（Create の jar のタグと、その中の入れ子の本体のタグの中身）にあるものを、どちらもタグに入るものとする。
+
+- 内蔵の表を残すのは、Modpack がないときと、Minecraft 本体の jar を読めないとき（`#minecraft:fences` のような本体のタグの中身が欠ける）のため。そのため、Modpack がタグから外したもの（`replace: true`、スクリプトの `remove`）でも、内蔵の表にあればタグに入るとする。
+- 使うタグ：
+
+  | タグ | 規則 | 内蔵の表（Create Fabric 0.5.1-f の jar） | Create Astral の jar が足すもの（2026-11-30） |
+  | --- | --- | --- | --- |
+  | `create:fan_transparent`（ブロック） | 扇風機を通すブロック（`TP-FAN`） | ブレイズバーナー・火のついたブレイズバーナー・帆の枠・安山岩・真鍮・銅の格子・コピーキャットの土台・鉄格子、`#minecraft:campfires`・`#minecraft:fences`・`#minecraft:leaves`（本体の `*_fence`・`*_leaves`）。6.0 の `mangrove_roots`・銅の格子（`*copper_grate`）も入れる | Create Deco の格子・キャットウォーク、Copycats+ の土台。`#minecraft:fences`・`#minecraft:leaves` に入る他の Mod の柵・葉（Create Deco・Tinkers' Construct・Tech Reborn・Ad Astra・Chipped など） |
+  | `create:fan_processing_catalysts/<種類>`（ブロックと液体） | 扇風機の処理の種類（`TP-FAN-CATALYST`） | 下の `TP-FAN-CATALYST` の表 | なし |
+  | `create:passive_boiler_heaters`（ブロック） | ベイスンの真下の弱い熱（`TP-BASIN-HEAT`） | ブレイズバーナー・火のついたブレイズバーナー・マグマブロック・溶岩、`#minecraft:campfires`・`#minecraft:fire` | Create Crafts & Additions の液体のブレイズバーナー（`createaddition:liquid_blaze_burner`） |
+  | `minecraft:campfires`（ブロック） | 火の消えた焚き火（`lit=false`）は熱も処理の種類も出さない（`BlockHelper.isNotUnheated`、`AllFanProcessingTypes`） | 焚き火・ソウル焚き火 | なし |
+
+- 応力の計算の規則のうちブロックのタグで決まるもの（ボイラーの熱 `passive_boiler_heaters`、風車の帆 `windmill_sails`、動かせないブロック `non_movable`）は、まだ内蔵の表で決める（create-stress.md の `ST-RUN-BOILER-HEAT`・`ST-RUN-WINDMILL-SAILS`・`ST-RUN-WINDMILL-ASSEMBLE`。#313）。
+- タグで決まらない規則は、内蔵の表のまま。大きな水車の周りの置き換えられるブロック（`ST-WATER-WHEEL-LARGE-SPACE`）は、1.18 は Material、1.20 からはブロックの性質（`canBeReplaced`）で決まり、タグではない。Farmer's Delight の jar が足す `create:fan_heaters` は、Create の jar にこのタグのファイルがなく、扇風機の規則（`AllFanProcessingTypes`）が見るのは `fan_processing_catalysts` のタグなので使わない。
 
 ### 機械が使うレシピの種類（#283）
 
@@ -231,7 +261,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   | `heated` | `fading`・`kindled`・`seething` |
   | `superheated` | `seething` だけ |
 
-  真下のブロックの熱の強さ：ブレイズバーナー（`create:blaze_burner`）は下の `TP-BURNER-HEAT`。火のついたブレイズバーナー（`create:lit_blaze_burner`）、マグマブロック、溶岩、火・ソウルファイア、火のついた焚き火・ソウル焚き火（`lit=true`）は `smouldering`（タグ `create:passive_boiler_heaters`）。ほかは熱なし。
+  真下のブロックの熱の強さ（`BasinBlockEntity.getHeatLevelOf`）：ブレイズバーナー（`create:blaze_burner`）は下の `TP-BURNER-HEAT`。ほかに熱の強さ（`blaze`）を持つブロックは、保存したその値。持たなければ、タグ `create:passive_boiler_heaters` のブロック（`TP-TAG-BLOCK`。火のついたブレイズバーナー（`create:lit_blaze_burner`）、マグマブロック、溶岩、火・ソウルファイア、焚き火・ソウル焚き火と、Modpack が足したもの）は `smouldering`。ただし火の消えた焚き火（タグ `minecraft:campfires` の `lit=false`）は熱なし。ほかは熱なし。
 - `TP-BASIN-FLUID` 液体の材料（`TP-RECIPE-INGREDIENTS`）は、ベイスンに届く液体の中にあること。届く液体は、ベイスンの生データのタンク（`InputTanks`）の液体と、ベイスンにつながった液体の管を、回っているポンプが送る液体（スパウトと同じたどり方。`TP-SPOUT-FLUID`・`TP-SPOUT-PUMP`・`TP-SPOUT-VALVE`。ベイスンでは下の面からもたどる）。管の先にあってもポンプで送られないなら、その理由をプローブに出す。管が設計図の外へ続くなら、外から届くとみなして仮定に載せる。量は `TP-BASIN-FLUID-RATE` で抑え、液体が入り続けるとして仮定に載せる。液体の材料が2つ以上のレシピは、液体の材料ごとに、合う液体が届くこと（`BasinRecipe.apply` は液体の材料を1つずつ探す。`TP-RECIPE-INGREDIENT-LIST` の並びを読めないレシピは、どれか1つに合う液体が届けば満たすとする）。
 - `TP-BASIN-FLUID-RATE` 管から送られる液体の量（#305）：レシピの液体の材料（1つ目の液体の材料の `amount`）が管からだけ届くとき（生データのタンクにその液体がないとき）、1分に処理できる回数を「送る量（`TP-PUMP-FLOW`。1分あたり）÷ 1回に使う液体の量」までにする。生データのタンクにある液体で処理するとき、量が分からないとき、送る量が分からないときは抑えない。
 - `TP-BASIN-FILTER` ベイスンのフィルター（生データの `Filter`）に、レシピのできる物（最初の結果）が合うこと（`TP-FILTER` と同じ照らし方）。できる物が液体だけのレシピは、フィルターを液体で照らす（`BasinRecipe.match`）。計算では液体のフィルターを照らせないので、フィルターがあれば合うとして仮定に載せる。
@@ -279,6 +309,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `onEvent('item.tags', fn)` / `onEvent('tags.items', fn)` | 1.18 | アイテムのタグ |
 | `ServerEvents.recipes(fn)` | 1.19〜1.21 | レシピ |
 | `ServerEvents.tags('item', fn)` | 1.19〜1.21 | アイテムのタグ |
+| `onEvent('block.tags', fn)` / `onEvent('tags.blocks', fn)` | 1.18 | ブロックのタグ（#310） |
+| `onEvent('fluid.tags', fn)` / `onEvent('tags.fluids', fn)` | 1.18 | 液体のタグ（#310） |
+| `ServerEvents.tags('block', fn)`・`ServerEvents.tags('fluid', fn)` | 1.19〜1.21 | ブロック・液体のタグ（`minecraft:block` などの書き方も。#310） |
 
 **レシピのイベントで扱う呼び出し。** `TP-KJS-RECIPE-CALLS` レシピは、この節の上の「読む場所」と同じ形（材料・処理時間・できる物）に直す。読むのは同じ種類だけ。
 
@@ -299,7 +332,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-KJS-REPLACE` 置き換えは、材料の ID か同じタグが元と同じものだけを替える（元のアイテムを含むタグの材料は替えない）。できる物はアイテムの ID だけを替える。2つの引数の古い書き方（`event.replaceInput(元, 先)`）は、すべてのレシピが相手。
 - `TP-KJS-FOR-EACH` `event.forEachRecipe`・`event.findRecipes` は、読む種類のレシピだけを渡す。ほかの種類（Farmer's Delight の料理など）は渡さないので、それを元に作るレシピは集まらない。
 
-**タグのイベントで扱う呼び出し。** `TP-KJS-TAGS` `event.add(タグ, アイテム)`・`event.remove(タグ, アイテム)`・`event.removeAll(タグ)`。jar・kubejs/data のタグを読んだあとに当てはめる。
+**タグのイベントで扱う呼び出し。** `TP-KJS-TAGS` `event.add(タグ, アイテム)`・`event.remove(タグ, アイテム)`・`event.removeAll(タグ)`・`event.removeAllTagsFrom(アイテム)`・`event.get(タグ).add(…)` など。jar・kubejs/data のタグを読んだあとに当てはめる。ブロック・液体のタグのイベントも同じ呼び出しで、その種類のタグだけを変える。`remove` は、そのタグのファイルに直に書いた値だけを外す（入れ子のタグから入るものは外さない）。
 
 **作り物の大域。** `TP-KJS-GLOBALS` `Item`・`Ingredient`・`Fluid` のほか、`Platform.isLoaded(modId)` は Modpack の Mod の一覧で答える。`console.log` などは何もしない。`global` は全ファイルで共有するただの入れ物、`settings`（1.18）は読み書きだけを受け付ける。`java(…)`・`Java.loadClass(…)`・`Utils`・`JsonIO`、ほかの Mod が足す大域（`NativeEvents` など、どこにも書いていない名前）、イベントの知らない項目は、何もしない作り物の値を返し、名前を数えて仮定に載せる（「KubeJS のスクリプトの呼び出しのうち、アプリで再現しないもの：…」）。ただし、ホストの機能の名前（`fetch`・`eval`・`Function` など）は、作り物にせず「定義されていない」のままにする。
 
@@ -571,7 +604,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 風の通り道は、扇風機の `facing` の側のマス（1 マス先から、届く距離まで）。押すときも引くときも同じマスで、風の向きだけが変わる。
 - 風の向きは、回転数を `facing` の向きの符号に直した値（`facing` が east・up・south ならそのまま、west・down・north なら符号を逆に）が正なら `facing` の向き（押す）、負なら逆（引く）（`EncasedFanBlockEntity.getAirFlowDirection`、`convertToDirection`）。回転数が 0 なら風はない。
 - 風の届く距離は lerp(min(|回転数| / 256, 1), 3, 20) ブロック（`fanPushDistance`・`fanPullDistance` の初期値 20、`fanRotationArgmax` の初期値 256）。1 マス先から順に見て、風を止めるブロックがあればそこまで（`AirCurrent.getFlowLimit`）：
-  - 扇風機を通すブロック（タグ `create:fan_transparent`：ブレイズバーナー、帆の枠、鉄格子、柵、葉、焚き火など）と、当たり判定のないブロック（空気・水・溶岩・火）は通す。
+  - 扇風機を通すブロック（タグ `create:fan_transparent`：ブレイズバーナー、帆の枠、鉄格子、柵、葉、焚き火など。Modpack のタグで決める。`TP-TAG-BLOCK`）と、当たり判定のないブロック（空気・水・溶岩・火と、液体のブロック）は通す。液体のブロックは、Modpack の液体のタグのどれかに同じ ID の液体があるブロックとする（Mod の液体のブロックは、液体と同じ ID のことが多い）。
   - 当たり判定が1ブロック全部なら、そのマスの手前で止まる。
   - 一部だけの形なら、風の向きに5本の線（面の (0.25, 0.25)・(0.25, 0.75)・(0.5, 0.5)・(0.75, 0.25)・(0.75, 0.75)）を通し、どれかが抜ければ通す。どれも当たれば、そのマスの中で止まる（そのマスまでは届く）。
   - 計算では、上の2つ目と3つ目を次の表で決める。表にないブロックは、1ブロック全部の形として手前で止める。
@@ -599,7 +632,10 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - ブレイズバーナーの `blaze` は、保存した値ではなく、燃料から決めた熱の強さ（下の `TP-BURNER-HEAT`）を使う。燃料のない `kindled` は燻す風になる（#283）。
 
 - 種類は、見つけたマスから風の進む向きに、次の種類が見つかるまで続く。押す風なら見つけたマスとその先（扇風機から遠い方）、引く風なら見つけたマスとその手前（扇風機に近い方）。どの種類もなければ、何もしない風。
-- 種類を決めるタグ（`create:fan_processing_catalysts/…`）は、Create の jar の中身（0.5.1。ブロックのタグとして、焼く：`blaze_burner`、燻す：`blaze_burner`・`lit_blaze_burner`・`fire`・`campfire`、憑依：`lit_blaze_burner`・`soul_fire`・`soul_campfire`。液体のタグとして、焼く：溶岩、洗う：水）。Modpack がタグを変えていても、この表を使う。
+- 種類を決めるタグ（`create:fan_processing_catalysts/<種類>`）は、Modpack のタグで決める（`TP-TAG-BLOCK`）。マスの液体（水浸しのブロックは水、液体のブロックはその ID）が液体のタグに入るか、マスのブロックがブロックのタグに入れば、その種類の候補。内蔵の表は Create の jar の中身（0.5.1。ブロックのタグとして、焼く：`blaze_burner`、燻す：`blaze_burner`・`lit_blaze_burner`・`fire`・`campfire`、憑依：`lit_blaze_burner`・`soul_fire`・`soul_campfire`。液体のタグとして、焼く：溶岩、洗う：水）。
+- 候補でも、次のときはその種類にしない（`AllFanProcessingTypes` の `isValidAt`）。タグで足したブロックにも当てはめる。
+  - 憑依・燻す：火の消えた焚き火（タグ `minecraft:campfires` の `lit=false`）。`flame_type` を持つブロックで、憑依は `soul`、燻すは `regular` でないもの。
+  - 燻す：熱の強さ（`blaze`）を持つブロックで `smouldering` でないもの。焼く：熱の強さを持つブロックで `fading` より弱いもの。ブレイズバーナーの熱の強さは上のとおり燃料から決める。
 
 `TP-FAN-RECIPE` できる物（`AllFanProcessingTypes` の `process`）：
 
@@ -651,7 +687,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   表にない液体は `<液体の namespace>:<液体の名前>_bucket` として仮定に載せる。Fabric（0.5.1）はどの液体もバケツに入れようとする（`canFillBucketInternally` が常に true）。ハチミツ・チョコレートのバケツは `AllFluids` の `bucket()` で、ID は Create Astral の jar（`assets/create/models/item/`）で確かめた。
 - 液体の名前：流れる液体（`flowing_` の付く ID）は水源の ID にして比べる（`minecraft:flowing_water` → `minecraft:water`）。Fabric の Create は milk-lib で牛乳の液体を入れ（`Milk.enableMilkFluid()`）、その ID は水源が `milk:still_milk`、流れるものが `milk:flowing_milk`（`flowing_milk` → `still_milk` にする）。
 - 液体のタグ（レシピの `fluidTag`。Fabric の Create は牛乳に `c:milk`、ハチミツに `c:honey` を使う）：
-  1. Modpack の jar の液体のタグ（`data/<namespace>/tags/fluids/`、1.21 は `tags/fluid/`）を読み、入れ子をたどって、タグに入る液体で照らす（流れるものも水源の ID にして比べる）。kubejs/data と KubeJS のスクリプトで変えた液体のタグは読まない。
+  1. Modpack の液体のタグ（`data/<namespace>/tags/fluids/`、1.21 は `tags/fluid/`）を、本体の jar・jar・kubejs/data・KubeJS のスクリプトのタグのイベントから集め（`TP-TAG-SOURCES`。#310）、入れ子をたどって、タグに入る液体で照らす（流れるものも水源の ID にして比べる）。
   2. `minecraft:water`・`minecraft:lava` のタグには、本体の jar がなくても水・溶岩が入るとする。
   3. タグのファイルがなければ（Modpack がないときなど）、タグの名前の最後（`c:honey` の `honey`）が液体の名前（`still_` を除く）と同じなら合うとする。
   - Create Astral の jar で見た中身（2026-11-30）：`c:milk` は `milk:flowing_milk`・`milk:still_milk`（Create と Hephaestus の中の milk-lib）。`c:honey` は Create のハチミツと `#tconstruct:honey`。

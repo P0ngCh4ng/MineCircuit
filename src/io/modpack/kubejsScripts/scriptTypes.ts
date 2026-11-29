@@ -19,6 +19,10 @@ export interface ScriptRunInput {
   readonly recipes: readonly ProcessingRecipe[]
   /** jar と kubejs/data のアイテムのタグ（入れ子はたどっていないもの） */
   readonly itemTags: ItemTagFiles
+  /** jar と kubejs/data のブロックのタグ（入れ子はたどっていないもの。#310） */
+  readonly blockTags: ItemTagFiles
+  /** jar と kubejs/data の液体のタグ（入れ子はたどっていないもの。#310） */
+  readonly fluidTags: ItemTagFiles
   /** Modpack の Mod の ID（`Platform.isLoaded` の答え） */
   readonly modIds: readonly string[]
 }
@@ -59,6 +63,10 @@ export interface ScriptRunOutput {
   readonly recipes: ProcessingRecipe[]
   /** スクリプトを当てはめたあとのアイテムのタグ */
   readonly itemTags: ItemTagFiles
+  /** スクリプトを当てはめたあとのブロックのタグ（#310） */
+  readonly blockTags: ItemTagFiles
+  /** スクリプトを当てはめたあとの液体のタグ（#310） */
+  readonly fluidTags: ItemTagFiles
   readonly summary: ScriptRunSummary
 }
 
@@ -70,6 +78,8 @@ export function unchangedOutput(input: ScriptRunInput, failed: string): ScriptRu
   return {
     recipes: [...input.recipes],
     itemTags: { ...input.itemTags },
+    blockTags: { ...input.blockTags },
+    fluidTags: { ...input.fluidTags },
     summary: { files: 0, added: 0, removed: 0, replaced: 0, unsupported: [], errors: [], failed },
   }
 }

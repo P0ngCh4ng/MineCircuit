@@ -335,7 +335,7 @@ describe('ModpackLoader（KubeJS のレシピ）', () => {
     ])
     const pack = await new ModpackLoader(source).load()
     const book = await pack.recipeBook()
-    expect(book).toEqual({ recipes: [], scriptsChangeRecipes: false, itemTags: {}, fluidTags: {} })
+    expect(book).toEqual({ recipes: [], scriptsChangeRecipes: false, itemTags: {}, fluidTags: {}, blockTags: {} })
     expect(pack.problems.map((p) => p.jar)).toEqual(['kubejs/data'])
   })
 })
@@ -423,6 +423,8 @@ describe('ModpackLoader（KubeJS のスクリプトを動かす。#145）', () =
     const failing = async () => ({
       recipes: [],
       itemTags: {},
+      blockTags: {},
+      fluidTags: {},
       summary: { files: 0, added: 0, removed: 0, replaced: 0, unsupported: [], errors: [], failed: '20 秒で終わらなかったので打ち切った' },
     })
     const book = await (await new ModpackLoader(source, { scripts: failing }).load()).recipeBook()

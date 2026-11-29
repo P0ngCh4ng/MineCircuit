@@ -142,6 +142,8 @@ export function runKubeJsScripts(input: ScriptRunInput): ScriptRunOutput {
   return {
     recipes: [...fake.recipes.values()],
     itemTags: fake.itemTags,
+    blockTags: fake.blockTags,
+    fluidTags: fake.fluidTags,
     summary: {
       files: input.files.length,
       added: fake.added,

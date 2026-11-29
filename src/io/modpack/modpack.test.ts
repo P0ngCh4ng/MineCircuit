@@ -11,7 +11,7 @@ function recipe(id: string, duration: number): ProcessingRecipe {
 }
 
 function summary(jar: string, partial: Partial<JarSummary>): JarSummary {
-  return { jar, mods: [], namespaces: [], lang: { ja_jp: {}, en_us: {} }, blockStates: {}, problems: [], assets: [], recipes: [], itemTags: {}, fluidTags: {}, ...partial }
+  return { jar, mods: [], namespaces: [], lang: { ja_jp: {}, en_us: {} }, blockStates: {}, problems: [], assets: [], recipes: [], itemTags: {}, fluidTags: {}, blockTags: {}, ...partial }
 }
 
 describe('Modpack', () => {
@@ -108,7 +108,7 @@ describe('Modpack', () => {
 
   it('KubeJS のレシピがなければ jar のレシピだけで、スクリプトはレシピを変えていない扱い', async () => {
     const pack = new Modpack([summary('a.jar', { recipes: [recipe('create:milling/wheat', 100)] })], null)
-    expect(await pack.recipeBook()).toEqual({ recipes: [recipe('create:milling/wheat', 100)], scriptsChangeRecipes: false, itemTags: {}, fluidTags: {} })
+    expect(await pack.recipeBook()).toEqual({ recipes: [recipe('create:milling/wheat', 100)], scriptsChangeRecipes: false, itemTags: {}, fluidTags: {}, blockTags: {} })
   })
 
   it('アイテムのタグを Minecraft 本体 → jar の順 → kubejs/data/ の順にまとめ、入れ子のタグを平らにする', async () => {
@@ -165,6 +165,57 @@ describe('Modpack', () => {
     // 前の形式で保存した結果（fluidTags がない）でも動く
     const old = { ...summary('old.jar', {}), fluidTags: undefined } as unknown as JarSummary
     expect((await new Modpack([old], null).recipeBook()).fluidTags).toEqual({})
+  })
+})
+
+describe('Modpack のブロックのタグ（#310）', () => {
+  const vanilla = summary('client.jar', {
+    blockTags: { 'minecraft:fences': { replace: false, values: ['minecraft:oak_fence', 'minecraft:nether_brick_fence'] } },
+  })
+  const vanillaResult = {
+    status: { kind: 'found', version: '1.18.2', where: 'Modpack', jarPath: 'versions/1.18.2/1.18.2.jar', jaJp: false },
+    assets: { version: '1.18.2', source: new MemoryFileSource([]), jarPath: 'versions/1.18.2/1.18.2.jar', summary: vanilla, jaJp: {} },
+  } as const
+  const jars = [
+    summary('create.jar', { blockTags: { 'create:fan_transparent': { replace: false, values: ['create:sail_frame', '#minecraft:fences'] } } }),
+    summary('deco.jar', {
+      blockTags: { 'create:fan_transparent': { replace: false, values: ['createdeco:brass_bars'] }, 'minecraft:fences': { replace: false, values: ['deco:fence'] } },
+    }),
+  ]
+  const kubejs = {
+    recipes: [],
+    scriptsChangeRecipes: false,
+    itemTags: {},
+    blockTags: { 'minecraft:fences': { replace: false, values: ['pack:fence'] } },
+    fluidTags: { 'minecraft:water': { replace: false, values: ['pack:brine'] } },
+  }
+
+  it('[TP-TAG-SOURCES] Minecraft 本体 → jar の順 → kubejs/data/ の順にまとめ、入れ子のタグを平らにする。kubejs/data の液体のタグも入る', async () => {
+    const book = await new Modpack(jars, null, [], [], [], vanillaResult, null, {}, kubejs).recipeBook()
+    expect(book.blockTags?.['create:fan_transparent']).toEqual([
+      'create:sail_frame',
+      'minecraft:oak_fence',
+      'minecraft:nether_brick_fence',
+      'deco:fence',
+      'pack:fence',
+      'createdeco:brass_bars',
+    ])
+    expect(book.fluidTags?.['minecraft:water']).toEqual(['pack:brine'])
+  })
+
+  it('KubeJS のスクリプトを動かせていれば、そのブロック・液体のタグを使う。前の形式の結果（blockTags がない）でも動く', async () => {
+    const scripts = {
+      recipes: [],
+      itemTags: {},
+      blockTags: { 'create:fan_transparent': { replace: true, values: ['pack:only'] } },
+      fluidTags: { 'c:brine': { replace: false, values: ['pack:brine'] } },
+      summary: { files: 1, added: 0, removed: 0, replaced: 0, unsupported: [], errors: [], failed: null },
+    }
+    const book = await new Modpack(jars, null, [], [], [], vanillaResult, null, {}, kubejs, scripts).recipeBook()
+    expect(book.blockTags).toEqual({ 'create:fan_transparent': ['pack:only'] })
+    expect(book.fluidTags).toEqual({ 'c:brine': ['pack:brine'] })
+    const old = { ...summary('old.jar', {}), blockTags: undefined } as unknown as JarSummary
+    expect((await new Modpack([old], null).recipeBook()).blockTags).toEqual({})
   })
 })
 

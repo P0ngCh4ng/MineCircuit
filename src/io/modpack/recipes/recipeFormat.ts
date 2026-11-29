@@ -87,14 +87,19 @@ export interface RecipeBook {
   readonly scripts?: ScriptRunSummary
   /**
    * アイテムのタグ（`forge:ores/iron`、`#` なし）→ そのタグに入るアイテムの ID。入れ子のタグはたどって平らにしてある（#127）。
-   * jar と kubejs/data のタグをまとめたもの。KubeJS のスクリプトで変えたタグは入らない
+   * Minecraft 本体の jar・jar・kubejs/data のタグをまとめ、KubeJS のスクリプトのタグのイベントを当てはめたもの（動かせたとき）
    */
   readonly itemTags: Readonly<Record<string, readonly string[]>>
   /**
    * 液体のタグ（`c:milk`、`#` なし）→ そのタグに入る液体の ID（流れるものも）。入れ子はたどってある（#284）。
-   * Minecraft 本体の jar と jar のタグをまとめたもの（kubejs/data・スクリプトのものは入らない）。Modpack がなければない
+   * 集め方はアイテムのタグと同じ（kubejs/data とスクリプトのものも入る。#310）。Modpack がなければない
    */
   readonly fluidTags?: Readonly<Record<string, readonly string[]>>
+  /**
+   * ブロックのタグ（`create:fan_transparent`、`#` なし）→ そのタグに入るブロックの ID。入れ子はたどってある（#310）。
+   * 集め方はアイテムのタグと同じ。Modpack がなければない。計算の規則のうち、ブロックのタグで決まるものに使う
+   */
+  readonly blockTags?: Readonly<Record<string, readonly string[]>>
 }
 
 /** 作り物の KubeJS がレシピを作るときに渡す値 */

@@ -13,6 +13,7 @@ import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
 import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientUses, machineRecipes, type RecipeSettings } from './machineRecipes'
 import { letsMachineThrough } from './collision'
 import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
+import { createTags, type CreateTags } from './createBlockTags'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue, CalcItemMove, CalcSummaryItem } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
@@ -356,6 +357,8 @@ class ItemTracer {
   private readonly arms: ArmInfo[]
   private readonly belts: BeltChains
   private readonly fans: FanCurrents
+  /** 規則に使うブロック・液体のタグ（TP-TAG-BLOCK） */
+  private readonly tags: CreateTags
   /** いまたどっている道の上の「位置|物」。同じものにまた届いたら輪になっている */
   private readonly ancestors = new Set<string>()
   private steps = 0
@@ -371,7 +374,8 @@ class ItemTracer {
   constructor(private readonly env: ItemPathEnv) {
     this.arms = findArms(env.bp, env.log)
     this.belts = beltChains(env.bp, env.log)
-    this.fans = findFanCurrents(env.bp, env.rpmAt)
+    this.tags = createTags(env.recipes)
+    this.fans = findFanCurrents(env.bp, env.rpmAt, this.tags)
     // 扇風機の風の種類を決めたブレイズバーナーの燃料（TP-BURNER-HEAT）
     for (const p of this.fans.fuelAssumedBurners) env.log.add('扇風機の風が通るブレイズバーナーに、燃料を入れ続けるとした', p)
   }
@@ -1493,7 +1497,7 @@ class ItemTracer {
   private basinGate(pos: Vec3): RecipeGate {
     const bp = this.env.bp
     const below = addVec3(pos, [0, -1, 0])
-    const heat = heatBelow(bp.get(below), bp.blockEntityAt(below))
+    const heat = heatBelow(bp.get(below), bp.blockEntityAt(below), this.tags)
     const be = bp.blockEntityAt(pos)
     // 届く液体：生データのタンクと、回っているポンプが管で送る液体（スパウトと同じたどり方。全部の面から）
     const piped = spoutFluid(bp, pos, (p) => this.env.rpmAt(p), DIRECTIONS, this.env.fluidRanges)

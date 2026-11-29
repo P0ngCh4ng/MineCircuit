@@ -51,6 +51,9 @@ describe('ブロックの一覧', () => {
       'honey_bucket',
       'chocolate_bucket',
       'builders_tea',
+      // ブロックのタグの名前（createBlockTags.ts。#310）
+      'fan_transparent',
+      'passive_boiler_heaters',
     ])
     const missing = [...names].filter((n) => !notBlocks.has(n) && !ALL_BLOCK_IDS.has(`create:${n}`))
     expect(missing).toEqual([])

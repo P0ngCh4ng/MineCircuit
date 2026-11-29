@@ -25,6 +25,8 @@ function run(scripts: Record<string, string>, over: Partial<ScriptRunInput> = {}
     files: Object.entries(scripts).map(([path, text]) => ({ path, text })),
     recipes: [wheat, ironOre],
     itemTags: { 'c:ores/iron': { replace: false, values: ['minecraft:iron_ore'] } },
+    blockTags: {},
+    fluidTags: {},
     modIds: ['create', 'minecraft'],
     ...over,
   })
@@ -188,6 +190,52 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
     })
     expect(out.itemTags['c:ores/iron'].values).toEqual(['minecraft:raw_iron_block', '#c:ores/deep'])
     expect(byId(out, 'create:crushing/iron_ore')).toBeUndefined()
+  })
+})
+
+describe('runKubeJsScripts（ブロック・液体のタグ。#310）', () => {
+  const tags = {
+    blockTags: { 'create:fan_transparent': { replace: false, values: ['create:sail_frame', 'minecraft:iron_bars'] } },
+    fluidTags: { 'minecraft:water': { replace: false, values: ['minecraft:water'] } },
+  }
+
+  it('[TP-KJS-TAGS] 1.18 の block.tags・tags.blocks・tags.fluids で、ブロック・液体のタグを変える。アイテムのタグは変えない', () => {
+    const out = run(
+      {
+        'a.js': `onEvent('tags.blocks', e => { e.add('create:fan_transparent', 'pack:grate'); e.remove('create:fan_transparent', 'minecraft:iron_bars') })`,
+        'b.js': `onEvent('block.tags', e => e.add('create:passive_boiler_heaters', ['pack:stove', '#minecraft:campfires']))`,
+        'c.js': `onEvent('tags.fluids', e => e.removeAll('minecraft:water'))`,
+        'd.js': `onEvent('fluid.tags', e => e.get('create:fan_processing_catalysts/splashing').add('pack:brine'))`,
+      },
+      tags,
+    )
+    expect(out.blockTags).toEqual({
+      'create:fan_transparent': { replace: false, values: ['create:sail_frame', 'pack:grate'] },
+      'create:passive_boiler_heaters': { replace: false, values: ['pack:stove', '#minecraft:campfires'] },
+    })
+    expect(out.fluidTags).toEqual({
+      'minecraft:water': { replace: true, values: [] },
+      'create:fan_processing_catalysts/splashing': { replace: false, values: ['pack:brine'] },
+    })
+    expect(out.itemTags).toEqual({ 'c:ores/iron': { replace: false, values: ['minecraft:iron_ore'] } })
+  })
+
+  it('[TP-KJS-TAGS] 1.19 からの ServerEvents.tags の block・fluid（minecraft: 付きも）。知らない種類は呼ばない', () => {
+    const out = run(
+      {
+        'a.js': `
+          ServerEvents.tags('block', e => e.add('create:fan_transparent', 'pack:grate'))
+          ServerEvents.tags('minecraft:fluid', e => e.add('minecraft:water', 'pack:brine'))
+          ServerEvents.tags('entity_type', e => e.add('c:x', 'minecraft:pig'))
+          ServerEvents.tags(42, e => e.add('c:y', 'minecraft:stone'))
+        `,
+      },
+      tags,
+    )
+    expect(out.blockTags['create:fan_transparent']?.values).toEqual(['create:sail_frame', 'minecraft:iron_bars', 'pack:grate'])
+    expect(out.fluidTags['minecraft:water']?.values).toEqual(['minecraft:water', 'pack:brine'])
+    expect(Object.keys(out.blockTags)).toEqual(['create:fan_transparent'])
+    expect(Object.keys(out.itemTags)).toEqual(['c:ores/iron'])
   })
 })
 

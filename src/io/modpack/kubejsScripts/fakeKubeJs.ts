@@ -2,7 +2,7 @@
 // スクリプトが呼ぶ関数のうち、レシピとアイテムのタグに関わるものだけを本物と同じ意味で受け付け、その場でレシピ・タグに当てはめる。
 // ほかの呼び出しは何もしない値（noop）を返し、名前を数える。スクリプトに渡すのはここで作った値だけにする（runScripts.ts）。
 
-import { flattenItemTags, type ItemTagFiles } from '../itemTags'
+import { flattenItemTags, type ItemTagFiles, type TagKind } from '../itemTags'
 import { RECIPE_FORMATS, isKnownRecipeType, readRecipe, recipeFormat, type ProcessingRecipe, type RecipeScriptBuilder } from '../recipes'
 import type { ScriptError, ScriptRunInput, UnsupportedCall } from './scriptTypes'
 import { snakeCase } from './scriptRecipes'
@@ -79,6 +79,10 @@ export const NOOP: unknown = (() => {
 export class FakeKubeJs {
   readonly recipes = new Map<string, ProcessingRecipe>()
   readonly itemTags: ItemTagFiles
+  /** ブロックのタグ（#310） */
+  readonly blockTags: ItemTagFiles
+  /** 液体のタグ（#310） */
+  readonly fluidTags: ItemTagFiles
   readonly errors: ScriptError[] = []
   added = 0
   removed = 0
@@ -88,7 +92,8 @@ export class FakeKubeJs {
   private readonly modIds: ReadonlySet<string>
   private readonly unsupported = new Map<string, number>()
   private readonly recipeHandlers: Handler[] = []
-  private readonly tagHandlers: Handler[] = []
+  /** タグのイベント。kind はタグの種類 */
+  private readonly tagHandlers: (Handler & { readonly kind: TagKind })[] = []
   /** いま動かしているファイル（ID を作るのとエラーの場所に使う） */
   private currentPath = ''
   private readonly serial = new Map<string, number>()
@@ -98,7 +103,11 @@ export class FakeKubeJs {
 
   constructor(input: ScriptRunInput) {
     for (const r of input.recipes) this.recipes.set(r.id, r)
-    this.itemTags = Object.fromEntries(Object.entries(input.itemTags).map(([k, v]) => [k, { replace: v.replace, values: [...v.values] }]))
+    const copy = (tags: ItemTagFiles): ItemTagFiles =>
+      Object.fromEntries(Object.entries(tags).map(([k, v]) => [k, { replace: v.replace, values: [...v.values] }]))
+    this.itemTags = copy(input.itemTags)
+    this.blockTags = copy(input.blockTags)
+    this.fluidTags = copy(input.fluidTags)
     this.modIds = new Set(input.modIds)
   }
 
@@ -127,18 +136,21 @@ export class FakeKubeJs {
 
   /** スクリプトに見せる大域（JavaScript の組み込みを除く） */
   globals(): Record<string, unknown> {
-    const register = (kind: 'recipes' | 'tags', fn: unknown): void => {
+    const register = (kind: 'recipes' | TagKind, fn: unknown): void => {
       if (typeof fn !== 'function') return
-      const list = kind === 'recipes' ? this.recipeHandlers : this.tagHandlers
-      list.push({ path: this.currentPath, fn: fn as Handler['fn'] })
+      const handler = { path: this.currentPath, fn: fn as Handler['fn'] }
+      if (kind === 'recipes') this.recipeHandlers.push(handler)
+      else this.tagHandlers.push({ ...handler, kind })
     }
-    // 1.19 からの `ServerEvents.recipes(fn)`・`ServerEvents.tags('item', fn)`。ほかのイベントは登録だけ受け付けて呼ばない
+    // 1.19 からの `ServerEvents.recipes(fn)`・`ServerEvents.tags('item', fn)`（'block'・'fluid' も。#310）。
+    // ほかのイベントは登録だけ受け付けて呼ばない
     const serverEvents = new Proxy(Object.create(null) as Record<string, unknown>, {
       get: (_t, key) => {
         if (key === 'recipes') return (fn: unknown) => register('recipes', fn)
         if (key === 'tags') {
           return (type: unknown, fn: unknown) => {
-            if (type === 'item' || type === 'minecraft:item' || type === 'items') register('tags', fn)
+            const kind = typeof type === 'string' ? /^(?:minecraft:)?(item|block|fluid)s?$/.exec(type)?.[1] : undefined
+            if (kind) register(kind as TagKind, fn)
           }
         }
         return () => undefined
@@ -189,7 +201,11 @@ export class FakeKubeJs {
     return {
       onEvent: (name: unknown, fn: unknown) => {
         if (name === 'recipes') register('recipes', fn)
-        else if (name === 'item.tags' || name === 'tags.items' || name === 'tags.item') register('tags', fn)
+        else if (typeof name === 'string') {
+          // 1.18 のタグのイベント（`item.tags`・`tags.items`。ブロック・液体も。#310）
+          const m = /^(?:(item|block|fluid)\.tags|tags\.(item|block|fluid)s?)$/.exec(name)
+          if (m) register((m[1] ?? m[2]) as TagKind, fn)
+        }
       },
       ServerEvents: serverEvents,
       StartupEvents: otherEvents,
@@ -227,7 +243,7 @@ export class FakeKubeJs {
 
   /** 登録したタグのイベント、レシピのイベントの順に呼ぶ（ゲームもタグを先に読む） */
   fireEvents(): void {
-    for (const h of this.tagHandlers) this.call(h, this.tagEvent())
+    for (const h of this.tagHandlers) this.call(h, this.tagEvent(this.tagStore(h.kind)))
     this.flatTags = flattenItemTags(this.itemTags)
     for (const h of this.recipeHandlers) this.call(h, this.recipeEvent())
   }
@@ -243,7 +259,12 @@ export class FakeKubeJs {
 
   // ---- タグ ----
 
-  private tagEvent(): unknown {
+  private tagStore(kind: TagKind): ItemTagFiles {
+    return kind === 'item' ? this.itemTags : kind === 'block' ? this.blockTags : this.fluidTags
+  }
+
+  /** タグのイベント。store はその種類のタグ（イベントの中で書き換える） */
+  private tagEvent(store: ItemTagFiles): unknown {
     const values = (v: unknown): string[] => {
       const out: string[] = []
       for (const x of Array.isArray(v) ? v : [v]) {
@@ -257,27 +278,27 @@ export class FakeKubeJs {
       return out
     }
     const tagName = (t: unknown): string | null => (typeof t === 'string' ? withNamespace(t.replace(/^#/, '')) : null)
-    const file = (tag: string) => (Object.hasOwn(this.itemTags, tag) ? this.itemTags[tag] : (this.itemTags[tag] = { replace: false, values: [] }))
+    const file = (tag: string) => (Object.hasOwn(store, tag) ? store[tag] : (store[tag] = { replace: false, values: [] }))
     const add = (t: unknown, v: unknown) => {
       const tag = tagName(t)
       if (!tag) return
       const f = file(tag)
-      this.itemTags[tag] = { replace: f.replace, values: [...new Set([...f.values, ...values(v)])] }
+      store[tag] = { replace: f.replace, values: [...new Set([...f.values, ...values(v)])] }
     }
     const remove = (t: unknown, v: unknown) => {
       const tag = tagName(t)
       if (!tag) return
       const drop = new Set(values(v))
       const f = file(tag)
-      this.itemTags[tag] = { replace: f.replace, values: f.values.filter((x) => !drop.has(x)) }
+      store[tag] = { replace: f.replace, values: f.values.filter((x) => !drop.has(x)) }
     }
     const removeAll = (t: unknown) => {
       const tag = tagName(t)
-      if (tag) this.itemTags[tag] = { replace: true, values: [] }
+      if (tag) store[tag] = { replace: true, values: [] }
     }
     const removeAllTagsFrom = (v: unknown) => {
       const drop = new Set(values(v))
-      for (const [tag, f] of Object.entries(this.itemTags)) this.itemTags[tag] = { replace: f.replace, values: f.values.filter((x) => !drop.has(x)) }
+      for (const [tag, f] of Object.entries(store)) store[tag] = { replace: f.replace, values: f.values.filter((x) => !drop.has(x)) }
     }
     const get = (t: unknown) => ({
       add: (v: unknown) => add(t, v),
@@ -285,7 +306,7 @@ export class FakeKubeJs {
       removeAll: () => removeAll(t),
       getObjectIds: () => {
         const tag = tagName(t)
-        return tag && Object.hasOwn(this.itemTags, tag) ? [...this.itemTags[tag].values] : []
+        return tag && Object.hasOwn(store, tag) ? [...store[tag].values] : []
       },
     })
     return this.eventObject('タグのイベント', { add, remove, removeAll, removeAllTagsFrom, get })

@@ -7,7 +7,7 @@ import type { AssetReader } from '../assets/assetTypes'
 import { ModpackAssetReader, type AssetLocation } from '../assets/modpackAssetReader'
 import { FileNotFoundError, normalizePath, type FileSource } from '../fileSource'
 import { LANG_CODES, type JarSummary, type JsonValue, type LangCode, type LangTable } from './jarScanner'
-import { flattenItemTags, mergeItemTagFiles, type ItemTagFiles } from './itemTags'
+import { flattenItemTags, mergeItemTagFiles, type ItemTagFiles, type TagFileSet } from './itemTags'
 import type { ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { kubeJsBlockAssets, type KubeJsStartup } from './kubejs'
 import type { KubeJsRecipes } from './kubejsRecipes'
@@ -31,31 +31,27 @@ export interface ModpackProblem {
 }
 
 /**
- * スクリプトを当てはめる前のレシピとアイテムのタグ。
+ * スクリプトを当てはめる前のレシピとタグ（アイテム・ブロック・液体）。
  * レシピは Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順に、同じ ID なら後のものを使う
  * （本体の jar から読むのは、扇風機に使う料理のレシピ。#235）。
- * タグは Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順にまとめる（入れ子はたどらない）
+ * タグは種類ごとに、Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順にまとめる（入れ子はたどらない。#310）
  */
 export function baseRecipeSources(
   summaries: readonly JarSummary[],
   vanilla: VanillaLoadResult | null,
-  kubejsRecipes: Pick<KubeJsRecipes, 'recipes' | 'itemTags'> | null,
-): { recipes: ProcessingRecipe[]; itemTags: ItemTagFiles } {
+  kubejsRecipes: (Pick<KubeJsRecipes, 'recipes'> & Partial<TagFileSet>) | null,
+): { recipes: ProcessingRecipe[] } & TagFileSet {
+  const merge = (pick: (t: Partial<TagFileSet>) => ItemTagFiles | undefined): ItemTagFiles =>
+    [vanilla?.assets?.summary, ...summaries, kubejsRecipes].reduce<ItemTagFiles>((all, t) => {
+      const tags = t ? pick(t) : undefined
+      return tags ? mergeItemTagFiles(all, tags) : all
+    }, {})
   return {
     recipes: mergeRecipes(vanilla?.assets?.summary.recipes ?? [], ...summaries.map((s) => s.recipes), kubejsRecipes?.recipes ?? []),
-    itemTags: [vanilla?.assets?.summary.itemTags, ...summaries.map((s) => s.itemTags), kubejsRecipes?.itemTags].reduce<ItemTagFiles>(
-      (all, tags) => (tags ? mergeItemTagFiles(all, tags) : all),
-      {},
-    ),
+    itemTags: merge((t) => t.itemTags),
+    blockTags: merge((t) => t.blockTags),
+    fluidTags: merge((t) => t.fluidTags),
   }
-}
-
-/** 液体のタグ（#284）。Minecraft 本体の jar → jar（名前順）の順にまとめる（入れ子はたどらない） */
-export function baseFluidTags(summaries: readonly JarSummary[], vanilla: VanillaLoadResult | null): ItemTagFiles {
-  return [vanilla?.assets?.summary.fluidTags, ...summaries.map((s) => s.fluidTags)].reduce<ItemTagFiles>(
-    (all, tags) => (tags ? mergeItemTagFiles(all, tags) : all),
-    {},
-  )
 }
 
 /** 表示名を探す翻訳キーの種類（前にあるものを優先） */
@@ -100,7 +96,7 @@ export class Modpack {
    * machines は Custom Machinery の機械の ID → 見た目のブロック（customMachinery.ts）。
    * kubejsRecipes は kubejs/data/ のレシピとスクリプトの有無（kubejsRecipes.ts）。jar のレシピより優先する。
    * Minecraft 本体の jar のレシピ（扇風機に使う料理のレシピ）は、どの jar よりも優先度を低くする。
-   * アイテムのタグは、Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順にまとめ、入れ子のタグをたどって平らにする。
+   * タグ（アイテム・ブロック・液体）は、Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順にまとめ、入れ子のタグをたどって平らにする。
    * scripts は KubeJS のスクリプトを動かした結果（#145）。失敗していなければ、そのレシピとタグを使う。
    */
   constructor(
@@ -112,7 +108,7 @@ export class Modpack {
     vanilla: VanillaLoadResult | null = null,
     kubejs: Pick<KubeJsStartup, 'namespaces' | 'blocks'> | null = null,
     machines: Readonly<Record<string, string>> = {},
-    kubejsRecipes: Pick<KubeJsRecipes, 'recipes' | 'scriptsChangeRecipes' | 'itemTags'> | null = null,
+    kubejsRecipes: (Pick<KubeJsRecipes, 'recipes' | 'scriptsChangeRecipes'> & Partial<TagFileSet>) | null = null,
     scripts: ScriptRunOutput | null = null,
   ) {
     const mods: ModInfo[] = []
@@ -162,7 +158,8 @@ export class Modpack {
       recipes: sources.recipes,
       scriptsChangeRecipes: used ? false : (kubejsRecipes?.scriptsChangeRecipes ?? false),
       itemTags: flattenItemTags(sources.itemTags),
-      fluidTags: flattenItemTags(baseFluidTags(summaries, vanilla)),
+      fluidTags: flattenItemTags(sources.fluidTags),
+      blockTags: flattenItemTags(sources.blockTags),
       ...(scripts ? { scripts: scripts.summary } : {}),
     }
     this.assetLocations = [
@@ -173,7 +170,7 @@ export class Modpack {
     ]
   }
 
-  /** レシピ（jar と kubejs/data/ と KubeJS のスクリプトのもの。読み方の表にある種類だけ）、アイテムのタグと、スクリプトがレシピを変えているか */
+  /** レシピ（jar と kubejs/data/ と KubeJS のスクリプトのもの。読み方の表にある種類だけ）、タグ（アイテム・液体・ブロック）と、スクリプトがレシピを変えているか */
   recipeBook(): Promise<RecipeBook> {
     return Promise.resolve(this.recipes)
   }

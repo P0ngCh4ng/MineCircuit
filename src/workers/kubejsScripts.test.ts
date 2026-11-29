@@ -25,7 +25,7 @@ describe('hardenWorkerScope', () => {
   })
 })
 
-const input: ScriptRunInput = { files: [{ path: 'a.js', text: '' }], recipes: [], itemTags: {}, modIds: [] }
+const input: ScriptRunInput = { files: [{ path: 'a.js', text: '' }], recipes: [], itemTags: {}, blockTags: {}, fluidTags: {}, modIds: [] }
 
 /** 作り物の Worker。reply を呼ぶまで答えない */
 function fakeWorker(reply: (w: ScriptWorker, req: ScriptRunRequest) => void) {
@@ -53,6 +53,8 @@ describe('createWorkerScriptRunner', () => {
     const output: ScriptRunOutput = {
       recipes: [],
       itemTags: {},
+      blockTags: {},
+      fluidTags: {},
       summary: { files: 1, added: 0, removed: 0, replaced: 0, unsupported: [], errors: [], failed: null },
     }
     const { worker, state } = fakeWorker((w) => queueMicrotask(() => answer(w, { ok: true, output })))

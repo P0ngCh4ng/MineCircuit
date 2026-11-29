@@ -34,6 +34,8 @@ describe('readKubeJsRecipes', () => {
       ['kubejs/data/forge/tags/items/ores/iron.json', json({ values: ['kubejs:iron_ore', { id: 'other:ore', required: false }] })],
       ['kubejs/data/c/tags/item/ores.json', json({ replace: true, values: ['#c:ores/iron'] })],
       ['kubejs/data/forge/tags/blocks/ores.json', json({ values: ['a:b'] })],
+      ['kubejs/data/create/tags/block/fan_transparent.json', json({ values: ['pack:grate'] })],
+      ['kubejs/data/minecraft/tags/fluids/water.json', json({ values: ['pack:brine'] })],
       ['kubejs/data/forge/tags/items/broken.json', strToU8('{ broken')],
     ])
     const result = await readKubeJsRecipes(source)
@@ -41,6 +43,12 @@ describe('readKubeJsRecipes', () => {
       'forge:ores/iron': { replace: false, values: ['kubejs:iron_ore', 'other:ore'] },
       'c:ores': { replace: true, values: ['#c:ores/iron'] },
     })
+    // ブロック・液体のタグも、種類ごとに分けて読む（#310）
+    expect(result.blockTags).toEqual({
+      'forge:ores': { replace: false, values: ['a:b'] },
+      'create:fan_transparent': { replace: false, values: ['pack:grate'] },
+    })
+    expect(result.fluidTags).toEqual({ 'minecraft:water': { replace: false, values: ['pack:brine'] } })
     expect(result.problems).toHaveLength(1)
     expect(result.problems[0]).toMatch(/^kubejs\/data\/forge\/tags\/items\/broken\.json: 読めません/)
   })
@@ -78,6 +86,8 @@ describe('readKubeJsRecipes', () => {
       recipes: [],
       scriptsChangeRecipes: false,
       itemTags: {},
+      blockTags: {},
+      fluidTags: {},
       problems: [],
     })
   })
