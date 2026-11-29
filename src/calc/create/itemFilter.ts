@@ -1,30 +1,37 @@
 // フィルター（docs/create-throughput.md「フィルター（#253）」、TP-FILTER）。
 // ファンネル・ベルトのファンネル・真鍮のトンネルの生データにあるフィルターの物を読み、物を通すかを決める。
+// 属性フィルターは attributeFilter.ts（TP-FILTER-ATTRIBUTE。#316）。
 
 import type { NbtCompound } from '../../domain/nbt'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
+import { testAttributeFilter } from './attributeFilter'
+import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 
-/** フィルターで物を通すか。unknown はフィルターが読めなかったとき（通すとして仮定に載せる） */
+/** フィルターで物を通すか。unknown はフィルターで決まらなかったとき（通すとして仮定に載せる） */
 export interface FilterTest {
   readonly pass: boolean
-  /** 読めなかったフィルターの ID（属性フィルターなど） */
+  /** 決まらなかった理由（仮定の文の頭。「〜ので、物を通すとした」と続ける） */
   readonly unknown: string | null
 }
 
 const PASS: FilterTest = { pass: true, unknown: null }
 const LIST_FILTER = 'create:filter'
+const ATTRIBUTE_FILTER = 'create:attribute_filter'
 /** リストフィルターの中の物（1.21.1 の data component） */
 const FILTER_ITEMS = 'create:filter_items'
 const FILTER_BLACKLIST = 'create:filter_items_blacklist'
 /** 中のフィルターを読む深さの上限（フィルターの中のフィルター） */
 const MAX_DEPTH = 4
 
-/** フィルターの物（アイテムスタック。なければ null）が item を通すか */
-export function testFilter(filter: NbtCompound | null, item: string): FilterTest {
-  return test(filter, item, 0)
+/**
+ * フィルターの物（アイテムスタック。なければ null）が item を通すか。
+ * tags は属性フィルターの in_tag に使う Modpack のアイテムのタグ（なければ in_tag は決まらない）
+ */
+export function testFilter(filter: NbtCompound | null, item: string, tags: Pick<CreateTags, 'item'> = BUILTIN_CREATE_TAGS): FilterTest {
+  return test(filter, item, tags, 0)
 }
 
-function test(filter: NbtCompound | null, item: string, depth: number): FilterTest {
+function test(filter: NbtCompound | null, item: string, tags: Pick<CreateTags, 'item'>, depth: number): FilterTest {
   if (!filter) return PASS
   const id = nbtString(filter, 'id')
   const count = nbtNumber(filter, 'Count') ?? nbtNumber(filter, 'count') ?? 1
@@ -34,7 +41,7 @@ function test(filter: NbtCompound | null, item: string, depth: number): FilterTe
     if (list.items.length > 0) {
       let unknown: string | null = null
       for (const inner of list.items) {
-        const t = test(inner, item, depth + 1)
+        const t = test(inner, item, tags, depth + 1)
         unknown ??= t.unknown
         if (t.pass && t.unknown === null) return { pass: !list.blacklist, unknown }
       }
@@ -45,7 +52,13 @@ function test(filter: NbtCompound | null, item: string, depth: number): FilterTe
     if (list.hasList) return { pass: list.blacklist, unknown: null }
     return { pass: item === id, unknown: null }
   }
-  if (id.endsWith('_filter') || id === LIST_FILTER) return { pass: true, unknown: id }
+  if (id === ATTRIBUTE_FILTER) {
+    const t = testAttributeFilter(filter, item, tags)
+    if (t) return t.unknown === null ? t : { pass: true, unknown: `属性フィルターの属性「${t.unknown}」は物の ID とタグでは決まらない` }
+    // 属性の一覧がなければ、ふつうの物と同じくそのものだけを通す
+    return { pass: item === id, unknown: null }
+  }
+  if (id.endsWith('_filter') || id === LIST_FILTER) return { pass: true, unknown: `フィルター ${id} の中身は読めない` }
   return { pass: item === id, unknown: null }
 }
 

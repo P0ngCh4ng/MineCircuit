@@ -1526,7 +1526,7 @@ class ItemTracer {
           return `レシピ ${r.id} の液体の材料（${names}）がベイスンに届かない${why}ので、処理せず、物はここで止まる`
         }
         const result = r.results[0]?.item
-        if (result !== undefined && !testFilter(filter, result).pass) {
+        if (result !== undefined && !testFilter(filter, result, this.tags).pass) {
           return `レシピ ${r.id} のできる物 ${result} がベイスンのフィルターに合わないので、処理せず、物はここで止まる`
         }
         return null
@@ -1754,8 +1754,8 @@ class ItemTracer {
 
   /** フィルターが item を通すか。読めないフィルターは通すとして仮定に載せる */
   private filterPasses(filter: NbtCompound | null, item: string, pos: Vec3): boolean {
-    const t = testFilter(filter, item)
-    if (t.unknown !== null) this.env.log.add(`フィルター ${t.unknown} の中身は読めないので、物を通すとした`, pos)
+    const t = testFilter(filter, item, this.tags)
+    if (t.unknown !== null) this.env.log.add(`${t.unknown}ので、物を通すとした`, pos)
     return t.pass
   }
 
@@ -2011,7 +2011,7 @@ class ItemTracer {
     const id = state.id.toString()
     if (id === 'minecraft:respawn_anchor') return item === GLOWSTONE
     if (FUNNELS.has(id) || BELT_FUNNELS.has(id) || id === 'create:smart_chute') {
-      return testFilter(nbtCompound(this.env.bp.blockEntityAt(dep), 'Filter'), item).pass
+      return testFilter(nbtCompound(this.env.bp.blockEntityAt(dep), 'Filter'), item, this.tags).pass
     }
     return true
   }

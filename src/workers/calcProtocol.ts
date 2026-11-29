@@ -10,6 +10,11 @@ import type { VirtualPort } from '../calc/virtualPort'
 export interface PackInfo {
   /** 設計図に出てくる namespace のうち、Modpack にあるもの */
   readonly namespaces: readonly string[]
+  /**
+   * Modpack の番号（画面側で Modpack のオブジェクトごとに振る）。Worker は同じ番号の間、受け取ったレシピとタグを覚えて使う（#316）。
+   * 省略なら覚えない
+   */
+  readonly packKey?: number
 }
 
 /** 画面 → Worker */

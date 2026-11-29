@@ -1,16 +1,23 @@
 // Create の計算が使うブロックのタグと液体のタグ（docs/create-throughput.md「ブロックのタグ・液体のタグ」。#310）。
-// Modpack のタグ（RecipeBook の blockTags・fluidTags）にあるものと、内蔵の表（Create の jar と Minecraft 本体の jar の中身）にあるものを、
-// どちらもタグに入るものとする（TP-TAG-BLOCK）。
+// タグの持ち主（namespace の Mod）の jar を読めたときは Modpack のタグ（RecipeBook の blockTags・fluidTags）だけで決め、
+// 読めないときは内蔵の表（Create の jar と Minecraft 本体の jar の中身）で補う（TP-TAG-BLOCK。#316）。
+// 属性フィルターの in_tag（TP-FILTER-ATTRIBUTE）のために、アイテムのタグも答える。
 
 import type { RecipeBook } from '../../io/modpack/recipes'
 
 /** 平らにしたタグ（タグの名前 → 中身の ID） */
 type FlatTags = Readonly<Record<string, readonly string[]>>
 
-/** 内蔵の表の1つ分。ID の一覧と、ID の形で決める規則（柵・葉のように数の多いもの） */
-interface BuiltinTag {
+/** ID の一覧と、ID の形で決める規則（柵・葉のように数の多いもの） */
+interface IdSet {
   readonly ids: readonly string[]
   readonly test?: (id: string) => boolean
+}
+
+/** 内蔵の表の1つ分。持ち主の jar のタグのファイルに直に書いてある値と、入れ子の本体のタグの中身 */
+interface BuiltinTag extends IdSet {
+  /** 入れ子の本体のタグ（`#minecraft:fences` など）の中身。本体の jar を読めないときに補う */
+  readonly vanilla?: IdSet
 }
 
 /** 本体の `minecraft:fences`・`minecraft:leaves` の中身（`minecraft:` の `*_fence`・`*_leaves`） */
@@ -47,14 +54,16 @@ const BUILTIN_BLOCK_TAGS: Readonly<Record<CreateBlockTag, BuiltinTag>> = {
       'create:copycat_base',
       'minecraft:iron_bars',
       'minecraft:mangrove_roots',
-      ...CAMPFIRES,
     ],
-    // #minecraft:fences・#minecraft:leaves と、6.0 の銅の格子（copper_grate。1.21）
-    test: (id) =>
-      vanillaSuffix('_fence')(id) || vanillaSuffix('_leaves')(id) || /^minecraft:(waxed_)?(exposed_|weathered_|oxidized_)?copper_grate$/.test(id),
+    // 6.0 の銅の格子（copper_grate。1.21）
+    test: (id) => /^minecraft:(waxed_)?(exposed_|weathered_|oxidized_)?copper_grate$/.test(id),
+    // #minecraft:campfires・#minecraft:fences・#minecraft:leaves
+    vanilla: { ids: CAMPFIRES, test: (id) => vanillaSuffix('_fence')(id) || vanillaSuffix('_leaves')(id) },
   },
   'create:passive_boiler_heaters': {
-    ids: ['create:blaze_burner', 'create:lit_blaze_burner', 'minecraft:magma_block', 'minecraft:lava', ...CAMPFIRES, ...FIRE],
+    ids: ['create:blaze_burner', 'create:lit_blaze_burner', 'minecraft:magma_block', 'minecraft:lava'],
+    // #minecraft:campfires・#minecraft:fire
+    vanilla: { ids: [...CAMPFIRES, ...FIRE] },
   },
   'create:fan_processing_catalysts/splashing': { ids: [] },
   'create:fan_processing_catalysts/haunting': { ids: ['create:lit_blaze_burner', 'minecraft:soul_fire', 'minecraft:soul_campfire'] },
@@ -76,15 +85,33 @@ export interface CreateTags {
   /** 液体の ID が、液体のタグ（`#` なし）に入るか */
   fluid(tag: CreateFluidTag, id: string): boolean
   /**
+   * アイテムの ID が、アイテムのタグ（`#` なし）に入るか。Modpack のタグがない・本体のタグで本体の jar を読めていないときは
+   * 決まらないので null（属性フィルターの in_tag。TP-FILTER-ATTRIBUTE）
+   */
+  item(tag: string, id: string): boolean | null
+  /**
    * ブロックの ID が液体のブロックか。水・溶岩と、Modpack の液体のタグのどれかに同じ ID の液体があるもの
    * （Mod の液体のブロックは、液体と同じ ID のことが多い）。液体のブロックは当たり判定がない
    */
   fluidBlock(id: string): boolean
 }
 
-function inTag(pack: FlatTags | undefined, builtin: BuiltinTag, tag: string, id: string): boolean {
-  if (builtin.ids.includes(id) || builtin.test?.(id) === true) return true
-  return pack !== undefined && Object.hasOwn(pack, tag) && pack[tag]!.includes(id)
+const VANILLA = 'minecraft'
+
+function has(set: IdSet | undefined, id: string): boolean {
+  return set !== undefined && (set.ids.includes(id) || set.test?.(id) === true)
+}
+
+/** タグの持ち主（namespace の Mod）の jar を読めたか */
+function ownerRead(book: RecipeBook | null, tag: string): boolean {
+  return book?.tagOwners?.includes(tag.slice(0, tag.indexOf(':'))) === true
+}
+
+function inTag(book: RecipeBook | null, pack: FlatTags | undefined, builtin: BuiltinTag, tag: string, id: string): boolean {
+  const listed = pack !== undefined && Object.hasOwn(pack, tag) && pack[tag]!.includes(id)
+  // 持ち主の jar を読めたら Modpack のタグだけで決める。入れ子の本体のタグは、本体の jar を読めないときだけ補う
+  if (pack !== undefined && ownerRead(book, tag)) return listed || (!ownerRead(book, `${VANILLA}:`) && has(builtin.vanilla, id))
+  return listed || has(builtin, id) || has(builtin.vanilla, id)
 }
 
 /**
@@ -107,8 +134,14 @@ export function createTags(book: RecipeBook | null): CreateTags {
       fluids ??= new Set(['minecraft:water', 'minecraft:lava', ...Object.values(book?.fluidTags ?? {}).flat()])
       return fluids.has(id)
     },
-    block: (tag, id) => ask('b', tag, id, () => inTag(book?.blockTags, BUILTIN_BLOCK_TAGS[tag], tag, id)),
-    fluid: (tag, id) => ask('f', tag, id, () => inTag(book?.fluidTags, BUILTIN_FLUID_TAGS[tag], tag, id)),
+    block: (tag, id) => ask('b', tag, id, () => inTag(book, book?.blockTags, BUILTIN_BLOCK_TAGS[tag], tag, id)),
+    fluid: (tag, id) => ask('f', tag, id, () => inTag(book, book?.fluidTags, BUILTIN_FLUID_TAGS[tag], tag, id)),
+    item: (tag, id) => {
+      if (!book) return null
+      if (Object.hasOwn(book.itemTags, tag)) return book.itemTags[tag]!.includes(id)
+      // 本体のタグは本体の jar に書いてある。読めていなければ中身が分からない
+      return tag.startsWith(`${VANILLA}:`) && book.tagOwners !== undefined && !book.tagOwners.includes(VANILLA) ? null : false
+    },
   }
 }
 

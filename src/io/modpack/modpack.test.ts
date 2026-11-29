@@ -108,7 +108,7 @@ describe('Modpack', () => {
 
   it('KubeJS のレシピがなければ jar のレシピだけで、スクリプトはレシピを変えていない扱い', async () => {
     const pack = new Modpack([summary('a.jar', { recipes: [recipe('create:milling/wheat', 100)] })], null)
-    expect(await pack.recipeBook()).toEqual({ recipes: [recipe('create:milling/wheat', 100)], scriptsChangeRecipes: false, itemTags: {}, fluidTags: {}, blockTags: {} })
+    expect(await pack.recipeBook()).toEqual({ recipes: [recipe('create:milling/wheat', 100)], scriptsChangeRecipes: false, itemTags: {}, fluidTags: {}, blockTags: {}, tagOwners: [] })
   })
 
   it('アイテムのタグを Minecraft 本体 → jar の順 → kubejs/data/ の順にまとめ、入れ子のタグを平らにする', async () => {
@@ -216,6 +216,16 @@ describe('Modpack のブロックのタグ（#310）', () => {
     expect(book.fluidTags).toEqual({ 'c:brine': ['pack:brine'] })
     const old = { ...summary('old.jar', {}), blockTags: undefined } as unknown as JarSummary
     expect((await new Modpack([old], null).recipeBook()).blockTags).toEqual({})
+  })
+
+  it('[TP-TAG-BLOCK] タグを読んだ jar の Mod の ID（本体の jar を読めたら minecraft）を tagOwners に持つ（#316）', async () => {
+    const mod = (modId: string, jar: string) => ({ modId, name: modId, version: null, jar })
+    const withMods = [
+      summary('create.jar', { mods: [mod('create', 'create.jar'), mod('flywheel', 'create.jar!/flywheel.jar')] }),
+      summary('deco.jar', { mods: [mod('createdeco', 'deco.jar'), mod('create', 'deco.jar!/create.jar')] }),
+    ]
+    expect((await new Modpack(withMods, null, [], [], [], vanillaResult).recipeBook()).tagOwners).toEqual(['create', 'createdeco', 'flywheel', 'minecraft'])
+    expect((await new Modpack(withMods, null).recipeBook()).tagOwners).toEqual(['create', 'createdeco', 'flywheel'])
   })
 })
 

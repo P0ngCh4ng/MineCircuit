@@ -17,6 +17,9 @@ export interface CalcWorkerPort {
 
 export class WorkerCalcBackend implements CalcBackend {
   private nextRequestId = 1
+  /** Modpack のオブジェクトごとの番号（PackInfo.packKey）。Worker はこれでレシピとタグを覚える */
+  private readonly packKeys = new WeakMap<CalcModpack, number>()
+  private nextPackKey = 1
   private readonly pending = new Map<
     number,
     { resolve: (o: PluginOutcome[]) => void; reject: (e: Error) => void; pack: CalcModpack | null }
@@ -41,9 +44,18 @@ export class WorkerCalcBackend implements CalcBackend {
         blueprint: toSnapshot(request.blueprint),
         ports: request.ports.map((p) => ({ ...p, pos: [p.pos[0], p.pos[1], p.pos[2]], params: { ...p.params } })),
         mode: request.mode,
-        pack: request.pack ? packInfo(request) : null,
+        pack: request.pack ? packInfo(request, this.packKey(request.pack)) : null,
       })
     })
+  }
+
+  private packKey(pack: CalcModpack): number {
+    let key = this.packKeys.get(pack)
+    if (key === undefined) {
+      key = this.nextPackKey++
+      this.packKeys.set(pack, key)
+    }
+    return key
   }
 
   dispose(): void {
@@ -115,6 +127,7 @@ export class WorkerCalcBackend implements CalcBackend {
         itemTags: Object.fromEntries(Object.entries(book.itemTags).map(([tag, items]) => [tag, [...items]])),
         ...(book.fluidTags ? { fluidTags: Object.fromEntries(Object.entries(book.fluidTags).map(([tag, f]) => [tag, [...f]])) } : {}),
         ...(book.blockTags ? { blockTags: Object.fromEntries(Object.entries(book.blockTags).map(([tag, b]) => [tag, [...b]])) } : {}),
+        ...(book.tagOwners ? { tagOwners: [...book.tagOwners] } : {}),
       }
       this.port.postMessage({ type: 'recipes-reply', callId, book: plain })
     } catch (e) {
@@ -128,10 +141,10 @@ function emptyRecipeBook(): RecipeBook {
   return { recipes: [], scriptsChangeRecipes: false, itemTags: {} }
 }
 
-function packInfo(request: CalcRequest): PackInfo {
+function packInfo(request: CalcRequest, packKey: number): PackInfo {
   const pack = request.pack
   const namespaces = pack ? [...request.blueprint.namespaces].filter((ns) => pack.hasNamespace(ns)) : []
-  return { namespaces }
+  return { namespaces, packKey }
 }
 
 /** 計算の Worker を作る。Worker が使えない環境（テストなど）では null */

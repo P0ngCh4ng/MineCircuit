@@ -160,6 +160,7 @@ export class Modpack {
       itemTags: flattenItemTags(sources.itemTags),
       fluidTags: flattenItemTags(sources.fluidTags),
       blockTags: flattenItemTags(sources.blockTags),
+      tagOwners: [...new Set([...(base ? ['minecraft'] : []), ...mods.map((m) => m.modId)])].sort(),
       ...(scripts ? { scripts: scripts.summary } : {}),
     }
     this.assetLocations = [

@@ -15,6 +15,31 @@ export function createCalcWorkerHost(registry: PluginRegistry, post: (message: F
   const pendingCalls = new Map<number, { resolve: (text: string | null) => void; reject: (e: Error) => void }>()
   const pendingLists = new Map<number, { resolve: (entries: string[]) => void; reject: (e: Error) => void }>()
   const pendingRecipes = new Map<number, { resolve: (book: RecipeBook) => void; reject: (e: Error) => void }>()
+  /** 最後の Modpack のレシピとタグ（PackInfo.packKey ごと。#316）。大きいので、同じ Modpack の計算では問い合わせない */
+  let recipeCache: { readonly key: number; readonly book: Promise<RecipeBook> } | null = null
+
+  /** 画面側にレシピを問い合わせる */
+  function askRecipes(requestId: number): Promise<RecipeBook> {
+    return new Promise<RecipeBook>((resolve, reject) => {
+      const callId = nextCallId++
+      pendingRecipes.set(callId, { resolve, reject })
+      post({ type: 'recipes', requestId, callId })
+    })
+  }
+
+  /** packKey があれば、覚えたものを使う。読めなかったときは覚えない */
+  function recipesOf(info: PackInfo, requestId: number): Promise<RecipeBook> {
+    const key = info.packKey
+    if (key === undefined) return askRecipes(requestId)
+    if (recipeCache?.key === key) return recipeCache.book
+    const book = askRecipes(requestId)
+    const entry = { key, book }
+    recipeCache = entry
+    book.catch(() => {
+      if (recipeCache === entry) recipeCache = null
+    })
+    return book
+  }
 
   /** Worker の中の Modpack の代理。設定ファイルは画面側に問い合わせる */
   function packProxy(info: PackInfo, requestId: number): CalcModpack {
@@ -34,12 +59,7 @@ export function createCalcWorkerHost(registry: PluginRegistry, post: (message: F
           pendingLists.set(callId, { resolve, reject })
           post({ type: 'list', requestId, callId, path })
         }),
-      recipeBook: () =>
-        new Promise<RecipeBook>((resolve, reject) => {
-          const callId = nextCallId++
-          pendingRecipes.set(callId, { resolve, reject })
-          post({ type: 'recipes', requestId, callId })
-        }),
+      recipeBook: () => recipesOf(info, requestId),
     }
   }
 

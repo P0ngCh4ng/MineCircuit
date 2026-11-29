@@ -163,6 +163,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-ARM-RATE': tp('kinetics/mechanicalArm/ArmBlockEntity.java の chasedPointProgress、ArmInteractionPoint.java の extract'),
   'TP-FUNNEL-RATE': tp('logistics/funnel/FunnelBlockEntity.java の getAmountToExtract・extractionCooldown、FilteringBehaviour の FilterAmount'),
   'TP-FILTER': tp('logistics/filter/FilterItemStack.java の ListFilterItemStack.test・shouldRespectNBT、FilterItem.testDirect（6.0 と Fabric 0.5.1-f（730774c）で確かめた。中の物のない一覧は版で違う）'),
+  'TP-FILTER-ATTRIBUTE': tp('0.5.1 は logistics/filter/FilterItemStack.java の AttributeFilterItemStack・ItemAttribute.java（Fabric 0.5.1-f（730774c）で確かめた）。6.0 は FilterItemStack.java・AttributeFilterWhitelistMode.java・item/filter/attribute/（InTagAttribute・AddedByAttribute・AllItemAttributeTypes）・AllDataComponents.java'),
   'TP-CHUTE-RATE': tp('logistics/chute/ChuteBlockEntity.java の getItemMotion'),
   // 機械の処理時間
   'TP-PRESS-TIME': tp('kinetics/press/PressingBehaviour.java の CYCLE・getRunningTickSpeed（Fabric 0.5.1-f の 730774c で確かめた）'),

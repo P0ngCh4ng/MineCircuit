@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { blueprintFixture } from '../../tests/fixtures/blueprintFixture'
 import { NOOP_PLUGIN_ID, noopCalcPlugin } from '../../tests/fixtures/noopCalcPlugin'
+import { toSnapshot } from '../calc/blueprintSnapshot'
 import type { CalcModpack, CalcPlugin } from '../calc/calcPlugin'
 import { resolved } from '../calc/provenance'
 import { PluginRegistry } from '../calc/pluginRegistry'
@@ -86,7 +87,7 @@ describe('計算の Worker', () => {
     expect(outcomes[0].status === 'ok' && outcomes[0].result.summary[1].value).toEqual({ value: '5', source: 'modpack' })
     // 設計図に出てくる namespace のうち、Modpack にあるものだけを送る
     const run = worker.sent.find((m) => m.type === 'run')
-    expect(run?.type === 'run' && run.pack).toEqual({ namespaces: ['create'] })
+    expect(run?.type === 'run' && run.pack).toEqual({ namespaces: ['create'], packKey: 1 })
   })
 
   it('Worker の中から Modpack のフォルダの一覧を画面側に問い合わせる', async () => {
@@ -191,5 +192,83 @@ describe('計算の Worker', () => {
     }
     const [o] = await new WorkerCalcBackend(fakeWorker(new PluginRegistry([recipes]))).run({ blueprint: bp, pack, ports: [] })
     expect(o.status === 'error' && o.message).toMatch(/レシピを読めません/)
+  })
+
+  it('同じ Modpack のレシピとタグは、Worker が覚えて1回だけ問い合わせる（#316）', async () => {
+    const asked: string[] = []
+    const packOf = (name: string): CalcModpack => ({
+      hasNamespace: () => true,
+      config: async () => null,
+      recipeBook: async () => {
+        asked.push(name)
+        return {
+          recipes: [],
+          scriptsChangeRecipes: false,
+          itemTags: {},
+          blockTags: { 'create:fan_transparent': [`${name}:bars`] },
+          fluidTags: { 'c:water': ['minecraft:water'] },
+          tagOwners: ['create', 'minecraft'],
+        }
+      },
+    })
+    const plugin: CalcPlugin = {
+      ...noopCalcPlugin(),
+      run: async (_bp, ctx) => {
+        const book = await ctx.pack?.recipeBook?.()
+        const text = `${book?.blockTags?.['create:fan_transparent']?.join()}/${book?.fluidTags?.['c:water']?.join()}/${book?.tagOwners?.join()}`
+        return { summary: [{ label: 'タグ', value: resolved(text, 'modpack') }], issues: [], assumptions: [] }
+      },
+    }
+    const worker = fakeWorker(new PluginRegistry([plugin]))
+    const backend = new WorkerCalcBackend(worker)
+    const a = packOf('a')
+    const value = (o: Awaited<ReturnType<typeof backend.run>>) => (o[0]?.status === 'ok' ? o[0].result.summary[0].value.value : null)
+    expect(value(await backend.run({ blueprint: bp, pack: a, ports: [] }))).toBe('a:bars/minecraft:water/create,minecraft')
+    expect(value(await backend.run({ blueprint: bp, pack: a, ports: [] }))).toBe('a:bars/minecraft:water/create,minecraft')
+    expect(asked).toEqual(['a'])
+    // Modpack が変われば問い合わせ直し、前のものは捨てる
+    const b = packOf('b')
+    expect(value(await backend.run({ blueprint: bp, pack: b, ports: [] }))).toBe('b:bars/minecraft:water/create,minecraft')
+    expect(value(await backend.run({ blueprint: bp, pack: a, ports: [] }))).toBe('a:bars/minecraft:water/create,minecraft')
+    expect(asked).toEqual(['a', 'b', 'a'])
+    expect(worker.sent.filter((m) => m.type === 'recipes-reply')).toHaveLength(3)
+  })
+
+  it('読めなかったレシピは覚えず、次の計算で問い合わせ直す。packKey がなければ毎回問い合わせる', async () => {
+    let calls = 0
+    const pack: CalcModpack = {
+      hasNamespace: () => true,
+      config: async () => null,
+      recipeBook: async () => {
+        calls++
+        if (calls === 1) throw new Error('まだ読めません')
+        return { recipes: [], scriptsChangeRecipes: false, itemTags: {} }
+      },
+    }
+    const plugin: CalcPlugin = {
+      ...noopCalcPlugin(),
+      run: async (_bp, ctx) => {
+        await ctx.pack?.recipeBook?.()
+        return { summary: [], issues: [], assumptions: [] }
+      },
+    }
+    const backend = new WorkerCalcBackend(fakeWorker(new PluginRegistry([plugin])))
+    const [o1] = await backend.run({ blueprint: bp, pack, ports: [] })
+    expect(o1.status).toBe('error')
+    const [o2] = await backend.run({ blueprint: bp, pack, ports: [] })
+    expect(o2.status).toBe('ok')
+    await backend.run({ blueprint: bp, pack, ports: [] })
+    expect(calls).toBe(2)
+
+    // packKey のない run（古い画面側）は覚えない
+    const posted: FromCalcWorker[] = []
+    const host = createCalcWorkerHost(new PluginRegistry([plugin]), (m) => {
+      posted.push(m)
+      if (m.type === 'recipes') host.handle({ type: 'recipes-reply', callId: m.callId, book: { recipes: [], scriptsChangeRecipes: false, itemTags: {} } })
+    })
+    const snapshot = toSnapshot(bp)
+    for (const requestId of [1, 2]) host.handle({ type: 'run', requestId, blueprint: snapshot, ports: [], pack: { namespaces: [] } })
+    await vi.waitFor(() => expect(posted.filter((m) => m.type === 'result')).toHaveLength(2))
+    expect(posted.filter((m) => m.type === 'recipes')).toHaveLength(2)
   })
 })
