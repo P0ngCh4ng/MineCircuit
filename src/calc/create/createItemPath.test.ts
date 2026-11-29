@@ -1799,3 +1799,100 @@ describe('メカニカルクラフター（#235）', () => {
     expect(at(swapped.result, '1,1,0')?.notes).toContain('材料の並びに合うレシピがないので、材料は放り出される')
   })
 })
+
+describe('レッドストーンの信号で止まるブロック（#281）', () => {
+  const stack = (id: string) => nbt.compound({ id: nbt.string(id), Count: nbt.byte(1) })
+  const STOPPED_ARM = '機械アームに信号が入っている（保存した状態）ので止まるとした。信号の源が設計図の外なら、置いた所では変わる'
+
+  it('[TP-BLOCK-ARM-POWERED][TP-PATH-REDSTONE] 機械アーム：Powered=true なら運ばず、取る点に溜まる。Powered がなければ運び、仮定に載せる', () => {
+    const points = nbt.list('compound', [
+      nbt.compound({ Pos: nbt.intArray([-1, 0, 0]), Mode: nbt.string('TAKE') }),
+      nbt.compound({ Pos: nbt.intArray([1, 0, 0]), Mode: nbt.string('DEPOSIT') }),
+    ])
+    const build = (extra: Record<string, ReturnType<typeof nbt.byte>>) =>
+      blueprintFixture()
+        .place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: points, ...extra }))
+        .place([0, 0, 0], 'minecraft:chest', chest)
+        .place([2, 0, 0], 'minecraft:chest', chest)
+    const speeds = { '1,0,0': 64 }
+
+    const powered = trace(build({ Powered: nbt.byte(1) }), [port([0, 0, 0], 'minecraft:stone', 2)], speeds)
+    expect(sinkOf(powered.result, '0,0,0', 'minecraft:stone')).toBe(2)
+    expect(at(powered.result, '2,0,0')).toBeUndefined()
+    expect(at(powered.result, '1,0,0')?.notes).toContain('レッドストーンの信号が入っているので、物を運ばない')
+    expect(messages(powered.log)).toContain(STOPPED_ARM)
+
+    const off = trace(build({ Powered: nbt.byte(0) }), [port([0, 0, 0], 'minecraft:stone', 2)], speeds)
+    expect(sinkOf(off.result, '2,0,0', 'minecraft:stone')).toBe(2)
+    expect(messages(off.log).filter((m) => m.startsWith('機械アームに信号'))).toEqual([])
+
+    const unknown = trace(build({}), [port([0, 0, 0], 'minecraft:stone', 2)], speeds)
+    expect(sinkOf(unknown.result, '2,0,0', 'minecraft:stone')).toBe(2)
+    expect(messages(unknown.log)).toContain('機械アームに信号が入っているか分からない（保存した状態がない）ので、入っていないとした')
+  })
+
+  it('[TP-EJECTOR-POWERED][TP-PATH-REDSTONE] イジェクター：Powered=true なら投げず、取り出す物があれば先へ、なければ溜まる', () => {
+    const be = (powered: boolean | null) =>
+      nbt.compound({ HorizontalDistance: nbt.int(2), VerticalDistance: nbt.int(0), ...(powered === null ? {} : { Powered: nbt.byte(powered ? 1 : 0) }) })
+    const build = (powered: boolean | null) =>
+      blueprintFixture({ size: [4, 2, 2] })
+        .place([0, 0, 0], 'create:weighted_ejector', { facing: 'east' }, be(powered))
+        .place([2, 0, 0], 'minecraft:chest', chest)
+    const speeds = { '0,0,0': 32 }
+
+    const powered = trace(build(true), [port([0, 0, 0], 'minecraft:stone')], speeds)
+    expect(sinkOf(powered.result, '0,0,0', 'minecraft:stone')).toBe(1)
+    expect(at(powered.result, '2,0,0')).toBeUndefined()
+    expect(at(powered.result, '0,0,0')?.notes).toContain('レッドストーンの信号が入っているので、物を投げない')
+    expect(messages(powered.log)).toContain('イジェクターに信号が入っている（保存した状態）ので止まるとした。信号の源が設計図の外なら、置いた所では変わる')
+
+    // 1段上の取り込むベルトのファンネルが取り出す
+    const pulled = build(true)
+      .place([0, 1, 0], 'create:andesite_belt_funnel', { facing: 'west', shape: 'pulling', powered: 'false', waterlogged: 'false' })
+      .place([1, 1, 0], 'minecraft:chest', chest)
+    expect(sinkOf(trace(pulled, [port([0, 0, 0], 'minecraft:stone')], speeds).result, '1,1,0', 'minecraft:stone')).toBe(1)
+
+    expect(sinkOf(trace(build(false), [port([0, 0, 0], 'minecraft:stone')], speeds).result, '2,0,0', 'minecraft:stone')).toBe(1)
+    const unknown = trace(build(null), [port([0, 0, 0], 'minecraft:stone')], speeds)
+    expect(sinkOf(unknown.result, '2,0,0', 'minecraft:stone')).toBe(1)
+    expect(messages(unknown.log)).toContain('イジェクターに信号が入っているか分からない（保存した状態がない）ので、入っていないとした')
+  })
+
+  it('[TP-BLOCK-SMART-CHUTE][TP-PATH-REDSTONE][TP-FILTER] スマートシュート：powered=true か、フィルターに合わない物は受け取らない', () => {
+    const build = (props: Record<string, string>, filter: string | null = null) =>
+      blueprintFixture()
+        .place([0, 2, 0], 'create:chute', { facing: 'down' })
+        .place([0, 1, 0], 'create:smart_chute', props, filter ? nbt.compound({ Filter: stack(filter), FilterAmount: nbt.int(64) }) : undefined)
+        .place([0, 0, 0], 'minecraft:chest', chest)
+
+    const open = trace(build({ powered: 'false' }), [port([0, 2, 0], 'minecraft:stone')])
+    expect(sinkOf(open.result, '0,0,0', 'minecraft:stone')).toBe(1)
+
+    const powered = trace(build({ powered: 'true' }), [port([0, 2, 0], 'minecraft:stone')])
+    expect(rateOf(powered.result, '0,1,0', 'minecraft:stone')).toBe(0)
+    expect(at(powered.result, '0,0,0')).toBeUndefined()
+    expect(messages(powered.log)).toContain('スマートシュートに信号が入っている（保存した状態）ので止まるとした。信号の源が設計図の外なら、置いた所では変わる')
+
+    const unknown = trace(build({}), [port([0, 2, 0], 'minecraft:stone')])
+    expect(sinkOf(unknown.result, '0,0,0', 'minecraft:stone')).toBe(1)
+    expect(messages(unknown.log)).toContain('スマートシュートに信号が入っているか分からない（保存した状態がない）ので、入っていないとした')
+
+    const filtered = trace(build({ powered: 'false' }, 'minecraft:dirt'), [port([0, 2, 0], 'minecraft:stone'), port([0, 2, 0], 'minecraft:dirt')])
+    expect(sinkOf(filtered.result, '0,0,0', 'minecraft:dirt')).toBe(1)
+    expect(sinkOf(filtered.result, '0,0,0', 'minecraft:stone')).toBe(0)
+    expect(messages(filtered.log)).toContain('minecraft:stone はスマートシュートのフィルターに合わないので、スマートシュートは受け取らない')
+  })
+
+  it('[TP-BLOCK-SMART-CHUTE] 石臼の下のスマートシュートが受け取らないなら、できた物は石臼に溜まる', () => {
+    const build = (powered: string) =>
+      blueprintFixture()
+        .place([0, 2, 0], 'create:millstone')
+        .place([0, 1, 0], 'create:smart_chute', { powered })
+        .place([0, 0, 0], 'minecraft:chest', chest)
+    const flour = (powered: string, pos: string) =>
+      sinkOf(trace(build(powered), [port([0, 2, 0], 'minecraft:wheat')], { '0,2,0': 256 }).result, pos, 'create:wheat_flour')
+    expect(flour('false', '0,0,0')).toBe(1.5)
+    expect(flour('true', '0,2,0')).toBe(1.5)
+    expect(flour('true', '0,0,0')).toBe(0)
+  })
+})

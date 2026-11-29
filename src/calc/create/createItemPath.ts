@@ -170,6 +170,8 @@ interface ArmInfo {
   readonly pos: Vec3
   readonly take: readonly Vec3[]
   readonly deposit: readonly Vec3[]
+  /** 生データの Powered（レッドストーンの信号。TP-BLOCK-ARM-POWERED）。ないなら null */
+  readonly powered: boolean | null
 }
 
 /** 渡すときの物の動き（docs/create-throughput.md「物の動き（#233）」） */
@@ -725,6 +727,12 @@ class ItemTracer {
       return
     }
     const be = this.env.bp.blockEntityAt(pos)
+    // 信号が入っていれば投げず、デポと同じく取り出す物で先へ。なければ溜まる（TP-EJECTOR-POWERED）
+    if (this.signalled(pos, nbtBoolean(be, 'Powered'), 'イジェクター')) {
+      this.note(pos, 'レッドストーンの信号が入っているので、物を投げない')
+      this.emit(pos, flow, { beltFunnelAbove: true })
+      return
+    }
     const hRaw = nbtNumber(be, 'HorizontalDistance')
     const v = nbtNumber(be, 'VerticalDistance') ?? 0
     if (hRaw === null) this.env.log.add('イジェクターの投げる距離が分からないので、横に 1 ブロック先へ投げるとした', pos)
@@ -1051,6 +1059,7 @@ class ItemTracer {
       this.refuse(pos, 'シュートは上からしか受け取らないので、物はここで止まる')
       return
     }
+    if (!this.smartChuteAccepts(pos, state, flow.item)) return
     this.arrive(pos, flow, from, carry)
     const fan = [1, -1].some((dy) => this.env.bp.get(addVec3(pos, [0, dy, 0]))?.id.toString() === 'create:encased_fan')
     if (fan) this.env.log.add('シュートに扇風機がつながっているが、物は下へ流れるとした', pos)
@@ -1283,6 +1292,35 @@ class ItemTracer {
     return o.properties.type === (type === 'left' ? 'right' : 'left') ? p : null
   }
 
+  /**
+   * スマートシュートが item を受け取るか（TP-BLOCK-SMART-CHUTE）。信号が入っている（powered=true）か、
+   * フィルターに合わなければ受け取らない。スマートシュートでなければ、シュートかどうかを返す
+   */
+  private smartChuteAccepts(pos: Vec3, state: BlockState, item: string): boolean {
+    const id = state.id.toString()
+    if (id !== 'create:smart_chute') return id === 'create:chute'
+    const powered = state.properties.powered
+    if (this.signalled(pos, powered === undefined ? null : powered === 'true', 'スマートシュート')) return false
+    if (!this.blockFilterPasses(pos, item)) {
+      this.refuse(pos, `${item} はスマートシュートのフィルターに合わないので、スマートシュートは受け取らない`)
+      return false
+    }
+    return true
+  }
+
+  /**
+   * 保存したレッドストーンの信号が入っているか（TP-PATH-REDSTONE）。信号は計算しない。
+   * 入っているなら、信号の源が設計図の外かもしれないので仮定に載せる。保存した状態がない（null）なら、入っていないとして仮定に載せる
+   */
+  private signalled(pos: Vec3, saved: boolean | null, name: string): boolean {
+    if (saved === null) {
+      this.env.log.add(`${name}に信号が入っているか分からない（保存した状態がない）ので、入っていないとした`, pos)
+      return false
+    }
+    if (saved) this.env.log.add(`${name}に信号が入っている（保存した状態）ので止まるとした。信号の源が設計図の外なら、置いた所では変わる`, pos)
+    return saved
+  }
+
   /** pos のブロックの生データのフィルター（Filter）が item を通すか（TP-FILTER） */
   private blockFilterPasses(pos: Vec3, item: string): boolean {
     return this.filterPasses(nbtCompound(this.env.bp.blockEntityAt(pos), 'Filter'), item, pos)
@@ -1314,8 +1352,11 @@ class ItemTracer {
     const bp = this.env.bp
     if (opts.chuteBelow) {
       const below = addVec3(pos, [0, -1, 0])
-      const id = bp.get(below)?.id.toString()
-      if (id === 'create:chute' || id === 'create:smart_chute') dests.push({ to: below, face: 'up', via: null, from: pos, carry: INSTANT })
+      const s = bp.get(below)
+      // スマートシュートが受け取らないなら、取り出さずに溜まる（TP-BLOCK-SMART-CHUTE）
+      if (s && (s.id.toString() === 'create:chute' || this.smartChuteAccepts(below, s, flow.item))) {
+        dests.push({ to: below, face: 'up', via: null, from: pos, carry: INSTANT })
+      }
     }
     if (opts.beltFunnelAbove) {
       const f = addVec3(pos, [0, 1, 0])
@@ -1385,6 +1426,10 @@ class ItemTracer {
     const dests: Destination[] = []
     for (const arm of this.arms) {
       if (!arm.take.some((t) => equalsVec3(t, pos)) || arm.deposit.length === 0) continue
+      if (this.signalled(arm.pos, arm.powered, '機械アーム')) {
+        this.note(arm.pos, 'レッドストーンの信号が入っているので、物を運ばない')
+        continue
+      }
       const ticks = armMoveTicks(this.rpm(arm.pos))
       if (ticks === null) {
         this.note(arm.pos, '止まっているので、物を運ばない')
@@ -1757,7 +1802,7 @@ function findArms(bp: Blueprint): ArmInfo[] {
           else if (mode === 'DEPOSIT') deposit.push(addVec3(pos, rel))
         }
       }
-      arms.push({ pos, take, deposit })
+      arms.push({ pos, take, deposit, powered: nbtBoolean(bp.blockEntityAt(pos), 'Powered') })
     })
   })
   return arms
