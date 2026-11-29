@@ -1910,7 +1910,7 @@ describe('レッドストーンの信号で止まるブロック（#281）', () 
     const build = (powered: boolean | null) =>
       blueprintFixture({ size: [4, 2, 2] })
         .place([0, 0, 0], 'create:weighted_ejector', { facing: 'east' }, be(powered))
-        .place([2, 0, 0], 'minecraft:chest', chest)
+        .place([2, 0, 0], 'create:depot')
     const speeds = { '0,0,0': 32 }
 
     const powered = trace(build(true), [port([0, 0, 0], 'minecraft:stone')], speeds)
