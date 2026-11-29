@@ -103,9 +103,14 @@ const DROP_RECEIVERS = new Set([
   'minecraft:hopper',
 ])
 
-/** state のブロックが、上から落ちてきた物を拾うか（TP-RECEIVE-DROP） */
+/** state のブロックが、上から落ちてきた物を拾うか（TP-RECEIVE-DROP）。縦・横向きのベルトは拾わない（BeltBlock.entityInside） */
 export function picksUpDropped(state: BlockState): boolean {
-  return DROP_RECEIVERS.has(state.id.toString())
+  const id = state.id.toString()
+  if (id === 'create:belt') {
+    const slope = state.properties.slope
+    return slope !== 'vertical' && slope !== 'sideways'
+  }
+  return DROP_RECEIVERS.has(id)
 }
 
 /** ブロックエンティティがなくても入れ物とみなす、Minecraft と Create のブロック（TP-BLOCK-INVENTORY） */
@@ -127,4 +132,18 @@ const KNOWN_INVENTORIES = new Set([
 export function isInventory(state: BlockState, hasBlockEntity: boolean): boolean {
   const id = state.id.toString()
   return hasBlockEntity || KNOWN_INVENTORIES.has(id) || /^minecraft:(\w+_)?shulker_box$/.test(id)
+}
+
+/** 物の入れ物を持たないブロック（ブロックエンティティがあっても）。燃料・充填は機械アームなどが別の口で入れる */
+const NO_STORAGE = new Set(['create:blaze_burner', 'minecraft:respawn_anchor'])
+
+/**
+ * ファンネル・ベルトのファンネルが後ろのブロックに物を入れられるか（入れ物の口を持つか。TP-BLOCK-INVENTORY）。
+ * Create のブロック（ブレイズバーナーを除く）・ホッパー・コンポスター（TP-BLOCK-COMPOSTER）と、入れ物
+ */
+export function hasItemStorage(state: BlockState, hasBlockEntity: boolean): boolean {
+  const id = state.id.toString()
+  if (NO_STORAGE.has(id)) return false
+  if (state.id.namespace === 'create' || id === 'minecraft:hopper' || id === 'minecraft:composter') return true
+  return isInventory(state, hasBlockEntity)
 }

@@ -44,6 +44,8 @@ describe('フィルター（#253）', () => {
     expect(testFilter(deny, 'minecraft:bucket').pass).toBe(true)
     expect(testFilter(listFilter([], false), 'minecraft:stone').pass).toBe(false)
     expect(testFilter(listFilter([], false), 'create:filter').pass).toBe(true)
+    // 0.5.1（Fabric 0.5.1-f）は、中の物のない通さない一覧も create:filter だけを通す
+    expect(testFilter(listFilter([], true), 'minecraft:stone').pass).toBe(false)
     // 中のフィルターも同じ読み方
     const nested = stack(
       'create:filter',
@@ -70,6 +72,12 @@ describe('フィルター（#253）', () => {
     expect(testFilter(filter(false), 'minecraft:stone').pass).toBe(true)
     expect(testFilter(filter(false), 'minecraft:dirt').pass).toBe(false)
     expect(testFilter(filter(true), 'minecraft:stone').pass).toBe(false)
+    // 中の物がないとき（6.0）：通さない一覧なら何でも通し、通す一覧と一覧のないものは何も通さない（create:filter も）
+    const empty = (components: Record<string, ReturnType<typeof nbt.byte> | ReturnType<typeof nbt.list>>) =>
+      nbt.compound({ id: nbt.string('create:filter'), count: nbt.int(1), components: nbt.compound(components) })
+    expect(testFilter(empty({ 'create:filter_items': nbt.list('compound', []), 'create:filter_items_blacklist': nbt.byte(1) }), 'minecraft:stone').pass).toBe(true)
+    expect(testFilter(empty({ 'create:filter_items': nbt.list('compound', []) }), 'minecraft:stone').pass).toBe(false)
+    expect(testFilter(empty({ 'create:filter_items_blacklist': nbt.byte(1) }), 'create:filter').pass).toBe(false)
   })
 
   it('[TP-FILTER] 属性フィルターは読めないので通し、読めなかったことを返す', () => {

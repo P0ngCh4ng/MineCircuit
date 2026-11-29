@@ -15,6 +15,10 @@ function isHeatLevel(v: string | undefined): v is HeatLevel {
   return (HEAT_LEVELS as readonly (string | undefined)[]).includes(v)
 }
 
+/** 生データの fuelLevel（BlazeBurnerBlockEntity.FuelType の順）。1 はふつうの燃料、2 はブレイズケーキ */
+const FUEL_NORMAL = 1
+const FUEL_SPECIAL = 2
+
 /** 熱の強さと、燃料を入れ続けるとみなしたか */
 export interface BurnerHeat {
   readonly level: HeatLevel
@@ -27,6 +31,7 @@ export interface BurnerHeat {
  * - `none`・`smouldering` はそのまま
  * - 生データの `isCreative=true` なら保存した `blaze` のまま
  * - 生データの `fuelLevel` が 0 なら燃料が切れて `smouldering`
+ * - `burnTimeRemaining` が 0 なら、`fuelLevel` が 1 は燃料が切れて `smouldering`、2 はふつうの燃料に変わって `kindled`
  * - 燃料があるか、生データがなければ保存した `blaze` を使い、燃料を入れ続けるとみなす
  */
 export function burnerHeat(state: BlockState | null, blockEntity: RawNbt | null): BurnerHeat | null {
@@ -36,7 +41,13 @@ export function burnerHeat(state: BlockState | null, blockEntity: RawNbt | null)
   const level: HeatLevel = isHeatLevel(saved) ? saved : 'none'
   if (level === 'none' || level === 'smouldering') return { level, fuelAssumed: false }
   if (nbtBoolean(blockEntity, 'isCreative') === true) return { level, fuelAssumed: false }
-  if (blockEntity && (nbtNumber(blockEntity, 'fuelLevel') ?? 0) === 0) return { level: 'smouldering', fuelAssumed: false }
+  const fuel = blockEntity ? (nbtNumber(blockEntity, 'fuelLevel') ?? 0) : null
+  if (fuel === 0) return { level: 'smouldering', fuelAssumed: false }
+  // 燃える時間が 0 なら、次の tick に燃料が切れる。ふつうの燃料はなくなり、ブレイズケーキはふつうの燃料に変わる（tick）
+  if (nbtNumber(blockEntity, 'burnTimeRemaining') === 0) {
+    if (fuel === FUEL_NORMAL) return { level: 'smouldering', fuelAssumed: false }
+    if (fuel === FUEL_SPECIAL) return { level: 'kindled', fuelAssumed: true }
+  }
   return { level, fuelAssumed: true }
 }
 

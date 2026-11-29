@@ -4,10 +4,19 @@ import type { Vec3 } from '../../domain/vec3'
 import { armPointProblem } from './armPoints'
 
 const POS: Vec3 = [1, 0, 1]
+/** 6.0 の設計図（1.21.1）と、0.5.1 の設計図（1.18.2）の DataVersion */
+const DATA_VERSION_1_21_1 = 3955
+const DATA_VERSION_1_18_2 = 2975
 
 /** POS に id（状態 props）を置き、その上に above を置いた設計図で、点の種類 type を調べる */
-function problem(type: string | null, id: string | null, props: Record<string, string> = {}, above: string | null = null) {
-  const fx = blueprintFixture({ size: [3, 2, 3] })
+function problem(
+  type: string | null,
+  id: string | null,
+  props: Record<string, string> = {},
+  above: string | null = null,
+  dataVersion = DATA_VERSION_1_21_1,
+) {
+  const fx = blueprintFixture({ size: [3, 2, 3], dataVersion })
   if (id) fx.place(POS, id, props)
   if (above) fx.place([POS[0], POS[1] + 1, POS[2]], above)
   return armPointProblem(fx.toBlueprint(), type, POS)
@@ -43,7 +52,7 @@ describe('機械アームの点（TP-ARM-POINT）', () => {
     for (const [type, id, props] of ok) expect(problem(`create:${type}`, id, props), `${type} ${id}`).toBeNull()
   })
 
-  it('[TP-ARM-POINT] チェスト・ホッパー・空気、取り出すファンネル、縦・横向きやトンネルの下のベルト、上を向かないソーは点にならない', () => {
+  it('[TP-ARM-POINT] チェスト・ホッパー・空気、取り出すファンネル、縦・横向き（6.0）やトンネルの下のベルト、上を向かないソーは点にならない', () => {
     const bad: [string, string | null, Record<string, string>?, string?][] = [
       ['depot', 'minecraft:chest'],
       ['depot', 'minecraft:hopper'],
@@ -64,6 +73,9 @@ describe('機械アームの点（TP-ARM-POINT）', () => {
         `機械アームの点の種類 create:${type} に、この位置のブロックが合わないので、ゲームはこの点を使わない。この点を使わないとした`,
       )
     }
+    // 0.5.1（1.18.2）は縦・横向きのベルトも点になる（Fabric 0.5.1-f の BeltType.canCreatePoint は向きを見ない）
+    expect(problem('create:belt', 'create:belt', { slope: 'vertical' }, null, DATA_VERSION_1_18_2)).toBeNull()
+    expect(problem('create:belt', 'create:belt', { slope: 'sideways' }, null, DATA_VERSION_1_18_2)).toBeNull()
     // 上にトンネルでないブロックがあるベルトは点になる
     expect(problem('create:belt', 'create:belt', { slope: 'horizontal' }, 'minecraft:stone')).toBeNull()
   })

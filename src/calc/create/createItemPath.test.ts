@@ -510,6 +510,10 @@ describe('物の通り道', () => {
     expect(at(trace(powered, [port([1, 0, 1], 'minecraft:iron_ingot')], { '1,2,1': 256 }).result, '1,2,1')?.recipes).toHaveLength(1)
     const noChest = fx(undefined, false)
     expect(at(trace(noChest, [port([1, 0, 1], 'minecraft:iron_ingot')], { '1,2,1': 256 }).result, '1,2,1')?.recipes).toHaveLength(1)
+    // 後ろが入れ物の口を持たないブロック（石）でも取り込まないので押す。押した物もファンネルへは出さず、デポに溜まる（TP-BLOCK-INVENTORY）
+    const stone = trace(fx(undefined, false).place([1, 1, 2], 'minecraft:stone'), [port([1, 0, 1], 'minecraft:iron_ingot')], { '1,2,1': 256 }).result
+    expect(at(stone, '1,2,1')?.recipes).toHaveLength(1)
+    expect(sinkOf(stone, '1,0,1', 'create:iron_sheet')).toBe(1)
   })
 
   it('[TP-BLOCK-CHUTE] シュート：上から受け取って下へ。横からは受け取らない。斜めは pos.below().relative(facing の反対)。扇風機は仮定', () => {
@@ -2079,6 +2083,9 @@ describe('物が止まる所（#282）', () => {
     // 2つの物の入口から届いても、止まる所は1つ
     const twice = trace(funnel({ powered: 'true' }), [port([0, 0, 0], 'minecraft:stone'), port([0, 0, 0], 'minecraft:stone')], speeds()).result
     expect(twice.issues).toHaveLength(1)
+    // 後ろが入れ物の口を持たないブロック（石）でも、入らないので止まる（TP-BLOCK-INVENTORY）
+    const stone = trace(funnel({}, undefined, false).place([2, 1, 0], 'minecraft:stone'), [port([0, 0, 0], 'minecraft:stone')], speeds()).result
+    expect(at(stone, '1,0,0')?.notes).toContain('ベルトのファンネルの後ろに入れ物がないので、物はファンネルの前で止まる')
     // 取り込めれば止まらない
     const ok = trace(funnel({}), [port([0, 0, 0], 'minecraft:stone')], speeds()).result
     expect(sinkOf(ok, '2,1,0', 'minecraft:stone')).toBe(1)

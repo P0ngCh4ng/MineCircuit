@@ -9,6 +9,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | 環境 | 読んだソース |
 | --- | --- |
 | Create Astral（Fabric 1.18.2） | [Fabricators-of-Create/create](https://github.com/Fabricators-of-Create/create) の `mc1.18/fabric/dev`（commit `80ecefb`、`mod_version = 0.5.1-i`） |
+| Create Astral（Fabric 1.18.2。物の通り道の照合、#280） | 同じリポジトリの commit `730774c`（`mod_version = 0.5.1-f`、Create Astral が使う版）と、Fabric API 1.6.4 の `fabric-transfer-api-v1`（Apache License 2.0）。照合した規則には「Fabric 0.5.1-f で確かめた」と書く |
 | ATM10（NeoForge 1.21.1、Create 6.0） | [Creators-of-Create/Create](https://github.com/Creators-of-Create/Create) の `mc1.21.1/dev`（commit `7ff2760`）。違いは下の「バージョンの違い」 |
 
 - Create のコードは MIT License。数値はコードの中の定数で、README の注記に出典を書く（create-stress.md と同じ）。
@@ -76,8 +77,10 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 
 - 真鍮のファンネル・真鍮のベルトのファンネルは生データの `Filter`、真鍮のトンネルは面ごとの `Filters`（`TP-BRASS-TUNNEL-FILTER`）に、フィルターの物（アイテムスタック）を持つ。安山岩のファンネルにはフィルターがない。
 - 空（`id` がない・`minecraft:air`・数（`Count` か `count`）が 0）なら、何でも通す。
-- ふつうの物なら、ID が同じ物だけを通す。NBT は比べない（NBT も比べる設定は、この版では扱わない）。
-- リストフィルター（`create:filter`）なら、中の物のどれかに合えば通す。通さない一覧（ブラックリスト）なら逆。中の物がなければ、`create:filter` そのものだけを通す。中の物もフィルターとして同じ読み方をする。
+- ふつうの物なら、ID が同じ物だけを通す。NBT は比べない（NBT も比べる設定は、この版では扱わない）。Fabric 0.5.1 のリストフィルターは、NBT も比べる設定（`RespectNBT`）をいつも無視する（`ListFilterItemStack` の `shouldRespectNBT` が常に false。Fabric 0.5.1-f で確かめた）ので、Create Astral では NBT を比べないのがゲームと同じ。
+- リストフィルター（`create:filter`）なら、中の物のどれかに合えば通す。通さない一覧（ブラックリスト）なら逆。中の物もフィルターとして同じ読み方をする。中の物がないとき：
+  - 0.5.1：`create:filter` そのものだけを通す（`ListFilterItemStack.test` が `FilterItemStack.test` に戻る。Fabric 0.5.1-f で確かめた）。
+  - 6.0：`components` があれば、通さない一覧（`create:filter_items` があり `create:filter_items_blacklist` が true）なら何でも通し、ほかは何も通さない（`ListFilterItemStack.test` が `isBlacklist` を返す）。`components` がなければ 0.5.1 と同じ。
   - 1.18.2（0.5.1）：`tag.Items.Items` の各 `id`、`tag.Blacklist`。
   - 1.21.1（6.0）：`components` の `create:filter_items` の各 `item.id`、`create:filter_items_blacklist`。
 - 属性フィルター（`create:attribute_filter`）など、ほかのフィルターは読めないので、何でも通すとして仮定に載せる。
@@ -216,6 +219,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - `blaze=none`（ブレイズのいない空のバーナー）は熱なし。`smouldering` はそのまま。
   - 生データの `isCreative=true` なら、保存した `blaze` のまま変わらない。
   - 生データの `fuelLevel` が 0（燃料なし）なら、次の tick に `smouldering` になる。`fuelLevel` が 1（ふつうの燃料）・2（ブレイズケーキ）なら保存した `blaze` を使うが、燃料は `burnTimeRemaining` の tick だけで切れるので、燃料を入れ続けるとして仮定に載せる。
+  - `burnTimeRemaining` が 0 なら、次の tick に燃料が切れる。`fuelLevel` が 1 なら燃料がなくなって `smouldering`、2 ならふつうの燃料（燃える時間は `MAX_HEAT_CAPACITY` 10000 の半分の 5000 tick）に変わって `kindled`（燃料を入れ続けるとして仮定に載せる）。Fabric 0.5.1-f で確かめた。
   - 生データがなければ、保存した `blaze` を使い、燃料を入れ続けるとして仮定に載せる。
   - 扇風機の触媒（`TP-FAN-CATALYST`）も、この熱の強さを使う。燻すのは `smouldering`、焼くのは `fading` 以上。
 
@@ -321,12 +325,17 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `TP-BLOCK-FUNNEL-INSERT` | ファンネル（`extracting=false`） | 口（`facing`）の前から。フィルター（`TP-FILTER`）に合わない物は受け取らない | `facing` の反対側の入れ物に入れる |
 | `TP-BLOCK-FUNNEL-EXTRACT` | ファンネル（`extracting=true`、`powered=false`） | — | `facing` の反対側の入れ物から、フィルター（`TP-FILTER`）に合う物を取り出して放り出す。`facing` が上か下なら口の前のブロックへ（前が空気ならその下に落ちる）。水平なら、物はファンネルの中心から口の側へ 0.25、下へ 0.45 の所に出て、ファンネルの真下のブロックに落ちる（口の前のブロックには入らない。#253）（`FunnelBlockEntity.activateExtractor`）。下向きと水平のファンネルは、出した物がファンネルとその下に残っている間は次を出さないので、真下のブロックが落ちた物を拾わなければ（`TP-RECEIVE-DROP`）、1個出したところで止まる。計算では、その出す先を数えない（#280） |
 | `TP-BLOCK-ARM` | 機械アーム | — | 生データの `InteractionPoints`（`Pos` はアームからの相対座標、`Mode` は `TAKE`・`DEPOSIT`）。物がある `TAKE` の点から、すべての `DEPOSIT` の点へ |
+| `TP-ARM-FIRST-ITEM` | 機械アーム（Fabric。`TAKE` の点がいくつもの枠を持つ入れ物：石臼・ベイスンのできた物） | — | Fabric の機械アームは、入れ物から取るとき、最初の空でない種類の物（と同じ物を 64 個まで）だけを取ろうとする（`ArmInteractionPoint.extract` の `TransferUtil.extractAnyItem`）。その物がどの `DEPOSIT` の点にも入らなければ、その `TAKE` の点は飛ばし、ほかの種類の物も取らない。Forge は枠を順に見て、入る物を探す。計算では、入れ物の中の並びが分からないので、届く物のうち、どの `DEPOSIT` の点にも入らない物（フィルターに合わない、リスポーンアンカーにグロウストーン以外）があれば、アームがそこから何も取らなくなることがあると仮定に載せる。版が 0.5.1（`TP-VERSION`）のときだけ。Fabric 0.5.1-f で確かめた |
 | `TP-BLOCK-ARM-BELT` | 機械アーム（`TAKE` の点がベルトの区間。#253） | — | その区間を通る物を1つずつ止めて取る（`mechanicalArm/AllArmInteractionPointTypes.java` の `BeltPoint.keepAlive`）。計算では、アームの手が空いている間だけ止めるので、区間の先へ進む物と、`DEPOSIT` の点1つずつを、同じ重みの行き先として分け（`TP-PATH-SPLIT`）、仮定に載せる。次の区間の真鍮のトンネルに入れずに止まった物（`TP-BRASS-TUNNEL-FILTER`）は、全部取る |
 | `TP-BLOCK-ARM-POWERED` | 機械アーム（信号。#281） | — | 生データの `Powered` が `true`（信号が入っている）なら、取りにも置きにも行かず、物を運ばない。取る点の物はそこに溜まる（`ArmBlockEntity.searchForItem` の `redstoneLocked`、`redstoneUpdate`） |
-| `TP-ARM-POINT` | 機械アームの点（#285） | — | 点は、生データの `Type`（`create:basin` など）と、その位置のブロックが合うときだけ使う（`ArmInteractionPoint.deserialize` が `canCreatePoint` で調べる。`mechanicalArm/AllArmInteractionPointTypes.java`）。`basin` ベイスン、`belt` 上にトンネル（安山岩・真鍮）のない、`slope` が `vertical`・`sideways` でないベルト、`blaze_burner` ブレイズバーナー、`chute` シュート・スマートシュート、`crafter` メカニカルクラフター、`crushing_wheels` 粉砕ホイールの中心、`deployer` デプロイヤー、`depot` デポ・重さ付きイジェクター・駅、`funnel` ファンネル（`extracting=true` と `shape=pushing` を除く）、`millstone` 石臼、`packager` パッケージャー・リパッケージャー、`saw` `facing=up` で回っているソー（計算では回っているかは見ない。止まったソーは物を処理しない）、`campfire`・`composter`・`jukebox`・`respawn_anchor`（Minecraft の同じ名前のブロック。焚き火は魂の焚き火を含む）。チェスト・金庫・ホッパーなど、表にないブロックは点にならない。合わない点・`Type` のない点・知らない `Type`（ほかの Mod が足した種類）・設計図の外の点は使わず、仮定に載せる |
+| `TP-ARM-POINT` | 機械アームの点（#285） | — | 点は、生データの `Type`（`create:basin` など）と、その位置のブロックが合うときだけ使う（`ArmInteractionPoint.deserialize` が `canCreatePoint` で調べる。`mechanicalArm/AllArmInteractionPointTypes.java`）。`basin` ベイスン、`belt` 上にトンネル（安山岩・真鍮）のないベルト（6.0 は `slope` が `vertical`・`sideways` のベルトを点にしない（`BeltBlock.canTransportObjects`）。0.5.1 は向きを見ないので、縦・横向きのベルトも点になり、ベルトの入れ物が物を受け取り・渡す。Fabric 0.5.1-f で確かめた。版は `TP-VERSION`。点の先では、縦・横向きのベルトはいつもどおり物を止めて仮定に載せる）、`blaze_burner` ブレイズバーナー、`chute` シュート・スマートシュート、`crafter` メカニカルクラフター、`crushing_wheels` 粉砕ホイールの中心、`deployer` デプロイヤー、`depot` デポ・重さ付きイジェクター・駅、`funnel` ファンネル（`extracting=true` と `shape=pushing` を除く）、`millstone` 石臼、`packager` パッケージャー・リパッケージャー、`saw` `facing=up` で回っているソー（計算では回っているかは見ない。止まったソーは物を処理しない）、`campfire`・`composter`・`jukebox`・`respawn_anchor`（Minecraft の同じ名前のブロック。焚き火は魂の焚き火を含む）。チェスト・金庫・ホッパーなど、表にないブロックは点にならない。合わない点・`Type` のない点・知らない `Type`（ほかの Mod が足した種類）・設計図の外の点は使わず、仮定に載せる |
 | `TP-ARM-SELECT` | 機械アームの置く先の選び方（#285） | — | 生データの `ScrollValue`（選び方。0 順番、1 必ず順番、2 最初を優先）。2 なら、`InteractionPoints` の並びで最初の（使える）`DEPOSIT` の点へ全部置く。0・1 は `DEPOSIT` の点へ等しく分ける。ないときは 0（`ArmBlockEntity.searchForDestination`、`SelectionMode`）。計算では、置く先が受け取れなくなること（いっぱいになる）は扱わない |
 | `TP-TUNNEL-CASING` | トンネル（安山岩・真鍮。#285） | — | 真下が `slope=horizontal` で `casing=true` のベルトのときだけ、トンネルとして働く。そうでなければ、下が変わったときに外れて落ちる（`BeltTunnelBlock.canSurvive`・`neighborChanged`）。計算では、合わないトンネルはないものとして通り道をたどり、問題に出す |
 | `TP-BLOCK-INVENTORY` | ほかのブロック（チェスト、`create:item_vault` など） | 入れ物（下の表）なら、機械アーム・ファンネル・ホッパー・シュートなどが直接入れる物を受け取る。入れ物でないブロック（石など）は受け取らない（#280） | 取り出すファンネルと機械アームで先へ。どちらもなければ、そこで止まる（物が溜まる所） |
+| `TP-BLOCK-VAULT` | 金庫（`create:item_vault`） | つながった金庫と1つの入れ物 | 隣り合う、`axis` が同じ金庫を1つの入れ物とし、どれかに入った物を、どれに付いた取り出すファンネル・機械アーム・下のホッパーからも出す（`ItemVaultBlockEntity` は中身を controller に持つ）。ゲームでは幅と長さに上限があり（幅 3 まで、長さは幅の 3 倍まで）、置き方によっては別の金庫になるので、2つ以上をまとめたときは仮定に載せる |
+| `TP-BLOCK-COMPOSTER` | コンポスター（`minecraft:composter`） | Fabric API が入れ物にする（`ComposterWrapper`）。上の面から、堆肥にできる物だけを、`level` が 7 より小さい間だけ受け取る。機械アームは上の面から入れる（`ArmInteractionPoint.getHandler` が `Direction.UP`）。ファンネル・ホッパー・シュートが横や下から入れる物は受け取らない | 堆肥にするので、物はそこでなくなる。いっぱい（`level=8`）になると、上以外の面から骨粉を取り出せる。計算では、堆肥にできる物かといっぱいかを調べず、届く物は全部堆肥にするとして仮定に載せる。骨粉の行き先はたどらない。Fabric 0.5.1-f と Fabric API 1.6.4 で確かめた（Forge 0.5.1 はコンポスターを入れ物にしない） |
+| `TP-BLOCK-RESPAWN-ANCHOR` | リスポーンアンカー（`minecraft:respawn_anchor`） | 入れ物を持たない。機械アームだけが、グロウストーンを `charges` が 4 より小さい間だけ入れる（`AllArmInteractionPointTypes.RespawnAnchorPoint`。物の入口からも入れる） | 充填に使うので、物はそこでなくなる。4 回でいっぱいになり、そのあとは受け取らないが、計算では受け取り続けるとして仮定に載せる |
+| `TP-CHUTE-PULL` | シュートの上の入れ物 | — | シュート・スマートシュートは、空いていれば、真上の入れ物（`TP-BLOCK-INVENTORY`）から物を取り出して下へ流す（`ChuteBlockEntity.handleInputFromAbove`）。スマートシュートは受け取る物（`TP-BLOCK-SMART-CHUTE`）だけを取り出す |
 | `TP-BLOCK-DOUBLE-CHEST` | ラージチェスト（`minecraft:chest`・`trapped_chest` の `type=left`・`right`。#253） | もう片方の半分と1つの入れ物 | もう片方は `type=left` なら `facing` を時計回りに、`right` なら反時計回りに回した向きの隣（同じブロックで `type` が逆のとき）。両方の半分に付いた取り出すファンネル・機械アーム・下のホッパーで先へ（Minecraft の `ChestBlock.getConnectedDirection`） |
 | 下の節 | 重さ付きイジェクター・トンネル・ホッパー・スパウト・アイテムドレイン | — | 下の「物の動き（#233）」の「足すブロック」 |
 | `TP-BLOCK-DEPLOYER-HAND` | デプロイヤーの手（機械アーム・ファンネルなどが入れたとき。#251） | どの面からでも | 生データの `Mode` が `USE`（なければ `USE`）なら、手の物を2つ先（`pos + 2 × facing`）のブロックに使う。そこがブレイズバーナーなら、燃料として渡す（`TP-BLOCK-BLAZE-BURNER`）。ほかのブロックに使ったときの結果と、`PUNCH` は扱わず、そこで止めて仮定に載せる。生データの `Powered` が `true`（信号が入っている）なら動かず、物は手に残る（`TP-PATH-REDSTONE`。#281）。1回の動作で1個使うので、処理できる数は `TP-DEPLOYER-TIME` の1分あたりの回数（`DeployerBlockEntity.activate`・`tick` の `redstoneLocked`、`BlazeBurnerBlock.use`） |
@@ -341,17 +350,17 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 
 | 規則 | ブロック | 止まる条件 | 出典（`content/` から） |
 | --- | --- | --- | --- |
-| `TP-JAM-BELT-FUNNEL` | ベルトのファンネル（ベルトの区間の1段上で、`facing` が進む向きの逆、`shape` が `pushing` でない） | `powered=true`、フィルター（`TP-FILTER`）に合わない、後ろ（`facing` の反対側）にブロックがない（入れ物がないので入らない）。物はファンネルの前（区間の真ん中）で止まる。横を向いたファンネル（`pulling`）は、同じ条件でも物を止めずに通す | `kinetics/belt/transport/BeltFunnelInteractionHandler.java`（`checkForFunnels`。`blocking` なら `return true`） |
+| `TP-JAM-BELT-FUNNEL` | ベルトのファンネル（ベルトの区間の1段上で、`facing` が進む向きの逆、`shape` が `pushing` でない） | `powered=true`、フィルター（`TP-FILTER`）に合わない、後ろ（`facing` の反対側）が入れ物の口を持たない（ブロックがない、石など。`TP-BLOCK-INVENTORY`）。物はファンネルの前（区間の真ん中）で止まる。横を向いたファンネル（`pulling`）は、同じ条件でも物を止めずに通す | `kinetics/belt/transport/BeltFunnelInteractionHandler.java`（`checkForFunnels`。`blocking` なら `return true`） |
 | `TP-JAM-DEPLOYER` | デプロイヤー（ベルト・デポの2段上、`facing=down`、回っている） | 生データの手の物（`HeldItem`）が空。叩く設定（`Mode` が `PUNCH`）と、レッドストーンの信号（生データの `Powered`）が入っているときは、物を処理せずに通す。信号で通したときは仮定に載せる（`TP-PATH-REDSTONE`。叩く設定は設計図の中の設定なので載せない。#281）。生データがないか `HeldItem` がなければ、手の物が分からないので、物は通るとして仮定に載せる。手の物があるときのレシピは扱わず、物は変わらずに通るとして仮定に載せる | `kinetics/deployer/BeltDeployerCallbacks.java`（`onItemReceived`・`whenItemHeld`。手が空なら `HOLD`）、`DeployerBlockEntity.java`（`read`） |
 | `TP-JAM-SPOUT` | スパウト（`TP-SPOUT`） | 液体を入れられる物（`create:filling` のレシピの材料、バケツ、ガラス瓶）で、タンクが空で、液体を足す管（`TP-SPOUT-FLUID` の 2）もない。またはタンクの液体の量が、1回に入れる量（レシピの液体の `amount`）より少なく、管もない。生データがなく管もなければ、液体が分からないので、物は変わらずに通るとして仮定に載せる。管がなく、タンクの液体が足りるときは、入れられる数をプローブに書き、液体は足りるとして仮定に載せる | `fluids/spout/SpoutBlockEntity.java`（`onItemReceived`・`whenItemHeld`。タンクが空か量が足りなければ `HOLD`）、`fluids/spout/FillingBySpout.java`（`canItemBeFilled`・`getRequiredAmountForItem`） |
 | `TP-JAM-DRAIN` | アイテムドレイン（`TP-ITEM-DRAIN`） | 液体を抜ける物で、ドレインの上以外の面に、液体を抜く管（つながる面がドレインを向いた液体の管・ポンプ・開いたバルブ）がない。タンク（1500 mB）が満杯になると、物は真ん中で待ち続ける。管があれば、液体は管から抜けるとして仮定に載せる | `fluids/drain/ItemDrainBlockEntity.java`（`SmartFluidTankBehaviour.single(this, 1500)`、`continueProcessing`。満杯なら `processingTicks = FILLING_TIME` に戻して待つ） |
 
-- `TP-DEPOT-FUNNEL-FIRST` デポの1段上に `pulling` のベルトのファンネル（`powered=false`）があり、物がフィルターに合い、後ろにブロックがあれば、デポは2段上の機械より先にファンネルへ渡す。物は処理されない（`logistics/depot/DepotBehaviour.java` の `tick`。`handleBeltFunnelOutput` が先）。
+- `TP-DEPOT-FUNNEL-FIRST` デポの1段上に `pulling` のベルトのファンネル（`powered=false`）があり、物がフィルターに合い、後ろのブロックが入れ物の口を持てば（`TP-BLOCK-INVENTORY`）、デポは2段上の機械より先にファンネルへ渡す。物は処理されない（`logistics/depot/DepotBehaviour.java` の `tick`。`handleBeltFunnelOutput` が先）。
 - `TP-SAW-FILTER` ソーのレシピ：材料に合う `create:cutting` のレシピのうち、生データのフィルター（`Filter`。`TP-FILTER`）に、1つ目のできる物が合うものを使う。合うレシピが2つ以上なら、ソーは物ごとに順に使うので、届く数を等しく分ける（`RecipeIndex` を1つずつ進める）。合うレシピがなければ（フィルターに合わないときも）、物は切られずに 10 tick 待って、そのまま放り出される（`kinetics/saw/SawBlockEntity.java` の `getRecipes`・`start`・`applyRecipe`）。Modpack のレシピがなければ、今までどおり止めて仮定に載せる。
 
 ### 受け取るブロック（#280）
 
-物を渡す側によって、受け取れるブロックが違う。機械アーム・ファンネル・ホッパー・シュートの出口・ベイスンは、入れ物に直接入れる（`TP-BLOCK-INVENTORY`）。ベルトの端・トンネル・アイテムドレイン・イジェクター・ソー・粉砕ホイールは、受け取る側の **DirectBeltInput**（ベルトから直接入れる口）に入れ、なければ物として放り出す。チェスト・金庫・ホッパーは DirectBeltInput を持たないので、ベルトの端に置いても物は入らない。出典は Create 6.0（`7ff2760`）の `content/` からのパス。0.5.1（Fabric）のソースはまだ見ていない。
+物を渡す側によって、受け取れるブロックが違う。機械アーム・ファンネル・ホッパー・シュートの出口・ベイスンは、入れ物に直接入れる（`TP-BLOCK-INVENTORY`）。ベルトの端・トンネル・アイテムドレイン・イジェクター・ソー・粉砕ホイールは、受け取る側の **DirectBeltInput**（ベルトから直接入れる口）に入れ、なければ物として放り出す。チェスト・金庫・ホッパーは DirectBeltInput を持たないので、ベルトの端に置いても物は入らない。出典は Create 6.0（`7ff2760`）の `content/` からのパス。Create Fabric 0.5.1-f（`730774c`）のソースとも照合し、同じ規則であることを確かめた（違いはコンポスター `TP-BLOCK-COMPOSTER` と機械アーム `TP-ARM-FIRST-ITEM`・`TP-ARM-POINT`。「バージョンの違い」）。
 
 `TP-RECEIVE-BELT` ベルトの端・真鍮のトンネル・アイテムドレインの出口から、隣のブロックへ渡す（`BeltInventory.resolveEnding`・`tick`、`ItemDrainBlockEntity`）。
 
@@ -382,10 +391,10 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 
 `TP-RECEIVE-DROP` 上から落ちてきた物（アイテムの実体）を拾うブロック（各ブロックの `entityInside`・`updateEntityAfterFallOn`、Minecraft のホッパー）。
 
-- 拾う：ベルト・デポ・重さ付きイジェクター・シュート・スマートシュート・石臼・粉砕ホイールの中心・ソー・ベイスン・アイテムドレイン・ファンネル（入れるもの）・ホッパー。
+- 拾う：ベルト（縦・横向きのベルトを除く。`BeltBlock.entityInside` が `canTransportObjects` でなければ何もしない）・デポ・重さ付きイジェクター・シュート・スマートシュート・石臼・粉砕ホイールの中心・ソー・ベイスン・アイテムドレイン・ファンネル（入れるもの）・ホッパー。
 - ほかのブロック（チェスト・金庫・ブレイズバーナー・石など）は拾わず、物はその上に残る。計算では、そこで止める。
 
-入れ物（`TP-BLOCK-INVENTORY`）：次のブロックと、生データ（ブロックエンティティ）のあるブロック。それ以外（石など）は入れ物でないので、シュートの出口・ファンネルの後ろ・ホッパーの先にあっても物を受け取らない。
+入れ物（`TP-BLOCK-INVENTORY`）：次のブロックと、生データ（ブロックエンティティ）のあるブロック。それ以外（石など）は入れ物でないので、シュートの出口・ファンネルの後ろ・ホッパーの先にあっても物を受け取らない。ファンネル・ベルトのファンネルの後ろでは、入れ物のほかに、Create のブロック（ブレイズバーナーを除く）・ホッパー・コンポスター（`TP-BLOCK-COMPOSTER`）にも入れられる（入れ物の口を持つ）。ブレイズバーナーとリスポーンアンカーは入れ物の口を持たない（Fabric は `ItemStorage.SIDED` で口を探す。Fabric 0.5.1-f で確かめた）。
 
 - `minecraft:chest`・`trapped_chest`・`barrel`・`dispenser`・`dropper`・`furnace`・`blast_furnace`・`smoker`・`brewing_stand`・`crafter`・シュルカーボックス（色付きを含む）、`create:item_vault`
 
@@ -751,8 +760,15 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | 処理時間の項目 | `processingTime` | `processing_time` |
 | 液体の材料 | `{ fluid / fluidTag, amount }` | `{ type, tag, amount }` |
 | いずれかの材料 | 配列 | 配列か `{ type: "neoforge:compound", ingredients }` |
+| 機械アームの点のベルト（`TP-ARM-POINT`） | 縦・横向きのベルトも点になる | 縦・横向きのベルトは点にならない |
+| 機械アームが入れ物から取る物（`TP-ARM-FIRST-ITEM`） | 最初の種類の物だけ（Fabric。Forge は枠を順に見る） | 置く先が受け取る物を、枠を順に探す |
+| コンポスター（`TP-BLOCK-COMPOSTER`） | 入れ物（Fabric API。Forge は入れ物にしない） | 調べていない（同じとして扱う） |
+| 中の物のないリストフィルター（`TP-FILTER`） | `create:filter` そのものだけを通す | 通さない一覧なら何でも通し、ほかは何も通さない |
+| リストフィルターの NBT を比べる設定（`TP-FILTER`） | Fabric はいつも無視する | 設定に従う（計算では扱わない） |
 
 ベルト・ファンネル・シュート・プレス・石臼・ソー・デプロイヤーの規則と、`defaultExtractionTimer`・`bulkPressing` の初期値は同じ。
+
+`TP-VERSION` 設計図の版は、DataVersion で決める。1.20.1（3465）より前と、DataVersion のない設計図は 0.5.1、1.20.1 以降は 6.0 とみなす（1.20.1 には 0.5.1 と 6.0 の両方があるが、新しい 6.0 とする）。Forge と Fabric は見分けない（0.5.1 は Create Astral の Fabric の規則を使う）。
 
 ## この版で扱わないもの
 
@@ -787,7 +803,14 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
    - 機械アーム（`TP-ARM-POINT`）：アプリの生データで、取る点をチェストに、置く点をデポにしたアーム。ゲームでアームの点を見て（アームを持って選ぶと点が光る）、チェストが点にならず、物を運ばないこと。種類（`Type`）を消した点も使われないこと。
    - 機械アームの選び方（`TP-ARM-SELECT`）：置く点を2つにし、選び方を「最初を優先」にしたとき、最初の点にだけ置くこと。
    - トンネル（`TP-TUNNEL-CASING`）：`casing=false` のベルトの上にトンネルを置いた設計図。ベルトの区間を1つ壊して置き直したとき、トンネルが外れて落ちること。落ちる前に物が分けられるかも見る。
-11. 結果がずれたら、ずれた量をこの書類の「未確認事項」に書く。
+11. Fabric 0.5.1 との違い（#280。Create Astral で）。
+   - 縦向きのベルトを機械アームの取る点・置く点にでき、物を取り・置けること（`TP-ARM-POINT`）。縦向きのベルトの上に落とした物は拾わないこと（`TP-RECEIVE-DROP`）。
+   - 石臼で小麦を挽き（小麦粉と種ができる）、取る点をその石臼、置く点を小麦粉だけのフィルターの付いた真鍮のファンネル（後ろにチェスト）にしたアームが、石臼の先の枠に種があるとき何も運ばなくなること（`TP-ARM-FIRST-ITEM`）。
+   - コンポスターの上に入れるファンネル（下向き）・ホッパーを付けると種が入り、横に付けたファンネルからは入らないこと。機械アームでも入ること（`TP-BLOCK-COMPOSTER`）。機械アームでリスポーンアンカーにグロウストーンを入れられること（`TP-BLOCK-RESPAWN-ANCHOR`）。
+   - 後ろが石のベルトのファンネル（進む向きの逆を向く）の前で物が止まること（`TP-JAM-BELT-FUNNEL`）。
+   - 2×1 につないだ金庫の片方に入れた物を、もう片方に付けた取り出すファンネルから出せること（`TP-BLOCK-VAULT`）。チェストの真下のシュートが、チェストの物を下へ流すこと（`TP-CHUTE-PULL`）。
+   - 中の物のない、通さない一覧のリストフィルターを付けた真鍮のファンネルが、何も通さないこと（`TP-FILTER`）。
+12. 結果がずれたら、ずれた量をこの書類の「未確認事項」に書く。
 
 ## 未確認事項
 
@@ -801,11 +824,12 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 粉砕ホイールの回転数の符号と中心の向き（`TP-CRUSHING-FACING`）。ソースの式どおりかをゲームで見る（試験台 `start-1-crushing-direction`）。
 - ベイスンの液体の材料が2つ以上のレシピは、どれか1つに合う液体が届けば満たすとしている（材料の液体を1つずつ照らさない）。
 - 扇風機の風の中の物の速さ（式は読んだが、物の摩擦との組み合わせで実際の速さが変わる。ゲームで計る）。
-- 機械アームの点・選び方・トンネルの規則（#285）が、ゲームと同じか。0.5.1（Fabric）でも同じか（0.5.1 のソースはまだ読んでいない）。
-- 物が止まる所（#282）の規則は、Create 6.0（`7ff2760`）のソースで確かめた。Create Fabric 0.5.1 のソースではまだ確かめていない（同じ規則かどうか）。
+- 機械アームの点・選び方・トンネルの規則（#285）が、ゲームと同じか。Create Fabric 0.5.1-f（`730774c`）のソースとは照合した（縦・横向きのベルトの点だけが違う。`TP-ARM-POINT`）。
+- 物が止まる所（#282）の規則のうち、ベルトのファンネル（`TP-JAM-BELT-FUNNEL`）とデポ（`TP-DEPOT-FUNNEL-FIRST`）は、Create Fabric 0.5.1-f のソースでも同じことを確かめた。ほかはまだ照合していない。
 - ベルトの端の先の、ベルトの方を向いた水平のファンネルに物が入るか（#280。ソースでは DirectBeltInput が断るように読める。計算では入るとして仮定に載せている）。
-- 受け取るブロックの規則（`TP-RECEIVE-*`・`TP-BRASS-TUNNEL-EXIT`）が Create Fabric 0.5.1 でも同じか（#280。6.0 のソースだけで確かめた）。
+- 受け取るブロックの規則（`TP-RECEIVE-*`・`TP-BRASS-TUNNEL-EXIT`）は、Create Fabric 0.5.1-f のソースとも照合した（#280）。ゲームではまだ確かめていない。
+- コンポスターから骨粉を取り出す道（上以外の面のファンネル・下のホッパー・シュート）と、焚き火・ジュークボックスに機械アームが入れる物は、まだ計算しない。
 
 ## 参照したソース
 
-上の各節の「出典」。Fabricators-of-Create/create の commit `80ecefb` と、Creators-of-Create/Create の commit `7ff2760`。パスはどちらも同じ。
+上の各節の「出典」。Fabricators-of-Create/create の commit `80ecefb`（物の通り道の照合は `730774c`）と、Creators-of-Create/Create の commit `7ff2760`。パスはどちらも同じ。Fabric API の `ComposterWrapper`（`fabric-transfer-api-v1`）。

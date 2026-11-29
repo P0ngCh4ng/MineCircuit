@@ -71,7 +71,8 @@ import { ITEM_INPUT_PORT_KIND, nextBeltSegment, weakerSource } from './kineticGr
 import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
-import { directBeltInput, isBackFacingFunnel, isInventory, picksUpDropped } from './itemReceivers'
+import { directBeltInput, hasItemStorage, isBackFacingFunnel, isInventory, picksUpDropped } from './itemReceivers'
+import { createVersionOf } from './createVersion'
 
 /** たどる場所の数の上限（1つの物の入口ごと） */
 export const MAX_PATH_STEPS = 256
@@ -465,6 +466,10 @@ class ItemTracer {
         return this.crafter(pos, flow, from, carry)
       case 'create:blaze_burner':
         return this.blazeBurner(pos, flow, from, carry)
+      case 'minecraft:composter':
+        return this.composter(pos, flow, from, face, carry)
+      case 'minecraft:respawn_anchor':
+        return this.respawnAnchor(pos, state, flow, from, carry)
       default:
         if (state.id.namespace === 'create' && !CREATE_INVENTORIES.has(id)) {
           // 扇風機・メカニカルクラフターなど、この版で扱わないブロック（「扱わないもの」）
@@ -651,7 +656,7 @@ class ItemTracer {
     // フィルターに合わない物（TP-FILTER）
     if (!this.blockFilterPasses(f, item)) return cannot(`${item} はベルトのファンネルのフィルターに合わないので、物はファンネルの前で止まる`)
     const to = addVec3(f, directionVector(oppositeDirection(facing)))
-    if (!this.env.bp.get(to)) return cannot('ベルトのファンネルの後ろに入れ物がないので、物はファンネルの前で止まる')
+    if (!this.insertable(to)) return cannot('ベルトのファンネルの後ろに入れ物がないので、物はファンネルの前で止まる')
     // 区間の真ん中を過ぎたときに取り込み、後ろの入れ物に入れる（移動しない受け渡し）
     return { to, face: null, via: f, from: seg, carry: INSTANT }
   }
@@ -763,7 +768,7 @@ class ItemTracer {
     const seg = segments[i]!
     const next = segments[i + 1]
     const blocked = next !== undefined && this.tunnelRefuses(next, move, flow.item)
-    const arms = this.armDestinations(seg)
+    const arms = this.armDestinations(seg, flow.item, false)
     if (blocked) {
       if (arms.length === 0) {
         this.stop(seg, '次の区間の真鍮のトンネルのフィルターに合わないので、物はここで止まる')
@@ -1241,7 +1246,7 @@ class ItemTracer {
     const facing = horizontalFacing(s)
     /* v8 ignore next -- ゲームはベルトのファンネルを水平の向きでしか残さない */
     if (!facing) return false
-    return this.blockFilterPasses(f, item) && this.env.bp.get(addVec3(f, directionVector(oppositeDirection(facing)))) !== null
+    return this.blockFilterPasses(f, item) && this.insertable(addVec3(f, directionVector(oppositeDirection(facing))))
   }
 
   /** シュート。上から受け取り、真下（斜めなら pos.below().relative(facing の反対)）へ */
@@ -1276,7 +1281,7 @@ class ItemTracer {
       return
     }
     const outs = this.process(pos, 'milling', flow, 'millstone', rpm, { pos, from })
-    for (const out of outs ?? []) this.emit(pos, out, { chuteBelow: true })
+    for (const out of outs ?? []) this.emit(pos, out, { chuteBelow: true, multiSlot: true })
   }
 
   /**
@@ -1464,7 +1469,7 @@ class ItemTracer {
   private basinOutput(pos: Vec3, state: BlockState, flow: Flow): void {
     const facing = horizontalFacing(state)
     if (!facing) {
-      this.emit(pos, flow, { chuteBelow: true })
+      this.emit(pos, flow, { chuteBelow: true, multiSlot: true })
       return
     }
     const target = addVec3(addVec3(pos, directionVector(facing)), [0, -1, 0])
@@ -1576,6 +1581,41 @@ class ItemTracer {
     return rpm < 0 !== (axis === 'x') ? negative : positive
   }
 
+  /** pos と1つの入れ物になる位置（pos を含む）。ラージチェスト（TP-BLOCK-DOUBLE-CHEST）とつながった金庫（TP-BLOCK-VAULT） */
+  private inventoryParts(pos: Vec3): Vec3[] {
+    const partner = this.chestPartner(pos)
+    return partner ? [pos, partner] : this.vaultGroup(pos)
+  }
+
+  /**
+   * 隣り合う、同じ向き（axis）の金庫（TP-BLOCK-VAULT）。ゲームは、つながった金庫を1つの入れ物にする。
+   * 金庫でなければ [pos]
+   */
+  private vaultGroup(pos: Vec3): Vec3[] {
+    const bp = this.env.bp
+    const state = bp.get(pos)
+    const group: Vec3[] = [pos]
+    if (state?.id.toString() !== VAULT) return group
+    const axis = state.properties.axis
+    const seen = new Set([posKey(pos)])
+    for (let i = 0; i < group.length; i++) {
+      for (const d of DIRECTIONS) {
+        const n = addVec3(group[i]!, directionVector(d))
+        const o = bp.get(n)
+        if (o?.id.toString() !== VAULT || o.properties.axis !== axis || seen.has(posKey(n))) continue
+        seen.add(posKey(n))
+        group.push(n)
+      }
+    }
+    if (group.length > 1) {
+      this.env.log.add(
+        `隣り合う同じ向きの金庫 ${group.length} 個を、1つの入れ物とした（ゲームでは、幅と長さに上限があり、置き方によっては別の金庫になる）`,
+        pos,
+      )
+    }
+    return group
+  }
+
   /** ラージチェストのもう片方の半分（TP-BLOCK-DOUBLE-CHEST）。ラージチェストでなければ null */
   private chestPartner(pos: Vec3): Vec3 | null {
     const s = this.env.bp.get(pos)
@@ -1634,8 +1674,8 @@ class ItemTracer {
   }
 
   /**
-   * ほかのブロック（チェストなど）。入れ物（TP-BLOCK-INVENTORY）なら、取り出すファンネルと機械アームで先へ。
-   * 入れ物でなければ受け取らない
+   * ほかのブロック（チェストなど）。入れ物（TP-BLOCK-INVENTORY）なら、取り出すファンネル・機械アーム・
+   * 真下のシュート（TP-CHUTE-PULL）で先へ。入れ物でなければ受け取らない
    */
   private inventory(pos: Vec3, state: BlockState, id: string, flow: Flow, from: Vec3 | null, carry: Carry): void {
     if (!isInventory(state, this.env.bp.blockEntityAt(pos) !== null)) {
@@ -1643,7 +1683,68 @@ class ItemTracer {
       return
     }
     this.arrive(pos, flow, from, carry)
-    this.emit(pos, flow, {})
+    this.emit(pos, flow, { chuteBelow: true })
+  }
+
+  /** pos のブロックに、ファンネルが後ろから物を入れられるか（入れ物の口を持つか。TP-BLOCK-INVENTORY） */
+  private insertable(pos: Vec3): boolean {
+    const state = this.env.bp.get(pos)
+    return state !== null && hasItemStorage(state, this.env.bp.blockEntityAt(pos) !== null)
+  }
+
+  /**
+   * コンポスター（TP-BLOCK-COMPOSTER）。Fabric API が入れ物にする。上の面からだけ受け取り、堆肥にするので物はなくなる。
+   * 機械アームは上の面から入れる。骨粉（ほかの面から取り出す）の行き先はたどらない
+   */
+  private composter(pos: Vec3, flow: Flow, from: Vec3 | null, face: Direction | null, carry: Carry): void {
+    const side = face ?? this.insertFace(pos, from)
+    if (side !== null && side !== 'up') {
+      this.refuse(pos, 'コンポスターは上の面からしか物を受け取らないので、物を受け取らない')
+      return
+    }
+    this.arrive(pos, flow, from, carry)
+    this.note(pos, '堆肥にするので、物はここでなくなる（できた骨粉の行き先はたどらない）')
+    this.env.log.add(
+      `${flow.item} が堆肥にできる物かは調べていないので、届く物は全部堆肥にするとした（ゲームでは、堆肥にできない物と、いっぱい（level 7 以上）のときは受け取らない）`,
+      pos,
+    )
+  }
+
+  /**
+   * リスポーンアンカー（TP-BLOCK-RESPAWN-ANCHOR）。入れ物を持たず、機械アームだけがグロウストーンを入れて充填する（物の入口からも入れる）。
+   * 充填が 4 なら受け取らない
+   */
+  private respawnAnchor(pos: Vec3, state: BlockState, flow: Flow, from: Vec3 | null, carry: Carry): void {
+    if (from && this.env.bp.get(from)?.id.toString() !== 'create:mechanical_arm') {
+      this.refuse(pos, 'リスポーンアンカーは入れ物を持たず、物を入れられるのは機械アームだけなので、物を受け取らない')
+      return
+    }
+    if (flow.item !== GLOWSTONE) {
+      this.refuse(pos, `リスポーンアンカーにはグロウストーンしか入らないので、${flow.item} を受け取らない`)
+      return
+    }
+    const charges = Number(state.properties.charges ?? 0)
+    if (charges >= RESPAWN_ANCHOR_MAX_CHARGES) {
+      this.refuse(pos, `リスポーンアンカーの充填がいっぱい（charges=${charges}）なので、物を受け取らない`)
+      return
+    }
+    this.arrive(pos, flow, from, carry)
+    this.note(pos, '充填に使うので、物はここでなくなる')
+    this.env.log.add(
+      `リスポーンアンカーは、あと ${RESPAWN_ANCHOR_MAX_CHARGES - charges} 個で充填がいっぱいになり、そのあとは受け取らない。計算では受け取り続けるとした`,
+      pos,
+    )
+  }
+
+  /**
+   * 入れ物に直接入れるとき（受け取る面が null）の、入る面。隣から入れるならその向き、機械アームなら上、
+   * 物の入口（from が null）なら面を問わない（null）
+   */
+  private insertFace(pos: Vec3, from: Vec3 | null): Direction | null {
+    if (!from) return null
+    if (this.env.bp.get(from)?.id.toString() === 'create:mechanical_arm') return 'up'
+    /* v8 ignore next -- 面なしで入れ物に入れる渡す元（ファンネル・ベルトのファンネル・ホッパー）は、どれも隣にある */
+    return DIRECTIONS.find((d) => equalsVec3(addVec3(pos, directionVector(d)), from)) ?? null
   }
 
   /**
@@ -1671,7 +1772,7 @@ class ItemTracer {
    * chuteBelow なら下のシュート、beltFunnelAbove なら1段上の pulling のベルトのファンネル。
    * 行き先が2つ以上なら数を等しく分け、どれもなければ溜まる
    */
-  private emit(pos: Vec3, flow: Flow, opts: { chuteBelow?: boolean; beltFunnelAbove?: boolean }): void {
+  private emit(pos: Vec3, flow: Flow, opts: { chuteBelow?: boolean; beltFunnelAbove?: boolean; multiSlot?: boolean }): void {
     const dests: Destination[] = []
     const bp = this.env.bp
     if (opts.chuteBelow) {
@@ -1692,14 +1793,14 @@ class ItemTracer {
         BELT_FUNNELS.has(s.id.toString()) &&
         s.properties.shape === 'pulling' &&
         s.properties.powered !== 'true' &&
-        this.blockFilterPasses(f, flow.item)
+        this.blockFilterPasses(f, flow.item) &&
+        this.insertable(addVec3(f, directionVector(oppositeDirection(facing))))
       ) {
         dests.push({ to: addVec3(f, directionVector(oppositeDirection(facing))), face: null, via: f, from: f, carry: INSTANT })
       }
     }
-    // ラージチェストは、もう片方の半分に付いたものからも出す（TP-BLOCK-DOUBLE-CHEST）
-    const partner = this.chestPartner(pos)
-    for (const p of partner ? [pos, partner] : [pos]) dests.push(...this.containerOutputs(p, flow.item))
+    // ラージチェストはもう片方の半分（TP-BLOCK-DOUBLE-CHEST）、金庫はつながった金庫（TP-BLOCK-VAULT）に付いたものからも出す
+    for (const p of this.inventoryParts(pos)) dests.push(...this.containerOutputs(p, flow.item, opts.multiSlot === true))
     if (dests.length === 0) {
       this.sink(pos, flow)
       return
@@ -1711,7 +1812,7 @@ class ItemTracer {
    * 入れ物 pos から取り出すもの：下のホッパー、取り出すファンネル・押し出すベルトのファンネル（フィルターに合う物だけ）、
    * TAKE の点がここの機械アーム
    */
-  private containerOutputs(pos: Vec3, item: string): Destination[] {
+  private containerOutputs(pos: Vec3, item: string, multiSlot: boolean): Destination[] {
     const dests: Destination[] = []
     const bp = this.env.bp
     // 下のホッパーは、上の入れ物から吸い込む
@@ -1748,15 +1849,25 @@ class ItemTracer {
       }
       dests.push({ to: below, face: 'up', via: n, from: n, carry: { seconds: 0, dropVy: 0 } })
     }
-    dests.push(...this.armDestinations(pos))
+    dests.push(...this.armDestinations(pos, item, multiSlot))
     return dests
   }
 
-  /** 機械アーム：TAKE の点が pos なら、すべての DEPOSIT の点へ（TP-BLOCK-ARM） */
-  private armDestinations(pos: Vec3): Destination[] {
+  /**
+   * 機械アーム：TAKE の点が pos なら、すべての DEPOSIT の点へ（TP-BLOCK-ARM）。
+   * multiSlot は pos がいくつもの枠を持つ入れ物か（TP-ARM-FIRST-ITEM）
+   */
+  private armDestinations(pos: Vec3, item: string, multiSlot: boolean): Destination[] {
     const dests: Destination[] = []
     for (const arm of this.arms) {
       if (!arm.take.some((t) => equalsVec3(t, pos)) || arm.deposit.length === 0) continue
+      // Fabric の機械アームは、入れ物の中の最初の種類の物だけを取ろうとする（TP-ARM-FIRST-ITEM）
+      if (multiSlot && createVersionOf(this.env.bp) === '0.5.1' && !arm.deposit.some((d) => this.armDepositTakes(d, item))) {
+        this.env.log.add(
+          `Fabric の機械アームは、入れ物の中の最初の種類の物だけを取ろうとする。${item} はどの置く点にも入らないので、入れ物の中で ${item} が最初の種類になると、アームはここから何も取らなくなる（Forge は次の枠の物を取る）`,
+          pos,
+        )
+      }
       if (this.signalled(arm.pos, arm.powered, '機械アーム')) {
         this.note(arm.pos, 'レッドストーンの信号が入っているので、物を運ばない')
         continue
@@ -1775,6 +1886,22 @@ class ItemTracer {
       }
     }
     return dests
+  }
+
+  /**
+   * 機械アームの置く点 dep が item を受け取るか（TP-ARM-FIRST-ITEM）。フィルター（ファンネル・ベルトのファンネル・スマートシュート）と、
+   * グロウストーンしか入らないリスポーンアンカーだけを見る
+   */
+  private armDepositTakes(dep: Vec3, item: string): boolean {
+    const state = this.env.bp.get(dep)
+    /* v8 ignore next -- 置く点は、点の種類に合うブロックのある位置だけ（TP-ARM-POINT） */
+    if (!state) return true
+    const id = state.id.toString()
+    if (id === 'minecraft:respawn_anchor') return item === GLOWSTONE
+    if (FUNNELS.has(id) || BELT_FUNNELS.has(id) || id === 'create:smart_chute') {
+      return testFilter(nbtCompound(this.env.bp.blockEntityAt(dep), 'Filter'), item).pass
+    }
+    return true
   }
 
   /** pos から出す先それぞれへ、share ずつ渡す */
@@ -2382,6 +2509,11 @@ const HOPPER_TICKS = 8
 
 /** 2つ並べるとラージチェストになるブロック */
 const CHESTS = new Set(['minecraft:chest', 'minecraft:trapped_chest'])
+/** 金庫（TP-BLOCK-VAULT） */
+const VAULT = 'create:item_vault'
+/** リスポーンアンカーに入る物と、充填の上限（RespawnAnchorBlock の CHARGE の最大。TP-BLOCK-RESPAWN-ANCHOR） */
+const GLOWSTONE = 'minecraft:glowstone'
+const RESPAWN_ANCHOR_MAX_CHARGES = 4
 
 /** 真鍮のトンネルの生データの向きの一覧（Flaps・Sides。値は Minecraft の 3D の番号）。項目がなければ null */
 function tunnelDirections(be: NbtCompound | null, key: string): Direction[] | null {

@@ -40,14 +40,20 @@ function test(filter: NbtCompound | null, item: string, depth: number): FilterTe
       }
       return { pass: unknown !== null || list.blacklist, unknown }
     }
+    // 中の物がないとき：6.0 は通さない一覧なら何でも通し、通す一覧なら何も通さない（ListFilterItemStack.test）。
+    // 0.5.1 は create:filter そのものだけを通す（FilterItemStack.test に戻る）
+    if (list.hasList) return { pass: list.blacklist, unknown: null }
     return { pass: item === id, unknown: null }
   }
   if (id.endsWith('_filter') || id === LIST_FILTER) return { pass: true, unknown: id }
   return { pass: item === id, unknown: null }
 }
 
-/** リストフィルターの中の物と、通さない一覧か。1.18.2 は tag、1.21.1 は components */
-function listFilter(filter: NbtCompound): { items: NbtCompound[]; blacklist: boolean } {
+/**
+ * リストフィルターの中の物と、通さない一覧か。1.18.2 は tag、1.21.1 は components。
+ * hasList は 6.0 の components があるか（中の物が空なら、通さない一覧（一覧があるときだけ）は何でも通し、ほかは何も通さない）
+ */
+function listFilter(filter: NbtCompound): { items: NbtCompound[]; blacklist: boolean; hasList: boolean } {
   const items: NbtCompound[] = []
   const tag = nbtCompound(filter, 'tag')
   if (tag) {
@@ -59,21 +65,21 @@ function listFilter(filter: NbtCompound): { items: NbtCompound[]; blacklist: boo
         if (e.type === 'compound') items.push(e)
       }
     }
-    return { items, blacklist: nbtBoolean(tag, 'Blacklist') ?? false }
+    return { items, blacklist: nbtBoolean(tag, 'Blacklist') ?? false, hasList: false }
   }
   const components = nbtCompound(filter, 'components')
   if (components) {
     const list = components.value.get(FILTER_ITEMS)
-    if (list?.type === 'list') {
-      for (const e of list.value) {
-        /* v8 ignore if -- NBT のリストの要素は同じ型で、ゲームは filter_items を compound のリストで書く */
-        if (e.type !== 'compound') continue
-        const stack = nbtCompound(e, 'item')
-        /* v8 ignore else -- ゲームは filter_items の要素に必ず item を書く */
-        if (stack) items.push(stack)
-      }
+    // 一覧がなければ、通さない一覧の印も読まない（ListFilterItemStack の hasFilterItems）。何も通さない
+    if (list?.type !== 'list') return { items, blacklist: false, hasList: true }
+    for (const e of list.value) {
+      /* v8 ignore if -- NBT のリストの要素は同じ型で、ゲームは filter_items を compound のリストで書く */
+      if (e.type !== 'compound') continue
+      const stack = nbtCompound(e, 'item')
+      /* v8 ignore else -- ゲームは filter_items の要素に必ず item を書く */
+      if (stack) items.push(stack)
     }
-    return { items, blacklist: nbtBoolean(components, FILTER_BLACKLIST) ?? false }
+    return { items, blacklist: nbtBoolean(components, FILTER_BLACKLIST) ?? false, hasList: true }
   }
-  return { items, blacklist: false }
+  return { items, blacklist: false, hasList: false }
 }
