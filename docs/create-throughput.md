@@ -360,8 +360,8 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `TP-ARM-SELECT` | 機械アームの置く先の選び方（#285） | — | 生データの `ScrollValue`（選び方。0 順番、1 必ず順番、2 最初を優先）。2 なら、`InteractionPoints` の並びで最初の（使える）`DEPOSIT` の点へ全部置く。0・1 は `DEPOSIT` の点へ等しく分ける。ないときは 0（`ArmBlockEntity.searchForDestination`、`SelectionMode`）。計算では、置く先が受け取れなくなること（いっぱいになる）は扱わない |
 | `TP-TUNNEL-CASING` | トンネル（安山岩・真鍮。#285） | — | 真下が `slope=horizontal` で `casing=true` のベルトのときだけ、トンネルとして働く。そうでなければ、下が変わったときに外れて落ちる（`BeltTunnelBlock.canSurvive`・`neighborChanged`）。計算では、合わないトンネルはないものとして通り道をたどり、問題に出す |
 | `TP-BLOCK-INVENTORY` | ほかのブロック（チェスト、`create:item_vault` など） | 入れ物（下の表）なら、機械アーム・ファンネル・ホッパー・シュートなどが直接入れる物を受け取る。入れ物でないブロック（石など）は受け取らない（#280） | 取り出すファンネルと機械アームで先へ。どちらもなければ、そこで止まる（物が溜まる所） |
-| `TP-BLOCK-VAULT` | 金庫（`create:item_vault`） | つながった金庫と1つの入れ物 | 隣り合う、`axis` が同じ金庫を1つの入れ物とし、どれかに入った物を、どれに付いた取り出すファンネル・機械アーム・下のホッパーからも出す（`ItemVaultBlockEntity` は中身を controller に持つ）。ゲームでは幅と長さに上限があり（幅 3 まで、長さは幅の 3 倍まで）、置き方によっては別の金庫になるので、2つ以上をまとめたときは仮定に載せる |
-| `TP-BLOCK-COMPOSTER` | コンポスター（`minecraft:composter`） | Fabric API が入れ物にする（`ComposterWrapper`）。上の面から、堆肥にできる物だけを、`level` が 7 より小さい間だけ受け取る。機械アームは上の面から入れる（`ArmInteractionPoint.getHandler` が `Direction.UP`）。ファンネル・ホッパー・シュートが横や下から入れる物は受け取らない | 堆肥にするので、物はそこでなくなる。いっぱい（`level=8`）になると、上以外の面から骨粉を取り出せる。計算では、堆肥にできる物かといっぱいかを調べず、届く物は全部堆肥にするとして仮定に載せる。骨粉の行き先はたどらない。Fabric 0.5.1-f と Fabric API 1.6.4 で確かめた（Forge 0.5.1 はコンポスターを入れ物にしない） |
+| `TP-BLOCK-VAULT` | 金庫（`create:item_vault`） | 組になった金庫と1つの入れ物 | ゲームは、同じ `axis` の金庫を、直方体の組（幅 3 まで、長さは幅の 3 倍まで）にまとめて、1つの入れ物にする（`ItemVaultBlockEntity` は中身を controller に持つ）。どれかに入った物を、同じ組のどれに付いた取り出すファンネル・機械アーム・下のホッパーからも出す。組の決め方は `TP-VAULT-SAVED`・`TP-VAULT-FORM` |
+| `TP-BLOCK-COMPOSTER` | コンポスター（`minecraft:composter`） | Fabric API が入れ物にする（`ComposterWrapper`）。上の面から、堆肥にできる物（`TP-COMPOSTER-CHANCE`）だけを、`level` が 7 より小さい間だけ受け取る。機械アームは上の面から入れる（`ArmInteractionPoint.getHandler` が `Direction.UP`）。ファンネル・ホッパー・シュートが横や下から入れる物は受け取らない | 堆肥にするので、物はそこでなくなり、骨粉ができる（`TP-COMPOSTER-OUTPUT`）。Fabric 0.5.1-f と Fabric API 1.6.4 で確かめた（Forge 0.5.1 はコンポスターを入れ物にしない） |
 | `TP-BLOCK-RESPAWN-ANCHOR` | リスポーンアンカー（`minecraft:respawn_anchor`） | 入れ物を持たない。機械アームだけが、グロウストーンを `charges` が 4 より小さい間だけ入れる（`AllArmInteractionPointTypes.RespawnAnchorPoint`。物の入口からも入れる） | 充填に使うので、物はそこでなくなる。4 回でいっぱいになり、そのあとは受け取らないが、計算では受け取り続けるとして仮定に載せる |
 | `TP-CHUTE-PULL` | シュートの上の入れ物 | — | シュート・スマートシュートは、空いていれば、真上の入れ物（`TP-BLOCK-INVENTORY`）から物を取り出して下へ流す（`ChuteBlockEntity.handleInputFromAbove`）。スマートシュートは受け取る物（`TP-BLOCK-SMART-CHUTE`）だけを取り出す |
 | `TP-BLOCK-DOUBLE-CHEST` | ラージチェスト（`minecraft:chest`・`trapped_chest` の `type=left`・`right`。#253） | もう片方の半分と1つの入れ物 | もう片方は `type=left` なら `facing` を時計回りに、`right` なら反時計回りに回した向きの隣（同じブロックで `type` が逆のとき）。両方の半分に付いた取り出すファンネル・機械アーム・下のホッパーで先へ（Minecraft の `ChestBlock.getConnectedDirection`） |
@@ -369,6 +369,14 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `TP-BLOCK-DEPLOYER-HAND` | デプロイヤーの手（機械アーム・ファンネルなどが入れたとき。#251） | どの面からでも | 生データの `Mode` が `USE`（なければ `USE`）なら、手の物を2つ先（`pos + 2 × facing`）のブロックに使う。そこがブレイズバーナーなら、燃料として渡す（`TP-BLOCK-BLAZE-BURNER`）。ほかのブロックに使ったときの結果と、`PUNCH` は扱わず、そこで止めて仮定に載せる。生データの `Powered` が `true`（信号が入っている）なら動かず、物は手に残る（`TP-PATH-REDSTONE`。#281）。1回の動作で1個使うので、処理できる数は `TP-DEPLOYER-TIME` の1分あたりの回数（`DeployerBlockEntity.activate`・`tick` の `redstoneLocked`、`BlazeBurnerBlock.use`） |
 | `TP-BLOCK-BLAZE-BURNER` | ブレイズバーナー（`create:blaze_burner`） | 入れ物を持たないので、燃料を入れられるのは機械アームとデプロイヤーだけ（物の入口からも入れる）。ファンネル・シュート・ベルトからは受け取らない（#280） | 燃やすので、物はそこでなくなる。先へ送らず、溜まる物にも出る数にも入れない。ゲームでは、燃料でない物は受け取らず（デプロイヤーの手に残る）、燃える時間が 500 tick 以下になるまで次を受け取らない（`tryUpdateFuel`）。計算では燃料になるかと燃える時間を調べないので、届く物は全部燃やすとして仮定に載せる |
 | `TP-BLOCK-UNKNOWN` | 表にない Create のブロック | — | そこで止め、仮定に載せる |
+
+- `TP-VAULT-SAVED` 金庫の組は、生データにあればそれを使う。controller でない金庫は `Controller`（controller の位置）と `LastKnownPos`（自分の位置）を持ち、どちらもワールドの座標なので、差（`Controller` − `LastKnownPos`）を設計図の中の自分の位置に足して controller を探す。controller は `Controller` を持たない（か、自分の位置と同じ）金庫で、`Size`（幅）と `Length`（長さ）を持つ。組の範囲は controller から正の向きに、`axis=x` なら x に長さ・y と z に幅、`axis=z` なら z に長さ・x と y に幅（`ItemVaultBlockEntity.initCapability`）。つながった金庫のどれかの生データが足りないか合わない（controller が見つからない、向きが違う、範囲の外にいる）ときは、そのつながりは `TP-VAULT-FORM` で組む。ゲームでは、置いた位置が保存した位置（`LastKnownPos`）と違うと、金庫は組を外して組み直す（`ItemVaultBlockEntity.tick` の `onPositionChanged`）。組み直すと別の組になるときは、仮定に載せる。
+- `TP-VAULT-FORM` 生データで組めない金庫は、ゲームの組み方（`ConnectivityHandler.formMulti`）をなぞって組む。どの金庫も1つずつの組から始め、順に1つずつ、まだ controller で組み直しを待っている金庫から組み方を探す（ゲームでは、ブロックエンティティが動き出す順。計算では y・z・x の小さい順とし、組が2つ以上に分かれるつながりは仮定に載せる）。
+  - 探す範囲：始めの金庫から、x・y・z の負の向きの隣の金庫へ広げる（y は始めの金庫より 3 段下まで。向きの違う金庫も通る）。
+  - 範囲の各金庫を角（一番小さい位置）として、幅 1〜3 のそれぞれで、正の向きに幅×幅の断面を長さの向きに何段並べられるかを数える（長さは幅の 3 倍まで）。断面のどこかが金庫でない、向きが違う、もっと幅の広い組に入っている、同じ幅で長さがいっぱいの組に入っている、ほかの組で角より小さい側か外にはみ出す controller を持つ、のどれかなら、そこで止める。数（幅×幅×段）が一番多い幅を選ぶ（同じなら広い方）。
+  - 数が 2 以上の角を、数の多い順に組む（Java の `PriorityQueue` と同じ順。同じ数のときの順も、ゲームの順をなぞる）。もう別の組に入った角は飛ばす。組むときは、範囲の金庫を元の組から外し（外れた金庫はまた組み直しを待つ）、新しい組に入れる。
+- `TP-COMPOSTER-CHANCE` コンポスターに入れた物は、物ごとに決まった確率で `level` を 1 上げる（Minecraft の `ComposterBlock.COMPOSTABLES`）。確率は 0.3（種・葉・苗木など）、0.5（サボテン・サトウキビなど）、0.65（作物・花など）、0.85（干し草の俵・パンなど）、1（ケーキ・パンプキンパイ）で、表は `src/calc/create/composter.ts`。表にない物は堆肥にできないので受け取らない（`minecraft:` でない物は、ほかの Mod が足しているかもしれないので仮定に載せる）。Fabric API の入れ物（0.5.1）は、`level` が 0 のときも確率どおり（`ComposterWrapper.onFinalCommit`）。6.0 の機械アームが入れるときは Minecraft の入れ物（`ComposterBlock.getContainer`）を使い、`level` が 0 のときは必ず上がる（`ComposterBlock.addItem`）。
+- `TP-COMPOSTER-OUTPUT` `level` が 7 になると 20 tick 後に 8（いっぱい）になり、いっぱいの間は下の面から骨粉（`minecraft:bone_meal`）を 1 個取り出せて、取り出すと 0 に戻る（`ComposterWrapper.BottomStorage`）。入れ物は上の面（入れるだけ）と下の面（骨粉を出すだけ）にしかなく、横の面は入れ物を持たない（`ComposterWrapper.get` は横の面で null）。骨粉を取り出すのは、下のホッパー、下に付いた下向きの取り出すファンネル、下のシュート（`TP-CHUTE-PULL`）。機械アームは、6.0 では下の面から取り出せる（`ComposterPoint.extract`）が、0.5.1 では上の面を使うので取り出せない。骨粉 1 個に要る物の数は、確率 p なら 0.5.1 は 7 / p、6.0 は 1 + 6 / p（期待値）。届く物が r 個/秒なら、骨粉は 1 / (数 / r + 1 秒) 個/秒（いっぱいになるまでの 20 tick を足す）。取り出す先がなければ、骨粉はそこに溜まる（ゲームでは、いっぱいのまま物を受け取らなくなる）。届く物が2種類以上のときは、物ごとに別に数える（仮定に載せる）。
 
 ### 物が止まる所（#282）
 
@@ -832,7 +840,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | いずれかの材料 | 配列 | 配列か `{ type: "neoforge:compound", ingredients }` |
 | 機械アームの点のベルト（`TP-ARM-POINT`） | 縦・横向きのベルトも点になる | 縦・横向きのベルトは点にならない |
 | 機械アームが入れ物から取る物（`TP-ARM-FIRST-ITEM`） | 最初の種類の物だけ（Fabric。Forge は枠を順に見る） | 置く先が受け取る物を、枠を順に探す |
-| コンポスター（`TP-BLOCK-COMPOSTER`） | 入れ物（Fabric API。Forge は入れ物にしない） | 調べていない（同じとして扱う） |
+| コンポスター（`TP-BLOCK-COMPOSTER`） | 入れ物（Fabric API。Forge は入れ物にしない）。機械アームは骨粉を取り出せない。`level` 0 でも確率どおり（`TP-COMPOSTER-CHANCE`） | ファンネル・シュート・ホッパーは調べていない（同じとして扱う）。機械アームは下の面から骨粉を取り出せる。`level` 0 では必ず上がる |
 | 中の物のないリストフィルター（`TP-FILTER`） | `create:filter` そのものだけを通す | 通さない一覧なら何でも通し、ほかは何も通さない |
 | リストフィルターの NBT を比べる設定（`TP-FILTER`） | Fabric はいつも無視する | 設定に従う（計算では扱わない） |
 
@@ -907,8 +915,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 物が止まる所（#282）の規則のうち、ベルトのファンネル（`TP-JAM-BELT-FUNNEL`）とデポ（`TP-DEPOT-FUNNEL-FIRST`）は、Create Fabric 0.5.1-f のソースでも同じことを確かめた。ほかはまだ照合していない。
 - ベルトの端の先の、ベルトの方を向いた水平のファンネルに物が入るか（#280。ソースでは DirectBeltInput が断るように読める。計算では入るとして仮定に載せている）。
 - 受け取るブロックの規則（`TP-RECEIVE-*`・`TP-BRASS-TUNNEL-EXIT`）は、Create Fabric 0.5.1-f のソースとも照合した（#280）。ゲームではまだ確かめていない。
-- コンポスターから骨粉を取り出す道（上以外の面のファンネル・下のホッパー・シュート）と、焚き火・ジュークボックスに機械アームが入れる物は、まだ計算しない。
+- 焚き火・ジュークボックスに機械アームが入れる物は、まだ計算しない。
 
 ## 参照したソース
 
-上の各節の「出典」。Fabricators-of-Create/create の commit `80ecefb`（物の通り道の照合は `730774c`）と、Creators-of-Create/Create の commit `7ff2760`。パスはどちらも同じ。Fabric API の `ComposterWrapper`（`fabric-transfer-api-v1`）。レシピ（「レシピ」の節。#283）は、Create Astral の jar と同じ Create Fabric 0.5.1-f（commit `730774c`、`mod_version = 0.5.1-f`）でも確かめた。
+上の各節の「出典」。Fabricators-of-Create/create の commit `80ecefb`（物の通り道の照合は `730774c`）と、Creators-of-Create/Create の commit `7ff2760`。パスはどちらも同じ。Fabric API の `ComposterWrapper`（`fabric-transfer-api-v1` 1.6.4。`TopStorage`・`BottomStorage`・`get`・`onFinalCommit`）。堆肥にできる物と確率（`TP-COMPOSTER-CHANCE`）は、Minecraft 1.21.1（6.0）の `ComposterBlock.bootStrap`（101 個。Mojang の対応表で名前を読んだ）と、1.18.2（0.5.1）の同じ処理（91 個。`Items`・`Blocks` の登録の名前で読んだ）。1.18.2 にないのは、1.19 からの物（マングローブの葉・苗・根）と 1.20 からの物（サクラの葉・苗木、ピンクの花びら、トーチフラワーとその種、ピッチャープラントとその莢）だけで、確率は同じ。`short_grass`（1.20.3 から）は、それより前は `grass`。表には両方を書く。金庫の組（`TP-VAULT-SAVED`・`TP-VAULT-FORM`）は、Create Fabric 0.5.1-f（`730774c`）と Create 6.0（`7ff2760`）の `ItemVaultBlockEntity`・`ConnectivityHandler`（同じ規則）。レシピ（「レシピ」の節。#283）は、Create Astral の jar と同じ Create Fabric 0.5.1-f（commit `730774c`、`mod_version = 0.5.1-f`）でも確かめた。

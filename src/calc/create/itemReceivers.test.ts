@@ -9,6 +9,7 @@ import { traceItemPaths, type ItemPathResult } from './createItemPath'
 import { recipeTypeId } from './createRecipeTypes'
 import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './itemReceivers'
 import { createVersionOf } from './createVersion'
+import { BONE_MEAL } from './composter'
 
 // 受け取るブロック（docs/create-throughput.md「受け取るブロック（#280）」）
 
@@ -476,7 +477,7 @@ describe('Fabric 0.5.1 との違い（#280）', () => {
   })
 
   it('[TP-BLOCK-COMPOSTER] コンポスターは上の面からだけ受け取り、堆肥にする。機械アームは上から入れる', () => {
-    const composted = '堆肥にするので、物はここでなくなる（できた骨粉の行き先はたどらない）'
+    const composted = '堆肥にするので、物はここでなくなり、骨粉ができる'
     const seeds = 'minecraft:wheat_seeds'
     // 上のホッパーから入る
     const hopper = trace(blueprintFixture().place([0, 0, 0], 'minecraft:composter', { level: '0' }).place([0, 1, 0], 'minecraft:hopper', { facing: 'down', enabled: 'true' }), [
@@ -484,7 +485,9 @@ describe('Fabric 0.5.1 との違い（#280）', () => {
     ])
     expect(rateOf(hopper.result, '0,0,0', seeds)).toBe(1)
     expect(at(hopper.result, '0,0,0')?.notes).toEqual([composted])
-    expect(hopper.log.some((m) => m.startsWith(`${seeds} が堆肥にできる物かは調べていない`))).toBe(true)
+    expect(hopper.log).toContain(`${seeds} は確率 0.3 で段が上がるので、骨粉 1 個に 23.33 個（期待値）とした。コンポスターに届く物が2種類以上なら、物ごとに別に数えた`)
+    // 取り出す先がないので、骨粉は溜まる
+    expect(sinkOf(hopper.result, '0,0,0', BONE_MEAL)).toBeCloseTo(1 / (7 / 0.3 + 1))
     // 横のファンネルからは入らない
     const side = trace(
       blueprintFixture().place([0, 0, 0], 'minecraft:composter', { level: '0' }).place([1, 0, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'false', powered: 'false' }),
@@ -500,6 +503,57 @@ describe('Fabric 0.5.1 との違い（#280）', () => {
     expect(rateOf(trace(arm, [port([0, 0, 0], seeds)], ARM_SPEED).result, '2,0,0', seeds)).toBe(1)
     // 物の入口からは面を問わない
     expect(rateOf(trace(blueprintFixture().place([0, 0, 0], 'minecraft:composter'), [port([0, 0, 0], seeds)]).result, '0,0,0', seeds)).toBe(1)
+  })
+
+  it('[TP-COMPOSTER-CHANCE] 堆肥にできない物は受け取らない。minecraft: でない物は仮定に載せる', () => {
+    const fx = blueprintFixture().place([0, 1, 0], 'minecraft:hopper', { facing: 'down', enabled: 'true' }).place([0, 0, 0], 'minecraft:composter', { level: '0' })
+    const stone = trace(fx, [port([0, 1, 0])])
+    expect(at(stone.result, '0,0,0')).toBeUndefined()
+    expect(stone.log).toContain('minecraft:stone は堆肥にできないので、コンポスターは受け取らない')
+    expect(stone.log.some((m) => m.includes('ほかの Mod が足しているかもしれない'))).toBe(false)
+    const flour = trace(fx, [port([0, 1, 0], 'create:wheat_flour')])
+    expect(at(flour.result, '0,0,0')).toBeUndefined()
+    expect(flour.log).toContain('create:wheat_flour を堆肥にできるかは分からない（ほかの Mod が足しているかもしれない）ので、受け取らないとした')
+  })
+
+  it('[TP-COMPOSTER-OUTPUT] 骨粉は下の面から、下のホッパー・下向きの取り出すファンネル・下のシュートが取り出す。横の面からは出ない', () => {
+    const seeds = 'minecraft:wheat_seeds'
+    const rate = 1 / (7 / 0.3 / 3 + 1)
+    const base = () => blueprintFixture().place([0, 2, 0], 'minecraft:composter', { level: '0' })
+    const run = (fx: BlueprintFixture) => trace(fx, [port([0, 2, 0], seeds, 3)]).result
+    // 下のホッパー
+    expect(rateOf(run(base().place([0, 1, 0], 'minecraft:hopper', { facing: 'down', enabled: 'true' })), '0,1,0', BONE_MEAL)).toBeCloseTo(rate)
+    // 下に付いた下向きの取り出すファンネル。物はその下に落ちる
+    const funnel = run(base().place([0, 1, 0], 'create:andesite_funnel', { facing: 'down', extracting: 'true', powered: 'false' }).place([0, 0, 0], 'create:depot'))
+    expect(sinkOf(funnel, '0,0,0', BONE_MEAL)).toBeCloseTo(rate)
+    // 下のシュート
+    const chute = run(base().place([0, 1, 0], 'create:chute', { facing: 'down', shape: 'normal' }).place([0, 0, 0], 'create:depot'))
+    expect(sinkOf(chute, '0,0,0', BONE_MEAL)).toBeCloseTo(rate)
+    // 横に付けた取り出すファンネルからは出ないので、骨粉はコンポスターに溜まる
+    const side = run(base().place([1, 2, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' }).place([1, 1, 0], 'create:depot'))
+    expect(at(side, '1,1,0')).toBeUndefined()
+    expect(sinkOf(side, '0,2,0', BONE_MEAL)).toBeCloseTo(rate)
+  })
+
+  it('[TP-COMPOSTER-OUTPUT] 機械アームは、6.0 では骨粉を取り出せ、0.5.1 では取り出せない。6.0 のアームが入れると level 0 は必ず上がる', () => {
+    const seeds = 'minecraft:wheat_seeds'
+    const take = () =>
+      withArm(blueprintFixture().place([0, 0, 0], 'create:depot').place([2, 0, 0], 'minecraft:composter', { level: '0' }), [
+        ['create:composter', [1, 0, 0], 'TAKE'],
+        ['create:depot', [-1, 0, 0], 'DEPOSIT'],
+      ])
+    const old = trace(take(), [port([2, 0, 0], seeds)], ARM_SPEED).result
+    expect(at(old, '0,0,0')).toBeUndefined()
+    expect(at(old, '2,0,0')?.notes).toContain('0.5.1 の機械アームはコンポスターの上の面から取るので、骨粉を取り出せない')
+    const modern = trace(take().dataVersion(3955), [port([2, 0, 0], seeds)], ARM_SPEED).result
+    expect(sinkOf(modern, '0,0,0', BONE_MEAL)).toBeCloseTo(1 / (7 / 0.3 + 1))
+    // 6.0 のアームが入れる
+    const put = withArm(blueprintFixture().place([0, 0, 0], 'create:depot').place([2, 0, 0], 'minecraft:composter', { level: '0' }), [
+      ['create:depot', [-1, 0, 0], 'TAKE'],
+      ['create:composter', [1, 0, 0], 'DEPOSIT'],
+    ]).dataVersion(3955)
+    const viaArm = trace(put, [port([0, 0, 0], seeds)], ARM_SPEED)
+    expect(viaArm.log).toContain(`${seeds} は確率 0.3 で段が上がるので、骨粉 1 個に 21 個（期待値）とした。コンポスターに届く物が2種類以上なら、物ごとに別に数えた`)
   })
 
   it('[TP-BLOCK-RESPAWN-ANCHOR] リスポーンアンカーは機械アームのグロウストーンだけを受け取り、充填がいっぱいなら受け取らない', () => {
@@ -528,21 +582,28 @@ describe('Fabric 0.5.1 との違い（#280）', () => {
     expect(hopper.log).toContain('リスポーンアンカーは入れ物を持たず、物を入れられるのは機械アームだけなので、物を受け取らない')
   })
 
-  it('[TP-BLOCK-VAULT] 隣り合う同じ向きの金庫は1つの入れ物。どれに付いた取り出すファンネルからも出す', () => {
-    const fx = (axis: string) =>
+  it('[TP-BLOCK-VAULT] 同じ組の金庫は1つの入れ物。どれに付いた取り出すファンネルからも出す。組の外の金庫からは出ない', () => {
+    const fx = (axis: string, length = 2) =>
       blueprintFixture()
-        .place([0, 1, 0], 'create:item_vault', { axis: 'x', large: 'false' })
-        .place([1, 1, 0], 'create:item_vault', { axis, large: 'false' })
-        .place([2, 1, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' })
-        .place([2, 0, 0], 'minecraft:hopper', { facing: 'down', enabled: 'false' })
+        .fill([0, 1, 0], [length - 2, 1, 0], 'create:item_vault', { axis: 'x', large: 'false' })
+        .place([length - 1, 1, 0], 'create:item_vault', { axis, large: 'false' })
+        .place([length, 1, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' })
+        .place([length, 0, 0], 'minecraft:hopper', { facing: 'down', enabled: 'false' })
     const joined = trace(fx('x'), [port([0, 1, 0])])
     expect(rateOf(joined.result, '2,0,0')).toBe(1)
     expect(sinkOf(joined.result, '0,1,0')).toBe(0)
-    expect(joined.log).toContain('隣り合う同じ向きの金庫 2 個を、1つの入れ物とした（ゲームでは、幅と長さに上限があり、置き方によっては別の金庫になる）')
+    // 2つ目の物も、同じ組（組むのはつながりごとに1度）から出す
+    const two = trace(fx('x'), [port([0, 1, 0]), port([1, 1, 0], 'minecraft:dirt')])
+    expect(rateOf(two.result, '2,0,0', 'minecraft:dirt')).toBe(1)
     // 向きの違う金庫はつながらない
     const apart = trace(fx('z'), [port([0, 1, 0])])
     expect(at(apart.result, '2,0,0')).toBeUndefined()
     expect(sinkOf(apart.result, '0,1,0')).toBe(1)
+    // 4 個並べると、長さの上限（幅 1 なら 3）で組が分かれ、端のファンネルには届かない
+    const long = trace(fx('x', 4), [port([0, 1, 0])])
+    expect(at(long.result, '4,0,0')).toBeUndefined()
+    expect(sinkOf(long.result, '0,1,0')).toBe(1)
+    expect(long.log.some((m) => m.startsWith('つながった金庫 4 個を、ゲームの組み方をなぞって 2 組に分けた'))).toBe(true)
   })
 
   it('[TP-CHUTE-PULL] シュートは真上の入れ物から取り出して下へ流す。受け取らないスマートシュートは取り出さない', () => {
