@@ -65,7 +65,7 @@ describe('スパウト（TP-SPOUT-RATE）', () => {
     const spout = at(result, '0,2,0')
     expect(spout?.capacityPerMinute).toBeCloseTo(19.2)
     expect(spout?.capacitySource).toBe('builtin')
-    expect(spout?.notes).toEqual(['ポンプ（8 RPM）が送る液体は 80 mB/秒。1回に 250 mB 使うので、1分に 19 回まで'])
+    expect(spout?.notes).toEqual(['ポンプが送る液体は 80 mB/秒。1回に 250 mB 使うので、1分に 19 回まで'])
     expect(sinkOf(result, '0,0,0', 'minecraft:grass_block')).toBeCloseTo(0.32)
     expect(messages(log)).toEqual([
       'スパウトのタンクが空なので、回っているポンプが管で送る minecraft:water が入るとした',
@@ -96,10 +96,12 @@ describe('スパウト（TP-SPOUT-RATE）', () => {
     expect(at(neo.result, '0,2,0')?.capacityPerMinute).toBeCloseTo(19.2)
   })
 
-  it('[TP-PUMP-FLOW] 管が分かれれば、分かれないとして仮定に載せ、出どころは仮定。回転数の分からないポンプでは抑えない。タンクの中身だけなら抑えない', () => {
+  it('[TP-PUMP-PRESSURE][TP-PUMP-FLOW] 吸う側の管が分かれれば圧力が割られ、送る量が減る。回転数の分からないポンプでは抑えない。タンクの中身だけなら抑えない', () => {
+    // 分かれる管の口は3つなので、8 RPM の圧力は 4。1 tick に 2 mB、250 mB ずつなら 9.6 個/分
     const tee = trace(rig(forgeEmpty, TEE), [port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 8 }, grass(250))
-    expect(at(tee.result, '0,2,0')?.capacitySource).toBe('assumed')
-    expect(messages(tee.log)).toContain('液体の管が分かれているが、圧力と液体は分かれないとして、ポンプが送る量を出した（ゲームでは送る量が減る）')
+    expect(at(tee.result, '0,2,0')?.capacityPerMinute).toBeCloseTo(9.6)
+    expect(at(tee.result, '0,2,0')?.capacitySource).toBe('builtin')
+    expect(at(tee.result, '0,2,0')?.notes).toEqual(['ポンプが送る液体は 40 mB/秒（管の分かれ目で圧力が分かれた量）。1回に 250 mB 使うので、1分に 9.6 回まで'])
     const unknown = trace(rig(forgeEmpty), [port([0, 0, 0], 'minecraft:dirt')], {}, grass(250))
     expect(at(unknown.result, '0,2,0')?.capacityPerMinute).toBe(60)
     expect(messages(unknown.log)).toContain('ポンプの回転数が分からないので、回っているとした')
@@ -112,6 +114,22 @@ describe('スパウト（TP-SPOUT-RATE）', () => {
     // 1回の量の分からないレシピも抑えない
     const noAmount = trace(rig(forgeEmpty), [port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 8 }, book(recipe('x:fill', 'filling', 'minecraft:dirt', 'minecraft:grass_block', { fluids: ['minecraft:water'], fluidTags: [] })))
     expect(at(noAmount.result, '0,2,0')?.capacityPerMinute).toBe(60)
+  })
+
+  it('[TP-PUMP-FLOW] 押す側の行き先が2つ以上なら、送る量を等しく分け、ほかの行き先も受け取り続けるとして仮定に載せる。出どころは仮定', () => {
+    // スパウト (0,2,0) ← 分かれる管 (1,2,0)（上にタンク）← 西へ押すポンプ (2,2,0) ← 水。8 RPM は 4 mB/tick、2つで分けて 2 mB
+    const fx = blueprintFixture({ size: [4, 4, 1] })
+      .place([0, 0, 0], 'create:depot')
+      .place([0, 2, 0], 'create:spout', {}, forgeEmpty)
+      .place([1, 2, 0], 'create:fluid_pipe', TEE)
+      .place([1, 3, 0], 'create:fluid_tank', { bottom: 'true', top: 'true', shape: 'window' })
+      .place([2, 2, 0], 'create:mechanical_pump', WEST_PUMP)
+      .place([3, 2, 0], 'minecraft:water', { level: '0' })
+    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:dirt')], { '2,2,0': 8 }, grass(250))
+    expect(at(result, '0,2,0')?.capacityPerMinute).toBeCloseTo(9.6)
+    expect(at(result, '0,2,0')?.capacitySource).toBe('assumed')
+    expect(at(result, '0,2,0')?.notes).toEqual(['ポンプが送る液体は 40 mB/秒（ほかの行き先と等しく分けた量）。1回に 250 mB 使うので、1分に 9.6 回まで'])
+    expect(messages(log)).toContain('液体の管の行き先が2つ以上あるので、ほかの行き先も受け取り続けるとして、送る量を等しく分けた')
   })
 })
 
@@ -127,7 +145,7 @@ describe('アイテムドレイン（TP-ITEM-DRAIN-RATE）', () => {
     const bucket = trace(rig(), [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,1': 16 }, null)
     expect(at(bucket.result, '0,0,0')?.capacityPerMinute).toBeCloseTo(9.6)
     expect(sinkOf(bucket.result, '0,0,0', 'minecraft:bucket')).toBeCloseTo(0.16)
-    expect(at(bucket.result, '0,0,0')?.notes).toContain('ポンプ（16 RPM）が送る液体は 160 mB/秒。1回に 81000 droplet 使うので、1分に 9.6 回まで')
+    expect(at(bucket.result, '0,0,0')?.notes).toContain('ポンプが送る液体は 160 mB/秒。1回に 81000 droplet 使うので、1分に 9.6 回まで')
     expect(messages(bucket.log)).toEqual(['アイテムドレインで抜いた液体は、つながった管から抜けるとした', '抜いた液体の行き先は、受け取り続けるとした'])
     expect(bucket.result.line?.bottleneck?.machine).toBe('アイテムドレイン')
     // Fabric の瓶1本は 27000 droplet：8 × 81 × 1200 ÷ 27000 = 28.8 個/分。6.0 は 250 mB：38.4 個/分
@@ -162,12 +180,26 @@ describe('ベイスン（TP-BASIN-FLUID-RATE）', () => {
     const { result, log } = trace(rig(), [port([0, 1, 0], 'minecraft:sand', 0.1)], { '0,3,0': 64, '1,1,0': 16 }, book(clay))
     expect(at(result, '0,1,0')?.capacityPerMinute).toBeCloseTo(9.6)
     expect(at(result, '0,1,0')?.capacitySource).toBe('builtin')
-    expect(at(result, '0,1,0')?.notes).toContain('ポンプ（16 RPM）が送る液体は 160 mB/秒。1回に 1000 mB 使うので、1分に 9.6 回まで')
+    expect(at(result, '0,1,0')?.notes).toContain('ポンプが送る液体は 160 mB/秒。1回に 1000 mB 使うので、1分に 9.6 回まで')
     expect(messages(log)).toContain('ベイスンへ送る液体の出どころは尽きないとした')
     // 速いポンプなら、ミキサーの速さで決まる
     const fast = trace(rig(), [port([0, 1, 0], 'minecraft:sand', 0.1)], { '0,3,0': 64, '1,1,0': 256 }, book(clay))
     expect(at(fast.result, '0,1,0')?.capacityPerMinute).toBeGreaterThan(9.6)
     expect(messages(fast.log)).not.toContain('ベイスンへ送る液体の出どころは尽きないとした')
+  })
+
+  it('[TP-BASIN-FLUID-RATE] 材料に合う液体が2つ以上届くなら、一番多く届くもので抑える', () => {
+    // 西から溶岩を 16 RPM（8 mB/tick）、東から水を 32 RPM（16 mB/tick）。2000 mB ずつなら 16 × 1200 ÷ 2000 = 9.6 回/分
+    const either = recipe('x:mixing/either', 'mixing', 'minecraft:sand', 'minecraft:clay', { fluids: ['minecraft:lava', 'minecraft:water'], fluidTags: [], fluidAmount: 2000 })
+    const fx = blueprintFixture({ size: [5, 4, 1], dataVersion: DATA_VERSION_6 })
+      .place([2, 1, 0], 'create:basin', { facing: 'down' })
+      .place([2, 3, 0], 'create:mechanical_mixer')
+      .place([0, 1, 0], 'minecraft:lava', { level: '0' })
+      .place([1, 1, 0], 'create:mechanical_pump', { facing: 'east', waterlogged: 'false' })
+      .place([3, 1, 0], 'create:mechanical_pump', WEST_PUMP)
+      .place([4, 1, 0], 'minecraft:water', { level: '0' })
+    const { result } = trace(fx, [port([2, 1, 0], 'minecraft:sand', 0.1)], { '2,3,0': 64, '1,1,0': 16, '3,1,0': 32 }, book(either))
+    expect(at(result, '2,1,0')?.capacityPerMinute).toBeCloseTo(9.6)
   })
 
   it('[TP-BASIN-FLUID-RATE] 生データのタンクの液体で処理するとき、回転数の分からないポンプのときは抑えない', () => {

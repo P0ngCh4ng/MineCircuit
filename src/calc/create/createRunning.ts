@@ -11,9 +11,17 @@ import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
 import type { ContraptionMovementKey } from './createConfig'
-import { DEFAULT_CONTRAPTION_MOVEMENT, FLUID_TANK_MAX_HEIGHT, FLUID_TANK_MAX_WIDTH, MAX_BOILER_LEVEL, PASSIVE_ENGINE_EFFICIENCY } from './createDefaults'
+import {
+  BOILER_WATER_PER_LEVEL,
+  DEFAULT_CONTRAPTION_MOVEMENT,
+  FLUID_TANK_MAX_HEIGHT,
+  FLUID_TANK_MAX_WIDTH,
+  MAX_BOILER_LEVEL,
+  PASSIVE_ENGINE_EFFICIENCY,
+} from './createDefaults'
 import { AXES, directionAxis, isPositive } from './kineticBlocks'
-import { spoutFluid } from './spoutDrain'
+import { DEFAULT_FLUID_RANGES, spoutFluid } from './spoutDrain'
+import { faceKey, PipePressure, totalSupply, type PipeFace, type PumpSpeed } from './pipePressure'
 
 /** 動かしたときの蒸気エンジン1台が軸に与えるもの */
 export interface RunningEngine {
@@ -114,11 +122,20 @@ function isCreateInlet(state: BlockState, toTank: Direction): boolean {
  * creative はクリエイティブのタンク、pumped はポンプを通って水に届く管、assumed は管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）、
  * no-pump は水に届くがポンプを通らない、no-water は管が水に届かない、null は口がない
  */
-type BoilerWater = 'creative' | 'pumped' | 'assumed' | 'no-pump' | 'no-water' | null
+type BoilerWaterKind = 'creative' | 'pumped' | 'assumed' | 'no-pump' | 'no-water' | null
 
-function boilerWater(bp: Blueprint, group: TankGroup): BoilerWater {
-  if (group.creative) return 'creative'
+interface BoilerWater {
+  readonly kind: BoilerWaterKind
+  /** pumped のとき、水の出どころの口（ポンプが吸う管の口。TP-PUMP-FLOW） */
+  readonly sources: readonly PipeFace[]
+  /** 管の先をたどれない口もある（そこから入る水は分からない） */
+  readonly assumed: boolean
+}
+
+function boilerWater(bp: Blueprint, group: TankGroup, range: number): BoilerWater {
+  if (group.creative) return { kind: 'creative', sources: [], assumed: false }
   const members = new Set(group.members.map(key))
+  const sources = new Map<string, PipeFace>()
   let assumed = false
   let noPump = false
   let inlet = false
@@ -139,25 +156,47 @@ function boilerWater(bp: Blueprint, group: TankGroup): BoilerWater {
         assumed = true
         continue
       }
-      // 管をたどる（スパウトと同じたどり方。TP-SPOUT-PUMP）。回転数はまだ分からないので、ポンプは回っているとみなす
-      const traced = spoutFluid(bp, tank, undefined, [d])
-      if (traced.candidates.includes(WATER)) return 'pumped'
+      // 管をたどる（スパウトと同じたどり方。TP-SPOUT-PUMP）。ポンプは回っているとみなす（送る量は回転数で別に決める）
+      const traced = spoutFluid(bp, tank, undefined, [d], { ...DEFAULT_FLUID_RANGES, pumpRange: range })
+      for (const s of traced.sources[WATER] ?? []) sources.set(faceKey(s), s)
       if (traced.offEdge) assumed = true
       // 水はあるが、ポンプがないか、ポンプが逆に押す
       if (traced.blocked.includes(WATER)) noPump = true
     }
   }
-  if (assumed) return 'assumed'
-  if (noPump) return 'no-pump'
-  return inlet ? 'no-water' : null
+  const found = [...sources.values()]
+  const kind: BoilerWaterKind = found.length > 0 ? 'pumped' : assumed ? 'assumed' : noPump ? 'no-pump' : inlet ? 'no-water' : null
+  return { kind, sources: found, assumed }
+}
+
+/**
+ * 動かしたときのボイラーの水を、ポンプが送る量で決める（ST-RUN-BOILER-WATER-FLOW。#315）。
+ * 回転の計算の結果（ポンプの回転数）が要るので、計算し直すたびに speed を入れ替える（createStressPlugin）
+ */
+export class BoilerWaterFlow {
+  /** ポンプの回転数（前の計算の結果）。まだなければ null（水は足りるとみなす） */
+  speed: PumpSpeed | null = null
+  /** ボイラーの組（主の位置）ごとの、水による段階の上限。送る量で決めた組だけ */
+  readonly levels = new Map<string, number>()
+  /** この計算で仮定に載せる文（計算し直すと変わるので、最後の計算の分だけを載せる） */
+  notes: { readonly message: string; readonly pos: Vec3 }[] = []
+
+  constructor(
+    /** ポンプが圧力を届ける距離（`mechanicalPumpRange`） */
+    readonly range: number,
+    /** notes を仮定に載せず、呼んだ側で最後の計算の分だけを載せる */
+    readonly deferNotes = false,
+  ) {}
 }
 
 const WATER = 'minecraft:water'
 
-const WATER_NOTES: Readonly<Record<'creative' | 'pumped' | 'assumed', string | null>> = {
-  creative: null,
-  pumped: 'ボイラーの水は足りているとみなした（ポンプの回転数で決まる水の量は見ていない）',
-  assumed: 'ボイラーの管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした',
+const PUMPED_NOTE = 'ポンプの回転数が分からないので、ボイラーの水は足りているとみなした'
+const ASSUMED_NOTE = 'ボイラーの管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした'
+
+/** 量の文（小数は1桁まで） */
+function formatAmount(v: number): string {
+  return String(Math.round(v * 10) / 10)
 }
 
 const WATER_ISSUES: Readonly<Record<'no-pump' | 'no-water' | 'none', string>> = {
@@ -288,8 +327,15 @@ function comparePos(a: Vec3, b: Vec3): number {
  * 動かしたときの蒸気エンジン（ST-RUN-BOILER-*・ST-RUN-STEAM-*）。
  * 軸の位置（'x,y,z'）ごとに、その軸を回すエンジン1台の効率と向きを返す
  */
-export function runningSteamEngines(bp: Blueprint, log: AssumptionLog, issues: CalcIssue[]): Map<string, RunningEngine> {
+export function runningSteamEngines(
+  bp: Blueprint,
+  log: AssumptionLog,
+  issues: CalcIssue[],
+  flow: BoilerWaterFlow = new BoilerWaterFlow(DEFAULT_FLUID_RANGES.pumpRange),
+): Map<string, RunningEngine> {
   const byShaft = new Map<string, { shaft: Vec3; engines: RunningEngine[] }>()
+  flow.levels.clear()
+  flow.notes = []
   for (const group of tankGroups(bp, log)) {
     // 熱
     let active = 0
@@ -322,19 +368,35 @@ export function runningSteamEngines(bp: Blueprint, log: AssumptionLog, issues: C
     for (const f of fuel) log.add(FUEL_NOTES[f], group.min)
 
     // 水（ST-RUN-BOILER-WATER）
-    const water = boilerWater(bp, group)
-    const supplied = water === 'creative' || water === 'pumped' || water === 'assumed'
-    if (supplied) {
-      const note = WATER_NOTES[water]
-      if (note) log.add(note, group.min)
-    } else {
-      issues.push({ pos: group.min, message: WATER_ISSUES[water ?? 'none'] })
-    }
+    const water = boilerWater(bp, group, flow.range)
+    const supplied = water.kind === 'creative' || water.kind === 'pumped' || water.kind === 'assumed'
+    let forWater = supplied ? MAX_BOILER_LEVEL : 0
+    if (!supplied) issues.push({ pos: group.min, message: WATER_ISSUES[water.kind ?? 'none'] })
+    else if (water.kind === 'pumped' && !water.assumed) {
+      // ポンプが送る量で、水による段階の上限を決める（ST-RUN-BOILER-WATER-FLOW）。回転数がまだなければ足りるとみなす
+      const members = new Set(group.members.map(key))
+      const speed = flow.speed
+      const pressure = speed && new PipePressure(bp, speed, flow.range)
+      const supply = pressure && totalSupply(water.sources.map((s) => pressure.supplyTo(s, (p) => members.has(key(p)))))
+      if (supply) forWater = Math.min(MAX_BOILER_LEVEL, Math.floor(Math.ceil(supply.perTick) / BOILER_WATER_PER_LEVEL))
+      flow.levels.set(key(group.min), forWater)
+      if (supply) {
+        flow.notes.push({ message: 'ボイラーの水の出どころは尽きないとした', pos: group.min })
+        if (supply.shared) {
+          flow.notes.push({ message: '水の管の行き先が2つ以上あるので、ほかの行き先も受け取り続けるとして、送る量を等しく分けた', pos: group.min })
+        }
+        if (forWater === 0) {
+          issues.push({
+            pos: group.min,
+            message: `ボイラーに入る水が足りません（${formatAmount(supply.perTick)} mB/tick。段階1つに ${BOILER_WATER_PER_LEVEL} mB/tick 要ります）。ポンプを速く回すか、ポンプを増やしてください`,
+          })
+        }
+      } else flow.notes.push({ message: PUMPED_NOTE, pos: group.min })
+    } else if (water.assumed) flow.notes.push({ message: ASSUMED_NOTE, pos: group.min })
 
     // 段階と効率
     const size = group.members.length
     const forSize = Math.min(MAX_BOILER_LEVEL, Math.floor(size / 4))
-    const forWater = supplied ? MAX_BOILER_LEVEL : 0
     const level = Math.min(active, forWater, forSize)
     const n = engines.length
     let efficiency: number
@@ -373,6 +435,8 @@ export function runningSteamEngines(bp: Blueprint, log: AssumptionLog, issues: C
       byShaft.set(key(shaftPos), entry)
     }
   }
+
+  if (!flow.deferNotes) for (const n of flow.notes) log.add(n.message, n.pos)
 
   // 1本の軸に1台（ST-RUN-STEAM-ONE-PER-SHAFT）
   const result = new Map<string, RunningEngine>()

@@ -54,8 +54,8 @@ function pipeProps(...faces: string[]): Record<string, string> {
 
 /** 管の先が設計図の外へ続く（外から水が来るとみなす）ときの仮定 */
 const WATER_ASSUMED = 'ボイラーの管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした'
-/** 管がポンプを通って水に届くときの仮定 */
-const WATER_PUMPED = 'ボイラーの水は足りているとみなした（ポンプの回転数で決まる水の量は見ていない）'
+/** 管がポンプを通って水に届くが、ポンプの回転数がまだ分からないときの仮定（ST-RUN-BOILER-WATER-FLOW） */
+const WATER_PUMPED = 'ポンプの回転数が分からないので、ボイラーの水は足りているとみなした'
 
 /** タンクの組と真下の熱源を置く */
 function boiler(f: BlueprintFixture, o: BoilerOptions = {}): BlueprintFixture {
@@ -387,6 +387,82 @@ describe('動かしたとき：ボイラーの水と燃料（#279）', () => {
       expect(r.speed(shaft)).toBe(64)
       expect(r.issues().filter((m) => m.includes('ボイラー'))).toEqual([])
       expect(r.notes().filter((m) => m.includes('ボイラーの水') || m.includes('ボイラーの管'))).toEqual([])
+    })
+  })
+
+  describe('[ST-RUN-BOILER-WATER-FLOW] ポンプが送る水の量で、水による段階の上限を決める（#315）', () => {
+    const ENDLESS = 'ボイラーの水の出どころは尽きないとした'
+    /**
+     * ボイラー（1,1..4,2）の上に、下へ押すポンプ (1,5,2) と水源 (1,6,2)。ポンプは小さい歯車でかみ合う。
+     * motor があれば、ポンプの東の歯車 (2,5,2) を南のクリエイティブモーター (2,5,1) で回す。なければエンジンの軸から回す
+     */
+    const rig = (motor: number | null, extra: (f: BlueprintFixture) => void = () => {}) => {
+      const f = blueprintFixture({ size: [6, 8, 5] })
+      boiler(f, { at: [1, 1, 2], pipe: false })
+      const shaft = engine(f, [1, 1, 2], 'east', 'y')
+      f.place([1, 5, 2], 'create:mechanical_pump', { facing: 'down', waterlogged: 'false' })
+      f.place([1, 6, 2], 'minecraft:water', { level: '0' })
+      if (motor === null) {
+        // エンジンの軸 (4,1,2) から上へ軸を延ばし、歯車 (4,5,2)・(3,5,2)・(2,5,2) でポンプへ
+        for (let y = 2; y <= 4; y++) f.place([4, y, 2], 'create:shaft', { axis: 'y', waterlogged: 'false' })
+        for (const x of [4, 3, 2]) f.place([x, 5, 2], 'create:cogwheel', { axis: 'y', waterlogged: 'false' })
+      } else {
+        f.place([2, 5, 2], 'create:cogwheel', { axis: 'y', waterlogged: 'false' })
+        f.place([2, 4, 2], 'create:creative_motor', { facing: 'up' }, nbt.compound({ ScrollValue: nbt.int(motor) }))
+      }
+      extra(f)
+      return { bp: f.toBlueprint(), shaft }
+    }
+    const solve = async (bp: Blueprint) => {
+      const r = await runCreateStress(bp, { pack: null, ports: [], mode: 'running' })
+      return {
+        rpm: (pos: Vec3) => r.rotations?.find((x) => x.pos.join() === pos.join())?.rpm,
+        notes: r.assumptions.map((a) => a.message),
+        issues: r.issues.map((i) => i.message),
+      }
+    }
+
+    it('ポンプが 1 tick に 10 mB 以上送れば段階 1。足りなければ 0 にして問題に出す', async () => {
+      // 32 RPM は 16 mB/tick（上限 1）、16 RPM は 8 mB/tick（上限 0）
+      const fast = rig(32)
+      const ok = await solve(fast.bp)
+      expect(ok.rpm(fast.shaft)).toBe(64)
+      expect(ok.notes).toContain(ENDLESS)
+      expect(ok.notes).not.toContain(WATER_PUMPED)
+      expect(ok.issues.filter((m) => m.includes('ボイラー'))).toEqual([])
+      const slow = rig(16)
+      const ng = await solve(slow.bp)
+      expect(ng.rpm(slow.shaft)).toBe(0)
+      expect(ng.issues).toContain('ボイラーに入る水が足りません（8 mB/tick。段階1つに 10 mB/tick 要ります）。ポンプを速く回すか、ポンプを増やしてください')
+      // 止まったポンプは送らない
+      const stopped = rig(0)
+      expect((await solve(stopped.bp)).issues).toContain('ボイラーに入る水が足りません（0 mB/tick。段階1つに 10 mB/tick 要ります）。ポンプを速く回すか、ポンプを増やしてください')
+    })
+
+    it('エンジンが回すポンプなら、段階が変わらなくなるまで計算し直す。仮定は最後の計算の分だけ', async () => {
+      const { bp, shaft } = rig(null)
+      const r = await solve(bp)
+      expect(r.rpm(shaft)).toBe(64)
+      expect(r.rpm([1, 5, 2])).not.toBe(0)
+      expect(r.notes.filter((m) => m === ENDLESS)).toHaveLength(1)
+      expect(r.notes).not.toContain(WATER_PUMPED)
+    })
+
+    it('水の管の行き先がほかにもあれば、等しく分けたとして仮定に載せる', async () => {
+      // ポンプ (1,6,2) とボイラーの間の管 (1,5,2) が北のタンク (1,5,1) へも分かれる
+      const f = blueprintFixture({ size: [6, 9, 5] })
+      boiler(f, { at: [1, 1, 2], pipe: false })
+      const shaft = engine(f, [1, 1, 2], 'east', 'y')
+      f.place([1, 5, 2], 'create:fluid_pipe', pipeProps('down', 'up', 'north'))
+      f.place([1, 5, 1], 'create:fluid_tank', { bottom: 'true', top: 'true', shape: 'window' })
+      f.place([1, 6, 2], 'create:mechanical_pump', { facing: 'down', waterlogged: 'false' })
+      f.place([1, 7, 2], 'minecraft:water', { level: '0' })
+      f.place([2, 6, 2], 'create:cogwheel', { axis: 'y', waterlogged: 'false' })
+      f.place([2, 5, 2], 'create:creative_motor', { facing: 'up' }, nbt.compound({ ScrollValue: nbt.int(64) }))
+      const r = await solve(f.toBlueprint())
+      // 64 RPM は 32 mB/tick。2つで分けて 16 mB/tick なので、上限 1
+      expect(r.rpm(shaft)).toBe(64)
+      expect(r.notes).toContain('水の管の行き先が2つ以上あるので、ほかの行き先も受け取り続けるとして、送る量を等しく分けた')
     })
   })
 

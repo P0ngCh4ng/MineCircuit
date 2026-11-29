@@ -17,6 +17,7 @@ import {
 import {
   collectFluidIngredients,
   fluidIngredientAmount,
+  fluidResultAmount,
   collectIngredients,
   readCraftingRecipe,
   readFluidIngredientList,
@@ -93,6 +94,11 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
     results: readResults(data.results),
     // 材料の並び（TP-RECIPE-INGREDIENT-LIST。#283）
     ingredients: readIngredientList(data.ingredients),
+  }
+  if (type === 'emptying') {
+    // ドレインが抜く液体の量（TP-ITEM-DRAIN-AMOUNT。#315）
+    const drained = fluidResultAmount(data.results)
+    return drained !== null ? { ...recipe, fluidResultAmount: drained } : recipe
   }
   if (!FLUID_INGREDIENT_TYPES.includes(type)) return recipe
   const fluids = new Set<string>()

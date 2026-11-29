@@ -20,6 +20,8 @@ import type {
 import { resolved, type Provenance } from '../provenance'
 import { loadAddonTables, settleAddons, type CreateKineticAddon } from './createAddons'
 import { loadCreateConfig } from './createConfig'
+import { MAX_BOILER_LEVEL } from './createDefaults'
+import { BoilerWaterFlow } from './createRunning'
 import { CREATE_BASIC_BLOCKS } from './createBasicBlocks'
 import { CREATE_BELT_TOOL } from './createBeltTool'
 import { createBlockSettings } from './createBlockSettings'
@@ -104,13 +106,27 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   const mode = ctx.mode ?? 'saved'
   const maxRotationSpeed = values.maxRotationSpeed()
   const disableStress = values.disableStress()
+  // 動かしたときのボイラーの水は、ポンプの回転数で決まる（#315。ST-RUN-BOILER-WATER-FLOW）
+  const boilerWater = new BoilerWaterFlow(values.pumpRange().value, true)
   const solve = () => {
-    const g = KineticGraph.build(bp, ctx.ports, values, log, mode, addonTables)
+    const g = KineticGraph.build(bp, ctx.ports, values, log, mode, addonTables, boilerWater)
     return { graph: g, evaluation: g.evaluate({ maxRotationSpeed: maxRotationSpeed.value, disableStress: disableStress.value }) }
   }
   let { graph, evaluation } = solve()
   // アドオンの表が回転の結果で答えを変えたら、計算し直す（#286。電気が足りない Crafts & Additions のモーターを止める）
   while (settleAddons(addonTables, runningSpeeds(graph, evaluation), mode)) ({ graph, evaluation } = solve())
+  // ポンプで水を送るボイラーがあれば、回転の結果のポンプの回転数で水の量を決め、段階が変わらなくなるまで計算し直す
+  // 段階が下がるとエンジンの回転数も下がる（増えはしない）ので、段階は下がる一方で、組ごとに 18 回までに決まる
+  let before = [...boilerWater.levels].join(';')
+  const rounds = MAX_BOILER_LEVEL * boilerWater.levels.size + (boilerWater.levels.size > 0 ? 1 : 0)
+  for (let round = 0; round < rounds; round++) {
+    boilerWater.speed = runningSpeeds(graph, evaluation)
+    ;({ graph, evaluation } = solve())
+    const now = [...boilerWater.levels].join(';')
+    if (now === before) break
+    before = now
+  }
+  for (const n of boilerWater.notes) log.add(n.message, n.pos)
   if (disableStress.value) log.add('設定で応力が切ってある（disableStress）ので、過負荷にならない')
 
   const rpmAt = runningSpeeds(graph, evaluation)

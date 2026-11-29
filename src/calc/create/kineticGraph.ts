@@ -20,6 +20,7 @@ import {
   WATER_WHEEL_SPEED,
 } from './createDefaults'
 import {
+  BoilerWaterFlow,
   glueBoxes,
   poweredShaftEngine,
   runningSteamEngines,
@@ -232,6 +233,7 @@ export class KineticGraph {
    * 設計図からノードと辺を作る。仮定（範囲外、nbt がない動力源など）は log に足す。
    * ports は 'create-stress' 宛ての仮の入出力。mode は見方（#243。docs/create-stress.md「動かしたとき」）。
    * addons はアドオンの回るブロックの表（#276。createAddons.ts）。
+   * boilerWater は動かしたときのボイラーの水をポンプの送る量で決めるためのもの（#315。ST-RUN-BOILER-WATER-FLOW）
    */
   static build(
     bp: Blueprint,
@@ -240,6 +242,7 @@ export class KineticGraph {
     log: AssumptionLog,
     mode: CalcMode = 'saved',
     addons: CreateAddonTables = new Map(),
+    boilerWater: BoilerWaterFlow = new BoilerWaterFlow(values.pumpRange().value),
   ): KineticGraph {
     const nodes: KineticNode[] = []
     const byPos = new Map<string, number>()
@@ -250,7 +253,7 @@ export class KineticGraph {
       mode === 'running'
         ? {
             bp,
-            engines: runningSteamEngines(bp, log, issues),
+            engines: runningSteamEngines(bp, log, issues, boilerWater),
             glue: glueBoxes(bp),
             windmill: {
               minimumSails: values.minimumWindmillSails().value,

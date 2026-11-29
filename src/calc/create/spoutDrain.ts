@@ -8,12 +8,13 @@ import type { NbtCompound, RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { recipeTypeId, recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
-import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
+import { nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
 import { resolved } from '../provenance'
 import { recipeAccepts, type RecipeChoice } from './createThroughput'
 import { DEFAULT_FLUIDS } from './createDefaults'
-import { AXES, clockwise, directionAxis } from './kineticBlocks'
+import { clockwise, directionAxis } from './kineticBlocks'
 import { createVersionOf } from './createVersion'
+import { PipePressure, pipeFaces, pumpFront, totalSupply, transferPerTick, type PipeFace, type PipedSupply } from './pipePressure'
 
 /** スパウトが液体を入れる時間、ドレインが液体を抜く時間（tick。`FILLING_TIME`） */
 export const FILLING_TICKS = 20
@@ -110,11 +111,6 @@ function perMb(unit: FluidUnit): number {
   return unit === 'droplet' ? DROPLETS_PER_MB : 1
 }
 
-/** ポンプが 1 tick に送る液体の量（mB）。⌊max(1, |回転数| / 2)⌋（TP-PUMP-FLOW。`FluidNetwork.tick` の `transferSpeed`） */
-export function pumpTransferPerTick(rpm: number): number {
-  return Math.floor(Math.max(1, Math.abs(rpm) / 2))
-}
-
 /** 1秒・1分の tick の数（createThroughput.ts の TICKS_PER_SECOND と同じ。互いに読み込むので、ここでも決める） */
 const TICKS_PER_SECOND = 20
 const TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND
@@ -130,9 +126,8 @@ export interface PipedRate {
   readonly mbPerSecond: number
 }
 
-/** ポンプの |回転数| rpm で送る液体で、1回に need（単位は unit）ずつ使うとき、1分に処理できる数（TP-PUMP-FLOW） */
-export function pipedRate(rpm: number, need: number, unit: FluidUnit): PipedRate {
-  const perTick = pumpTransferPerTick(rpm)
+/** 1 tick に perTick mB 届く液体で、1回に need（単位は unit）ずつ使うとき、1分に処理できる数（TP-PUMP-FLOW） */
+export function pipedRate(perTick: number, need: number, unit: FluidUnit): PipedRate {
   return { perMinute: (perTick * perMb(unit) * TICKS_PER_MINUTE) / need, mbPerSecond: perTick * TICKS_PER_SECOND }
 }
 
@@ -171,32 +166,10 @@ function valveOpen(state: BlockState, be: RawNbt | null, pos: Vec3, speed: Kinet
   return state.properties.enabled === 'true'
 }
 
-/** ポンプが押す向き（TP-SPOUT-PUMP）。生データに `Reversed=true` が残る古いポンプは `facing` の反対。向きがなければ null */
-function pumpFront(state: BlockState, be: RawNbt | null): Direction | null {
-  const facing = state.properties.facing
-  if (!facing || !isDirection(facing)) return null
-  return nbtBoolean(be, 'Reversed') === true ? oppositeDirection(facing) : facing
-}
-
-/** 管（ポンプを除く）が、その面でつながるか。管でなければ null */
+/** 液体を通す管（ポンプを除く）がつながる面。閉じたバルブはどの面も通さない。管でなければ null */
 function pipeOpenFaces(bp: Blueprint, state: BlockState, pos: Vec3, speed: KineticSpeed | undefined): Direction[] | null {
-  const id = state.id.toString()
-  const p = state.properties
-  if (id === 'create:fluid_pipe' || id === 'create:encased_fluid_pipe') {
-    return DIRECTIONS.filter((d) => p[d] === 'true')
-  }
-  if (id === 'create:glass_fluid_pipe') {
-    const axis = p.axis
-    return DIRECTIONS.filter((d) => directionAxis(d) === axis)
-  }
-  if (id === 'create:fluid_valve') {
-    // 管の軸は facing の軸を除いた2つのうち、axis_along_first=false なら1つ目、true なら2つ目（FluidValveBlock.getPipeAxis）
-    const facing = p.facing
-    if (!facing || !isDirection(facing) || !valveOpen(state, bp.blockEntityAt(pos), pos, speed)) return []
-    const pipeAxis = AXES.filter((a) => a !== directionAxis(facing))[p.axis_along_first === 'true' ? 1 : 0]
-    return DIRECTIONS.filter((d) => directionAxis(d) === pipeAxis)
-  }
-  return null
+  if (state.id.toString() === 'create:fluid_valve' && !valveOpen(state, bp.blockEntityAt(pos), pos, speed)) return []
+  return pipeFaces(state)
 }
 
 /** 管の口の先のブロックにある液体（TP-SPOUT-FLUID の出どころ）。entered はそのブロックに入る向き。なければ null */
@@ -296,13 +269,13 @@ export interface SpoutFluid {
   readonly assumedPumps: readonly Vec3[]
   /** たどったときのポンプの届く距離（送られない理由の文に使う） */
   readonly pumpRange: number
+  /** candidates の液体ごとに、出どころの口（ポンプが吸う管の口。TP-PUMP-FLOW）。見つけた順 */
+  readonly sources: Readonly<Record<string, readonly PipeFace[]>>
   /**
-   * candidates の液体ごとに、送る道のポンプの |回転数|（道のうち一番遅いポンプ。道が2つ以上なら一番速い道。TP-PUMP-FLOW）。
-   * 回転数の分からないポンプだけの道なら null
+   * candidates の液体ごとに、行き先に 1 tick に届く量（出どころの口ごとの量の合計。TP-PUMP-PRESSURE・TP-PUMP-FLOW）。
+   * 回転数の分からないポンプがあるときは null
    */
-  readonly supply: Readonly<Record<string, number | null>>
-  /** たどった管（送られない道を除く）に、3つ以上の面がつながる管がある（ゲームでは圧力が分かれる。TP-PUMP-FLOW） */
-  readonly branched: boolean
+  readonly supply: Readonly<Record<string, PipedSupply | null>>
 }
 
 const REASON_ORDER: readonly BlockedReason[] = ['no-pump', 'stopped', 'reversed', 'too-far']
@@ -332,7 +305,8 @@ const SPOUT_FACES: readonly Direction[] = DIRECTIONS.filter((d) => d !== 'down')
 /**
  * スパウトの液体を決める（TP-SPOUT-FLUID）。生データのタンクの液体、なければ上と横につながった管をたどり、
  * 回っているポンプがスパウトへ送る液体（TP-SPOUT-PUMP）。speed はバルブとポンプの回転数（TP-SPOUT-VALVE）。
- * faces は管とつながる面（ベイスンは全部の面。TP-BASIN-FLUID）。ranges はポンプとホースプーリーの届く距離（設定ファイルの値）
+ * faces は管とつながる面（ベイスンは全部の面。TP-BASIN-FLUID）。ranges はポンプとホースプーリーの届く距離（設定ファイルの値）。
+ * isDestination は送る量（supply）を数える行き先（初期値は pos。ボイラーはタンクの組）
  */
 export function spoutFluid(
   bp: Blueprint,
@@ -340,16 +314,16 @@ export function spoutFluid(
   speed?: KineticSpeed,
   faces: readonly Direction[] = SPOUT_FACES,
   ranges: FluidRanges = DEFAULT_FLUID_RANGES,
+  isDestination: (p: Vec3) => boolean = (p) => key(p) === key(pos),
 ): SpoutFluid {
   const range = ranges.pumpRange
   const found = new Set<string>()
   const dead = new Set<string>()
   const reasons = new Set<BlockedReason>()
   const assumedPumps: Vec3[] = []
-  // 液体ごとの、送る道のポンプの |回転数|（Infinity は回転数の分からないポンプだけの道）
-  const supply = new Map<string, number>()
+  // 液体ごとの、出どころの口（ポンプが吸う管の口）
+  const sources = new Map<string, Map<string, PipeFace>>()
   let offEdge = false
-  let branched = false
   // 位置と届き方ごとに、ポンプ（かスパウト）からの一番近い距離。近くなったときだけたどり直すので、設計図の大きさで終わる
   const best = new Map<string, number>([[`${key(pos)}|spout`, 0]])
   const queue: {
@@ -358,17 +332,15 @@ export function spoutFluid(
     readonly reach: Reach
     readonly dist: number
     readonly came: Direction
-    /** 通ったポンプのうち一番遅いものの |回転数|。まだないか、回転数の分からないポンプだけなら Infinity */
-    readonly rpm: number
   }[] = []
-  const push = (at: Vec3, came: Direction, faces: readonly Direction[], reach: Reach, dist: number, rpm: number): void => {
+  const push = (at: Vec3, came: Direction, faces: readonly Direction[], reach: Reach, dist: number): void => {
     const k = `${key(at)}|${reach}`
     const before = best.get(k)
     if (before !== undefined && before <= dist) return
     best.set(k, dist)
-    queue.push({ pos: at, faces, reach, dist, came, rpm })
+    queue.push({ pos: at, faces, reach, dist, came })
   }
-  const visit = (from: Vec3, dir: Direction, reach: Reach, dist: number, rpm: number): void => {
+  const visit = (from: Vec3, dir: Direction, reach: Reach, dist: number): void => {
     const next = addVec3(from, directionVector(dir))
     if (key(next) === key(pos)) return
     if (bp.locate(next) === null) {
@@ -382,50 +354,49 @@ export function spoutFluid(
       // ポンプは facing の軸の2つの面でつながり、たどる向き（dir）のまま抜ける。スパウトの側（dir の反対）へ押し、回っていれば送る
       const front = pumpFront(s, bp.blockEntityAt(next))
       if (!front || directionAxis(front) !== directionAxis(dir)) return
-      if (reach === 'dead') return push(next, dir, [dir], 'dead', 0, rpm)
+      if (reach === 'dead') return push(next, dir, [dir], 'dead', 0)
       if (front === dir) {
         reasons.add('reversed')
-        return push(next, dir, [dir], 'dead', 0, rpm)
+        return push(next, dir, [dir], 'dead', 0)
       }
       const own = speed ? speed(next) : null
       if (own === 0) {
         reasons.add('stopped')
-        return push(next, dir, [dir], 'dead', 0, rpm)
+        return push(next, dir, [dir], 'dead', 0)
       }
       if (own === null) assumedPumps.push(next)
-      // 2つ以上のポンプを通る道は、一番遅いポンプで送る（TP-PUMP-FLOW の 1）
-      return push(next, dir, [dir], 'pumped', 0, own === null ? rpm : Math.min(rpm, Math.abs(own)))
+      return push(next, dir, [dir], 'pumped', 0)
     }
     const faces = s ? pipeOpenFaces(bp, s, next, speed) : null
     if (faces) {
       if (!faces.includes(oppositeDirection(dir))) return
       // 管はポンプ（かスパウト）から range − 1 ブロック目まで（初期値なら 15）。口（出どころ・ポンプ）は range ブロック目まで届く
-      if (reach === 'dead') return push(next, dir, faces, reach, d, rpm)
-      if (d < range) {
-        if (faces.length > 2) branched = true
-        return push(next, dir, faces, reach, d, rpm)
-      }
+      if (reach === 'dead') return push(next, dir, faces, reach, d)
+      if (d < range) return push(next, dir, faces, reach, d)
       reasons.add('too-far')
-      return push(next, dir, faces, 'dead', d, rpm)
+      return push(next, dir, faces, 'dead', d)
     }
     const f = fluidAt(bp, next, dir, ranges.hosePulleyRange)
     if (!f) return
     if (reach === 'pumped') {
       found.add(f)
-      // 道が2つ以上なら、一番速い道（回転数の分からないポンプだけの道は、分かる道がないときだけ）
-      const before = supply.get(f)
-      if (before === undefined || known(rpm) > known(before)) supply.set(f, rpm)
+      // 出どころの口（ポンプが吸う管の口）。口ごとに別々に取り出す（TP-PUMP-FLOW）
+      const list = sources.get(f) ?? new Map<string, PipeFace>()
+      list.set(`${key(from)}|${dir}`, { pos: from, dir })
+      sources.set(f, list)
     } else {
       dead.add(f)
       if (reach === 'spout') reasons.add('no-pump')
     }
   }
-  for (const d of faces) visit(pos, d, 'spout', 0, Infinity)
+  for (const d of faces) visit(pos, d, 'spout', 0)
   for (let node = queue.shift(); node; node = queue.shift()) {
     // 来た面へは戻らない
-    for (const d of node.faces) if (d !== oppositeDirection(node.came)) visit(node.pos, d, node.reach, node.dist, node.rpm)
+    for (const d of node.faces) if (d !== oppositeDirection(node.came)) visit(node.pos, d, node.reach, node.dist)
   }
   const candidates = [...found].sort()
+  const pressure = new PipePressure(bp, speed ?? (() => null), range)
+  const faceList = (f: string): PipeFace[] => [...sources.get(f)!.values()]
   const rest = {
     candidates,
     blocked: [...dead].filter((f) => !found.has(f)).sort(),
@@ -433,8 +404,8 @@ export function spoutFluid(
     offEdge,
     assumedPumps,
     pumpRange: range,
-    supply: Object.fromEntries(candidates.map((f) => [f, supply.get(f) === Infinity ? null : supply.get(f)!])),
-    branched,
+    sources: Object.fromEntries(candidates.map((f) => [f, faceList(f)])),
+    supply: Object.fromEntries(candidates.map((f) => [f, totalSupply(faceList(f).map((s) => pressure.supplyTo(s, isDestination)))])),
   }
   const be = bp.blockEntityAt(pos)
   const own = tankContent(be)
@@ -449,14 +420,15 @@ export interface DrainOutlet {
   readonly connected: boolean
   /** ドレインの側から吸う（ドレインから離れる向きに押す）回っているポンプが、届く距離にある */
   readonly pumped: boolean
-  /** 吸うポンプの |回転数|（一番速いもの）。回転数の分かるポンプがなければ null */
-  readonly rpm: number | null
+  /**
+   * 1 tick に運び出す量（ドレインの隣の口ごとに、吸う圧力で取り出す量の合計。TP-PUMP-PRESSURE・TP-PUMP-FLOW）。
+   * 吸うポンプがない・回転数の分からないポンプがあるときは null
+   */
+  readonly supply: PipedSupply | null
   /** 回転数が分からず、回っているとしたポンプ */
   readonly assumedPumps: readonly Vec3[]
   /** 管が設計図の外へ続く */
   readonly offEdge: boolean
-  /** たどった管に、3つ以上の面がつながる管がある */
-  readonly branched: boolean
 }
 
 /**
@@ -467,10 +439,10 @@ export function drainOutlet(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, rang
   const range = ranges.pumpRange
   let connected = false
   let offEdge = false
-  let branched = false
-  let rpm: number | null = null
   let pumped = false
   const assumedPumps: Vec3[] = []
+  // ドレインの隣の口（ドレインから液体を取り出す口）
+  const outlets: PipeFace[] = []
   const seen = new Map<string, number>([[key(pos), 0]])
   const queue: { readonly pos: Vec3; readonly faces: readonly Direction[]; readonly dist: number; readonly came: Direction }[] = []
   const visit = (from: Vec3, dir: Direction, dist: number): void => {
@@ -486,25 +458,29 @@ export function drainOutlet(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, rang
     if (s.id.toString() === 'create:mechanical_pump') {
       const front = pumpFront(s, bp.blockEntityAt(next))
       if (!front || directionAxis(front) !== directionAxis(dir)) return
-      if (first) connected = true
+      if (first) {
+        connected = true
+        outlets.push({ pos: next, dir: oppositeDirection(dir) })
+      }
       // ドレインの側へ押すポンプ・止まったポンプは吸わない。ポンプの先はたどらない
       const own = speed ? speed(next) : null
       if (front !== dir || own === 0) return
       pumped = true
       if (own === null) assumedPumps.push(next)
-      else rpm = Math.max(rpm ?? 0, Math.abs(own))
       return
     }
     const faces = pipeOpenFaces(bp, s, next, speed)
     if (!faces || !faces.includes(oppositeDirection(dir))) return
-    if (first) connected = true
+    if (first) {
+      connected = true
+      outlets.push({ pos: next, dir: oppositeDirection(dir) })
+    }
     // 管はポンプから range − 1 ブロック目まで。ドレインからの距離でも同じ
     const d = dist + 1
     if (d >= range) return
     const before = seen.get(key(next))
     if (before !== undefined && before <= d) return
     seen.set(key(next), d)
-    if (faces.length > 2) branched = true
     queue.push({ pos: next, faces, dist: d, came: dir })
   }
   for (const d of DIRECTIONS) if (d !== 'up') visit(pos, d, 0)
@@ -512,7 +488,14 @@ export function drainOutlet(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, rang
     // 来た面へは戻らない
     for (const d of node.faces) if (d !== oppositeDirection(node.came)) visit(node.pos, d, node.dist)
   }
-  return { connected, pumped, rpm, assumedPumps, offEdge, branched }
+  // 口ごとに、吸う圧力で取り出す（行き先は受け取り続けるとする）
+  const pressure = new PipePressure(bp, speed ?? (() => null), range)
+  const parts = outlets.map((o) => {
+    const p = pressure.sourcePressure(o)
+    return p && { perTick: transferPerTick(p.pressure), reduced: p.reduced, shared: false }
+  })
+  const supply = pumped ? totalSupply(parts) : null
+  return { connected, pumped, supply, assumedPumps, offEdge }
 }
 
 /**
@@ -528,13 +511,15 @@ const FORGE_BOTTLE_MB = 250
 const FABRIC_BOTTLE_DROPLETS = 27000
 
 /**
- * アイテムドレインが1個から抜く液体の量（単位は unit。TP-ITEM-DRAIN-RATE）。液体のバケツは 1 バケツ、
- * ポーションは瓶1本（Forge 250 mB、Fabric 27000 droplet）。レシピで抜く物は、量を読まないので null
+ * アイテムドレインが1個から抜く液体の量（単位は unit。TP-ITEM-DRAIN-AMOUNT。`GenericItemEmptying.emptyItem`）。
+ * ポーションは瓶1本（Forge 250 mB、Fabric 27000 droplet）。`create:emptying` のレシピは、できる液体（1つ目）の `amount`
+ * （レシピの単位のまま。Fabric の Create は droplet で書く）。液体の入れ物（バケツ）は 1 バケツまで抜く。
+ * レシピに量が書いていなければ null
  */
 export function drainedAmount(proc: FluidProcess, unit: FluidUnit): number | null {
   if (proc.drained === 'bucket') return 1000 * perMb(unit)
   if (proc.drained === 'bottle') return unit === 'droplet' ? FABRIC_BOTTLE_DROPLETS : FORGE_BOTTLE_MB
-  return null
+  return proc.recipe.fluidResultAmount ?? null
 }
 
 /** 生データの `InputTanks` の液体（ベイスンの入れる側のタンク。TP-BASIN-FLUID）。名前順 */
@@ -552,11 +537,6 @@ export function inputTankFluids(be: RawNbt | null): string[] {
 
 function key(p: Vec3): string {
   return `${p[0]},${p[1]},${p[2]}`
-}
-
-/** 道のポンプの |回転数|。回転数の分からないポンプだけの道（Infinity）は、どの分かる道より遅いとして比べる */
-function known(rpm: number): number {
-  return rpm === Infinity ? -1 : rpm
 }
 
 /** 液体がレシピの液体の材料に合うか（TP-SPOUT の液体のタグ）。book は液体のタグ（`fluidTags`）を読むのに使う */
