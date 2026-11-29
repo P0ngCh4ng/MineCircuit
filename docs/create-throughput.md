@@ -475,8 +475,23 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 液体のタグは、`minecraft:water`・`minecraft:lava` は水・溶岩（流れるものも）。ほかのタグは、タグの名前の最後（`c:honey` の `honey`）が液体の名前と同じなら合うとする（液体のタグのファイルは読まない）。
 - `TP-SPOUT-FLUID` スパウトの液体（計算では）：
   1. 生データのタンク（1.18 は `Tanks[0].TankContent.FluidName`、1.21 は `Tanks[0].TankContent.id`）が空でなければ、その液体。
-  2. 空なら、スパウトの上と横につながった液体の管（`create:fluid_pipe`・`encased_fluid_pipe` はつながる面のプロパティ、`glass_fluid_pipe` は `axis`、`mechanical_pump` は `facing` の軸、`fluid_valve` は下の `TP-SPOUT-VALVE`）をたどり、管の口の先にある液体の出どころを集める。出どころは、液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）、水・溶岩の入った大釜、空の大釜で上の鍾乳石（`pointed_dripstone`、下向き）の根もとの1つ上のブロックの、さらに上が水・溶岩の水源のもの（鍾乳石が大釜に垂らす液体）、生データのタンクに液体のある Create のブロック（液体タンク・スパウト・ドレイン・ベイスン）。ポンプの向きは見ない。
-  3. 見つかった液体が1つならそれを使い、2つ以上なら名前順で最初のものを使う。どちらも、管からたどったことを仮定に載せる。見つからなければ、液体が分からないので物は変わらずに通るとして仮定に載せる。
+  2. 空なら、スパウトの上と横につながった液体の管（`create:fluid_pipe`・`encased_fluid_pipe` はつながる面のプロパティ、`glass_fluid_pipe` は `axis`、`mechanical_pump` は下の `TP-SPOUT-PUMP`、`fluid_valve` は下の `TP-SPOUT-VALVE`）をたどり、回っているポンプがスパウトへ送る液体の出どころを集める。出どころは、液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）、水・溶岩の入った大釜、空の大釜で上の鍾乳石（`pointed_dripstone`、下向き）の根もとの1つ上のブロックの、さらに上が水・溶岩の水源のもの（鍾乳石が大釜に垂らす液体）、生データのタンクに液体のある Create のブロック（液体タンク・スパウト・ドレイン・ベイスン）、ホースプーリー（下の `TP-SPOUT-HOSE-PULLEY`）。
+  3. 見つかった液体が1つならそれを使い、2つ以上なら名前順で最初のものを使う。どちらも、管からたどったことを仮定に載せる。見つからなければ、液体が分からないので物は変わらずに通るとして仮定に載せる。管の先に液体があっても、ポンプで送られていない（ポンプがない・止まっている・向きが逆・遠すぎる）ときは、その液体と理由を仮定に書く。管が設計図の外へ続くときも、外から送られるかは分からないと書く。
+- `TP-SPOUT-PUMP` 機械仕掛けのポンプ（`create:mechanical_pump`）と、管の中の液体の動き：
+  - 液体は、ポンプが管に圧力をかけたときだけ動く。ポンプのない管では動かない（管の液体はポンプがかけた圧力の向きにだけ流れる。`FluidTransportBehaviour`・`PipeConnection`）。
+  - ポンプは回っている（回転数が 0 でない）ときだけ圧力をかける（`PumpBlockEntity.distributePressureTo` は回転数が 0 なら何もしない）。回る向き（回転数の符号）は見ない。圧力の強さは回転数の絶対値。
+  - 6.0 では、ポンプは後ろ（`facing` の反対の面）から吸い、前（`facing` の面）へ押す（`isPullingOnSide(front)` は `!front`）。管がつながるのは `facing` の軸の2つの面だけ。生データに `Reversed=true` が残る古いポンプは、読み込むときに `facing` を逆にする（`read`・`scheduleFlip`）。計算でも、`Reversed=true` なら `facing` を逆にみなす。
+  - 届く距離はポンプの前と後ろで別々に 16 ブロック（設定の `mechanicalPumpRange`、初期値 16）。ポンプから管をたどり、ポンプから 15 ブロック目までの管に圧力が届く。その先の口（スパウト・液体の出どころ・次のポンプ）までは、ポンプから 16 ブロック以内。2つのポンプを向きをそろえてつなげば（前のポンプの前の面が、次のポンプの後ろにつながる）、次のポンプからまた 16 ブロック届く。
+  - 計算では、スパウトから管をさかのぼり、スパウトの側へ押すポンプ（スパウトの側の面が前）で、回っているものを通ったときだけ、その先の液体がスパウトへ届くとする。止まったポンプ・逆向きのポンプは液体を通さない。スパウトとポンプの間、ポンプと出どころの間は、どちらも 16 ブロック以内（間の管は 15 ブロックまで）。回転数は回転の計算の結果を使う。結果がないときは、回っているとして仮定に載せる。
+  - 出典：`fluids/pump/PumpBlockEntity.java`（`distributePressureTo`・`isPullingOnSide`・`read`）、`fluids/FluidPropagator.java`（`getPumpRange`）、`infrastructure/config/CFluids.java`（`mechanicalPumpRange`）。Create 6.0 のソースで確かめた。0.5.1（Fabric）のソースはまだ見ていない（6.0 の `Reversed` の読み替えから、古い版はポンプの向きを `Reversed` でも逆にしていたと分かる。回る向きで `Reversed` が決まっていたかは、0.5.1 のソースかゲームで確かめる）。
+- `TP-SPOUT-REFILL` スパウトのタンクの中身と補給：
+  - スパウトのタンクは、液体を入れるたびに減る。空になると、液体を入れられる物はスパウトの下で止まる（`whenItemHeld` は、タンクが空なら `HOLD`）。続けて入れるには、ポンプで管から補給され続ける必要がある。
+  - 計算では、生データのタンクに液体があればその液体を使う。そのうえで、回っているポンプが管でスパウトに液体を送っていなければ、「タンクの中身を使い切ると止まる」と仮定に載せる（物は止めずに、入れ続けるとして計算する）。
+  - 出典：`fluids/spout/SpoutBlockEntity.java`（`whenItemHeld`）。
+- `TP-SPOUT-HOSE-PULLEY` ホースプーリー（`create:hose_pulley`）を液体の出どころとして読む：
+  - 管がつながるのは、`horizontal_facing` の反時計回りの面だけ（`HosePulleyBlock.hasPipeTowards`）。ほかの面から来た管は、ホースプーリーにつながらない。
+  - 液体は、生データの `Tank`（1.18 は `FluidName`、1.21 は `Fluid.id` か `id`）に液体があればその液体。空なら、ホースプーリーの真下を 128 ブロック（設定の `hosePulleyRange`、初期値 128）まで見て、空気でない最初のブロックが液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）ならその液体（ホースは空気の中を下り、液体に入って吸う）。どちらでもなければ出どころにしない。
+  - 出典：`fluids/hosePulley/HosePulleyBlock.java`（`hasPipeTowards`）、`fluids/hosePulley/HosePulleyBlockEntity.java`（`write` の `Tank`・`Offset`）、`infrastructure/config/CFluids.java`（`hosePulleyRange`）。真下の見方は、このアプリの決めごと（ホースの長さ `Offset` は見ない）。
 - `TP-SPOUT-VALVE` 液体のバルブ（`create:fluid_valve`）：
   - 管の軸は、`facing` の軸ではない。x・y・z の順で `facing` の軸を除いた2つのうち、`axis_along_first=false` なら1つ目、`true` なら2つ目（`FluidValveBlock.getPipeAxis`）。例：`facing=north` なら、`false` で x、`true` で y。回転の軸（`ST-AXIS-DIRECTIONAL`）とも違う。
   - 開くのは、バルブの回転数が正のときだけ（`FluidValveBlockEntity.onSpeedChanged` が、正なら開く向きに、0 か負なら閉じる向きに針を動かし、針に合わせて `enabled` を付け直す。閉じたバルブは液体を通さない）。計算では回転の計算の結果を使い、結果がないときは保存された `enabled` を使う。

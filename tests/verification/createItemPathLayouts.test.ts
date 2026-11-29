@@ -88,6 +88,7 @@ const CHEST_NBT = nbt.compound({ Items: nbt.list('compound') })
 const chest = (pos: Vec3): Cell => ({ pos, state: CHEST, nbt: CHEST_NBT })
 const DEPOT = state('create:depot')
 const WATER = state('minecraft:water', { level: '0' })
+const SPOUT_WATER = nbt.compound({ Tanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound({ FluidName: nbt.string('minecraft:water') }) })]) })
 /** 横向きの取り出すファンネル。後ろ（facing の反対）の入れ物から取り出し、真下に落とす */
 const extractor = (pos: Vec3, facing: Direction): Cell => ({
   pos,
@@ -293,10 +294,11 @@ const LAYOUTS: readonly LayoutDef[] = [
     },
   },
   {
-    name: 'ベルトの上のスパウト（横に水）',
+    // 管の液体はポンプがないと届かない（TP-SPOUT-PUMP）ので、タンクに水を入れておく
+    name: 'ベルトの上のスパウト（タンクに水）',
     ids: ['create:spout'],
     holds: true,
-    build: (s) => BOTH.map((rpm) => join(beltLine(rpm, 'minecraft:bucket'), cells({ pos: [4, 3, 4], state: s }, { pos: [5, 3, 4], state: WATER }))),
+    build: (s) => BOTH.map((rpm) => join(beltLine(rpm, 'minecraft:bucket'), cells({ pos: [4, 3, 4], state: s, nbt: SPOUT_WATER }))),
   },
   {
     name: 'ベルトの端のアイテムドレイン（先にチェスト）',

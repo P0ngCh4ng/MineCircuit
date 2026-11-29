@@ -137,6 +137,8 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'mechanicalCrafter.ts#crafterPassTicks': [game([1000], ['TP-CRAFTER', 'TP-MOTION-CRAFTER'])],
   'mechanicalCrafter.ts#crafterCraftTicks': [game([2000], ['TP-CRAFTER', 'TP-MOTION-CRAFTER'])],
   'spoutDrain.ts#FILLING_TICKS': [game([20], ['TP-SPOUT'])],
+  'spoutDrain.ts#PUMP_RANGE': [game([16], ['TP-SPOUT-PUMP'], 'mechanicalPumpRange')],
+  'spoutDrain.ts#HOSE_PULLEY_RANGE': [game([128], ['TP-SPOUT-HOSE-PULLEY'], 'hosePulleyRange')],
   'spoutDrain.ts#dripstoneFluid': [game([16], ['TP-SPOUT-FLUID'], '鍾乳石が液体を探す深さ')],
 
   // 物の動きの表示（itemMotion.ts）
