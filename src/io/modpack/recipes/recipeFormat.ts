@@ -41,6 +41,8 @@ export interface ProcessingRecipe {
   readonly fluidResults?: string[]
   /** できる液体の量（1つ目の液体の `amount`）。ドレインのレシピ（`create:emptying`）で、書いてあるものだけが持つ（#315。TP-ITEM-DRAIN-AMOUNT） */
   readonly fluidResultAmount?: number
+  /** 手の物を減らさない（`keepHeldItem`、1.21 は `keep_held_item`）。デプロイヤーのレシピで true のものだけが持つ（#308。TP-DEPLOYER-HELD） */
+  readonly keepHeldItem?: boolean
 }
 
 /** 液体の材料1つ分。どれか1つが合えばよい */

@@ -174,6 +174,8 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-CRUSHING-TIME': tp('kinetics/crusher/CrushingWheelControllerBlockEntity.java'),
   'TP-SAW-TIME': tp('kinetics/saw/SawBlockEntity.java の start・tick（Fabric 0.5.1-f の 730774c で確かめた）'),
   'TP-DEPLOYER-TIME': tp('kinetics/deployer/DeployerBlockEntity.java'),
+  'TP-DEPLOYER-RECIPE': tp('kinetics/deployer/DeployerBlockEntity.java の getRecipe、DeployerRecipeSearchEvent.java の addRecipe、BeltDeployerCallbacks.java の onItemReceived（PASS）'),
+  'TP-DEPLOYER-HELD': tp('kinetics/deployer/BeltDeployerCallbacks.java の activate（shouldKeepHeldItem・Unbreakable）、ItemApplicationRecipe.java（keepHeldItem・keep_held_item）、DeployerBlockEntity.java の tick（filtering.test）'),
   // レシピの読む場所
   'TP-RECIPE-SOURCES': tp('Minecraft のデータパックの読み込み（data/<ns>/recipes/、1.21 は recipe/）と KubeJS の kubejs/data/'),
   'TP-RECIPE-TIME-FIELD': tp('foundation/recipe（0.5.1 は ProcessingRecipeSerializer の processingTime、6.0 は processing_time）（Fabric 0.5.1-f の 730774c で確かめた）'),

@@ -88,6 +88,7 @@ import { createVersionOf } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
 import { itemLabel } from './itemVariant'
+import { deployerRecipe } from './deployerRecipes'
 
 /** たどる場所の数の上限（1つの物の入口ごと） */
 export const MAX_PATH_STEPS = 256
@@ -1277,8 +1278,9 @@ class ItemTracer {
   }
 
   /**
-   * ベルト・デポの2段上の、回っているデプロイヤー（TP-BLOCK-BELT-MACHINE・TP-JAM-DEPLOYER）。物は変えず、通ったことだけ出す。
-   * 叩く設定・レッドストーンの信号なら処理しない。手が空なら、物は止まる
+   * ベルト・デポの2段上の、回っているデプロイヤー（TP-BLOCK-BELT-MACHINE・TP-JAM-DEPLOYER・TP-DEPLOYER-RECIPE）。
+   * 叩く設定・レッドストーンの信号なら処理しない。手が空か、手の物がフィルターに合わなければ、物は止まる。
+   * 下の物と手の物に合うレシピがあれば使い、なければ物は変わらずに通る
    */
   private deployerAbove(mpos: Vec3, base: Vec3, flow: Flow, baseFrom: Vec3 | null, rpm: number): Flow[] | null | 'pass' {
     const be = this.env.bp.blockEntityAt(mpos)
@@ -1295,14 +1297,42 @@ class ItemTracer {
       this.jam(mpos, 'デプロイヤーの手が空なので、下の物はデプロイヤーの下で止まる')
       return null
     }
-    this.record(mpos).capacityPerMinute = machineCapacityPerMinute('deployer', rpm, 0, this.env.bulkPressing)
-    this.hold(base, baseFrom, flow, deployerCycleTicks(rpm))
-    if (held === null) {
-      this.env.log.add('デプロイヤーの手の物が分からない（生データに HeldItem がない）ので、物は変わらずに通るとした', mpos)
-    } else {
-      this.env.log.add(`デプロイヤーの手の物 ${held} のレシピは扱わないので、物は変わらずに通るとした`, mpos)
+    // フィルターに合わない手の物は、手から出されるので、手が空になる（TP-DEPLOYER-HELD）
+    if (held !== null && !this.filterPasses(nbtCompound(be, 'Filter'), held.id, mpos)) {
+      this.jam(mpos, `デプロイヤーの手の物 ${held.id} がフィルターに合わないので、手から出されて手が空になり、下の物はデプロイヤーの下で止まる`)
+      return null
     }
-    return 'pass'
+    const book = this.env.recipes
+    if (held === null || !book) {
+      this.record(mpos).capacityPerMinute = machineCapacityPerMinute('deployer', rpm, 0, this.env.bulkPressing)
+      this.hold(base, baseFrom, flow, deployerCycleTicks(rpm))
+      this.env.log.add(
+        held === null
+          ? 'デプロイヤーの手の物が分からない（生データに HeldItem がない）ので、物は変わらずに通るとした'
+          : `Modpack のレシピがないので、デプロイヤーの手の物 ${held.id} で下の物が変わるか分からず、物は変わらずに通るとした`,
+        mpos,
+      )
+      return 'pass'
+    }
+    const pick = deployerRecipe(flow.item, held.id, book, createVersionOf(this.env.bp))
+    if (!pick) {
+      // 合うレシピがなければ、デプロイヤーは動かず、物はそのまま通る（BeltDeployerCallbacks の PASS）
+      this.note(mpos, `下の物 ${flow.item} と手の物 ${held.id} に合うレシピがないので、物は変わらずに通る`)
+      return 'pass'
+    }
+    this.deployerUsesHeld(mpos, held, pick.recipe)
+    const choice = recipeChoice(pick.kind, pick.recipe, flow.item, pick.tie)
+    return this.process(mpos, pick.kind, flow, 'deployer', rpm, { pos: base, from: baseFrom }, undefined, choice)
+  }
+
+  /** レシピを使うたびに、手の物が減るか（TP-DEPLOYER-HELD）。減るなら、補給されるとして仮定に載せる */
+  private deployerUsesHeld(mpos: Vec3, held: HeldItem, recipe: ProcessingRecipe): void {
+    if (recipe.keepHeldItem === true || held.unbreakable) return
+    this.env.log.add(
+      `デプロイヤーの手の ${held.id}（${held.count} 個）は、レシピ ${recipe.id} を1回使うごとに1個減る（道具なら耐久値が減る）。` +
+        '手に補給されなければ、使い切ると手が空になり、下の物はデプロイヤーの下で止まる。ここでは減らないとして数えた',
+      mpos,
+    )
   }
 
   /**
@@ -2181,11 +2211,13 @@ class ItemTracer {
     }
     if (choice.assumption) this.env.log.add(choice.assumption, pos)
     gate?.accepted(recipe)
-    if (recipe.items.length + recipe.tags.length > 1) {
+    // デプロイヤーのレシピの2つ目の材料は手の物で、合うことを確かめてある（TP-DEPLOYER-RECIPE）
+    const deployer = machine === 'deployer'
+    if (!deployer && recipe.items.length + recipe.tags.length > 1) {
       this.env.log.add(`レシピ ${recipe.id} のほかの材料は、あるものとした`, pos)
     }
     // 届いた物が k 個の材料に合うなら、k 個で1回（TP-BASIN-COUNT）。処理できる数（届く物の個数）も k 倍
-    const uses = ingredientUses(recipe, flow.item, book)
+    const uses = deployer ? 1 : ingredientUses(recipe, flow.item, book)
     if (uses > 1) this.note(pos, `レシピ ${recipe.id} は ${flow.item} を ${uses} 個使うので、届く ${uses} 個ごとに1回処理する`)
     const machineCycles = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
     // ベイスンは、管で送る液体の量でも抑える（TP-BASIN-FLUID-RATE）
@@ -2491,16 +2523,26 @@ function spoutBlockedText(sf: SpoutFluid): string {
   return `管の先の ${sf.blocked.join('・')} は、回っているポンプでスパウトへ送られていない（${blockedReasonsText(sf)}）。`
 }
 
+/** デプロイヤーの手の物 */
+interface HeldItem {
+  readonly id: string
+  readonly count: number
+  /** 壊れない（1.18 は `tag.Unbreakable`、1.21 は `components` の `minecraft:unbreakable`）。減らない（TP-DEPLOYER-HELD） */
+  readonly unbreakable: boolean
+}
+
 /**
  * デプロイヤーの手の物（生データの HeldItem。1.18 は `id`・`Count`、1.21 は `id`・`count`）。空なら ''、
  * 生データか HeldItem がなければ null（TP-JAM-DEPLOYER）
  */
-function deployerHeldItem(be: NbtCompound | null): string | null {
+function deployerHeldItem(be: NbtCompound | null): HeldItem | '' | null {
   const held = nbtCompound(be, 'HeldItem')
   if (!held) return null
   const id = nbtString(held, 'id')
   const count = nbtNumber(held, 'Count') ?? nbtNumber(held, 'count') ?? 1
-  return id && id !== 'minecraft:air' && count > 0 ? id : ''
+  if (!id || id === 'minecraft:air' || count <= 0) return ''
+  const unbreakable = nbtBoolean(nbtCompound(held, 'tag'), 'Unbreakable') === true || nbtCompound(held, 'components')?.value.has('minecraft:unbreakable') === true
+  return { id, count, unbreakable }
 }
 
 /** 風のうち、処理する種類のある最初のもの。なければ null */

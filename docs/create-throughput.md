@@ -170,6 +170,27 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - レシピの処理時間は使わない。
 - 出典：`content/kinetics/deployer/DeployerBlockEntity.java`
 
+`TP-DEPLOYER-RECIPE` ベルト・デポの2段上のデプロイヤーが使うレシピ（#308）。下の物と手の物（生データの `HeldItem`）で、次の順に探し、最初に見つかったものを使う（`DeployerBlockEntity.getRecipe`、`DeployerRecipeSearchEvent.addRecipe`。優先度が今のものより大きいときだけ探すので、同じ優先度の後のものは使わない）。
+
+1. 手の物が紙やすり（`create:sand_paper`・`create:red_sand_paper`）なら、紙やすりで磨くレシピ（`create:sandpaper_polishing`。材料は下の物だけ）。0.5.1 は、合うものがなければほかを探さず、物は変わらずに通る。6.0 は 2 に進む（`TP-VERSION`）。
+2. 組み立て工程の段のレシピ（優先度 100。下の「扱わないもの」）。
+3. 手で使うレシピ（`create:deploying`。優先度 50）。材料の1つ目が下の物、2つ目が手の物に合うもの（ID とタグ）。
+4. 物を当てるレシピ（`create:item_application`。優先度 50。3 が見つかれば使わない）。材料の並びは 3 と同じ。
+
+- 6.0 は `_manual_only` のレシピを使わない（`CAN_BE_AUTOMATED`。0.5.1 は調べない。`TP-RECIPE-MANUAL-ONLY`）。
+- 合うものが2つ以上なら、ID の名前順で最初のものを使い、仮定に載せる（`TP-RECIPE-TIE` と同じ）。
+- 合うレシピがなければ、デプロイヤーは動かず、物は変わらずに通る（`BeltDeployerCallbacks.onItemReceived` の `PASS`）。処理できる数は出さない。
+- レシピを使うときは、1回の動作（`TP-DEPLOYER-TIME`）で1個処理し、できる物はレシピの `results`（確率は期待値）。物の流れの表示では、1回の動作のあいだ止まる。
+- Modpack がなければ、手の物で変わるか分からないので、物は変わらずに通るとして仮定に載せる（処理できる数は 1回の動作で出す）。
+- 出典：`kinetics/deployer/DeployerBlockEntity.java`（`getRecipe`）、`BeltDeployerCallbacks.java`（`onItemReceived`・`activate`）、`DeployerRecipeSearchEvent.java`
+
+`TP-DEPLOYER-HELD` 手の物（#308）。
+
+- レシピを1回使うごとに、手の物は1個減る（道具なら耐久値が1減る）。減らないのは、レシピが `keepHeldItem`（1.18。1.21 は `keep_held_item`。KubeJS のスクリプトでは `.keepHeldItem()`）のとき（`create:deploying`・`create:item_application`。紙やすりで磨くレシピはいつも減る）と、手の物が壊れない（1.18 は物の `tag` の `Unbreakable`、1.21 は `components` の `minecraft:unbreakable`）とき。
+- 減るときは、手に補給されるとして減らさずに数え、仮定に載せる（生データの数を書く）。補給されなければ、使い切ると手が空になり、物は止まる（`TP-JAM-DEPLOYER`）。
+- 生データのフィルター（`Filter`。`TP-FILTER`）が手の物に合わなければ、手の物は手から出されるので手が空になり、物は止まる（`DeployerBlockEntity.tick` の `filtering.test`。`overflowItems` に移す）。
+- 出典：`kinetics/deployer/BeltDeployerCallbacks.java`（`activate`。`shouldKeepHeldItem`・`Unbreakable`・`isDamageableItem`）、`ItemApplicationRecipe.java`、`DeployerBlockEntity.java`（`tick`）
+
 ## レシピ
 
 石臼・粉砕ホイール・ソー・ミキサーは、レシピの処理時間で速さが変わる。
@@ -189,7 +210,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-RECIPE-INGREDIENTS` 材料のうち液体（`amount` を持つもの、`fluid`・`fluidTag`）は、アイテムの材料には入れない。液体を入れるレシピ（`create:filling`）と、ベイスンのレシピ（`create:mixing`・`create:compacting`。#283）は、液体の材料を別に持つ（液体の ID は `fluid`、タグは 1.18 の `fluidTag`・1.21 の `tag`）。量（`amount`）は読まない。
 - `TP-RECIPE-HEAT` ベイスンのレシピ（`create:mixing`・`create:compacting`）の熱の条件は、1.18 は `heatRequirement`、1.21 は `heat_requirement`。値は `none`・`heated`・`superheated`。書いていなければ `none`。KubeJS のスクリプトでは `.heated()`・`.superheated()`・`.heatRequirement("heated")` で付ける（#283）。
 - 材料の形は（`TP-RECIPE-INGREDIENTS`）`{ item }`・`{ tag }`・その配列のほか、NeoForge のいずれかの材料 `{ type: "neoforge:compound", ingredients: [...] }` の中も読む（Create 6.0 の Mod 連携のレシピ。`create:milling/compat/...` など、Create 6.0.10 の加工のレシピ 553 のうち 353 がこの形。2026-10-28 に確認）。1.21.2 からの文字列の形（`"minecraft:wheat"`、`"#c:crops/wheat"`）も読む。
-- `TP-RECIPE-TYPES` 読むのは `type` が `create:milling`・`create:crushing`・`create:cutting`・`create:mixing`・`create:pressing`・`create:compacting`、スパウトとアイテムドレイン（#235）に使う `create:filling`・`create:emptying`、メカニカルクラフター（#235）とベイスン（#283。`TP-BASIN-CRAFTING`）に使う `create:mechanical_crafting`・`minecraft:crafting_shaped`・`minecraft:crafting_shapeless`、ソー（#283。`TP-SAW-STONECUTTING`）に使う `minecraft:stonecutting` と、扇風機の処理（#235。下の「扇風機」）に使う `create:splashing`・`create:haunting`・`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking` のものだけ。材料（`ingredients` の `item` と `tag`）と処理時間（`processingTime`）とできる物（`results`）だけを持つ。
+- `TP-RECIPE-TYPES` 読むのは `type` が `create:milling`・`create:crushing`・`create:cutting`・`create:mixing`・`create:pressing`・`create:compacting`、スパウトとアイテムドレイン（#235）に使う `create:filling`・`create:emptying`、メカニカルクラフター（#235）とベイスン（#283。`TP-BASIN-CRAFTING`）に使う `create:mechanical_crafting`・`minecraft:crafting_shaped`・`minecraft:crafting_shapeless`、ソー（#283。`TP-SAW-STONECUTTING`）に使う `minecraft:stonecutting`、扇風機の処理（#235。下の「扇風機」）に使う `create:splashing`・`create:haunting`・`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`、デプロイヤー（#308。`TP-DEPLOYER-RECIPE`）に使う `create:deploying`・`create:item_application`・`create:sandpaper_polishing` のものだけ。材料（`ingredients` の `item` と `tag`）と処理時間（`processingTime`）とできる物（`results`）だけを持つ。
 - `TP-RECIPE-INGREDIENT-LIST` Create の処理のレシピは、材料を `ingredients` の1つの項目ごとに1つの材料として並びも持つ（#283。同じ物を2つ使うレシピは、同じ項目を2つ書く）。項目が配列なら、そのどれかが合えばよい1つの材料。液体の材料も1つの項目ごとに分けて持つ。できる物の液体（`results` の `fluid`。1.21 は `{ id, amount }`）は、液体のできる物として別に持つ。KubeJS のスクリプトでは、材料の配列の1つが1つの材料で、`"2x minecraft:iron_nugget"` のように個数があれば、その数だけ並べる（kubejs-create の `ProcessingRecipeJS` が個数の分だけ材料を足す）。
 - `TP-RECIPE-STONECUTTING` 石切台のレシピ（`minecraft:stonecutting`）は、材料が `ingredient`、できる物が `result`（1.18 は ID の文字列、1.21 は `{ id, count }`）と `count`（1.18。書いていなければ 1）。KubeJS のスクリプトでは `event.stonecutting(出る物, 材料)`。
 - `TP-RECIPE-TYPES` Minecraft の料理のレシピ（`minecraft:smelting` など）は、材料が `ingredient`（1つの材料か、そのどれか）、できる物が `result`（1.18 は ID の文字列で1個、1.21 は `{ id, count }`。`{ item, count }` も読む）。処理時間（`cookingtime`）は扇風機では使わないので読まない。
@@ -392,7 +413,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | 規則 | ブロック | 受け取る | 先へ送る |
 | --- | --- | --- | --- |
 | `TP-BLOCK-BELT` | ベルト（`slope` が `horizontal`・`upward`・`downward`） | どの面からでも | 進む向きに、つながったベルトの端まで進む。進む向きは `facing` の軸の上で、(回転数 < 0) XOR (軸が X) なら負の向き。端の1つ先（高さは端の区間と同じ）のブロックがベルトから受け取るなら渡す（`TP-RECEIVE-BELT`。チェストなどには渡さない）。空気なら、その下（3段まで）の最初のブロックに落ちるとして、仮定に載せる（落ちた先は `TP-RECEIVE-DROP`） |
-| `TP-BLOCK-BELT-MACHINE` | ベルトの上の機械 | — | 水平の区間の **2段上** のプレス（ベルトの上の押し方、`create:pressing`）・デプロイヤー（`facing=down`。物は変えず、通ったことだけ出す。手が空なら止まる：`TP-JAM-DEPLOYER`）・スパウト（`TP-SPOUT`）。間の1段に当たり判定のあるブロックがあれば処理しない（`TP-NO-COLLISION`） |
+| `TP-BLOCK-BELT-MACHINE` | ベルトの上の機械 | — | 水平の区間の **2段上** のプレス（ベルトの上の押し方、`create:pressing`）・デプロイヤー（`facing=down`。下の物と手の物のレシピ：`TP-DEPLOYER-RECIPE`。手が空なら止まる：`TP-JAM-DEPLOYER`）・スパウト（`TP-SPOUT`）。間の1段に当たり判定のあるブロックがあれば処理しない（`TP-NO-COLLISION`） |
 | `TP-BLOCK-BELT-FUNNEL` | ベルトのファンネル（ベルトの区間の1段上） | — | `shape=pulling`、または `shape=pushing` でなく `facing` が進む向きの逆なら、下を通る物のうちフィルター（`TP-FILTER`）に合う物を取り込み、`facing` の反対側の入れ物に入れる。`facing` が進む向きと同じなら取り込まない。進む向きの逆を向いたファンネルが取り込めないときは、物はその前で止まる（`TP-JAM-BELT-FUNNEL`）。横を向いたファンネル（`pulling`）が取り込めないときは、物は下を通り過ぎる |
 | `TP-BLOCK-BELT-FUNNEL-PUSH` | ベルトのファンネル（ベルトの区間かデポの1段上。#251） | — | `shape=pushing`、または平行の形（`retracted`・`extended`）で下のベルトの進む向きが `facing` と同じなら、`facing` の反対側の入れ物からフィルター（`TP-FILTER`）に合う物を取り出し、真下のベルト・デポに置く。真下がベルトでもデポでもなければ取り出さない。`powered=true` なら動かない（`FunnelBlockEntity.determineCurrentMode`・`activateExtractingBeltFunnel`） |
 | `TP-BLOCK-DEPOT` | デポ（`create:depot`） | どの面からでも | 2段上のプレス・デプロイヤー・スパウトで処理する。そのあと、1段上の `pulling` のベルトのファンネル、取り出すファンネル、機械アームで先へ。1段上の `pulling` のベルトのファンネルが物を取り込めるなら、2段上の機械より先に取り込むので、処理しない（`TP-DEPOT-FUNNEL-FIRST`） |
@@ -439,7 +460,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | 規則 | ブロック | 止まる条件 | 出典（`content/` から） |
 | --- | --- | --- | --- |
 | `TP-JAM-BELT-FUNNEL` | ベルトのファンネル（ベルトの区間の1段上で、`facing` が進む向きの逆、`shape` が `pushing` でない） | `powered=true`、フィルター（`TP-FILTER`）に合わない、後ろ（`facing` の反対側）が入れ物の口を持たない（ブロックがない、石など。`TP-BLOCK-INVENTORY`）。物はファンネルの前（区間の真ん中）で止まる。横を向いたファンネル（`pulling`）は、同じ条件でも物を止めずに通す | `kinetics/belt/transport/BeltFunnelInteractionHandler.java`（`checkForFunnels`。`blocking` なら `return true`） |
-| `TP-JAM-DEPLOYER` | デプロイヤー（ベルト・デポの2段上、`facing=down`、回っている） | 生データの手の物（`HeldItem`）が空。叩く設定（`Mode` が `PUNCH`）と、レッドストーンの信号（生データの `Powered`）が入っているときは、物を処理せずに通す。信号で通したときは仮定に載せる（`TP-PATH-REDSTONE`。叩く設定は設計図の中の設定なので載せない。#281）。生データがないか `HeldItem` がなければ、手の物が分からないので、物は通るとして仮定に載せる。手の物があるときのレシピは扱わず、物は変わらずに通るとして仮定に載せる | `kinetics/deployer/BeltDeployerCallbacks.java`（`onItemReceived`・`whenItemHeld`。手が空なら `HOLD`）、`DeployerBlockEntity.java`（`read`） |
+| `TP-JAM-DEPLOYER` | デプロイヤー（ベルト・デポの2段上、`facing=down`、回っている） | 生データの手の物（`HeldItem`）が空。叩く設定（`Mode` が `PUNCH`）と、レッドストーンの信号（生データの `Powered`）が入っているときは、物を処理せずに通す。信号で通したときは仮定に載せる（`TP-PATH-REDSTONE`。叩く設定は設計図の中の設定なので載せない。#281）。生データがないか `HeldItem` がなければ、手の物が分からないので、物は通るとして仮定に載せる。手の物がフィルターに合わないときも、手が空になるので止まる（`TP-DEPLOYER-HELD`）。手の物があるときのレシピは `TP-DEPLOYER-RECIPE` | `kinetics/deployer/BeltDeployerCallbacks.java`（`onItemReceived`・`whenItemHeld`。手が空なら `HOLD`）、`DeployerBlockEntity.java`（`read`） |
 | `TP-JAM-SPOUT` | スパウト（`TP-SPOUT`） | 液体を入れられる物（`create:filling` のレシピの材料、バケツ、ガラス瓶）で、タンクが空で、液体を足す管（`TP-SPOUT-FLUID` の 2）もない。またはタンクの液体の量が、1回に入れる量（レシピの液体の `amount`）より少なく、管もない。生データがなく管もなければ、液体が分からないので、物は変わらずに通るとして仮定に載せる。管がなく、タンクの液体が足りるときは、入れられる数をプローブに書き、液体は足りるとして仮定に載せる | `fluids/spout/SpoutBlockEntity.java`（`onItemReceived`・`whenItemHeld`。タンクが空か量が足りなければ `HOLD`）、`fluids/spout/FillingBySpout.java`（`canItemBeFilled`・`getRequiredAmountForItem`） |
 | `TP-JAM-DRAIN` | アイテムドレイン（`TP-ITEM-DRAIN`） | 液体を抜ける物で、ドレインの上以外の面に、液体を抜く管（つながる面がドレインを向いた液体の管・ポンプ・開いたバルブ）がない。タンク（1500 mB）が満杯になると、物は真ん中で待ち続ける。管があれば、液体は管から抜けるとして仮定に載せる | `fluids/drain/ItemDrainBlockEntity.java`（`SmartFluidTankBehaviour.single(this, 1500)`、`continueProcessing`。満杯なら `processingTicks = FILLING_TIME` に戻して待つ） |
 
@@ -512,7 +533,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 
 ### 扱わないもの
 
-- 扇風機の風が物を押し流す動き、ベルトの上の粉砕、デプロイヤーの手の物のレシピ（`create:deploying`・`sandpaper_polishing`・`item_application`。手が空なら止める：`TP-JAM-DEPLOYER`。ブレイズバーナーに燃料を入れるのは扱う。`TP-BLOCK-DEPLOYER-HAND`）。届いたら素通りするか止まるとして、仮定に載せる。扇風機の処理（洗う・燻す・焼く・憑依）は扱う（`TP-FAN-RECIPE`）。メカニカルクラフターは扱う（`TP-CRAFTER`）。
+- 扇風機の風が物を押し流す動き、ベルトの上の粉砕、手に物を受け取ったデプロイヤーが2つ先のブロックに使った結果（ブレイズバーナーに燃料を入れるのは扱う。`TP-BLOCK-DEPLOYER-HAND`。ベルト・デポの上のデプロイヤーのレシピは扱う：`TP-DEPLOYER-RECIPE`）。届いたら素通りするか止まるとして、仮定に載せる。扇風機の処理（洗う・燻す・焼く・憑依）は扱う（`TP-FAN-RECIPE`）。メカニカルクラフターは扱う（`TP-CRAFTER`）。
 - 放り出した物の正確な落ちる先、レッドストーンの信号そのもの（回路はたどらず、保存した状態を使う。`TP-PATH-REDSTONE`）。
 - ブロックの当たり判定。`TP-NO-COLLISION` の表にないブロックは、当たり判定があるとみなす。
 - 醸造（ミキサーで、液体の薬に材料を混ぜる。`allowBrewingInMixer`）。組み合わせは Minecraft のコード（`PotionBrewing`）にあり、データのファイルにない。薬の液体は種類を液体の NBT で持ち、計算の液体は ID だけで見るので区別できない。届いたら、ほかのレシピがなければ止まる。

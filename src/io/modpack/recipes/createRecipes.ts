@@ -3,6 +3,7 @@
 // splashing・haunting は扇風機の処理（docs/create-throughput.md「扇風機」）。
 // filling・emptying はスパウトとアイテムドレイン、mechanical_crafting はメカニカルクラフター（#235）。
 // mixing・compacting（ベイスンのレシピ）は、熱の条件と液体の材料も読む（#283）。
+// deploying・item_application・sandpaper_polishing はデプロイヤー（#308。docs/create-throughput.md の TP-DEPLOYER-RECIPE）。
 
 import { craftingJsonFromScript, snakeCase } from '../kubejsScripts/scriptRecipes'
 import {
@@ -43,6 +44,9 @@ export type CreateRecipeType =
   | 'filling'
   | 'emptying'
   | 'mechanical_crafting'
+  | 'deploying'
+  | 'item_application'
+  | 'sandpaper_polishing'
 export const CREATE_RECIPE_TYPES: readonly CreateRecipeType[] = [
   'milling',
   'crushing',
@@ -55,12 +59,17 @@ export const CREATE_RECIPE_TYPES: readonly CreateRecipeType[] = [
   'filling',
   'emptying',
   'mechanical_crafting',
+  'deploying',
+  'item_application',
+  'sandpaper_polishing',
 ]
 
 /** 液体の材料を読む種類（スパウトと、ベイスンのレシピ） */
 const FLUID_INGREDIENT_TYPES: readonly string[] = ['filling', 'mixing', 'compacting']
 /** 熱の条件を読む種類（ベイスンのレシピ。TP-RECIPE-HEAT） */
 const HEAT_TYPES: readonly string[] = ['mixing', 'compacting']
+/** 手の物を減らさない設定を読む種類（デプロイヤーの、物を当てるレシピ。`ItemApplicationRecipe`） */
+const HELD_TYPES: readonly string[] = ['deploying', 'item_application']
 
 /** 熱の条件の値（`heated`・`superheated`）。条件なし（`none`）・読めない値なら null */
 function heatOf(value: unknown): HeatRequirement | null {
@@ -94,6 +103,10 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
     results: readResults(data.results),
     // 材料の並び（TP-RECIPE-INGREDIENT-LIST。#283）
     ingredients: readIngredientList(data.ingredients),
+  }
+  if (HELD_TYPES.includes(type)) {
+    // 1.18 は keepHeldItem、1.21（Create 6.0）は keep_held_item（TP-DEPLOYER-HELD）
+    return (data.keepHeldItem ?? data.keep_held_item) === true ? { ...recipe, keepHeldItem: true } : recipe
   }
   if (type === 'emptying') {
     // ドレインが抜く液体の量（TP-ITEM-DRAIN-AMOUNT。#315）
@@ -170,6 +183,9 @@ export const CREATE_RECIPES: RecipeFormat = {
       heated: heatMethod(() => 'heated'),
       superheated: heatMethod(() => 'superheated'),
       heatRequirement: heatMethod(([v]) => heatOf(typeof v === 'string' ? v.toLowerCase() : v)),
+      // `.keepHeldItem()`（デプロイヤーのレシピで、手の物を減らさない）
+      keepHeldItem: (recipe: ProcessingRecipe): ProcessingRecipe =>
+        HELD_TYPES.some((t) => recipe.type === `create:${t}`) ? { ...recipe, keepHeldItem: true } : recipe,
     },
   },
 }

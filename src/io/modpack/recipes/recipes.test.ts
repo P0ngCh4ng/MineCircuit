@@ -83,13 +83,32 @@ describe('readRecipe', () => {
       'create:filling',
       'create:emptying',
       'create:mechanical_crafting',
+      'create:deploying',
+      'create:item_application',
+      'create:sandpaper_polishing',
     ])
+  })
+
+  it('[TP-DEPLOYER-HELD] デプロイヤーのレシピの、手の物を減らさない設定（1.18 は keepHeldItem、1.21 は keep_held_item）', () => {
+    const json = (type: string, extra: Record<string, unknown>) => ({
+      type,
+      ingredients: [{ item: 'create:andesite_alloy' }, { tag: 'c:stripped_logs' }],
+      results: [{ item: 'create:andesite_casing' }],
+      ...extra,
+    })
+    expect(readRecipe('create:item_application/a', json('create:item_application', { keepHeldItem: true }))).toMatchObject({
+      keepHeldItem: true,
+      ingredients: [{ items: ['create:andesite_alloy'] }, { tags: ['c:stripped_logs'] }],
+    })
+    expect(readRecipe('create:deploying/a', json('create:deploying', { keep_held_item: true }))?.keepHeldItem).toBe(true)
+    expect(readRecipe('create:deploying/a', json('create:deploying', { keepHeldItem: false }))).not.toHaveProperty('keepHeldItem')
+    expect(readRecipe('create:sandpaper_polishing/a', json('create:sandpaper_polishing', { keepHeldItem: true }))).not.toHaveProperty('keepHeldItem')
   })
 
   it('中身を読む前の絞り込みは、表にある種類の ID だけを通す', () => {
     expect(mayBeKnownRecipe('{"type":"create:milling"}')).toBe(true)
     expect(mayBeKnownRecipe('{ "type" : "minecraft:smelting" }')).toBe(true)
-    expect(mayBeKnownRecipe('{"type":"create:deploying"}')).toBe(false)
+    expect(mayBeKnownRecipe('{"type":"create:conversion"}')).toBe(false)
     expect(mayBeKnownRecipe('{"type":"minecraft:campfire_cooking"}')).toBe(false)
     expect(mayBeKnownRecipe('{"type":"other:milling"}')).toBe(false)
   })
@@ -247,7 +266,7 @@ describe('readRecipe', () => {
   })
 
   it('[TP-RECIPE-TYPES] ほかの種類・type がない・オブジェクトでないものは null', () => {
-    expect(readRecipe('create:d', { type: 'create:deploying', ingredients: [] })).toBeNull()
+    expect(readRecipe('create:d', { type: 'create:conversion', ingredients: [] })).toBeNull()
     expect(readRecipe('create:p', { type: 'create:pressing_extra', ingredients: [] })).toBeNull()
     expect(readRecipe('minecraft:s', { type: 'minecraft:crafting_shaped', key: {} })).toBeNull()
     expect(readRecipe('minecraft:s', { type: 'create:smelting', ingredients: [] })).toBeNull()

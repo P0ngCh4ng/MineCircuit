@@ -62,6 +62,9 @@ describe('ブロックの一覧', () => {
       'attribute_filter_matched_attributes',
       'in_tag',
       'added_by',
+      // デプロイヤーの紙やすり（deployerRecipes.ts。#308）
+      'sand_paper',
+      'red_sand_paper',
     ])
     const missing = [...names].filter((n) => !notBlocks.has(n) && !ALL_BLOCK_IDS.has(`create:${n}`))
     expect(missing).toEqual([])

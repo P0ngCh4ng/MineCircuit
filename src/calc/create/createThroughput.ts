@@ -53,6 +53,10 @@ export const DEFAULT_RECIPE_DURATION: Readonly<Record<CreateRecipeKind, number>>
   mechanical_crafting: 0,
   crafting_shaped: 0,
   crafting_shapeless: 0,
+  // デプロイヤーは1回の動作の時間で決まる（TP-DEPLOYER-TIME）
+  deploying: 0,
+  item_application: 0,
+  sandpaper_polishing: 0,
   // 石切台のレシピはソーが使い、いつもソーの初期値（TP-SAW-STONECUTTING）
   stonecutting: 50,
 }
@@ -75,6 +79,9 @@ const USES_RECIPE_DURATION: Readonly<Record<CreateRecipeKind, boolean>> = {
   mechanical_crafting: false,
   crafting_shaped: false,
   crafting_shapeless: false,
+  deploying: false,
+  item_application: false,
+  sandpaper_polishing: false,
   stonecutting: false,
 }
 
@@ -96,6 +103,9 @@ export const RECIPE_MACHINE_NAMES: Readonly<Record<CreateRecipeKind, string>> = 
   mechanical_crafting: 'メカニカルクラフター',
   crafting_shaped: 'メカニカルクラフター',
   crafting_shapeless: 'メカニカルクラフター',
+  deploying: 'デプロイヤー',
+  item_application: 'デプロイヤー',
+  sandpaper_polishing: 'デプロイヤー',
   stonecutting: 'ソー',
 }
 

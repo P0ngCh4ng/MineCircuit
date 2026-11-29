@@ -77,7 +77,8 @@ export function ingredientCount(recipe: ProcessingRecipe): number {
   return recipe.items.length + recipe.tags.length
 }
 
-function ingredientAccepts(ing: CraftingIngredient, item: string, book: RecipeBook | null): boolean {
+/** 材料1つに item が合うか（ID と、book.itemTags で平らにしたタグ） */
+export function ingredientAccepts(ing: CraftingIngredient, item: string, book: RecipeBook | null): boolean {
   return ing.items.includes(item) || ing.tags.some((t) => book?.itemTags[t]?.includes(item) ?? false)
 }
 

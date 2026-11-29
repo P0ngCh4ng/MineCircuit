@@ -299,6 +299,26 @@ describe('runKubeJsScripts（1.19 からの書き方）', () => {
     expect(by('pack:d')).not.toHaveProperty('heat')
   })
 
+  it('[TP-DEPLOYER-HELD] デプロイヤーのレシピの .keepHeldItem() で、手の物を減らさない（#308）', () => {
+    const out = run({
+      'deploy.js': `
+        ServerEvents.recipes(e => {
+          e.recipes.create.deploying('create:cogwheel', ['create:shaft', '#minecraft:planks']).keepHeldItem().id('pack:a')
+          e.recipes.createItemApplication('create:andesite_casing', ['create:andesite_alloy', 'minecraft:stripped_oak_log']).id('pack:b')
+          e.recipes.create.milling('minecraft:d', 'minecraft:sand').keepHeldItem().id('pack:c')
+        })`,
+    })
+    const by = (id: string) => out.recipes.find((r) => r.id === id)
+    expect(by('pack:a')).toMatchObject({
+      type: 'create:deploying',
+      keepHeldItem: true,
+      ingredients: [{ items: ['create:shaft'], tags: [] }, { items: [], tags: ['minecraft:planks'] }],
+    })
+    expect(by('pack:b')).toMatchObject({ type: 'create:item_application', results: [{ item: 'create:andesite_casing' }] })
+    expect(by('pack:b')).not.toHaveProperty('keepHeldItem')
+    expect(by('pack:c')).not.toHaveProperty('keepHeldItem')
+  })
+
   it('[TP-RECIPE-INGREDIENT-LIST][TP-RECIPE-STONECUTTING] 材料の並び（個数の分だけ並べる。配列はどれか1つ）、液体の材料の並び、できる液体。石切台のレシピ（#283）', () => {
     const out = run({
       'list.js': `

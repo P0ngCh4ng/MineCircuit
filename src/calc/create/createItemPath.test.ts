@@ -2130,17 +2130,21 @@ describe('物が止まる所（#282）', () => {
     expect(onDepot.issues).toHaveLength(1)
   })
 
-  it('[TP-JAM-DEPLOYER][TP-PATH-REDSTONE] 手に物があれば通し、レシピは扱わないと仮定に載せる。手が分からなければ通すと仮定に載せる。叩く設定・信号なら処理せずに通す', () => {
-    const run = (be?: NbtCompound) => {
+  it('[TP-JAM-DEPLOYER][TP-DEPLOYER-RECIPE][TP-PATH-REDSTONE] 手に物があり、合うレシピがなければ通す。Modpack がない・手が分からなければ通すと仮定に載せる。叩く設定・信号なら処理せずに通す', () => {
+    const run = (be?: NbtCompound, book: RecipeBook | null = BOOK) => {
       const fx = line3().place([1, 2, 0], 'create:deployer', { facing: 'down' }, be)
-      return trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds({ '1,2,0': 64 }))
+      return trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds({ '1,2,0': 64 }), book)
     }
     const off = nbt.byte(0)
     const holding = run(nbt.compound({ Powered: off, HeldItem: nbt.compound({ id: nbt.string('create:sand_paper'), count: nbt.int(1) }) }))
     expect(sinkOf(holding.result, '3,0,0', 'minecraft:stone')).toBe(1)
-    expect(messages(holding.log)).toEqual(['デプロイヤーの手の物 create:sand_paper のレシピは扱わないので、物は変わらずに通るとした'])
-    const noCount = run(nbt.compound({ Powered: off, HeldItem: nbt.compound({ id: nbt.string('minecraft:dirt') }) }))
-    expect(messages(noCount.log)).toEqual(['デプロイヤーの手の物 minecraft:dirt のレシピは扱わないので、物は変わらずに通るとした'])
+    expect(messages(holding.log)).toEqual([])
+    expect(at(holding.result, '1,2,0')?.notes).toEqual(['下の物 minecraft:stone と手の物 create:sand_paper に合うレシピがないので、物は変わらずに通る'])
+    // 合うレシピがなければ、デプロイヤーは動かないので、処理できる数を出さない
+    expect(at(holding.result, '1,2,0')?.capacityPerMinute).toBeNull()
+    const noBook = run(nbt.compound({ Powered: off, HeldItem: nbt.compound({ id: nbt.string('minecraft:dirt') }) }), null)
+    expect(sinkOf(noBook.result, '3,0,0', 'minecraft:stone')).toBe(1)
+    expect(messages(noBook.log)).toEqual(['Modpack のレシピがないので、デプロイヤーの手の物 minecraft:dirt で下の物が変わるか分からず、物は変わらずに通るとした'])
     for (const be of [undefined, nbt.compound({ Mode: nbt.string('USE') })]) {
       const unknown = run(be)
       expect(sinkOf(unknown.result, '3,0,0', 'minecraft:stone')).toBe(1)
@@ -2165,6 +2169,90 @@ describe('物が止まる所（#282）', () => {
       // 叩く設定は設計図の中の設定なので仮定に載せない。信号は源が外にあるかもしれないので載せる
       expect(messages(r.log)).toEqual(assumed)
     }
+  })
+
+  describe('デプロイヤーのレシピ（#308）', () => {
+    const ing = (id: string) => (id.startsWith('#') ? { items: [], tags: [id.slice(1)] } : { items: [id], tags: [] })
+    /** 下の物 item に手の物 held を当てるレシピ */
+    const applying = (id: string, kind: CreateRecipeKind, item: string, held: string, result: string, extra: Partial<ProcessingRecipe> = {}): ProcessingRecipe => ({
+      ...recipe(id, kind, [item, held].filter((x) => !x.startsWith('#')), 0, [out(result)], [item, held].filter((x) => x.startsWith('#')).map((x) => x.slice(1))),
+      ingredients: kind === 'sandpaper_polishing' ? [ing(item)] : [ing(item), ing(held)],
+      ...extra,
+    })
+    const book = (...recipes: ProcessingRecipe[]): RecipeBook => ({ ...BOOK, recipes: [...BOOK.recipes, ...recipes], itemTags: { ...BOOK.itemTags, 'c:stripped_logs': ['minecraft:stripped_oak_log'] } })
+    const CASING = book(
+      applying('create:item_application/andesite_casing_from_log', 'item_application', 'create:andesite_alloy', '#c:stripped_logs', 'create:andesite_casing'),
+      applying('create:deploying/cogwheel', 'deploying', 'create:shaft', 'minecraft:oak_planks', 'create:cogwheel'),
+      applying('create:item_application/cogwheel_other', 'item_application', 'create:shaft', 'minecraft:oak_planks', 'minecraft:stick'),
+      applying('create:sandpaper_polishing/rose_quartz', 'sandpaper_polishing', 'create:rose_quartz', 'create:sand_paper', 'create:polished_rose_quartz'),
+      applying('create:deploying/sand_paper_on_quartz', 'deploying', 'create:rose_quartz', 'create:sand_paper', 'minecraft:quartz'),
+    )
+    const held = (id: string, extra: Record<string, ReturnType<typeof nbt.byte> | NbtCompound> = {}) =>
+      nbt.compound({ Powered: nbt.byte(0), HeldItem: nbt.compound({ id: nbt.string(id), Count: nbt.byte(64), ...extra }) })
+    const run = (item: string, be: NbtCompound, b: RecipeBook = CASING, dataVersion?: number) => {
+      const fx = line3().place([1, 2, 0], 'create:deployer', { facing: 'down' }, be)
+      if (dataVersion !== undefined) fx.dataVersion(dataVersion)
+      return trace(fx, [port([0, 0, 0], item)], speeds({ '1,2,0': 64 }), b)
+    }
+
+    it('[TP-DEPLOYER-RECIPE][TP-DEPLOYER-HELD] 下の物と手の物（タグも）に合うレシピで変え、デプロイヤーの1回の動作で処理する。手の物が減るなら仮定に載せる', () => {
+      const r = run('create:andesite_alloy', held('minecraft:stripped_oak_log'))
+      expect(sinkOf(r.result, '3,0,0', 'create:andesite_casing')).toBe(1)
+      const rec = at(r.result, '1,2,0')!
+      expect(rec.machine).toBe('item_application')
+      expect(rec.capacityPerMinute).toBe(60)
+      expect(rec.recipes.map((x) => x.choice.recipe?.id)).toEqual(['create:item_application/andesite_casing_from_log'])
+      expect(messages(r.log)).toEqual([
+        'デプロイヤーの手の minecraft:stripped_oak_log（64 個）は、レシピ create:item_application/andesite_casing_from_log を1回使うごとに1個減る（道具なら耐久値が減る）。手に補給されなければ、使い切ると手が空になり、下の物はデプロイヤーの下で止まる。ここでは減らないとして数えた',
+      ])
+      // 手の物を減らさないレシピ・壊れない物（1.18 の tag、1.21 の components）は、仮定に載せない
+      const keep = book(applying('create:deploying/k', 'deploying', 'create:andesite_alloy', 'minecraft:stripped_oak_log', 'create:andesite_casing', { keepHeldItem: true }))
+      expect(messages(run('create:andesite_alloy', held('minecraft:stripped_oak_log'), keep).log)).toEqual([])
+      const tag = nbt.compound({ Unbreakable: nbt.byte(1) })
+      expect(messages(run('create:andesite_alloy', held('minecraft:stripped_oak_log', { tag })).log)).toEqual([])
+      const components = nbt.compound({ 'minecraft:unbreakable': nbt.compound({}) })
+      expect(messages(run('create:andesite_alloy', held('minecraft:stripped_oak_log', { components })).log)).toEqual([])
+    })
+
+    it('[TP-DEPLOYER-RECIPE] 手で使うレシピ（deploying）を、物を当てるレシピ（item_application）より先に使う。合うものが2つ以上なら名前順で最初', () => {
+      const r = run('create:shaft', held('minecraft:oak_planks'))
+      expect(sinkOf(r.result, '3,0,0', 'create:cogwheel')).toBe(1)
+      expect(sinkOf(r.result, '3,0,0', 'minecraft:stick')).toBe(0)
+      const two = book(
+        applying('create:deploying/b', 'deploying', 'create:shaft', 'minecraft:oak_planks', 'minecraft:stick', { keepHeldItem: true }),
+        applying('create:deploying/a', 'deploying', 'create:shaft', 'minecraft:oak_planks', 'create:cogwheel', { keepHeldItem: true }),
+      )
+      const tie = run('create:shaft', held('minecraft:oak_planks'), two)
+      expect(sinkOf(tie.result, '3,0,0', 'create:cogwheel')).toBe(1)
+      expect(messages(tie.log)).toEqual(['デプロイヤーの下の物 create:shaft と手の物 minecraft:oak_planks に合うレシピが 2 つあるので、ID の名前順で最初の create:deploying/a を使った'])
+    })
+
+    it('[TP-DEPLOYER-RECIPE][TP-VERSION] 手が紙やすりなら磨くレシピを使う。0.5.1 は磨くレシピがなければほかを探さず、6.0 は手で使うレシピを探す', () => {
+      const polish = run('create:rose_quartz', held('create:sand_paper'))
+      expect(sinkOf(polish.result, '3,0,0', 'create:polished_rose_quartz')).toBe(1)
+      expect(at(polish.result, '1,2,0')?.machine).toBe('sandpaper_polishing')
+      const noPolish = book(applying('create:deploying/sand_paper_on_quartz', 'deploying', 'create:rose_quartz', 'create:sand_paper', 'minecraft:quartz'))
+      expect(sinkOf(run('create:rose_quartz', held('create:sand_paper'), noPolish).result, '3,0,0', 'create:rose_quartz')).toBe(1)
+      expect(sinkOf(run('create:rose_quartz', held('create:sand_paper'), noPolish, 3953).result, '3,0,0', 'minecraft:quartz')).toBe(1)
+    })
+
+    it('[TP-DEPLOYER-RECIPE][TP-RECIPE-MANUAL-ONLY] 6.0 は _manual_only のレシピを使わない。0.5.1 は使う', () => {
+      const manual = book(applying('create:deploying/x_manual_only', 'deploying', 'create:shaft', 'minecraft:oak_planks', 'create:cogwheel', { keepHeldItem: true }))
+      expect(sinkOf(run('create:shaft', held('minecraft:oak_planks'), manual).result, '3,0,0', 'create:cogwheel')).toBe(1)
+      const v6 = run('create:shaft', held('minecraft:oak_planks'), manual, 3953)
+      expect(sinkOf(v6.result, '3,0,0', 'create:shaft')).toBe(1)
+    })
+
+    it('[TP-DEPLOYER-HELD][TP-JAM-DEPLOYER] 手の物がフィルターに合わなければ、手から出されて手が空になり、物は止まる', () => {
+      const filtered = (filter: string) =>
+        nbt.compound({ Powered: nbt.byte(0), HeldItem: stack('minecraft:oak_planks'), Filter: stack(filter) })
+      const ng = run('create:shaft', filtered('minecraft:stone'))
+      expect(sinkOf(ng.result, '3,0,0', 'create:shaft')).toBe(0)
+      expect(issueAt(ng.result, '1,2,0')).toEqual([
+        '物がここで止まり、ベルトが詰まります。デプロイヤーの手の物 minecraft:oak_planks がフィルターに合わないので、手から出されて手が空になり、下の物はデプロイヤーの下で止まる',
+      ])
+      expect(sinkOf(run('create:shaft', filtered('minecraft:oak_planks')).result, '3,0,0', 'create:cogwheel')).toBe(1)
+    })
   })
 
   describe('スパウト', () => {
