@@ -6,11 +6,19 @@ import type { ProcessingRecipe } from '../../io/modpack/recipes'
 import {
   blockedReasonsText,
   canBeFilled,
+  drainedAmount,
   drainHasOutlet,
+  drainOutlet,
+  DROPLETS_PER_MB,
   emptyItem,
   fillItem,
+  FLUID_PROCESS_PER_MINUTE,
   fluidAccepts,
+  fluidAmountText,
+  fluidUnitOf,
   DEFAULT_FLUID_RANGES,
+  pipedRate,
+  pumpTransferPerTick,
   requiredFluidAmount,
   spoutFluid,
   stillFluid,
@@ -30,7 +38,7 @@ const filling = (fluids: string[], fluidTags: string[]): ProcessingRecipe => ({
 })
 
 /** 何も見つからないときの結果 */
-const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', amount: null, candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [], pumpRange: 16 }
+const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', amount: null, candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [], pumpRange: 16, supply: {}, branched: false }
 const WEST_PUMP = { facing: 'west', waterlogged: 'false' }
 const glassX = { axis: 'x', waterlogged: 'false' }
 
@@ -72,6 +80,7 @@ describe('スパウトの液体（#235）', () => {
       from: 'pipe',
       candidates: ['minecraft:water'],
       assumedPumps: [[0, 1, 0]],
+      supply: { 'minecraft:water': null },
     })
     fx.place([0, 3, 0], 'minecraft:lava_cauldron')
     expect(spoutFluid(fx.toBlueprint(), [0, 0, 0]).fluid).toBe('minecraft:lava')
@@ -211,21 +220,40 @@ describe('液体のバルブ（#284）', () => {
     expect(line('east', { axis_along_first: 'false' })).toBeNull()
   })
 
-  it('[TP-SPOUT-VALVE] 回転数が正のときだけ開く。回転数が分からなければ、保存された enabled を使う', () => {
+  it('[TP-SPOUT-VALVE] 回転数が正なら開き、負なら閉じる。0 と回転数が分からないときは、保存された状態（針の Value、なければ enabled）', () => {
     // スパウト (1,1,1) ← ポンプ (2,1,1) ← バルブ (3,1,1) ← 水の水源 (4,1,1)。ポンプは回転数が 0 でなければ回る
-    const bp = (enabled: string) =>
+    const bp = (enabled: string, facing = 'north', pointer?: number) =>
       blueprintFixture({ size: [5, 2, 2] })
         .place([1, 1, 1], 'create:spout')
         .place([2, 1, 1], 'create:mechanical_pump', WEST_PUMP)
-        .place([3, 1, 1], 'create:fluid_valve', { facing: 'north', axis_along_first: 'false', enabled, waterlogged: 'false' })
+        .place(
+          [3, 1, 1],
+          'create:fluid_valve',
+          { facing, axis_along_first: 'false', enabled, waterlogged: 'false' },
+          pointer === undefined ? undefined : nbt.compound({ Pointer: nbt.compound({ Speed: nbt.float(0), Target: nbt.float(0), Value: nbt.float(pointer) }) }),
+        )
         .place([4, 1, 1], 'minecraft:water', { level: '0' })
         .toBlueprint()
+    /** バルブ (3,1,1) だけ valve RPM、ポンプは 32 RPM */
+    const speeds = (valve: number | null) => (p: Vec3) => (p[0] === 3 ? valve : 32)
     expect(spoutFluid(bp('true'), [1, 1, 1]).fluid).toBe('minecraft:water')
     expect(spoutFluid(bp('false'), [1, 1, 1]).fluid).toBeNull()
-    expect(spoutFluid(bp('false'), [1, 1, 1], () => 16).fluid).toBe('minecraft:water')
-    expect(spoutFluid(bp('true'), [1, 1, 1], () => 0).fluid).toBeNull()
-    expect(spoutFluid(bp('true'), [1, 1, 1], () => -16).fluid).toBeNull()
-    expect(spoutFluid(bp('false'), [1, 1, 1], () => null).fluid).toBeNull()
+    expect(spoutFluid(bp('false'), [1, 1, 1], speeds(16)).fluid).toBe('minecraft:water')
+    expect(spoutFluid(bp('true'), [1, 1, 1], speeds(-16)).fluid).toBeNull()
+    expect(spoutFluid(bp('false'), [1, 1, 1], speeds(null)).fluid).toBeNull()
+    // 0 RPM では針が止まるので、開いていれば開いたまま、閉じていれば閉じたまま（#305）
+    expect(spoutFluid(bp('true'), [1, 1, 1], speeds(0)).fluid).toBe('minecraft:water')
+    expect(spoutFluid(bp('false'), [1, 1, 1], speeds(0)).fluid).toBeNull()
+    // 生データの針（Pointer の Value）が 1 か 0 なら、それに合わせる。途中の値なら enabled
+    expect(spoutFluid(bp('false', 'north', 1), [1, 1, 1], speeds(0)).fluid).toBe('minecraft:water')
+    expect(spoutFluid(bp('true', 'north', 0), [1, 1, 1], speeds(0)).fluid).toBeNull()
+    expect(spoutFluid(bp('true', 'north', 0.5), [1, 1, 1], speeds(null)).fluid).toBe('minecraft:water')
+    expect(spoutFluid(bp('false', 'north', 0.5), [1, 1, 1], speeds(0)).fluid).toBeNull()
+    // 回転数があれば、針より回転数（正なら開く）
+    expect(spoutFluid(bp('false', 'north', 0), [1, 1, 1], speeds(16)).fluid).toBe('minecraft:water')
+    // facing が逆（south）でも回転の軸は同じ z なので、符号は逆にならない。正なら開き、負なら閉じる
+    expect(spoutFluid(bp('false', 'south'), [1, 1, 1], speeds(16)).fluid).toBe('minecraft:water')
+    expect(spoutFluid(bp('true', 'south'), [1, 1, 1], speeds(-16)).fluid).toBeNull()
   })
 })
 
@@ -280,8 +308,9 @@ describe('ポンプ（#284）', () => {
       fluid: 'minecraft:water',
       from: 'pipe',
       candidates: ['minecraft:water'],
+      supply: { 'minecraft:water': 32 },
     })
-    expect(spoutFluid(row([PUMP_W, WATER]), [0, 0, 0], () => -32).fluid).toBe('minecraft:water')
+    expect(spoutFluid(row([PUMP_W, WATER]), [0, 0, 0], () => -32)).toMatchObject({ fluid: 'minecraft:water', supply: { 'minecraft:water': 32 } })
     // 逆向き・止まったポンプ・ポンプのない管は、液体を送らない
     expect(spoutFluid(row([PUMP_E, WATER]), [0, 0, 0], () => 32)).toEqual({ ...NOTHING, blocked: ['minecraft:water'], reasons: ['reversed'] })
     expect(spoutFluid(row([PUMP_W, WATER]), [0, 0, 0], () => 0)).toEqual({ ...NOTHING, blocked: ['minecraft:water'], reasons: ['stopped'] })
@@ -365,7 +394,13 @@ describe('ポンプ（#284）', () => {
       .place([1, 0, 0], 'create:mechanical_pump', WEST_PUMP)
       .place([2, 0, 0], 'minecraft:water', { level: '0' })
       .toBlueprint()
-    expect(spoutFluid(bp, [0, 0, 0], () => 32)).toEqual({ ...NOTHING, fluid: 'minecraft:lava', from: 'tank', candidates: ['minecraft:water'] })
+    expect(spoutFluid(bp, [0, 0, 0], () => 32)).toEqual({
+      ...NOTHING,
+      fluid: 'minecraft:lava',
+      from: 'tank',
+      candidates: ['minecraft:water'],
+      supply: { 'minecraft:water': 32 },
+    })
     expect(spoutFluid(bp, [0, 0, 0], () => 0)).toEqual({ ...NOTHING, fluid: 'minecraft:lava', from: 'tank', blocked: ['minecraft:water'], reasons: ['stopped'] })
   })
 })
@@ -474,5 +509,132 @@ describe('物が止まる所の液体（#282）', () => {
     expect(drainHasOutlet(fx.toBlueprint(), [1, 1, 0])).toBe(true)
     const pump = blueprintFixture({ size: [3, 1, 1] }).place([1, 0, 0], 'create:item_drain').place([2, 0, 0], 'create:mechanical_pump', { facing: 'east', waterlogged: 'false' })
     expect(drainHasOutlet(pump.toBlueprint(), [1, 0, 0])).toBe(true)
+  })
+})
+
+describe('ポンプが送る液体の量（#305）', () => {
+  it('[TP-PUMP-FLOW] 1 tick に ⌊max(1, |回転数| / 2)⌋ mB。1分の数は 送る量 ÷ 1回の量。Fabric は droplet（81 倍）で同じ数', () => {
+    expect([256, 64, 16, 3, 1, -64].map(pumpTransferPerTick)).toEqual([128, 32, 8, 1, 1, 32])
+    expect(pipedRate(64, 250, 'mB')).toEqual({ perMinute: 153.6, mbPerSecond: 640 })
+    expect(pipedRate(64, 250 * DROPLETS_PER_MB, 'droplet').perMinute).toBeCloseTo(153.6)
+    expect(pipedRate(8, 250, 'mB')).toEqual({ perMinute: 19.2, mbPerSecond: 80 })
+    expect(FLUID_PROCESS_PER_MINUTE).toBe(60)
+    expect(fluidAmountText(250, 'mB')).toBe('250 mB')
+    expect(fluidAmountText(20250, 'droplet')).toBe('20250 droplet')
+  })
+
+  it('[TP-PUMP-FLOW] 量の単位：タンクが Fabric の形（Variant）なら droplet、Forge の形（FluidName・id）なら mB。生データがなければ版で決める', () => {
+    const bp = (dataVersion: number) => blueprintFixture({ size: [1, 1, 1], dataVersion }).toBlueprint()
+    const tanks = (content: ReturnType<typeof nbt.compound>) => nbt.compound({ Tanks: nbt.list('compound', [nbt.compound({ TankContent: content })]) })
+    const fabric = nbt.compound({ Variant: nbt.compound({ fluid: nbt.string('minecraft:empty') }), Amount: nbt.long(0n) })
+    expect(fluidUnitOf(bp(3700), tanks(fabric))).toBe('droplet')
+    expect(fluidUnitOf(bp(2975), tanks(nbt.compound({ FluidName: nbt.string('minecraft:empty'), Amount: nbt.int(0) })))).toBe('mB')
+    expect(fluidUnitOf(bp(2975), nbt.compound({ TankContent: nbt.compound({ id: nbt.string('minecraft:water') }) }))).toBe('mB')
+    // 形の分からないタンク・生データなしは版で決める（0.5.1 は droplet、6.0 は mB）
+    expect(fluidUnitOf(bp(2975), tanks(nbt.compound({ Amount: nbt.int(0) })))).toBe('droplet')
+    expect(fluidUnitOf(bp(3953), null)).toBe('mB')
+  })
+
+  it('[TP-PUMP-FLOW] 送る道のポンプの回転数：2つ以上のポンプを通る道は一番遅いもの。道が2つ以上なら一番速い道。回転数の分からない道は、分かる道がないときだけ', () => {
+    const speeds = (map: Record<number, number | null>) => (p: Vec3) => map[p[0]] ?? null
+    // 直列：スパウト (0) ← ポンプ (1) ← 管 (2) ← ポンプ (3) ← 水 (4)
+    const series = row([PUMP_W, GLASS, PUMP_W, WATER])
+    expect(spoutFluid(series, [0, 0, 0], speeds({ 1: 64, 3: 16 })).supply).toEqual({ 'minecraft:water': 16 })
+    expect(spoutFluid(series, [0, 0, 0], speeds({ 1: -64, 3: null })).supply).toEqual({ 'minecraft:water': 64 })
+    // 両側の道：水 (0) → 東へ押すポンプ (1) → スパウト (2) ← 西へ押すポンプ (3) ← 水 (4)
+    const both = blueprintFixture({ size: [5, 1, 1] })
+      .place([0, 0, 0], WATER[0], WATER[1])
+      .place([1, 0, 0], PUMP_E[0], PUMP_E[1])
+      .place([2, 0, 0], 'create:spout')
+      .place([3, 0, 0], PUMP_W[0], PUMP_W[1])
+      .place([4, 0, 0], WATER[0], WATER[1])
+      .toBlueprint()
+    expect(spoutFluid(both, [2, 0, 0], speeds({ 1: 16, 3: 64 })).supply).toEqual({ 'minecraft:water': 64 })
+    expect(spoutFluid(both, [2, 0, 0], speeds({ 1: 64, 3: 16 })).supply).toEqual({ 'minecraft:water': 64 })
+    expect(spoutFluid(both, [2, 0, 0], speeds({ 1: null, 3: 16 })).supply).toEqual({ 'minecraft:water': 16 })
+    expect(spoutFluid(both, [2, 0, 0], speeds({ 1: 16, 3: null })).supply).toEqual({ 'minecraft:water': 16 })
+    expect(spoutFluid(both, [2, 0, 0], speeds({})).supply).toEqual({ 'minecraft:water': null })
+  })
+
+  it('[TP-PUMP-FLOW] 3つ以上の面がつながる管を通れば branched。送られない道の管は数えない', () => {
+    const tee: Piece = ['create:fluid_pipe', { north: 'false', south: 'false', east: 'true', west: 'true', up: 'true', down: 'false', waterlogged: 'false' }]
+    expect(spoutFluid(row([PUMP_W, tee, WATER]), [0, 0, 0], () => 32)).toMatchObject({ branched: true, candidates: ['minecraft:water'] })
+    expect(spoutFluid(row([PUMP_W, GLASS, WATER]), [0, 0, 0], () => 32).branched).toBe(false)
+    // 止まったポンプの先の分かれる管は数えない
+    expect(spoutFluid(row([PUMP_W, tee, WATER]), [0, 0, 0], () => 0).branched).toBe(false)
+  })
+})
+
+describe('アイテムドレインの抜く管とポンプ（#305）', () => {
+  /** ドレイン (0,0,0) から東へ pieces を並べる */
+  const drainRow = (pieces: readonly Piece[]) => {
+    const fx = blueprintFixture({ size: [pieces.length + 1, 1, 1] }).place([0, 0, 0], 'create:item_drain')
+    pieces.forEach(([id, props, data], i) => fx.place([i + 1, 0, 0], id, props ?? {}, data))
+    return fx.toBlueprint()
+  }
+  const NONE = { connected: false, pumped: false, rpm: null, assumedPumps: [], offEdge: false, branched: false }
+
+  it('[TP-ITEM-DRAIN-RATE] ドレインから離れる向きに押す回っているポンプが吸う。ドレインへ押す・止まったポンプは吸わない', () => {
+    expect(drainOutlet(drainRow([PUMP_E]), [0, 0, 0], () => 64)).toEqual({ ...NONE, connected: true, pumped: true, rpm: 64 })
+    expect(drainOutlet(drainRow([PUMP_E]), [0, 0, 0], () => -16)).toMatchObject({ pumped: true, rpm: 16 })
+    expect(drainOutlet(drainRow([PUMP_E]), [0, 0, 0])).toEqual({ ...NONE, connected: true, pumped: true, assumedPumps: [[1, 0, 0]] })
+    expect(drainOutlet(drainRow([PUMP_W]), [0, 0, 0], () => 64)).toEqual({ ...NONE, connected: true })
+    expect(drainOutlet(drainRow([PUMP_E]), [0, 0, 0], () => 0)).toEqual({ ...NONE, connected: true })
+    // 軸の違うポンプ、ドレインの側につながらない管は、抜く管でない
+    expect(drainOutlet(drainRow([['create:mechanical_pump', { facing: 'up', waterlogged: 'false' }]]), [0, 0, 0], () => 64)).toEqual(NONE)
+    expect(drainOutlet(drainRow([['create:mechanical_pump', {}]]), [0, 0, 0], () => 64)).toEqual(NONE)
+    expect(drainOutlet(drainRow([['create:glass_fluid_pipe', { axis: 'z', waterlogged: 'false' }]]), [0, 0, 0], () => 64)).toEqual(NONE)
+    expect(drainOutlet(drainRow([['minecraft:stone']]), [0, 0, 0], () => 64)).toEqual(NONE)
+  })
+
+  it(`[TP-ITEM-DRAIN-RATE] 管をたどる。ポンプまでの管は ${DEFAULT_FLUID_RANGES.pumpRange - 1} ブロックまで。管が設計図の外へ続けば offEdge、分かれれば branched`, () => {
+    expect(drainOutlet(drainRow([...pipes(15), PUMP_E]), [0, 0, 0], () => 64)).toMatchObject({ connected: true, pumped: true, rpm: 64 })
+    expect(drainOutlet(drainRow([...pipes(16), PUMP_E]), [0, 0, 0], () => 64)).toEqual({ ...NONE, connected: true })
+    expect(drainOutlet(drainRow([GLASS, GLASS]), [0, 0, 0], () => 64)).toEqual({ ...NONE, connected: true, offEdge: true })
+    const tee: Piece = ['create:fluid_pipe', { north: 'false', south: 'false', east: 'true', west: 'true', up: 'true', down: 'false', waterlogged: 'false' }]
+    expect(drainOutlet(drainRow([tee, PUMP_E]), [0, 0, 0], () => 64)).toEqual({ ...NONE, connected: true, pumped: true, rpm: 64, offEdge: true, branched: true })
+    // ドレインのそばの設計図の端は数えない
+    expect(drainOutlet(drainRow([]), [0, 0, 0], () => 64)).toEqual(NONE)
+  })
+
+  it('[TP-ITEM-DRAIN-RATE] 輪になった管は、近い方の距離でだけたどる。吸うポンプが2つ以上なら一番速いもの', () => {
+    const p = (open: string[]): Record<string, string> => {
+      const props: Record<string, string> = { waterlogged: 'false' }
+      for (const d of ['north', 'south', 'east', 'west', 'up', 'down']) props[d] = open.includes(d) ? 'true' : 'false'
+      return props
+    }
+    // ドレイン (1,0,0) の東 (2,0,0) と西 (0,0,0) から管が南へ回り、(0..2,0,1) でつながる。南の (1,0,2) に南へ押すポンプ
+    const loop = blueprintFixture({ size: [3, 1, 3] })
+      .place([1, 0, 0], 'create:item_drain')
+      .place([0, 0, 0], 'create:fluid_pipe', p(['east', 'south']))
+      .place([2, 0, 0], 'create:fluid_pipe', p(['west', 'south']))
+      .place([0, 0, 1], 'create:fluid_pipe', p(['north', 'east']))
+      .place([1, 0, 1], 'create:fluid_pipe', p(['west', 'east', 'south']))
+      .place([2, 0, 1], 'create:fluid_pipe', p(['north', 'west']))
+      .place([1, 0, 2], 'create:mechanical_pump', { facing: 'south', waterlogged: 'false' })
+      .toBlueprint()
+    expect(drainOutlet(loop, [1, 0, 0], () => 32)).toMatchObject({ connected: true, pumped: true, rpm: 32, branched: true })
+    // 両側のポンプ
+    const both = blueprintFixture({ size: [3, 1, 1] })
+      .place([0, 0, 0], PUMP_W[0], PUMP_W[1])
+      .place([1, 0, 0], 'create:item_drain')
+      .place([2, 0, 0], PUMP_E[0], PUMP_E[1])
+      .toBlueprint()
+    expect(drainOutlet(both, [1, 0, 0], (q) => (q[0] === 0 ? 16 : 64)).rpm).toBe(64)
+    expect(drainOutlet(both, [1, 0, 0], (q) => (q[0] === 0 ? 64 : null))).toMatchObject({ rpm: 64, assumedPumps: [[2, 0, 0]] })
+  })
+
+  it('[TP-ITEM-DRAIN-RATE] 1個から抜く量：液体のバケツは 1 バケツ、ポーションは瓶1本（Forge 250 mB、Fabric 27000 droplet）。レシピは読まない', () => {
+    const bucket = emptyItem('minecraft:water_bucket', null)!
+    const potion = emptyItem('minecraft:potion', null)!
+    expect([drainedAmount(bucket, 'mB'), drainedAmount(bucket, 'droplet')]).toEqual([1000, 81000])
+    expect([drainedAmount(potion, 'mB'), drainedAmount(potion, 'droplet')]).toEqual([250, 27000])
+    const book = {
+      recipes: [{ id: 'x:empty', type: 'create:emptying', items: ['x:jar'], tags: [], duration: 0, results: [{ item: 'x:empty_jar', count: 1, chance: 1 }] }],
+      scriptsChangeRecipes: false,
+      itemTags: {},
+    }
+    expect(drainedAmount(emptyItem('x:jar', book)!, 'mB')).toBeNull()
+    expect(fillItem('minecraft:bucket', 'minecraft:water', null)?.drained).toBeNull()
   })
 })

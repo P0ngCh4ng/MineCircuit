@@ -232,7 +232,8 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   | `superheated` | `seething` だけ |
 
   真下のブロックの熱の強さ：ブレイズバーナー（`create:blaze_burner`）は下の `TP-BURNER-HEAT`。火のついたブレイズバーナー（`create:lit_blaze_burner`）、マグマブロック、溶岩、火・ソウルファイア、火のついた焚き火・ソウル焚き火（`lit=true`）は `smouldering`（タグ `create:passive_boiler_heaters`）。ほかは熱なし。
-- `TP-BASIN-FLUID` 液体の材料（`TP-RECIPE-INGREDIENTS`）は、ベイスンに届く液体の中にあること。届く液体は、ベイスンの生データのタンク（`InputTanks`）の液体と、ベイスンにつながった液体の管を、回っているポンプが送る液体（スパウトと同じたどり方。`TP-SPOUT-FLUID`・`TP-SPOUT-PUMP`・`TP-SPOUT-VALVE`。ベイスンでは下の面からもたどる）。管の先にあってもポンプで送られないなら、その理由をプローブに出す。管が設計図の外へ続くなら、外から届くとみなして仮定に載せる。量は見ず、液体が入り続けるとして仮定に載せる。液体の材料が2つ以上のレシピは、液体の材料ごとに、合う液体が届くこと（`BasinRecipe.apply` は液体の材料を1つずつ探す。`TP-RECIPE-INGREDIENT-LIST` の並びを読めないレシピは、どれか1つに合う液体が届けば満たすとする）。
+- `TP-BASIN-FLUID` 液体の材料（`TP-RECIPE-INGREDIENTS`）は、ベイスンに届く液体の中にあること。届く液体は、ベイスンの生データのタンク（`InputTanks`）の液体と、ベイスンにつながった液体の管を、回っているポンプが送る液体（スパウトと同じたどり方。`TP-SPOUT-FLUID`・`TP-SPOUT-PUMP`・`TP-SPOUT-VALVE`。ベイスンでは下の面からもたどる）。管の先にあってもポンプで送られないなら、その理由をプローブに出す。管が設計図の外へ続くなら、外から届くとみなして仮定に載せる。量は `TP-BASIN-FLUID-RATE` で抑え、液体が入り続けるとして仮定に載せる。液体の材料が2つ以上のレシピは、液体の材料ごとに、合う液体が届くこと（`BasinRecipe.apply` は液体の材料を1つずつ探す。`TP-RECIPE-INGREDIENT-LIST` の並びを読めないレシピは、どれか1つに合う液体が届けば満たすとする）。
+- `TP-BASIN-FLUID-RATE` 管から送られる液体の量（#305）：レシピの液体の材料（1つ目の液体の材料の `amount`）が管からだけ届くとき（生データのタンクにその液体がないとき）、1分に処理できる回数を「送る量（`TP-PUMP-FLOW`。1分あたり）÷ 1回に使う液体の量」までにする。生データのタンクにある液体で処理するとき、量が分からないとき、送る量が分からないときは抑えない。
 - `TP-BASIN-FILTER` ベイスンのフィルター（生データの `Filter`）に、レシピのできる物（最初の結果）が合うこと（`TP-FILTER` と同じ照らし方）。できる物が液体だけのレシピは、フィルターを液体で照らす（`BasinRecipe.match`）。計算では液体のフィルターを照らせないので、フィルターがあれば合うとして仮定に載せる。
 - `TP-BASIN-FLUID-RESULT` できる物が液体だけのレシピ（`results` が液体だけ）は、届いた物を使い、液体をベイスンの出口のタンクに入れる。物の通り道はそこで終わり、プローブにできる液体を書く。液体の行き先（管・スパウトなど）は、この版ではたどらない。
 - `TP-BASIN-ORDER` 使えるレシピが2つ以上あれば、材料（アイテムの材料。液体は数えない）の数の多い順に並べて最初のものを使う（`BasinOperatingBlockEntity.getMatchingRecipes`）。同じ数なら、ゲームの順は決まっていないので、ID の名前順で最初のものを使い、仮定に載せる（`TP-RECIPE-TIE`）。材料の数は `TP-RECIPE-INGREDIENT-LIST` の並びの数（作業台のレシピは `TP-BASIN-CRAFTING` の数え方）。
@@ -671,6 +672,22 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 届く距離 R は、設定の `mechanicalPumpRange`（`create-server.toml` の `[fluids]`。なければ初期値 16。Create Astral は 25）。ポンプの前と後ろで別々に R ブロック。ポンプから管をたどり、ポンプから R − 1 ブロック目までの管に圧力が届く。その先の口（スパウト・液体の出どころ・次のポンプ）までは、ポンプから R ブロック以内。2つのポンプを向きをそろえてつなげば（前のポンプの前の面が、次のポンプの後ろにつながる）、次のポンプからまた R ブロック届く。
   - 計算では、スパウトから管をさかのぼり、スパウトの側へ押すポンプ（スパウトの側の面が前）で、回っているものを通ったときだけ、その先の液体がスパウトへ届くとする。止まったポンプ・逆向きのポンプは液体を通さない。スパウトとポンプの間、ポンプと出どころの間は、どちらも R ブロック以内（間の管は R − 1 ブロックまで。初期値なら 16 と 15、Astral なら 25 と 24）。回転数は回転の計算の結果を使う。結果がないときは、回っているとして仮定に載せる。
   - 出典：`fluids/pump/PumpBlockEntity.java`（`distributePressureTo`・`isPullingOnSide`・`read`）、`fluids/FluidPropagator.java`（`getPumpRange`）、`infrastructure/config/CFluids.java`（`mechanicalPumpRange`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（#284）。0.5.1 も同じ：押す向きは `facing` だけで決まり（`isPullingOnSide` は `!front`）、回る向きは見ない。`Reversed=true` は読み込むときに `facing` を逆にする（`scheduleFlip`）。
+- `TP-PUMP-FLOW` ポンプが送る液体の量（#305）：
+  - 圧力：回っているポンプは、自分の口に |回転数| の圧力をかける（`PumpFluidTransferBehaviour.tick`）。その先の管には、ポンプからの距離ごとに、液体の行き先へ続く管の口の数で割った圧力をかける（`distributePressureTo` の `pressure / parallelBranches`。`parallelBranches` は、同じ距離の口の数 − 1、少なくとも 1）。分かれない1本の管なら、どこでも |回転数|。
+  - 送る量：液体の出どころ（ポンプが吸う側の端）の口の圧力を P とすると、1 tick に ⌊max(1, P / 2)⌋ mB を出どころから取り出す（`FluidNetwork.tick` の `transferSpeed`）。Fabric（0.5.1）は量を droplet で数え、⌊max(1, P / 2)⌋ × 81 droplet（同じ mB）。6.0 と 0.5.1 で同じ量。
+  - 例：256 RPM で 1 tick に 128 mB（2560 mB/秒）、64 RPM で 32 mB（640 mB/秒）、16 RPM で 8 mB（160 mB/秒）、1 RPM でも 1 mB（20 mB/秒）。
+  - 行き先が2つ以上なら、取り出した量を等しく分ける（受け取れない行き先の分は、ほかの行き先へ回す）。
+  - 管の口から世界の液体（水源のブロック・水浸しのブロック）を吸うときは、1回に 1 バケツまで（`OpenEndedPipe` の `extract`）。吸った水源のブロックは消える（無限の水源なら、本体の決まりでまた水源になる）。
+  - 計算では：
+    1. 送る量は、液体の出どころから行き先（スパウト・ベイスン、ドレインなら抜く先）へたどった道のポンプの |回転数| で決める。ポンプを2つ以上通る道は、一番遅いポンプの回転数。2つ以上の道で同じ液体が届くときは、一番多く送る道を使う。
+    2. 管が分かれる（3つ以上の面がつながる管を通る）ときは、ゲームでは圧力が分かれ、行き先も分かれるので、送る量が減る。計算では分かれないとして、仮定に載せる。
+    3. 液体の出どころは尽きないとする（仮定に載せる）。
+    4. ポンプの回転数が分からない（回っているとしたポンプ。そのことは仮定に載せる）ときは、送る量で処理の数を抑えない。
+    5. 2 と 3 の仮定は、送る量で処理の数を抑えたとき（送る量が機械の処理できる数より少ないとき）だけ載せ、プローブに送る量と1分の数を書く。
+    6. 量の単位：行き先の生データのタンクが Fabric の形（`Variant`）なら droplet、Forge の形（`FluidName`・`id`）なら mB。生データのタンクがなければ版で決める（0.5.1 は droplet、6.0 は mB。`TP-VERSION`）。レシピの液体の量も同じ単位とみなす（Fabric の Create は droplet で書く）。
+  - 出典：`fluids/pump/PumpBlockEntity.java`（`distributePressureTo`・`PumpFluidTransferBehaviour`）、`fluids/FluidNetwork.java`（`tick` の `transferSpeed`、行き先に分ける所）、`fluids/PipeConnection.java`（`manageFlows`）、`fluids/OpenEndedPipe.java`（`extract`・`removeFluidFromSpace`）。Create Fabric 0.5.1-f（`730774c`）と 6.0 のソースで確かめた（6.0 は `transferSpeed` に 81 を掛けない）。
+- `TP-SPOUT-RATE` スパウトが1分に液体を入れられる数（#305）：min(1200 ÷ 20 = 60 個、送る量（1分あたり）÷ 1回に入れる量)。管から送られるとき（`TP-PUMP-FLOW`）だけ送る量で抑える。1回に入れる量（レシピの `amount`）が分からないとき、送る量が分からないとき、タンクの中身だけで入れるとき（`TP-SPOUT-REFILL`）は 60 個。スパウトは律速の機械に入る（`TP-BOTTLENECK-MACHINES`）。処理できる数を超えて届いた物は、スパウトの下で待つ（処理されない分は先へ流れない）。
+  - 例：64 RPM のポンプ（1 tick に 32 mB）で水入り瓶（Forge は 250 mB）を作ると、32 × 1200 ÷ 250 = 153.6 個/分なので 60 個/分。8 RPM（1 tick に 4 mB）なら 4 × 1200 ÷ 250 = 19.2 個/分。
 - `TP-SPOUT-REFILL` スパウトのタンクの中身と補給：
   - スパウトのタンクは、液体を入れるたびに減る。空になると、液体を入れられる物はスパウトの下で止まる（`whenItemHeld` は、タンクが空なら `HOLD`）。続けて入れるには、ポンプで管から補給され続ける必要がある。
   - 計算では、生データのタンクに液体があればその液体を使う。そのうえで、回っているポンプが管でスパウトに液体を送っていなければ、「タンクの中身を使い切ると止まる」と仮定に載せる（物は止めずに、入れ続けるとして計算する）。
@@ -682,8 +699,12 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 出典：`fluids/hosePulley/HosePulleyBlock.java`（`hasPipeTowards`）、`fluids/hosePulley/HosePulleyBlockEntity.java`（`write` の `Tank`・`Offset`、タンクの大きさ）、`infrastructure/config/CFluids.java`（`hosePulleyRange`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（管の口は `facing` の反時計回りの面で同じ。#284）。真下の見方は、このアプリの決めごと（ホースの長さ `Offset` は見ない）。
 - `TP-SPOUT-VALVE` 液体のバルブ（`create:fluid_valve`）：
   - 管の軸は、`facing` の軸ではない。x・y・z の順で `facing` の軸を除いた2つのうち、`axis_along_first=false` なら1つ目、`true` なら2つ目（`FluidValveBlock.getPipeAxis`）。例：`facing=north` なら、`false` で x、`true` で y。回転の軸（`ST-AXIS-DIRECTIONAL`）とも違う。
-  - 開くのは、バルブの回転数が正のときだけ（`FluidValveBlockEntity.onSpeedChanged` が、正なら開く向きに、0 か負なら閉じる向きに針を動かし、針に合わせて `enabled` を付け直す。閉じたバルブは液体を通さない）。計算では回転の計算の結果を使い、結果がないときは保存された `enabled` を使う。
-  - 出典：`fluids/pipes/valve/FluidValveBlock.java`（`getPipeAxis`）、`fluids/pipes/valve/FluidValveBlockEntity.java`（`onSpeedChanged`・`tick`・`ValvePipeBehaviour`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（0.5.1 も回転数が正 `speed > 0` のときだけ開く。#284）。
+  - 液体を通すのは、ブロック状態が `enabled=true` のときだけ（`ValvePipeBehaviour.canPullFluidFrom`）。
+  - `enabled` は針（`pointer`。生データの `Pointer` の `Value`・`Target`・`Speed`）で決まる。回転数が変わると（`onSpeedChanged`）、針は、回転数が正なら 1 へ、0 か負なら 0 へ、1 tick に min(1, |回転数| ÷ 320) ずつ動く（`getChaseSpeed`）。針が 1 に着くと `enabled=true`、0 に着くと `enabled=false` にする（`tick`）。開き切る・閉じ切るまで ⌈320 ÷ |回転数|⌉ tick（16 RPM で 20 tick）。
+  - 回転数が 0 のときは、針の速さも 0 なので、針はその場で止まり、`enabled` は変わらない。回っていたバルブが止まっても、開いていれば開いたまま、閉じていれば閉じたまま（#305 で直した。前は 0 なら閉じるとしていた）。
+  - 回転数の符号は、バルブの回転の軸（`ST-AXIS-DIRECTIONAL`。管の軸とは違う）の正の向きが基準で、ほかの回るブロックと同じ（`getSpeed`）。バルブの `facing` で符号は逆にならない（`onSpeedChanged` は `getSpeed() > 0` だけを見る。バルブは回転数の符号を変えるブロックでない）。回転の軸が同じなら、`facing` が逆向きのバルブも同じ回転数で開く。
+  - 計算では：回転数が正なら開き、負なら閉じる。0 のときと、回転の計算の結果がないときは、保存された状態を使う：生データの `Pointer` の `Value` が 1 なら開き、0 なら閉じる。それ以外（`Pointer` がない・途中の値）は、ブロック状態の `enabled`。
+  - 出典：`fluids/pipes/valve/FluidValveBlock.java`（`getPipeAxis`）、`fluids/pipes/valve/FluidValveBlockEntity.java`（`onSpeedChanged`・`getChaseSpeed`・`tick`・`write`・`ValvePipeBehaviour`）、`kinetics/base/DirectionalAxisKineticBlock.java`（`getRotationAxis`）、`foundation/utility/animation/LerpedFloat.java`（`tickChaser`・`Chaser.LINEAR`・`writeNBT`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（どちらも `speed > 0` のときだけ開く向きに動かす。#284・#305）。
 - 出典：`fluids/spout/SpoutBlockEntity.java`（`below(2)`、`onItemReceived`・`whenItemHeld`）、`fluids/spout/FillingBySpout.java`、`fluids/transfer/GenericItemFilling.java`、`kinetics/belt/behaviour/BeltProcessingBehaviour.java`。液体の管のたどり方は、このアプリの決めごと。
 
 #### アイテムドレイン（`create:item_drain`）
@@ -697,7 +718,12 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   2. 材料に合う `create:emptying` のレシピ。2つ以上あれば ID の名前順で最初のもの（仮定に載せる）。
   3. なければ、液体の入った物：液体のバケツ（ID が `_bucket` で終わるもの。空のバケツと粉雪のバケツ `powder_snow_bucket` を除く）は、空のバケツ（`minecraft:bucket`）。
   4. どれでもなければ、物は変わらず、止まらずに通り抜ける。
-- 抜いた液体はドレインのタンク（1500 mB。Fabric は 121500 droplet）に入り、管で運ばれる。抜く管がなければ、タンクが満杯になって止まる（`TP-JAM-DRAIN`）。計算では、管の先の液体の行き先と流量はたどらない（「この版で扱わないもの」の液体の流量）。
+- 抜いた液体はドレインのタンク（1500 mB。Fabric は 121500 droplet）に入り、管で運ばれる。抜く管がなければ、タンクが満杯になって止まる（`TP-JAM-DRAIN`）。計算では、管の先の液体の行き先はたどらない。
+- `TP-ITEM-DRAIN-RATE` 抜いた液体を運び出す量（#305）：管の液体は、ポンプの圧力でだけ動く（`TP-SPOUT-PUMP`）。ドレインから管をたどり、ドレインから離れる向きに押す（ドレインの側から吸う）回っているポンプが R ブロック以内にあれば、そのポンプが送る量（`TP-PUMP-FLOW`）で運び出す。
+  - 1分に液体を抜ける数 = min(60 個、送る量（1分あたり）÷ 1個から抜く量)。1個から抜く量は、液体のバケツなら 1 バケツ（1000 mB。Fabric は 81000 droplet）、ポーションなら瓶1本（250 mB。Fabric は 27000 droplet）（`GenericItemEmptying`・`PotionFluidHandler.getFluidFromPotionItem`）。`create:emptying` のレシピの量は読まないので、レシピで抜く物は 60 個。ドレインは律速の機械に入る。
+  - 抜く管はあるが、吸うポンプが見つからない（ポンプがない・止まっている・向きが逆・遠すぎる）ときは、液体は運び出されず、タンクが満杯になると物は止まる（`TP-JAM-DRAIN` と同じ）。管が設計図の外へ続くときは、外のポンプで運び出されるかもしれないので止めず、仮定に載せる。
+  - 量の単位は、ドレインの生データのタンクの形で決める（`TP-PUMP-FLOW` の 6）。抑えたときは、抜いた液体の行き先が受け取り続けるとして仮定に載せる。
+  - 出典：`fluids/drain/ItemDrainBlockEntity.java`、`fluids/transfer/GenericItemEmptying.java`、`fluids/potion/PotionFluidHandler.java`。ポンプをたどる向きと距離は、スパウトのたどり方（`TP-SPOUT-PUMP`）を逆にしたもの（このアプリの決めごと）。
 - 先へ送る：反対の面の先のブロックが受け取るなら渡し、受け取らなければ放り出す。
 - 計算では：上からと、入れ物として入れた物（機械アーム・ファンネル）は、ドレインに置かれ、取り出すファンネル・機械アームで先へ。
 - 出典：`fluids/drain/ItemDrainBlockEntity.java`（`itemMovementPerTick`、`FILLING_TIME`）、`fluids/transfer/GenericItemEmptying.java`
@@ -756,7 +782,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-BOTTLENECK-IO` 入る数は、たどった物の入口の数の合計。出る数は、溜まる所（先がない入れ物）に届く数の合計。物の種類は分けずに足す。
 - `TP-BOTTLENECK-HEADROOM` 律速の使用率が 100% 以下なら、入る数を「入る数 ÷ 使用率」まで増やせる（どの機械も、届く数は入る数に比例するため）。
 - `TP-BOTTLENECK-OVER` 100% を超えたら、律速の機械は追いつかない（計算の問題「処理が追いつかない」も出る）。そのとき下流の機械に届く数は、上流で処理できた分だけになる。2つ以上の機械が追いつかないときは、入る数を減らしたときの律速が変わることがあるので、増やせる数・減らす数は出さない。
-- `TP-BOTTLENECK-MACHINES` 処理できる数が決まるのは、レシピで処理した機械（石臼・粉砕ホイール・ソー・ミキサー・プレス）だけ。運ぶブロック（ベルト・機械アーム・ファンネル）は、1回に運ぶ山の大きさで輸送量が大きく変わるので、この版では律速に入れない。
+- `TP-BOTTLENECK-MACHINES` 処理できる数が決まるのは、レシピで処理した機械（石臼・粉砕ホイール・ソー・ミキサー・プレス）と、液体を入れる・抜く機械（スパウト `TP-SPOUT-RATE`・アイテムドレイン `TP-ITEM-DRAIN-RATE`。#305）だけ。運ぶブロック（ベルト・機械アーム・ファンネル）は、1回に運ぶ山の大きさで輸送量が大きく変わるので、この版では律速に入れない。
 - `TP-BOTTLENECK-NO-PACK` Modpack がなく、レシピが分からない機械は、プローブの「処理時間」と同じく Create の初期値の処理時間（「どのレシピか」の 5）で処理できる数を出し、律速に入れる。出どころは仮定になる。機械でできる物は分からないので出る数に入らず、まとめの行にそう書く。
 - `TP-BOTTLENECK-NONE` 処理する機械が1つもなければ、律速は出さず、入る数と出る数だけを出す。
 
@@ -820,7 +846,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 運ぶブロック（ベルト・機械アーム・ファンネル）の輸送量で決まる律速（上の「律速（#168）」）。
 - シュートの扇風機の風と、扇風機の風が物を押し流す動き。規則は「物の動き（#233）」の「扇風機」に書いた。扇風機の処理は #235 で計算に入れた。
 - チェーンコンベアとパッケージ（Create 6.0 だけにある）。
-- 液体（ポンプ・パイプ）の流量。
+- 液体の管が分かれるときの、圧力の分かれ方と行き先への分け方（`TP-PUMP-FLOW`。分かれないとして仮定に載せる）。液体の出どころが尽きること。
 - ワールドのデータパックのレシピ。
 - KubeJS のスクリプトのうち、上の「KubeJS のスクリプトのレシピ」の表にない呼び出しで作るレシピ（`forEachRecipe` でほかの種類から作るもの、Java のクラスを使うものなど）。
 - 動く仕掛け（Contraption）のドリルやハーベスター。
