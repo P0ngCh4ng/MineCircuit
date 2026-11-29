@@ -40,11 +40,11 @@ describe('試験台', () => {
       })
 
       it('計算が考えたとおりに回り・流れる（内蔵の初期値）。範囲外の仮定、読めない状態、ゲームで外れる置き方がない', async () => {
-        const result = await runCreateStress(rig.build().toBlueprint(), { pack: null, ports: [...(rig.ports ?? [])], mode: 'saved' })
+        const result = await (rig.calc ?? runCreateStress)(rig.build().toBlueprint(), { pack: null, ports: [...(rig.ports ?? [])], mode: 'saved' })
         expect(rig.check(result)).toEqual([])
         expect(result.assumptions.filter((a) => a.message === OUT_OF_RANGE_NOTE)).toEqual([])
         expect(result.issues.filter((i) => i.message.includes('ブロック状態'))).toEqual([])
-        expect(result.issues.filter((i) => i.message.includes('設置の規則')).map((i) => i.message), 'ゲームで外れる置き方').toEqual([])
+        if (!rig.allowPlacementIssues) expect(result.issues.filter((i) => i.message.includes('設置の規則')).map((i) => i.message), 'ゲームで外れる置き方').toEqual([])
         for (const w of rig.watch) expect(result.probes?.some((p) => p.pos.join() === w.pos.join()), `${w.label} のプローブ`).toBe(true)
       })
     })

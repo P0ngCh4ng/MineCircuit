@@ -3,72 +3,12 @@
 // リポジトリには .nbt を入れない。どれも Create Astral（Create 0.5.1 Fabric、1.18.2）向け。
 // ブロック状態は、ゲームが保存するのと同じ項目をすべて書く（Create Astral の説明画面の設計図のパレットで確かめた）。
 
-import type { CalcResult } from '../../../src/calc/calcPlugin'
 import { planBeltConnection } from '../../../src/calc/create/createBeltConnector'
-import { CREATE_STRESS_PLUGIN_ID, ITEM_INPUT_PORT_KIND } from '../../../src/calc/create/kineticGraph'
-import type { VirtualPort } from '../../../src/calc/virtualPort'
-import { nbt, type RawNbt } from '../../../src/domain/nbt'
-import type { Vec3 } from '../../../src/domain/vec3'
-import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
+import type { BlueprintFixture } from '../blueprintFixture'
+import { CONDITION_RIGS } from './conditionRigs'
+import { controller, expectRpm, hasIssue, itemInput, motor, overloaded, rig, type TestRig, W } from './rigHelpers'
 
-export interface RigWatch {
-  readonly pos: Vec3
-  /** ゲームで見るブロックの呼び方（「プレス」など） */
-  readonly label: string
-}
-
-export interface TestRig {
-  /** ファイル名（.nbt を除く） */
-  readonly id: string
-  readonly issue: number
-  readonly title: string
-  /** 確かめる規則 ID */
-  readonly rules: readonly string[]
-  readonly build: () => BlueprintFixture
-  /** 計算で使う仮の入出力（.nbt には入らない）。物の入口など */
-  readonly ports?: readonly VirtualPort[]
-  /** ゲームですること */
-  readonly steps: readonly string[]
-  /** 期待値の表に、計算のプローブの値を出すブロック */
-  readonly watch: readonly RigWatch[]
-  /** Modpack なし（内蔵の初期値）で計算したときに成り立つこと。向きと流れの確かめ。成り立たないことの一覧を返す */
-  readonly check: (r: CalcResult) => string[]
-}
-
-/** 試験台の DataVersion（1.18.2） */
-export const RIG_DATA_VERSION = 2975
-
-const W = { waterlogged: 'false' }
-
-function motor(rpm: number): RawNbt {
-  return nbt.compound({ id: nbt.string('create:motor'), ScrollValue: nbt.int(rpm) })
-}
-
-function controller(rpm: number): RawNbt {
-  return nbt.compound({ id: nbt.string('create:rotation_speed_controller'), ScrollValue: nbt.int(rpm) })
-}
-
-function rig(): BlueprintFixture {
-  return blueprintFixture({ dataVersion: RIG_DATA_VERSION })
-}
-
-function rpmAt(r: CalcResult, pos: Vec3): number | null {
-  return r.rotations?.find((x) => x.pos.join() === pos.join())?.rpm ?? null
-}
-
-/** pos の回転数が want でなければ、そのことを返す */
-function expectRpm(r: CalcResult, pos: Vec3, want: number): string[] {
-  const got = rpmAt(r, pos)
-  return got === want ? [] : [`${pos.join(',')} の回転数が ${want} でなく ${got}`]
-}
-
-function overloaded(r: CalcResult, pos: Vec3): boolean {
-  return r.rotations?.find((x) => x.pos.join() === pos.join())?.overloaded ?? false
-}
-
-function hasIssue(r: CalcResult, text: string): boolean {
-  return r.issues.some((i) => i.message.includes(text))
-}
+export { RIG_DATA_VERSION, type RigWatch, type TestRig } from './rigHelpers'
 
 /**
  * 例1（create-stress.md）。水車・大歯車・小歯車・プレス2台。応力計はプレスの南。
@@ -284,10 +224,6 @@ const STRESS_RIGS: readonly TestRig[] = [
   },
 ]
 
-function itemInput(pos: Vec3, item: string, rate: number): VirtualPort {
-  return { id: `input-${item}`, pos, pluginId: CREATE_STRESS_PLUGIN_ID, kind: ITEM_INPUT_PORT_KIND, params: { rate }, items: { item } }
-}
-
 /** 回転数ごとに作る試験台の回転数 */
 export const RIG_SPEEDS = [16, 64, 256] as const
 
@@ -448,4 +384,4 @@ const START_RIGS: readonly TestRig[] = [
   },
 ]
 
-export const TEST_RIGS: readonly TestRig[] = [...STRESS_RIGS, ...THROUGHPUT_RIGS, ...START_RIGS]
+export const TEST_RIGS: readonly TestRig[] = [...STRESS_RIGS, ...THROUGHPUT_RIGS, ...START_RIGS, ...CONDITION_RIGS]

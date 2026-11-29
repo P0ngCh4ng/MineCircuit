@@ -31,6 +31,7 @@ function section(rig: TestRig, result: CalcResult): string {
     '',
     ...rig.steps.map((s, i) => `${i + 1}. ${s}`),
     '',
+    ...(rig.appChecks?.length ? ['MineCircuit で開いて見ること：', '', ...rig.appChecks.map((s) => `- ${s}`), ''] : []),
     '| ブロック | 項目 | アプリの期待値 | ゲームで測った値 |',
     '| --- | --- | --- | --- |',
     ...rows,
@@ -55,7 +56,7 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
     for (const rig of TEST_RIGS) {
       const fx = rig.build()
       writeFileSync(join(OUT, `${rig.id}.nbt`), await fx.toNbtBytes())
-      const result = await runCreateStress(fx.toBlueprint(), { pack, ports: [...(rig.ports ?? [])], mode: 'saved' })
+      const result = await (rig.calc ?? runCreateStress)(fx.toBlueprint(), { pack, ports: [...(rig.ports ?? [])], mode: 'saved' })
       sections.push(section(rig, result))
     }
     writeFileSync(join(OUT, '手順.md'), sections.join('\n'), 'utf8')
