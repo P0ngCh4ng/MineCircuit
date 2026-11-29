@@ -46,8 +46,7 @@ export function craftingCells(recipe: ProcessingRecipe): (CraftingIngredient | n
   // 空きの行と列は、端のものだけを除く（ShapedRecipe の shrink）
   const filledRows = rows.flatMap((r, i) => (r.some((c) => c !== null) ? [i] : []))
   const filledCols = Array.from({ length: width }, (_, i) => i).filter((i) => rows.some((r) => r[i] !== null))
-  // 読み込み（readCraftingRecipe）は空きだけの並びを読まない
-  /* v8 ignore next */
+  /* v8 ignore next -- 読み込み（readCraftingRecipe）は空きだけの並びを読まない */
   if (filledRows.length === 0) return []
   const [top, bottom] = [filledRows[0]!, filledRows[filledRows.length - 1]!]
   const [left, right] = [filledCols[0]!, filledCols[filledCols.length - 1]!]
