@@ -1,5 +1,6 @@
 // 水車が周りの液体の流れから FlowScore を決める（ST-WATER-WHEEL-FLOW）。
 // 出典は Create の WaterWheelBlockEntity（determineAndApplyFlowScore・getFlowVectorAtPosition）。
+import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidField } from '../fluidFlow'
@@ -30,6 +31,57 @@ export function waterWheelOffsets(axis: Axis, large: boolean): Vec3[] {
     for (const side of [-1, 0, 1]) result.push(make(s, side), make(side, s))
   }
   return result
+}
+
+/** 置き換えられるブロック（BlockState.canBeReplaced が true のもの。よく使うものだけ） */
+const REPLACEABLE = new Set([
+  'minecraft:air',
+  'minecraft:cave_air',
+  'minecraft:void_air',
+  'minecraft:water',
+  'minecraft:lava',
+  'minecraft:bubble_column',
+  'minecraft:short_grass',
+  'minecraft:tall_grass',
+  'minecraft:fern',
+  'minecraft:large_fern',
+  'minecraft:dead_bush',
+  'minecraft:seagrass',
+  'minecraft:tall_seagrass',
+  'minecraft:vine',
+  'minecraft:fire',
+  'minecraft:soul_fire',
+  'minecraft:light',
+  'minecraft:structure_void',
+])
+
+function isReplaceable(state: BlockState): boolean {
+  const id = state.id.toString()
+  if (id === 'create:water_wheel_structure') return true
+  if (id === 'minecraft:snow') return state.properties.layers === '1'
+  return REPLACEABLE.has(id)
+}
+
+/** 大きな水車の周りの空き（ST-WATER-WHEEL-LARGE-SPACE）。ふさいでいるマスと、設計図の外があったか */
+export function largeWheelSpace(bp: Blueprint, pos: Vec3, axis: Axis): { blocked: Vec3 | null; outside: boolean } {
+  const a = AXES.indexOf(axis)
+  let outside = false
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const d: Vec3 = [dx, dy, dz]
+        if (d[a] !== 0 || (dx === 0 && dy === 0 && dz === 0)) continue
+        const p = addVec3(pos, d)
+        if (!bp.locate(p)) {
+          outside = true
+          continue
+        }
+        const state = bp.get(p)
+        if (state && !isReplaceable(state)) return { blocked: p, outside }
+      }
+    }
+  }
+  return { blocked: null, outside }
 }
 
 /** 中心からマスへの向きを軸のまわりに 90° 回したもの（羽の進む向き） */

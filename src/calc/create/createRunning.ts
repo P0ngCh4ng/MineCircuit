@@ -4,7 +4,7 @@
 
 import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
-import { DIRECTIONS, directionVector, isDirection, type Direction } from '../../domain/direction'
+import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { NbtTag, RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { AssumptionLog } from '../assumptionLog'
@@ -33,30 +33,86 @@ function isTank(state: BlockState | null): boolean {
 /** 熱：'passive' は弱い熱。数は強い熱の量。なしは 0 */
 type Heat = number | 'passive'
 
-/** ボイラーの真下のブロックの熱（ST-RUN-BOILER-HEAT）。燃料のないブレイズバーナーは、燃料を入れたとみなしたかを返す */
-function heatOf(state: BlockState | null): { heat: Heat; fuelAssumed: boolean } {
-  if (!state) return { heat: 0, fuelAssumed: false }
+/** 燃料について仮定したこと（ST-RUN-BOILER-HEAT）。empty は燃料のないバーナー、keep は今の燃料が続くとみなしたもの */
+type FuelNote = 'empty' | 'keep' | 'cake' | null
+
+const PASSIVE_HEATERS = new Set([
+  'minecraft:magma_block',
+  'minecraft:lava',
+  'minecraft:fire',
+  'minecraft:soul_fire',
+  'create:lit_blaze_burner',
+])
+
+/** ボイラーの真下のブロックの熱（ST-RUN-BOILER-HEAT）。ブレイズバーナーは、燃料について仮定したことを返す */
+function heatOf(state: BlockState | null, be: RawNbt | null): { heat: Heat; fuel: FuelNote } {
+  if (!state) return { heat: 0, fuel: null }
   const id = state.id.toString()
   if (id === 'create:blaze_burner') {
+    // クリエイティブのケーキを入れたバーナーは、燃料が切れない
+    const creative = nbtBoolean(be, 'isCreative') === true
     switch (state.properties.blaze) {
       case 'seething':
-        return { heat: 2, fuelAssumed: false }
+        return { heat: 2, fuel: creative ? null : 'cake' }
       case 'kindled':
       case 'fading':
-        return { heat: 1, fuelAssumed: false }
+        return { heat: 1, fuel: creative ? null : 'keep' }
       case 'smouldering':
-        return { heat: 1, fuelAssumed: true }
+        return { heat: 1, fuel: 'empty' }
       default:
-        return { heat: 0, fuelAssumed: false }
+        return { heat: 0, fuel: null }
     }
   }
-  if (id === 'minecraft:magma_block' || id === 'minecraft:lava' || id === 'minecraft:fire' || id === 'minecraft:soul_fire') {
-    return { heat: 'passive', fuelAssumed: false }
-  }
+  if (PASSIVE_HEATERS.has(id)) return { heat: 'passive', fuel: null }
   if (id === 'minecraft:campfire' || id === 'minecraft:soul_campfire') {
-    return { heat: state.properties.lit === 'false' ? 0 : 'passive', fuelAssumed: false }
+    return { heat: state.properties.lit === 'false' ? 0 : 'passive', fuel: null }
   }
-  return { heat: 0, fuelAssumed: false }
+  return { heat: 0, fuel: null }
+}
+
+const FUEL_NOTES: Readonly<Record<Exclude<FuelNote, null>, string>> = {
+  empty: '燃料のないブレイズバーナーは、燃料を入れたとみなした',
+  keep: 'ブレイズバーナーの燃料は、入れ続けるとみなした（切れると熱が弱くなる）',
+  cake: 'ブレイズバーナーのブレイズケーキは、入れ続けるとみなした（切れると熱が 1 に下がる）',
+}
+
+/** 水を入れる口になる Create の管（ST-RUN-BOILER-WATER）。toTank はその管からタンクへの向き */
+function isCreateInlet(state: BlockState, toTank: Direction): boolean {
+  const path = state.id.path
+  const axis = state.properties.axis
+  const facing = state.properties.facing
+  switch (path) {
+    case 'fluid_pipe':
+    case 'encased_fluid_pipe':
+      return state.properties[toTank] === 'true'
+    case 'glass_fluid_pipe':
+    case 'fluid_valve':
+      return axis === directionAxis(toTank)
+    case 'mechanical_pump':
+      return facing !== undefined && isDirection(facing) && directionAxis(facing) === directionAxis(toTank)
+    case 'smart_fluid_pipe':
+      return true
+    default:
+      return false
+  }
+}
+
+/** ボイラーの組に水を入れる口（ST-RUN-BOILER-WATER）。create は Create の管、other はほかの Mod のブロック */
+function boilerInlet(bp: Blueprint, group: TankGroup): 'create' | 'other' | null {
+  const members = new Set(group.members.map(key))
+  let other = false
+  for (const tank of group.members) {
+    for (const d of DIRECTIONS) {
+      const p = addVec3(tank, directionVector(d))
+      if (members.has(key(p))) continue
+      const state = bp.get(p)
+      if (!state || isAir(state)) continue
+      const ns = state.id.namespace
+      if (ns === 'create' && isCreateInlet(state, oppositeDirection(d))) return 'create'
+      if (ns !== 'create' && ns !== 'minecraft') other = true
+    }
+  }
+  return other ? 'other' : null
 }
 
 /** 蒸気エンジンの付いている向き（SteamEngineBlock.getFacing）。床なら上、天井なら下、壁なら facing */
@@ -66,6 +122,28 @@ export function engineAttachedDirection(state: BlockState): Direction | null {
   if (face === 'ceiling') return 'down'
   const facing = state.properties.facing
   return facing && isDirection(facing) ? facing : null
+}
+
+/**
+ * 保存された powered_shaft を回す蒸気エンジンがあるか（ST-SOURCE-STEAM-ENGINE-VALID。PoweredShaftBlock.stillValid）。
+ * 見る位置が設計図の外にあり、中に見つからなければ 'unknown'
+ */
+export function poweredShaftEngine(bp: Blueprint, pos: Vec3, axis: string | undefined): 'valid' | 'invalid' | 'unknown' {
+  let outside = false
+  for (const d of DIRECTIONS) {
+    if (directionAxis(d) === axis) continue
+    const v = directionVector(d)
+    const enginePos: Vec3 = [pos[0] + 2 * v[0], pos[1] + 2 * v[1], pos[2] + 2 * v[2]]
+    if (!bp.locate(enginePos)) {
+      outside = true
+      continue
+    }
+    const state = bp.get(enginePos)
+    if (state?.id.toString() !== 'create:steam_engine') continue
+    // エンジンの軸の位置がこの軸か（向きは軸と垂直な d の反対なので、軸の向きの条件も満たす）
+    if (engineAttachedDirection(state) === oppositeDirection(d)) return 'valid'
+  }
+  return outside ? 'unknown' : 'invalid'
 }
 
 /** タンクの組1つ分。min は一番小さい角 */
@@ -133,23 +211,23 @@ function comparePos(a: Vec3, b: Vec3): number {
  * 動かしたときの蒸気エンジン（ST-RUN-BOILER-*・ST-RUN-STEAM-*）。
  * 軸の位置（'x,y,z'）ごとに、その軸を回すエンジン1台の効率と向きを返す
  */
-export function runningSteamEngines(bp: Blueprint, log: AssumptionLog): Map<string, RunningEngine> {
+export function runningSteamEngines(bp: Blueprint, log: AssumptionLog, issues: CalcIssue[]): Map<string, RunningEngine> {
   const byShaft = new Map<string, { shaft: Vec3; engines: RunningEngine[] }>()
   for (const group of tankGroups(bp, log)) {
     // 熱
     let active = 0
     let passive = false
-    let fuelAssumed = false
+    const fuel = new Set<Exclude<FuelNote, null>>()
     for (let dx = 0; dx < group.width; dx++) {
       for (let dz = 0; dz < group.width; dz++) {
-        const h = heatOf(bp.get([group.min[0] + dx, group.min[1] - 1, group.min[2] + dz]))
+        const below: Vec3 = [group.min[0] + dx, group.min[1] - 1, group.min[2] + dz]
+        const h = heatOf(bp.get(below), bp.blockEntityAt(below))
         if (h.heat === 'passive') passive = true
         else active += h.heat
-        if (h.fuelAssumed) fuelAssumed = true
+        if (h.fuel) fuel.add(h.fuel)
       }
     }
     passive = passive && active === 0
-    if (fuelAssumed) log.add('燃料のないブレイズバーナーは、燃料を入れたとみなした', group.min)
 
     // 付いたエンジン
     const engines: { pos: Vec3; state: BlockState; dir: Direction }[] = []
@@ -164,12 +242,18 @@ export function runningSteamEngines(bp: Blueprint, log: AssumptionLog): Map<stri
       }
     }
     if (engines.length === 0) continue
-    log.add('ボイラーの水は足りているとみなした', group.min)
+    for (const f of fuel) log.add(FUEL_NOTES[f], group.min)
+
+    // 水（ST-RUN-BOILER-WATER）
+    const inlet = boilerInlet(bp, group)
+    if (inlet === 'create') log.add('ボイラーの水は足りているとみなした（管の先の水の量は見ていない）', group.min)
+    else if (inlet === 'other') log.add('ボイラーの隣のほかの Mod のブロックから、水が足りるだけ入るとみなした', group.min)
+    else issues.push({ pos: group.min, message: 'ボイラーに水を入れる管がありません。タンクに管かポンプをつなぎ、水を入れ続けてください' })
 
     // 段階と効率
     const size = group.members.length
     const forSize = Math.min(MAX_BOILER_LEVEL, Math.floor(size / 4))
-    const forWater = MAX_BOILER_LEVEL
+    const forWater = inlet ? MAX_BOILER_LEVEL : 0
     const level = Math.min(active, forWater, forSize)
     const n = engines.length
     let efficiency: number
@@ -189,6 +273,11 @@ export function runningSteamEngines(bp: Blueprint, log: AssumptionLog): Map<stri
       const shaftId = shaft?.id.toString()
       if (!shaft || (shaftId !== 'create:powered_shaft' && shaftId !== 'create:shaft')) continue
       const axis = shaft.properties.axis
+      // 軸がエンジンの向きと同じ軸なら回さない（SteamEngineBlock.isShaftValid）
+      if (axis === directionAxis(engine.dir)) {
+        issues.push({ pos: shaftPos, message: '蒸気エンジンの軸の向きが違います。軸を、エンジンの向きと直角に置いてください' })
+        continue
+      }
       let facing: Direction = engine.dir
       if (directionAxis(facing) === 'y') {
         const f = engine.state.properties.facing
@@ -290,21 +379,70 @@ function boxContains(box: GlueBox, p: Vec3): boolean {
   return [0, 1, 2].every((i) => box.min[i]! <= p[i]! + 0.5 && p[i]! + 0.5 < box.max[i]!)
 }
 
-/** 隣のブロックが一緒に動くか（Contraption.moveBlock の一部） */
+/** 動かせないブロック（ST-RUN-WINDMILL-ASSEMBLE。BlockMovementChecksImpl.isMovementAllowedFallback） */
+const IMMOVABLE = new Set([
+  // 壊せない（getDestroySpeed が −1）
+  'minecraft:bedrock',
+  'minecraft:barrier',
+  'minecraft:command_block',
+  'minecraft:chain_command_block',
+  'minecraft:repeating_command_block',
+  'minecraft:structure_block',
+  'minecraft:jigsaw',
+  'minecraft:end_portal_frame',
+  'minecraft:end_portal',
+  'minecraft:end_gateway',
+  'minecraft:light',
+  // ピストンで押せない（PushReaction.BLOCK）
+  'minecraft:obsidian',
+  'minecraft:crying_obsidian',
+  'minecraft:respawn_anchor',
+  'minecraft:reinforced_deepslate',
+  'minecraft:nether_portal',
+  // Create の線路と駅
+  'create:track',
+  'create:track_station',
+])
+
+function isImmovable(state: BlockState): boolean {
+  return IMMOVABLE.has(state.id.toString())
+}
+
+/** 面がスライムを支えないか（BlockMovementChecksImpl.isNotSupportiveFallback の一部）。帆の表と裏、じゅうたんの上 */
+function isNotSupportive(state: BlockState, face: Direction): boolean {
+  const facing = state.properties.facing
+  if (isSailBlock(state)) return facing !== undefined && isDirection(facing) && directionAxis(facing) === directionAxis(face)
+  return state.id.path.endsWith('_carpet') && face === 'up'
+}
+
+/** 隣のブロックが一緒に動くか（Contraption.moveBlock の一部）。d は from から to への向き */
 function moves(from: BlockState, fromPos: Vec3, to: BlockState, toPos: Vec3, d: Direction, glue: readonly GlueBox[]): boolean {
+  if (isImmovable(to)) return false
   // 帆は、自分の facing の軸と違う向きの隣とつながる（BlockMovementChecks.isBlockAttachedTowards）
   const facing = to.properties.facing
   if (isSailBlock(to) && facing && isDirection(facing) && directionAxis(facing) !== directionAxis(d)) return true
   const a = isSticky(from)
   const b = isSticky(to)
-  if ((a || b) && !(a && b && a !== b)) return true
+  const stick = (a || b) && !(a && b && a !== b)
+  if (stick && !isNotSupportive(from, d) && !isNotSupportive(to, oppositeDirection(d))) return true
   return glue.some((box) => boxContains(box, fromPos) && boxContains(box, toPos))
 }
 
-/** 風車の帆の数（ST-RUN-WINDMILL-SAILS）。軸受の facing の先から、一緒に動くブロックをたどる */
-export function countSails(bp: Blueprint, bearing: Vec3, facing: Direction, glue: readonly GlueBox[]): number {
+/** 風車の仕掛けをたどった結果 */
+export interface WindmillStructure {
+  readonly sails: number
+  /** 一緒に動くブロックの数 */
+  readonly blocks: number
+  /** 正面のブロックが動かせない */
+  readonly blocked: boolean
+}
+
+/** 風車の仕掛け（ST-RUN-WINDMILL-SAILS・ST-RUN-WINDMILL-ASSEMBLE）。軸受の facing の先から、一緒に動くブロックをたどる */
+export function windmillStructure(bp: Blueprint, bearing: Vec3, facing: Direction, glue: readonly GlueBox[]): WindmillStructure {
   const start = addVec3(bearing, directionVector(facing))
-  if (isAir(bp.get(start))) return 0
+  const first = bp.get(start)
+  if (isAir(first)) return { sails: 0, blocks: 0, blocked: false }
+  if (isImmovable(first!)) return { sails: 0, blocks: 0, blocked: true }
   const visited = new Set<string>([key(bearing), key(start)])
   const queue: Vec3[] = [start]
   let sails = 0
@@ -321,13 +459,19 @@ export function countSails(bp: Blueprint, bearing: Vec3, facing: Direction, glue
       queue.push(next)
     }
   }
-  return sails
+  return { sails, blocks: queue.length, blocked: false }
+}
+
+/** 風車の帆の数（ST-RUN-WINDMILL-SAILS） */
+export function countSails(bp: Blueprint, bearing: Vec3, facing: Direction, glue: readonly GlueBox[]): number {
+  return windmillStructure(bp, bearing, facing, glue).sails
 }
 
 /** 風車の設定（create-server.toml の [kinetics]） */
 export interface WindmillSettings {
   readonly minimumSails: number
   readonly sailsPerRPM: number
+  readonly maxBlocksMoved: number
 }
 
 /**
@@ -348,7 +492,19 @@ export function runningWindmillSpeed(
   const facing = state.properties.facing
   /* v8 ignore if -- ゲームは風車の軸受に必ず facing を残す */
   if (!facing || !isDirection(facing)) return 0
-  const sails = countSails(bp, pos, facing, glue)
+  const structure = windmillStructure(bp, pos, facing, glue)
+  if (structure.blocked) {
+    issues.push({ pos: [pos[0], pos[1], pos[2]], message: '風車の軸受の正面に、動かせないブロックがあります。風車を組み立てられません。' })
+    return 0
+  }
+  if (structure.blocks > settings.maxBlocksMoved) {
+    issues.push({
+      pos: [pos[0], pos[1], pos[2]],
+      message: `風車につながるブロックが多すぎます（${structure.blocks} 個。${settings.maxBlocksMoved} 個まで）。風車を組み立てられません。`,
+    })
+    return 0
+  }
+  const sails = structure.sails
   log.add(`風車は組み立てて回しているとみなした（帆 ${sails} 枚）`, pos)
   if (sails < settings.minimumSails) {
     issues.push({

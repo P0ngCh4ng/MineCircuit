@@ -48,6 +48,11 @@ export class CreateValueResolver {
     return this.setting((c) => c.windmillSailsPerRPM, DEFAULT_KINETICS.windmillSailsPerRPM)
   }
 
+  /** 仕掛けとして一緒に動かせるブロックの数の上限（#279） */
+  maxBlocksMoved(): Resolved<number> {
+    return this.setting((c) => c.maxBlocksMoved, DEFAULT_KINETICS.maxBlocksMoved)
+  }
+
   /** ファンネルが取り出す間隔（tick）。docs/create-throughput.md「設定ファイルの項目」 */
   extractionTimer(): Resolved<number> {
     return this.setting((c) => c.extractionTimer, DEFAULT_LOGISTICS.extractionTimer)

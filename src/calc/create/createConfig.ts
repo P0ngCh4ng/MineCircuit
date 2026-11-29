@@ -16,6 +16,8 @@ export interface CreateServerConfig {
   readonly minimumWindmillSails: number | null
   /** 風車の回転数を 1 RPM 上げるのに要る帆の数（`kinetics.windmillSailsPerRPM`。#243） */
   readonly windmillSailsPerRPM: number | null
+  /** 仕掛けとして一緒に動かせるブロックの数の上限（`kinetics.maxBlocksMoved`。#279） */
+  readonly maxBlocksMoved: number | null
   /** ファンネルが取り出す間隔（tick。`logistics.defaultExtractionTimer`） */
   readonly extractionTimer: number | null
   /** プレスがスタックごと押すか（`recipes.bulkPressing`） */
@@ -62,6 +64,7 @@ export function readCreateServerConfig(text: string, path: string): CreateServer
     fastSpeed: num('kinetics.stats.fastSpeed'),
     minimumWindmillSails: num('kinetics.minimumWindmillSails'),
     windmillSailsPerRPM: num('kinetics.windmillSailsPerRPM'),
+    maxBlocksMoved: num('kinetics.maxBlocksMoved'),
     extractionTimer: num('logistics.defaultExtractionTimer'),
     bulkPressing: bool('recipes.bulkPressing'),
     stressVersion: version,
