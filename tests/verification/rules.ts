@@ -155,7 +155,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'ST-NBT-POS': stress('Minecraft の NbtUtils.writeBlockPos（1.20.5 から int 配列）'),
   // ---- 物の通り道・輸送量（create-throughput.md）。パスは Create の content/ から ----
   // 設定
-  'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing）'),
+  'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing・bulkCutting）'),
   // 輸送
   'TP-BELT-RATE': tp('kinetics/belt/BeltBlockEntity.java の getBeltMovementSpeed、belt/transport/BeltInventory.java（間隔）'),
   'TP-ARM-RATE': tp('kinetics/mechanicalArm/ArmBlockEntity.java の chasedPointProgress、ArmInteractionPoint.java の extract'),
@@ -217,6 +217,15 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-PATH-STOPPED': tp('kinetics/base/KineticBlockEntity の getSpeed（回転数 0 で動かない）'),
   'TP-PATH-REDSTONE': tp('logistics/funnel/FunnelBlock の powered、mechanicalArm/ArmBlockEntity・depot/EjectorBlockEntity の Powered、chute/SmartChuteBlock の powered（どれも隣の信号 hasNeighborSignal で付け直す）'),
   'TP-PATH-BATCH': tpApp('このアプリの仮定（64 個まとめて入れたときの処理時間）'),
+  'TP-SAW-BULK': tp('kinetics/saw/SawBlockEntity.java の withSlotLimit(!bulkCutting)、processing/recipe/ProcessingInventory.java の getSlotLimit、infrastructure/config/CRecipes.java の bulkCutting'),
+  'TP-SAW-FILTER': tp('kinetics/saw/SawBlockEntity.java の getRecipes（outputMatchesFilter）・start（RecipeIndex、レシピがなければ 10 tick）・applyRecipe'),
+  'TP-DEPOT-FUNNEL-FIRST': tp('logistics/depot/DepotBehaviour.java の tick・handleBeltFunnelOutput、kinetics/belt/behaviour/DirectBeltInputBehaviour.java の tryExportingToBeltFunnel'),
+  // 物が止まる所（#282）
+  'TP-JAM': tpApp('このアプリの表示（止まる所を問題に出す）'),
+  'TP-JAM-BELT-FUNNEL': tp('kinetics/belt/transport/BeltFunnelInteractionHandler.java の checkForFunnels（blocking）'),
+  'TP-JAM-DEPLOYER': tp('kinetics/deployer/BeltDeployerCallbacks.java の onItemReceived・whenItemHeld、DeployerBlockEntity.java の read（HeldItem・Powered・Mode）'),
+  'TP-JAM-SPOUT': tp('fluids/spout/SpoutBlockEntity.java の onItemReceived・whenItemHeld、FillingBySpout.java の canItemBeFilled・getRequiredAmountForItem'),
+  'TP-JAM-DRAIN': tp('fluids/drain/ItemDrainBlockEntity.java の addBehaviours（1500 mB）・continueProcessing'),
   'TP-PATH-OVERFLOW': tpApp('このアプリの検査（処理が追いつかない）'),
   'TP-PATH-PROBE': tpApp('このアプリの表示（プローブ）'),
   'TP-PATH-MOTIONS': tpApp('このアプリの表示（物の流れ、#231）'),

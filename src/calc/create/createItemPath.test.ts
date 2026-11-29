@@ -42,6 +42,8 @@ const BOOK: RecipeBook = {
 }
 
 const chest = nbt.compound({ Items: nbt.list('compound') })
+/** 北（−Z）の面がつながる液体の管（アイテムドレインの南に置くと、液体を抜く管になる。TP-JAM-DRAIN） */
+const outletPipe = { north: 'true', south: 'false', east: 'false', west: 'false', up: 'false', down: 'false', waterlogged: 'false' }
 
 let portCount = 0
 const port = (pos: Vec3, item: string | null, rate = 1): VirtualPort => ({
@@ -59,6 +61,7 @@ function trace(
   ports: VirtualPort[],
   speeds: Record<string, number> = {},
   book: RecipeBook | null = BOOK,
+  bulkCutting = false,
 ): { result: ItemPathResult; log: AssumptionLog } {
   const log = new AssumptionLog()
   const result = traceItemPaths(ports, {
@@ -67,6 +70,7 @@ function trace(
     log,
     rpmAt: (p) => speeds[p.join(',')] ?? null,
     bulkPressing: false,
+    bulkCutting,
   })
   return { result, log }
 }
@@ -374,8 +378,9 @@ describe('物の通り道', () => {
   })
 
   it('[TP-ITEM-DRAIN] アイテムドレイン：入った面から反対の面へ 2.5 ブロック/秒で通り抜け、液体のバケツは 20 tick 止まって空のバケツになる（#233・#235）', () => {
-    const fx = belt(blueprintFixture({ size: [4, 1, 1] }), 0, 0, [0, 1], 'east')
+    const fx = belt(blueprintFixture({ size: [4, 1, 2] }), 0, 0, [0, 1], 'east')
       .place([2, 0, 0], 'create:item_drain')
+      .place([2, 0, 1], 'create:fluid_pipe', outletPipe)
       .place([3, 0, 0], 'minecraft:chest', chest)
     const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,0': -24, '1,0,0': -24 })
     expect(sinkOf(result, '3,0,0', 'minecraft:bucket')).toBe(1)
@@ -387,7 +392,7 @@ describe('物の通り道', () => {
       outputs: [{ item: 'minecraft:bucket', rate: 1, source: 'virtual' }],
     })
     expect(at(result, '2,0,0')?.recipes[0]?.choice.duration).toEqual({ value: 20, source: 'builtin', note: 'バケツの液体を抜く' })
-    expect(messages(log)).toEqual([])
+    expect(messages(log)).toEqual(['アイテムドレインで抜いた液体は、つながった管から抜けるとした'])
     // 液体の入っていない物は、止まらずに通り抜ける
     const stone = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': -24, '1,0,0': -24 })
     expect(sinkOf(stone.result, '3,0,0', 'minecraft:stone')).toBe(1)
@@ -414,7 +419,7 @@ describe('物の通り道', () => {
     const stone = trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds)
     expect(sinkOf(stone.result, '3,0,0', 'minecraft:stone')).toBe(1)
     expect(stone.result.moves.find((m) => m.to.join(',') === '1,0,0')?.hold ?? 0).toBe(0)
-    expect(at(stone.result, '1,2,0')?.notes).toContain('minecraft:stone には minecraft:water を入れられないので、物は変わらずに通る')
+    expect(at(stone.result, '1,2,0')?.notes).toContain('minecraft:stone には液体を入れられないので、物は変わらずに通る')
   })
 
   it('[TP-PATH-MOTIONS] 物の動き：物の入口がなければ何も出さない（#231）', () => {
@@ -484,15 +489,27 @@ describe('物の通り道', () => {
     expect(sinkOf(result, '3,1,0', 'minecraft:stone')).toBe(1)
   })
 
-  it('[TP-BLOCK-DEPOT] デポ：2段上のプレスで押し、1段上の pulling のベルトのファンネルで先へ', () => {
-    const fx = blueprintFixture()
-      .place([1, 0, 1], 'create:depot')
-      .place([1, 1, 1], 'create:andesite_belt_funnel', { facing: 'north', shape: 'pulling', powered: 'false' })
-      .place([1, 1, 2], 'minecraft:chest', chest)
-      .place([1, 2, 1], 'create:mechanical_press', { facing: 'east' })
-    const { result } = trace(fx, [port([1, 0, 1], 'minecraft:iron_ingot')], { '1,2,1': 256 })
+  it('[TP-BLOCK-DEPOT][TP-DEPOT-FUNNEL-FIRST] デポ：1段上の pulling のベルトのファンネルが取り込めるなら先に取り込み、2段上のプレスでは押さない。取り込めない物は押してから先へ', () => {
+    const sheetOnly = nbt.compound({ Filter: nbt.compound({ id: nbt.string('create:iron_sheet'), Count: nbt.byte(1) }), FilterAmount: nbt.int(64) })
+    const fx = (filter?: NbtCompound, withChest = true) => {
+      const f = blueprintFixture()
+        .place([1, 0, 1], 'create:depot')
+        .place([1, 1, 1], 'create:brass_belt_funnel', { facing: 'north', shape: 'pulling', powered: 'false' }, filter)
+        .place([1, 2, 1], 'create:mechanical_press', { facing: 'east' })
+      return withChest ? f.place([1, 1, 2], 'minecraft:chest', chest) : f
+    }
+    const first = trace(fx(), [port([1, 0, 1], 'minecraft:iron_ingot')], { '1,2,1': 256 }).result
+    expect(at(first, '1,2,1')).toBeUndefined()
+    expect(sinkOf(first, '1,1,2', 'minecraft:iron_ingot')).toBe(1)
+    // ファンネルのフィルターに合わない鉄インゴットは押され、合う鉄板になってからファンネルへ
+    const { result } = trace(fx(sheetOnly), [port([1, 0, 1], 'minecraft:iron_ingot')], { '1,2,1': 256 })
     expect(at(result, '1,2,1')?.recipes[0]?.outputs[0]?.item).toBe('create:iron_sheet')
     expect(sinkOf(result, '1,1,2', 'create:iron_sheet')).toBe(1)
+    // 信号の入ったファンネル・後ろに入れ物のないファンネルは取り込まないので、プレスで押す
+    const powered = fx().place([1, 1, 1], 'create:brass_belt_funnel', { facing: 'north', shape: 'pulling', powered: 'true' })
+    expect(at(trace(powered, [port([1, 0, 1], 'minecraft:iron_ingot')], { '1,2,1': 256 }).result, '1,2,1')?.recipes).toHaveLength(1)
+    const noChest = fx(undefined, false)
+    expect(at(trace(noChest, [port([1, 0, 1], 'minecraft:iron_ingot')], { '1,2,1': 256 }).result, '1,2,1')?.recipes).toHaveLength(1)
   })
 
   it('[TP-BLOCK-CHUTE] シュート：上から受け取って下へ。横からは受け取らない。斜めは pos.below().relative(facing の反対)。扇風機は仮定', () => {
@@ -541,14 +558,14 @@ describe('物の通り道', () => {
       .place([1, 0, 3], 'minecraft:chest', chest)
     const { result } = trace(
       fx,
-      [port([1, 0, 1], 'minecraft:oak_log'), port([1, 0, 4], 'minecraft:oak_log')],
+      [port([1, 0, 1], 'minecraft:oak_log', 0.2), port([1, 0, 4], 'minecraft:oak_log', 0.2)],
       { '1,0,1': 32, '1,0,4': 32 },
     )
-    expect(sinkOf(result, '2,0,1', 'minecraft:stripped_oak_log')).toBe(1)
+    expect(sinkOf(result, '2,0,1', 'minecraft:stripped_oak_log')).toBe(0.2)
     expect(at(result, '0,0,1')).toBeUndefined()
-    expect(sinkOf(result, '1,0,3', 'minecraft:stripped_oak_log')).toBe(1)
-    const reverse = trace(fx, [port([1, 0, 1], 'minecraft:oak_log')], { '1,0,1': -32 }).result
-    expect(sinkOf(reverse, '0,0,1', 'minecraft:stripped_oak_log')).toBe(1)
+    expect(sinkOf(result, '1,0,3', 'minecraft:stripped_oak_log')).toBe(0.2)
+    const reverse = trace(fx, [port([1, 0, 1], 'minecraft:oak_log', 0.2)], { '1,0,1': -32 }).result
+    expect(sinkOf(reverse, '0,0,1', 'minecraft:stripped_oak_log')).toBe(0.2)
   })
 
   it('[TP-BLOCK-BASIN][TP-PATH-MULTI-INGREDIENT] ベイスン：ミキサーで混ぜて facing の先の下へ。ほかの材料は仮定。プレスなら圧縮、facing=down は取り出すファンネルへ', () => {
@@ -772,6 +789,7 @@ describe('律速（docs/create-throughput.md「律速（#168）」の例）', ()
       outputPerMinute: 105,
       bottleneck: { pos: [1, 3, 0], machine: '石臼', arrivingPerMinute: 60, capacityPerMinute: 120, utilization: 0.5 },
       outputsUnknown: false,
+      jams: 0,
       source: 'virtual',
     })
     expect(lineSummary(result.line!)).toEqual({
@@ -982,7 +1000,7 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
     expect(at(result, '0,0,0')!.recipes[0]!.outputs.map((o) => o.item)).toEqual(['create:wheat_flour', 'minecraft:wheat_seeds'])
   })
 
-  it('[TP-PATH-BATCH] 粉砕ホイールとソーの処理できる数は、64 個まとめて入れたときの値', () => {
+  it('[TP-PATH-BATCH][TP-SAW-BULK] 粉砕ホイールの処理できる数は、64 個まとめて入れたときの値。ソーは bulkCutting のときだけ 64 個まとめて、初期値では1個ずつ', () => {
     const fx = blueprintFixture()
       .place([0, 1, 0], 'create:crushing_wheel', { axis: 'z' })
       .place([1, 1, 0], 'create:crushing_wheel_controller', { facing: 'down' })
@@ -996,9 +1014,11 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
       '1,0,3': 64,
     })
     expect(at(result, '1,1,0')?.capacityPerMinute).toBe((1200 / crushingTicks(64, 250, 64)!) * 64)
-    expect(at(result, '1,0,3')?.capacityPerMinute).toBe((1200 / sawTicks(64, 50, 64)!) * 64)
+    expect(at(result, '1,0,3')?.capacityPerMinute).toBe(1200 / sawTicks(64, 50, 1)!)
     // 1個ずつ入れるより多い
     expect(at(result, '1,1,0')!.capacityPerMinute!).toBeGreaterThan(1200 / crushingTicks(64, 250, 1)!)
+    const bulk = trace(fx, [port([1, 0, 3], 'minecraft:oak_log')], { '1,0,3': 64 }, BOOK, true).result
+    expect(at(bulk, '1,0,3')?.capacityPerMinute).toBe((1200 / sawTicks(64, 50, 64)!) * 64)
   })
 
   it('[TP-BLOCK-INVENTORY] ほかのブロックは入れ物とみなす。ブロックエンティティがなければ仮定に載せる', () => {
@@ -1086,7 +1106,7 @@ describe('物の通り道の分かれ道（#237）', () => {
     for (const funnel of [
       { facing: 'east', shape: 'retracted', powered: 'false' },
       { facing: 'west', shape: 'pushing', powered: 'false' },
-      { facing: 'west', shape: 'pulling', powered: 'true' },
+      { facing: 'north', shape: 'pulling', powered: 'true' },
     ]) {
       const fx = belt(blueprintFixture(), 0, 0, [0, 1, 2], 'east')
         .place([1, 1, 0], 'create:brass_belt_funnel', funnel)
@@ -1164,12 +1184,12 @@ describe('物の通り道の分かれ道（#237）', () => {
       .place([4, 0, 2], 'minecraft:chest', chest)
     const { result, log } = trace(
       fx,
-      [port([0, 0, 0], 'minecraft:oak_log'), port([2, 0, 0], 'minecraft:oak_log'), port([4, 0, 1], 'minecraft:oak_log')],
+      [port([0, 0, 0], 'minecraft:oak_log'), port([2, 0, 0], 'minecraft:oak_log'), port([4, 0, 1], 'minecraft:oak_log', 0.2)],
       { '0,0,0': 32, '4,0,1': -32 },
     )
     expect(messages(log)).toContain('上向きでないソーは扱わないので、物はここで止まるとした')
     expect(at(result, '2,0,0')?.notes).toContain('止まっているので、物はここで止まる')
-    expect(sinkOf(result, '4,0,2', 'minecraft:stripped_oak_log')).toBe(1)
+    expect(sinkOf(result, '4,0,2', 'minecraft:stripped_oak_log')).toBe(0.2)
   })
 
   it('[TP-BLOCK-BASIN] 上に機械のないベイスンは入れ物。止まった機械なら止まる。出す先が空気なら溜まる（仮定）', () => {
@@ -1684,13 +1704,12 @@ describe('スパウトとアイテムドレイン（#235）', () => {
     const bottle = trace(spoutOnDepot(tank('create:honey')), [port([0, 0, 0], 'minecraft:glass_bottle')], {}, null)
     expect(sinkOf(bottle.result, '0,0,0', 'minecraft:glass_bottle')).toBe(1)
     expect(messages(bottle.log)).toEqual([
-      'スパウトのタンクの create:honey を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。',
       'Modpack のレシピがないので、スパウトで minecraft:glass_bottle に液体を入れられるか分からず、物は変わらないとした',
     ])
   })
 
   it('[TP-ITEM-DRAIN] ポーションはガラス瓶、create:emptying のレシピに合う物はそのできる物になる。上から入れた物はドレインに置かれる', () => {
-    const fx = blueprintFixture({ size: [1, 1, 1] }).place([0, 0, 0], 'create:item_drain')
+    const fx = blueprintFixture({ size: [1, 1, 2] }).place([0, 0, 0], 'create:item_drain').place([0, 0, 1], 'create:fluid_pipe', outletPipe)
     const potion = trace(fx, [port([0, 0, 0], 'minecraft:splash_potion')], {}, FLUID_BOOK)
     expect(sinkOf(potion.result, '0,0,0', 'minecraft:glass_bottle')).toBe(1)
     const honey = trace(fx, [port([0, 0, 0], 'minecraft:honey_bottle')], {}, FLUID_BOOK)
@@ -1700,7 +1719,10 @@ describe('スパウトとアイテムドレイン（#235）', () => {
     const twice = trace(fx, [port([0, 0, 0], 'minecraft:honey_bottle'), port([0, 0, 0], 'minecraft:honey_bottle')], {}, { ...FLUID_BOOK, scriptsChangeRecipes: true })
     expect(at(twice.result, '0,0,0')?.recipes).toHaveLength(1)
     expect(at(twice.result, '0,0,0')?.recipes[0]?.outputs).toEqual([{ item: 'minecraft:glass_bottle', rate: 2, source: 'virtual' }])
-    expect(messages(twice.log)).toEqual(['KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない'])
+    expect(messages(twice.log)).toEqual([
+      'アイテムドレインで抜いた液体は、つながった管から抜けるとした',
+      'KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない',
+    ])
     const none = trace(fx, [port([0, 0, 0], 'minecraft:honey_bottle')], {}, null)
     expect(sinkOf(none.result, '0,0,0', 'minecraft:honey_bottle')).toBe(1)
     expect(messages(none.log)).toEqual([
@@ -1998,5 +2020,230 @@ describe('つながりや形が壊れているブロック（#285）', () => {
     const { result } = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': -24 })
     expect(rateOf(result, '0,0,0', 'minecraft:stone')).toBe(1)
     expect(at(result, '0,0,0')?.notes).toContain('ベルトがつながっていない（ゲームでは壊れて落ちる）ので、物はここで止まる')
+  })
+})
+
+describe('物が止まる所（#282）', () => {
+  /** x = 0..2 の東へ進むベルト（回転数 −24）と、端の先 (3,0,0) のチェスト */
+  const line3 = (size: Vec3 = [5, 4, 3]) => belt(blueprintFixture({ size }), 0, 0, [0, 1, 2], 'east').place([3, 0, 0], 'minecraft:chest', chest)
+  const speeds = (extra: Record<string, number> = {}) => ({ '0,0,0': -24, '1,0,0': -24, '2,0,0': -24, ...extra })
+  const stack = (id: string) => nbt.compound({ id: nbt.string(id), Count: nbt.byte(1) })
+  const issueAt = (r: ItemPathResult, pos: string) => r.issues.filter((i) => i.pos.join(',') === pos).map((i) => i.message)
+
+  it('[TP-JAM-BELT-FUNNEL][TP-JAM] 進む向きの逆を向いたベルトのファンネルが取り込めなければ、物はその前で止まり、問題に出す', () => {
+    const funnel = (props: Record<string, string>, data?: NbtCompound, behind = true) => {
+      const fx = line3().place([1, 1, 0], 'create:brass_belt_funnel', { facing: 'west', shape: 'extended', powered: 'false', ...props }, data)
+      return behind ? fx.place([2, 1, 0], 'minecraft:barrel', chest) : fx
+    }
+    const cases: [ReturnType<typeof funnel>, string][] = [
+      [funnel({ powered: 'true' }), 'ベルトのファンネルにレッドストーンの信号が入っていて取り込まないので、物はファンネルの前で止まる'],
+      [
+        funnel({}, nbt.compound({ Filter: stack('minecraft:dirt'), FilterAmount: nbt.int(64) })),
+        'minecraft:stone はベルトのファンネルのフィルターに合わないので、物はファンネルの前で止まる',
+      ],
+      [funnel({}, undefined, false), 'ベルトのファンネルの後ろに入れ物がないので、物はファンネルの前で止まる'],
+    ]
+    for (const [fx, reason] of cases) {
+      const { result } = trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds())
+      expect(sinkOf(result, '3,0,0', 'minecraft:stone')).toBe(0)
+      expect(at(result, '1,0,0')?.notes).toContain(reason)
+      expect(issueAt(result, '1,0,0')).toEqual([`物がここで止まり、ベルトが詰まります。${reason}`])
+      expect(result.line?.jams).toBe(1)
+      expect(lineSummary(result.line!).value.value).toBe('入る 60 個/分 → 出る 0 個/分。処理する機械がない。物が止まる所が 1 か所ある（問題を見る）')
+    }
+    // 2つの物の入口から届いても、止まる所は1つ
+    const twice = trace(funnel({ powered: 'true' }), [port([0, 0, 0], 'minecraft:stone'), port([0, 0, 0], 'minecraft:stone')], speeds()).result
+    expect(twice.issues).toHaveLength(1)
+    // 取り込めれば止まらない
+    const ok = trace(funnel({}), [port([0, 0, 0], 'minecraft:stone')], speeds()).result
+    expect(sinkOf(ok, '2,1,0', 'minecraft:stone')).toBe(1)
+    expect(ok.issues).toEqual([])
+  })
+
+  it('[TP-JAM-BELT-FUNNEL][TP-BLOCK-BELT-FUNNEL] 横を向いたファンネルは、後ろに入れ物がなくても物を止めずに通す。進む向きを向いた pulling のファンネルは取り込まない', () => {
+    for (const facing of ['north', 'east']) {
+      const fx = line3().place([1, 1, 0], 'create:andesite_belt_funnel', { facing, shape: 'pulling', powered: 'false' })
+      const { result } = trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds())
+      expect(sinkOf(result, '3,0,0', 'minecraft:stone')).toBe(1)
+      expect(result.issues).toEqual([])
+    }
+  })
+
+  it('[TP-JAM-DEPLOYER][TP-JAM] ベルトの上のデプロイヤーの手が空なら、物はデプロイヤーの下で止まる。空は HeldItem の id がない・空気・数 0', () => {
+    for (const held of [
+      nbt.compound({}),
+      nbt.compound({ id: nbt.string('minecraft:air'), Count: nbt.byte(1) }),
+      nbt.compound({ id: nbt.string('minecraft:dirt'), count: nbt.int(0) }),
+    ]) {
+      const fx = line3().place([1, 2, 0], 'create:deployer', { facing: 'down' }, nbt.compound({ HeldItem: held }))
+      const { result } = trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds({ '1,2,0': 64 }))
+      expect(sinkOf(result, '3,0,0', 'minecraft:stone')).toBe(0)
+      expect(issueAt(result, '1,2,0')).toEqual(['物がここで止まり、ベルトが詰まります。デプロイヤーの手が空なので、下の物はデプロイヤーの下で止まる'])
+    }
+    // デポの上でも止まる（デポに残る物はない）
+    const depot = blueprintFixture()
+      .place([0, 0, 0], 'create:depot')
+      .place([0, 2, 0], 'create:deployer', { facing: 'down' }, nbt.compound({ HeldItem: nbt.compound({}) }))
+    const onDepot = trace(depot, [port([0, 0, 0], 'minecraft:stone')], { '0,2,0': 64 }).result
+    expect(sinkOf(onDepot, '0,0,0', 'minecraft:stone')).toBe(0)
+    expect(onDepot.issues).toHaveLength(1)
+  })
+
+  it('[TP-JAM-DEPLOYER] 手に物があれば通し、レシピは扱わないと仮定に載せる。手が分からなければ通すと仮定に載せる。叩く設定・信号なら処理せずに通す', () => {
+    const run = (be?: NbtCompound) => {
+      const fx = line3().place([1, 2, 0], 'create:deployer', { facing: 'down' }, be)
+      return trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds({ '1,2,0': 64 }))
+    }
+    const holding = run(nbt.compound({ HeldItem: nbt.compound({ id: nbt.string('create:sand_paper'), count: nbt.int(1) }) }))
+    expect(sinkOf(holding.result, '3,0,0', 'minecraft:stone')).toBe(1)
+    expect(messages(holding.log)).toEqual(['デプロイヤーの手の物 create:sand_paper のレシピは扱わないので、物は変わらずに通るとした'])
+    const noCount = run(nbt.compound({ HeldItem: nbt.compound({ id: nbt.string('minecraft:dirt') }) }))
+    expect(messages(noCount.log)).toEqual(['デプロイヤーの手の物 minecraft:dirt のレシピは扱わないので、物は変わらずに通るとした'])
+    for (const be of [undefined, nbt.compound({ Mode: nbt.string('USE') })]) {
+      const unknown = run(be)
+      expect(sinkOf(unknown.result, '3,0,0', 'minecraft:stone')).toBe(1)
+      expect(messages(unknown.log)).toEqual(['デプロイヤーの手の物が分からない（生データに HeldItem がない）ので、物は変わらずに通るとした'])
+    }
+    const empty = nbt.compound({})
+    for (const [be, note] of [
+      [nbt.compound({ Mode: nbt.string('PUNCH'), HeldItem: empty }), 'デプロイヤーが叩く設定なので、下を通る物を処理しない'],
+      [nbt.compound({ Powered: nbt.byte(1), HeldItem: empty }), 'レッドストーンの信号で止まっているので、下を通る物を処理しない'],
+    ] as const) {
+      const r = run(be)
+      expect(sinkOf(r.result, '3,0,0', 'minecraft:stone')).toBe(1)
+      expect(at(r.result, '1,2,0')?.notes).toContain(note)
+      expect(r.result.issues).toEqual([])
+    }
+  })
+
+  describe('スパウト', () => {
+    const DIRT_BOOK: RecipeBook = {
+      ...BOOK,
+      recipes: [
+        ...BOOK.recipes,
+        { ...recipe('create:filling/grass_block', 'filling', ['minecraft:dirt'], 0, [out('minecraft:grass_block')]), fluids: ['minecraft:water'], fluidTags: [], fluidAmount: 250 },
+      ],
+    }
+    const tank = (fluid: string, amount?: number) =>
+      nbt.compound({
+        Tanks: nbt.list('compound', [
+          nbt.compound({ TankContent: nbt.compound({ id: nbt.string(fluid), ...(amount === undefined ? {} : { amount: nbt.int(amount) }) }) }),
+        ]),
+      })
+    const onDepot = (be?: NbtCompound) => blueprintFixture({ size: [3, 4, 1] }).place([0, 0, 0], 'create:depot').place([0, 2, 0], 'create:spout', {}, be)
+
+    it('[TP-JAM-SPOUT][TP-JAM] タンクが空で管もなければ、液体を入れられる物は止まる。入れられない物は通る。Modpack がなく分からない物は通すと仮定に載せる', () => {
+      const empty = onDepot(nbt.compound({}))
+      const bottle = trace(empty, [port([0, 0, 0], 'minecraft:glass_bottle')], {}, DIRT_BOOK).result
+      expect(sinkOf(bottle, '0,0,0', 'minecraft:glass_bottle')).toBe(0)
+      expect(issueAt(bottle, '0,2,0')).toEqual(['物がここで止まり、ベルトが詰まります。スパウトのタンクが空で、回っているポンプが管で液体を送らないので、下の物はスパウトの下で止まる'])
+      const stone = trace(empty, [port([0, 0, 0], 'minecraft:stone')], {}, DIRT_BOOK).result
+      expect(sinkOf(stone, '0,0,0', 'minecraft:stone')).toBe(1)
+      expect(stone.issues).toEqual([])
+      const dirt = trace(empty, [port([0, 0, 0], 'minecraft:dirt')], {}, null)
+      expect(sinkOf(dirt.result, '0,0,0', 'minecraft:dirt')).toBe(1)
+      expect(messages(dirt.log)).toEqual(['Modpack のレシピがないので、スパウトで minecraft:dirt に液体を入れられるか分からず、物は変わらないとした'])
+      // 管の先に水があっても、ポンプがなく送られなければ止まり、送られない液体も書く
+      const unpumped = onDepot(nbt.compound({}))
+        .place([1, 2, 0], 'create:fluid_pipe', { north: 'false', south: 'false', east: 'true', west: 'true', up: 'false', down: 'false', waterlogged: 'false' })
+        .place([2, 2, 0], 'minecraft:water', { level: '0' })
+      const held = trace(unpumped, [port([0, 0, 0], 'minecraft:glass_bottle')], {}, DIRT_BOOK).result
+      expect(sinkOf(held, '0,0,0', 'minecraft:glass_bottle')).toBe(0)
+      expect(issueAt(held, '0,2,0')[0]).toMatch(/下の物はスパウトの下で止まる。管の先の minecraft:water は、回っているポンプでスパウトへ送られていない（.+）$/)
+    })
+
+    it('[TP-JAM-SPOUT] 管がなく、タンクの液体が1回に入れる量より少なければ止まる。足りれば入れられる数を書き、足りるとして仮定に載せる。管があれば載せない', () => {
+      const few = trace(onDepot(tank('minecraft:water', 100)), [port([0, 0, 0], 'minecraft:dirt')], {}, DIRT_BOOK).result
+      expect(sinkOf(few, '0,0,0', 'minecraft:dirt')).toBe(0)
+      expect(issueAt(few, '0,2,0')).toEqual([
+        '物がここで止まり、ベルトが詰まります。スパウトのタンクの液体の量（100）が、1回に入れる量（250）より少なく、回っているポンプが管で補給しないので、下の物はスパウトの下で止まる',
+      ])
+      const enough = trace(onDepot(tank('minecraft:water', 1000)), [port([0, 0, 0], 'minecraft:dirt')], {}, DIRT_BOOK)
+      expect(sinkOf(enough.result, '0,0,0', 'minecraft:grass_block')).toBe(1)
+      expect(at(enough.result, '0,2,0')?.notes).toContain('タンクの液体で入れられるのは 4 個。管から補給されないので、そのあとは物がここで止まる')
+      expect(messages(enough.log)).toEqual([
+        'スパウトのタンクの minecraft:water を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。',
+      ])
+      // 量が分からなければ数は書かない
+      const noAmount = trace(onDepot(tank('minecraft:water')), [port([0, 0, 0], 'minecraft:dirt')], {}, DIRT_BOOK).result
+      expect(sinkOf(noAmount, '0,0,0', 'minecraft:grass_block')).toBe(1)
+      expect(at(noAmount, '0,2,0')?.notes).toEqual([])
+      // 横の回っているポンプの先に水の水源があれば、液体は足される
+      const piped = onDepot(tank('minecraft:water', 100))
+        .place([1, 2, 0], 'create:mechanical_pump', { facing: 'west', waterlogged: 'false' })
+        .place([2, 2, 0], 'minecraft:water', { level: '0' })
+      const withPipe = trace(piped, [port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 32 }, DIRT_BOOK)
+      expect(sinkOf(withPipe.result, '0,0,0', 'minecraft:grass_block')).toBe(1)
+      expect(messages(withPipe.log)).toEqual([])
+    })
+
+    it('[TP-JAM-SPOUT][TP-SPOUT] タンクの液体を入れられない物は、変わらずに通る', () => {
+      const { result } = trace(onDepot(tank('minecraft:lava', 1000)), [port([0, 0, 0], 'minecraft:dirt')], {}, DIRT_BOOK)
+      expect(sinkOf(result, '0,0,0', 'minecraft:dirt')).toBe(1)
+      expect(at(result, '0,2,0')?.notes).toContain('minecraft:dirt には minecraft:lava を入れられないので、物は変わらずに通る')
+    })
+  })
+
+  it('[TP-JAM-DRAIN][TP-JAM] アイテムドレインに液体を抜く管がなければ、液体を抜ける物は真ん中で止まる。抜けない物は通る', () => {
+    const fx = belt(blueprintFixture({ size: [4, 1, 2] }), 0, 0, [0, 1], 'east')
+      .place([2, 0, 0], 'create:item_drain')
+      .place([3, 0, 0], 'minecraft:chest', chest)
+    const bucket = trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,0': -24, '1,0,0': -24 }).result
+    expect(sinkOf(bucket, '3,0,0', 'minecraft:bucket')).toBe(0)
+    expect(issueAt(bucket, '2,0,0')).toEqual([
+      '物がここで止まり、ベルトが詰まります。アイテムドレインのタンク（1500 mB）から液体を抜く管がないので、タンクが満杯になると、物はドレインの真ん中で止まる',
+    ])
+    const stone = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': -24, '1,0,0': -24 }).result
+    expect(sinkOf(stone, '3,0,0', 'minecraft:stone')).toBe(1)
+    expect(stone.issues).toEqual([])
+  })
+
+  describe('ソーのレシピ', () => {
+    const SAW_BOOK: RecipeBook = {
+      ...BOOK,
+      recipes: [
+        ...BOOK.recipes,
+        recipe('create:cutting/oak_planks', 'cutting', ['minecraft:oak_log'], 50, [out('minecraft:oak_planks', 6)]),
+        recipe('create:cutting/nothing', 'cutting', ['minecraft:birch_log'], 50, []),
+      ],
+    }
+    /** 上向きのソー (1,0,1)、回転数 32 で +X のチェスト (2,0,1) へ */
+    const saw = (be?: NbtCompound) =>
+      blueprintFixture()
+        .place([1, 0, 1], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' }, be)
+        .place([2, 0, 1], 'minecraft:chest', chest)
+    const run = (be: NbtCompound | undefined, item: string) => trace(saw(be), [port([1, 0, 1], item, 0.1)], { '1,0,1': 32 }, SAW_BOOK).result
+    const filter = (id: string) => nbt.compound({ Filter: stack(id) })
+
+    it('[TP-SAW-FILTER] 合うレシピが2つ以上なら、順に使うので届く数を等しく分ける', () => {
+      const result = run(undefined, 'minecraft:oak_log')
+      expect(sinkOf(result, '2,0,1', 'minecraft:stripped_oak_log')).toBeCloseTo(0.05)
+      expect(sinkOf(result, '2,0,1', 'minecraft:oak_planks')).toBeCloseTo(0.3)
+      expect(at(result, '1,0,1')?.notes).toContain('minecraft:oak_log に合うレシピが 2 つあるので、ソーは順に使い、届く数を等しく分ける')
+    })
+
+    it('[TP-SAW-FILTER] フィルターに1つ目のできる物が合うレシピだけを使う。合うレシピがなければ切らずにそのまま放り出す', () => {
+      const planks = run(filter('minecraft:oak_planks'), 'minecraft:oak_log')
+      expect(sinkOf(planks, '2,0,1', 'minecraft:oak_planks')).toBeCloseTo(0.6)
+      expect(sinkOf(planks, '2,0,1', 'minecraft:stripped_oak_log')).toBe(0)
+      const none = run(filter('minecraft:stone'), 'minecraft:oak_log')
+      expect(sinkOf(none, '2,0,1', 'minecraft:oak_log')).toBeCloseTo(0.1)
+      expect(at(none, '1,0,1')?.notes).toContain('minecraft:oak_log から、フィルターに合う物を作るレシピがないので、切らずにそのまま放り出す')
+      // できる物のないレシピは、フィルターがあれば合わない
+      const nothing = run(filter('minecraft:stone'), 'minecraft:birch_log')
+      expect(sinkOf(nothing, '2,0,1', 'minecraft:birch_log')).toBeCloseTo(0.1)
+    })
+
+    it('[TP-SAW-FILTER][TP-PATH-NO-RECIPE] フィルターがなければ、できる物のないレシピも使い、そこで止まる', () => {
+      const result = run(undefined, 'minecraft:birch_log')
+      expect(at(result, '2,0,1')).toBeUndefined()
+      expect(at(result, '1,0,1')?.notes).toContain('レシピ create:cutting/nothing にできる物がないので、物はここで止まる')
+    })
+
+    it('[TP-SAW-FILTER] 切るレシピのない物は、切らずにそのまま放り出す', () => {
+      const result = run(undefined, 'minecraft:stone')
+      expect(sinkOf(result, '2,0,1', 'minecraft:stone')).toBeCloseTo(0.1)
+      expect(at(result, '1,0,1')?.notes).toContain('minecraft:stone を切るレシピがないので、切らずにそのまま放り出す')
+    })
   })
 })

@@ -22,6 +22,8 @@ export interface CreateServerConfig {
   readonly extractionTimer: number | null
   /** プレスがスタックごと押すか（`recipes.bulkPressing`） */
   readonly bulkPressing: boolean | null
+  /** ソーがスタックごと切るか（`recipes.bulkCutting`。#282） */
+  readonly bulkCutting: boolean | null
   /** stressValues の版（v2 なら 2）。表がなければ null */
   readonly stressVersion: number | null
   /** ブロック名（`create:` なし）→ SU/RPM */
@@ -67,6 +69,7 @@ export function readCreateServerConfig(text: string, path: string): CreateServer
     maxBlocksMoved: num('kinetics.maxBlocksMoved'),
     extractionTimer: num('logistics.defaultExtractionTimer'),
     bulkPressing: bool('recipes.bulkPressing'),
+    bulkCutting: bool('recipes.bulkCutting'),
     stressVersion: version,
     impact,
     capacity,

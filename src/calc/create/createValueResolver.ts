@@ -63,6 +63,11 @@ export class CreateValueResolver {
     return this.setting((c) => c.bulkPressing, DEFAULT_LOGISTICS.bulkPressing)
   }
 
+  /** ソーがスタックごと切るか（#282） */
+  bulkCutting(): Resolved<boolean> {
+    return this.setting((c) => c.bulkCutting, DEFAULT_LOGISTICS.bulkCutting)
+  }
+
   private stressValue(
     table: ReadonlyMap<string, number> | undefined,
     defaults: Readonly<Record<string, number>>,

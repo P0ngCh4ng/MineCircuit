@@ -247,16 +247,18 @@ describe('プローブ（runCreateStress）', () => {
 })
 
 describe('設定ファイル', () => {
-  it('[TP-CONFIG] create-server.toml の defaultExtractionTimer・bulkPressing を読み、なければ初期値（8 tick、false）', () => {
+  it('[TP-CONFIG][TP-SAW-BULK] create-server.toml の defaultExtractionTimer・bulkPressing・bulkCutting を読み、なければ初期値（8 tick、false、false）', () => {
     const path = 'saves/w/serverconfig/create-server.toml'
     const set = new CreateValueResolver(
-      readCreateServerConfig('[logistics]\n  defaultExtractionTimer = 4\n[recipes]\n  bulkPressing = true\n', path),
+      readCreateServerConfig('[logistics]\n  defaultExtractionTimer = 4\n[recipes]\n  bulkPressing = true\n  bulkCutting = true\n', path),
     )
     expect(set.extractionTimer()).toMatchObject({ value: 4, source: 'modpack' })
     expect(set.bulkPressing()).toMatchObject({ value: true, source: 'modpack' })
+    expect(set.bulkCutting()).toMatchObject({ value: true, source: 'modpack' })
     for (const values of [new CreateValueResolver(readCreateServerConfig('[kinetics]\n', path)), new CreateValueResolver(null)]) {
       expect(values.extractionTimer()).toEqual({ value: 8, source: 'builtin' })
       expect(values.bulkPressing()).toEqual({ value: false, source: 'builtin' })
+      expect(values.bulkCutting()).toEqual({ value: false, source: 'builtin' })
     }
   })
 })

@@ -24,6 +24,8 @@ export interface ProcessingRecipe {
   readonly fluids?: string[]
   /** 液体の材料のタグ（`c:honey`、`#` なし）。液体を材料にする種類だけが持つ（#235） */
   readonly fluidTags?: string[]
+  /** 液体の材料の量（1つ目の液体の材料の `amount`）。書いていなければ持たない（#282） */
+  readonly fluidAmount?: number
   /** 材料の並び。並びのある種類（作業台など）だけが持つ（#235） */
   readonly grid?: CraftingGrid
   /** 熱の条件。熱の要る種類のレシピで、条件があるものだけが持つ（#283） */
@@ -201,6 +203,20 @@ export function collectFluidIngredients(value: unknown, fluids: Set<string>, tag
   if (typeof value.fluid === 'string') fluids.add(value.fluid)
   if (typeof value.fluidTag === 'string') tags.add(value.fluidTag)
   if (typeof value.tag === 'string') tags.add(value.tag)
+}
+
+/** 液体の材料の量（最初に見つかった液体の材料の `amount`）。なければ null（#282） */
+export function fluidIngredientAmount(value: unknown): number | null {
+  if (Array.isArray(value)) {
+    for (const v of value) {
+      const a = fluidIngredientAmount(v)
+      if (a !== null) return a
+    }
+    return null
+  }
+  if (!isObject(value) || !('fluid' in value || 'fluidTag' in value || 'tag' in value)) return null
+  const amount = value.amount
+  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : null
 }
 
 /**

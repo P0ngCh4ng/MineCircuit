@@ -3,7 +3,19 @@ import { blueprintFixture } from '../../../tests/fixtures/blueprintFixture'
 import { nbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe } from '../../io/modpack/recipes'
-import { emptyItem, fillItem, fluidAccepts, PUMP_RANGE, spoutFluid, stillFluid, tankFluid, type SpoutFluid } from './spoutDrain'
+import {
+  canBeFilled,
+  drainHasOutlet,
+  emptyItem,
+  fillItem,
+  fluidAccepts,
+  PUMP_RANGE,
+  requiredFluidAmount,
+  spoutFluid,
+  stillFluid,
+  tankFluid,
+  type SpoutFluid,
+} from './spoutDrain'
 
 const filling = (fluids: string[], fluidTags: string[]): ProcessingRecipe => ({
   id: 'x:filling',
@@ -17,7 +29,7 @@ const filling = (fluids: string[], fluidTags: string[]): ProcessingRecipe => ({
 })
 
 /** 何も見つからないときの結果 */
-const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [] }
+const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', amount: null, candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [] }
 const WEST_PUMP = { facing: 'west', waterlogged: 'false' }
 const glassX = { axis: 'x', waterlogged: 'false' }
 
@@ -342,5 +354,54 @@ describe('鍾乳石の上のブロック（#284）', () => {
       .place([0, 5, 0], 'minecraft:oak_slab', { type: 'bottom', waterlogged: 'true' })
       .toBlueprint()
     expect(spoutFluid(bp, [0, 0, 0], () => 32).fluid).toBeNull()
+  })
+})
+
+describe('物が止まる所の液体（#282）', () => {
+  const pipe = (open: string[]) => {
+    const props: Record<string, string> = { waterlogged: 'false' }
+    for (const d of ['north', 'south', 'east', 'west', 'up', 'down']) props[d] = open.includes(d) ? 'true' : 'false'
+    return props
+  }
+
+  it('[TP-JAM-SPOUT] タンクの量（1.18 の Amount、1.21 の amount）と、管から液体を足せるか。生データがあって空なら empty', () => {
+    const tank = (content: Record<string, ReturnType<typeof nbt.string> | ReturnType<typeof nbt.int>>) =>
+      nbt.compound({ Tanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound(content) })]) })
+    const fx = blueprintFixture({ size: [2, 2, 1] }).place([0, 0, 0], 'create:spout', {}, tank({ FluidName: nbt.string('minecraft:water'), Amount: nbt.int(500) }))
+    expect(spoutFluid(fx.toBlueprint(), [0, 0, 0])).toEqual({ ...NOTHING, fluid: 'minecraft:water', from: 'tank', amount: 500 })
+    fx.place([0, 0, 0], 'create:spout', {}, tank({ id: nbt.string('minecraft:lava'), amount: nbt.int(250) }))
+      .place([1, 0, 0], 'create:fluid_pipe', pipe(['west', 'up']))
+      .place([1, 1, 0], 'minecraft:water', { level: '0' })
+    expect(spoutFluid(fx.toBlueprint(), [0, 0, 0])).toMatchObject({ fluid: 'minecraft:lava', from: 'tank', amount: 250 })
+    fx.place([0, 0, 0], 'create:spout', {}, tank({ id: nbt.string('minecraft:lava') }))
+    expect(spoutFluid(fx.toBlueprint(), [0, 0, 0]).amount).toBeNull()
+    const empty = blueprintFixture({ size: [1, 1, 1] }).place([0, 0, 0], 'create:spout', {}, nbt.compound({}))
+    expect(spoutFluid(empty.toBlueprint(), [0, 0, 0])).toEqual({ ...NOTHING, from: 'empty' })
+  })
+
+  it('[TP-JAM-SPOUT] 液体を入れられる物：バケツ・ガラス瓶と、create:filling のレシピの材料。Modpack がなければ分からない。1回の量はレシピの amount', () => {
+    const book = { recipes: [{ ...filling(['minecraft:water'], []), items: ['minecraft:dirt'], fluidAmount: 500 }], scriptsChangeRecipes: false, itemTags: {} }
+    expect(canBeFilled('minecraft:bucket', null)).toBe(true)
+    expect(canBeFilled('minecraft:glass_bottle', null)).toBe(true)
+    expect(canBeFilled('minecraft:dirt', null)).toBeNull()
+    expect(canBeFilled('minecraft:dirt', book)).toBe(true)
+    expect(canBeFilled('minecraft:stone', book)).toBe(false)
+    expect(requiredFluidAmount(fillItem('minecraft:dirt', 'minecraft:water', book)!)).toBe(500)
+    expect(requiredFluidAmount(fillItem('minecraft:bucket', 'minecraft:water', null)!)).toBeNull()
+  })
+
+  it('[TP-JAM-DRAIN] ドレインの液体を抜く管：上以外の面の隣の、ドレインの側につながる管・ポンプ。上の管と、向きの合わない管は抜かない', () => {
+    const fx = blueprintFixture({ size: [3, 3, 1] }).place([1, 1, 0], 'create:item_drain')
+    expect(drainHasOutlet(fx.toBlueprint(), [1, 1, 0])).toBe(false)
+    fx.place([1, 2, 0], 'create:fluid_pipe', pipe(['down', 'up']))
+    expect(drainHasOutlet(fx.toBlueprint(), [1, 1, 0])).toBe(false)
+    fx.place([1, 0, 0], 'create:fluid_pipe', pipe(['east', 'west']))
+    expect(drainHasOutlet(fx.toBlueprint(), [1, 1, 0])).toBe(false)
+    fx.place([0, 1, 0], 'minecraft:stone')
+    expect(drainHasOutlet(fx.toBlueprint(), [1, 1, 0])).toBe(false)
+    fx.place([1, 0, 0], 'create:fluid_pipe', pipe(['up', 'west']))
+    expect(drainHasOutlet(fx.toBlueprint(), [1, 1, 0])).toBe(true)
+    const pump = blueprintFixture({ size: [3, 1, 1] }).place([1, 0, 0], 'create:item_drain').place([2, 0, 0], 'create:mechanical_pump', { facing: 'east', waterlogged: 'false' })
+    expect(drainHasOutlet(pump.toBlueprint(), [1, 0, 0])).toBe(true)
   })
 })

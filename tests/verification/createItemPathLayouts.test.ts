@@ -89,6 +89,8 @@ const chest = (pos: Vec3): Cell => ({ pos, state: CHEST, nbt: CHEST_NBT })
 const DEPOT = state('create:depot')
 const WATER = state('minecraft:water', { level: '0' })
 const SPOUT_WATER = nbt.compound({ Tanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound({ FluidName: nbt.string('minecraft:water') }) })]) })
+/** 上だけがつながる液体の管（アイテムドレインの下に置くと、液体を抜く管になる） */
+const DRAIN_OUTLET = state('create:fluid_pipe', { north: 'false', south: 'false', east: 'false', west: 'false', up: 'true', down: 'false', waterlogged: 'false' })
 /** 横向きの取り出すファンネル。後ろ（facing の反対）の入れ物から取り出し、真下に落とす */
 const extractor = (pos: Vec3, facing: Direction): Cell => ({
   pos,
@@ -315,7 +317,16 @@ const LAYOUTS: readonly LayoutDef[] = [
     holds: true,
     build: (s) =>
       BOTH.map((rpm) => ({
-        cells: [...BELT, { pos: [1, 1, 4] as Vec3, state: s }, { pos: [7, 1, 4] as Vec3, state: s }, chest([0, 1, 4]), chest([8, 1, 4])],
+        // 下に液体を抜く管（なければタンクが満杯になって止まる。TP-JAM-DRAIN）
+        cells: [
+          ...BELT,
+          { pos: [1, 1, 4] as Vec3, state: s },
+          { pos: [7, 1, 4] as Vec3, state: s },
+          { pos: [1, 0, 4] as Vec3, state: DRAIN_OUTLET },
+          { pos: [7, 0, 4] as Vec3, state: DRAIN_OUTLET },
+          chest([0, 1, 4]),
+          chest([8, 1, 4]),
+        ],
         items: beltLine(rpm, 'minecraft:potion').items,
         sources: beltLine(rpm, 'minecraft:potion').sources,
       })),

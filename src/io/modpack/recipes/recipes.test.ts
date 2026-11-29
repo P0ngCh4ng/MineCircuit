@@ -112,7 +112,7 @@ describe('readRecipe', () => {
         ingredients: [{ item: 'minecraft:glass_bottle' }, { fluidTag: 'forge:honey', amount: 250 }],
         results: [{ item: 'minecraft:honey_bottle' }],
       }),
-    ).toMatchObject({ items: ['minecraft:glass_bottle'], tags: [], fluids: [], fluidTags: ['forge:honey'], results: [{ item: 'minecraft:honey_bottle' }] })
+    ).toMatchObject({ items: ['minecraft:glass_bottle'], tags: [], fluids: [], fluidTags: ['forge:honey'], fluidAmount: 250, results: [{ item: 'minecraft:honey_bottle' }] })
     expect(
       readRecipe('create:filling/grass_block', {
         type: 'create:filling',
@@ -123,7 +123,10 @@ describe('readRecipe', () => {
         ],
         results: [{ id: 'minecraft:grass_block' }],
       }),
-    ).toMatchObject({ items: ['minecraft:dirt'], tags: [], fluids: ['minecraft:water'], fluidTags: ['c:tea'] })
+    ).toMatchObject({ items: ['minecraft:dirt'], tags: [], fluids: ['minecraft:water'], fluidTags: ['c:tea'], fluidAmount: 500 })
+    // 液体の量のない材料（#282）：量を持たない
+    const noAmount = readRecipe('create:filling/x', { type: 'create:filling', ingredients: [{ tag: 'c:dirt' }, { fluid: 'minecraft:water' }] })
+    expect(noAmount && 'fluidAmount' in noAmount).toBe(false)
     // 液体を抜くレシピは、できる物のうち液体を見ない
     expect(
       readRecipe('create:emptying/honey_bottle', {

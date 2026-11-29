@@ -268,6 +268,18 @@ export function recipeAccepts(recipe: ProcessingRecipe, item: string, book: Reci
   return recipe.tags.some((tag) => book?.itemTags[tag]?.includes(item) ?? false)
 }
 
+/** 決めたレシピ1つの RecipeChoice（処理時間はレシピのもの） */
+export function recipeChoice(type: CreateRecipeKind, recipe: ProcessingRecipe, item: string, assumption: string | null = null): RecipeChoice {
+  const d = effectiveDuration(type, recipe.duration)
+  return {
+    duration: resolved(d, 'modpack', recipe.id),
+    text: `${recipe.id}（${item}、処理時間 ${formatNumber(d)} tick）`,
+    assumption,
+    recipe,
+    item,
+  }
+}
+
 /**
  * どのレシピか（docs/create-throughput.md「どのレシピか」）。
  * itemIds は、物の通り道で届く物（1）があればそれを、なければ生データの物（2）を、優先する順に渡す。
@@ -288,17 +300,9 @@ export function chooseRecipe(
     const matches = recipes.filter((r) => recipeAccepts(r, item, book)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     const match = matches[0]
     if (match) {
-      const d = effectiveDuration(type, match.duration)
-      return {
-        duration: resolved(d, 'modpack', match.id),
-        text: `${match.id}（${item}、処理時間 ${formatNumber(d)} tick）`,
-        assumption:
-          matches.length > 1
-            ? `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、ID の名前順で最初の ${match.id} を使った`
-            : null,
-        recipe: match,
-        item,
-      }
+      const assumption =
+        matches.length > 1 ? `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、ID の名前順で最初の ${match.id} を使った` : null
+      return recipeChoice(type, match, item, assumption)
     }
   }
   const fallback = DEFAULT_RECIPE_DURATION[type]
@@ -331,10 +335,10 @@ export function chooseRecipe(
 
 /**
  * 機械が1分に処理できる個数（docs/create-throughput.md「機械の処理時間」）。物の通り道で「処理が追いつかない」を調べるのに使う。
- * 粉砕ホイール・ソーは、まとめて入れたときの方が速いので、上限として 64 個まとめての値を使う。
+ * 粉砕ホイールは、まとめて入れたときの方が速いので、上限として 64 個まとめての値を使う。ソーは bulkCutting のときだけ 64 個まとめて（TP-SAW-BULK）。
  * 機械でない・止まっているなら null
  */
-export function machineCapacityPerMinute(path: string, rpm: number, duration: number, bulkPressing: boolean): number | null {
+export function machineCapacityPerMinute(path: string, rpm: number, duration: number, bulkPressing: boolean, bulkCutting = false): number | null {
   const per = (ticks: number | null, count = 1): number | null => (ticks === null ? null : perMinuteOf(ticks) * count)
   switch (path) {
     case 'mechanical_press':
@@ -348,7 +352,8 @@ export function machineCapacityPerMinute(path: string, rpm: number, duration: nu
     case 'crushing_wheel':
       return per(crushingTicks(rpm, duration, STACK_SIZE), STACK_SIZE)
     case 'mechanical_saw':
-      return per(sawTicks(rpm, duration, STACK_SIZE), STACK_SIZE)
+      // ソーは設定の bulkCutting が false なら1個ずつ（TP-SAW-BULK）
+      return bulkCutting ? per(sawTicks(rpm, duration, STACK_SIZE), STACK_SIZE) : per(sawTicks(rpm, duration, 1))
     default:
       return null
   }

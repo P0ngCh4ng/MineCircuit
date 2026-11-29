@@ -27,10 +27,24 @@ import {
   machineCycleTicks,
   RECIPE_MACHINE_NAMES,
   recipeAccepts,
+  recipeChoice,
   TICKS_PER_SECOND,
   type RecipeChoice,
 } from './createThroughput'
-import { BLOCKED_REASON_TEXT, emptyItem, FILLING_TICKS, fillItem, fluidAccepts, inputTankFluids, spoutFluid, type FluidProcess } from './spoutDrain'
+import {
+  BLOCKED_REASON_TEXT,
+  canBeFilled,
+  drainHasOutlet,
+  emptyItem,
+  FILLING_TICKS,
+  fillItem,
+  fluidAccepts,
+  inputTankFluids,
+  requiredFluidAmount,
+  spoutFluid,
+  type FluidProcess,
+  type SpoutFluid,
+} from './spoutDrain'
 import {
   CRAFTER_ID,
   crafterCovered,
@@ -132,6 +146,8 @@ export interface ItemPathEnv {
   readonly rpmAt: (pos: Vec3) => number | null
   /** 設定の bulkPressing（プレスがスタックごと押すか） */
   readonly bulkPressing: boolean
+  /** 設定の bulkCutting（ソーがスタックごと切るか。TP-SAW-BULK）。なければ false */
+  readonly bulkCutting?: boolean
 }
 
 /** 律速の機械。docs/create-throughput.md「律速（#168）」 */
@@ -157,6 +173,8 @@ export interface LineFlow {
   readonly bottleneck: Bottleneck | null
   /** Modpack のレシピがなく、機械でできる物が分からなかった（出る数に入らない） */
   readonly outputsUnknown: boolean
+  /** 物が止まる所の数（TP-JAM） */
+  readonly jams: number
   readonly source: Provenance
 }
 
@@ -242,7 +260,7 @@ export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv):
 }
 
 /** 律速を決める。docs/create-throughput.md「律速（#168）」 */
-function lineFlow(records: readonly ItemPathRecord[], inputRate: number): LineFlow | null {
+function lineFlow(records: readonly ItemPathRecord[], inputRate: number, jams: number): LineFlow | null {
   if (!(inputRate > 0)) return null
   let bottleneck: Bottleneck | null = null
   const sources: Provenance[] = []
@@ -269,23 +287,24 @@ function lineFlow(records: readonly ItemPathRecord[], inputRate: number): LineFl
       utilization,
     }
   }
-  return { inputPerMinute: inputRate * 60, outputPerMinute: output * 60, bottleneck, outputsUnknown, source: weakest(sources) }
+  return { inputPerMinute: inputRate * 60, outputPerMinute: output * 60, bottleneck, outputsUnknown, jams, source: weakest(sources) }
 }
 
 /** 計算結果のまとめの「生産ライン」の行 */
 export function lineSummary(line: LineFlow): CalcSummaryItem {
   const input = `入る ${formatRate(line.inputPerMinute)} 個/分`
   const unknown = line.outputsUnknown ? '（Modpack がないので、機械でできる物は数えていない）' : ''
+  const jams = line.jams > 0 ? `。物が止まる所が ${line.jams} か所ある（問題を見る）` : ''
   const output = `出る ${formatRate(line.outputPerMinute)} 個/分${unknown}`
   const b = line.bottleneck
-  if (!b) return { label: '生産ライン', value: resolved(`${input} → ${output}。処理する機械がない`, line.source) }
+  if (!b) return { label: '生産ライン', value: resolved(`${input} → ${output}。処理する機械がない${jams}`, line.source) }
   const percent = `${formatRate(b.utilization * 100)}%`
   const over = b.utilization > 1 + 1e-9
   const middle = `律速 ${b.machine} ${formatRate(b.capacityPerMinute)} 個/分のうち ${formatRate(b.arrivingPerMinute)} 個/分（${percent}${over ? '、追いつかない' : ''}）`
   const more = over || b.utilization <= 0 ? '' : `。入る数は ${formatRate(line.inputPerMinute / b.utilization)} 個/分まで増やせる`
   return {
     label: '生産ライン',
-    value: resolved(`${input} → ${middle} → ${output}${more}`, line.source),
+    value: resolved(`${input} → ${middle} → ${output}${more}${jams}`, line.source),
     pos: [b.pos[0], b.pos[1], b.pos[2]],
   }
 }
@@ -319,6 +338,8 @@ class ItemTracer {
   private readonly crafterInputs = new Map<string, Flow[]>()
   /** 材料が届いたクラフターの組（最後の1台の位置）。処理したものは true */
   private readonly crafterGroups = new Map<string, { readonly final: Vec3; done: boolean }>()
+  /** 物が止まる所（位置|理由 → 問題。TP-JAM） */
+  private readonly jams = new Map<string, CalcIssue>()
 
   constructor(private readonly env: ItemPathEnv) {
     this.arms = findArms(env.bp, env.log)
@@ -353,12 +374,13 @@ class ItemTracer {
         })
       }
     }
+    issues.push(...this.jams.values())
     const byKey = this.records
     return {
       records,
       moves: [...this.moves.values()],
       issues,
-      line: lineFlow(records, this.inputRate),
+      line: lineFlow(records, this.inputRate, this.jams.size),
       itemsAt(pos: Vec3): string[] {
         const r = byKey.get(posKey(pos))
         return r ? [...new Set(r.arrivals.map((a) => a.item))] : []
@@ -485,6 +507,7 @@ class ItemTracer {
       const seg = segments[i]!
       const prev = i === start ? entryFrom : segments[i - 1]!
       const funnel = this.beltFunnelTaking(seg, move, flow.item)
+      if (funnel === 'jam') return
       if (funnel) {
         this.handOff(funnel.from, funnel.to, flow, null, funnel.via)
         return
@@ -588,22 +611,33 @@ class ItemTracer {
   }
 
   /**
-   * ベルトの区間の1段上の、下を通る物を取り込むベルトのファンネル。`shape=pulling`、
-   * または押し出さない形で `facing` が進む向きの逆なら取り込み、`facing` の反対側の入れ物に入れる
+   * ベルトの区間の1段上の、下を通る物を取り込むベルトのファンネル（TP-BLOCK-BELT-FUNNEL）。`shape=pulling`、
+   * または押し出さない形で `facing` が進む向きの逆なら取り込み、`facing` の反対側の入れ物に入れる。
+   * 進む向きの逆を向いたファンネルが取り込めなければ、物はその前で止まる（'jam'。TP-JAM-BELT-FUNNEL）
    */
-  private beltFunnelTaking(seg: Vec3, move: Direction, item: string): Destination | null {
+  private beltFunnelTaking(seg: Vec3, move: Direction, item: string): Destination | 'jam' | null {
     const f = addVec3(seg, [0, 1, 0])
     const s = this.env.bp.get(f)
-    if (!s || !BELT_FUNNELS.has(s.id.toString()) || s.properties.powered === 'true') return null
+    if (!s || !BELT_FUNNELS.has(s.id.toString())) return null
     const facing = horizontalFacing(s)
     /* v8 ignore next -- ゲームはベルトのファンネルを水平の向きでしか残さない */
     if (!facing) return null
     const shape = s.properties.shape
-    if (shape !== 'pulling' && !(facing === oppositeDirection(move) && shape !== 'pushing')) return null
-    // フィルターに合わない物は下を通り過ぎる（TP-FILTER）
-    if (!this.blockFilterPasses(f, item)) return null
+    const blocking = facing === oppositeDirection(move) && shape !== 'pushing'
+    if (facing === move || (shape !== 'pulling' && !blocking)) return null
+    // 取り込めないとき：前を向いたファンネルは物を止め、横を向いたファンネルは通り過ぎさせる
+    const cannot = (reason: string): 'jam' | null => {
+      if (!blocking) return null
+      this.jam(seg, reason)
+      return 'jam'
+    }
+    if (s.properties.powered === 'true') return cannot('ベルトのファンネルにレッドストーンの信号が入っていて取り込まないので、物はファンネルの前で止まる')
+    // フィルターに合わない物（TP-FILTER）
+    if (!this.blockFilterPasses(f, item)) return cannot(`${item} はベルトのファンネルのフィルターに合わないので、物はファンネルの前で止まる`)
+    const to = addVec3(f, directionVector(oppositeDirection(facing)))
+    if (!this.env.bp.get(to)) return cannot('ベルトのファンネルの後ろに入れ物がないので、物はファンネルの前で止まる')
     // 区間の真ん中を過ぎたときに取り込み、後ろの入れ物に入れる（移動しない受け渡し）
-    return { to: addVec3(f, directionVector(oppositeDirection(facing))), face: null, via: f, from: seg, carry: INSTANT }
+    return { to, face: null, via: f, from: seg, carry: INSTANT }
   }
 
   /**
@@ -783,6 +817,14 @@ class ItemTracer {
     const proc = emptyItem(flow.item, this.env.recipes)
     if (!proc && !this.env.recipes) {
       this.env.log.add(`Modpack のレシピがないので、アイテムドレインで ${flow.item} から液体を抜けるか分からず、物は変わらないとした`, pos)
+    }
+    if (proc) {
+      // 抜いた液体はタンク（1500 mB）に入る。抜く管がなければ、満杯になって物が止まる（TP-JAM-DRAIN）
+      if (!drainHasOutlet(this.env.bp, pos, this.env.rpmAt)) {
+        this.jam(pos, 'アイテムドレインのタンク（1500 mB）から液体を抜く管がないので、タンクが満杯になると、物はドレインの真ん中で止まる')
+        return
+      }
+      this.env.log.add('アイテムドレインで抜いた液体は、つながった管から抜けるとした', pos)
     }
     const flows = proc ? this.applyFluidProcess(pos, proc, flow, { pos, from }) : [flow]
     for (const out of flows) {
@@ -982,38 +1024,6 @@ class ItemTracer {
     return kept
   }
 
-  /** スパウトの液体（TP-SPOUT-FLUID）。分からなければ null。管からたどったときと分からないときは仮定に載せる */
-  private spoutFluidAt(pos: Vec3): string | null {
-    const f = spoutFluid(this.env.bp, pos, (p) => this.env.rpmAt(p))
-    for (const p of f.assumedPumps) {
-      this.env.log.add('ポンプの回転数が分からないので、回っているとした', p)
-    }
-    // 管の先にあるのに送られない液体と、設計図の外へ続く管（TP-SPOUT-PUMP）
-    const blocked =
-      f.blocked.length > 0
-        ? `管の先の ${f.blocked.join('・')} は、回っているポンプでスパウトへ送られていない（${f.reasons.map((r) => BLOCKED_REASON_TEXT[r]).join('・')}）。`
-        : ''
-    const offEdge = f.offEdge ? '管が設計図の外へ続くので、外から送られるかは分からない。' : ''
-    if (f.from === 'tank') {
-      // 補給されなければ、タンクの中身を使い切ると止まる（TP-SPOUT-REFILL）
-      if (f.candidates.length === 0) {
-        this.env.log.add(
-          `スパウトのタンクの ${f.fluid} を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。${blocked}${offEdge}`,
-          pos,
-        )
-      }
-    } else if (f.from === 'pipe') {
-      const more = f.candidates.length > 1 ? `（見つかった液体は ${f.candidates.join('・')}。名前順で最初のものを使った）` : ''
-      this.env.log.add(`スパウトのタンクが空なので、回っているポンプが管で送る ${f.fluid} が入るとした${more}`, pos)
-    } else {
-      this.env.log.add(
-        `スパウトの液体が分からない（タンクが空で、回っているポンプが管で送る液体が見つからない）ので、物は変わらずに通るとした。${blocked}${offEdge}`,
-        pos,
-      )
-    }
-    return f.fluid
-  }
-
   /**
    * ホッパー。8 tick ごとに1個、`facing`（下か横）の先の入れ物へ送る。`enabled=false` なら止まる。
    * 先がなければ、ただの入れ物（取り出すファンネル・機械アーム・下のホッパーで先へ）
@@ -1051,21 +1061,7 @@ class ItemTracer {
     const mpos = addVec3(base, [0, 2, 0])
     const m = this.env.bp.get(mpos)
     const id = m?.id.toString()
-    if (id === 'create:spout') {
-      // スパウトは液体を入れられる物だけを 20 tick 止め、液体を入れた物にする（TP-SPOUT）
-      this.recordArrival(mpos, flow, base)
-      const fluid = this.spoutFluidAt(mpos)
-      const proc = fluid ? fillItem(flow.item, fluid, this.env.recipes) : null
-      if (!proc) {
-        if (fluid && !this.env.recipes) {
-          this.env.log.add(`Modpack のレシピがないので、スパウトで ${flow.item} に液体を入れられるか分からず、物は変わらないとした`, mpos)
-        } else if (fluid) {
-          this.note(mpos, `${flow.item} には ${fluid} を入れられないので、物は変わらずに通る`)
-        }
-        return 'pass'
-      }
-      return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom })
-    }
+    if (id === 'create:spout') return this.spout(mpos, base, flow, baseFrom)
     const isPress = id === 'create:mechanical_press'
     const isDeployer = id === 'create:deployer' && m?.properties.facing === 'down'
     if (!isPress && !isDeployer) return 'pass'
@@ -1076,13 +1072,103 @@ class ItemTracer {
     }
     // 物はベルトやデポの上を通るので、機械へ動く物としては記録しない
     this.recordArrival(mpos, flow, base)
-    if (isDeployer) {
-      // デプロイヤーは物を変えず、通ったことだけ出す（手の物のレシピは扱わない）
-      this.record(mpos).capacityPerMinute = machineCapacityPerMinute('deployer', rpm, 0, this.env.bulkPressing)
-      this.hold(base, baseFrom, flow, deployerCycleTicks(rpm))
+    if (isDeployer) return this.deployerAbove(mpos, base, flow, baseFrom, rpm)
+    return this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom })
+  }
+
+  /**
+   * ベルト・デポの2段上のスパウト（TP-SPOUT）。液体を入れられる物だけを 20 tick 止め、液体を入れた物にする。
+   * タンクが空か量が足りず、液体を足す管もなければ、物は止まる（TP-JAM-SPOUT）
+   */
+  private spout(mpos: Vec3, base: Vec3, flow: Flow, baseFrom: Vec3 | null): Flow[] | null | 'pass' {
+    this.recordArrival(mpos, flow, base)
+    const book = this.env.recipes
+    const item = flow.item
+    const fillable = canBeFilled(item, book)
+    if (fillable === false) {
+      this.note(mpos, `${item} には液体を入れられないので、物は変わらずに通る`)
       return 'pass'
     }
-    return this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom })
+    const sf = spoutFluid(this.env.bp, mpos, (p) => this.env.rpmAt(p))
+    for (const p of sf.assumedPumps) {
+      this.env.log.add('ポンプの回転数が分からないので、回っているとした', p)
+    }
+    const noBook = `Modpack のレシピがないので、スパウトで ${item} に液体を入れられるか分からず、物は変わらないとした`
+    // 管の先にあるのに送られない液体と、設計図の外へ続く管（TP-SPOUT-PUMP）
+    const blocked = spoutBlockedText(sf)
+    const offEdge = sf.offEdge ? '管が設計図の外へ続くので、外から送られるかは分からない。' : ''
+    if (sf.from === 'empty' && !sf.offEdge) {
+      // 生データのタンクが空で、補給もない（TP-JAM-SPOUT）
+      if (fillable === null) {
+        this.env.log.add(noBook, mpos)
+        return 'pass'
+      }
+      this.jam(mpos, `スパウトのタンクが空で、回っているポンプが管で液体を送らないので、下の物はスパウトの下で止まる${blocked ? `。${blocked.slice(0, -1)}` : ''}`)
+      return null
+    }
+    if (sf.from === 'empty' || sf.from === 'unknown') {
+      this.env.log.add(
+        `スパウトの液体が分からない（タンクが空で、回っているポンプが管で送る液体が見つからない）ので、物は変わらずに通るとした。${blocked}${offEdge}`,
+        mpos,
+      )
+      return 'pass'
+    }
+    if (sf.from === 'pipe') {
+      const more = sf.candidates.length > 1 ? `（見つかった液体は ${sf.candidates.join('・')}。名前順で最初のものを使った）` : ''
+      this.env.log.add(`スパウトのタンクが空なので、回っているポンプが管で送る ${sf.fluid} が入るとした${more}`, mpos)
+    }
+    const fluid = sf.fluid!
+    const proc = fillItem(item, fluid, book)
+    if (!proc) {
+      if (!book) this.env.log.add(noBook, mpos)
+      else this.note(mpos, `${item} には ${fluid} を入れられないので、物は変わらずに通る`)
+      return 'pass'
+    }
+    if (sf.from === 'tank' && sf.candidates.length === 0) {
+      // 補給されないので、タンクの中身だけで入れる（TP-SPOUT-REFILL・TP-JAM-SPOUT）
+      const need = requiredFluidAmount(proc)
+      if (need !== null && sf.amount !== null) {
+        if (sf.amount < need && !sf.offEdge) {
+          this.jam(mpos, `スパウトのタンクの液体の量（${sf.amount}）が、1回に入れる量（${need}）より少なく、回っているポンプが管で補給しないので、下の物はスパウトの下で止まる`)
+          return null
+        }
+        this.note(mpos, `タンクの液体で入れられるのは ${Math.floor(sf.amount / need)} 個。管から補給されないので、そのあとは物がここで止まる`)
+      }
+      this.env.log.add(
+        `スパウトのタンクの ${fluid} を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。${blocked}${offEdge}`,
+        mpos,
+      )
+    }
+    return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom })
+  }
+
+  /**
+   * ベルト・デポの2段上の、回っているデプロイヤー（TP-BLOCK-BELT-MACHINE・TP-JAM-DEPLOYER）。物は変えず、通ったことだけ出す。
+   * 叩く設定・レッドストーンの信号なら処理しない。手が空なら、物は止まる
+   */
+  private deployerAbove(mpos: Vec3, base: Vec3, flow: Flow, baseFrom: Vec3 | null, rpm: number): Flow[] | null | 'pass' {
+    const be = this.env.bp.blockEntityAt(mpos)
+    if (nbtString(be, 'Mode') === 'PUNCH') {
+      this.note(mpos, 'デプロイヤーが叩く設定なので、下を通る物を処理しない')
+      return 'pass'
+    }
+    if (nbtBoolean(be, 'Powered')) {
+      this.note(mpos, 'レッドストーンの信号で止まっているので、下を通る物を処理しない')
+      return 'pass'
+    }
+    const held = deployerHeldItem(be)
+    if (held === '') {
+      this.jam(mpos, 'デプロイヤーの手が空なので、下の物はデプロイヤーの下で止まる')
+      return null
+    }
+    this.record(mpos).capacityPerMinute = machineCapacityPerMinute('deployer', rpm, 0, this.env.bulkPressing)
+    this.hold(base, baseFrom, flow, deployerCycleTicks(rpm))
+    if (held === null) {
+      this.env.log.add('デプロイヤーの手の物が分からない（生データに HeldItem がない）ので、物は変わらずに通るとした', mpos)
+    } else {
+      this.env.log.add(`デプロイヤーの手の物 ${held} のレシピは扱わないので、物は変わらずに通るとした`, mpos)
+    }
+    return 'pass'
   }
 
   /**
@@ -1096,10 +1182,26 @@ class ItemTracer {
     const kind = fanKindOf(this.fans.handlersAt(pos))
     const flows = kind ? (this.fanProcess(pos, kind, flow, { pos, from: moveFrom }) ?? [flow]) : [flow]
     for (const f of flows) {
+      // 1段上の pulling のベルトのファンネルが取り込めるなら、2段上の機械より先に取り込む（TP-DEPOT-FUNNEL-FIRST）
+      if (this.depotFunnelTakes(pos, f.item)) {
+        this.emit(pos, f, { beltFunnelAbove: true })
+        continue
+      }
       const result = this.processAbove(pos, f, moveFrom)
       if (result === null) continue
       for (const out of result === 'pass' ? [f] : result) this.emit(pos, out, { beltFunnelAbove: true })
     }
+  }
+
+  /** デポの1段上の pulling のベルトのファンネルが、item を取り込めるか（TP-DEPOT-FUNNEL-FIRST） */
+  private depotFunnelTakes(pos: Vec3, item: string): boolean {
+    const f = addVec3(pos, [0, 1, 0])
+    const s = this.env.bp.get(f)
+    if (!s || !BELT_FUNNELS.has(s.id.toString()) || s.properties.shape !== 'pulling' || s.properties.powered === 'true') return false
+    const facing = horizontalFacing(s)
+    /* v8 ignore next -- ゲームはベルトのファンネルを水平の向きでしか残さない */
+    if (!facing) return false
+    return this.blockFilterPasses(f, item) && this.env.bp.get(addVec3(f, directionVector(oppositeDirection(facing)))) !== null
   }
 
   /** シュート。上から受け取り、真下（斜めなら pos.below().relative(facing の反対)）へ */
@@ -1194,7 +1296,7 @@ class ItemTracer {
       this.stop(pos, '止まっているので、物はここで止まる')
       return
     }
-    const outs = this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, { pos, from })
+    const outs = this.sawProcess(pos, flow, rpm, from)
     const alongX = state.properties.axis_along_first === 'true'
     const dir: Direction = alongX ? (rpm > 0 ? 'north' : 'south') : rpm > 0 ? 'east' : 'west'
     // できた物は、ソーの上から回転の向きへ、上向き 1/8 ブロック/tick で放り出す
@@ -1202,6 +1304,43 @@ class ItemTracer {
     const top = blockCenter(pos)
     const thrown = throwPath([top[0], top[1] + 0.5, top[2]], blockCenter(side), SAW_THROW_VY)
     for (const out of outs ?? []) this.handOff(pos, side, out, oppositeDirection(dir), null, { seconds: thrown.seconds, dropVy: 0, motion: thrown })
+  }
+
+  /**
+   * ソーのレシピ（TP-SAW-FILTER）。材料に合う create:cutting のレシピのうち、1つ目のできる物がフィルターに合うものを使い、
+   * 2つ以上なら順に使うので、届く数を等しく分ける。合うレシピがなければ、切らずにそのまま放り出す。
+   * Modpack のレシピがなければ、分からないので止める（process）
+   */
+  private sawProcess(pos: Vec3, flow: Flow, rpm: number, from: Vec3 | null): Flow[] | null {
+    const book = this.env.recipes
+    const holdAt = { pos, from }
+    if (!book) return this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, holdAt)
+    const item = flow.item
+    const all = recipesOfKind(book, 'cutting')
+      .filter((r) => recipeAccepts(r, item, book))
+      // 等しく分けるので、使う順は結果に関わらない。記録の並びをそろえるために ID の名前順にする
+      .sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id))
+    const filter = nbtCompound(this.env.bp.blockEntityAt(pos), 'Filter')
+    const usable = filter
+      ? all.filter((r) => {
+          const first = r.results[0]?.item
+          return first !== undefined && this.filterPasses(filter, first, pos)
+        })
+      : all
+    if (usable.length === 0) {
+      this.note(
+        pos,
+        all.length === 0
+          ? `${item} を切るレシピがないので、切らずにそのまま放り出す`
+          : `${item} から、フィルターに合う物を作るレシピがないので、切らずにそのまま放り出す`,
+      )
+      return [flow]
+    }
+    if (usable.length > 1) this.note(pos, `${item} に合うレシピが ${usable.length} つあるので、ソーは順に使い、届く数を等しく分ける`)
+    const share: Flow = { ...flow, rate: flow.rate / usable.length }
+    const outs: Flow[] = []
+    for (const r of usable) outs.push(...(this.process(pos, 'cutting', share, 'mechanical_saw', rpm, holdAt, undefined, recipeChoice('cutting', r, item)) ?? []))
+    return outs
   }
 
   /** ベイスン。2段上がミキサーなら mixing、プレスなら compacting */
@@ -1613,9 +1752,10 @@ class ItemTracer {
     rpm: number,
     holdAt: { readonly pos: Vec3; readonly from: Vec3 | null },
     gate?: RecipeGate,
+    picked?: RecipeChoice,
   ): Flow[] | null {
     const book = this.env.recipes
-    const choice = chooseRecipe(type, [flow.item], book, gate ? (r) => gate.reject(r) === null : undefined)
+    const choice = picked ?? chooseRecipe(type, [flow.item], book, gate ? (r) => gate.reject(r) === null : undefined)
     const rec = this.record(pos)
     if (book?.scriptsChangeRecipes) {
       this.env.log.add('KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない')
@@ -1634,7 +1774,7 @@ class ItemTracer {
         rec.recipesUnknown = true
         this.env.log.add('Modpack のレシピがないので、機械でできる物が分からず、物の通り道は機械で止まる')
         // 処理できる数は、プローブの「処理時間」と同じく Create の初期値で出す（律速に使う。#168）
-        rec.capacityPerMinute = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing)
+        rec.capacityPerMinute = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
         rec.capacitySource = choice.duration.source
         /* v8 ignore next -- Modpack がないとき、chooseRecipe は必ず「レシピが分からない」の仮定を返す */
         if (choice.assumption) this.env.log.add(choice.assumption, pos)
@@ -1646,7 +1786,7 @@ class ItemTracer {
     if (recipe.items.length + recipe.tags.length > 1) {
       this.env.log.add(`レシピ ${recipe.id} のほかの材料は、あるものとした`, pos)
     }
-    rec.capacityPerMinute = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing)
+    rec.capacityPerMinute = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
     rec.capacitySource = choice.duration.source
     const source = weakerSource(flow.source, choice.duration.source)
     // 処理できる数を超えた分は処理されない（機械の前で詰まる）。できる物は処理できた数から計算する
@@ -1881,6 +2021,15 @@ class ItemTracer {
     if (assume) this.env.log.add(message, pos)
   }
 
+  /** 物がここで止まり続け、後ろも詰まる（TP-JAM）。プローブに理由を書き、問題に出す */
+  private jam(pos: Vec3, reason: string): void {
+    this.note(pos, reason)
+    const key = `${posKey(pos)}|${reason}`
+    if (!this.jams.has(key)) {
+      this.jams.set(key, { pos: [pos[0], pos[1], pos[2]], message: `物がここで止まり、ベルトが詰まります。${reason}` })
+    }
+  }
+
   /** 受け取らない。届く物は記録しない */
   private refuse(pos: Vec3, message: string): void {
     this.env.log.add(message, pos)
@@ -1897,6 +2046,24 @@ interface RecipeGate {
 
 function byRecipeId(a: ProcessingRecipe, b: ProcessingRecipe): number {
   return a.id < b.id ? -1 : 1
+}
+
+/** 管の先にあるのに、回っているポンプで送られない液体の文（TP-SPOUT-PUMP）。なければ '' */
+function spoutBlockedText(sf: SpoutFluid): string {
+  if (sf.blocked.length === 0) return ''
+  return `管の先の ${sf.blocked.join('・')} は、回っているポンプでスパウトへ送られていない（${sf.reasons.map((r) => BLOCKED_REASON_TEXT[r]).join('・')}）。`
+}
+
+/**
+ * デプロイヤーの手の物（生データの HeldItem。1.18 は `id`・`Count`、1.21 は `id`・`count`）。空なら ''、
+ * 生データか HeldItem がなければ null（TP-JAM-DEPLOYER）
+ */
+function deployerHeldItem(be: NbtCompound | null): string | null {
+  const held = nbtCompound(be, 'HeldItem')
+  if (!held) return null
+  const id = nbtString(held, 'id')
+  const count = nbtNumber(held, 'Count') ?? nbtNumber(held, 'count') ?? 1
+  return id && id !== 'minecraft:air' && count > 0 ? id : ''
 }
 
 /** 風のうち、処理する種類のある最初のもの。なければ null */
