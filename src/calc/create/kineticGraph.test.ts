@@ -55,6 +55,29 @@ function example1(): BlueprintFixture {
     .place([1, 1, 3], 'create:mechanical_press', { facing: 'south' })
 }
 
+/** 例2 */
+function example2(): BlueprintFixture {
+  return blueprintFixture()
+    .place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, scroll(16))
+    .place([1, 0, 0], 'create:shaft', { axis: 'x' })
+    .place([2, 0, 0], 'create:rotation_speed_controller', { axis: 'x' }, scroll(64))
+    .place([2, 1, 0], 'create:large_cogwheel', { axis: 'z' })
+    .place([2, 1, 1], 'create:crushing_wheel', { axis: 'z' })
+}
+
+/** 例2 に出てくるブロックの、Create Astral の応力（docs/create-stress.md「Create Astral の設定」） */
+const ASTRAL_EXAMPLE2_CONFIG = readCreateServerConfig(
+  [
+    '[kinetics]',
+    '[kinetics.stressValues.v2.impact]',
+    'crushing_wheel = 12.0',
+    'shaft = 0.02',
+    'large_cogwheel = 0.1',
+    'rotation_speed_controller = 1.0',
+  ].join('\n'),
+  'create-server.toml',
+)
+
 describe('KineticGraph：docs/create-stress.md の例', () => {
   it('[ST-LINK-LARGE-SMALL][ST-SOURCE-WATER-WHEEL][ST-STEP-STRESS] 例1：水車と大歯車で加速し、プレスを回す（ちょうど足りる）', () => {
     const r = evaluate(example1().toBlueprint())
@@ -89,14 +112,7 @@ describe('KineticGraph：docs/create-stress.md の例', () => {
   })
 
   it('[ST-LINK-CONTROLLER][ST-STEP-CONTROLLER][ST-STEP-NETWORKS] 例2：速度コントローラー', () => {
-    const bp = blueprintFixture()
-      .place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, scroll(16))
-      .place([1, 0, 0], 'create:shaft', { axis: 'x' })
-      .place([2, 0, 0], 'create:rotation_speed_controller', { axis: 'x' }, scroll(64))
-      .place([2, 1, 0], 'create:large_cogwheel', { axis: 'z' })
-      .place([2, 1, 1], 'create:crushing_wheel', { axis: 'z' })
-      .toBlueprint()
-    const r = evaluate(bp)
+    const r = evaluate(example2().toBlueprint())
     expect(r.speed([0, 0, 0])).toBe(16)
     expect(r.speed([1, 0, 0])).toBe(16)
     expect(r.speed([2, 0, 0])).toBe(16)
@@ -107,6 +123,13 @@ describe('KineticGraph：docs/create-stress.md の例', () => {
     expect(r.network([0, 0, 0]).stress).toBe(512)
     expect(r.network([0, 0, 0]).capacity).toBe(262144)
     expect(r.ev.issues).toEqual([])
+  })
+
+  it('[ST-STEP-STRESS][ST-STEP-CONTROLLER] 例2：Create Astral の値では、応力は 790.72 SU（書類の「例ごとの手順」）', () => {
+    const r = evaluate(example2().toBlueprint(), [], ASTRAL_EXAMPLE2_CONFIG)
+    // 粉砕ホイール 12 × 64 + 大歯車 0.1 × 64 + コントローラー 1 × 16 + シャフト 0.02 × 16
+    expect(r.network([0, 0, 0]).stress).toBeCloseTo(768 + 6.4 + 16 + 0.32, 9)
+    expect(r.network([0, 0, 0]).capacity).toBe(262144)
   })
 
   it('[ST-STEP-CONTROLLER] 例2：入力側が止まっていれば、出力側も回らない', () => {

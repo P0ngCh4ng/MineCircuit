@@ -15,10 +15,25 @@ const UNLISTED_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
   'create:water_wheel_structure': ['facing'],
 }
 
+/**
+ * blockstates には書かれていないが、ブロックが持ってよいプロパティ（足りなくても調べない）。
+ * ブレイズバーナーの blockstates は状態を書かないが、ブロックは blaze と facing を持つ（BlazeBurnerBlock.createBlockStateDefinition。0.5.1-f で確かめた）
+ */
+const OPTIONAL_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
+  'create:blaze_burner': ['blaze', 'facing'],
+}
+
 describe('試験台', () => {
   it('ID が重ならない', () => {
     const ids = TEST_RIGS.map((r) => r.id)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('[ST-RUN-BOILER-LEVEL][ST-RUN-BOILER-EFFICIENCY][ST-RUN-STEAM-DIRECTION] 例6 は、動かしたとき（ボイラーから計算）も保存された状態と同じく +64 RPM、容量 16,384 SU', async () => {
+    const rig = TEST_RIGS.find((r) => r.id === 'stress-6-steam-engine')!
+    const result = await runCreateStress(rig.build().toBlueprint(), { pack: null, ports: [], mode: 'running' })
+    expect(rig.check(result)).toEqual([])
+    expect(result.issues).toEqual([])
   })
 
   for (const rig of TEST_RIGS) {
@@ -36,7 +51,8 @@ describe('試験台', () => {
             const want = [...Object.keys(entry.properties), ...(UNLISTED_PROPERTIES[s.id.toString()] ?? [])]
             const have = Object.keys(s.properties)
             const missing = want.filter((k) => !have.includes(k))
-            const extra = have.filter((k) => !want.includes(k) && k !== 'waterlogged')
+            const optional = OPTIONAL_PROPERTIES[s.id.toString()] ?? []
+            const extra = have.filter((k) => !want.includes(k) && !optional.includes(k) && k !== 'waterlogged')
             if (missing.length || extra.length) problems.push(`${x},${y},${z} ${s.key}：足りない ${missing.join(',')}、余分 ${extra.join(',')}`)
             for (const [k, v] of Object.entries(s.properties)) {
               const values = entry.properties[k]
