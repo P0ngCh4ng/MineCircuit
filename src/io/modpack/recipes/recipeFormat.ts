@@ -30,6 +30,23 @@ export interface ProcessingRecipe {
   readonly grid?: CraftingGrid
   /** 熱の条件。熱の要る種類のレシピで、条件があるものだけが持つ（#283） */
   readonly heat?: HeatRequirement
+  /**
+   * アイテムの材料の並び（1つが1つの材料。同じ物を2つ使うなら2つ並ぶ）。Create の処理のレシピだけが持つ（#283。TP-RECIPE-INGREDIENT-LIST）。
+   * 作業台のレシピは grid から数える
+   */
+  readonly ingredients?: CraftingIngredient[]
+  /** 液体の材料の並び（1つが1つの材料）。液体を材料にする種類だけが持つ（#283） */
+  readonly fluidIngredients?: FluidIngredient[]
+  /** できる液体の ID。液体ができる種類で、液体ができるものだけが持つ（#283。TP-BASIN-FLUID-RESULT） */
+  readonly fluidResults?: string[]
+}
+
+/** 液体の材料1つ分。どれか1つが合えばよい */
+export interface FluidIngredient {
+  /** 液体の ID（`minecraft:water`） */
+  readonly fluids: string[]
+  /** 液体のタグ（`c:milk`、`#` なし） */
+  readonly fluidTags: string[]
 }
 
 /** レシピの熱の条件。`heated` は熱する、`superheated` は強く熱する */
@@ -185,7 +202,7 @@ export function readCraftingRecipe(
 }
 
 /** 1マス分の材料を読む。読めなければ null */
-function readIngredient(value: unknown): CraftingIngredient | null {
+export function readIngredient(value: unknown): CraftingIngredient | null {
   const items = new Set<string>()
   const tags = new Set<string>()
   collectIngredients(value, items, tags)
@@ -208,6 +225,46 @@ export function collectFluidIngredients(value: unknown, fluids: Set<string>, tag
   if (typeof value.fluid === 'string') fluids.add(value.fluid)
   if (typeof value.fluidTag === 'string') tags.add(value.fluidTag)
   if (typeof value.tag === 'string') tags.add(value.tag)
+}
+
+/** 液体の材料か（`amount`・`fluid`・`fluidTag` を持つもの） */
+function isFluidValue(value: unknown): value is Record<string, unknown> {
+  return isObject(value) && ('amount' in value || 'fluid' in value || 'fluidTag' in value)
+}
+
+/**
+ * 材料の並びを読む（TP-RECIPE-INGREDIENT-LIST）。配列の1つの項目が1つの材料（項目が配列なら、そのどれか）。
+ * 液体と、読めない項目は除く
+ */
+export function readIngredientList(value: unknown): CraftingIngredient[] {
+  const list = Array.isArray(value) ? value : [value]
+  return list.filter((v) => !isFluidValue(v)).flatMap((v) => readIngredient(v) ?? [])
+}
+
+/** 液体の材料の並びを読む（1つの項目が1つの材料）。液体でない項目は除く */
+export function readFluidIngredientList(value: unknown): FluidIngredient[] {
+  const list = Array.isArray(value) ? value : [value]
+  const out: FluidIngredient[] = []
+  for (const v of list) {
+    if (!isFluidValue(v)) continue
+    const fluids = new Set<string>()
+    const tags = new Set<string>()
+    collectFluidIngredients(v, fluids, tags)
+    if (fluids.size + tags.size > 0) out.push({ fluids: [...fluids], fluidTags: [...tags] })
+  }
+  return out
+}
+
+/** できる物のうち液体の ID（1.18 は `{ fluid, amount }`、1.21 は `{ id, amount }`） */
+export function readFluidResults(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const out: string[] = []
+  for (const v of value) {
+    if (!isObject(v) || !('amount' in v || 'fluid' in v)) continue
+    const id = typeof v.fluid === 'string' ? v.fluid : typeof v.id === 'string' ? v.id : null
+    if (id !== null) out.push(id)
+  }
+  return out
 }
 
 /** 液体の材料の量（最初に見つかった液体の材料の `amount`）。なければ null（#282） */

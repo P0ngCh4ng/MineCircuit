@@ -3,17 +3,24 @@
 
 import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { CREATE_RECIPE_TYPES, type CreateRecipeType } from '../../io/modpack/recipes/createRecipes'
-import { COOKING_RECIPE_TYPES, CRAFTING_RECIPE_TYPES, type CookingRecipeType, type CraftingRecipeType } from '../../io/modpack/recipes/minecraftRecipes'
+import {
+  COOKING_RECIPE_TYPES,
+  CRAFTING_RECIPE_TYPES,
+  STONECUTTING_RECIPE_TYPES,
+  type CookingRecipeType,
+  type CraftingRecipeType,
+  type StonecuttingRecipeType,
+} from '../../io/modpack/recipes/minecraftRecipes'
 
 /**
  * Create の計算が使うレシピの種類。Create の処理の11種と、扇風機で燻す・焼くのに使う料理の3種、
- * メカニカルクラフターに使う作業台の2種（#235）
+ * メカニカルクラフター（#235）とベイスン（#283）に使う作業台の2種、ソーに使う石切台（#283）
  */
-export type CreateRecipeKind = CreateRecipeType | CookingRecipeType | CraftingRecipeType
+export type CreateRecipeKind = CreateRecipeType | CookingRecipeType | CraftingRecipeType | StonecuttingRecipeType
 
-export const CREATE_RECIPE_KINDS: readonly CreateRecipeKind[] = [...CREATE_RECIPE_TYPES, ...COOKING_RECIPE_TYPES, ...CRAFTING_RECIPE_TYPES]
+const MINECRAFT_KINDS: readonly CreateRecipeKind[] = [...COOKING_RECIPE_TYPES, ...CRAFTING_RECIPE_TYPES, ...STONECUTTING_RECIPE_TYPES]
 
-const MINECRAFT_KINDS: readonly string[] = [...COOKING_RECIPE_TYPES, ...CRAFTING_RECIPE_TYPES]
+export const CREATE_RECIPE_KINDS: readonly CreateRecipeKind[] = [...CREATE_RECIPE_TYPES, ...MINECRAFT_KINDS]
 
 /** 種類の ID（`create:milling`、`minecraft:smelting`） */
 export function recipeTypeId(kind: CreateRecipeKind): string {

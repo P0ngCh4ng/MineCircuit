@@ -6,7 +6,7 @@ import type { Blueprint } from '../../domain/blueprint'
 import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { NbtCompound, RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
-import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
+import type { FluidIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { recipeTypeId, recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
 import { resolved } from '../provenance'
@@ -386,7 +386,7 @@ function key(p: Vec3): string {
 }
 
 /** 液体がレシピの液体の材料に合うか（TP-SPOUT の液体のタグ）。book は液体のタグ（`fluidTags`）を読むのに使う */
-export function fluidAccepts(recipe: ProcessingRecipe, fluid: string, book: RecipeBook | null = null): boolean {
+export function fluidAccepts(recipe: ProcessingRecipe | FluidIngredient, fluid: string, book: RecipeBook | null = null): boolean {
   const f = stillFluid(fluid)
   if ((recipe.fluids ?? []).some((x) => stillFluid(x) === f)) return true
   return (recipe.fluidTags ?? []).some((tag) => fluidInTag(tag, f, book))

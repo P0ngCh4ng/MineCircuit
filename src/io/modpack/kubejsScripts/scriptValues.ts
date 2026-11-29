@@ -1,7 +1,7 @@
 // スクリプトの中の物の書き方（`"3x minecraft:stone"`、`Item.of(…).withChance(…)` など）を、レシピのデータに直す。
 // docs/create-throughput.md「KubeJS のスクリプトのレシピ」。
 
-import type { RecipeResult } from '../recipes/recipeFormat'
+import type { CraftingIngredient, FluidIngredient, RecipeResult } from '../recipes/recipeFormat'
 import { isSvalInternalName } from './svalNames'
 
 /**
@@ -158,6 +158,47 @@ export function toFluidIngredients(value: unknown): { fluids: string[]; fluidTag
   }
   visit(value, 0)
   return { fluids: [...fluids], fluidTags: [...fluidTags] }
+}
+
+/** 1つの材料に並べる個数の上限（`"99x …"` のような書き間違いで並びが大きくなりすぎないように） */
+const MAX_INGREDIENT_COPIES = 64
+
+/**
+ * 材料の並びに直す（TP-RECIPE-INGREDIENT-LIST。#283）。配列の1つが1つの材料で、その中の配列はどれか1つ。
+ * 個数のある1つの物（`"2x minecraft:iron_nugget"`）は、その数だけ並べる。液体と読めないものは除く
+ */
+export function toIngredientList(value: unknown): CraftingIngredient[] {
+  const list = Array.isArray(value) ? value : [value]
+  const out: CraftingIngredient[] = []
+  for (const v of list) {
+    const items = toScriptItems(v)
+    if (items.length === 0) continue
+    const { items: ids, tags } = toIngredients(items)
+    const copies = items.length === 1 ? Math.min(items[0]!.count, MAX_INGREDIENT_COPIES) : 1
+    for (let i = 0; i < copies; i++) out.push({ items: ids, tags })
+  }
+  return out
+}
+
+/** 液体の1つの値（`Fluid.of(…)`・`{ fluid }`・`{ fluidTag }`）の ID とタグ。液体でなければ null */
+function fluidOf(v: unknown): FluidIngredient | null {
+  if (v instanceof ScriptFluid) return { fluids: [withNamespace(v.id)], fluidTags: [] }
+  if (!isObject(v)) return null
+  const fluids = typeof v.fluid === 'string' ? [withNamespace(v.fluid)] : []
+  const fluidTags = typeof v.fluidTag === 'string' ? [withNamespace(v.fluidTag)] : []
+  return fluids.length + fluidTags.length > 0 ? { fluids, fluidTags } : null
+}
+
+/** 液体の材料の並びに直す（1つが1つの材料） */
+export function toFluidIngredientList(value: unknown): FluidIngredient[] {
+  const list = Array.isArray(value) ? value : [value]
+  return list.flatMap((v) => fluidOf(v) ?? [])
+}
+
+/** できる物のうち液体の ID（`Fluid.of('create:honey', 250)`・`{ fluid }`） */
+export function toFluidResults(value: unknown): string[] {
+  const list = Array.isArray(value) ? value : [value]
+  return list.flatMap((v) => fluidOf(v)?.fluids ?? [])
 }
 
 /** できる物に直す。タグは除く */

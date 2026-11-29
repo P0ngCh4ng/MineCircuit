@@ -6,7 +6,8 @@ import type { Blueprint } from '../../domain/blueprint'
 import type { NbtTag, RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
-import { recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
+import { type CreateRecipeKind } from './createRecipeTypes'
+import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientCount, isBasinKind, machineRecipes, type RecipeSettings } from './machineRecipes'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcSummaryItem } from '../calcPlugin'
 import { nbtNumber } from '../nbtValues'
@@ -52,6 +53,8 @@ export const DEFAULT_RECIPE_DURATION: Readonly<Record<CreateRecipeKind, number>>
   mechanical_crafting: 0,
   crafting_shaped: 0,
   crafting_shapeless: 0,
+  // 石切台のレシピはソーが使い、いつもソーの初期値（TP-SAW-STONECUTTING）
+  stonecutting: 50,
 }
 
 /** 処理時間にレシピの時間を使う機械か（プレス・圧縮は押す動きの速さだけで決まる） */
@@ -72,6 +75,7 @@ const USES_RECIPE_DURATION: Readonly<Record<CreateRecipeKind, boolean>> = {
   mechanical_crafting: false,
   crafting_shaped: false,
   crafting_shapeless: false,
+  stonecutting: false,
 }
 
 /** 機械の名前（仮定の文と、律速の機械の名前に使う） */
@@ -92,6 +96,7 @@ export const RECIPE_MACHINE_NAMES: Readonly<Record<CreateRecipeKind, string>> = 
   mechanical_crafting: 'メカニカルクラフター',
   crafting_shaped: 'メカニカルクラフター',
   crafting_shapeless: 'メカニカルクラフター',
+  stonecutting: 'ソー',
 }
 
 // ---- 計算（純粋な関数）。回転数が 0 なら null（動かない） ----
@@ -201,6 +206,20 @@ export function sawTicks(rpm: number, duration: number, count: number): number |
   return ticks
 }
 
+/** ソーが切らずに放り出すときの、残り時間の始め（SawBlockEntity.start。TP-SAW-PASS） */
+const SAW_PASS_TIME = 10
+
+/** ソーが切らずに放り出すまでの tick（TP-SAW-PASS）。残り時間はスタックの個数で増えない */
+export function sawPassTicks(rpm: number): number | null {
+  return sawTicks(rpm, SAW_PASS_TIME, 1)
+}
+
+/** ソーが切らずに放り出せる数（個/分）。bulkCutting ならスタックごと（TP-SAW-PASS・TP-SAW-BULK） */
+export function sawPassPerMinute(rpm: number, bulkCutting: boolean): number | null {
+  const ticks = sawPassTicks(rpm)
+  return ticks === null ? null : perMinuteOf(ticks) * (bulkCutting ? STACK_SIZE : 1)
+}
+
 /** デプロイヤーの1回の動作の tick（伸びる・縮む・待つ） */
 export function deployerCycleTicks(rpm: number): number | null {
   if (Math.abs(rpm) === 0) return null
@@ -268,9 +287,14 @@ export function recipeAccepts(recipe: ProcessingRecipe, item: string, book: Reci
   return recipe.tags.some((tag) => book?.itemTags[tag]?.includes(item) ?? false)
 }
 
+/** 機械がレシピに使う処理時間。ソーの石切台のレシピは、いつもソーの初期値（TP-SAW-STONECUTTING） */
+function recipeDuration(type: CreateRecipeKind, recipe: ProcessingRecipe): number {
+  return recipe.type === 'minecraft:stonecutting' ? DEFAULT_RECIPE_DURATION.stonecutting : effectiveDuration(type, recipe.duration)
+}
+
 /** 決めたレシピ1つの RecipeChoice（処理時間はレシピのもの） */
 export function recipeChoice(type: CreateRecipeKind, recipe: ProcessingRecipe, item: string, assumption: string | null = null): RecipeChoice {
-  const d = effectiveDuration(type, recipe.duration)
+  const d = recipeDuration(type, recipe)
   return {
     duration: resolved(d, 'modpack', recipe.id),
     text: `${recipe.id}（${item}、処理時間 ${formatNumber(d)} tick）`,
@@ -285,30 +309,29 @@ export function recipeChoice(type: CreateRecipeKind, recipe: ProcessingRecipe, i
  * itemIds は、物の通り道で届く物（1）があればそれを、なければ生データの物（2）を、優先する順に渡す。
  * 材料はアイテムの ID とタグで照らす（3）。合うレシピが2つ以上あれば ID の名前順で最初のものを使い、仮定に載せる（4）。
  * 決まらなければ、その種類のレシピの範囲と初期値（5）。Modpack がなければ初期値だけ（6）。
- * usable を渡すと、それが false のレシピ（機械が処理を始める条件に合わないもの。#283）は使わない
+ * usable を渡すと、それが false のレシピ（機械が処理を始める条件に合わないもの。#283）は使わない。
+ * レシピは機械が使う種類（machineRecipes。ソーの石切台、ベイスンの作業台のレシピ。#283）から選び、ベイスンは材料の多い順に並べる（TP-BASIN-ORDER）
  */
 export function chooseRecipe(
   type: CreateRecipeKind,
   itemIds: readonly string[],
   book: RecipeBook | null,
   usable?: (recipe: ProcessingRecipe) => boolean,
+  settings: RecipeSettings = DEFAULT_RECIPE_SETTINGS,
 ): RecipeChoice {
-  const all = recipesOfKind(book, type)
+  const all = machineRecipes(book, type, settings)
   const recipes = usable ? all.filter(usable) : all
   const name = RECIPE_MACHINE_NAMES[type]
+  const basin = isBasinKind(type)
   for (const item of itemIds) {
-    const matches = recipes.filter((r) => recipeAccepts(r, item, book)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    const matches = recipes.filter((r) => recipeAccepts(r, item, book)).sort(basin ? byIngredientCount : byRecipeId)
     const match = matches[0]
-    if (match) {
-      const assumption =
-        matches.length > 1 ? `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、ID の名前順で最初の ${match.id} を使った` : null
-      return recipeChoice(type, match, item, assumption)
-    }
+    if (match) return recipeChoice(type, match, item, tieAssumption(name, item, matches, basin))
   }
   const fallback = DEFAULT_RECIPE_DURATION[type]
   let range = ''
   if (all.length > 0) {
-    const durations = all.map((r) => effectiveDuration(type, r.duration))
+    const durations = all.map((r) => recipeDuration(type, r))
     const min = Math.min(...durations)
     const max = Math.max(...durations)
     range = min === max ? `${formatNumber(min)} tick` : `${formatNumber(min)}〜${formatNumber(max)} tick`
@@ -331,6 +354,25 @@ export function chooseRecipe(
     recipe: null,
     item: null,
   }
+}
+
+function byRecipeId(a: ProcessingRecipe, b: ProcessingRecipe): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}
+
+/**
+ * 合うレシピが2つ以上のときの仮定（TP-RECIPE-TIE）。ベイスンは材料の多いものを使い、同じ数のものが2つ以上のときだけ名前順にする
+ * （TP-BASIN-ORDER）。1つなら null
+ */
+function tieAssumption(name: string, item: string, matches: readonly ProcessingRecipe[], basin: boolean): string | null {
+  const match = matches[0]!
+  if (matches.length === 1) return null
+  if (!basin) return `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、ID の名前順で最初の ${match.id} を使った`
+  const count = ingredientCount(match)
+  const ties = matches.filter((r) => ingredientCount(r) === count).length
+  return ties > 1
+    ? `${name}の材料 ${item} に合うレシピが ${matches.length} つあり、材料の数が最も多い（${count} 個）ものが ${ties} つあるので、ID の名前順で最初の ${match.id} を使った`
+    : `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、材料の数が最も多い（${count} 個）${match.id} を使った（ほかの材料がそろわなければ、ゲームは次のレシピを使う）`
 }
 
 /**
@@ -585,7 +627,7 @@ function itemsFor(positions: readonly Vec3[], fromNbt: () => string[], env: Thro
 }
 
 function recipeFor(type: CreateRecipeKind, items: readonly string[], pos: Vec3, env: ThroughputEnv): RecipeChoice {
-  const choice = chooseRecipe(type, items, env.recipes)
+  const choice = chooseRecipe(type, items, env.recipes, undefined, env.values.recipeSettings())
   if (choice.assumption) env.log.add(choice.assumption, pos)
   if (env.recipes?.scriptsChangeRecipes) {
     env.log.add('KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、処理時間に入れていない')

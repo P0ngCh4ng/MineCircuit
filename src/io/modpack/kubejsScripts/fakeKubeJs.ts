@@ -46,7 +46,6 @@ function prefixedBuilder(name: string): RecipeScriptBuilder | null {
 /** 読まない種類のレシピを作る、よく使う呼び出し。何もしないが、再現しないものとしては数えない */
 const OTHER_RECIPE_METHODS = new Set([
   'campfireCooking',
-  'stonecutting',
   'smithing',
   'smithingTransform',
   'smithingTrim',

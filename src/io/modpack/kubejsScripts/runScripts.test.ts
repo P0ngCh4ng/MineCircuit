@@ -57,6 +57,7 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
       tags: [],
       duration: 70,
       results: [{ item: 'minecraft:dirt', count: 1, chance: 1 }],
+      ingredients: [{ items: ['minecraft:rooted_dirt'], tags: [] }],
     })
     expect(byId(out, 'kubejs:script/recipes/milling/2')?.results).toEqual([{ item: 'minecraft:string', count: 1, chance: 0.5 }])
   })
@@ -209,6 +210,7 @@ describe('runKubeJsScripts（1.19 からの書き方）', () => {
       type: 'create:crushing',
       items: [],
       tags: ['c:cobblestones'],
+      ingredients: [{ items: [], tags: ['c:cobblestones'] }],
       // processingTime を呼ばなければ、kubejs-create と同じく 100
       duration: 100,
       results: [
@@ -247,6 +249,47 @@ describe('runKubeJsScripts（1.19 からの書き方）', () => {
     expect(by('pack:b')).toMatchObject({ heat: 'superheated', duration: 5 })
     expect(by('pack:c')).not.toHaveProperty('heat')
     expect(by('pack:d')).not.toHaveProperty('heat')
+  })
+
+  it('[TP-RECIPE-INGREDIENT-LIST][TP-RECIPE-STONECUTTING] 材料の並び（個数の分だけ並べる。配列はどれか1つ）、液体の材料の並び、できる液体。石切台のレシピ（#283）', () => {
+    const out = run({
+      'list.js': `
+        onEvent('recipes', e => {
+          e.recipes.createMixing(['minecraft:a', Fluid.of('create:chocolate', 250)], ['2x minecraft:iron_nugget', ['minecraft:sand', '#c:sand'], Fluid.of('minecraft:water', 250), { fluidTag: 'c:milk', amount: 250 }]).id('pack:mix')
+          e.recipes.createCompacting(Fluid.of('minecraft:lava', 100), 'minecraft:cobblestone').id('pack:lava')
+          e.recipes.createMilling('minecraft:b', '99x minecraft:stone').id('pack:many')
+          e.recipes.createFilling('minecraft:c', ['minecraft:glass_bottle', Fluid.of('minecraft:water', 250)]).id('pack:fill')
+          e.stonecutting(Item.of('minecraft:stone_slab', 2), 'minecraft:stone').id('pack:slab')
+          e.recipes.minecraft.stonecutting('minecraft:stone_bricks', '#c:stones').id('pack:bricks')
+          e.recipes.createMilling('minecraft:d', [Fluid.of('minecraft:water', 1)]).id('pack:air')
+        })`,
+    })
+    const by = (id: string) => out.recipes.find((r) => r.id === id)
+    const nugget = { items: ['minecraft:iron_nugget'], tags: [] }
+    expect(by('pack:mix')).toMatchObject({
+      ingredients: [nugget, nugget, { items: ['minecraft:sand'], tags: ['c:sand'] }],
+      fluidIngredients: [
+        { fluids: ['minecraft:water'], fluidTags: [] },
+        { fluids: [], fluidTags: ['c:milk'] },
+      ],
+      fluidResults: ['create:chocolate'],
+      results: [{ item: 'minecraft:a' }],
+    })
+    expect(by('pack:lava')).toMatchObject({ results: [], fluidResults: ['minecraft:lava'] })
+    expect(by('pack:many')?.ingredients).toHaveLength(64)
+    // スパウトのレシピはできる液体を持たない
+    expect(by('pack:fill')).not.toHaveProperty('fluidResults')
+    expect(by('pack:fill')?.fluidIngredients).toEqual([{ fluids: ['minecraft:water'], fluidTags: [] }])
+    expect(by('pack:slab')).toEqual({
+      id: 'pack:slab',
+      type: 'minecraft:stonecutting',
+      items: ['minecraft:stone'],
+      tags: [],
+      duration: 0,
+      results: [{ item: 'minecraft:stone_slab', count: 2, chance: 1 }],
+    })
+    expect(by('pack:bricks')).toMatchObject({ type: 'minecraft:stonecutting', tags: ['c:stones'] })
+    expect(by('pack:air')?.ingredients).toEqual([])
   })
 
   it('[TP-KJS-FOR-EACH] forEachRecipe・findRecipes は、読む種類のレシピだけを条件で選んで渡す', () => {

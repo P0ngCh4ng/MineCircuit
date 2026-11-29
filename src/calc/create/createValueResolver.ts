@@ -12,6 +12,7 @@ import {
   DEFAULT_KINETICS,
   DEFAULT_LOGISTICS,
 } from './createDefaults'
+import type { RecipeSettings } from './machineRecipes'
 
 export class CreateValueResolver {
   /** config がなければ内蔵の初期値だけを使う */
@@ -88,6 +89,15 @@ export class CreateValueResolver {
   /** ホースプーリーが液体を吸う深さ（ブロック。TP-SPOUT-HOSE-PULLEY。#284） */
   hosePulleyRange(): Resolved<number> {
     return this.setting((c) => c.hosePulleyRange, DEFAULT_FLUIDS.hosePulleyRange)
+  }
+
+  /** 機械が使うレシピの種類を決める設定（#283。docs/create-throughput.md「機械が使うレシピの種類」） */
+  recipeSettings(): RecipeSettings {
+    return {
+      allowStonecuttingOnSaw: this.setting((c) => c.allowStonecuttingOnSaw, DEFAULT_LOGISTICS.allowStonecuttingOnSaw).value,
+      allowShapedSquareInPress: this.setting((c) => c.allowShapedSquareInPress, DEFAULT_LOGISTICS.allowShapedSquareInPress).value,
+      allowShapelessInMixer: this.setting((c) => c.allowShapelessInMixer, DEFAULT_LOGISTICS.allowShapelessInMixer).value,
+    }
   }
 
   private stressValue(
