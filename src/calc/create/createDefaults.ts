@@ -53,6 +53,8 @@ export const DEFAULT_KINETICS = {
   minimumWindmillSails: 8,
   /** 風車の回転数を 1 RPM 上げるのに要る帆の数（#243） */
   windmillSailsPerRPM: 8,
+  /** 仕掛けとして一緒に動かせるブロックの数の上限（#279） */
+  maxBlocksMoved: 2048,
 } as const
 
 /** 蒸気エンジンが弱い熱だけで動くときの効率（BoilerData.passiveEngineEfficiency。#243） */

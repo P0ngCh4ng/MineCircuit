@@ -4,7 +4,7 @@
 
 import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
-import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../domain/direction'
+import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { AssumptionLog } from '../assumptionLog'
@@ -21,6 +21,7 @@ import {
 } from './createDefaults'
 import {
   glueBoxes,
+  poweredShaftEngine,
   runningSteamEngines,
   runningWindmillSpeed,
   type GlueBox,
@@ -29,7 +30,7 @@ import {
 } from './createRunning'
 import type { CreateAddonKineticTable, CreateAddonTables } from './createAddons'
 import type { CreateValueResolver } from './createValueResolver'
-import { waterWheelFlow } from './waterWheel'
+import { largeWheelSpace, waterWheelFlow } from './waterWheel'
 import {
   axisIndex,
   directionAxis,
@@ -247,9 +248,13 @@ export class KineticGraph {
       mode === 'running'
         ? {
             bp,
-            engines: runningSteamEngines(bp, log),
+            engines: runningSteamEngines(bp, log, issues),
             glue: glueBoxes(bp),
-            windmill: { minimumSails: values.minimumWindmillSails().value, sailsPerRPM: values.windmillSailsPerRPM().value },
+            windmill: {
+              minimumSails: values.minimumWindmillSails().value,
+              sailsPerRPM: values.windmillSailsPerRPM().value,
+              maxBlocksMoved: values.maxBlocksMoved().value,
+            },
           }
         : null
     let fluids: FluidField | null = null
@@ -894,6 +899,7 @@ function makeNode(
     return null
   }
   if (shape.note) log.add(shape.note, pos)
+  if (path === 'gantry_carriage' && !gantryCarriageSupported(wheel.bp, pos, state, log, issues)) return null
   const facing = state.properties.facing
   const negativeFacing = facing === 'down' || facing === 'north' || facing === 'west'
   return {
@@ -909,6 +915,28 @@ function makeNode(
     minSpeed: path === 'mechanical_mixer' || path === 'display_board' ? mediumSpeed : 0,
     portId: null,
   }
+}
+
+/**
+ * ガントリーの台車の後ろに、向きの合うガントリーのシャフトがあるか（ST-LINK-GANTRY-SUPPORT。GantryCarriageBlock.canSurvive）。
+ * なければ台車は壊れるので問題に出す。後ろが設計図の外なら、あるとみなす
+ */
+function gantryCarriageSupported(bp: Blueprint, pos: Vec3, state: BlockState, log: AssumptionLog, issues: CalcIssue[]): boolean {
+  const facing = state.properties.facing
+  /* v8 ignore if -- 台車の形（kineticShape）は facing のあるときだけ作る */
+  if (!facing || !isDirection(facing)) return true
+  const behind = addVec3(pos, directionVector(oppositeDirection(facing)))
+  if (!bp.locate(behind)) {
+    log.add('ガントリーの台車の後ろが設計図の外にあるので、シャフトがあるとみなした', pos)
+    return true
+  }
+  const shaft = bp.get(behind)
+  const shaftFacing = shaft?.properties.facing
+  if (shaft?.id.toString() === 'create:gantry_shaft' && shaftFacing && isDirection(shaftFacing) && directionAxis(shaftFacing) !== directionAxis(facing)) {
+    return true
+  }
+  issues.push({ pos, message: 'ガントリーの台車の後ろにガントリーのシャフトがありません。台車は壊れて落ちます' })
+  return false
 }
 
 /** アドオンの表のブロックからノードを作る（#276）。歯車・面の係数は持たない */
@@ -963,6 +991,14 @@ function makeSource(
   }
   if (path === 'water_wheel' || path === 'large_water_wheel') {
     const large = path === 'large_water_wheel'
+    if (large) {
+      const space = largeWheelSpace(wheel.bp, pos, axis)
+      if (space.blocked) {
+        issues.push({ pos, message: '大きな水車の周りがふさがっています。軸に垂直な 3×3 のマスを空けてください（水車は壊れます）' })
+        return { speed: resolved(0, 'blueprint'), capacity: resolved(0, 'blueprint') }
+      }
+      if (space.outside) log.add('大きな水車の周りの 3×3 が設計図の外にかかるので、外は空いているとみなした', pos)
+    }
     const flow = waterWheelScore(be, pos, axis, large, wheel, log, issues)
     const speed = (Math.max(-1, Math.min(1, flow.value)) * WATER_WHEEL_SPEED) / (large ? 2 : 1)
     return { speed: resolved(speed === 0 ? 0 : speed, flow.source), capacity: values.capacity(path) }
@@ -987,6 +1023,12 @@ function makeSource(
     }
   }
   if (path === 'powered_shaft') {
+    const engine = poweredShaftEngine(wheel.bp, pos, state.properties.axis)
+    if (engine === 'invalid') {
+      issues.push({ pos, message: '蒸気エンジンにつながっていないので、この軸は回りません（ふつうの軸に戻ります）' })
+      return { speed: resolved(0, 'blueprint'), capacity: resolved(0, 'blueprint') }
+    }
+    if (engine === 'unknown') log.add('蒸気エンジンの軸の周りが設計図の外にかかるので、エンジンがあるとみなした', pos)
     const efficiency = nbtNumber(be, 'EnginePower')
     const direction = nbtNumber(be, 'Direction')
     if (efficiency === null || direction === null) {

@@ -306,6 +306,8 @@ nbt の `Connections`（相手への相対位置の集合）に入っている�
 
 `powered=false` のシャフトは、回ると台車を仕掛けとして動かす。台車の歯車とはつながらない（`r = 0`）。台車の応力は 0（`AllBlocks` に `setImpact` がない）。台車は軸の口（上の表）でも、ほかのシャフトとつながる。
 
+`ST-LINK-GANTRY-SUPPORT` 台車（`gantry_carriage`）は、後ろ（`facing` の反対の隣）に、`facing` の軸と違う軸を向いた `gantry_shaft` がないと壊れて落ちる（`GantryCarriageBlock.canSurvive`・`neighborChanged`。0.5.1 は未確認）。そのときは台車を計算に入れず、問題に「ガントリーの台車の後ろにガントリーのシャフトがありません」と出す。後ろが設計図の外なら、シャフトがあるとみなして仮定に載せる。
+
 ## 面の係数（ギアボックス・ギアシフト・クラッチ）
 
 Create はギアボックスなどの比を「どの面から回転が来たか」で決める（`RotationPropagator.getAxisModifier`、`content/kinetics/transmission/*BlockEntity.java`）。そのままだと伝わる順番に依存するので、順番によらない形に直した。面 e の回転数 = ブロックの内部の値 C × `faceFactor(e)` とする。
@@ -362,6 +364,8 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 | `ST-SOURCE-CRANK` | `hand_crank` / `*_valve_handle` | 回している間だけ `(Backwards なら −1、それ以外は +1) × 32`。`facing` が負の向きなら符号を反転 | 回しているとみなし（仮定）、向きは nbt の `Backwards` |
 | `ST-SOURCE-STEAM-ENGINE` | `powered_shaft`（蒸気エンジン） | `Direction × 16 × k`。k = 効率が 1 以上なら 4、それ以外は `1 + min(2, floor(効率 × 4))` | nbt の `EnginePower`（効率）、`Direction`、`EngineType`。ないときは 0 とし、仮定に載せる |
 
+`ST-SOURCE-STEAM-ENGINE-VALID` 保存された状態の `powered_shaft` は、軸に垂直な4方向の2つ先のどれかに、この軸を回す蒸気エンジン（`ST-RUN-STEAM-SHAFT` の条件を満たすもの）がなければ、ふつうの軸に戻って何も生まない（`PoweredShaftBlock.stillValid`・`tick`）。そのときは生む回転数と容量を 0 にし、問題に「蒸気エンジンにつながっていないので、この軸は回りません」と出す。見る位置が設計図の外にあり、中にエンジンが見つからないときは、生データの値を使い、仮定に載せる。
+
 - 蒸気エンジンの容量（1 RPM あたり）は `効率 × capacity(EngineType) / k`。実際の容量は `効率 × 1024 × 16`（効率 1 で 16,384 SU）。効率はボイラー（流体タンク）の大きさと熱で決まる。保存された状態ではタンクから計算せず、生データの `EnginePower` を使う。動かしたときはタンクから計算する（下の「動かしたとき」）。
 - 風車の帆は、組み立て中は仕掛けのエンティティになる。保存された状態では、設計図に帆のブロックがあっても数えない（未確認事項）。動かしたときは帆のブロックを数える（下の「動かしたとき」）。
 
@@ -393,16 +397,21 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 
 | 真下のブロック | 熱 |
 | --- | --- |
-| `blaze_burner`（`blaze=seething`） | 2 |
-| `blaze_burner`（`blaze=kindled`・`fading`） | 1 |
+| `blaze_burner`（`blaze=seething`） | 2。ブレイズケーキを入れ続けるとみなす（仮定）。生データの `isCreative` が true（クリエイティブのケーキ）なら仮定に載せない。ゲームではケーキが切れると kindled に戻る |
+| `blaze_burner`（`blaze=kindled`・`fading`） | 1。燃料を入れ続けるとみなす（仮定）。ゲームでは燃料が切れると smouldering に戻る（`BlazeBurnerBlockEntity.tick`）。`isCreative` が true なら仮定に載せない |
 | `blaze_burner`（`blaze=smouldering`） | 1。燃料を入れたとみなす（仮定）。ゲームでは燃料がないと弱い熱 |
 | `blaze_burner`（`blaze=none`） | なし |
-| `magma_block`・`lava`・`fire`・`soul_fire`、火のついた `campfire`・`soul_campfire`（`lit=true`） | 弱い熱（`passive_boiler_heaters` のタグ） |
+| `magma_block`・`lava`・`fire`・`soul_fire`・`lit_blaze_burner`、火のついた `campfire`・`soul_campfire`（`lit=true`） | 弱い熱（`passive_boiler_heaters` のタグ。`lit_blaze_burner` は `AllBlocks` でタグを付けている） |
 | ほか | なし |
 
 - 弱い熱は、ほかの熱（1 以上）が1つもないときだけ効く。
 
-`ST-RUN-BOILER-WATER` 水は足りているとみなし、水による段階の上限を 18 にする。仮定に載せる。ポンプと管から水の量を出すのは、まだしない（ゲームでは 1 段あたり毎 tick 10 mB）。
+`ST-RUN-BOILER-WATER` ゲームのボイラーは、管で入ってくる水の量（1 段あたり毎 tick 10 mB）で段階の上限を決める（`BoilerData.tick`・`getMaxHeatLevelForWaterSupply`）。タンクに水が入っていても、入れ続けなければ動かない。アプリは水の量を出さず、組のタンクの隣に水を入れる口があるかだけを見る。
+
+- 口になるのは、タンクに向いた Create の管とポンプ：`fluid_pipe`・`encased_fluid_pipe`（タンクの側の面のプロパティが `true`）、`glass_fluid_pipe`・`fluid_valve`（`axis` がタンクへの向きの軸）、`mechanical_pump`（`facing` の軸がタンクへの向きの軸）、`smart_fluid_pipe`（向きは見ない）。
+- 口があれば、水は足りているとみなし、水による段階の上限を 18 にする。仮定に載せる（管の先に水源があるか、量が足りるかは見ていない）。
+- Create の口がなく、隣にほかの Mod のブロックがあれば、そこから水が入るかもしれないので、同じく足りているとみなして仮定に載せる。
+- どちらもなければ、水による段階の上限を 0 にし（エンジンは回らない）、問題に「ボイラーに水を入れる管がありません」と出す。
 
 `ST-RUN-BOILER-LEVEL` 段階 = `min(熱の合計, 水の上限 18, min(18, floor(大きさ / 4)))`（`BoilerData.getActualHeat`）。
 
@@ -417,7 +426,7 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 | n ≤ 段階 | 1 |
 | それ以外 | `段階 / n` |
 
-`ST-RUN-STEAM-SHAFT` エンジンが回す軸は、エンジンから付いている向きに2つ先のブロック（`SteamEngineBlock.getShaftPos`）。`powered_shaft` のほか、アプリで置いた `shaft` もエンジンの軸とみなす（ゲームでは置くと `powered_shaft` に変わる）。そこに軸がなければ、エンジンは何も回さない。
+`ST-RUN-STEAM-SHAFT` エンジンが回す軸は、エンジンから付いている向きに2つ先のブロック（`SteamEngineBlock.getShaftPos`）。`powered_shaft` のほか、アプリで置いた `shaft` もエンジンの軸とみなす（ゲームでは置くと `powered_shaft` に変わる）。そこに軸がなければ、エンジンは何も回さない。軸の `axis` がエンジンの付いている向きの軸と同じときも、エンジンは軸を回さない（`SteamEngineBlock.isShaftValid`）。そのときは問題に「蒸気エンジンの軸の向きが違います」と出す。
 
 `ST-RUN-STEAM-DIRECTION` 向き = a × b × c（`SteamEngineBlockEntity.tick`）。
 
@@ -443,9 +452,17 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 - 接着剤（`super_glue` のエンティティ）の箱の中で隣り合うブロックはつながる
 - スライムブロック・ハチミツブロックは、隣とつながる
 
+- スライム・ハチミツが付くのは、両方の面が「支えない面」でないときだけ（`Contraption.moveBlock` の `canStick`・`BlockMovementChecks.isNotSupportive`）。帆（`sail_frame`・`*_sail`）の、`facing` の軸の向きの2面（表と裏）は支えない面なので、スライムは付かない。じゅうたん（`*_carpet`）の上の面も同じ。
+- 動かせないブロック（下の `ST-RUN-WINDMILL-ASSEMBLE`）にはつながらない。
+
 ほかのつながり（シャーシ、ブロックの付き方など）はたどらないので、帆を少なく数えることがある。たどったときは仮定に載せる。軸受の真後ろ（`facing` の反対）はたどらない。
 
-`ST-RUN-WINDMILL-SPEED` 帆が `minimumWindmillSails`（初期値 8）より少なければ組み立てられないので 0 とし、問題に「帆が足りません」と出す。それ以外は `clamp(floor(帆の数 / windmillSailsPerRPM), 1, 16) × 向き`（`windmillSailsPerRPM` の初期値 8）。向きは、軸受の生データの `ScrollValue` が 1（反時計回り）なら −1、それ以外は +1。2つの設定は `create-server.toml` の `[kinetics]` にあれば使う。
+`ST-RUN-WINDMILL-ASSEMBLE` 次のときは組み立てられないので 0 とし、問題に出す（`Contraption.moveBlock`・`searchMovedStructure`、`BlockMovementChecksImpl.isMovementAllowedFallback`）。
+
+- 軸受の正面のブロックが動かせない。動かせないのは、壊せないブロック（`bedrock`・`barrier`・コマンドブロック・`structure_block`・`jigsaw`・`end_portal_frame`・`end_portal`・`end_gateway`・`light`）と、ピストンで押せないブロック（`obsidian`・`crying_obsidian`・`respawn_anchor`・`reinforced_deepslate`・`nether_portal`）、Create の `track`・`track_station`。ほかの Mod のブロックとタグ（`create:non_movable`）は見ない。正面以外の動かせないブロックは、つながらないだけで組み立てられる。
+- 一緒に動くブロックが `maxBlocksMoved`（初期値 2048。`create-server.toml` の `[kinetics]`）より多い。
+
+`ST-RUN-WINDMILL-SPEED` 組み立てられて、帆が `minimumWindmillSails`（初期値 8）より少なければ組み立てられないので 0 とし、問題に「帆が足りません」と出す。それ以外は `clamp(floor(帆の数 / windmillSailsPerRPM), 1, 16) × 向き`（`windmillSailsPerRPM` の初期値 8）。向きは、軸受の生データの `ScrollValue` が 1（反時計回り）なら −1、それ以外は +1。2つの設定は `create-server.toml` の `[kinetics]` にあれば使う。
 
 ### 水車の水の流れ（#279）
 
@@ -459,6 +476,8 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 - 生む回転数は `clamp(FlowScore, −1, 1) × 8 / 大きさ`。0 なら、問題に「水車に流れる水が当たっていません」と出す。
 - 見るマスが設計図の外にあるときは、外は空気とみなして仮定に載せる。
 - 水の広がりを計算で決めたマス（設計図では空気だったマス）の流れを使ったときは、仮定に載せる。
+
+`ST-WATER-WHEEL-LARGE-SPACE` 大きな水車は、軸に垂直な 3×3 の、中心を除く8マスを、羽の台（`water_wheel_structure`）で埋める。そこに置き換えられないブロックがあると、置けず、置いたあとでも壊れる（`LargeWaterWheelBlock.getStateForPlacement`・`tick`）。8マスのどれかが、空気・液体・羽の台・置き換えられる草など（`short_grass`・`tall_grass`・`fern`・`large_fern`・`dead_bush`・`seagrass`・`tall_seagrass`・`vine`・`fire`・`soul_fire`・`light`・`structure_void`・`snow` の `layers=1`）のどれでもないときは、生む回転数と容量を 0 にし、問題に「大きな水車の周りがふさがっています」と出す。8マスに設計図の外があれば、空いているとみなして仮定に載せる。2つの見方で同じ。
 
 `ST-FLUID-SPREAD` 液体の広がり（このアプリの計算。Minecraft のソースとはまだ照らしていない）。設計図の水・溶岩（`level` の付いたブロック、`waterlogged=true` のブロック、泡の柱）から始めて、Minecraft の決まりで落ち着くまで広げる。
 
@@ -834,6 +853,7 @@ Create の `KineticNetwork.calculateCapacity` は、動力源の **生む回転�
 | 速度コントローラーの出力側に、より速い動力源があるとき | 例2 の大歯車の側に、64 より速いクリエイティブモーターをつなぐ。ゲームが衝突にするか、どちらかの回転数になるかを見る |
 | 速度コントローラーを大歯車の側から回したとき | 例2 のモーターを外し、大歯車の側に 32 RPM のクリエイティブモーターをつなぐ。コントローラーとシャフトが設定値（64）で回るかを見る |
 | ギアボックスの面の係数が、輪になった配置でも一致するか | ギアボックス4つとシャフトで正方形の輪を作り、モーターを1つつなぐ。ゲームで回るか（衝突しないか）と、各シャフトの向きを見る |
+| 動力源が動く条件（#279） | 次の組み方をそれぞれ作り、ゲームで動かないこと（壊れる・回らない）を見る。①大きな水車の 3×3 の脇に石を置く ②管をつながないボイラー ③エンジンの軸を、エンジンの向きと同じ軸にする ④ガントリーの台車の後ろのシャフトを外す ⑤風車の軸受の正面に黒曜石を置く ⑥帆の表の面にだけスライムを付ける。保存してアプリで開き、問題に出るかを見る |
 | 風車を回したまま保存した設計図に、帆が入るか | 風車の軸受と帆を組み、回してから保存する。設計図の中の帆のブロックと、エンティティ（仕掛け）を、アプリのブロック一覧で見る |
 | 色付きのバルブのハンドルの値 | `create-server.toml` の `blue_valve_handle` だけを 100 に変え、ワールドを開き直して、青のハンドルを回したときの容量を応力計で見る。100 × 32 = 3,200 SU なら色ごとの項目を使っている |
 | アプリで作った生データ（`id` と `ScrollValue` だけ）を、ゲームが読むか | アプリで新しい設計図にクリエイティブモーターを置き、詳細パネルで回転数を 64 にして書き出す。ゲームで置き（スキーマティキャノンか、クリエイティブの設計図の配置）、モーターが 64 RPM で回るかを見る（#22 と一緒に行う） |
@@ -849,6 +869,7 @@ ATM10（1.21.1）の未確認事項（Create の版、`defaultconfigs/` の値�
 - [ ] 風車を回したまま保存した設計図に、帆（仕掛けのエンティティ）が入るか
 - [ ] 1本の `powered_shaft` に蒸気エンジンを2台付けたときの扱い（コードでは1台分の位置しか持たない）
 - [ ] 動かしたとき（#243）のボイラーと風車の回転数・容量が、ゲームで動かしたときと同じか
+- [ ] 動力源が動く条件（#279。`ST-WATER-WHEEL-LARGE-SPACE`・`ST-RUN-BOILER-WATER`・`ST-RUN-STEAM-SHAFT`・`ST-SOURCE-STEAM-ENGINE-VALID`・`ST-LINK-GANTRY-SUPPORT`・`ST-RUN-WINDMILL-ASSEMBLE`・`ST-RUN-WINDMILL-SAILS`）がゲームと同じか。0.5.1（Fabric）のソースとも照らしていない
 - [ ] 速度コントローラーの出力側に、より速い動力源があるときの結果
 - [ ] 速度コントローラーを出力側の大歯車から回したときの結果（`ST-STEP-CONTROLLER-REVERSE`。ソースから入力側が設定値で回るとした。#245）
 - [ ] ギアボックスの面の係数（この書類で順番によらない形に直したもの）が、輪になった配置でもゲームと一致するか
@@ -881,8 +902,8 @@ docs/spec.md と docs/design.md の未確認事項のうち、この書類で答
 - `content/kinetics/chainDrive/`（`ChainDriveBlock`、`ChainGearshiftBlockEntity`）
 - `content/kinetics/belt/`（`BeltBlock`、`BeltBlockEntity`、`BeltPart`、`BeltSlope`）
 - `content/kinetics/speedController/SpeedControllerBlockEntity.java`
-- `content/kinetics/motor/CreativeMotorBlockEntity.java`、`waterwheel/`、`crank/`、`steamEngine/PoweredShaftBlockEntity.java`、`content/contraptions/bearing/WindmillBearingBlockEntity.java`
-- 動かしたとき：`content/fluids/tank/`（`BoilerData`、`BoilerHeaters`、`FluidTankBlockEntity`）、`content/kinetics/steamEngine/`（`SteamEngineBlock`、`SteamEngineBlockEntity`）、`content/processing/burner/BlazeBurnerBlock.java`、`content/contraptions/`（`Contraption`、`BlockMovementChecks`、`bearing/BearingContraption`、`glue/SuperGlueEntity`）、`infrastructure/data/CreateRegistrateTags.java`（タグ）
+- `content/kinetics/motor/CreativeMotorBlockEntity.java`、`waterwheel/`（`LargeWaterWheelBlock` を含む）、`crank/`、`steamEngine/PoweredShaftBlockEntity.java`・`PoweredShaftBlock.java`、`content/contraptions/bearing/WindmillBearingBlockEntity.java`
+- 動かしたとき：`content/fluids/tank/`（`BoilerData`、`BoilerHeaters`、`FluidTankBlockEntity`）、`content/kinetics/steamEngine/`（`SteamEngineBlock`、`SteamEngineBlockEntity`）、`content/processing/burner/BlazeBurnerBlock.java`・`BlazeBurnerBlockEntity.java`、`content/contraptions/`（`Contraption`、`BlockMovementChecks`（`impl/contraption/BlockMovementChecksImpl`）、`gantry/GantryCarriageBlock`、`bearing/BearingContraption`、`glue/SuperGlueEntity`）、`infrastructure/data/CreateRegistrateTags.java`（タグ）
 - `content/kinetics/chainConveyor/ChainConveyorBlockEntity.java`
 - `infrastructure/config/`（`AllConfigs`、`CServer`、`CKinetics`、`CStress`）、`api/stress/BlockStressValues.java`
 - `AllBlocks.java`、`foundation/data/BuilderTransformers.java`

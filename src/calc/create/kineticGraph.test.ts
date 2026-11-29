@@ -425,6 +425,41 @@ describe('KineticGraph：つながりの規則', () => {
     })
   })
 
+  describe('[ST-LINK-GANTRY-SUPPORT] ガントリーの台車は、後ろにシャフトがないと壊れる（#279）', () => {
+    const message = 'ガントリーの台車の後ろにガントリーのシャフトがありません。台車は壊れて落ちます'
+    const carriage = (behind: { id: string; props?: Record<string, string> } | null) => {
+      const f = blueprintFixture({ size: [3, 1, 3] })
+        .place([1, 0, 1], 'create:gantry_carriage', { facing: 'east', axis_along_first: 'false' })
+        .place([1, 0, 2], 'create:shaft', { axis: 'z' })
+      if (behind) f.place([0, 0, 1], behind.id, behind.props ?? {})
+      return evaluate(f.toBlueprint())
+    }
+
+    it('後ろに向きの合うシャフトがあれば残る', () => {
+      const r = carriage({ id: 'create:gantry_shaft', props: { facing: 'up', part: 'single', powered: 'false' } })
+      expect(r.graph.nodes.some((n) => n.id === 'create:gantry_carriage')).toBe(true)
+      expect(r.ev.issues.map((i) => i.message)).not.toContain(message)
+    })
+
+    it.each([
+      ['なにもない', null],
+      ['ふつうの軸', { id: 'create:shaft', props: { axis: 'x' } }],
+      ['台車と同じ軸のシャフト', { id: 'create:gantry_shaft', props: { facing: 'east', part: 'single', powered: 'false' } }],
+      ['向きのないシャフト', { id: 'create:gantry_shaft', props: { part: 'single' } }],
+    ])('後ろが%sなら、台車を計算に入れず問題に出す', (_name, behind) => {
+      const r = carriage(behind)
+      expect(r.graph.nodes.some((n) => n.id === 'create:gantry_carriage')).toBe(false)
+      expect(r.issuesAt([1, 0, 1])).toContain(message)
+    })
+
+    it('後ろが設計図の外なら、あるとみなして仮定に載せる', () => {
+      const bp = blueprintFixture({ size: [1, 1, 1] }).place([0, 0, 0], 'create:gantry_carriage', { facing: 'east', axis_along_first: 'false' }).toBlueprint()
+      const r = evaluate(bp)
+      expect(r.graph.nodes.some((n) => n.id === 'create:gantry_carriage')).toBe(true)
+      expect(r.log.list().map((a) => a.message)).toContain('ガントリーの台車の後ろが設計図の外にあるので、シャフトがあるとみなした')
+    })
+  })
+
   it('[ST-MIN-SPEED] ミキサーは中速（30 RPM）未満なら「回転数が足りない」', () => {
     const bp = blueprintFixture()
       .place([0, 0, 0], 'create:creative_motor', { facing: 'up' }, scroll(16))
@@ -936,15 +971,50 @@ describe('KineticGraph：規則の分かれ道（#237）', () => {
       // 大きい水車 [3,3,1]（軸 z）の上、2つ先の段 y=5 を東へ流れる水路
       const fx = walls(blueprintFixture().size([8, 7, 3]), 5, 1, 5)
         .place([3, 3, 1], 'create:large_water_wheel', { axis: 'z' })
-        .place([2, 4, 1], 'minecraft:glass', {})
-        .place([3, 4, 1], 'minecraft:glass', {})
-        .place([4, 4, 1], 'minecraft:glass', {})
+        .place([2, 4, 1], 'create:water_wheel_structure', { facing: 'south' })
+        .place([3, 4, 1], 'create:water_wheel_structure', { facing: 'down' })
+        .place([4, 4, 1], 'create:water_wheel_structure', { facing: 'south' })
         .place([1, 4, 1], 'minecraft:glass', {})
         .place([1, 5, 1], 'minecraft:water', { level: '0' })
         .place([0, 5, 1], 'minecraft:glass', {})
       const r = evaluate(fx.toBlueprint())
       expect(r.speed([3, 3, 1])).toBe(-4)
     })
+  })
+
+  it('[ST-WATER-WHEEL-LARGE-SPACE] 大きな水車の周りの 3×3 がふさがっていれば回らない（#279）', () => {
+    const message = '大きな水車の周りがふさがっています。軸に垂直な 3×3 のマスを空けてください（水車は壊れます）'
+    const flow = nbt.compound({ FlowScore: nbt.int(1) })
+    // 水車 [1,1,1]（軸 z）。[2,2,1] に block を置く
+    const wheel = (block: { id: string; props?: Record<string, string> } | null, at: Vec3 = [2, 2, 1]) => {
+      const f = blueprintFixture({ size: [3, 3, 3] }).place([1, 1, 1], 'create:large_water_wheel', { axis: 'z', extension: 'false' }, flow)
+      if (block) f.place(at, block.id, block.props ?? {})
+      return evaluate(f.toBlueprint())
+    }
+    const open: ({ id: string; props?: Record<string, string> } | null)[] = [
+      null,
+      { id: 'create:water_wheel_structure', props: { facing: 'south' } },
+      { id: 'minecraft:water', props: { level: '0' } },
+      { id: 'minecraft:short_grass' },
+      { id: 'minecraft:snow', props: { layers: '1' } },
+    ]
+    for (const block of open) {
+      const r = wheel(block)
+      expect(r.speed([1, 1, 1])).toBe(4)
+      expect(r.issuesAt([1, 1, 1])).not.toContain(message)
+    }
+    for (const block of [{ id: 'minecraft:stone' }, { id: 'minecraft:snow', props: { layers: '2' } }]) {
+      const r = wheel(block)
+      expect(r.speed([1, 1, 1])).toBe(0)
+      expect(r.network([1, 1, 1]).capacity).toBe(0)
+      expect(r.issuesAt([1, 1, 1])).toContain(message)
+    }
+    // 軸の向き（z）の隣は 3×3 に入らない
+    expect(wheel({ id: 'minecraft:stone' }, [1, 1, 2]).speed([1, 1, 1])).toBe(4)
+    // 3×3 が設計図の外にかかれば、空いているとみなして仮定に載せる
+    const edge = evaluate(blueprintFixture({ size: [1, 1, 1] }).place([0, 0, 0], 'create:large_water_wheel', { axis: 'z' }, flow).toBlueprint())
+    expect(edge.speed([0, 0, 0])).toBe(4)
+    expect(edge.log.list().map((a) => a.message)).toContain('大きな水車の周りの 3×3 が設計図の外にかかるので、外は空いているとみなした')
   })
 
   it('[ST-SOURCE-WATER-WHEEL] 大きい水車は半分の回転数。FlowScore は −1〜1 に収める', () => {
@@ -979,6 +1049,38 @@ describe('KineticGraph：規則の分かれ道（#237）', () => {
     const unknown = engine(undefined)
     expect(unknown.speed([0, 0, 0])).toBe(0)
     expect(unknown.log.list().some((a) => a.message.startsWith('蒸気エンジンの状態（EnginePower・Direction）がない'))).toBe(true)
+  })
+
+  it('[ST-SOURCE-STEAM-ENGINE-VALID] 保存された powered_shaft は、2つ先に向きの合う蒸気エンジンがなければ回らない（#279）', () => {
+    const power = nbt.compound({ EnginePower: nbt.float(1), Direction: nbt.int(1) })
+    const message = '蒸気エンジンにつながっていないので、この軸は回りません（ふつうの軸に戻ります）'
+    // 軸 [2,2,2]（axis=x）。周りの2つ先は全部設計図の中
+    const shaft = (engine: { pos: Vec3; props: Record<string, string> } | null) => {
+      const f = blueprintFixture({ size: [5, 5, 5] }).place([2, 2, 2], 'create:powered_shaft', { axis: 'x' }, power)
+      if (engine) f.place(engine.pos, 'create:steam_engine', { waterlogged: 'false', ...engine.props })
+      return evaluate(f.toBlueprint())
+    }
+    // 北 [2,2,0] に付いた南向きのエンジンは、この軸を回す
+    const valid = shaft({ pos: [2, 2, 0], props: { face: 'wall', facing: 'south' } })
+    expect(valid.speed([2, 2, 2])).toBe(64)
+    expect(valid.issuesAt([2, 2, 2])).toEqual([])
+    // 床のエンジン（上向き）が下にあれば回す
+    expect(shaft({ pos: [2, 0, 2], props: { face: 'floor', facing: 'east' } }).speed([2, 2, 2])).toBe(64)
+    // エンジンがない、向きが違う、軸の向き（x）にあるエンジンは回さない
+    for (const engine of [
+      null,
+      { pos: [2, 2, 0] as Vec3, props: { face: 'wall', facing: 'north' } },
+      { pos: [0, 2, 2] as Vec3, props: { face: 'wall', facing: 'east' } },
+    ]) {
+      const r = shaft(engine)
+      expect(r.speed([2, 2, 2])).toBe(0)
+      expect(r.network([2, 2, 2]).capacity).toBe(0)
+      expect(r.issuesAt([2, 2, 2])).toContain(message)
+    }
+    // 2つ先が設計図の外なら、生データの値を使い、仮定に載せる
+    const outside = evaluate(blueprintFixture({ size: [1, 1, 1] }).place([0, 0, 0], 'create:powered_shaft', { axis: 'x' }, power).toBlueprint())
+    expect(outside.speed([0, 0, 0])).toBe(64)
+    expect(outside.log.list().map((a) => a.message)).toContain('蒸気エンジンの軸の周りが設計図の外にかかるので、エンジンがあるとみなした')
   })
 
   it('[ST-PORT-SOURCE][ST-PORT-LOAD] 値の足りない仮の入出力、使えない種類、名前付きの入出力', () => {
