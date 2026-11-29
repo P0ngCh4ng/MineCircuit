@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { nbt, type NbtCompound } from '../../domain/nbt'
+import { createTags } from './createBlockTags'
 import { testFilter } from './itemFilter'
 
 /** 1.18.2 のアイテムスタック */
@@ -80,13 +81,161 @@ describe('フィルター（#253）', () => {
     expect(testFilter(empty({ 'create:filter_items_blacklist': nbt.byte(1) }), 'create:filter').pass).toBe(false)
   })
 
-  it('[TP-FILTER] 属性フィルターは読めないので通し、読めなかったことを返す', () => {
-    expect(testFilter(stack('create:attribute_filter'), 'minecraft:stone')).toEqual({ pass: true, unknown: 'create:attribute_filter' })
+  it('[TP-FILTER] 読めないフィルターは通し、読めなかったことを返す', () => {
+    const unread = { pass: true, unknown: 'フィルター create:package_filter の中身は読めない' }
+    expect(testFilter(stack('create:package_filter'), 'minecraft:stone')).toEqual(unread)
     const inList = stack(
       'create:filter',
-      nbt.compound({ Items: nbt.compound({ Items: nbt.list('compound', [stack('create:attribute_filter')]) }) }),
+      nbt.compound({ Items: nbt.compound({ Items: nbt.list('compound', [stack('create:package_filter')]) }) }),
     )
-    expect(testFilter(inList, 'minecraft:stone')).toEqual({ pass: true, unknown: 'create:attribute_filter' })
+    expect(testFilter(inList, 'minecraft:stone')).toEqual(unread)
+  })
+})
+
+/** Modpack のアイテムのタグ */
+const TAGS = createTags({
+  recipes: [],
+  scriptsChangeRecipes: false,
+  itemTags: { 'c:ingots': ['minecraft:iron_ingot', 'create:brass_ingot'], 'minecraft:logs': ['minecraft:oak_log'] },
+  tagOwners: ['create', 'minecraft'],
+})
+
+/** 1.18.2（0.5.1）の属性フィルター。entries は MatchedAttributes の要素 */
+const legacy = (mode: number, entries: NbtCompound[]): NbtCompound =>
+  stack('create:attribute_filter', nbt.compound({ WhitelistMode: nbt.int(mode), MatchedAttributes: nbt.list('compound', entries) }))
+const legacyTag = (space: string, path: string, inverted = false) =>
+  nbt.compound({ in_tag: nbt.compound({ space: nbt.string(space), path: nbt.string(path) }), Inverted: nbt.byte(inverted ? 1 : 0) })
+const legacyMod = (id: string) => nbt.compound({ added_by: nbt.compound({ id: nbt.string(id) }), Inverted: nbt.byte(0) })
+const legacyEnchant = nbt.compound({ has_enchant: nbt.compound({ id: nbt.string('minecraft:sharpness') }), Inverted: nbt.byte(0) })
+
+/** 1.21.1（6.0）の属性フィルター */
+const modern = (mode: string | null, entries: NbtCompound[] | null): NbtCompound =>
+  nbt.compound({
+    id: nbt.string('create:attribute_filter'),
+    count: nbt.int(1),
+    components: nbt.compound({
+      ...(mode !== null ? { 'create:attribute_filter_whitelist_mode': nbt.string(mode) } : {}),
+      ...(entries !== null ? { 'create:attribute_filter_matched_attributes': nbt.list('compound', entries) } : {}),
+      ...(mode === null && entries === null ? { 'minecraft:custom_name': nbt.string('"x"') } : {}),
+    }),
+  })
+const modernEntry = (type: string, value: string | null, inverted = false) =>
+  nbt.compound({
+    attribute: nbt.compound({ type: nbt.string(type), ...(value !== null ? { value: nbt.string(value) } : {}) }),
+    inverted: nbt.byte(inverted ? 1 : 0),
+  })
+
+describe('属性フィルター（#316）', () => {
+  it('[TP-FILTER-ATTRIBUTE] in_tag は Modpack のアイテムのタグで照らす。どれか1つ・全部・通さない一覧', () => {
+    const anyOf = legacy(0, [legacyTag('c', 'ingots'), legacyTag('minecraft', 'logs')])
+    expect(testFilter(anyOf, 'minecraft:iron_ingot', TAGS)).toEqual({ pass: true, unknown: null })
+    expect(testFilter(anyOf, 'minecraft:oak_log', TAGS).pass).toBe(true)
+    expect(testFilter(anyOf, 'minecraft:stone', TAGS)).toEqual({ pass: false, unknown: null })
+    const allOf = legacy(1, [legacyTag('c', 'ingots'), legacyMod('create')])
+    expect(testFilter(allOf, 'create:brass_ingot', TAGS).pass).toBe(true)
+    expect(testFilter(allOf, 'minecraft:iron_ingot', TAGS).pass).toBe(false)
+    const deny = legacy(2, [legacyTag('c', 'ingots')])
+    expect(testFilter(deny, 'minecraft:iron_ingot', TAGS).pass).toBe(false)
+    expect(testFilter(deny, 'minecraft:stone', TAGS).pass).toBe(true)
+    // 反対にする印
+    expect(testFilter(legacy(0, [legacyTag('c', 'ingots', true)]), 'minecraft:stone', TAGS).pass).toBe(true)
+    expect(testFilter(legacy(0, [legacyTag('c', 'ingots', true)]), 'minecraft:iron_ingot', TAGS).pass).toBe(false)
+    // Modpack にないタグには何も入らない
+    expect(testFilter(legacy(0, [legacyTag('c', 'gems')]), 'minecraft:diamond', TAGS).pass).toBe(false)
+    // 知らない一覧の種類の番号は、どれか1つとして読む
+    expect(testFilter(legacy(7, [legacyTag('c', 'ingots')]), 'minecraft:stone', TAGS).pass).toBe(false)
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 決まらない属性は、ほかの属性で結果が決まらなければ通して仮定に載せる', () => {
+    const unknown = '属性フィルターの属性「has_enchant」は物の ID とタグでは決まらない'
+    expect(testFilter(legacy(0, [legacyEnchant]), 'minecraft:stone', TAGS)).toEqual({ pass: true, unknown })
+    // どれか1つ：合う属性があれば決まる。なければ決まらない
+    expect(testFilter(legacy(0, [legacyEnchant, legacyTag('c', 'ingots')]), 'minecraft:iron_ingot', TAGS)).toEqual({ pass: true, unknown: null })
+    expect(testFilter(legacy(0, [legacyEnchant, legacyTag('c', 'ingots')]), 'minecraft:stone', TAGS)).toEqual({ pass: true, unknown })
+    // 全部：合わない属性があれば決まる
+    expect(testFilter(legacy(1, [legacyEnchant, legacyTag('c', 'ingots')]), 'minecraft:stone', TAGS)).toEqual({ pass: false, unknown: null })
+    expect(testFilter(legacy(1, [legacyEnchant, legacyTag('c', 'ingots')]), 'minecraft:iron_ingot', TAGS)).toEqual({ pass: true, unknown })
+    // 通さない一覧：合う属性があれば決まる
+    expect(testFilter(legacy(2, [legacyEnchant, legacyTag('c', 'ingots')]), 'minecraft:iron_ingot', TAGS)).toEqual({ pass: false, unknown: null })
+    // Modpack がなければ in_tag は決まらない。added_by は ID だけで決まる
+    expect(testFilter(legacy(0, [legacyTag('c', 'ingots')]), 'minecraft:iron_ingot')).toEqual({
+      pass: true,
+      unknown: '属性フィルターの属性「in_tag（#c:ingots）」は物の ID とタグでは決まらない',
+    })
+    expect(testFilter(legacy(0, [legacyMod('create')]), 'create:brass_ingot')).toEqual({ pass: true, unknown: null })
+    expect(testFilter(legacy(0, [legacyMod('minecraft')]), 'stone')).toEqual({ pass: true, unknown: null })
+    // standard_trait（性質）も決まらない
+    const placeable = nbt.compound({ standard_trait: nbt.compound({ PLACEABLE: nbt.byte(1) }), Inverted: nbt.byte(0) })
+    expect(testFilter(legacy(0, [placeable]), 'minecraft:stone', TAGS).unknown).toBe('属性フィルターの属性「standard_trait」は物の ID とタグでは決まらない')
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 0.5.1：tag がない・属性が1つもない（知らない属性だけ）なら、そのものだけを通す', () => {
+    expect(testFilter(stack('create:attribute_filter'), 'minecraft:stone', TAGS)).toEqual({ pass: false, unknown: null })
+    expect(testFilter(stack('create:attribute_filter'), 'create:attribute_filter', TAGS).pass).toBe(true)
+    expect(testFilter(legacy(2, []), 'minecraft:stone', TAGS).pass).toBe(false)
+    const strange = nbt.compound({ some_mod_attribute: nbt.compound({}), Inverted: nbt.byte(0) })
+    expect(testFilter(legacy(2, [strange]), 'minecraft:stone', TAGS).pass).toBe(false)
+    // 一覧が list でない
+    const noList = stack('create:attribute_filter', nbt.compound({ WhitelistMode: nbt.int(2) }))
+    expect(testFilter(noList, 'create:attribute_filter', TAGS).pass).toBe(true)
+    // in_tag・added_by の中身が欠けていても読む（空の名前のタグ・Mod）
+    const bare = nbt.compound({ in_tag: nbt.compound({}), Inverted: nbt.byte(0) })
+    expect(testFilter(legacy(0, [bare]), 'minecraft:stone', TAGS).pass).toBe(false)
+    const noMod = nbt.compound({ added_by: nbt.compound({}) })
+    expect(testFilter(legacy(0, [noMod]), 'minecraft:stone', TAGS).pass).toBe(false)
+    // WhitelistMode がなければ、どれか1つ（0）
+    const noMode = stack('create:attribute_filter', nbt.compound({ MatchedAttributes: nbt.list('compound', [legacyTag('c', 'ingots')]) }))
+    expect(testFilter(noMode, 'minecraft:iron_ingot', TAGS).pass).toBe(true)
+    expect(testFilter(noMode, 'minecraft:stone', TAGS).pass).toBe(false)
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 6.0：components の一覧の種類と属性。属性がなくても一覧の種類で決める', () => {
+    const ingots = modernEntry('create:in_tag', 'c:ingots')
+    expect(testFilter(modern('whitelist_disj', [ingots]), 'minecraft:iron_ingot', TAGS).pass).toBe(true)
+    expect(testFilter(modern('whitelist_disj', [ingots]), 'minecraft:stone', TAGS).pass).toBe(false)
+    expect(testFilter(modern('blacklist', [ingots]), 'minecraft:stone', TAGS).pass).toBe(true)
+    expect(testFilter(modern('whitelist_conj', [ingots, modernEntry('create:added_by', 'create')]), 'minecraft:iron_ingot', TAGS).pass).toBe(false)
+    expect(testFilter(modern(null, [modernEntry('create:in_tag', '#logs', true)]), 'minecraft:oak_log', TAGS).pass).toBe(false)
+    // 属性がない：どれか1つは何も通さず（そのものも）、ほかは何でも通す
+    expect(testFilter(modern('whitelist_disj', null), 'create:attribute_filter', TAGS).pass).toBe(false)
+    expect(testFilter(modern('blacklist', null), 'minecraft:stone', TAGS).pass).toBe(true)
+    expect(testFilter(modern(null, null), 'minecraft:stone', TAGS).pass).toBe(false)
+    // components がない・空なら、そのものだけ
+    const plain = nbt.compound({ id: nbt.string('create:attribute_filter'), count: nbt.int(1) })
+    expect(testFilter(plain, 'create:attribute_filter', TAGS).pass).toBe(true)
+    const empty = nbt.compound({ id: nbt.string('create:attribute_filter'), count: nbt.int(1), components: nbt.compound({}) })
+    expect(testFilter(empty, 'minecraft:stone', TAGS).pass).toBe(false)
+    // 決まらない属性、type のない属性（飛ばす）、value のない in_tag（決まらない）
+    expect(testFilter(modern('whitelist_disj', [modernEntry('create:has_enchant', null)]), 'minecraft:stone', TAGS).unknown).toBe(
+      '属性フィルターの属性「create:has_enchant」は物の ID とタグでは決まらない',
+    )
+    // inverted がなければ反対にしない
+    const noInverted = nbt.compound({ attribute: nbt.compound({ type: nbt.string('create:in_tag'), value: nbt.string('c:ingots') }) })
+    expect(testFilter(modern('whitelist_disj', [noInverted]), 'minecraft:iron_ingot', TAGS).pass).toBe(true)
+    const noType = nbt.compound({ attribute: nbt.compound({}), inverted: nbt.byte(0) })
+    expect(testFilter(modern('blacklist', [noType]), 'minecraft:stone', TAGS)).toEqual({ pass: true, unknown: null })
+    expect(testFilter(modern('blacklist', [modernEntry('create:in_tag', null)]), 'minecraft:stone', TAGS).unknown).not.toBeNull()
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 6.0 の added_by：本体のエンチャントの本・ポーションなどは中身の Mod なので決まらない', () => {
+    const vanilla = modern('whitelist_disj', [modernEntry('create:added_by', 'minecraft')])
+    expect(testFilter(vanilla, 'minecraft:stone', TAGS).pass).toBe(true)
+    expect(testFilter(vanilla, 'create:brass_ingot', TAGS).pass).toBe(false)
+    expect(testFilter(vanilla, 'minecraft:enchanted_book', TAGS)).toEqual({
+      pass: true,
+      unknown: '属性フィルターの属性「added_by（minecraft）」は物の ID とタグでは決まらない',
+    })
+    // 0.5.1 は ID の namespace で決まる
+    expect(testFilter(legacy(0, [legacyMod('minecraft')]), 'minecraft:enchanted_book', TAGS).pass).toBe(true)
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] リストフィルターの中の属性フィルターも照らす', () => {
+    const inList = stack(
+      'create:filter',
+      nbt.compound({ Items: nbt.compound({ Items: nbt.list('compound', [legacy(0, [legacyTag('c', 'ingots')])]) }) }),
+    )
+    expect(testFilter(inList, 'minecraft:iron_ingot', TAGS).pass).toBe(true)
+    expect(testFilter(inList, 'minecraft:stone', TAGS).pass).toBe(false)
   })
 })
 

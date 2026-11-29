@@ -893,8 +893,9 @@ class CreateStressPlugin implements CalcPlugin {
 - レシピは jar の読み込みのときに `data/<namespace>/recipes/`（1.21 は `recipe/`）から、読み方の表（上の「レシピ（Mod ごとの読み方）」）にある種類だけを材料と処理時間に縮めて `JarSummary.recipes` に入れる。形を変えたので保存の版を 3 にした。
 - Modpack の `kubejs/data/` のレシピは jar より優先する。`kubejs/server_scripts/` のスクリプトは動かして、レシピとタグの変更を集める（下の「KubeJS のスクリプトを動かす」）。
 - タグはアイテム・ブロック・液体の3種類を同じ形（`ItemTagFiles`。`io/modpack/itemTags.ts`）で読み、`JarSummary`・kubejs/data・スクリプトの入出力（`ScriptRunInput`・`ScriptRunOutput`）に種類ごとに持つ。`RecipeBook` は入れ子をたどって平らにした `itemTags`・`fluidTags`・`blockTags` を持つ（#310。ブロックのタグを足したので保存の版を 13 にした）。集め方の規則は [create-throughput.md](create-throughput.md)「タグの集め方」。
-- 計算の側は、規則に使うタグを Mod の場所に置く（Create は `calc/create/createBlockTags.ts`。Modpack のタグと内蔵の表のどちらかにあれば入る）。タグの名前は Mod ごとのものなので、共通の層には置かない。
-- Worker の中のプラグインは、画面側の Modpack に `recipes` で問い合わせる（`config`・`list` と同じ形）。
+- 計算の側は、規則に使うタグを Mod の場所に置く（Create は `calc/create/createBlockTags.ts`）。タグの名前は Mod ごとのものなので、共通の層には置かない。
+- `RecipeBook.tagOwners` は、タグを読んだ jar の Mod の ID（本体の jar を読めたら `minecraft`）。計算の側は、タグの namespace の Mod がここにあれば Modpack のタグだけで決め、なければ内蔵の表で補う（create-throughput.md の `TP-TAG-BLOCK`。#316）。
+- Worker の中のプラグインは、画面側の Modpack に `recipes` で問い合わせる（`config`・`list` と同じ形）。レシピとタグは大きい（Create Astral はブロックのタグだけで約 1.8 MB）ので、Worker は受け取った `RecipeBook` を Modpack ごとに覚え、同じ Modpack の計算では問い合わせない（#316）。画面側は Modpack のオブジェクトごとに番号（`PackInfo.packKey`）を振って `run` に付ける。Worker が覚えるのは最後の Modpack の1つだけで、番号が変われば捨てる。読めなかったとき（`error`）は覚えない。
 
 #### KubeJS のスクリプトを動かす（#145）
 

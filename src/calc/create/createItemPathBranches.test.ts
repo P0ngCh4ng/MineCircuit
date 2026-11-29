@@ -409,12 +409,42 @@ describe('デプロイヤー・ファンネル', () => {
         [0, 1, 1],
         'create:brass_funnel',
         { facing: 'south', extracting: 'true', powered: 'false' },
-        nbt.compound({ Filter: stack('create:attribute_filter'), FilterAmount: nbt.int(64) }),
+        nbt.compound({ Filter: stack('create:package_filter'), FilterAmount: nbt.int(64) }),
       )
       .place([0, 0, 1], 'create:depot')
     const { result, log } = trace(fx, [port([0, 1, 0], 'minecraft:stone')])
     expect(sinkOf(result, '0,0,1', 'minecraft:stone')).toBe(1)
-    expect(messages(log)).toContain('フィルター create:attribute_filter の中身は読めないので、物を通すとした')
+    expect(messages(log)).toContain('フィルター create:package_filter の中身は読めないので、物を通すとした')
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] タグで選ぶ属性フィルターは、Modpack のアイテムのタグで照らす。決まらない属性は通して仮定に載せる', () => {
+    const attributeFilter = (entry: NbtCompound) =>
+      nbt.compound({
+        id: nbt.string('create:attribute_filter'),
+        Count: nbt.byte(1),
+        tag: nbt.compound({ WhitelistMode: nbt.int(0), MatchedAttributes: nbt.list('compound', [entry]) }),
+      })
+    const inTag = nbt.compound({ in_tag: nbt.compound({ space: nbt.string('c'), path: nbt.string('ores') }), Inverted: nbt.byte(0) })
+    const fx = (entry: NbtCompound) =>
+      blueprintFixture({ size: [1, 2, 2] })
+        .place([0, 1, 0], 'minecraft:chest', chest)
+        .place(
+          [0, 1, 1],
+          'create:brass_funnel',
+          { facing: 'south', extracting: 'true', powered: 'false' },
+          nbt.compound({ Filter: attributeFilter(entry), FilterAmount: nbt.int(64) }),
+        )
+        .place([0, 0, 1], 'create:depot')
+    const book: RecipeBook = { ...BOOK, itemTags: { 'c:ores': ['minecraft:iron_ore'] } }
+    const ore = trace(fx(inTag), [port([0, 1, 0], 'minecraft:iron_ore')], {}, book)
+    expect(sinkOf(ore.result, '0,0,1', 'minecraft:iron_ore')).toBe(1)
+    const stone = trace(fx(inTag), [port([0, 1, 0], 'minecraft:stone')], {}, book)
+    expect(sinkOf(stone.result, '0,0,1', 'minecraft:stone')).toBe(0)
+    expect(messages(stone.log).some((m) => m.includes('属性フィルター'))).toBe(false)
+    // Modpack がなければタグは分からないので、通して仮定に載せる
+    const noPack = trace(fx(inTag), [port([0, 1, 0], 'minecraft:stone')], {}, null)
+    expect(sinkOf(noPack.result, '0,0,1', 'minecraft:stone')).toBe(1)
+    expect(messages(noPack.log)).toContain('属性フィルターの属性「in_tag（#c:ores）」は物の ID とタグでは決まらないので、物を通すとした')
   })
 
   it('上向きの取り出すファンネルは、口の前（上）に置く', () => {

@@ -100,6 +100,11 @@ export interface RecipeBook {
    * 集め方はアイテムのタグと同じ。Modpack がなければない。計算の規則のうち、ブロックのタグで決まるものに使う
    */
   readonly blockTags?: Readonly<Record<string, readonly string[]>>
+  /**
+   * タグを読んだ jar の Mod の ID（本体の jar を読めたら `minecraft`。名前順）。タグの namespace の Mod がここにあれば、
+   * そのタグは持ち主の jar の中身を含む（計算の側は内蔵の表で補わない。#316）。Modpack がなければない
+   */
+  readonly tagOwners?: readonly string[]
 }
 
 /** 作り物の KubeJS がレシピを作るときに渡す値 */

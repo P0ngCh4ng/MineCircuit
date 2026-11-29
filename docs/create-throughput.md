@@ -86,9 +86,23 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 6.0：`components` があれば、通さない一覧（`create:filter_items` があり `create:filter_items_blacklist` が true）なら何でも通し、ほかは何も通さない（`ListFilterItemStack.test` が `isBlacklist` を返す）。`components` がなければ 0.5.1 と同じ。
   - 1.18.2（0.5.1）：`tag.Items.Items` の各 `id`、`tag.Blacklist`。
   - 1.21.1（6.0）：`components` の `create:filter_items` の各 `item.id`、`create:filter_items_blacklist`。
-- 属性フィルター（`create:attribute_filter`）など、ほかのフィルターは読めないので、何でも通すとして仮定に載せる。
+- 属性フィルター（`create:attribute_filter`）は下の `TP-FILTER-ATTRIBUTE`。ほかのフィルター（ID が `_filter` で終わるもの）は読めないので、何でも通すとして仮定に載せる。
 - 使う所：入れるファンネル（合わない物は受け取らない）、取り出すファンネル・押し出すベルトのファンネル（合う物だけを取り出す）、取り込むベルトのファンネル（合わない物は下を通り過ぎる）、真鍮のトンネル。
 - 出典：`content/logistics/filter/FilterItemStack.java`（`ListFilterItemStack.test`）、`content/logistics/filter/FilterItem.java`（`testDirect`）
+
+`TP-FILTER-ATTRIBUTE` 属性フィルター（#316）。属性の一覧と、照らし方（一覧の種類）を持つ。
+
+- 一覧の種類：どれか1つに合えば通す（`WHITELIST_DISJ`）、全部に合えば通す（`WHITELIST_CONJ`）、どれかに合えば通さない（`BLACKLIST`）。属性ごとに「反対にする」（合う・合わないを入れ替える）印を持つ。属性が1つもなければ、どれか1つは何も通さず、ほかの2つは何でも通す（6.0。0.5.1 は下）。
+- 属性の照らし方：
+  - `in_tag`：物がアイテムのタグに入るか。Modpack のアイテムのタグ（`TP-TAG-SOURCES`）で決める。Modpack がないとき、本体のタグ（`minecraft:`）で本体の jar を読めていないときは決まらない。
+  - `added_by`：物を足した Mod。0.5.1 は物の ID の namespace（`Registry.ITEM.getKey`）。6.0 は `getCreatorModId` で、ふつうは ID の namespace だが、本体のエンチャントの本・ポーション（投げる・残留も）・効能付きの矢は中身の Mod になるので決まらない。
+  - ほか（`standard_trait`（0.5.1）・6.0 の `create:placeable` などの性質、`in_item_group`、`has_enchant`、`color`、`has_fluid`、`has_name`、`book_author`、`book_copy`、`shulker_level` など）は、物の NBT・Mod のコード・ワールドのレシピが要るので決まらない。
+- 決まらない属性があっても、ほかの属性で結果が決まれば（どれか1つで合う属性がある、全部で合わない属性がある、通さない一覧で合う属性がある）、その結果を使う。決まらなければ、通すとして仮定に載せる。
+- 読み方：
+  - 1.18.2（0.5.1）：`tag.WhitelistMode`（0・1・2 の順に上の3つ）、`tag.MatchedAttributes` の各要素。要素は属性の名前の項目（`in_tag: { space, path }`、`added_by: { id }`、`standard_trait: { <性質>: 1b }` など）と `Inverted`。属性の名前は登録の順（`standard_trait`・`in_tag`・`in_item_group`・`added_by`・`has_enchant`・`shulker_level`・`color`・`has_fluid`・`has_name`・`book_author`・`book_copy`・Astral Sorcery の4つ）に探し、どれもなければその要素を飛ばす（`ItemAttribute.fromNBT`）。`tag` がない、または属性が1つもなければ、ふつうの物と同じく `create:attribute_filter` そのものだけを通す（`FilterItemStack.of`・`AttributeFilterItemStack.test` が `super.test` に戻る）。
+  - 1.21.1（6.0）：`components` の `create:attribute_filter_whitelist_mode`（`whitelist_disj`・`whitelist_conj`・`blacklist`。なければ `whitelist_disj`）と `create:attribute_filter_matched_attributes` の各要素 `{ attribute: { type, value }, inverted }`（`type` は `create:in_tag`・`create:added_by` など、`value` はタグの名前・Mod の ID）。`components` がなければ、そのものだけを通す。`components` があれば、属性がなくても上の一覧の種類で決める（`FilterItemStack.of`）。
+- リストフィルターの中の属性フィルターも、同じ読み方をする。
+- 出典：0.5.1 は `content/logistics/filter/FilterItemStack.java`（`AttributeFilterItemStack`）・`ItemAttribute.java`（Fabric 0.5.1-f で確かめた）。6.0 は `content/logistics/filter/FilterItemStack.java`・`AttributeFilterWhitelistMode.java`、`content/logistics/item/filter/attribute/`（`ItemAttribute`・`AllItemAttributeTypes`・`attributes/InTagAttribute`・`AddedByAttribute`）、`AllDataComponents.java`。
 
 ### シュート（`create:chute`, `create:smart_chute`）
 
@@ -215,9 +229,12 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - ワールドのデータパック（`saves/<ワールド>/datapacks/`）は読まない（`TP-RECIPE-SOURCES` と同じ）。
 - Create Astral（2026-11-30）で、ブロックのタグは 892、値は平らにして 64577 個あった。KubeJS のスクリプトは `onEvent("tags.blocks", …)` で `minecraft:needs_iron_tool` からダイヤモンドの鉱石を外している（計算には使わないタグ）。
 
-`TP-TAG-BLOCK` Create がブロックのタグ・液体のタグで決める規則は、Modpack のタグで決める。Modpack のタグにあるものと、内蔵の表（Create の jar のタグと、その中の入れ子の本体のタグの中身）にあるものを、どちらもタグに入るものとする。
+`TP-TAG-BLOCK` Create がブロックのタグ・液体のタグで決める規則は、Modpack のタグで決める。内蔵の表（Create の jar のタグと、その中の入れ子の本体のタグの中身）は、Modpack のタグが揃わないときだけ使う（#316）。
 
-- 内蔵の表を残すのは、Modpack がないときと、Minecraft 本体の jar を読めないとき（`#minecraft:fences` のような本体のタグの中身が欠ける）のため。そのため、Modpack がタグから外したもの（`replace: true`、スクリプトの `remove`）でも、内蔵の表にあればタグに入るとする。
+- タグの持ち主は、タグの名前の namespace の Mod（`create:fan_transparent` なら Create、`minecraft:campfires` なら本体）。持ち主の jar を読めたとき（Modpack の Mod の一覧にその Mod の ID がある。本体は本体の jar を読めたとき）は、Modpack のタグだけで決める。Modpack がタグから外したもの（`replace: true`、スクリプトの `remove`）は、内蔵の表にあっても入らない。
+- 持ち主の jar を読めないとき（Modpack がないときも）は、内蔵の表と Modpack のタグのどちらかにあれば入る。
+- 持ち主の jar は読めたが本体の jar を読めないときは、入れ子の本体のタグ（`#minecraft:campfires`・`#minecraft:fences`・`#minecraft:leaves`・`#minecraft:fire`）の中身が欠けるので、その分だけ内蔵の表で補う。
+- 属性フィルターの `in_tag`（`TP-FILTER-ATTRIBUTE`）も、アイテムのタグを同じ考えで使う。内蔵の表はないので、本体のタグで本体の jar を読めていなければ決まらないとする。
 - 使うタグ：
 
   | タグ | 規則 | 内蔵の表（Create Fabric 0.5.1-f の jar） | Create Astral の jar が足すもの（2026-11-30） |
@@ -879,6 +896,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | コンポスター（`TP-BLOCK-COMPOSTER`） | 入れ物（Fabric API。Forge は入れ物にしない）。機械アームは骨粉を取り出せない。`level` 0 でも確率どおり（`TP-COMPOSTER-CHANCE`） | ファンネル・シュート・ホッパーは調べていない（同じとして扱う）。機械アームは下の面から骨粉を取り出せる。`level` 0 では必ず上がる |
 | 中の物のないリストフィルター（`TP-FILTER`） | `create:filter` そのものだけを通す | 通さない一覧なら何でも通し、ほかは何も通さない |
 | リストフィルターの NBT を比べる設定（`TP-FILTER`） | Fabric はいつも無視する | 設定に従う（計算では扱わない） |
+| 属性のない属性フィルター（`TP-FILTER-ATTRIBUTE`） | `create:attribute_filter` そのものだけを通す | `components` があれば、どれか1つなら何も通さず、ほかは何でも通す |
+| 属性フィルターの `added_by`（`TP-FILTER-ATTRIBUTE`） | 物の ID の namespace | `getCreatorModId`（本体のエンチャントの本・ポーション・効能付きの矢は中身の Mod） |
 
 ベルト・ファンネル・シュート・プレス・石臼・ソー・デプロイヤーの規則と、`defaultExtractionTimer`・`bulkPressing` の初期値は同じ。
 

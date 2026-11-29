@@ -54,6 +54,12 @@ describe('ブロックの一覧', () => {
       // ブロックのタグの名前（createBlockTags.ts。#310）
       'fan_transparent',
       'passive_boiler_heaters',
+      // 属性フィルターと、その data component・属性の種類の名前（attributeFilter.ts。#316）
+      'attribute_filter',
+      'attribute_filter_whitelist_mode',
+      'attribute_filter_matched_attributes',
+      'in_tag',
+      'added_by',
     ])
     const missing = [...names].filter((n) => !notBlocks.has(n) && !ALL_BLOCK_IDS.has(`create:${n}`))
     expect(missing).toEqual([])
