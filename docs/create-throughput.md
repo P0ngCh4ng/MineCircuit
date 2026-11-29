@@ -583,8 +583,12 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   2. なければ、Create の決まり（`GenericItemFilling`）：バケツ（`minecraft:bucket`）は液体のバケツ（水 → `water_bucket`、溶岩 → `lava_bucket`、ほかは `<液体の namespace>:<液体の名前>_bucket` として仮定に載せる）。ガラス瓶（`minecraft:glass_bottle`）に水なら `minecraft:potion`（水入り瓶）。
   3. どれでもなければ、物は変わらずに通る。
 - 液体のタグは、`minecraft:water`・`minecraft:lava` は水・溶岩（流れるものも）。ほかのタグは、タグの名前の最後（`c:honey` の `honey`）が液体の名前と同じなら合うとする（液体のタグのファイルは読まない）。
+- 生データの液体の書き方（どの入れ物も同じ。スパウト・ドレイン・ベイスン・液体タンク・ホースプーリー）：
+  - Forge は `TankContent: {FluidName, Amount}`（1.21 は `id`・`amount`）。量の単位は mB。
+  - Fabric は `TankContent: {Variant: {fluid}, Capacity, Amount}`。量の単位は droplet（1 mB = 81。満杯のスパウトは 81000）。Create Astral（0.5.1 Fabric）で保存したワールドの生データで確かめた。
+  - レシピの液体の量（`amount`）も、Fabric の Create は droplet で書く（ハチミツ入りの瓶は 20250 = 250 mB）。タンクとレシピの量は同じ単位なので、そのまま比べる。
 - `TP-SPOUT-FLUID` スパウトの液体（計算では）：
-  1. 生データのタンク（1.18 は `Tanks[0].TankContent.FluidName`、1.21 は `Tanks[0].TankContent.id`）が空でなければ、その液体。
+  1. 生データのタンク（Forge 1.18 は `Tanks[0].TankContent.FluidName`、1.21 は `Tanks[0].TankContent.id`、Fabric は `Tanks[0].TankContent.Variant.fluid`）が空でなければ、その液体。
   2. 空なら、スパウトの上と横につながった液体の管（`create:fluid_pipe`・`encased_fluid_pipe` はつながる面のプロパティ、`glass_fluid_pipe` は `axis`、`mechanical_pump` は下の `TP-SPOUT-PUMP`、`fluid_valve` は下の `TP-SPOUT-VALVE`）をたどり、回っているポンプがスパウトへ送る液体の出どころを集める。出どころは、液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）、水・溶岩の入った大釜、空の大釜で上の鍾乳石（`pointed_dripstone`、下向き）の根もとの1つ上のブロックの、さらに上が水・溶岩の水源のもの（鍾乳石が大釜に垂らす液体）、生データのタンクに液体のある Create のブロック（液体タンク・スパウト・ドレイン・ベイスン）、ホースプーリー（下の `TP-SPOUT-HOSE-PULLEY`）。
   3. 見つかった液体が1つならそれを使い、2つ以上なら名前順で最初のものを使う。どちらも、管からたどったことを仮定に載せる。見つからないとき、生データがあれば（タンクが空）、液体を入れられる物はスパウトの下で止まる（`TP-JAM-SPOUT`。管が設計図の外へ続くときは除く）。生データもなければ、液体が分からないので物は変わらずに通るとして仮定に載せる。管の先に液体があっても、ポンプで送られていない（ポンプがない・止まっている・向きが逆・遠すぎる）ときは、その液体と理由を仮定に書く。管が設計図の外へ続くときも、外から送られるかは分からないと書く。
 - `TP-SPOUT-PUMP` 機械仕掛けのポンプ（`create:mechanical_pump`）と、管の中の液体の動き：
@@ -600,7 +604,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 出典：`fluids/spout/SpoutBlockEntity.java`（`whenItemHeld`）。
 - `TP-SPOUT-HOSE-PULLEY` ホースプーリー（`create:hose_pulley`）を液体の出どころとして読む：
   - 管がつながるのは、`facing` の反時計回りの面だけ（`HosePulleyBlock.hasPipeTowards`）。ほかの面から来た管は、ホースプーリーにつながらない。
-  - 液体は、生データの `Tank`（1.18 は `FluidName`、1.21 は `Fluid.id` か `id`）に液体があればその液体。空なら、ホースプーリーの真下を 128 ブロック（設定の `hosePulleyRange`、初期値 128）まで見て、空気でない最初のブロックが液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）ならその液体（ホースは空気の中を下り、液体に入って吸う）。どちらでもなければ出どころにしない。
+  - 液体は、生データの `Tank`（Forge 1.18 は `FluidName`、1.21 は `Fluid.id` か `id`、Fabric は `Variant.fluid`）に液体があればその液体。空なら、ホースプーリーの真下を 128 ブロック（設定の `hosePulleyRange`、初期値 128）まで見て、空気でない最初のブロックが液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）ならその液体（ホースは空気の中を下り、液体に入って吸う）。どちらでもなければ出どころにしない。
   - 出典：`fluids/hosePulley/HosePulleyBlock.java`（`hasPipeTowards`）、`fluids/hosePulley/HosePulleyBlockEntity.java`（`write` の `Tank`・`Offset`）、`infrastructure/config/CFluids.java`（`hosePulleyRange`）。真下の見方は、このアプリの決めごと（ホースの長さ `Offset` は見ない）。
 - `TP-SPOUT-VALVE` 液体のバルブ（`create:fluid_valve`）：
   - 管の軸は、`facing` の軸ではない。x・y・z の順で `facing` の軸を除いた2つのうち、`axis_along_first=false` なら1つ目、`true` なら2つ目（`FluidValveBlock.getPipeAxis`）。例：`facing=north` なら、`false` で x、`true` で y。回転の軸（`ST-AXIS-DIRECTIONAL`）とも違う。
@@ -777,7 +781,6 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 扇風機の風の中の物の速さ（式は読んだが、物の摩擦との組み合わせで実際の速さが変わる。ゲームで計る）。
 - 機械アームの点・選び方・トンネルの規則（#285）が、ゲームと同じか。0.5.1（Fabric）でも同じか（0.5.1 のソースはまだ読んでいない）。
 - 物が止まる所（#282）の規則は、Create 6.0（`7ff2760`）のソースで確かめた。Create Fabric 0.5.1 のソースではまだ確かめていない（同じ規則かどうか）。
-- 液体の量（`TP-JAM-SPOUT`）の単位。Create Fabric は液体の量を droplet（1 mB = 81）で持つので、タンクとレシピの量の単位が同じかを確かめる。
 - ベルトの端の先の、ベルトの方を向いた水平のファンネルに物が入るか（#280。ソースでは DirectBeltInput が断るように読める。計算では入るとして仮定に載せている）。
 - 受け取るブロックの規則（`TP-RECEIVE-*`・`TP-BRASS-TUNNEL-EXIT`）が Create Fabric 0.5.1 でも同じか（#280。6.0 のソースだけで確かめた）。
 
