@@ -60,11 +60,17 @@ const fuel = (fuelLevel: number, creative = false) =>
   nbt.compound({ fuelLevel: nbt.int(fuelLevel), burnTimeRemaining: nbt.int(fuelLevel ? 500 : 0), ...(creative ? { isCreative: nbt.byte(1) } : {}) })
 
 describe('ブレイズバーナーの熱の強さ', () => {
-  it('[TP-BURNER-HEAT] 燃料のない kindled は smouldering。燃料があるか生データがなければ保存した値で、燃料を入れ続けるとみなす。クリエイティブは変わらない', () => {
+  it('[TP-BURNER-HEAT] 燃料のない kindled は smouldering（燃える時間が 0 のふつうの燃料も）。燃料があるか生データがなければ保存した値で、燃料を入れ続けるとみなす。クリエイティブは変わらない', () => {
     const b = (blaze: string) => state('create:blaze_burner', { blaze })
     expect(burnerHeat(b('kindled'), fuel(0))).toEqual({ level: 'smouldering', fuelAssumed: false })
     expect(burnerHeat(b('kindled'), nbt.compound({}))).toEqual({ level: 'smouldering', fuelAssumed: false })
     expect(burnerHeat(b('kindled'), fuel(1))).toEqual({ level: 'kindled', fuelAssumed: true })
+    // 燃える時間が 0：ふつうの燃料は次の tick に切れ、ブレイズケーキはふつうの燃料（kindled）に変わる
+    const spent = (fuelLevel: number) => nbt.compound({ fuelLevel: nbt.int(fuelLevel), burnTimeRemaining: nbt.int(0) })
+    expect(burnerHeat(b('kindled'), spent(1))).toEqual({ level: 'smouldering', fuelAssumed: false })
+    expect(burnerHeat(b('seething'), spent(2))).toEqual({ level: 'kindled', fuelAssumed: true })
+    expect(burnerHeat(b('kindled'), nbt.compound({ fuelLevel: nbt.int(1) }))).toEqual({ level: 'kindled', fuelAssumed: true })
+    expect(burnerHeat(b('kindled'), spent(3))).toEqual({ level: 'kindled', fuelAssumed: true })
     expect(burnerHeat(b('seething'), null)).toEqual({ level: 'seething', fuelAssumed: true })
     expect(burnerHeat(b('seething'), fuel(0, true))).toEqual({ level: 'seething', fuelAssumed: false })
     expect(burnerHeat(b('smouldering'), null)).toEqual({ level: 'smouldering', fuelAssumed: false })

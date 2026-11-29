@@ -7,7 +7,8 @@ import { AssumptionLog } from '../assumptionLog'
 import type { VirtualPort } from '../virtualPort'
 import { traceItemPaths, type ItemPathResult } from './createItemPath'
 import { recipeTypeId } from './createRecipeTypes'
-import { directBeltInput, isInventory } from './itemReceivers'
+import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './itemReceivers'
+import { createVersionOf } from './createVersion'
 
 // 受け取るブロック（docs/create-throughput.md「受け取るブロック（#280）」）
 
@@ -387,5 +388,182 @@ describe('ブレイズバーナーと入れ物（#280）', () => {
     const bp = blueprintFixture().place([0, 0, 0], 'minecraft:stone').toBlueprint()
     expect(directBeltInput(bp, [0, 0, 0], 'east', () => 0)).toBeNull()
     expect(directBeltInput(bp, [1, 0, 0], 'east', () => 0)).toBeNull()
+  })
+})
+
+// ---- Fabric 0.5.1-f との照合（#280） ----
+
+/** 機械アームの点（1.18 の形） */
+const armPoint = (type: string, rel: Vec3, mode: 'TAKE' | 'DEPOSIT') =>
+  nbt.compound({
+    Type: nbt.string(type),
+    Pos: nbt.compound({ X: nbt.int(rel[0]), Y: nbt.int(rel[1]), Z: nbt.int(rel[2]) }),
+    Mode: nbt.string(mode),
+  })
+/** (1,0,0) の機械アーム。points は [種類, アームからの位置, TAKE/DEPOSIT] */
+const withArm = (fx: BlueprintFixture, points: [string, Vec3, 'TAKE' | 'DEPOSIT'][]) =>
+  fx.place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: nbt.list('compound', points.map((p) => armPoint(...p))) }))
+const ARM_SPEED = { '1,0,0': 64 }
+
+describe('Fabric 0.5.1 との違い（#280）', () => {
+  it('[TP-VERSION] DataVersion が 1.20.1 より前（DataVersion なしを含む）なら 0.5.1、1.20.1 以降は 6.0', () => {
+    const v = (dataVersion: number) => createVersionOf(blueprintFixture({ dataVersion }).place([0, 0, 0], 'minecraft:stone').toBlueprint())
+    expect([0, 2975, 3120, 3464].map(v)).toEqual(['0.5.1', '0.5.1', '0.5.1', '0.5.1'])
+    expect([3465, 3955].map(v)).toEqual(['6.0', '6.0'])
+  })
+
+  it('[TP-ARM-POINT] 0.5.1 は縦向きのベルトに機械アームが置ける。その先は、縦向きのベルトとして止めて仮定に載せる', () => {
+    const fx = withArm(blueprintFixture().place([0, 0, 0], 'create:depot')
+        .place([2, 0, 0], 'create:belt', { facing: 'south', slope: 'vertical', part: 'start' })
+        .place([2, 1, 0], 'create:belt', { facing: 'south', slope: 'vertical', part: 'end' }),
+      [
+      ['create:depot', [-1, 0, 0], 'TAKE'],
+      ['create:belt', [1, 0, 0], 'DEPOSIT'],
+    ])
+    const { result, log } = trace(fx, [port([0, 0, 0])], ARM_SPEED)
+    expect(rateOf(result, '2,0,0')).toBe(1)
+    expect(log).toContain('縦・横向きのベルトは扱わないので、物はここで止まるとした')
+    // 6.0 は点にしないので、アームは運ばない
+    const modern = trace(fx.dataVersion(3955), [port([0, 0, 0])], ARM_SPEED)
+    expect(at(modern.result, '2,0,0')).toBeUndefined()
+    expect(sinkOf(modern.result, '0,0,0')).toBe(1)
+  })
+
+  it('[TP-ARM-FIRST-ITEM] Fabric：石臼のできた物のうち、どの置く点にも入らない物があれば、アームが何も取らなくなることを仮定に載せる', () => {
+    const book: RecipeBook = {
+      recipes: [
+        {
+          id: 'test:mill',
+          type: recipeTypeId('milling'),
+          items: ['minecraft:wheat'],
+          tags: [],
+          duration: 150,
+          results: [
+            { item: 'create:wheat_flour', count: 1, chance: 1 },
+            { item: 'minecraft:wheat_seeds', count: 1, chance: 1 },
+          ],
+        },
+      ],
+      scriptsChangeRecipes: false,
+      itemTags: {},
+    }
+    const flourOnly = nbt.compound({ Filter: nbt.compound({ id: nbt.string('create:wheat_flour'), Count: nbt.byte(1) }) })
+    const fx = (type: string, id: string, props: Record<string, string>, data?: ReturnType<typeof nbt.compound>) =>
+      withArm(
+        blueprintFixture()
+          .place([0, 0, 0], 'create:millstone')
+          .place([2, 0, 0], id, props, data)
+          .place([3, 0, 0], 'minecraft:chest', nbt.compound({ Items: nbt.list('compound') })),
+        [
+          ['create:millstone', [-1, 0, 0], 'TAKE'],
+          [type, [1, 0, 0], 'DEPOSIT'],
+        ],
+      )
+    const message = (item: string) =>
+      `Fabric の機械アームは、入れ物の中の最初の種類の物だけを取ろうとする。${item} はどの置く点にも入らないので、入れ物の中で ${item} が最初の種類になると、アームはここから何も取らなくなる（Forge は次の枠の物を取る）`
+    const speeds = { ...ARM_SPEED, '0,0,0': 64 }
+    const wheat = [port([0, 0, 0], 'minecraft:wheat')]
+    const funnel = fx('create:funnel', 'create:brass_funnel', { facing: 'west', extracting: 'false', powered: 'false' }, flourOnly)
+    const { log } = trace(funnel, wheat, speeds, book)
+    expect(log).toContain(message('minecraft:wheat_seeds'))
+    expect(log).not.toContain(message('create:wheat_flour'))
+    // 6.0 は枠を順に見るので載せない
+    expect(trace(funnel.dataVersion(3955), wheat, speeds, book).log).not.toContain(message('minecraft:wheat_seeds'))
+    // デポはどの物も受け取る。リスポーンアンカーはグロウストーンしか受け取らない
+    expect(trace(fx('create:depot', 'create:depot', {}), wheat, speeds, book).log.filter((m) => m.startsWith('Fabric の機械アーム'))).toEqual([])
+    const anchor = trace(fx('create:respawn_anchor', 'minecraft:respawn_anchor', { charges: '0' }), wheat, speeds, book).log
+    expect(anchor).toContain(message('create:wheat_flour'))
+  })
+
+  it('[TP-BLOCK-COMPOSTER] コンポスターは上の面からだけ受け取り、堆肥にする。機械アームは上から入れる', () => {
+    const composted = '堆肥にするので、物はここでなくなる（できた骨粉の行き先はたどらない）'
+    const seeds = 'minecraft:wheat_seeds'
+    // 上のホッパーから入る
+    const hopper = trace(blueprintFixture().place([0, 0, 0], 'minecraft:composter', { level: '0' }).place([0, 1, 0], 'minecraft:hopper', { facing: 'down', enabled: 'true' }), [
+      port([0, 1, 0], seeds),
+    ])
+    expect(rateOf(hopper.result, '0,0,0', seeds)).toBe(1)
+    expect(at(hopper.result, '0,0,0')?.notes).toEqual([composted])
+    expect(hopper.log.some((m) => m.startsWith(`${seeds} が堆肥にできる物かは調べていない`))).toBe(true)
+    // 横のファンネルからは入らない
+    const side = trace(
+      blueprintFixture().place([0, 0, 0], 'minecraft:composter', { level: '0' }).place([1, 0, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'false', powered: 'false' }),
+      [port([1, 0, 0], seeds)],
+    )
+    expect(at(side.result, '0,0,0')).toBeUndefined()
+    expect(side.log).toContain('コンポスターは上の面からしか物を受け取らないので、物を受け取らない')
+    // 機械アーム
+    const arm = withArm(blueprintFixture().place([0, 0, 0], 'create:depot').place([2, 0, 0], 'minecraft:composter', { level: '0' }), [
+      ['create:depot', [-1, 0, 0], 'TAKE'],
+      ['create:composter', [1, 0, 0], 'DEPOSIT'],
+    ])
+    expect(rateOf(trace(arm, [port([0, 0, 0], seeds)], ARM_SPEED).result, '2,0,0', seeds)).toBe(1)
+    // 物の入口からは面を問わない
+    expect(rateOf(trace(blueprintFixture().place([0, 0, 0], 'minecraft:composter'), [port([0, 0, 0], seeds)]).result, '0,0,0', seeds)).toBe(1)
+  })
+
+  it('[TP-BLOCK-RESPAWN-ANCHOR] リスポーンアンカーは機械アームのグロウストーンだけを受け取り、充填がいっぱいなら受け取らない', () => {
+    const glow = 'minecraft:glowstone'
+    const arm = (charges: string) =>
+      withArm(blueprintFixture().place([0, 0, 0], 'create:depot').place([2, 0, 0], 'minecraft:respawn_anchor', { charges }), [
+        ['create:depot', [-1, 0, 0], 'TAKE'],
+        ['create:respawn_anchor', [1, 0, 0], 'DEPOSIT'],
+      ])
+    const ok = trace(arm('1'), [port([0, 0, 0], glow)], ARM_SPEED)
+    expect(rateOf(ok.result, '2,0,0', glow)).toBe(1)
+    expect(at(ok.result, '2,0,0')?.notes).toEqual(['充填に使うので、物はここでなくなる'])
+    expect(ok.log).toContain('リスポーンアンカーは、あと 3 個で充填がいっぱいになり、そのあとは受け取らない。計算では受け取り続けるとした')
+    const stone = trace(arm('0'), [port([0, 0, 0])], ARM_SPEED)
+    expect(at(stone.result, '2,0,0')).toBeUndefined()
+    expect(stone.log).toContain('リスポーンアンカーにはグロウストーンしか入らないので、minecraft:stone を受け取らない')
+    const full = trace(arm('4'), [port([0, 0, 0], glow)], ARM_SPEED)
+    expect(full.log).toContain('リスポーンアンカーの充填がいっぱい（charges=4）なので、物を受け取らない')
+    // 物の入口からは入る。charges がなければ 0
+    expect(rateOf(trace(blueprintFixture().place([0, 0, 0], 'minecraft:respawn_anchor'), [port([0, 0, 0], glow)]).result, '0,0,0', glow)).toBe(1)
+    // ホッパーからは入らない（入れ物を持たない）
+    const hopper = trace(blueprintFixture().place([0, 0, 0], 'minecraft:respawn_anchor', { charges: '0' }).place([0, 1, 0], 'minecraft:hopper', { facing: 'down', enabled: 'true' }), [
+      port([0, 1, 0], glow),
+    ])
+    expect(at(hopper.result, '0,0,0')).toBeUndefined()
+    expect(hopper.log).toContain('リスポーンアンカーは入れ物を持たず、物を入れられるのは機械アームだけなので、物を受け取らない')
+  })
+
+  it('[TP-BLOCK-VAULT] 隣り合う同じ向きの金庫は1つの入れ物。どれに付いた取り出すファンネルからも出す', () => {
+    const fx = (axis: string) =>
+      blueprintFixture()
+        .place([0, 1, 0], 'create:item_vault', { axis: 'x', large: 'false' })
+        .place([1, 1, 0], 'create:item_vault', { axis, large: 'false' })
+        .place([2, 1, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' })
+        .place([2, 0, 0], 'minecraft:hopper', { facing: 'down', enabled: 'false' })
+    const joined = trace(fx('x'), [port([0, 1, 0])])
+    expect(rateOf(joined.result, '2,0,0')).toBe(1)
+    expect(sinkOf(joined.result, '0,1,0')).toBe(0)
+    expect(joined.log).toContain('隣り合う同じ向きの金庫 2 個を、1つの入れ物とした（ゲームでは、幅と長さに上限があり、置き方によっては別の金庫になる）')
+    // 向きの違う金庫はつながらない
+    const apart = trace(fx('z'), [port([0, 1, 0])])
+    expect(at(apart.result, '2,0,0')).toBeUndefined()
+    expect(sinkOf(apart.result, '0,1,0')).toBe(1)
+  })
+
+  it('[TP-CHUTE-PULL] シュートは真上の入れ物から取り出して下へ流す。受け取らないスマートシュートは取り出さない', () => {
+    const fx = (id: string, props: Record<string, string>) =>
+      blueprintFixture().place([0, 2, 0], 'minecraft:barrel', { facing: 'up', open: 'false' }).place([0, 1, 0], id, props).place([0, 0, 0], 'create:depot')
+    const chute = trace(fx('create:chute', { facing: 'down', shape: 'normal' }), [port([0, 2, 0])]).result
+    expect(sinkOf(chute, '0,0,0')).toBe(1)
+    expect(sinkOf(chute, '0,2,0')).toBe(0)
+    const smart = trace(fx('create:smart_chute', { powered: 'true' }), [port([0, 2, 0])]).result
+    expect(at(smart, '0,0,0')).toBeUndefined()
+    expect(sinkOf(smart, '0,2,0')).toBe(1)
+  })
+
+  it('[TP-RECEIVE-DROP] 縦・横向きのベルトは、落ちた物を拾わない', () => {
+    const s = (slope: string) => blueprintFixture().place([0, 0, 0], 'create:belt', { facing: 'north', slope }).toBlueprint().get([0, 0, 0])!
+    expect(['horizontal', 'upward', 'downward', 'vertical', 'sideways'].map((slope) => picksUpDropped(s(slope)))).toEqual([true, true, true, false, false])
+  })
+
+  it('[TP-BLOCK-INVENTORY] hasItemStorage：ファンネルの後ろに入れられるのは、入れ物・Create のブロック・ホッパー・コンポスター。ブレイズバーナーとリスポーンアンカーと石は入れられない', () => {
+    const s = (id: string) => blueprintFixture().place([0, 0, 0], id).toBlueprint().get([0, 0, 0])!
+    const ids = ['minecraft:chest', 'create:depot', 'minecraft:hopper', 'minecraft:composter', 'create:blaze_burner', 'minecraft:respawn_anchor', 'minecraft:stone']
+    expect(ids.map((id) => hasItemStorage(s(id), id === 'create:blaze_burner'))).toEqual([true, true, true, true, false, false, false])
   })
 })

@@ -5,6 +5,7 @@
 import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
 import { addVec3, type Vec3 } from '../../domain/vec3'
+import { createVersionOf } from './createVersion'
 
 const TUNNELS = new Set(['create:andesite_tunnel', 'create:brass_tunnel'])
 const FUNNELS = new Set(['create:andesite_funnel', 'create:brass_funnel', 'create:andesite_belt_funnel', 'create:brass_belt_funnel'])
@@ -19,11 +20,14 @@ const is =
   (state) =>
     ids.includes(state.id.toString())
 
-/** 上にトンネルがなく、縦・横向きでないベルト（BeltType。BeltBlock.canTransportObjects） */
+/**
+ * 上にトンネルがないベルト（BeltType）。6.0 は縦・横向きのベルトを点にしない（BeltBlock.canTransportObjects）。
+ * 0.5.1 は向きを見ないので、縦・横向きのベルトも点になる（Fabric 0.5.1-f で確かめた）
+ */
 const beltPoint: PointCheck = (state, bp, pos) => {
   if (state.id.toString() !== 'create:belt') return false
   const slope = state.properties.slope
-  if (slope === 'vertical' || slope === 'sideways') return false
+  if (createVersionOf(bp) === '6.0' && (slope === 'vertical' || slope === 'sideways')) return false
   const above = bp.get(addVec3(pos, [0, 1, 0]))
   return !above || !TUNNELS.has(above.id.toString())
 }
