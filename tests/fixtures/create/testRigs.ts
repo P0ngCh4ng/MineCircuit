@@ -4,6 +4,9 @@
 // ブロック状態は、ゲームが保存するのと同じ項目をすべて書く（Create Astral の説明画面の設計図のパレットで確かめた）。
 
 import { planBeltConnection } from '../../../src/calc/create/createBeltConnector'
+import type { CalcResult } from '../../../src/calc/calcPlugin'
+import { nbt } from '../../../src/domain/nbt'
+import type { Vec3 } from '../../../src/domain/vec3'
 import type { BlueprintFixture } from '../blueprintFixture'
 import { CONDITION_RIGS } from './conditionRigs'
 import { controller, expectRpm, hasIssue, itemInput, motor, overloaded, rig, type TestRig, W } from './rigHelpers'
@@ -55,6 +58,42 @@ function example5(): BlueprintFixture {
     .place([2, 1, 2], 'create:shaft', { axis: 'x', ...W })
     .place([1, 1, 1], 'create:shaft', { axis: 'z', ...W })
     .place([1, 1, 3], 'create:shaft', { axis: 'z', ...W })
+}
+
+/** 例6 の蒸気エンジンの軸（エンジン [1,1,2] の南へ2つ先） */
+const EXAMPLE6_SHAFT: Vec3 = [1, 1, 4]
+
+/**
+ * 例6（create-stress.md）。1×1×4 のタンク（[1,1..4,1]）のボイラーと、一番下のタンクの南の壁の、南を向いた蒸気エンジン。
+ * 真下は燃えているブレイズバーナー（熱 1）。大きさ 4 なので段階は 1 で、エンジン1台の効率は 1（ST-RUN-BOILER-EFFICIENCY）。
+ * 一番上のタンクの北に、南北の管（水を入れる口。北の端は設計図の外へ続く）。
+ * エンジンの2つ先に、効率 1 で回っているときの生データを持った東西の軸（powered_shaft）を置く
+ */
+function example6(): BlueprintFixture {
+  const fx = rig().size([3, 6, 6]).place([1, 0, 1], 'create:blaze_burner', { blaze: 'kindled', facing: 'south' })
+  for (let i = 0; i < 4; i++) {
+    const props = { bottom: String(i === 0), top: String(i === 3), shape: 'window', light_level: '0' }
+    const be = i === 0 ? nbt.compound({ id: nbt.string('create:fluid_tank'), Size: nbt.int(1), Height: nbt.int(4) }) : undefined
+    fx.place([1, 1 + i, 1], 'create:fluid_tank', props, be)
+  }
+  // EnginePos は軸からエンジンを引いた相対位置（PoweredShaftBlockEntity.update）
+  const shaft = nbt.compound({
+    id: nbt.string('create:powered_shaft'),
+    Direction: nbt.int(1),
+    EnginePos: nbt.compound({ X: nbt.int(0), Y: nbt.int(0), Z: nbt.int(2) }),
+    EnginePower: nbt.float(1),
+    EngineType: nbt.string('create:steam_engine'),
+  })
+  return fx
+    .place([1, 1, 2], 'create:steam_engine', { face: 'wall', facing: 'south', ...W })
+    .place(EXAMPLE6_SHAFT, 'create:powered_shaft', { axis: 'x', ...W }, shaft)
+    .place([1, 4, 0], 'create:fluid_pipe', { north: 'true', south: 'true', east: 'false', west: 'false', up: 'false', down: 'false', ...W })
+}
+
+/** pos のプローブの label の値が text を含まなければ、そのことを返す */
+function expectProbe(r: CalcResult, pos: Vec3, label: string, text: string): string[] {
+  const got = r.probes?.find((p) => p.pos.join() === pos.join())?.values.find((x) => x.label === label)?.value.value ?? null
+  return got?.includes(text) ? [] : [`${pos.join(',')} の「${label}」に「${text}」がない（${got}）`]
 }
 
 const STRESS_STEPS = [
@@ -163,6 +202,21 @@ const STRESS_RIGS: readonly TestRig[] = [
       ...expectRpm(r, [1, 1, 1], -16),
       ...expectRpm(r, [1, 1, 3], 16),
     ],
+  },
+  {
+    id: 'stress-6-steam-engine',
+    issue: 110,
+    title: '例6：蒸気エンジン（効率 100%）',
+    rules: ['ST-SOURCE-STEAM-ENGINE', 'ST-SOURCE-STEAM-ENGINE-VALID', 'ST-RUN-BOILER-LEVEL', 'ST-RUN-BOILER-EFFICIENCY', 'ST-RUN-STEAM-DIRECTION'],
+    build: example6,
+    steps: [
+      'タンクの真下のブレイズバーナーに燃料（石炭など）を入れ続ける（クリエイティブのブレイズケーキを食べさせてもよい）',
+      'タンクの北の管の、北の端に水を送る（機械式ポンプで水源から送る）',
+      'ゴーグルでタンクを見て、ボイラーの段階と、エンジンの効率が 100% になっているかを見る',
+      'ゴーグルで蒸気エンジンの軸（1,1,4）の回転数と、容量を読む',
+    ],
+    watch: [{ pos: EXAMPLE6_SHAFT, label: '蒸気エンジンの軸' }],
+    check: (r) => [...expectRpm(r, EXAMPLE6_SHAFT, 64), ...expectProbe(r, EXAMPLE6_SHAFT, '供給', '16,384 SU')],
   },
   {
     id: 'stress-7-controller-faster-output',
