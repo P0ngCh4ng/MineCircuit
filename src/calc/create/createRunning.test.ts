@@ -5,7 +5,8 @@ import type { Blueprint } from '../../domain/blueprint'
 import { nbt, type RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import { AssumptionLog } from '../assumptionLog'
-import type { CalcMode } from '../calcPlugin'
+import type { CalcMode, CalcModpack } from '../calcPlugin'
+import { createTags } from './createBlockTags'
 import { readCreateServerConfig, type CreateServerConfig } from './createConfig'
 import { countSails, engineAttachedDirection, glueBoxes, windmillStructure } from './createRunning'
 import { runCreateStress } from './createStressPlugin'
@@ -786,7 +787,7 @@ describe('動かしたとき：風車', () => {
       .place([1, 0, 0], 'chipped:white_wool_1')
       .toBlueprint()
     expect(windmillStructure(bp, [0, 0, 1], 'north', [])).toEqual({ sails: 0, blocks: 2, blocked: false, otherMods: true })
-    expect(evaluate(bp).notes()).toContain('風車につながるほかの Mod のブロックは、動かせて、帆ではないとみなした')
+    expect(evaluate(bp).notes()).toContain('風車につながるほかの Mod のブロックは、動かせないブロックのタグになければ動かせるとみなした')
   })
 
   it('[ST-RUN-WINDMILL-SAILS] コピーキャットのパネルは、中身（Material）が帆か羊毛なら帆に数える', () => {
@@ -829,5 +830,95 @@ describe('動かしたとき：風車', () => {
     const r = evaluate(bp)
     expect(r.speed([0, 0, 0])).toBe(0)
     expect(r.issues()).toContain('帆が足りません（0 枚。8 枚以上が必要）。風車を組み立てられません。')
+  })
+})
+
+describe('動かしたとき：ブロックのタグ（#313）', () => {
+  /** ブロックのタグを持つ Modpack。tagOwners はタグを読んだ jar の Mod（本体の jar を読めたら minecraft） */
+  const pack = (blockTags: Record<string, string[]>, tagOwners = ['create', 'minecraft']): CalcModpack => ({
+    hasNamespace: (ns) => ns === 'create',
+    config: async () => null,
+    recipeBook: async () => ({ recipes: [], scriptsChangeRecipes: false, itemTags: {}, blockTags, tagOwners }),
+  })
+  const run = async (bp: Blueprint, p: CalcModpack | null) => {
+    const r = await runCreateStress(bp, { pack: p, ports: [], mode: 'running' })
+    return { rpm: (pos: Vec3) => r.rotations?.find((x) => x.pos.join() === pos.join())?.rpm, issues: r.issues.map((i) => i.message) }
+  }
+  const front = (id: string) =>
+    blueprintFixture({ size: [1, 1, 2] }).place([0, 0, 1], 'create:windmill_bearing', { facing: 'north' }).place([0, 0, 0], id).toBlueprint()
+  const BLOCKED = '風車の軸受の正面に、動かせないブロックがあります。風車を組み立てられません。'
+  const NO_SAILS = '帆が足りません（0 枚。8 枚以上が必要）。風車を組み立てられません。'
+
+  it('[ST-RUN-TAGS][ST-RUN-BOILER-HEAT] 弱い熱は Modpack のタグ create:passive_boiler_heaters で決める。火の消えたもの（blaze=none）は除く', async () => {
+    const heated = (heater: BoilerOptions['heater']) => {
+      const f = blueprintFixture({ size: [6, 6, 4] })
+      boiler(f, { heater })
+      const shaft = engine(f, [1, 1, 1], 'east', 'y')
+      return { bp: f.toBlueprint(), shaft }
+    }
+    const liquid = { id: 'createaddition:liquid_blaze_burner', props: { blaze: 'kindled', facing: 'north' } }
+    const tags = pack({
+      'create:passive_boiler_heaters': ['createaddition:liquid_blaze_burner', 'minecraft:magma_block', 'minecraft:campfire'],
+      'minecraft:campfires': ['minecraft:campfire', 'minecraft:soul_campfire'],
+    })
+    // Modpack が足した液体のブレイズバーナーは弱い熱（効率 1/8 → 16 RPM）。Modpack がなければ熱なし
+    let b = heated(liquid)
+    expect((await run(b.bp, tags)).rpm(b.shaft)).toBe(16)
+    expect((await run(b.bp, null)).rpm(b.shaft)).toBe(0)
+    b = heated({ ...liquid, props: { blaze: 'none', facing: 'north' } })
+    expect((await run(b.bp, tags)).rpm(b.shaft)).toBe(0)
+    // Create の jar を読めたので、Modpack がタグから外した溶岩は熱なし。火の消えた焚き火も熱なし
+    b = heated({ id: 'minecraft:lava' })
+    expect((await run(b.bp, tags)).rpm(b.shaft)).toBe(0)
+    expect((await run(b.bp, null)).rpm(b.shaft)).toBe(16)
+    b = heated({ id: 'minecraft:campfire', props: { lit: 'false' } })
+    expect((await run(b.bp, tags)).rpm(b.shaft)).toBe(0)
+    b = heated({ id: 'minecraft:campfire', props: { lit: 'true' } })
+    expect((await run(b.bp, tags)).rpm(b.shaft)).toBe(16)
+  })
+
+  it('[ST-RUN-TAGS][ST-RUN-WINDMILL-SAILS] 帆は Modpack のタグ create:windmill_sails で決める（ほかの Mod の羊毛・コピーキャットの中身も）', async () => {
+    // 接着剤でつないだ羊毛 8 枚
+    const glued = (id: string) => {
+      const f = blueprintFixture({ size: [8, 1, 3] }).place([0, 0, 2], 'create:windmill_bearing', { facing: 'north' })
+      for (let i = 0; i < 8; i++) f.place([i, 0, 1], id)
+      return f
+        .entity(
+          entityNbt([0, 0, 1], 'create:super_glue', nbt.compound({
+            From: nbt.list('double', [-0.5, -0.5, -0.5].map((n) => nbt.double(n))),
+            To: nbt.list('double', [7.5, 0.5, 0.5].map((n) => nbt.double(n))),
+          })),
+        )
+        .toBlueprint()
+    }
+    const sails = ['create:sail_frame', 'create:white_sail', 'minecraft:white_wool', 'chipped:white_wool_1']
+    const tags = pack({ 'create:windmill_sails': sails, 'minecraft:wool': ['minecraft:white_wool', 'chipped:white_wool_1'] })
+    expect((await run(glued('chipped:white_wool_1'), tags)).rpm([0, 0, 2])).toBe(1)
+    expect((await run(glued('chipped:white_wool_1'), null)).issues).toContain(NO_SAILS)
+    // Modpack がタグから外した羊毛は帆ではない
+    expect((await run(glued('minecraft:white_wool'), pack({ 'create:windmill_sails': ['create:white_sail'] }))).issues).toContain(NO_SAILS)
+    // コピーキャットのパネルの中身も、タグで決める
+    const material = nbt.compound({ Material: nbt.compound({ Name: nbt.string('chipped:white_wool_1') }) })
+    const bp = blueprintFixture({ size: [1, 2, 2] })
+      .place([0, 0, 1], 'create:windmill_bearing', { facing: 'north' })
+      .place([0, 0, 0], 'minecraft:slime_block')
+      .place([0, 1, 0], 'create:copycat_panel', { facing: 'up', waterlogged: 'false' }, material)
+      .toBlueprint()
+    expect(windmillStructure(bp, [0, 0, 1], 'north', [], undefined, createTags(await tags.recipeBook!())).sails).toBe(1)
+    expect(windmillStructure(bp, [0, 0, 1], 'north', []).sails).toBe(0)
+  })
+
+  it('[ST-RUN-TAGS][ST-RUN-WINDMILL-ASSEMBLE] 動かせないブロックは Modpack のタグ create:non_movable・c:relocation_not_supported で決める', async () => {
+    const tags = pack({ 'create:non_movable': ['pack:anchor'], 'c:relocation_not_supported': ['pack:rail'] })
+    expect((await run(front('pack:anchor'), tags)).issues).toContain(BLOCKED)
+    expect((await run(front('pack:rail'), tags)).issues).toContain(BLOCKED)
+    expect((await run(front('pack:anchor'), null)).issues).not.toContain(BLOCKED)
+    // Create の jar を読めたら、Modpack のタグにない Immersive Engineering のコネクタは動かせる。読めなければ内蔵の表で補う
+    expect((await run(front('immersiveengineering:connector_lv'), tags)).issues).not.toContain(BLOCKED)
+    expect((await run(front('immersiveengineering:connector_lv'), pack({}, []))).issues).toContain(BLOCKED)
+    // c は Mod ではないので、内蔵の表（create:track）でもいつも補う
+    const book = createTags(await tags.recipeBook!())
+    expect(book.block('c:relocation_not_supported', 'create:track')).toBe(true)
+    expect(book.block('create:non_movable', 'bitsandchisels:bits_block')).toBe(false)
   })
 })

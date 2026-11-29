@@ -25,6 +25,7 @@ import { BoilerWaterFlow } from './createRunning'
 import { CREATE_BASIC_BLOCKS } from './createBasicBlocks'
 import { CREATE_BELT_TOOL } from './createBeltTool'
 import { createBlockSettings } from './createBlockSettings'
+import { createTags } from './createBlockTags'
 import { completeCreateState } from './createDefaultStates'
 import { orientForPlacement, placementHelper, placementProblem, tunnelProblem } from './createPlacement'
 import { transformCreateBlockEntity, transformCreateState } from './createTransform'
@@ -108,8 +109,11 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   const disableStress = values.disableStress()
   // 動かしたときのボイラーの水は、ポンプの回転数で決まる（#315。ST-RUN-BOILER-WATER-FLOW）
   const boilerWater = new BoilerWaterFlow(values.pumpRange().value, true)
+  // Modpack のレシピの本のブロックのタグ（#313。ST-RUN-TAGS）。回転のつながりを作る前に読む
+  const recipes = await loadRecipes(ctx, log)
+  const tags = createTags(recipes)
   const solve = () => {
-    const g = KineticGraph.build(bp, ctx.ports, values, log, mode, addonTables, boilerWater)
+    const g = KineticGraph.build(bp, ctx.ports, values, log, mode, addonTables, boilerWater, tags)
     return { graph: g, evaluation: g.evaluate({ maxRotationSpeed: maxRotationSpeed.value, disableStress: disableStress.value }) }
   }
   let { graph, evaluation } = solve()
@@ -130,7 +134,6 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   if (disableStress.value) log.add('設定で応力が切ってある（disableStress）ので、過負荷にならない')
 
   const rpmAt = runningSpeeds(graph, evaluation)
-  const recipes = await loadRecipes(ctx, log)
   // 物の通り道（docs/create-throughput.md「物の通り道（#127）」）。届く物は、処理時間のレシピを決めるのにも使う
   const path = traceItemPaths(
     ctx.ports.filter((p) => p.kind === ITEM_INPUT_PORT_KIND),

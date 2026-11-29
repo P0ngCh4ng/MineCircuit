@@ -128,6 +128,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'ST-RUN-WINDMILL-SAILS': stress('content/contraptions/Contraption.java の moveBlock（canStick）、BlockMovementChecks.java の isBlockAttachedTowards・isNotSupportive、BearingContraption.java の addBlock・getSailBlock（コピーキャットのパネル）、SuperGlueEntity.java の isGlued'),
   'ST-RUN-WINDMILL-ASSEMBLE': stress('content/contraptions/Contraption.java の searchMovedStructure・moveBlock（maxBlocksMoved）、BlockMovementChecks.java の isMovementAllowedFallback（0.5.1。6.0 は impl/contraption/BlockMovementChecksImpl.java）、ContraptionMovementSetting.java の registerDefaults、infrastructure/config/CKinetics.java の movableObsidian・movableSpawners・amethystMovement（0.5.1-f と 6.0 で確かめた）'),
   'ST-RUN-WINDMILL-SPEED': stress('content/contraptions/bearing/WindmillBearingBlockEntity.java の getGeneratedSpeed、BearingContraption.java の assemble（minimumWindmillSails）'),
+  'ST-RUN-TAGS': stress('AllTags.java の AllBlockTags（passive_boiler_heaters・windmill_sails・non_movable・relocation_not_supported）と Create Fabric 0.5.1-f の jar の data/create/tags/blocks/・data/c/tags/blocks/、それを見る BoilerHeaters.registerDefaults・BlockHelper.isNotUnheated・BearingContraption.addBlock・BlockMovementChecks.isMovementAllowedFallback（0.5.1-f と 6.0 で確かめた）。Modpack のタグと内蔵の表の使い分けはこのアプリの決めごと（TP-TAG-BLOCK）'),
   // 計算の手順
   'ST-STEP-NODES': app('このアプリの組み立て（ブロック状態の不足は #148）'),
   'ST-STEP-EDGES': stress('content/kinetics/RotationPropagator.java の isConnected（両向き）', ABC),

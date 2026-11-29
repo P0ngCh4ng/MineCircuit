@@ -437,10 +437,11 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 | `blaze_burner`（`blaze=kindled`・`fading`） | 1。燃料を入れ続けるとみなす（仮定）。ゲームでは燃料が切れると smouldering に戻る（`BlazeBurnerBlockEntity.tick`）。`isCreative` が true なら仮定に載せない |
 | `blaze_burner`（`blaze=smouldering`） | 1。燃料を入れたとみなす（仮定）。ゲームでは燃料がないと弱い熱 |
 | `blaze_burner`（`blaze=none`） | なし |
-| `magma_block`・`lava`・`fire`・`soul_fire`・`lit_blaze_burner`、火のついた `campfire`・`soul_campfire`（`lit=true`） | 弱い熱（`passive_boiler_heaters` のタグ。`lit_blaze_burner` は `AllBlocks` でタグを付けている） |
+| タグ `create:passive_boiler_heaters` のブロック（下の `ST-RUN-TAGS`）。ただし火の消えた焚き火（タグ `minecraft:campfires` で `lit=false`）と、熱の強さ（`blaze`）が `none` のものを除く（`BlockHelper.isNotUnheated`） | 弱い熱（`BoilerHeaters` の、タグで決める熱。内蔵の表では `magma_block`・`lava`・`fire`・`soul_fire`・`lit_blaze_burner`・`campfire`・`soul_campfire`。Modpack が足したもの（Crafts & Additions の液体のブレイズバーナーなど）も入る） |
 | ほか | なし |
 
 - 弱い熱は、ほかの熱（1 以上）が1つもないときだけ効く。
+- `blaze_burner` はブロックごとの熱（`BoilerHeaters.registerHeater`）で決まり、タグより先に見る。上の表の `blaze_burner` の行のとおりで、タグには左右されない。
 
 `ST-RUN-BOILER-WATER` ゲームのボイラーは、管で入ってくる水の量（1 段あたり毎 tick 10 mB）で段階の上限を決める（`BoilerData.tick`・`getMaxHeatLevelForWaterSupply`）。タンクに水が入っていても、入れ続けなければ動かない。クリエイティブの流体タンクの組は、管がなくても水が足りる（`BoilerData.tick` の `CreativeFluidTankBlockEntity`。0.5.1-f で確かめた）。アプリは、組のタンクの隣に水を入れる口があるかと、口から管をたどって水に届くかを見て、届けばポンプが送る量で上限を決める（`ST-RUN-BOILER-WATER-FLOW`）。
 
@@ -495,7 +496,7 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 
 `ST-RUN-WINDMILL-SAVED` 生データで回っている（`Running` が true で `LastGenerated` がある）ときは、保存された状態と同じ回転数を使う。回している風車の帆はエンティティになり、設計図のブロックに残らないため。
 
-`ST-RUN-WINDMILL-SAILS` 帆の数は、軸受（`windmill_bearing`）の `facing` の先のブロックから、仕掛けとして一緒に動くブロックをたどって数える。帆は `windmill_sails` のタグのブロック（`sail_frame`・`white_sail`・色付きの `*_sail`・羊毛 `minecraft:*_wool`）。コピーキャットのパネル（`copycat_panel`）は、生データの `Material` の `Name` のブロックで数える（`BearingContraption.getSailBlock`）。羊毛のパネルは帆になる。ほかの Mod が `minecraft:wool` のタグに入れたブロック（Chipped の羊毛など）は、Modpack のブロックのタグを読んでいないので数えない。仕掛けにほかの Mod のブロックがあれば、動かせて帆ではないとみなし、仮定に載せる。たどるつながりは次のとおり。
+`ST-RUN-WINDMILL-SAILS` 帆の数は、軸受（`windmill_bearing`）の `facing` の先のブロックから、仕掛けとして一緒に動くブロックをたどって数える。帆はタグ `create:windmill_sails` のブロック（下の `ST-RUN-TAGS`。内蔵の表では `sail_frame`・`white_sail`・色付きの `*_sail` と、入れ子の `#minecraft:wool` の羊毛 `minecraft:*_wool`）。Modpack のタグを読めば、ほかの Mod が `minecraft:wool` や `create:windmill_sails` に入れたブロック（Chipped の羊毛など）も帆に数える。コピーキャットのパネル（`copycat_panel`）は、生データの `Material` の `Name` のブロックがタグに入るかで数える（`BearingContraption.getSailBlock`）。羊毛のパネルは帆になる。仕掛けにほかの Mod のブロックがあれば、動かせないブロックのタグになければ動かせるとみなし、仮定に載せる。たどるつながりは次のとおり。
 
 - 帆（`sail_frame`・`*_sail`）は、自分の `facing` の軸と違う向きの隣とつながる（`BlockMovementChecks.isBlockAttachedTowards`）
 - 接着剤（`super_glue` のエンティティ）の箱の中で隣り合うブロックはつながる
@@ -513,8 +514,21 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
   - ピストンで押せないブロック（`PushReaction.BLOCK`。1.18 の Material の `HEAVY_METAL` の `anvil`・`chipped_anvil`・`damaged_anvil`・`lodestone`、`PORTAL` の `nether_portal`）
   - 設定で動かせないブロック（`ContraptionMovementSetting`）。`create-server.toml` の `[kinetics.contraptions]` の `movableObsidian`（初期値 `UNMOVABLE`。`obsidian`・`crying_obsidian`・`respawn_anchor`）、`movableSpawners`（初期値 `NO_PICKUP`。`spawner`）、`amethystMovement`（初期値 `NO_PICKUP`。`budding_amethyst`）が `UNMOVABLE` のとき。`MOVABLE`・`NO_PICKUP` なら動かせる（黒曜石はピストンでは押せないが、Create はブロックの `PushReaction` を見るので動かせる）
   - 線路と駅（`ITrackBlock`・`StationBlock`）。Create の `track`・`track_station`、Steam 'n' Rails の `railways:track_*`
-  - Create の jar の `create:non_movable` のタグ（Immersive Engineering のコネクタなど）。Modpack のほかの jar が足したタグは見ない
+  - タグ `create:non_movable` のブロック（下の `ST-RUN-TAGS`。内蔵の表では Immersive Engineering のコネクタ・ブレーカー、Bits and Chisels の `bits_block`）と、タグ `c:relocation_not_supported` のブロック（内蔵の表では `create:track`）。Modpack のタグを読めば、ほかの Mod が足したものも動かせない
 - 一緒に動くブロックが `maxBlocksMoved`（初期値 2048。`create-server.toml` の `[kinetics.contraptions]`）より多い。
+
+`ST-RUN-TAGS` 動かしたときの規則のうち、ゲームがブロックのタグで決めるもの（ボイラーの熱・風車の帆・動かせないブロック）は、Modpack のブロックのタグで決める（#313）。タグの集め方と、Modpack のタグと内蔵の表の使い分け（タグの持ち主の jar を読めたら Modpack のタグだけ、読めなければ内蔵の表でも補う）は docs/create-throughput.md の `TP-TAG-SOURCES`・`TP-TAG-BLOCK` と同じ。
+
+| タグ | 規則 | 持ち主 | 内蔵の表（Create Fabric 0.5.1-f の jar の `data/create/tags/blocks/`・`data/c/tags/blocks/`。6.0 も同じ） |
+| --- | --- | --- | --- |
+| `create:passive_boiler_heaters` | `ST-RUN-BOILER-HEAT` | Create | `blaze_burner`・`lit_blaze_burner`・`magma_block`・`lava`、`#minecraft:campfires`・`#minecraft:fire` |
+| `minecraft:campfires` | `ST-RUN-BOILER-HEAT`（火の消えた焚き火） | 本体 | `campfire`・`soul_campfire` |
+| `create:windmill_sails` | `ST-RUN-WINDMILL-SAILS` | Create | `sail_frame`・16 色の `*_sail`、`#minecraft:wool`（本体の `*_wool`） |
+| `create:non_movable` | `ST-RUN-WINDMILL-ASSEMBLE` | Create | Immersive Engineering の `connector_*`・`breaker_switch`、`bitsandchisels:bits_block`（0.5.1-f だけ。6.0 は IE の分だけ） |
+| `c:relocation_not_supported` | `ST-RUN-WINDMILL-ASSEMBLE` | なし（`c` は Mod ではないので、いつも内蔵の表でも補う） | `create:track` |
+
+- 出典：`AllTags.AllBlockTags`、`BoilerHeaters`（`registerDefaults`）、`BearingContraption.addBlock`、`BlockMovementChecks.isMovementAllowedFallback`（6.0 は `BlockMovementChecksImpl`）、`CreateRegistrateTags`。Create Fabric 0.5.1-f（`730774c`）と 6.0 のソースで確かめた。`c:relocation_not_supported` は、Fabric では Create の `FORGE` の namespace（`c`）、6.0 では NeoForge の `Tags.Blocks.RELOCATION_NOT_SUPPORTED`。
+- 応力の計算は、計算の始めに Modpack のレシピの本（`RecipeBook` の `blockTags`・`tagOwners`）を読み、回転のつながりを作る前にタグを決める。Modpack がない・読めないときは内蔵の表だけで決める。
 
 `ST-RUN-WINDMILL-SPEED` 組み立てられて、帆が `minimumWindmillSails`（初期値 8）より少なければ組み立てられないので 0 とし、問題に「帆が足りません」と出す。それ以外は `clamp(floor(帆の数 / windmillSailsPerRPM), 1, 16) × 向き`（`windmillSailsPerRPM` の初期値 8）。向きは、軸受の生データの `ScrollValue` が 1（反時計回り）なら −1、それ以外は +1。2つの設定は `create-server.toml` の `[kinetics]` にあれば使う。
 

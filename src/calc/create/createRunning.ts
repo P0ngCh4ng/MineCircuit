@@ -1,6 +1,7 @@
 // 「動かしたとき」の動力源（#243。docs/create-stress.md「動かしたとき」）。
 // 保存された状態では止まっているボイラーの蒸気エンジンと風車を、設計図の中身から動かしたものとして計算する。
 // 推測で埋めた値はすべて仮定に載せる。
+// ゲームがブロックのタグで決めるもの（ボイラーの熱・風車の帆・動かせないブロック）は、Modpack のタグで決める（ST-RUN-TAGS。#313）。
 
 import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
@@ -10,6 +11,7 @@ import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
+import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 import type { ContraptionMovementKey } from './createConfig'
 import {
   BOILER_WATER_PER_LEVEL,
@@ -51,16 +53,11 @@ type Heat = number | 'passive'
 /** 燃料について仮定したこと（ST-RUN-BOILER-HEAT）。empty は燃料のないバーナー、keep は今の燃料が続くとみなしたもの */
 type FuelNote = 'empty' | 'keep' | 'cake' | null
 
-const PASSIVE_HEATERS = new Set([
-  'minecraft:magma_block',
-  'minecraft:lava',
-  'minecraft:fire',
-  'minecraft:soul_fire',
-  'create:lit_blaze_burner',
-])
-
-/** ボイラーの真下のブロックの熱（ST-RUN-BOILER-HEAT）。ブレイズバーナーは、燃料について仮定したことを返す */
-function heatOf(state: BlockState | null, be: RawNbt | null): { heat: Heat; fuel: FuelNote } {
+/**
+ * ボイラーの真下のブロックの熱（ST-RUN-BOILER-HEAT）。ブレイズバーナーは、燃料について仮定したことを返す。
+ * ほかはタグ create:passive_boiler_heaters で決める（BoilerHeaters。火の消えたもの（BlockHelper.isNotUnheated）は除く）
+ */
+function heatOf(state: BlockState | null, be: RawNbt | null, tags: CreateTags): { heat: Heat; fuel: FuelNote } {
   if (!state) return { heat: 0, fuel: null }
   const id = state.id.toString()
   if (id === 'create:blaze_burner') {
@@ -78,11 +75,9 @@ function heatOf(state: BlockState | null, be: RawNbt | null): { heat: Heat; fuel
         return { heat: 0, fuel: null }
     }
   }
-  if (PASSIVE_HEATERS.has(id)) return { heat: 'passive', fuel: null }
-  if (id === 'minecraft:campfire' || id === 'minecraft:soul_campfire') {
-    return { heat: state.properties.lit === 'false' ? 0 : 'passive', fuel: null }
-  }
-  return { heat: 0, fuel: null }
+  if (!tags.block('create:passive_boiler_heaters', id)) return { heat: 0, fuel: null }
+  const unlit = (state.properties.lit === 'false' && tags.block('minecraft:campfires', id)) || state.properties.blaze === 'none'
+  return { heat: unlit ? 0 : 'passive', fuel: null }
 }
 
 const FUEL_NOTES: Readonly<Record<Exclude<FuelNote, null>, string>> = {
@@ -332,6 +327,7 @@ export function runningSteamEngines(
   log: AssumptionLog,
   issues: CalcIssue[],
   flow: BoilerWaterFlow = new BoilerWaterFlow(DEFAULT_FLUID_RANGES.pumpRange),
+  tags: CreateTags = BUILTIN_CREATE_TAGS,
 ): Map<string, RunningEngine> {
   const byShaft = new Map<string, { shaft: Vec3; engines: RunningEngine[] }>()
   flow.levels.clear()
@@ -344,7 +340,7 @@ export function runningSteamEngines(
     for (let dx = 0; dx < group.width; dx++) {
       for (let dz = 0; dz < group.width; dz++) {
         const below: Vec3 = [group.min[0] + dx, group.min[1] - 1, group.min[2] + dz]
-        const h = heatOf(bp.get(below), bp.blockEntityAt(below))
+        const h = heatOf(bp.get(below), bp.blockEntityAt(below), tags)
         if (h.heat === 'passive') passive = true
         else active += h.heat
         if (h.fuel) fuel.add(h.fuel)
@@ -454,20 +450,14 @@ export function runningSteamEngines(
   return result
 }
 
-/** 帆（windmill_sails のタグ）の ID か */
-function isSailId(ns: string, path: string): boolean {
-  if (ns === 'create') return path === 'sail_frame' || path.endsWith('_sail')
-  return ns === 'minecraft' && path.endsWith('_wool')
-}
-
-/** 帆か。コピーキャットのパネルは、生データの Material のブロックで決める（BearingContraption.getSailBlock） */
-function isSail(state: BlockState, be: RawNbt | null): boolean {
-  if (state.id.toString() === 'create:copycat_panel') {
+/** 帆（タグ create:windmill_sails のブロック）か。コピーキャットのパネルは、生データの Material のブロックで決める（BearingContraption.getSailBlock） */
+function isSail(state: BlockState, be: RawNbt | null, tags: CreateTags): boolean {
+  const id = state.id.toString()
+  if (id === 'create:copycat_panel') {
     const name = nbtString(nbtCompound(be, 'Material'), 'Name')
-    const colon = name?.indexOf(':') ?? -1
-    return name !== null && colon > 0 && isSailId(name.slice(0, colon), name.slice(colon + 1))
+    return name !== null && name.indexOf(':') > 0 && tags.block('create:windmill_sails', name)
   }
-  return isSailId(state.id.namespace, state.id.path)
+  return tags.block('create:windmill_sails', id)
 }
 
 /** 帆のブロック（SailBlock。羊毛は含まない） */
@@ -553,22 +543,9 @@ const IMMOVABLE = new Set([
   'minecraft:damaged_anvil',
   'minecraft:lodestone',
   'minecraft:nether_portal',
-  // 線路と駅（ITrackBlock・StationBlock。c:relocation_not_supported の create:track も）
+  // 線路と駅（ITrackBlock・StationBlock）
   'create:track',
   'create:track_station',
-  // Create の jar の create:non_movable のタグ
-  'immersiveengineering:connector_lv',
-  'immersiveengineering:connector_lv_relay',
-  'immersiveengineering:connector_mv',
-  'immersiveengineering:connector_mv_relay',
-  'immersiveengineering:connector_hv',
-  'immersiveengineering:connector_hv_relay',
-  'immersiveengineering:connector_bundled',
-  'immersiveengineering:connector_structural',
-  'immersiveengineering:connector_redstone',
-  'immersiveengineering:connector_probe',
-  'immersiveengineering:breaker_switch',
-  'bitsandchisels:bits_block',
 ])
 
 /** 設定で動かせなくなるブロック（ContraptionMovementSetting.registerDefaults） */
@@ -590,11 +567,13 @@ export function unmovableBySetting(setting: (key: ContraptionMovementKey) => str
 /** 設定の初期値のときに動かせないブロック */
 const DEFAULT_UNMOVABLE = unmovableBySetting((key) => DEFAULT_CONTRAPTION_MOVEMENT[key])
 
-function isImmovable(state: BlockState, unmovable: ReadonlySet<string>): boolean {
+function isImmovable(state: BlockState, unmovable: ReadonlySet<string>, tags: CreateTags): boolean {
   const id = state.id.toString()
   // Steam 'n' Rails の線路（ITrackBlock）
   if (state.id.namespace === 'railways' && state.id.path.startsWith('track_')) return true
-  return IMMOVABLE.has(id) || unmovable.has(id)
+  if (IMMOVABLE.has(id) || unmovable.has(id)) return true
+  // タグで動かせないブロック（ST-RUN-TAGS）
+  return tags.block('c:relocation_not_supported', id) || tags.block('create:non_movable', id)
 }
 
 /** 面がスライムを支えないか（BlockMovementChecksImpl.isNotSupportiveFallback の一部）。帆の表と裏、じゅうたんの上 */
@@ -613,8 +592,9 @@ function moves(
   d: Direction,
   glue: readonly GlueBox[],
   unmovable: ReadonlySet<string>,
+  tags: CreateTags,
 ): boolean {
-  if (isImmovable(to, unmovable)) return false
+  if (isImmovable(to, unmovable, tags)) return false
   // 帆は、自分の facing の軸と違う向きの隣とつながる（BlockMovementChecks.isBlockAttachedTowards）
   const facing = to.properties.facing
   if (isSailBlock(to) && facing && isDirection(facing) && directionAxis(facing) !== directionAxis(d)) return true
@@ -638,7 +618,7 @@ export interface WindmillStructure {
 
 /**
  * 風車の仕掛け（ST-RUN-WINDMILL-SAILS・ST-RUN-WINDMILL-ASSEMBLE）。軸受の facing の先から、一緒に動くブロックをたどる。
- * unmovable は設定で動かせないブロック（unmovableBySetting）
+ * unmovable は設定で動かせないブロック（unmovableBySetting）、tags は帆と動かせないブロックのタグ（ST-RUN-TAGS）
  */
 export function windmillStructure(
   bp: Blueprint,
@@ -646,11 +626,12 @@ export function windmillStructure(
   facing: Direction,
   glue: readonly GlueBox[],
   unmovable: ReadonlySet<string> = DEFAULT_UNMOVABLE,
+  tags: CreateTags = BUILTIN_CREATE_TAGS,
 ): WindmillStructure {
   const start = addVec3(bearing, directionVector(facing))
   const first = bp.get(start)
   if (isAir(first)) return { sails: 0, blocks: 0, blocked: false, otherMods: false }
-  if (isImmovable(first!, unmovable)) return { sails: 0, blocks: 0, blocked: true, otherMods: false }
+  if (isImmovable(first!, unmovable, tags)) return { sails: 0, blocks: 0, blocked: true, otherMods: false }
   const visited = new Set<string>([key(bearing), key(start)])
   const queue: Vec3[] = [start]
   let sails = 0
@@ -658,13 +639,13 @@ export function windmillStructure(
   for (let i = 0; i < queue.length; i++) {
     const pos = queue[i]!
     const state = bp.get(pos)!
-    if (isSail(state, bp.blockEntityAt(pos))) sails++
+    if (isSail(state, bp.blockEntityAt(pos), tags)) sails++
     if (state.id.namespace !== 'minecraft' && state.id.namespace !== 'create') otherMods = true
     for (const d of DIRECTIONS) {
       const next = addVec3(pos, directionVector(d))
       if (visited.has(key(next))) continue
       const nextState = bp.get(next)
-      if (isAir(nextState) || !moves(state, pos, nextState!, next, d, glue, unmovable)) continue
+      if (isAir(nextState) || !moves(state, pos, nextState!, next, d, glue, unmovable, tags)) continue
       visited.add(key(next))
       queue.push(next)
     }
@@ -684,6 +665,8 @@ export interface WindmillSettings {
   readonly maxBlocksMoved: number
   /** 設定で動かせないブロック（unmovableBySetting）。省略なら設定の初期値 */
   readonly unmovable?: ReadonlySet<string>
+  /** 帆と動かせないブロックのタグ（ST-RUN-TAGS）。省略なら内蔵の表 */
+  readonly tags?: CreateTags
 }
 
 /**
@@ -704,8 +687,8 @@ export function runningWindmillSpeed(
   const facing = state.properties.facing
   /* v8 ignore if -- ゲームは風車の軸受に必ず facing を残す */
   if (!facing || !isDirection(facing)) return 0
-  const structure = windmillStructure(bp, pos, facing, glue, settings.unmovable)
-  if (structure.otherMods) log.add('風車につながるほかの Mod のブロックは、動かせて、帆ではないとみなした', pos)
+  const structure = windmillStructure(bp, pos, facing, glue, settings.unmovable, settings.tags)
+  if (structure.otherMods) log.add('風車につながるほかの Mod のブロックは、動かせないブロックのタグになければ動かせるとみなした', pos)
   if (structure.blocked) {
     issues.push({ pos: [pos[0], pos[1], pos[2]], message: '風車の軸受の正面に、動かせないブロックがあります。風車を組み立てられません。' })
     return 0
