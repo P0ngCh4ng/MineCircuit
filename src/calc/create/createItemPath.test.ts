@@ -44,6 +44,8 @@ const BOOK: RecipeBook = {
 const chest = nbt.compound({ Items: nbt.list('compound') })
 /** 北（−Z）の面がつながる液体の管（アイテムドレインの南に置くと、液体を抜く管になる。TP-JAM-DRAIN） */
 const outletPipe = { north: 'true', south: 'false', east: 'false', west: 'false', up: 'false', down: 'false', waterlogged: 'false' }
+/** 北のドレインから吸って南へ押すポンプ（TP-ITEM-DRAIN-RATE） */
+const outletPump = { facing: 'south', waterlogged: 'false' }
 
 let portCount = 0
 const port = (pos: Vec3, item: string | null, rate = 1): VirtualPort => ({
@@ -380,9 +382,9 @@ describe('物の通り道', () => {
   it('[TP-ITEM-DRAIN] アイテムドレイン：入った面から反対の面へ 2.5 ブロック/秒で通り抜け、液体のバケツは 20 tick 止まって空のバケツになる（#233・#235）', () => {
     const fx = belt(blueprintFixture({ size: [4, 1, 2] }), 0, 0, [0, 1], 'east')
       .place([2, 0, 0], 'create:item_drain')
-      .place([2, 0, 1], 'create:fluid_pipe', outletPipe)
+      .place([2, 0, 1], 'create:mechanical_pump', outletPump)
       .place([3, 0, 0], 'create:depot')
-    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,0': -24, '1,0,0': -24 })
+    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,0': -24, '1,0,0': -24, '2,0,1': 256 })
     expect(sinkOf(result, '3,0,0', 'minecraft:bucket')).toBe(1)
     expect(result.moves.find((m) => m.to.join(',') === '3,0,0')?.seconds).toBe(0.4)
     expect(result.moves.find((m) => m.to.join(',') === '2,0,0')?.hold).toBe(1)
@@ -394,7 +396,7 @@ describe('物の通り道', () => {
     expect(at(result, '2,0,0')?.recipes[0]?.choice.duration).toEqual({ value: 20, source: 'builtin', note: 'バケツの液体を抜く' })
     expect(messages(log)).toEqual(['アイテムドレインで抜いた液体は、つながった管から抜けるとした'])
     // 液体の入っていない物は、止まらずに通り抜ける
-    const stone = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': -24, '1,0,0': -24 })
+    const stone = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': -24, '1,0,0': -24, '2,0,1': 256 })
     expect(sinkOf(stone.result, '3,0,0', 'minecraft:stone')).toBe(1)
     expect(stone.result.moves.find((m) => m.to.join(',') === '2,0,0')?.hold ?? 0).toBe(0)
   })
@@ -1736,16 +1738,23 @@ describe('スパウトとアイテムドレイン（#235）', () => {
   })
 
   it('[TP-ITEM-DRAIN] ポーションはガラス瓶、create:emptying のレシピに合う物はそのできる物になる。上から入れた物はドレインに置かれる', () => {
-    const fx = blueprintFixture({ size: [1, 1, 2] }).place([0, 0, 0], 'create:item_drain').place([0, 0, 1], 'create:fluid_pipe', outletPipe)
-    const potion = trace(fx, [port([0, 0, 0], 'minecraft:splash_potion')], {}, FLUID_BOOK)
+    const fx = blueprintFixture({ size: [1, 1, 2] }).place([0, 0, 0], 'create:item_drain').place([0, 0, 1], 'create:mechanical_pump', outletPump)
+    const pumpSpeed = { '0,0,1': 256 }
+    const potion = trace(fx, [port([0, 0, 0], 'minecraft:splash_potion')], pumpSpeed, FLUID_BOOK)
     expect(sinkOf(potion.result, '0,0,0', 'minecraft:glass_bottle')).toBe(1)
-    const honey = trace(fx, [port([0, 0, 0], 'minecraft:honey_bottle')], {}, FLUID_BOOK)
+    const honey = trace(fx, [port([0, 0, 0], 'minecraft:honey_bottle')], pumpSpeed, FLUID_BOOK)
     expect(sinkOf(honey.result, '0,0,0', 'minecraft:glass_bottle')).toBe(1)
     expect(at(honey.result, '0,0,0')?.recipes[0]?.choice.recipe?.id).toBe('create:emptying/honey_bottle')
-    // 2つの物の入口から同じ物が届けば、1つのレシピにまとめる。スクリプトがレシピを変えていれば仮定に載せる
-    const twice = trace(fx, [port([0, 0, 0], 'minecraft:honey_bottle'), port([0, 0, 0], 'minecraft:honey_bottle')], {}, { ...FLUID_BOOK, scriptsChangeRecipes: true })
+    // 2つの物の入口から同じ物が届けば、1つのレシピにまとめる。スクリプトがレシピを変えていれば仮定に載せる。
+    // ドレインは 20 tick に1個（1 個/秒）までしか抜けない（TP-ITEM-DRAIN-RATE）
+    const twice = trace(fx, [port([0, 0, 0], 'minecraft:honey_bottle'), port([0, 0, 0], 'minecraft:honey_bottle')], pumpSpeed, { ...FLUID_BOOK, scriptsChangeRecipes: true })
     expect(at(twice.result, '0,0,0')?.recipes).toHaveLength(1)
-    expect(at(twice.result, '0,0,0')?.recipes[0]?.outputs).toEqual([{ item: 'minecraft:glass_bottle', rate: 2, source: 'virtual' }])
+    expect(at(twice.result, '0,0,0')?.recipes[0]?.outputs).toEqual([{ item: 'minecraft:glass_bottle', rate: 1, source: 'virtual' }])
+    expect(at(twice.result, '0,0,0')?.capacityPerMinute).toBe(60)
+    // 2つ合わせて 1 個/秒に収まれば、どちらも抜けて、できる物を足し合わせる
+    const halves = trace(fx, [port([0, 0, 0], 'minecraft:honey_bottle', 0.5), port([0, 0, 0], 'minecraft:honey_bottle', 0.5)], pumpSpeed, FLUID_BOOK)
+    expect(at(halves.result, '0,0,0')?.recipes).toHaveLength(1)
+    expect(at(halves.result, '0,0,0')?.recipes[0]?.outputs).toEqual([{ item: 'minecraft:glass_bottle', rate: 1, source: 'virtual' }])
     expect(messages(twice.log)).toEqual([
       'アイテムドレインで抜いた液体は、つながった管から抜けるとした',
       'KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない',
@@ -2238,6 +2247,27 @@ describe('物が止まる所（#282）', () => {
     const stone = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': -24, '1,0,0': -24 }).result
     expect(sinkOf(stone, '3,0,0', 'minecraft:stone')).toBe(1)
     expect(stone.issues).toEqual([])
+    // 管があっても、ドレインから吸う回っているポンプがなければ、液体は運び出されず止まる（TP-ITEM-DRAIN-RATE。#305）
+    const noPump = '物がここで止まり、ベルトが詰まります。アイテムドレインの管に、ドレインから吸う回っているポンプがない（ポンプがない・止まっている・向きが逆・遠すぎる）ので、抜いた液体は運び出されず、タンク（1500 mB）が満杯になると、物はドレインの真ん中で止まる'
+    const speeds = { '0,0,0': -24, '1,0,0': -24, '2,0,1': 64 }
+    for (const [id, props] of [
+      ['create:fluid_pipe', outletPipe],
+      ['create:mechanical_pump', { facing: 'north', waterlogged: 'false' }],
+    ] as const) {
+      const r = trace(fx.place([2, 0, 1], id, props), [port([0, 0, 0], 'minecraft:water_bucket')], speeds).result
+      expect(sinkOf(r, '3,0,0', 'minecraft:bucket')).toBe(0)
+      expect(issueAt(r, '2,0,0')).toEqual([noPump])
+    }
+    const stopped = trace(fx.place([2, 0, 1], 'create:mechanical_pump', outletPump), [port([0, 0, 0], 'minecraft:water_bucket')], { ...speeds, '2,0,1': 0 }).result
+    expect(issueAt(stopped, '2,0,0')).toEqual([noPump])
+    // 管が設計図の外へ続くなら、外のポンプで運び出されるとして通す
+    const edge = trace(
+      fx.place([2, 0, 1], 'create:fluid_pipe', { ...outletPipe, south: 'true' }),
+      [port([0, 0, 0], 'minecraft:water_bucket')],
+      speeds,
+    )
+    expect(sinkOf(edge.result, '3,0,0', 'minecraft:bucket')).toBe(1)
+    expect(messages(edge.log)).toEqual(['アイテムドレインの管が設計図の外へ続くので、抜いた液体は外のポンプで運び出されるとした'])
   })
 
   describe('ソーのレシピ', () => {

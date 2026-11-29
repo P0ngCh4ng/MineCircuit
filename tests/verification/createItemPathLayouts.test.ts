@@ -93,8 +93,11 @@ const HOPPER = state('minecraft:hopper', { enabled: 'true', facing: 'down' })
 const hopper = (pos: Vec3): Cell => ({ pos, state: HOPPER })
 const WATER = state('minecraft:water', { level: '0' })
 const SPOUT_WATER = nbt.compound({ Tanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound({ FluidName: nbt.string('minecraft:water') }) })]) })
-/** 上だけがつながる液体の管（アイテムドレインの下に置くと、液体を抜く管になる） */
-const DRAIN_OUTLET = state('create:fluid_pipe', { north: 'false', south: 'false', east: 'false', west: 'false', up: 'true', down: 'false', waterlogged: 'false' })
+/**
+ * 上下がつながる液体の管。アイテムドレインの下の一番下の段に置くと、設計図の外へ続く液体を抜く管になる
+ * （外のポンプで運び出されるとみなす。TP-ITEM-DRAIN-RATE）
+ */
+const DRAIN_OUTLET = state('create:fluid_pipe', { north: 'false', south: 'false', east: 'false', west: 'false', up: 'true', down: 'true', waterlogged: 'false' })
 /** 横向きの取り出すファンネル。後ろ（facing の反対）の入れ物から取り出し、真下に落とす */
 const extractor = (pos: Vec3, facing: Direction): Cell => ({
   pos,

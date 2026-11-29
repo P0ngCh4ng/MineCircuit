@@ -135,6 +135,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createItemPath.ts#ItemTracer.basin': [game([2], ['TP-BLOCK-BASIN'], 'バサンの2段上のミキサー・プレス')],
   'createItemPath.ts#ItemTracer.deployerHand': [game([2, 2, 2], ['TP-BLOCK-DEPLOYER-HAND'], 'デプロイヤーの手は2つ先')],
   'createItemPath.ts#ItemTracer.process': [math([60], PER_MINUTE)],
+  'createItemPath.ts#ItemTracer.applyFluidProcess': [math([60], PER_MINUTE)],
   'createItemPath.ts#FAN_PROCESSING_TICKS': [game([151], ['TP-FAN-RECIPE'])],
   'createItemPath.ts#ARM_PREFER_FIRST': [game([2], ['TP-ARM-SELECT'], '置く先の選び方「最初を優先」の ScrollValue')],
   'beltChain.ts#MIN_BELT_LENGTH': [game([2], ['ST-LINK-BELT-CHAIN'], 'ゲームが壊さないベルトの区間の数の下限')],
@@ -158,6 +159,15 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'mechanicalCrafter.ts#crafterCraftTicks': [game([2000], ['TP-CRAFTER', 'TP-MOTION-CRAFTER'])],
   'spoutDrain.ts#FILLING_TICKS': [game([20], ['TP-SPOUT'])],
   'spoutDrain.ts#dripstoneFluid': [game([16], ['TP-SPOUT-FLUID'], '鍾乳石が液体を探す深さ')],
+  'spoutDrain.ts#DROPLETS_PER_MB': [game([81], ['TP-PUMP-FLOW'], 'Fabric の 1 mB の droplet')],
+  'spoutDrain.ts#pumpTransferPerTick': [game([2], ['TP-PUMP-FLOW'], 'FluidNetwork の transferSpeed（圧力 / 2）')],
+  'spoutDrain.ts#TICKS_PER_SECOND': [game([20], ['TP-SPOUT-RATE'], '1秒の tick')],
+  'spoutDrain.ts#TICKS_PER_MINUTE': [math([60], PER_MINUTE)],
+  'spoutDrain.ts#spoutFluid': [app([2], '3つ以上の面がつながる管を、分かれる管とする', ['TP-PUMP-FLOW'])],
+  'spoutDrain.ts#drainOutlet': [app([2], '3つ以上の面がつながる管を、分かれる管とする', ['TP-PUMP-FLOW'])],
+  'spoutDrain.ts#FORGE_BOTTLE_MB': [game([250], ['TP-ITEM-DRAIN-RATE'], 'Forge の瓶1本')],
+  'spoutDrain.ts#FABRIC_BOTTLE_DROPLETS': [game([27000], ['TP-ITEM-DRAIN-RATE'], 'Fabric の FluidConstants.BOTTLE')],
+  'spoutDrain.ts#drainedAmount': [game([1000], ['TP-ITEM-DRAIN-RATE'], '1 バケツ（mB）')],
 
   // 物の動きの表示（itemMotion.ts）
   'itemMotion.ts#ITEM_GRAVITY': [game([0.04], ['TP-MOTION-THROWN'])],

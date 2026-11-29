@@ -38,16 +38,22 @@ import {
 import {
   blockedReasonsText,
   canBeFilled,
-  drainHasOutlet,
+  drainedAmount,
+  drainOutlet,
   emptyItem,
   FILLING_TICKS,
+  FLUID_PROCESS_PER_MINUTE,
   fillItem,
   fluidAccepts,
+  fluidAmountText,
+  fluidUnitOf,
   inputTankFluids,
+  pipedRate,
   requiredFluidAmount,
   spoutFluid,
   type FluidProcess,
   type FluidRanges,
+  type FluidUnit,
   type SpoutFluid,
 } from './spoutDrain'
 import {
@@ -865,15 +871,32 @@ class ItemTracer {
     if (!proc && !this.env.recipes) {
       this.env.log.add(`Modpack のレシピがないので、アイテムドレインで ${flow.item} から液体を抜けるか分からず、物は変わらないとした`, pos)
     }
+    let limit: PipedLimit | null = null
     if (proc) {
       // 抜いた液体はタンク（1500 mB）に入る。抜く管がなければ、満杯になって物が止まる（TP-JAM-DRAIN）
-      if (!drainHasOutlet(this.env.bp, pos, this.env.rpmAt)) {
+      const outlet = drainOutlet(this.env.bp, pos, this.env.rpmAt, this.env.fluidRanges)
+      if (!outlet.connected) {
         this.jam(pos, 'アイテムドレインのタンク（1500 mB）から液体を抜く管がないので、タンクが満杯になると、物はドレインの真ん中で止まる')
         return
       }
-      this.env.log.add('アイテムドレインで抜いた液体は、つながった管から抜けるとした', pos)
+      // 管の液体はポンプでだけ動く。吸うポンプがなければ、タンクが満杯になって止まる（TP-ITEM-DRAIN-RATE）
+      if (!outlet.pumped && !outlet.offEdge) {
+        this.jam(
+          pos,
+          'アイテムドレインの管に、ドレインから吸う回っているポンプがない（ポンプがない・止まっている・向きが逆・遠すぎる）ので、抜いた液体は運び出されず、タンク（1500 mB）が満杯になると、物はドレインの真ん中で止まる',
+        )
+        return
+      }
+      for (const p of outlet.assumedPumps) this.env.log.add('ポンプの回転数が分からないので、回っているとした', p)
+      if (!outlet.pumped) {
+        this.env.log.add('アイテムドレインの管が設計図の外へ続くので、抜いた液体は外のポンプで運び出されるとした', pos)
+      } else {
+        this.env.log.add('アイテムドレインで抜いた液体は、つながった管から抜けるとした', pos)
+        const unit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(pos))
+        limit = this.pipedLimit(outlet.rpm, drainedAmount(proc, unit), unit, outlet.branched, '抜いた液体の行き先は、受け取り続けるとした')
+      }
     }
-    const flows = proc ? this.applyFluidProcess(pos, proc, flow, { pos, from }) : [flow]
+    const flows = proc ? this.applyFluidProcess(pos, proc, flow, { pos, from }, limit) : [flow]
     for (const out of flows) {
       if (!face || directionAxis(face) === 'y') {
         this.emit(pos, out, {})
@@ -1048,13 +1071,15 @@ class ItemTracer {
   }
 
   /**
-   * スパウト・ドレインの処理を記録し、できる物を返す。holdAt で 20 tick 止まる（物の流れの表示）
+   * スパウト・ドレインの処理を記録し、できる物を返す。holdAt で 20 tick 止まる（物の流れの表示）。
+   * limit は管で送る液体で決まる1分の数（TP-SPOUT-RATE・TP-ITEM-DRAIN-RATE）。処理できる数を超えた分は処理されない
    */
   private applyFluidProcess(
     pos: Vec3,
     proc: FluidProcess,
     flow: Flow,
     holdAt: { readonly pos: Vec3; readonly from: Vec3 | null },
+    limit: PipedLimit | null,
   ): Flow[] {
     if (proc.assumption) this.env.log.add(proc.assumption, pos)
     if (this.env.recipes?.scriptsChangeRecipes) {
@@ -1062,9 +1087,18 @@ class ItemTracer {
     }
     this.hold(holdAt.pos, holdAt.from, flow, FILLING_TICKS)
     const rec = this.record(pos)
-    const source = weakerSource(flow.source, proc.choice.duration.source)
+    // 1分に 60 個（20 tick に1個）まで。管で送る液体が足りなければ、その数まで（律速の機械に入る。#305）
+    rec.machine = proc.type
+    const limited = limit !== null && limit.perMinute < FLUID_PROCESS_PER_MINUTE
+    if (limited) this.reportLimit(pos, limit)
+    rec.capacityPerMinute = limited ? limit.perMinute : FLUID_PROCESS_PER_MINUTE
+    rec.capacitySource = limited ? weakerSource(proc.choice.duration.source, limit.source) : proc.choice.duration.source
+    const processed = Math.max(0, Math.min(flow.rate, rec.capacityPerMinute / 60 - rec.processedRate))
+    rec.processedRate += processed
+    if (processed <= EPSILON) return []
+    const source = weakerSource(flow.source, rec.capacitySource)
     const outs: ItemOutput[] = []
-    for (const r of proc.recipe.results) addOutput(outs, { item: r.item, rate: flow.rate * r.count * r.chance, source })
+    for (const r of proc.recipe.results) addOutput(outs, { item: r.item, rate: processed * r.count * r.chance, source })
     const kept = outs.filter((o) => o.rate > EPSILON)
     const existing = rec.recipes.find((a) => a.choice.recipe?.id === proc.recipe.id && a.input === flow.item)
     if (existing) {
@@ -1073,6 +1107,30 @@ class ItemTracer {
       rec.recipes.push({ type: proc.type, input: flow.item, choice: proc.choice, outputs: kept.map((o) => ({ ...o })) })
     }
     return kept
+  }
+
+  /**
+   * 管で送る液体で決まる、1分に処理できる数（TP-PUMP-FLOW）。rpm は送る道のポンプの |回転数|（分からなければ null。
+   * 回っているとしたことは仮定に載せてある）、need は1回に使う量（分からなければ null）。抑えないときは null。
+   * endless は液体の出どころ・行き先の仮定の文
+   */
+  private pipedLimit(rpm: number | null, need: number | null, unit: FluidUnit, branched: boolean, endless: string): PipedLimit | null {
+    if (need === null || rpm === null) return null
+    const r = pipedRate(rpm, need, unit)
+    const assumptions = [endless]
+    if (branched) assumptions.push('液体の管が分かれているが、圧力と液体は分かれないとして、ポンプが送る量を出した（ゲームでは送る量が減る）')
+    return {
+      perMinute: r.perMinute,
+      source: branched ? 'assumed' : 'builtin',
+      note: `ポンプ（${formatRate(rpm)} RPM）が送る液体は ${formatRate(r.mbPerSecond)} mB/秒。1回に ${fluidAmountText(need, unit)} 使うので、1分に ${formatRate(r.perMinute)} 回まで`,
+      assumptions,
+    }
+  }
+
+  /** 管で送る液体の量で抑えたことを、プローブと仮定に書く（TP-PUMP-FLOW） */
+  private reportLimit(pos: Vec3, limit: PipedLimit): void {
+    this.note(pos, limit.note)
+    for (const a of limit.assumptions) this.env.log.add(a, pos)
   }
 
   /**
@@ -1189,7 +1247,12 @@ class ItemTracer {
         mpos,
       )
     }
-    return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom })
+    // 管で送られる液体の量で、1分に入れられる数を抑える（TP-SPOUT-RATE）
+    const supplied = sf.supply[fluid]
+    const unit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos))
+    const limit =
+      supplied === undefined ? null : this.pipedLimit(supplied, requiredFluidAmount(proc), unit, sf.branched, 'スパウトへ送る液体の出どころは尽きないとした')
+    return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom }, limit)
   }
 
   /**
@@ -1475,6 +1538,17 @@ class ItemTracer {
             pos,
           )
         }
+      },
+      // 液体の材料が管からだけ届くなら、送る量で1分の回数を抑える（TP-BASIN-FLUID-RATE）
+      limit: (r) => {
+        const first = fluidIngredientsOf(r)[0]
+        if (!first) return null
+        if (inputTankFluids(be).some((f) => fluidAccepts(first, f, this.env.recipes))) return null
+        const rpms = piped.candidates.filter((f) => fluidAccepts(first, f, this.env.recipes)).map((f) => piped.supply[f] ?? null)
+        if (rpms.length === 0) return null
+        const known = rpms.filter((v): v is number => v !== null)
+        const rpm = known.length > 0 ? Math.max(...known) : null
+        return this.pipedLimit(rpm, r.fluidAmount ?? null, fluidUnitOf(bp, be), piped.branched, 'ベイスンへ送る液体の出どころは尽きないとした')
       },
     }
   }
@@ -2077,10 +2151,16 @@ class ItemTracer {
     // 届いた物が k 個の材料に合うなら、k 個で1回（TP-BASIN-COUNT）。処理できる数（届く物の個数）も k 倍
     const uses = ingredientUses(recipe, flow.item, book)
     if (uses > 1) this.note(pos, `レシピ ${recipe.id} は ${flow.item} を ${uses} 個使うので、届く ${uses} 個ごとに1回処理する`)
-    const cycles = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
+    const machineCycles = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
+    // ベイスンは、管で送る液体の量でも抑える（TP-BASIN-FLUID-RATE）
+    const limit = gate?.limit(recipe) ?? null
+    // machineCycles は null にならない（下の v8 ignore と同じ）。Number(null) は 0 なので、そのときは抑えない
+    const limited = limit !== null && limit.perMinute < Number(machineCycles)
+    if (limited) this.reportLimit(pos, limit)
+    const cycles = limited ? limit.perMinute : machineCycles
     /* v8 ignore next -- 回っている表の機械なので、処理できる数は null にならない */
     rec.capacityPerMinute = cycles === null ? null : cycles * uses
-    rec.capacitySource = choice.duration.source
+    rec.capacitySource = limited ? weakerSource(choice.duration.source, limit.source) : choice.duration.source
     const source = weakerSource(flow.source, choice.duration.source)
     // 処理できる数を超えた分は処理されない（機械の前で詰まる）。できる物は処理できた数から計算する
     /* v8 ignore next -- 回っている表の機械なので、処理できる数は null にならない */
@@ -2346,6 +2426,19 @@ interface RecipeGate {
   reject(recipe: ProcessingRecipe): string | null
   /** 使うレシピが決まったとき（満たすとみなした条件を仮定に載せる） */
   accepted(recipe: ProcessingRecipe): void
+  /** 管で送る液体で決まる、1分に処理できる回数の上限（TP-BASIN-FLUID-RATE）。抑えなければ null */
+  limit(recipe: ProcessingRecipe): PipedLimit | null
+}
+
+/** 管で送る液体で決まる、1分に処理できる数（TP-PUMP-FLOW。#305） */
+interface PipedLimit {
+  readonly perMinute: number
+  /** 出どころ。管が分かれていれば仮定 */
+  readonly source: Provenance
+  /** この数で抑えたときに、プローブに書く文 */
+  readonly note: string
+  /** この数で抑えたときに、仮定に載せる文 */
+  readonly assumptions: readonly string[]
 }
 
 /** レシピの液体の材料（TP-BASIN-FLUID）。並びを読めないレシピは、液体の ID とタグの全部を1つの材料（どれか1つ）とする */
