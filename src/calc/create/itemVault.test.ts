@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { blueprintFixture, type BlueprintFixture } from '../../../tests/fixtures/blueprintFixture'
 import { nbt, type RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
-import { VAULT, vaultLayout } from './itemVault'
+import { formVaultGroups, VAULT, vaultLayout } from './itemVault'
 
 // つながった金庫の組（docs/create-throughput.md の TP-VAULT-SAVED・TP-VAULT-FORM）
 
@@ -82,6 +82,53 @@ describe('TP-VAULT-FORM', () => {
   })
 })
 
+describe('TP-VAULT-FORM（動き出す順）', () => {
+  /** 金庫の位置の一覧（fill の順） */
+  const vaults = (fx: BlueprintFixture): Vec3[] => fx.sortedBlocks().map((b) => b.pos)
+  const groupsIn = (fx: BlueprintFixture, order: readonly Vec3[]) => {
+    const groups = formVaultGroups(fx.toBlueprint(), vaults(fx), order)
+    return [...new Set(groups.values())].map((g) => g.map((p) => p.join(',')).sort()).sort()
+  }
+  const ascending = (fx: BlueprintFixture) => [...vaults(fx)].sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0])
+  const descending = (fx: BlueprintFixture) => ascending(fx).reverse()
+
+  it('[TP-VAULT-FORM] 一番大きい角から動くと、負の向きへ探して、数の多い角から組む（同じ数は PriorityQueue の順）', () => {
+    // 幅 1 の 7 個（x）。x=6 から探すと、数 3 の角が並び、待ち行列は x=4、x=0 の順に取り出す
+    const line = blueprintFixture().fill([0, 0, 0], [6, 0, 0], VAULT, props('x'))
+    expect(groupsIn(line, descending(line))).toEqual([['0,0,0', '1,0,0', '2,0,0'], ['3,0,0'], ['4,0,0', '5,0,0', '6,0,0']])
+    // 小さい順なら 3・3・1
+    expect(groupsIn(line, ascending(line))).toEqual([['0,0,0', '1,0,0', '2,0,0'], ['3,0,0', '4,0,0', '5,0,0'], ['6,0,0']])
+    // 2×2×2 は、どこから動いても1組
+    const cube = blueprintFixture().fill([0, 0, 0], [1, 1, 1], VAULT, props('x'))
+    expect(groupsIn(cube, descending(cube))).toEqual([vaults(cube).map((p) => p.join(',')).sort()])
+  })
+
+  it('[TP-VAULT-FORM] 先に組んだ細い組は、あとから広い組に取り込まれ、残りは組み直す', () => {
+    // axis=z。x=1 の列（z 0〜2）が先に幅 1 で組み、そのあと (0,0,1) から幅 2 の組（z 1〜2）がその一部を取り込む
+    const fx = blueprintFixture()
+      .fill([1, 0, 0], [1, 0, 2], VAULT, props('z'))
+      .fill([0, 0, 1], [0, 1, 2], VAULT, props('z'))
+      .fill([1, 1, 1], [1, 1, 2], VAULT, props('z'))
+    const groups = groupsIn(fx, ascending(fx))
+    expect(groups.map((g) => g.length).sort()).toEqual([1, 8])
+    expect(groups).toContainEqual(['1,0,0'])
+  })
+
+  it('[TP-VAULT-FORM] 組の範囲に、角より小さい側か外にはみ出す controller の組があれば、そこで止める', () => {
+    // axis=x。x=1〜2 の断面 2×2（y 0〜1・z 0〜1）が先に組み、(0,0,1) からの幅 2 は x=1 で z=0 の controller に当たって止まる
+    const lower = blueprintFixture().fill([1, 0, 0], [2, 1, 1], VAULT, props('x')).fill([0, 0, 1], [0, 1, 2], VAULT, props('x'))
+    expect(groupsIn(lower, ascending(lower)).map((g) => g.length).sort()).toEqual([4, 8])
+    // 大きい順に動くと、x=1〜2・z 1〜2 の組が先に組み、(0,0,0) からの幅 2 は x=1 で幅の外にはみ出す controller に当たって止まる
+    const upper = blueprintFixture()
+      .fill([1, 0, 1], [2, 1, 2], VAULT, props('x'))
+      .fill([0, 0, 0], [0, 1, 1], VAULT, props('x'))
+      .place([1, 0, 0], VAULT, props('x'))
+    const groups = groupsIn(upper, descending(upper))
+    expect(groups).toContainEqual(['0,0,0', '0,0,1', '0,1,0', '0,1,1'])
+    expect(groups.map((g) => g.length).sort()).toEqual([1, 4, 8])
+  })
+})
+
 describe('TP-VAULT-SAVED', () => {
   const last = (p: Vec3): Vec3 => [p[0] + 100, p[1] + 64, p[2] - 50]
 
@@ -117,8 +164,9 @@ describe('TP-VAULT-SAVED', () => {
     const formed = [['0,0,0', '1,0,0']]
     // 生データがない
     expect(groupsOf(fx(null), [0, 0, 0])).toEqual(formed)
-    // Size がない
+    // Size・Length がない
     expect(groupsOf(fx(memberNbt(last([1, 0, 0]), last([0, 0, 0])), nbt.compound({ Length: nbt.int(2) })), [0, 0, 0])).toEqual(formed)
+    expect(groupsOf(fx(memberNbt(last([1, 0, 0]), last([0, 0, 0])), nbt.compound({ Size: nbt.int(1) })), [0, 0, 0])).toEqual(formed)
     // LastKnownPos がない
     expect(groupsOf(fx(nbt.compound({ Controller: pos3(last([0, 0, 0])) })), [0, 0, 0])).toEqual(formed)
     // controller の位置に controller がない

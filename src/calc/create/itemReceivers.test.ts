@@ -592,6 +592,9 @@ describe('Fabric 0.5.1 との違い（#280）', () => {
     const joined = trace(fx('x'), [port([0, 1, 0])])
     expect(rateOf(joined.result, '2,0,0')).toBe(1)
     expect(sinkOf(joined.result, '0,1,0')).toBe(0)
+    // 2つ目の物も、同じ組（組むのはつながりごとに1度）から出す
+    const two = trace(fx('x'), [port([0, 1, 0]), port([1, 1, 0], 'minecraft:dirt')])
+    expect(rateOf(two.result, '2,0,0', 'minecraft:dirt')).toBe(1)
     // 向きの違う金庫はつながらない
     const apart = trace(fx('z'), [port([0, 1, 0])])
     expect(at(apart.result, '2,0,0')).toBeUndefined()

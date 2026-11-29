@@ -159,7 +159,7 @@ function brassTunnelRig(): BlueprintFixture {
 
 /** ブレイズバーナーと、その上の上向きの入れるファンネル */
 function burnerFunnelRig(): BlueprintFixture {
-  return rig().size([3, 3, 3]).place([1, 0, 1], 'create:blaze_burner', {}).place([1, 1, 1], 'create:andesite_funnel', funnel('up'))
+  return rig().size([3, 3, 3]).place([1, 0, 1], 'create:blaze_burner', { blaze: 'smouldering', facing: 'north' }).place([1, 1, 1], 'create:andesite_funnel', funnel('up'))
 }
 
 const BURNER_REFUSES = 'ブレイズバーナーは入れ物を持たず、燃料を入れられるのは機械アームとデプロイヤーだけなので、物を受け取らない'

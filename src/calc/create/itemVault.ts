@@ -198,6 +198,7 @@ class VaultFormer {
         if (!part.pending) continue
         busy = true
         part.pending = false
+        /* v8 ignore next -- 組み直しを待つのは組を外された金庫だけなので、いつも controller（ゲームの updateConnectivity と同じく調べておく） */
         if (this.isController(part)) this.formMulti(part)
       }
     }
@@ -211,8 +212,9 @@ class VaultFormer {
     return part.controller === null || equalsVec3(part.controller, part.pos)
   }
 
-  private controllerPart(part: Part): Part | null {
-    return this.isController(part) ? part : (this.parts.get(key(part.controller!)) ?? null)
+  /** 組の controller。組むのは、つながりの中の金庫を controller にするときだけなので、いつもある */
+  private controllerPart(part: Part): Part {
+    return this.isController(part) ? part : this.parts.get(key(part.controller!))!
   }
 
   private formMulti(start: Part): void {
@@ -242,6 +244,7 @@ class VaultFormer {
     visited.clear()
     while (queue.size > 0) {
       const part = queue.poll()
+      /* v8 ignore next -- 待ち行列には同じ金庫を1度しか入れない（ゲームの処理と同じく調べておく） */
       if (visited.has(key(part.pos))) continue
       visited.add(key(part.pos))
       this.tryToForm(part, cache, false)
@@ -274,7 +277,7 @@ class VaultFormer {
     const k = key(pos)
     if (cache.has(k)) return cache.get(k)!
     const part = this.parts.get(k)
-    const controller = part ? (this.parts.get(key(this.controllerOf(part))) ?? null) : null
+    const controller = part ? this.parts.get(key(this.controllerOf(part)))! : null
     cache.set(k, controller)
     return controller
   }
@@ -327,7 +330,7 @@ class VaultFormer {
   /** part の入っている組をばらす（splitMultiAndInvalidate。組み直しはしない） */
   private split(part: Part, cache: Map<string, Part | null>): void {
     const be = this.controllerPart(part)
-    if (!be || (be.width === 1 && be.height === 1)) return
+    if (be.width === 1 && be.height === 1) return
     const origin = be.pos
     const { width, height, axis } = be
     for (let l = 0; l < height; l++) {
@@ -335,6 +338,7 @@ class VaultFormer {
         for (let b = 0; b < width; b++) {
           const pos = offset(origin, axis, l, a, b)
           const p = this.parts.get(key(pos))
+          /* v8 ignore next -- 組の範囲は、組んだときに全部その組に入れ、外すときは組ごと外すので、いつもこの組の金庫（ゲームと同じく調べておく） */
           if (!p || !equalsVec3(this.controllerOf(p), origin)) continue
           // removeController：組を外し、組み直しを待つ
           p.controller = null
@@ -348,12 +352,20 @@ class VaultFormer {
   }
 }
 
+/**
+ * つながった金庫 members を、ゲームの組み方（TP-VAULT-FORM）で組む。order は金庫が動き出す順。
+ * 返すのは、位置 → 同じ組の金庫の位置
+ */
+export function formVaultGroups(bp: Blueprint, members: readonly Vec3[], order: readonly Vec3[]): Map<string, Vec3[]> {
+  const former = new VaultFormer(bp, members)
+  former.run(order)
+  return toGroups(members, (p) => former.controllerOf(former.parts.get(key(p))!))
+}
+
 /** pos の金庫を含むつながりの組（TP-VAULT-SAVED・TP-VAULT-FORM） */
 export function vaultLayout(bp: Blueprint, pos: Vec3): VaultLayout {
   const members = component(bp, pos)
-  const former = new VaultFormer(bp, members)
-  former.run(members)
-  const formed = toGroups(members, (p) => former.controllerOf(former.parts.get(key(p))!))
+  const formed = formVaultGroups(bp, members, members)
   const formedCount = new Set(formed.values()).size
   const saved = savedControllers(bp, members)
   if (saved) {
