@@ -1751,6 +1751,10 @@ describe('スパウトとアイテムドレイン（#235）', () => {
     expect(at(twice.result, '0,0,0')?.recipes).toHaveLength(1)
     expect(at(twice.result, '0,0,0')?.recipes[0]?.outputs).toEqual([{ item: 'minecraft:glass_bottle', rate: 1, source: 'virtual' }])
     expect(at(twice.result, '0,0,0')?.capacityPerMinute).toBe(60)
+    // 2つ合わせて 1 個/秒に収まれば、どちらも抜けて、できる物を足し合わせる
+    const halves = trace(fx, [port([0, 0, 0], 'minecraft:honey_bottle', 0.5), port([0, 0, 0], 'minecraft:honey_bottle', 0.5)], pumpSpeed, FLUID_BOOK)
+    expect(at(halves.result, '0,0,0')?.recipes).toHaveLength(1)
+    expect(at(halves.result, '0,0,0')?.recipes[0]?.outputs).toEqual([{ item: 'minecraft:glass_bottle', rate: 1, source: 'virtual' }])
     expect(messages(twice.log)).toEqual([
       'アイテムドレインで抜いた液体は、つながった管から抜けるとした',
       'KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない',
