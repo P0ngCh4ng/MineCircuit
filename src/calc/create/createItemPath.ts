@@ -28,7 +28,7 @@ import {
   TICKS_PER_SECOND,
   type RecipeChoice,
 } from './createThroughput'
-import { emptyItem, FILLING_TICKS, fillItem, spoutFluid, type FluidProcess } from './spoutDrain'
+import { BLOCKED_REASON_TEXT, emptyItem, FILLING_TICKS, fillItem, spoutFluid, type FluidProcess } from './spoutDrain'
 import {
   CRAFTER_ID,
   crafterCovered,
@@ -956,11 +956,31 @@ class ItemTracer {
   /** スパウトの液体（TP-SPOUT-FLUID）。分からなければ null。管からたどったときと分からないときは仮定に載せる */
   private spoutFluidAt(pos: Vec3): string | null {
     const f = spoutFluid(this.env.bp, pos, (p) => this.env.rpmAt(p))
-    if (f.from === 'pipe') {
+    for (const p of f.assumedPumps) {
+      this.env.log.add('ポンプの回転数が分からないので、回っているとした', p)
+    }
+    // 管の先にあるのに送られない液体と、設計図の外へ続く管（TP-SPOUT-PUMP）
+    const blocked =
+      f.blocked.length > 0
+        ? `管の先の ${f.blocked.join('・')} は、回っているポンプでスパウトへ送られていない（${f.reasons.map((r) => BLOCKED_REASON_TEXT[r]).join('・')}）。`
+        : ''
+    const offEdge = f.offEdge ? '管が設計図の外へ続くので、外から送られるかは分からない。' : ''
+    if (f.from === 'tank') {
+      // 補給されなければ、タンクの中身を使い切ると止まる（TP-SPOUT-REFILL）
+      if (f.candidates.length === 0) {
+        this.env.log.add(
+          `スパウトのタンクの ${f.fluid} を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。${blocked}${offEdge}`,
+          pos,
+        )
+      }
+    } else if (f.from === 'pipe') {
       const more = f.candidates.length > 1 ? `（見つかった液体は ${f.candidates.join('・')}。名前順で最初のものを使った）` : ''
-      this.env.log.add(`スパウトのタンクが空なので、つながった管の先の ${f.fluid} が入るとした${more}`, pos)
-    } else if (f.from === 'unknown') {
-      this.env.log.add('スパウトの液体が分からない（タンクが空で、つながった管の先に液体が見つからない）ので、物は変わらずに通るとした', pos)
+      this.env.log.add(`スパウトのタンクが空なので、回っているポンプが管で送る ${f.fluid} が入るとした${more}`, pos)
+    } else {
+      this.env.log.add(
+        `スパウトの液体が分からない（タンクが空で、回っているポンプが管で送る液体が見つからない）ので、物は変わらずに通るとした。${blocked}${offEdge}`,
+        pos,
+      )
     }
     return f.fluid
   }
