@@ -87,6 +87,7 @@ import { directBeltInput, hasItemStorage, isBackFacingFunnel, isInventory, picks
 import { createVersionOf } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
+import { itemLabel } from './itemVariant'
 
 /** たどる場所の数の上限（1つの物の入口ごと） */
 export const MAX_PATH_STEPS = 256
@@ -98,6 +99,8 @@ const EPSILON = 1e-9
 /** 1秒あたりの物の流れ */
 interface Flow {
   readonly item: string
+  /** ID のほかの区別（組み立て工程の段など。itemVariant.ts）。区別のない物は持たない（#308） */
+  readonly variant?: string
   /** 個/秒 */
   readonly rate: number
   /** 物の入口（'virtual'）、レシピ、仮定のうち、一番弱い出どころ */
@@ -107,6 +110,8 @@ interface Flow {
 /** 届く物1つ分 */
 export interface ItemArrival {
   readonly item: string
+  /** ID のほかの区別（#308） */
+  readonly variant?: string
   /** 個/秒 */
   readonly rate: number
   /** どこから来たか。null は物の入口 */
@@ -117,6 +122,8 @@ export interface ItemArrival {
 /** できる物1つ分 */
 export interface ItemOutput {
   readonly item: string
+  /** ID のほかの区別（#308） */
+  readonly variant?: string
   /** 個/秒 */
   readonly rate: number
   readonly source: Provenance
@@ -127,6 +134,8 @@ export interface AppliedRecipe {
   readonly type: CreateRecipeKind
   /** 材料（届いた物） */
   readonly input: string
+  /** 材料の ID のほかの区別（#308） */
+  readonly inputVariant?: string
   readonly choice: RecipeChoice
   readonly outputs: ItemOutput[]
 }
@@ -419,7 +428,8 @@ class ItemTracer {
       line: lineFlow(records, this.inputRate, this.jams.size),
       itemsAt(pos: Vec3): string[] {
         const r = byKey.get(posKey(pos))
-        return r ? [...new Set(r.arrivals.map((a) => a.item))] : []
+        // ID のほかの区別のある物（組み立て工程の途中の物など）は、ふつうのレシピを使わないので数えない（#308）
+        return r ? [...new Set(r.arrivals.filter((a) => a.variant === undefined).map((a) => a.item))] : []
       },
     }
   }
@@ -437,7 +447,7 @@ class ItemTracer {
     const state = this.env.bp.get(pos)
     /* v8 ignore next -- 渡す元は、どれも渡す先が空気でないことを確かめてから渡す */
     if (!state) return
-    const key = `${posKey(pos)}|${flow.item}`
+    const key = `${posKey(pos)}|${flowKey(flow)}`
     if (this.ancestors.has(key)) {
       this.env.log.add('物の通り道が輪になっているので、同じ物が2回目に届いた所から先はたどらない', pos)
       return
@@ -939,7 +949,7 @@ class ItemTracer {
     if (!known) this.crafterGroups.set(k, { final: group.final, done: false })
     const controller = posKey(crafterInputController(bp, pos))
     const list = this.crafterInputs.get(controller) ?? []
-    const same = list.findIndex((f) => f.item === flow.item)
+    const same = list.findIndex((f) => sameItem(f, flow))
     if (same < 0) list.push(flow)
     else list[same] = { ...list[same]!, rate: list[same]!.rate + flow.rate, source: weakerSource(list[same]!.source, flow.source) }
     this.crafterInputs.set(controller, list)
@@ -1109,11 +1119,11 @@ class ItemTracer {
     const outs: ItemOutput[] = []
     for (const r of proc.recipe.results) addOutput(outs, { item: r.item, rate: processed * r.count * r.chance, source })
     const kept = outs.filter((o) => o.rate > EPSILON)
-    const existing = rec.recipes.find((a) => a.choice.recipe?.id === proc.recipe.id && a.input === flow.item)
+    const existing = rec.recipes.find((a) => a.choice.recipe?.id === proc.recipe.id && sameInput(a, flow))
     if (existing) {
       for (const o of kept) addOutput(existing.outputs, o)
     } else {
-      rec.recipes.push({ type: proc.type, input: flow.item, choice: proc.choice, outputs: kept.map((o) => ({ ...o })) })
+      rec.recipes.push({ type: proc.type, ...inputOf(flow), choice: proc.choice, outputs: kept.map((o) => ({ ...o })) })
     }
     return kept
   }
@@ -2200,11 +2210,11 @@ class ItemTracer {
     const outs: ItemOutput[] = []
     for (const r of recipe.results) addOutput(outs, { item: r.item, rate: (processed / uses) * r.count * r.chance, source })
     outs.splice(0, outs.length, ...outs.filter((o) => o.rate > EPSILON))
-    const existing = rec.recipes.find((a) => a.choice.recipe?.id === recipe.id && a.input === flow.item)
+    const existing = rec.recipes.find((a) => a.choice.recipe?.id === recipe.id && sameInput(a, flow))
     if (existing) {
       for (const o of outs) addOutput(existing.outputs, o)
     } else {
-      rec.recipes.push({ type, input: flow.item, choice, outputs: outs.map((o) => ({ ...o })) })
+      rec.recipes.push({ type, ...inputOf(flow), choice, outputs: outs.map((o) => ({ ...o })) })
     }
     if (outs.length === 0) {
       // 液体だけができるレシピは、液体をベイスンの出口のタンクに入れる（TP-BASIN-FLUID-RESULT）
@@ -2406,10 +2416,10 @@ class ItemTracer {
   private recordArrival(pos: Vec3, flow: Flow, from: Vec3 | null): void {
     const list = this.record(pos).arrivals
     const i = list.findIndex(
-      (a) => a.item === flow.item && (a.from === null ? from === null : from !== null && equalsVec3(a.from, from)),
+      (a) => sameItem(a, flow) && (a.from === null ? from === null : from !== null && equalsVec3(a.from, from)),
     )
     if (i < 0) {
-      list.push({ item: flow.item, rate: flow.rate, from: from ? [from[0], from[1], from[2]] : null, source: flow.source })
+      list.push({ item: flow.item, ...variantOf(flow), rate: flow.rate, from: from ? [from[0], from[1], from[2]] : null, source: flow.source })
       return
     }
     const a = list[i]!
@@ -2499,13 +2509,39 @@ function fanKindOf(cells: readonly FanCell[]): FanProcessingKind | null {
 }
 
 function addOutput(list: ItemOutput[], flow: ItemOutput): void {
-  const i = list.findIndex((o) => o.item === flow.item)
+  const i = list.findIndex((o) => sameItem(o, flow))
   if (i < 0) {
-    list.push({ item: flow.item, rate: flow.rate, source: flow.source })
+    list.push({ item: flow.item, ...variantOf(flow), rate: flow.rate, source: flow.source })
     return
   }
   const o = list[i]!
-  list[i] = { item: o.item, rate: o.rate + flow.rate, source: weakerSource(o.source, flow.source) }
+  list[i] = { item: o.item, ...variantOf(o), rate: o.rate + flow.rate, source: weakerSource(o.source, flow.source) }
+}
+
+type Variantable = { readonly item: string; readonly variant?: string }
+
+/** 同じ物か（ID と、ID のほかの区別の両方。#308） */
+function sameItem(a: Variantable, b: Variantable): boolean {
+  return a.item === b.item && a.variant === b.variant
+}
+
+/** 物の鍵（ID と、区別があればその区別） */
+function flowKey(f: Variantable): string {
+  return f.variant === undefined ? f.item : `${f.item}|${f.variant}`
+}
+
+/** 区別を写す（区別のない物は variant を持たせない） */
+function variantOf(f: { readonly variant?: string }): { variant?: string } {
+  return f.variant === undefined ? {} : { variant: f.variant }
+}
+
+/** 使ったレシピの材料 */
+function inputOf(f: Flow): { input: string; inputVariant?: string } {
+  return f.variant === undefined ? { input: f.item } : { input: f.item, inputVariant: f.variant }
+}
+
+function sameInput(a: AppliedRecipe, f: Flow): boolean {
+  return a.input === f.item && a.inputVariant === f.variant
 }
 
 /** 設計図の中の機械アームと、生データの InteractionPoints（Pos はアームからの相対座標、Mode は TAKE・DEPOSIT） */
@@ -2558,7 +2594,7 @@ export function itemPathValues(record: ItemPathRecord): CalcSummaryItem[] {
     values.push({
       label: '届く物',
       value: resolved(
-        record.arrivals.map((a) => `${a.item} ${formatRate(a.rate)} 個/秒（${a.from ? posText(a.from) : '物の入口'}から）`).join('、'),
+        record.arrivals.map((a) => `${itemLabel(a.item, a.variant)} ${formatRate(a.rate)} 個/秒（${a.from ? posText(a.from) : '物の入口'}から）`).join('、'),
         weakest(record.arrivals.map((a) => a.source)),
       ),
     })
@@ -2569,9 +2605,9 @@ export function itemPathValues(record: ItemPathRecord): CalcSummaryItem[] {
       value: resolved(
         record.recipes
           .map((r) => {
-            const outs = r.outputs.map((o) => `${o.item} ${formatRate(o.rate)} 個/秒`).join('、')
+            const outs = r.outputs.map((o) => `${itemLabel(o.item, o.variant)} ${formatRate(o.rate)} 個/秒`).join('、')
             /* v8 ignore next -- 使ったレシピの記録は、どれもレシピを持つ */
-            return `${r.choice.recipe?.id ?? ''}（${r.input} → ${outs || 'できる物なし'}）`
+            return `${r.choice.recipe?.id ?? ''}（${itemLabel(r.input, r.inputVariant)} → ${outs || 'できる物なし'}）`
           })
           .join('、'),
         weakest(record.recipes.flatMap((r) => [weakerSource('virtual', r.choice.duration.source), ...r.outputs.map((o) => o.source)])),
@@ -2588,7 +2624,7 @@ export function itemPathValues(record: ItemPathRecord): CalcSummaryItem[] {
     values.push({
       label: '溜まる物',
       value: resolved(
-        record.sinks.map((s) => `${s.item} ${formatRate(s.rate)} 個/秒`).join('、'),
+        record.sinks.map((s) => `${itemLabel(s.item, s.variant)} ${formatRate(s.rate)} 個/秒`).join('、'),
         weakest(record.sinks.map((s) => s.source)),
       ),
     })
