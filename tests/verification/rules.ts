@@ -172,6 +172,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-RECIPE-INGREDIENTS': tp('foundation/recipe の材料の読み方、NeoForge の CompoundIngredient（6.0）'),
   'TP-RECIPE-TYPES': tp('AllRecipeTypes.java（milling・crushing・cutting・mixing・pressing・compacting）'),
   'TP-RECIPE-CRAFTING': tp('kinetics/crafter/MechanicalCraftingRecipe.java（Serializer）、Minecraft の ShapedRecipe・ShapelessRecipe'),
+  'TP-RECIPE-HEAT': tp('content/processing/recipe/ProcessingRecipeSerializer.java（0.5.1 の heatRequirement）・ProcessingRecipeParams.java（6.0 の heat_requirement）'),
   // どのレシピか
   'TP-RECIPE-BY-PATH': tpApp('このアプリの決め方（物の通り道で届く物）'),
   'TP-RECIPE-BY-CONTENTS': tpApp('このアプリの決め方（生データの入れ物の中身）'),
@@ -179,6 +180,14 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-RECIPE-TIE': tpApp('このアプリの決め方（ID の名前順）'),
   'TP-RECIPE-FALLBACK': tpApp('このアプリの仮定（初期値は MillstoneBlockEntity・CrushingWheelControllerBlockEntity・SawBlockEntity・MechanicalMixerBlockEntity）'),
   'TP-RECIPE-NO-PACK': tpApp('このアプリの仮定（Modpack なし）'),
+  // 機械が処理を始める条件（#283）
+  'TP-BASIN-HEAT': tp('content/processing/basin/BasinRecipe.java の apply、recipe/HeatCondition.java の testBlazeBurner、basin/BasinBlockEntity.java の getHeatLevelOf'),
+  'TP-BASIN-FLUID': tp('content/processing/basin/BasinRecipe.java の apply（液体の材料）。届く液体のたどり方はこのアプリの決めごと（TP-SPOUT-FLUID）'),
+  'TP-BASIN-FILTER': tp('content/processing/basin/BasinRecipe.java の match（FilteringBehaviour.test）'),
+  'TP-BURNER-HEAT': tp('content/processing/burner/BlazeBurnerBlockEntity.java の tick・getHeatLevel・read'),
+  'TP-CRUSHING-PAIR': tp('content/kinetics/crusher/CrushingWheelBlock.java の updateControllers、CrushingWheelControllerBlock.java の entityInside・updateSpeed'),
+  'TP-CRUSHING-FACING': tp('content/kinetics/crusher/CrushingWheelBlock.java の updateControllers、CrushingWheelControllerBlockEntity.java の tick（向きと出す向き）'),
+  'TP-CRUSHING-MILLING': tp('content/kinetics/crusher/CrushingWheelControllerBlockEntity.java の findRecipe'),
   // KubeJS のスクリプト
   'TP-KJS-ORDER': tpApp('このアプリの作り物の KubeJS（KubeJS の priority の決まり）'),
   'TP-KJS-EVENTS': tpApp('このアプリの作り物の KubeJS（onEvent・ServerEvents）'),

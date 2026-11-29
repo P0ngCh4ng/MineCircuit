@@ -4,7 +4,9 @@
 import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
 import { directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
+import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
+import { burnerHeat } from './blazeBurner'
 import { directionAxis } from './kineticBlocks'
 
 /** 扇風機の処理の種類（優先度の高い順。AllFanProcessingTypes の getPriority） */
@@ -34,6 +36,8 @@ export interface FanCurrents {
   cellsAt(pos: Vec3): readonly FanCell[]
   /** pos のベルト・デポの上の物を処理する風（TP-FAN-ON-BELT）。種類はブロック自身の種類か、風の種類 */
   handlersAt(pos: Vec3): readonly FanCell[]
+  /** 風の種類を決めたブレイズバーナーのうち、燃料を入れ続けるとみなしたもの（TP-BURNER-HEAT。仮定に載せる） */
+  readonly fuelAssumedBurners: readonly Vec3[]
 }
 
 /** `fanPushDistance`・`fanPullDistance` の初期値 */
@@ -83,8 +87,11 @@ export function fanMaxDistance(rpm: number): number {
   return 3 + (FAN_DISTANCE - 3) * t
 }
 
-/** マスのブロックの処理の種類（FanProcessingType.getAt）。なければ null */
-export function fanCatalyst(state: BlockState | null): FanProcessingKind | null {
+/**
+ * マスのブロックの処理の種類（FanProcessingType.getAt）。なければ null。
+ * ブレイズバーナーは、生データの燃料から決めた熱の強さを使う（TP-BURNER-HEAT）
+ */
+export function fanCatalyst(state: BlockState | null, blockEntity: RawNbt | null = null): FanProcessingKind | null {
   if (!state) return null
   const id = state.id.toString()
   const p = state.properties
@@ -98,10 +105,10 @@ export function fanCatalyst(state: BlockState | null): FanProcessingKind | null 
   }
   if (id === 'minecraft:fire') return 'smoking'
   if (id === 'minecraft:campfire') return p.lit === 'false' ? null : 'smoking'
-  if (id === 'create:blaze_burner') {
-    if (p.blaze === 'smouldering') return 'smoking'
-    if (p.blaze === 'fading' || p.blaze === 'kindled' || p.blaze === 'seething') return 'blasting'
-    return null
+  const burner = burnerHeat(state, blockEntity)
+  if (burner) {
+    if (burner.level === 'smouldering') return 'smoking'
+    return burner.level === 'none' ? null : 'blasting'
   }
   if (id === 'minecraft:lava') return 'blasting'
   return null
@@ -136,6 +143,15 @@ export function findFanCurrents(bp: Blueprint, rpmAt: (pos: Vec3) => number | nu
     if (list) list.push(cell)
     else map.set(key, [cell])
   }
+  const fuelAssumed = new Map<string, Vec3>()
+  /** マスの処理の種類。燃料を入れ続けるとみなしたブレイズバーナーなら覚えておく */
+  const catalyst = (p: Vec3): FanProcessingKind | null => {
+    const state = bp.get(p)
+    const be = bp.blockEntityAt(p)
+    const kind = fanCatalyst(state, be)
+    if (kind && burnerHeat(state, be)?.fuelAssumed) fuelAssumed.set(p.join(','), p)
+    return kind
+  }
   const fans: { pos: Vec3; facing: Direction }[] = []
   bp.regions.forEach((region) => {
     const [ox, oy, oz] = region.offset
@@ -169,7 +185,7 @@ export function findFanCurrents(bp: Blueprint, rpmAt: (pos: Vec3) => number | nu
     let kind: FanProcessingKind | null = null
     for (let n = 1; n <= limit; n++) {
       const i = pushing ? n : limit + 1 - n
-      kind = fanCatalyst(bp.get(at(i))) ?? kind
+      kind = catalyst(at(i)) ?? kind
       kinds[i] = kind
     }
     const horizontal = directionAxis(facing) !== 'y'
@@ -180,12 +196,13 @@ export function findFanCurrents(bp: Blueprint, rpmAt: (pos: Vec3) => number | nu
       for (const p of horizontal ? [at(i), addVec3(at(i), [0, -1, 0])] : [at(i)]) {
         const id = bp.get(p)?.id.toString()
         if (id !== 'create:belt' && id !== 'create:depot') continue
-        add(handlers, p, { ...cell, kind: fanCatalyst(bp.get(p)) ?? cell.kind })
+        add(handlers, p, { ...cell, kind: catalyst(p) ?? cell.kind })
       }
     }
   }
   return {
     cellsAt: (p) => cells.get(p.join(',')) ?? [],
     handlersAt: (p) => handlers.get(p.join(',')) ?? [],
+    fuelAssumedBurners: [...fuelAssumed.values()],
   }
 }

@@ -163,7 +163,8 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | Modpack の `kubejs/server_scripts/` | KubeJS のスクリプト。作り物の KubeJS の上で動かし、レシピを足す・消す・置き換える操作を集めて、上の2つに当てはめる（下の「KubeJS のスクリプトのレシピ」。#145） |
 
 - `TP-RECIPE-TIME-FIELD` 処理時間の項目は、1.18 は `processingTime`、1.21（Create 6.0）は `processing_time`。どちらも書いていなければ 0。
-- `TP-RECIPE-INGREDIENTS` 材料のうち液体（`amount` を持つもの、`fluid`・`fluidTag`）は、アイテムの材料には入れない。液体を入れるレシピ（`create:filling`）だけは、液体の材料を別に持つ（液体の ID は `fluid`、タグは 1.18 の `fluidTag`・1.21 の `tag`）。
+- `TP-RECIPE-INGREDIENTS` 材料のうち液体（`amount` を持つもの、`fluid`・`fluidTag`）は、アイテムの材料には入れない。液体を入れるレシピ（`create:filling`）と、ベイスンのレシピ（`create:mixing`・`create:compacting`。#283）は、液体の材料を別に持つ（液体の ID は `fluid`、タグは 1.18 の `fluidTag`・1.21 の `tag`）。量（`amount`）は読まない。
+- `TP-RECIPE-HEAT` ベイスンのレシピ（`create:mixing`・`create:compacting`）の熱の条件は、1.18 は `heatRequirement`、1.21 は `heat_requirement`。値は `none`・`heated`・`superheated`。書いていなければ `none`。KubeJS のスクリプトでは `.heated()`・`.superheated()`・`.heatRequirement("heated")` で付ける（#283）。
 - 材料の形は（`TP-RECIPE-INGREDIENTS`）`{ item }`・`{ tag }`・その配列のほか、NeoForge のいずれかの材料 `{ type: "neoforge:compound", ingredients: [...] }` の中も読む（Create 6.0 の Mod 連携のレシピ。`create:milling/compat/...` など、Create 6.0.10 の加工のレシピ 553 のうち 353 がこの形。2026-10-28 に確認）。1.21.2 からの文字列の形（`"minecraft:wheat"`、`"#c:crops/wheat"`）も読む。
 - `TP-RECIPE-TYPES` 読むのは `type` が `create:milling`・`create:crushing`・`create:cutting`・`create:mixing`・`create:pressing`・`create:compacting`、スパウトとアイテムドレイン（#235）に使う `create:filling`・`create:emptying`、メカニカルクラフター（#235）に使う `create:mechanical_crafting`・`minecraft:crafting_shaped`・`minecraft:crafting_shapeless` と、扇風機の処理（#235。下の「扇風機」）に使う `create:splashing`・`create:haunting`・`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking` のものだけ。材料（`ingredients` の `item` と `tag`）と処理時間（`processingTime`）とできる物（`results`）だけを持つ。
 - `TP-RECIPE-TYPES` Minecraft の料理のレシピ（`minecraft:smelting` など）は、材料が `ingredient`（1つの材料か、そのどれか）、できる物が `result`（1.18 は ID の文字列で1個、1.21 は `{ id, count }`。`{ item, count }` も読む）。処理時間（`cookingtime`）は扇風機では使わないので読まない。
@@ -186,6 +187,43 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 4. `TP-RECIPE-TIE` 材料に合うレシピが2つ以上あれば、レシピの ID の名前順で最初のものを使い、仮定に載せる。
 5. `TP-RECIPE-FALLBACK` 1〜4 で決まらなければ、その種類のレシピの処理時間の範囲（最短〜最長）を出し、時間はCreate のコードの初期値（石臼・粉砕 100、ソー 50、ミキサー 100 として r = 1）で計算する。初期値を使ったことを仮定に載せる。プレス・圧縮は処理時間を使わないので、仮定には「レシピが分からない」とだけ書く。
 6. `TP-RECIPE-NO-PACK` Modpack がなければ、5 の初期値だけで計算する。
+
+### 機械が処理を始める条件（#283）
+
+ゲームでは、材料が届いても、次の条件を満たさないと機械は処理しない。条件に合わないレシピは「どのレシピか」の候補から外す。材料に合うレシピはあるのに、どれも条件に合わなければ、物はそこで止め、合わない理由をプローブに出す。条件を設計図から決められないときは、満たすとみなして仮定に載せる。
+
+**ベイスン**（2段上のミキサー・プレス。`processing/basin/BasinRecipe.java` の `match`・`apply`）
+
+- `TP-BASIN-HEAT` 熱の条件（`TP-RECIPE-HEAT`）は、ベイスンの真下のブロックの熱の強さで決まる（`HeatCondition.testBlazeBurner`、`BasinBlockEntity.getHeatLevelOf`）。
+
+  | レシピの条件 | 処理する熱の強さ |
+  | --- | --- |
+  | `none` | どれでも（熱がなくてもよい） |
+  | `heated` | `fading`・`kindled`・`seething` |
+  | `superheated` | `seething` だけ |
+
+  真下のブロックの熱の強さ：ブレイズバーナー（`create:blaze_burner`）は下の `TP-BURNER-HEAT`。火のついたブレイズバーナー（`create:lit_blaze_burner`）、マグマブロック、溶岩、火・ソウルファイア、火のついた焚き火・ソウル焚き火（`lit=true`）は `smouldering`（タグ `create:passive_boiler_heaters`）。ほかは熱なし。
+- `TP-BASIN-FLUID` 液体の材料（`TP-RECIPE-INGREDIENTS`）は、ベイスンに届く液体の中にあること。届く液体は、ベイスンの生データのタンク（`InputTanks`）の液体と、ベイスンにつながった液体の管を、回っているポンプが送る液体（スパウトと同じたどり方。`TP-SPOUT-FLUID`・`TP-SPOUT-PUMP`・`TP-SPOUT-VALVE`。ベイスンでは下の面からもたどる）。管の先にあってもポンプで送られないなら、その理由をプローブに出す。管が設計図の外へ続くなら、外から届くとみなして仮定に載せる。量は見ず、液体が入り続けるとして仮定に載せる。計算では、液体の材料が2つ以上のレシピも、どれか1つに合う液体が届けば満たすとする（材料ごとには照らさない）。
+- `TP-BASIN-FILTER` ベイスンのフィルター（生データの `Filter`）に、レシピのできる物（最初の結果）が合うこと（`TP-FILTER` と同じ照らし方）。できる物が液体だけのレシピは、この版では扱わない。
+- 物の材料のうち、届いた物のほかの材料は、あるものとして仮定に載せる（`TP-BLOCK-BASIN`）。
+
+**ブレイズバーナーの熱の強さ**
+
+- `TP-BURNER-HEAT` ブレイズバーナーの熱の強さは、生データの燃料で決まる（`processing/burner/BlazeBurnerBlockEntity.java` の `tick`・`getHeatLevel`）。保存した `blaze` は、燃料が切れたあとの値に変わっていないことがある。
+  - `blaze=none`（ブレイズのいない空のバーナー）は熱なし。`smouldering` はそのまま。
+  - 生データの `isCreative=true` なら、保存した `blaze` のまま変わらない。
+  - 生データの `fuelLevel` が 0（燃料なし）なら、次の tick に `smouldering` になる。`fuelLevel` が 1（ふつうの燃料）・2（ブレイズケーキ）なら保存した `blaze` を使うが、燃料は `burnTimeRemaining` の tick だけで切れるので、燃料を入れ続けるとして仮定に載せる。
+  - 生データがなければ、保存した `blaze` を使い、燃料を入れ続けるとして仮定に載せる。
+  - 扇風機の触媒（`TP-FAN-CATALYST`）も、この熱の強さを使う。燻すのは `smouldering`、焼くのは `fading` 以上。
+
+**粉砕ホイール**（`kinetics/crusher/CrushingWheelBlock.java` の `updateControllers`、`CrushingWheelControllerBlock.java` の `entityInside`・`updateSpeed`）
+
+- `TP-CRUSHING-PAIR` 中心（`crushing_wheel_controller`）の両側（向き d と、その逆の −d）に粉砕ホイールがあり、2つの `axis` が同じで d の軸と違い、2つの回転数がどちらも 0 でなく、符号が逆のときだけ処理する（ゲームでは中心が `valid=true` になる）。同じ向きに回る・片方が止まる・軸が違うなら処理せず、物は中心で止まる。当てはまる組が2つ以上あれば、最初の組（d の軸が X・Y・Z の順）を使い、仮定に載せる。
+- `TP-CRUSHING-FACING` 中心の向きは、d を軸の正の向き（東・上・南）にとり、−d の側のホイールの回転数の符号 s を、ホイールの軸の単位ベクトル × d の単位ベクトル（外積）に掛けた向き（ゲームは組のどちらのホイールから決めても同じ向きになる）。向きが下なら、上から入った物を処理して下へ出す。上なら、物を上へはじき返すので（外向きに回る）、物は中心で止まる。水平なら、この版では扱わない。保存した `facing` と違えば、決めた向きを使ったことをプローブに出す。
+  - 例：東西に並んだ、軸が Z のホイール。西のホイール（中心はその東）の回転数が負なら下、正なら上。南北に並んだ、軸が X のホイールでは、北のホイールの回転数が正なら下。
+- `TP-CRUSHING-MILLING` 粉砕のレシピ（`create:crushing`）に合うものがなければ、石臼のレシピ（`create:milling`）を使う（`CrushingWheelControllerBlockEntity.findRecipe`）。
+
+0.5.1（Forge の 1.20.1 版のソース）と 6.0 で同じ。Fabric 0.5.1 のソースは手元にないので見ていない（Fabric 版は Forge 0.5.1 を移したもの）。
 
 ### KubeJS のスクリプトのレシピ（#145）
 
@@ -273,9 +311,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `TP-BLOCK-CHUTE` | シュート（`create:chute`、`smart_chute`） | 上から | 真下のブロックへ（斜めのシュートは `pos.below().relative(facing の反対)`）。扇風機があるときは仮定に載せ、下へ流れるものとする |
 | `TP-BLOCK-SMART-CHUTE` | スマートシュート（`create:smart_chute`。#281） | 上から。`powered=true` なら受け取らず、出しもしない（置いた直後の既定の状態は `true` で、置いた所の信号で付け直す）。生データのフィルター（`Filter`。`TP-FILTER`）に合わない物は受け取らない | `TP-BLOCK-CHUTE` と同じ。受け取らないときは、上の入れ物から取り出さないので、物は上の入れ物に溜まる（`SmartChuteBlockEntity.canAcceptItem`・`canActivate`、`SmartChuteBlock`） |
 | `TP-BLOCK-MILLSTONE` | 石臼 | どの面からでも | `create:milling`。できた物は下のシュート、取り出すファンネル、機械アームで先へ |
-| `TP-BLOCK-CRUSHING` | 粉砕ホイールの中心（`crushing_wheel_controller`） | 上から（`facing=down`） | `create:crushing`。真下のブロックへ。水平の `facing` の中心（ベルトの上の粉砕）はこの版では扱わない |
+| `TP-BLOCK-CRUSHING` | 粉砕ホイールの中心（`crushing_wheel_controller`） | 上から（向きが `down`） | `create:crushing`（なければ `create:milling`。`TP-CRUSHING-MILLING`）。真下のブロックへ。向きは保存した `facing` ではなく、2つのホイールの回る向きから決める（`TP-CRUSHING-PAIR`・`TP-CRUSHING-FACING`）。水平の向き（ベルトの上の粉砕）はこの版では扱わない |
 | `TP-BLOCK-SAW` | ソー（`facing=up`） | どの面からでも | `create:cutting`。回転軸が Z（`axis_along_first=false`）なら回転数 > 0 で +X、軸が X なら回転数 > 0 で −Z の隣のブロックへ |
-| `TP-BLOCK-BASIN` | ベイスン（`create:basin`） | どの面からでも | 2段上がミキサーなら `create:mixing`、プレスなら `create:compacting`。材料が2つ以上のレシピは、届いた物を材料に持つものを選び、ほかの材料はあるものとして仮定に載せる。`facing` が水平なら `pos.relative(facing).below()` へ、`down` なら取り出すファンネル・機械アーム・下のシュートで先へ |
+| `TP-BLOCK-BASIN` | ベイスン（`create:basin`） | どの面からでも | 2段上がミキサーなら `create:mixing`、プレスなら `create:compacting`。材料が2つ以上のレシピは、届いた物を材料に持つものを選び、ほかの材料はあるものとして仮定に載せる。熱・液体の材料・フィルターの条件（`TP-BASIN-HEAT`・`TP-BASIN-FLUID`・`TP-BASIN-FILTER`）に合わないレシピは使わない。`facing` が水平なら `pos.relative(facing).below()` へ、`down` なら取り出すファンネル・機械アーム・下のシュートで先へ |
 | `TP-BLOCK-FUNNEL-INSERT` | ファンネル（`extracting=false`） | 口（`facing`）の前から。フィルター（`TP-FILTER`）に合わない物は受け取らない | `facing` の反対側の入れ物に入れる |
 | `TP-BLOCK-FUNNEL-EXTRACT` | ファンネル（`extracting=true`、`powered=false`） | — | `facing` の反対側の入れ物から、フィルター（`TP-FILTER`）に合う物を取り出して放り出す。`facing` が上か下なら口の前のブロックへ（前が空気ならその下に落ちる）。水平なら、物はファンネルの中心から口の側へ 0.25、下へ 0.45 の所に出て、ファンネルの真下のブロックに落ちる（口の前のブロックには入らない。#253）（`FunnelBlockEntity.activateExtractor`） |
 | `TP-BLOCK-ARM` | 機械アーム | — | 生データの `InteractionPoints`（`Pos` はアームからの相対座標、`Mode` は `TAKE`・`DEPOSIT`）。物がある `TAKE` の点から、すべての `DEPOSIT` の点へ |
@@ -431,6 +469,8 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   | 憑依（haunting） | ソウルファイア、火のついたソウル焚き火（`lit=true`）、ソウルの火のついたブレイズバーナー（`create:lit_blaze_burner` の `flame_type=soul`） |
   | 燻す（smoking） | 火、火のついた焚き火、ふつうの火のついたブレイズバーナー（`lit_blaze_burner` の `flame_type=regular`）、ブレイズバーナーの `blaze=smouldering` |
   | 焼く（blasting） | 溶岩（水源・流れる溶岩）、ブレイズバーナーの `blaze` が `fading`・`kindled`・`seething` |
+
+- ブレイズバーナーの `blaze` は、保存した値ではなく、燃料から決めた熱の強さ（下の `TP-BURNER-HEAT`）を使う。燃料のない `kindled` は燻す風になる（#283）。
 
 - 種類は、見つけたマスから風の進む向きに、次の種類が見つかるまで続く。押す風なら見つけたマスとその先（扇風機から遠い方）、引く風なら見つけたマスとその手前（扇風機に近い方）。どの種類もなければ、何もしない風。
 - 種類を決めるタグ（`create:fan_processing_catalysts/…`）は、Create の jar の中身（0.5.1。ブロックのタグとして、焼く：`blaze_burner`、燻す：`blaze_burner`・`lit_blaze_burner`・`fire`・`campfire`、憑依：`lit_blaze_burner`・`soul_fire`・`soul_campfire`。液体のタグとして、焼く：溶岩、洗う：水）。Modpack がタグを変えていても、この表を使う。
@@ -636,6 +676,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 3. 石臼に小麦を 64 個入れ、全部が粉になるまでの時間を計る（Create の小麦のレシピは処理時間 150 なので、1個 ⌈150 / 4⌉ = 38 tick、64 個で約 122 秒）。
 4. プレスの下のデポに鉄インゴットを 64 個置き、全部が板になるまでの時間を計る（約 96 秒）。
 5. 結果がずれたら、ずれた量をこの書類の「未確認事項」に書く。
+6. 機械が処理を始める条件（#283）は、試験台 `start-1-crushing-direction`（粉砕ホイールの回る向き）・`start-2-basin-heat`（ベイスンの熱・液体の材料・フィルター）・`start-3-fan-burner`（燃料のないブレイズバーナーを通る風）の手順で、満たさない組み方では処理しないことを見る。
 
 ## 未確認事項
 
@@ -646,6 +687,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 作り物の KubeJS で集めたレシピが、ゲームの中のレシピ（JEI などで見えるもの）と同じになるか（Create Astral で数を比べる）。
 - イジェクターが投げてから次に受け取れるまでの、ふたの動きの tick 数（約 4 tick とした。ゲームで計る）。
 - メカニカルクラフターの組み立てを始める時間。Create 6.0 の 1 を使う（0.5.1 の 500 と max(100, s + 1) のどちらになるかは、クラフターの並び方による）。
+- 粉砕ホイールの回転数の符号と中心の向き（`TP-CRUSHING-FACING`）。ソースの式どおりかをゲームで見る（試験台 `start-1-crushing-direction`）。
+- ベイスンの液体の材料が2つ以上のレシピは、どれか1つに合う液体が届けば満たすとしている（材料の液体を1つずつ照らさない）。
 - 扇風機の風の中の物の速さ（式は読んだが、物の摩擦との組み合わせで実際の速さが変わる。ゲームで計る）。
 
 ## 参照したソース

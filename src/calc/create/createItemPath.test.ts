@@ -511,11 +511,14 @@ describe('物の通り道', () => {
       .place([1, 1, 0], 'create:crushing_wheel_controller', { facing: 'down' })
       .place([2, 1, 0], 'create:crushing_wheel', { axis: 'z' })
       .place([1, 0, 0], 'minecraft:chest', chest)
-      .place([1, 1, 2], 'create:crushing_wheel_controller', { facing: 'east' })
+      // 上下に重ねたホイールの中心は横向き
+      .place([1, 3, 2], 'create:crushing_wheel', { axis: 'x' })
+      .place([1, 4, 2], 'create:crushing_wheel_controller', { facing: 'east' })
+      .place([1, 5, 2], 'create:crushing_wheel', { axis: 'x' })
     const { result, log } = trace(
       fx,
-      [port([1, 1, 0], 'minecraft:iron_ore', 2), port([1, 1, 2], 'minecraft:iron_ore')],
-      { '0,1,0': 64, '2,1,0': -64 },
+      [port([1, 1, 0], 'minecraft:iron_ore', 2), port([1, 4, 2], 'minecraft:iron_ore')],
+      { '0,1,0': -64, '2,1,0': 64, '1,3,2': 64, '1,5,2': -64 },
     )
     expect(at(result, '1,1,0')?.recipes[0]?.choice.recipe?.id).toBe('create:crushing/iron_ore')
     expect(sinkOf(result, '1,0,0', 'create:crushed_raw_iron')).toBe(2)
@@ -914,7 +917,7 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
       .place([1, 1, 0], 'create:crushing_wheel_controller', { facing: 'down' })
       .place([2, 1, 0], 'create:crushing_wheel', { axis: 'z' })
       .place([1, 0, 0], 'minecraft:chest', chest)
-    const { result } = trace(fx, [port([1, 1, 0], 'minecraft:iron_ore')], { '0,1,0': 64, '2,1,0': -64 })
+    const { result } = trace(fx, [port([1, 1, 0], 'minecraft:iron_ore')], { '0,1,0': -64, '2,1,0': 64 })
     expect(moveOf(result, '1,1,0', '1,1,0')?.hold).toBe(machineCycleTicks('crushing_wheel', 64, 250)! / 20)
     const fall = moveOf(result, '1,1,0', '1,0,0', 'create:crushed_raw_iron')!
     const expected = throwPath(blockCenter([1, 1, 0]), blockCenter([1, 0, 0]), 0)
@@ -982,8 +985,8 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
       .place([1, 0, 3], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' })
       .place([2, 0, 3], 'minecraft:chest', chest)
     const { result } = trace(fx, [port([1, 1, 0], 'minecraft:iron_ore'), port([1, 0, 3], 'minecraft:oak_log')], {
-      '0,1,0': 64,
-      '2,1,0': -64,
+      '0,1,0': -64,
+      '2,1,0': 64,
       '1,0,3': 64,
     })
     expect(at(result, '1,1,0')?.capacityPerMinute).toBe((1200 / crushingTicks(64, 250, 64)!) * 64)
@@ -1142,7 +1145,7 @@ describe('物の通り道の分かれ道（#237）', () => {
     })
     expect(messages(log)).toContain('粉砕ホイールは上からしか受け取らないので、物はここで止まる')
     expect(at(result, '2,0,0')).toBeUndefined()
-    expect(at(result, '2,0,2')?.notes).toContain('粉砕ホイールが止まっているので、物はここで止まる')
+    expect(at(result, '2,0,2')?.notes).toContain('両側に粉砕ホイールがなくて処理しないので、物はここで止まる')
   })
 
   it('[TP-BLOCK-SAW] 上向きでないソーは仮定に載せて止める。止まったソーでも止まる。軸が X で回転数 < 0 なら +Z へ', () => {

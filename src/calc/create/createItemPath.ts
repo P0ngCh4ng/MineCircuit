@@ -8,8 +8,9 @@ import type { Blueprint } from '../../domain/blueprint'
 import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { NbtCompound } from '../../domain/nbt'
 import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
-import type { RecipeBook } from '../../io/modpack/recipes'
-import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
+import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
+import { recipeKind, recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
+import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue, CalcItemMove, CalcSummaryItem } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
@@ -25,10 +26,11 @@ import {
   machineCapacityPerMinute,
   machineCycleTicks,
   RECIPE_MACHINE_NAMES,
+  recipeAccepts,
   TICKS_PER_SECOND,
   type RecipeChoice,
 } from './createThroughput'
-import { BLOCKED_REASON_TEXT, emptyItem, FILLING_TICKS, fillItem, spoutFluid, type FluidProcess } from './spoutDrain'
+import { BLOCKED_REASON_TEXT, emptyItem, FILLING_TICKS, fillItem, fluidAccepts, inputTankFluids, spoutFluid, type FluidProcess } from './spoutDrain'
 import {
   CRAFTER_ID,
   crafterCovered,
@@ -45,6 +47,7 @@ import {
   matchCrafting,
   type CrafterSlot,
 } from './mechanicalCrafter'
+import { crushingSetup } from './crushingWheel'
 import { FAN_PROCESSING_NAMES, findFanCurrents, type FanCell, type FanCurrents, type FanProcessingKind } from './fanCurrent'
 import { arcPath, blockCenter, ejectorPath, throwPath, type MotionPath } from './itemMotion'
 import { testFilter } from './itemFilter'
@@ -311,6 +314,8 @@ class ItemTracer {
   constructor(private readonly env: ItemPathEnv) {
     this.arms = findArms(env.bp)
     this.fans = findFanCurrents(env.bp, env.rpmAt)
+    // 扇風機の風の種類を決めたブレイズバーナーの燃料（TP-BURNER-HEAT）
+    for (const p of this.fans.fuelAssumedBurners) env.log.add('扇風機の風が通るブレイズバーナーに、燃料を入れ続けるとした', p)
   }
 
   /** 物の入口から pos のブロックに入れる。面は問わない（入れ物に直接入れるのと同じ。#195） */
@@ -1108,9 +1113,14 @@ class ItemTracer {
     for (const out of outs ?? []) this.emit(pos, out, { chuteBelow: true })
   }
 
-  /** 粉砕ホイールの中心（facing=down）。上から受け取り、できた物は真下へ */
+  /**
+   * 粉砕ホイールの中心。向きは2つのホイールの回る向きから決める（TP-CRUSHING-PAIR・TP-CRUSHING-FACING）。
+   * 下向きなら上から受け取り、できた物は真下へ
+   */
   private crusher(pos: Vec3, state: BlockState, flow: Flow, from: Vec3 | null, face: Direction | null, carry: Carry): void {
-    if (state.properties.facing !== undefined && state.properties.facing !== 'down') {
+    const setup = crushingSetup(this.env.bp, pos, (p) => this.rpm(p))
+    if (setup.valid && setup.pairs > 1) this.env.log.add(`粉砕ホイールの組が ${setup.pairs} つあるので、最初の組で向きを決めた`, pos)
+    if (setup.valid && setup.facing !== 'down' && setup.facing !== 'up') {
       this.arrive(pos, flow, from, carry)
       this.stop(pos, '横向きの粉砕ホイール（ベルトの上の粉砕）は扱わないので、物はここで止まるとした', true)
       return
@@ -1120,17 +1130,25 @@ class ItemTracer {
       return
     }
     this.arrive(pos, flow, from, carry)
-    // 回転数は、隣の粉砕ホイールのもの。どれかが止まっていれば処理しない
-    const wheels = HORIZONTAL_OFFSETS.map((d) => addVec3(pos, d)).filter(
-      (p) => this.env.bp.get(p)?.id.toString() === 'create:crushing_wheel',
-    )
-    const speeds = wheels.map((p) => Math.abs(this.rpm(p)))
-    const rpm = speeds.length > 0 ? Math.min(...speeds) : 0
-    if (rpm === 0) {
-      this.stop(pos, '粉砕ホイールが止まっているので、物はここで止まる')
+    if (!setup.valid) {
+      this.stop(pos, setup.reason)
       return
     }
-    const outs = this.process(pos, 'crushing', flow, 'crushing_wheel', rpm, { pos, from })
+    const saved = state.properties.facing
+    if (saved !== undefined && saved !== setup.facing) {
+      this.note(pos, `保存した向き（${saved}）ではなく、ホイールの回る向きから決めた向き（${setup.facing}）を使った`)
+    }
+    if (setup.facing === 'up') {
+      this.stop(pos, '粉砕ホイールが外向きに回っていて、物を上へはじき返すので、物はここで止まる（内向きに回す）')
+      return
+    }
+    // 粉砕のレシピがなければ、石臼のレシピを使う（TP-CRUSHING-MILLING）
+    const type: CreateRecipeKind =
+      chooseRecipe('crushing', [flow.item], this.env.recipes).recipe === null &&
+      chooseRecipe('milling', [flow.item], this.env.recipes).recipe !== null
+        ? 'milling'
+        : 'crushing'
+    const outs = this.process(pos, type, flow, 'crushing_wheel', setup.rpm, { pos, from })
     // できた物は下へ放り出す
     const below = addVec3(pos, [0, -1, 0])
     const fall = throwPath(blockCenter(pos), blockCenter(below), 0)
@@ -1179,8 +1197,59 @@ class ItemTracer {
       this.stop(pos, '上の機械が止まっているので、物はここで止まる')
       return
     }
-    const outs = this.process(pos, type, flow, type === 'mixing' ? 'mechanical_mixer' : 'mechanical_press', rpm, { pos, from })
+    const machine = type === 'mixing' ? 'mechanical_mixer' : 'mechanical_press'
+    const outs = this.process(pos, type, flow, machine, rpm, { pos, from }, this.basinGate(pos))
     for (const out of outs ?? []) this.basinOutput(pos, state, out)
+  }
+
+  /**
+   * ベイスンのレシピの条件（TP-BASIN-HEAT・TP-BASIN-FLUID・TP-BASIN-FILTER）。
+   * 熱は真下のブロック、液体は生データのタンクとつながった管の先、フィルターは生データの Filter で決める
+   */
+  private basinGate(pos: Vec3): RecipeGate {
+    const bp = this.env.bp
+    const below = addVec3(pos, [0, -1, 0])
+    const heat = heatBelow(bp.get(below), bp.blockEntityAt(below))
+    const be = bp.blockEntityAt(pos)
+    // 届く液体：生データのタンクと、回っているポンプが管で送る液体（スパウトと同じたどり方。全部の面から）
+    const piped = spoutFluid(bp, pos, (p) => this.env.rpmAt(p), DIRECTIONS)
+    const fluids = [...new Set([...inputTankFluids(be), ...piped.candidates])].sort()
+    const filter = nbtCompound(be, 'Filter')
+    const needsFluid = (r: ProcessingRecipe): boolean => (r.fluids?.length ?? 0) + (r.fluidTags?.length ?? 0) > 0
+    return {
+      reject: (r) => {
+        if (!heatSatisfies(r.heat, heat.level)) {
+          const need = r.heat === 'superheated' ? '強く熱する（seething）' : '熱する（fading 以上）'
+          return `レシピ ${r.id} は${need}必要があるが、ベイスンの下は${HEAT_LEVEL_NAMES[heat.level]}なので、処理せず、物はここで止まる`
+        }
+        // 管が設計図の外へ続くなら、外から届くかもしれないので満たすとみなす（accepted で仮定に載せる）
+        if (needsFluid(r) && !fluids.some((f) => fluidAccepts(r, f)) && !piped.offEdge) {
+          const names = [...(r.fluids ?? []), ...(r.fluidTags ?? []).map((t) => `#${t}`)].join('・')
+          const blocked = piped.blocked.some((f) => fluidAccepts(r, f))
+          const why = blocked ? `（管の先にはあるが、${piped.reasons.map((x) => BLOCKED_REASON_TEXT[x]).join('・')}）` : ''
+          return `レシピ ${r.id} の液体の材料（${names}）がベイスンに届かない${why}ので、処理せず、物はここで止まる`
+        }
+        const result = r.results[0]?.item
+        if (result !== undefined && !testFilter(filter, result).pass) {
+          return `レシピ ${r.id} のできる物 ${result} がベイスンのフィルターに合わないので、処理せず、物はここで止まる`
+        }
+        return null
+      },
+      accepted: (r) => {
+        const result = r.results[0]?.item
+        if (result !== undefined) this.filterPasses(filter, result, pos)
+        if (r.heat && heat.fuelAssumed) this.env.log.add('ベイスンの下のブレイズバーナーに、燃料を入れ続けるとした', below)
+        if (needsFluid(r)) {
+          const used = fluids.filter((f) => fluidAccepts(r, f))
+          this.env.log.add(
+            used.length > 0
+              ? `レシピ ${r.id} の液体の材料は、ベイスンに入り続けるとした（届く液体：${used.join('・')}）`
+              : `ベイスンの管が設計図の外へ続くので、レシピ ${r.id} の液体の材料は、外から入り続けるとした`,
+            pos,
+          )
+        }
+      },
+    }
   }
 
   /**
@@ -1518,9 +1587,10 @@ class ItemTracer {
     machine: string,
     rpm: number,
     holdAt: { readonly pos: Vec3; readonly from: Vec3 | null },
+    gate?: RecipeGate,
   ): Flow[] | null {
     const book = this.env.recipes
-    const choice = chooseRecipe(type, [flow.item], book)
+    const choice = chooseRecipe(type, [flow.item], book, gate ? (r) => gate.reject(r) === null : undefined)
     const rec = this.record(pos)
     if (book?.scriptsChangeRecipes) {
       this.env.log.add('KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない')
@@ -1528,6 +1598,12 @@ class ItemTracer {
     const recipe = choice.recipe
     rec.machine = type
     if (!recipe) {
+      // 材料に合うレシピはあるのに、どれも条件に合わない（#283）
+      const blocked = gate ? recipesOfKind(book, type).filter((r) => recipeAccepts(r, flow.item, book)).sort(byRecipeId)[0] : undefined
+      if (gate && blocked) {
+        this.stop(pos, gate.reject(blocked)!)
+        return null
+      }
       if (!rec.noRecipe.includes(flow.item)) rec.noRecipe.push(flow.item)
       if (!book) {
         rec.recipesUnknown = true
@@ -1541,6 +1617,7 @@ class ItemTracer {
       return null
     }
     if (choice.assumption) this.env.log.add(choice.assumption, pos)
+    gate?.accepted(recipe)
     if (recipe.items.length + recipe.tags.length > 1) {
       this.env.log.add(`レシピ ${recipe.id} のほかの材料は、あるものとした`, pos)
     }
@@ -1785,6 +1862,18 @@ class ItemTracer {
   }
 }
 
+/** 機械が処理を始める条件（#283）。条件に合わないレシピは使わない */
+interface RecipeGate {
+  /** レシピが条件に合わない理由（物はそこで止まる）。合えば null */
+  reject(recipe: ProcessingRecipe): string | null
+  /** 使うレシピが決まったとき（満たすとみなした条件を仮定に載せる） */
+  accepted(recipe: ProcessingRecipe): void
+}
+
+function byRecipeId(a: ProcessingRecipe, b: ProcessingRecipe): number {
+  return a.id < b.id ? -1 : 1
+}
+
 /** 風のうち、処理する種類のある最初のもの。なければ null */
 function fanKindOf(cells: readonly FanCell[]): FanProcessingKind | null {
   return cells.find((c) => c.kind !== null)?.kind ?? null
@@ -1893,12 +1982,6 @@ const CREATE_INVENTORIES = new Set(['create:item_vault'])
 const ALL_OFFSETS: readonly Vec3[] = [
   [0, -1, 0],
   [0, 1, 0],
-  [0, 0, -1],
-  [0, 0, 1],
-  [-1, 0, 0],
-  [1, 0, 0],
-]
-const HORIZONTAL_OFFSETS: readonly Vec3[] = [
   [0, 0, -1],
   [0, 0, 1],
   [-1, 0, 0],

@@ -7,7 +7,7 @@ describe('readRecipe', () => {
     for (const type of CREATE_RECIPE_TYPES) {
       if (type === 'mechanical_crafting') continue
       const r = readRecipe(`create:${type}/x`, { type: `create:${type}`, ingredients: [{ item: 'minecraft:wheat' }] })
-      const fluids = type === 'filling' ? { fluids: [], fluidTags: [] } : {}
+      const fluids = ['filling', 'mixing', 'compacting'].includes(type) ? { fluids: [], fluidTags: [] } : {}
       expect(r).toEqual({ id: `create:${type}/x`, type: `create:${type}`, items: ['minecraft:wheat'], tags: [], duration: 0, results: [], ...fluids })
     }
     expect(RECIPE_TYPE_IDS).toEqual([
@@ -214,6 +214,33 @@ describe('readRecipe', () => {
       ],
     })
     expect(r).toMatchObject({ items: ['a:item'], tags: ['a:tag'] })
+  })
+
+  it('[TP-RECIPE-INGREDIENTS][TP-RECIPE-HEAT] ベイスンのレシピ（#283）は液体の材料と熱の条件を持つ。1.18 は heatRequirement、1.21 は heat_requirement', () => {
+    expect(
+      readRecipe('create:mixing/chocolate', {
+        type: 'create:mixing',
+        ingredients: [{ item: 'minecraft:sugar' }, { fluidTag: 'forge:milk', amount: 250 }],
+        heatRequirement: 'heated',
+        results: [{ fluid: 'create:chocolate', amount: 250 }],
+      }),
+    ).toMatchObject({ items: ['minecraft:sugar'], fluids: [], fluidTags: ['forge:milk'], heat: 'heated' })
+    expect(
+      readRecipe('create:compacting/blaze_cake', {
+        type: 'create:compacting',
+        ingredients: [{ item: 'minecraft:egg' }, { type: 'neoforge:single', fluid: 'minecraft:lava', amount: 100 }],
+        heat_requirement: 'superheated',
+        results: [{ id: 'create:blaze_cake_base' }],
+      }),
+    ).toMatchObject({ fluids: ['minecraft:lava'], heat: 'superheated' })
+    // none・読めない値・ほかの種類の熱の条件は持たない
+    for (const [type, heat] of [
+      ['create:mixing', 'none'],
+      ['create:mixing', 5],
+      ['create:milling', 'heated'],
+    ] as const) {
+      expect(readRecipe('a:x', { type, ingredients: [{ item: 'a:b' }], heatRequirement: heat })).not.toHaveProperty('heat')
+    }
   })
 
   it('[TP-RECIPE-INGREDIENTS] NeoForge のいずれかの材料（neoforge:compound）の中を読む。Create 6.0 の Mod 連携のレシピの形（#139）', () => {

@@ -2,6 +2,7 @@
 // pressing はベルト・デポの上のプレス、compacting はバスンの上のプレス（圧縮）。この2つはふつう処理時間を書かない。
 // splashing・haunting は扇風機の処理（docs/create-throughput.md「扇風機」）。
 // filling・emptying はスパウトとアイテムドレイン、mechanical_crafting はメカニカルクラフター（#235）。
+// mixing・compacting（ベイスンのレシピ）は、熱の条件と液体の材料も読む（#283）。
 
 import { craftingJsonFromScript, snakeCase } from '../kubejsScripts/scriptRecipes'
 import { itemOf, toFluidIngredients, toIngredients, toResults } from '../kubejsScripts/scriptValues'
@@ -10,6 +11,7 @@ import {
   collectIngredients,
   readCraftingRecipe,
   readResults,
+  type HeatRequirement,
   type ProcessingRecipe,
   type RecipeFormat,
   type RecipeScriptBuilder,
@@ -42,6 +44,22 @@ export const CREATE_RECIPE_TYPES: readonly CreateRecipeType[] = [
   'mechanical_crafting',
 ]
 
+/** 液体の材料を読む種類（スパウトと、ベイスンのレシピ） */
+const FLUID_INGREDIENT_TYPES: readonly string[] = ['filling', 'mixing', 'compacting']
+/** 熱の条件を読む種類（ベイスンのレシピ。TP-RECIPE-HEAT） */
+const HEAT_TYPES: readonly string[] = ['mixing', 'compacting']
+
+/** 熱の条件の値（`heated`・`superheated`）。条件なし（`none`）・読めない値なら null */
+function heatOf(value: unknown): HeatRequirement | null {
+  return value === 'heated' || value === 'superheated' ? value : null
+}
+
+/** 熱の条件を付けたレシピ。条件がなければ heat を外す */
+function withHeat(recipe: ProcessingRecipe, heat: HeatRequirement | null): ProcessingRecipe {
+  const { heat: _old, ...rest } = recipe
+  return heat ? { ...rest, heat } : rest
+}
+
 /** `.processingTime(n)` を呼ばないときの処理時間。kubejs-create の初期値（1802 の ProcessingRecipeJS、2001 の ProcessingRecipeSchema） */
 const SCRIPT_PROCESSING_TIME = 100
 
@@ -62,11 +80,13 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
     duration: typeof time === 'number' && Number.isFinite(time) && time > 0 ? Math.floor(time) : 0,
     results: readResults(data.results),
   }
-  if (type !== 'filling') return recipe
+  if (!FLUID_INGREDIENT_TYPES.includes(type)) return recipe
   const fluids = new Set<string>()
   const fluidTags = new Set<string>()
   collectFluidIngredients(data.ingredients, fluids, fluidTags)
-  return { ...recipe, fluids: [...fluids], fluidTags: [...fluidTags] }
+  const withFluids = { ...recipe, fluids: [...fluids], fluidTags: [...fluidTags] }
+  // 1.18 は heatRequirement、1.21（Create 6.0）は heat_requirement
+  return HEAT_TYPES.includes(type) ? withHeat(withFluids, heatOf(data.heatRequirement ?? data.heat_requirement)) : withFluids
 }
 
 /** `event.recipes.create.milling(出る物, 材料)`。処理時間は初期値で、`.processingTime(n)` で変わる */
@@ -81,9 +101,15 @@ function processingBuilder(type: CreateRecipeType): RecipeScriptBuilder {
       duration: SCRIPT_PROCESSING_TIME,
       results: toResults(outputs),
     }
-    // スパウトのレシピは液体の材料も持つ（`Fluid.of('minecraft:water', 250)`。#235）
-    return type === 'filling' ? { ...recipe, ...toFluidIngredients(inputs) } : recipe
+    // スパウトとベイスンのレシピは液体の材料も持つ（`Fluid.of('minecraft:water', 250)`。#235・#283）
+    return FLUID_INGREDIENT_TYPES.includes(type) ? { ...recipe, ...toFluidIngredients(inputs) } : recipe
   }
+}
+
+/** 熱の条件を付ける呼び出し（`.heated()`・`.superheated()`・`.heatRequirement('heated')`）。ベイスンのレシピでなければ何もしない */
+function heatMethod(heat: (args: readonly unknown[]) => HeatRequirement | null) {
+  return (recipe: ProcessingRecipe, args: readonly unknown[]): ProcessingRecipe =>
+    HEAT_TYPES.some((t) => recipe.type === `create:${t}`) ? withHeat(recipe, heat(args)) : recipe
 }
 
 /** `event.recipes.create.mechanical_crafting(出る物, パターン, キー)`。レシピ JSON にして読む（#235） */
@@ -106,5 +132,10 @@ export const CREATE_RECIPES: RecipeFormat = {
     prefixedNames: true,
     // 1.21 の kubejs-create の確率付きの物
     globals: { CreateItem: { of: (id: unknown, chance?: unknown) => itemOf(id).withChance(chance ?? 1) } },
+    recipeMethods: {
+      heated: heatMethod(() => 'heated'),
+      superheated: heatMethod(() => 'superheated'),
+      heatRequirement: heatMethod(([v]) => heatOf(typeof v === 'string' ? v.toLowerCase() : v)),
+    },
   },
 }
