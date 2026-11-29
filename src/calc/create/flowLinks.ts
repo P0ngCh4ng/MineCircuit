@@ -8,6 +8,7 @@ import { directionVector, isDirection, type Direction } from '../../domain/direc
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { CalcLink } from '../calcPlugin'
 import { axisDirections, directionAxis } from './kineticBlocks'
+import { beltEndTakes } from './itemReceivers'
 import type { ItemPathRecord } from './createItemPath'
 import type { KineticGraph } from './kineticGraph'
 
@@ -70,14 +71,14 @@ export function flowLinks(bp: Blueprint, graph: KineticGraph, rpmAt: (pos: Vec3)
     hasNext.add(from.join(','))
     belts.push(back, front)
   }
-  // 端：次の区間がない区間から、端の1つ先（高さは端の区間と同じ）にブロックがあれば渡す
+  // 端：次の区間がない区間から、端の1つ先（高さは端の区間と同じ）のブロックがベルトから受け取るなら渡す（TP-RECEIVE-BELT）
   const ends = new Set<string>()
   for (const pos of belts) {
     const key = pos.join(',')
     if (hasNext.has(key) || ends.has(key)) continue
     ends.add(key)
     const next = addVec3(pos, directionVector(beltMove(pos)!))
-    if (bp.get(next)) links.push({ from: copy(pos), to: next, kind: 'item' })
+    if (beltEndTakes(bp, next, beltMove(pos)!, rpmAt)) links.push({ from: copy(pos), to: next, kind: 'item' })
   }
 
   const sources: Vec3[] = []

@@ -200,12 +200,12 @@ describe('つないだベルトを計算に通す（#248）', () => {
   const line = () =>
     shaft(shaft(shaft(blueprintFixture({ size: [6, 1, 3] }), [1, 0, 1], 'z'), [4, 0, 1], 'z'), [4, 0, 2], 'z')
       .place([1, 0, 0], 'create:creative_motor', { facing: 'south' }, nbt.compound({ ScrollValue: nbt.int(16) }))
-      .place([0, 0, 1], 'minecraft:barrel', { facing: 'up', open: 'false' })
-      .place([5, 0, 1], 'minecraft:barrel', { facing: 'up', open: 'false' })
+      .place([0, 0, 1], 'create:depot')
+      .place([5, 0, 1], 'create:depot')
       .toBlueprint()
   const input: VirtualPort = { id: 'p1', pos: [2, 0, 1], pluginId: 'create-stress', kind: 'item-input', params: { rate: 1 }, items: { item: 'minecraft:stone' } }
 
-  it('ベルトでつないだ先のシャフトも同じ回転数で回り、物はベルトを通って端の樽へ届く', async () => {
+  it('ベルトでつないだ先のシャフトも同じ回転数で回り、物はベルトを通って端のデポへ届く', async () => {
     const bp = line()
     const unconnected = await runCreateStress(bp, { pack: null, ports: [] })
     expect(unconnected.rotations?.find((r) => r.pos.join() === '4,0,2')?.rpm ?? 0).toBe(0)

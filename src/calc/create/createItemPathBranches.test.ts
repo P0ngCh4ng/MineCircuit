@@ -164,23 +164,23 @@ describe('向きの違う隣の区間（#285）', () => {
       .place([0, 0, 1], 'create:belt', { facing: 'north', slope: 'horizontal', part: 'start' })
       .place([0, 0, 0], 'create:belt', { facing: 'north', slope: 'horizontal', part: 'end' })
       .place([1, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'middle' })
-      .place([2, 0, 1], 'minecraft:chest', chest)
+      .place([2, 0, 1], 'create:depot')
     const east = trace(fx, [port([1, 0, 1], 'minecraft:stone')], { '1,0,1': -16 }).result
     expect(sinkOf(east, '2,0,1', 'minecraft:stone')).toBe(1)
-    const west = trace(fx, [port([1, 0, 1], 'minecraft:stone')], { '1,0,1': 16 }).result
+    const west = trace(fx, [port([1, 0, 1], 'minecraft:stone')], { '1,0,1': 16, '0,0,1': 16, '0,0,0': 16 }).result
     expect(rateOf(west, '0,0,1', 'minecraft:stone')).toBe(1)
   })
 })
 
 describe('真鍮のトンネルの組', () => {
-  /** 東へ進む2本のベルト z = 1, 2（x = 0..2）。それぞれの上 (1,1,z) に真鍮のトンネル、端の先にチェスト */
+  /** 東へ進む2本のベルト z = 1, 2（x = 0..2）。それぞれの上 (1,1,z) に真鍮のトンネル、端の先にデポ */
   const pair = (neighbor: NbtCompound | undefined) => {
     const f = blueprintFixture({ size: [4, 2, 3] })
     belt(f, 0, 1, [0, 1, 2], 'east')
     belt(f, 0, 2, [0, 1, 2], 'east')
     return f
-      .place([3, 0, 1], 'minecraft:chest', chest)
-      .place([3, 0, 2], 'minecraft:chest', chest)
+      .place([3, 0, 1], 'create:depot')
+      .place([3, 0, 2], 'create:depot')
       .place([1, 1, 1], 'create:brass_tunnel')
       .place([1, 1, 2], 'create:brass_tunnel', {}, neighbor)
   }
@@ -206,7 +206,7 @@ describe('真鍮のトンネルの組', () => {
       belt(blueprintFixture({ size: [4, 2, 3] }), 0, 1, [0, 1, 2], 'east')
         .place([1, 1, 1], 'create:brass_tunnel', { axis: 'x', shape: 'straight' }, be)
         .place([1, 0, 0], 'create:depot')
-        .place([3, 0, 1], 'minecraft:chest', chest)
+        .place([3, 0, 1], 'create:depot')
     const speeds = { '0,0,1': -24, '1,0,1': -24, '2,0,1': -24 }
     const alone = trace(fx(tunnel(0)), [port([0, 0, 1], 'minecraft:stone')], speeds).result
     expect(sinkOf(alone, '3,0,1', 'minecraft:stone')).toBe(1)
@@ -222,8 +222,8 @@ describe('真鍮のトンネルの組', () => {
       .place([1, 1, 2], 'create:brass_tunnel')
       .place([1, 0, 1], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'start', casing: 'true' })
       .place([1, 1, 1], 'create:brass_tunnel')
-      .place([1, 0, 0], 'minecraft:chest', chest)
-      .place([3, 0, 2], 'minecraft:chest', chest)
+      .place([1, 0, 0], 'create:depot')
+      .place([3, 0, 2], 'create:depot')
     const speeds = { '0,0,2': -24, '1,0,2': -24, '2,0,2': -24, '1,0,1': -24 }
     const { result } = trace(fx, [port([0, 0, 2], 'minecraft:stone')], speeds)
     expect(sinkOf(result, '3,0,2', 'minecraft:stone')).toBe(0.5)
@@ -238,8 +238,8 @@ describe('真鍮のトンネルの組', () => {
     belt(f, 1, 2, [0, 1], 'east')
     f.place([1, 2, 1], 'create:brass_tunnel')
       .place([1, 2, 2], 'create:brass_tunnel')
-      .place([3, 1, 1], 'minecraft:chest', chest)
-      .place([2, 0, 2], 'minecraft:chest', chest)
+      .place([3, 1, 1], 'create:depot')
+      .place([2, 0, 2], 'create:depot')
     const speeds = { '0,1,1': -24, '1,1,1': -24, '2,1,1': -24, '0,1,2': -24, '1,1,2': -24 }
     const { result, log } = trace(f, [port([0, 1, 1], 'minecraft:stone')], speeds)
     expect(sinkOf(result, '3,1,1', 'minecraft:stone')).toBe(0.5)
@@ -257,7 +257,7 @@ describe('真鍮のトンネルの組', () => {
       .place([1, 0, 2], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'end', casing: 'true' })
       .place([1, 1, 1], 'create:andesite_tunnel')
       .place([0, 0, 1], 'create:depot')
-      .place([1, 0, 3], 'minecraft:chest', chest)
+      .place([1, 0, 3], 'create:depot')
     const { result, log } = trace(fx, [port([1, 0, 0], 'minecraft:stone')], { '1,0,0': 32, '1,0,1': 32, '1,0,2': 32 })
     expect(sinkOf(result, '1,0,3', 'minecraft:stone')).toBe(1)
     expect(at(result, '0,0,1')).toBeUndefined()
@@ -386,7 +386,7 @@ describe('デプロイヤー・ファンネル', () => {
     const fx = belt(blueprintFixture({ size: [4, 2, 1] }), 0, 0, [2, 1], 'west')
       .place([3, 1, 0], 'minecraft:barrel', { facing: 'up' }, chest)
       .place([2, 1, 0], 'create:andesite_belt_funnel', { facing: 'west', shape: 'pushing', powered: 'false' })
-      .place([0, 0, 0], 'minecraft:chest', chest)
+      .place([0, 0, 0], 'create:depot')
     const { result } = trace(fx, [port([3, 1, 0], 'minecraft:coal')], { '2,0,0': 16, '1,0,0': 16 })
     expect(sinkOf(result, '3,1,0', 'minecraft:coal')).toBe(0)
     expect(rateOf(result, '2,0,0', 'minecraft:coal')).toBe(1)
@@ -443,7 +443,7 @@ describe('扇風機の処理', () => {
     const fx = blueprintFixture({ size: [11, 2, 1] })
       .place([0, 1, 0], 'create:encased_fan', { facing: 'east' })
       .place([1, 1, 0], 'minecraft:water', { level: '0' })
-      .place([10, 0, 0], 'minecraft:chest', chest)
+      .place([10, 0, 0], 'create:depot')
     belt(fx, 0, 0, [2, 3, 4, 5, 6, 7, 8, 9], 'east')
     const speeds: Record<string, number> = { '0,1,0': 256 }
     for (let x = 2; x <= 9; x++) speeds[`${x},0,0`] = -16
