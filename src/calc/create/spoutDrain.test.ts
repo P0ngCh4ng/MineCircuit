@@ -320,13 +320,13 @@ describe('ホースプーリー（#284）', () => {
     below.forEach(([id, p], i) => fx.place([2, 5 - i, 0], id, p ?? {}))
     return spoutFluid(fx.toBlueprint(), [0, 6, 0], () => 32).fluid
   }
-  const NORTH = { horizontal_facing: 'north', waterlogged: 'false' }
+  const NORTH = { facing: 'north', waterlogged: 'false' }
 
-  it('[TP-SPOUT-HOSE-PULLEY] 管は horizontal_facing の反時計回りの面だけにつながる。真下の空気でない最初のブロックが液体の水源なら、その液体', () => {
+  it('[TP-SPOUT-HOSE-PULLEY] 管は facing の反時計回りの面だけにつながる。真下の空気でない最初のブロックが液体の水源なら、その液体', () => {
     // north の反時計回りは west：ポンプから東へ入る管がつながる
     const air: Piece = ['minecraft:air']
     expect(pulley(NORTH, undefined, [air, ['minecraft:cave_air'], WATER])).toBe('minecraft:water')
-    expect(pulley({ horizontal_facing: 'south', waterlogged: 'false' }, undefined, [WATER])).toBeNull()
+    expect(pulley({ facing: 'south', waterlogged: 'false' }, undefined, [WATER])).toBeNull()
     expect(pulley({ waterlogged: 'false' }, undefined, [WATER])).toBeNull()
     // 液体の水源でないブロック、何もない、流れる水では吸わない
     expect(pulley(NORTH, undefined, [air, ['minecraft:stone'], WATER])).toBeNull()
