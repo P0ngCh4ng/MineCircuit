@@ -934,7 +934,11 @@ class ItemTracer {
       slotPools.push(pool)
     }
     if (missing.length > 0) {
-      this.env.log.add(`材料が届かないクラフター（${missing.map(posText).join('、')}）があるので、組み立てない`, final)
+      // 信号が入った瞬間なら空きのまま組み立てるが、信号は保存されないので入らないとする（TP-CRAFTER-SIGNAL）
+      this.env.log.add(
+        `材料が届かないクラフター（${missing.map(posText).join('、')}）があるので、組み立てない。レッドストーンの信号を入れると空きのまま組み立てるが、信号は設計図に保存されないので、入らないとした`,
+        final,
+      )
       return
     }
     const book = this.env.recipes
@@ -1185,7 +1189,7 @@ class ItemTracer {
       this.note(mpos, 'デプロイヤーが叩く設定なので、下を通る物を処理しない')
       return 'pass'
     }
-    if (nbtBoolean(be, 'Powered')) {
+    if (this.signalled(mpos, nbtBoolean(be, 'Powered'), 'デプロイヤー')) {
       this.note(mpos, 'レッドストーンの信号で止まっているので、下を通る物を処理しない')
       return 'pass'
     }
@@ -1522,8 +1526,14 @@ class ItemTracer {
       this.stop(pos, '止まっているので、物はここで止まる')
       return
     }
-    if ((nbtString(this.env.bp.blockEntityAt(pos), 'Mode') ?? 'USE') !== 'USE') {
+    const be = this.env.bp.blockEntityAt(pos)
+    if ((nbtString(be, 'Mode') ?? 'USE') !== 'USE') {
       this.stop(pos, 'デプロイヤーが叩く設定なので、手の物の行き先は扱わず、物はここで止まるとした', true)
+      return
+    }
+    // 信号が入っていれば動かず、物は手に残る（TP-PATH-REDSTONE）
+    if (this.signalled(pos, nbtBoolean(be, 'Powered'), 'デプロイヤー')) {
+      this.stop(pos, 'レッドストーンの信号が入っているので動かず、物は手に残る')
       return
     }
     // 1回の動作で1個使う

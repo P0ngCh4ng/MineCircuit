@@ -287,6 +287,57 @@ describe('KineticGraph：つながりの規則', () => {
     expect(evaluate(build('create:clutch', 'true')).speed([2, 0, 0])).toBe(0)
   })
 
+  it('[ST-REDSTONE-SAVED] 保存した信号の状態で切る・逆にする・比を変える・台車を回すときと、状態がないときは仮定に載せる', () => {
+    const outside = '信号の源が設計図の外なら、置いた所では変わる'
+    // 範囲外の仮定（OUT_OF_RANGE_NOTE）は除いて見る
+    const notes = (r: Evaluated) => r.log.list().filter((a) => a.message.includes('信号')).map((a) => [a.message, a.pos?.join()])
+    const shaftLine = (block: string, props: Record<string, string>) =>
+      evaluate(
+        blueprintFixture()
+          .place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, scroll(16))
+          .place([1, 0, 0], block, props)
+          .place([2, 0, 0], 'create:shaft', { axis: 'x' })
+          .toBlueprint(),
+      )
+    expect(notes(shaftLine('create:clutch', { axis: 'x', powered: 'true' }))).toEqual([[`クラッチに信号が入っている（保存した状態）ので、回転を切るとした。${outside}`, '1,0,0']])
+    expect(notes(shaftLine('create:gearshift', { axis: 'x', powered: 'true' }))).toEqual([
+      [`ギアシフトに信号が入っている（保存した状態）ので、片側の回る向きを逆にするとした。${outside}`, '1,0,0'],
+    ])
+    // 信号が入っていなければ載せない
+    expect(notes(shaftLine('create:clutch', { axis: 'x', powered: 'false' }))).toEqual([])
+    expect(notes(shaftLine('create:gearshift', { axis: 'x', powered: 'false' }))).toEqual([])
+    // 保存した状態がなければ、入っていないとして回す
+    const unknown = shaftLine('create:clutch', { axis: 'x' })
+    expect(unknown.speed([2, 0, 0])).toBe(16)
+    expect(notes(unknown)).toEqual([['クラッチに信号が入っているか分からない（ブロック状態に powered がない）ので、入っていないとした', '1,0,0']])
+
+    // ガントリーのシャフト
+    const gantry = (powered: string) =>
+      evaluate(
+        blueprintFixture()
+          .place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, scroll(16))
+          .place([1, 0, 0], 'create:gantry_shaft', { facing: 'east', part: 'single', powered })
+          .toBlueprint(),
+      )
+    expect(notes(gantry('true'))).toEqual([[`ガントリーのシャフトに信号が入っている（保存した状態）ので、台車を動かさず、台車の歯車を回すとした。${outside}`, '1,0,0']])
+    expect(notes(gantry('false'))).toEqual([])
+
+    // 調整できるチェーンギアシフト
+    const chain = (be: ReturnType<typeof nbt.compound> | undefined) =>
+      evaluate(
+        blueprintFixture()
+          .place([0, 0, 0], 'create:creative_motor', { facing: 'south' }, scroll(16))
+          .place([0, 0, 1], 'create:adjustable_chain_gearshift', { axis: 'z', axis_along_first: 'false', part: 'start', powered: 'false' }, be)
+          .place([0, 1, 1], 'create:encased_chain_drive', { axis: 'z', axis_along_first: 'false', part: 'end' })
+          .toBlueprint(),
+      )
+    const strong = chain(nbt.compound({ Signal: nbt.int(15) }))
+    expect(strong.speed([0, 1, 1])).toBe(32)
+    expect(notes(strong)).toEqual([[`調整できるチェーンギアシフトに強さ 15 の信号が入っている（保存した状態）ので、チェーンでつながる先との速度比を変えるとした。${outside}`, '0,0,1']])
+    expect(notes(chain(nbt.compound({ Signal: nbt.int(0) })))).toEqual([])
+    expect(notes(chain(undefined))).toEqual([['調整できるチェーンギアシフトに信号が入っているか分からない（生データに Signal がない）ので、入っていないとした', '0,0,1']])
+  })
+
   it('[ST-FACE-OWN-SPEED] ギアボックス・ギアシフト自身の回転数は、回転が入ってきた面の回転数', () => {
     // 例5 と同じ並び。西から +16 が入る。面ごとの回転数は例5 のまま、ギアボックス自身はゲームと同じ +16
     const fromWest = blueprintFixture()

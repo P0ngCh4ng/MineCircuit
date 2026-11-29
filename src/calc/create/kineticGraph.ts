@@ -875,6 +875,35 @@ function waterWheelScore(
   return resolved(flow.score, exact ? 'blueprint' : 'assumed')
 }
 
+/** 信号で回転の伝え方を変えるブロックの名前と、信号が入っているときにしたこと（ST-REDSTONE-SAVED） */
+const REDSTONE_BLOCKS: Readonly<Record<string, { readonly name: string; readonly effect: string }>> = {
+  clutch: { name: 'クラッチ', effect: '回転を切る' },
+  gearshift: { name: 'ギアシフト', effect: '片側の回る向きを逆にする' },
+  gantry_shaft: { name: 'ガントリーのシャフト', effect: '台車を動かさず、台車の歯車を回す' },
+}
+
+const REDSTONE_OUTSIDE = '信号の源が設計図の外なら、置いた所では変わる'
+
+/**
+ * 保存した信号の状態を使ったことの仮定（ST-REDSTONE-SAVED）。信号が入っていて何かを変えたとき、
+ * 保存した状態がないときに文を返す。どちらでもなければ null
+ */
+function redstoneNote(path: string, state: BlockState, be: RawNbt | null): string | null {
+  if (path === 'adjustable_chain_gearshift') {
+    const name = '調整できるチェーンギアシフト'
+    const signal = nbtNumber(be, 'Signal')
+    if (signal === null) return `${name}に信号が入っているか分からない（生データに Signal がない）ので、入っていないとした`
+    if (signal === 0) return null
+    return `${name}に強さ ${signal} の信号が入っている（保存した状態）ので、チェーンでつながる先との速度比を変えるとした。${REDSTONE_OUTSIDE}`
+  }
+  const block = REDSTONE_BLOCKS[path]
+  if (!block) return null
+  const powered = state.properties.powered
+  if (powered === undefined) return `${block.name}に信号が入っているか分からない（ブロック状態に powered がない）ので、入っていないとした`
+  if (powered !== 'true') return null
+  return `${block.name}に信号が入っている（保存した状態）ので、${block.effect}とした。${REDSTONE_OUTSIDE}`
+}
+
 /** 設計図のブロック1つからノードを作る。回転に関わらなければ null */
 function makeNode(
   pos: Vec3,
@@ -905,6 +934,8 @@ function makeNode(
     return null
   }
   if (shape.note) log.add(shape.note, pos)
+  const signal = redstoneNote(path, state, be)
+  if (signal) log.add(signal, pos)
   if (path === 'gantry_carriage' && !gantryCarriageSupported(wheel.bp, pos, state, log, issues)) return null
   const facing = state.properties.facing
   const negativeFacing = facing === 'down' || facing === 'north' || facing === 'west'
