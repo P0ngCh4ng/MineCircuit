@@ -941,7 +941,7 @@ function gantryCarriageSupported(bp: Blueprint, pos: Vec3, state: BlockState, lo
 
 /** アドオンの表のブロックからノードを作る（#276）。歯車・面の係数は持たない */
 function addonNode(pos: Vec3, state: BlockState, be: RawNbt | null, table: CreateAddonKineticTable, mode: CalcMode, log: AssumptionLog): KineticNode | null {
-  const block = table.block(state, be, mode)
+  const block = table.block(state, be, mode, pos)
   if (!block) return null
   for (const note of block.notes) log.add(note, pos)
   const shape: KineticShape = { axis: block.axis, shaftFaces: block.shaftFaces, cog: 'none', faceFactors: null, chain: null }

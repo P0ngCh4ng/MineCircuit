@@ -867,7 +867,7 @@ interface ConnectToolDef {
 
 **プラグインの順番と、前の結果（#276）。** プラグインは登録した順（`BUILTIN_PLUGINS` の並び）に1つずつ走り、後のプラグインには、それより前に走ったプラグインの結果が `CalcContext.earlier` で渡る。失敗したプラグインと、`supports` が false で走らなかったプラグインの結果は入らない。結果の読み方は共通の型（`CalcRotation` など）だけにし、どの Mod のプラグインの結果かは見ない（`pluginId` で選ばない）。たとえば電力の計算は、どのプラグインのものでも `rotations` の中の発電機の位置の回転数を使う。値の出どころは、前の結果を使ったことが分かるように仮定に載せる。前の結果を受け取ったプラグインが、前のプラグインに結果を返すこと（2つの計算を行き来して釣り合わせること）はしない。
 
-**アドオンの表（#276）。** 別の Mod の上に作られた Mod（アドオン）のブロックを、元の Mod の計算に入れたいことがある（Crafts & Additions の電気モーターは Create の回転の動力源）。元の Mod の場所が、受け付ける表の形（Create は `CreateKineticAddon`：namespace と、ブロック状態・生データ・見方から回転軸・軸の口・応力・動力源を返す関数）を決め、プラグインを作る関数の引数で受け取る（`createStressPlugin(addons)`）。アドオンの Mod の場所は同じ形の表を自分で書き（元の Mod の場所は import しない。TypeScript の型は形が同じなら合う）、登録の場所（`calc/builtinPlugins.ts`）が2つをつなぐ。こうすると、Mod の場所どうしは互いに import しない。設定ファイルの読み方のように Mod によらない部品（TOML の一部を読む `calc/tomlSubset.ts`）は共通の calc に置く。
+**アドオンの表（#276）。** 別の Mod の上に作られた Mod（アドオン）のブロックを、元の Mod の計算に入れたいことがある（Crafts & Additions の電気モーターは Create の回転の動力源）。元の Mod の場所が、受け付ける表の形（Create は `CreateKineticAddon`：namespace と、ブロック状態・生データ・見方・位置から回転軸・軸の口・応力・動力源を返す関数。表は `settle` も持てる：回転の結果を受け取り、答えを変えたら true を返すと、Create は回転を計算し直す。Crafts & Additions は、電気が足りないモーターを止めるのに使う。#286）を決め、プラグインを作る関数の引数で受け取る（`createStressPlugin(addons)`）。アドオンの Mod の場所は同じ形の表を自分で書き（元の Mod の場所は import しない。TypeScript の型は形が同じなら合う）、登録の場所（`calc/builtinPlugins.ts`）が2つをつなぐ。こうすると、Mod の場所どうしは互いに import しない。設定ファイルの読み方のように Mod によらない部品（TOML の一部を読む `calc/tomlSubset.ts`）は共通の calc に置く。
 
 **画面から変えられる設定。** 形（`BlockSettings`・`BlockSettingField`）と、入力の確かめ方・値の出どころ（`parseSettingInput`・`settingValue`）は共通（`calc/blockSettings.ts`）。どのブロックに何があるかだけを、プラグインが `blockSettings` で答える。
 

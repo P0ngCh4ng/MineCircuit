@@ -64,4 +64,30 @@ describe('Create のアドオンの表（#276）', () => {
     expect((await loadAddonTables([fakeAddon(loads)], without, null)).size).toBe(0)
     expect(loads).toEqual(['a'])
   })
+
+  it('表の settle が答えを変えたら、回転を計算し直す（#286）', async () => {
+    // 1回目の回転の結果を見て、モーターを止める表
+    let stopped = false
+    const calls: (number | null)[] = []
+    const addon: CreateKineticAddon = {
+      namespace: 'createtest',
+      load: async () => ({
+        notes: [],
+        block: (_state, _be, _mode, pos) =>
+          pos[0] === 0
+            ? { axis: 'x', shaftFaces: ['east'], impact: resolved(0, 'builtin'), source: { speed: resolved(stopped ? 0 : 10, 'blueprint'), capacity: resolved(8, 'builtin') }, notes: [] }
+            : null,
+        settle: (rpmAt, mode) => {
+          calls.push(rpmAt([1, 0, 0]))
+          if (mode !== 'running' || stopped) return false
+          stopped = true
+          return true
+        },
+      }),
+    }
+    const bp = blueprintFixture().place([0, 0, 0], 'createtest:motor').place([1, 0, 0], 'create:shaft', { axis: 'x' }).toBlueprint()
+    const r = await runCreateStress(bp, { pack: null, ports: [], mode: 'running' }, [addon])
+    expect(calls).toEqual([10, 0])
+    expect(r.rotations?.find((x) => x.pos[0] === 1)?.rpm ?? 0).toBe(0)
+  })
 })

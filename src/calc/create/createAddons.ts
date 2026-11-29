@@ -6,6 +6,7 @@ import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
 import type { Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
+import type { Vec3 } from '../../domain/vec3'
 import type { CalcMode, CalcModpack } from '../calcPlugin'
 import type { Resolved } from '../provenance'
 
@@ -27,8 +28,13 @@ export interface CreateAddonKineticBlock {
 export interface CreateAddonKineticTable {
   /** 表を作るときに仮定したこと（設定ファイルがないので内蔵の初期値を使った、など） */
   readonly notes: readonly string[]
-  /** 回るブロックなら、その形と値。回らないブロック（アドオンの電線など）は null */
-  block(state: BlockState, be: RawNbt | null, mode: CalcMode): CreateAddonKineticBlock | null
+  /** 回るブロックなら、その形と値。回らないブロック（アドオンの電線など）は null。pos は設計図の中の位置 */
+  block(state: BlockState, be: RawNbt | null, mode: CalcMode, pos: Vec3): CreateAddonKineticBlock | null
+  /**
+   * 回転の結果を受け取り、答え（block）を変えたら true を返す（#286）。true なら Create は回転を計算し直して、また呼ぶ。
+   * 何度も true を返し続けないこと（Crafts & Additions は止めるモーターが増えたときだけ true。止めたものは戻さない）
+   */
+  settle?(rpmAt: (pos: Vec3) => number | null, mode: CalcMode): boolean
 }
 
 /** アドオン1つ分 */
@@ -55,4 +61,11 @@ export async function loadAddonTables(
     tables.set(addon.namespace, await addon.load(pack, bp))
   }
   return tables
+}
+
+/** どれかの表が答えを変えたら true（#286。回転を計算し直す） */
+export function settleAddons(tables: CreateAddonTables, rpmAt: (pos: Vec3) => number | null, mode: CalcMode): boolean {
+  let changed = false
+  for (const table of tables.values()) if (table.settle?.(rpmAt, mode)) changed = true
+  return changed
 }
