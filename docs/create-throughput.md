@@ -31,8 +31,10 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `logistics.defaultExtractionTimer` | 8（tick） | ファンネルが取り出す間隔 |
 | `recipes.bulkPressing` | false | プレスが1回に押す個数（true ならスタックごと） |
 | `recipes.bulkCutting` | false | ソーが1回に切る個数（true ならスタックごと。#282） |
+| `fluids.mechanicalPumpRange` | 16（ブロック） | ポンプが圧力を届ける距離（`TP-SPOUT-PUMP`。#284） |
+| `fluids.hosePulleyRange` | 128（ブロック） | ホースプーリーが液体を吸う深さ（`TP-SPOUT-HOSE-PULLEY`。#284） |
 
-手元の Create Astral（2つのワールド）は、どちらも初期値のまま（2026-10-27 に確認）。
+手元の Create Astral（2つのワールド）は、上の3つは初期値のまま（2026-10-27 に確認）。`fluids.mechanicalPumpRange` は、`defaultconfigs/` と2つのワールドの `serverconfig/` のどれも **25**、`hosePulleyRange` は 128（2026-11-30 に確認）。Astral ではポンプが 25 ブロック届く。
 
 ## 輸送
 
@@ -580,13 +582,31 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 動き：液体を入れられる物なら、真ん中で 20 tick（`FILLING_TIME`）止まり、できた物になって進む。入れられない物は止まらずに通る（`onItemReceived` が `PASS`）。
 - できる物（`FillingBySpout.fillItem`）：
   1. 材料の物と、スパウトの液体に合う `create:filling` のレシピ。2つ以上あれば ID の名前順で最初のもの（仮定に載せる）。
-  2. なければ、Create の決まり（`GenericItemFilling`）：バケツ（`minecraft:bucket`）は液体のバケツ（水 → `water_bucket`、溶岩 → `lava_bucket`、ほかは `<液体の namespace>:<液体の名前>_bucket` として仮定に載せる）。ガラス瓶（`minecraft:glass_bottle`）に水なら `minecraft:potion`（水入り瓶）。
+  2. なければ、Create の決まり（`GenericItemFilling`）：バケツ（`minecraft:bucket`）は液体のバケツ（下の `TP-SPOUT-BUCKET`）。ガラス瓶（`minecraft:glass_bottle`）は、水なら `minecraft:potion`（水入り瓶）、Create のお茶（`create:tea`）なら建築家のお茶（`create:builders_tea`）（`canFillGlassBottleInternally` が水・ポーション・お茶を受け付け、`fillItem` がお茶を `BUILDERS_TEA` にする。0.5.1 Fabric と 6.0 で同じ）。
   3. どれでもなければ、物は変わらずに通る。
-- 液体のタグは、`minecraft:water`・`minecraft:lava` は水・溶岩（流れるものも）。ほかのタグは、タグの名前の最後（`c:honey` の `honey`）が液体の名前と同じなら合うとする（液体のタグのファイルは読まない）。
+- `TP-SPOUT-BUCKET` バケツに入れた液体のバケツ（`Fluid.getBucket`。#284）：
+  | 液体 | バケツ |
+  | --- | --- |
+  | `minecraft:water` | `minecraft:water_bucket` |
+  | `minecraft:lava` | `minecraft:lava_bucket` |
+  | `milk:still_milk`（Fabric の Create が入れる milk-lib の牛乳） | `minecraft:milk_bucket` |
+  | `minecraft:milk`（Forge の牛乳） | `minecraft:milk_bucket` |
+  | `create:honey` | `create:honey_bucket` |
+  | `create:chocolate` | `create:chocolate_bucket` |
+
+  表にない液体は `<液体の namespace>:<液体の名前>_bucket` として仮定に載せる。Fabric（0.5.1）はどの液体もバケツに入れようとする（`canFillBucketInternally` が常に true）。ハチミツ・チョコレートのバケツは `AllFluids` の `bucket()` で、ID は Create Astral の jar（`assets/create/models/item/`）で確かめた。
+- 液体の名前：流れる液体（`flowing_` の付く ID）は水源の ID にして比べる（`minecraft:flowing_water` → `minecraft:water`）。Fabric の Create は milk-lib で牛乳の液体を入れ（`Milk.enableMilkFluid()`）、その ID は水源が `milk:still_milk`、流れるものが `milk:flowing_milk`（`flowing_milk` → `still_milk` にする）。
+- 液体のタグ（レシピの `fluidTag`。Fabric の Create は牛乳に `c:milk`、ハチミツに `c:honey` を使う）：
+  1. Modpack の jar の液体のタグ（`data/<namespace>/tags/fluids/`、1.21 は `tags/fluid/`）を読み、入れ子をたどって、タグに入る液体で照らす（流れるものも水源の ID にして比べる）。kubejs/data と KubeJS のスクリプトで変えた液体のタグは読まない。
+  2. `minecraft:water`・`minecraft:lava` のタグには、本体の jar がなくても水・溶岩が入るとする。
+  3. タグのファイルがなければ（Modpack がないときなど）、タグの名前の最後（`c:honey` の `honey`）が液体の名前（`still_` を除く）と同じなら合うとする。
+  - Create Astral の jar で見た中身（2026-11-30）：`c:milk` は `milk:flowing_milk`・`milk:still_milk`（Create と Hephaestus の中の milk-lib）。`c:honey` は Create のハチミツと `#tconstruct:honey`。
+  - Fabric では、`minecraft:water` の液体のタグに水でない液体も入る。Create（0.5.1）はハチミツ・チョコレートとその流れるものを、milk-lib は牛乳を、ほかの Mod（Ad Astra・Create Crafts & Additions など）も自分の液体を足す。`minecraft:water` のタグを材料にするレシピは、これらの液体でも合う（タグのファイルを読めば、そのとおりに計算する）。
 - 生データの液体の書き方（どの入れ物も同じ。スパウト・ドレイン・ベイスン・液体タンク・ホースプーリー）：
   - Forge は `TankContent: {FluidName, Amount}`（1.21 は `id`・`amount`）。量の単位は mB。
   - Fabric は `TankContent: {Variant: {fluid}, Capacity, Amount}`。量の単位は droplet（1 mB = 81。満杯のスパウトは 81000）。Create Astral（0.5.1 Fabric）で保存したワールドの生データで確かめた。
   - レシピの液体の量（`amount`）も、Fabric の Create は droplet で書く（ハチミツ入りの瓶は 20250 = 250 mB）。タンクとレシピの量は同じ単位なので、そのまま比べる。
+  - Fabric（0.5.1）の量（droplet）：瓶1本は 27000（`FluidConstants.BOTTLE`、1/3 バケツ。Forge の 250 mB とは違う）、スパウトのタンクは 81000（1 バケツ）、アイテムドレインのタンクは 121500（1.5 バケツ）、ホースプーリーのタンクは 243000（3 バケツ）。
 - `TP-SPOUT-FLUID` スパウトの液体（計算では）：
   1. 生データのタンク（Forge 1.18 は `Tanks[0].TankContent.FluidName`、1.21 は `Tanks[0].TankContent.id`、Fabric は `Tanks[0].TankContent.Variant.fluid`）が空でなければ、その液体。
   2. 空なら、スパウトの上と横につながった液体の管（`create:fluid_pipe`・`encased_fluid_pipe` はつながる面のプロパティ、`glass_fluid_pipe` は `axis`、`mechanical_pump` は下の `TP-SPOUT-PUMP`、`fluid_valve` は下の `TP-SPOUT-VALVE`）をたどり、回っているポンプがスパウトへ送る液体の出どころを集める。出どころは、液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）、水・溶岩の入った大釜、空の大釜で上の鍾乳石（`pointed_dripstone`、下向き）の根もとの1つ上のブロックの、さらに上が水・溶岩の水源のもの（鍾乳石が大釜に垂らす液体）、生データのタンクに液体のある Create のブロック（液体タンク・スパウト・ドレイン・ベイスン）、ホースプーリー（下の `TP-SPOUT-HOSE-PULLEY`）。
@@ -595,9 +615,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 液体は、ポンプが管に圧力をかけたときだけ動く。ポンプのない管では動かない（管の液体はポンプがかけた圧力の向きにだけ流れる。`FluidTransportBehaviour`・`PipeConnection`）。
   - ポンプは回っている（回転数が 0 でない）ときだけ圧力をかける（`PumpBlockEntity.distributePressureTo` は回転数が 0 なら何もしない）。回る向き（回転数の符号）は見ない。圧力の強さは回転数の絶対値。
   - 6.0 では、ポンプは後ろ（`facing` の反対の面）から吸い、前（`facing` の面）へ押す（`isPullingOnSide(front)` は `!front`）。管がつながるのは `facing` の軸の2つの面だけ。生データに `Reversed=true` が残る古いポンプは、読み込むときに `facing` を逆にする（`read`・`scheduleFlip`）。計算でも、`Reversed=true` なら `facing` を逆にみなす。
-  - 届く距離はポンプの前と後ろで別々に 16 ブロック（設定の `mechanicalPumpRange`、初期値 16）。ポンプから管をたどり、ポンプから 15 ブロック目までの管に圧力が届く。その先の口（スパウト・液体の出どころ・次のポンプ）までは、ポンプから 16 ブロック以内。2つのポンプを向きをそろえてつなげば（前のポンプの前の面が、次のポンプの後ろにつながる）、次のポンプからまた 16 ブロック届く。
-  - 計算では、スパウトから管をさかのぼり、スパウトの側へ押すポンプ（スパウトの側の面が前）で、回っているものを通ったときだけ、その先の液体がスパウトへ届くとする。止まったポンプ・逆向きのポンプは液体を通さない。スパウトとポンプの間、ポンプと出どころの間は、どちらも 16 ブロック以内（間の管は 15 ブロックまで）。回転数は回転の計算の結果を使う。結果がないときは、回っているとして仮定に載せる。
-  - 出典：`fluids/pump/PumpBlockEntity.java`（`distributePressureTo`・`isPullingOnSide`・`read`）、`fluids/FluidPropagator.java`（`getPumpRange`）、`infrastructure/config/CFluids.java`（`mechanicalPumpRange`）。Create 6.0 のソースで確かめた。0.5.1（Fabric）のソースはまだ見ていない（6.0 の `Reversed` の読み替えから、古い版はポンプの向きを `Reversed` でも逆にしていたと分かる。回る向きで `Reversed` が決まっていたかは、0.5.1 のソースかゲームで確かめる）。
+  - 届く距離 R は、設定の `mechanicalPumpRange`（`create-server.toml` の `[fluids]`。なければ初期値 16。Create Astral は 25）。ポンプの前と後ろで別々に R ブロック。ポンプから管をたどり、ポンプから R − 1 ブロック目までの管に圧力が届く。その先の口（スパウト・液体の出どころ・次のポンプ）までは、ポンプから R ブロック以内。2つのポンプを向きをそろえてつなげば（前のポンプの前の面が、次のポンプの後ろにつながる）、次のポンプからまた R ブロック届く。
+  - 計算では、スパウトから管をさかのぼり、スパウトの側へ押すポンプ（スパウトの側の面が前）で、回っているものを通ったときだけ、その先の液体がスパウトへ届くとする。止まったポンプ・逆向きのポンプは液体を通さない。スパウトとポンプの間、ポンプと出どころの間は、どちらも R ブロック以内（間の管は R − 1 ブロックまで。初期値なら 16 と 15、Astral なら 25 と 24）。回転数は回転の計算の結果を使う。結果がないときは、回っているとして仮定に載せる。
+  - 出典：`fluids/pump/PumpBlockEntity.java`（`distributePressureTo`・`isPullingOnSide`・`read`）、`fluids/FluidPropagator.java`（`getPumpRange`）、`infrastructure/config/CFluids.java`（`mechanicalPumpRange`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（#284）。0.5.1 も同じ：押す向きは `facing` だけで決まり（`isPullingOnSide` は `!front`）、回る向きは見ない。`Reversed=true` は読み込むときに `facing` を逆にする（`scheduleFlip`）。
 - `TP-SPOUT-REFILL` スパウトのタンクの中身と補給：
   - スパウトのタンクは、液体を入れるたびに減る。空になると、液体を入れられる物はスパウトの下で止まる（`whenItemHeld` は、タンクが空なら `HOLD`）。続けて入れるには、ポンプで管から補給され続ける必要がある。
   - 計算では、生データのタンクに液体があればその液体を使う。そのうえで、回っているポンプが管でスパウトに液体を送っていなければ、「タンクの中身を使い切ると止まる」と仮定に載せる（物は止めずに、入れ続けるとして計算する）。
@@ -605,11 +625,12 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-SPOUT-HOSE-PULLEY` ホースプーリー（`create:hose_pulley`）を液体の出どころとして読む：
   - 管がつながるのは、`facing` の反時計回りの面だけ（`HosePulleyBlock.hasPipeTowards`）。ほかの面から来た管は、ホースプーリーにつながらない。
   - 液体は、生データの `Tank`（Forge 1.18 は `FluidName`、1.21 は `Fluid.id` か `id`、Fabric は `Variant.fluid`）に液体があればその液体。空なら、ホースプーリーの真下を 128 ブロック（設定の `hosePulleyRange`、初期値 128）まで見て、空気でない最初のブロックが液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）ならその液体（ホースは空気の中を下り、液体に入って吸う）。どちらでもなければ出どころにしない。
-  - 出典：`fluids/hosePulley/HosePulleyBlock.java`（`hasPipeTowards`）、`fluids/hosePulley/HosePulleyBlockEntity.java`（`write` の `Tank`・`Offset`）、`infrastructure/config/CFluids.java`（`hosePulleyRange`）。真下の見方は、このアプリの決めごと（ホースの長さ `Offset` は見ない）。
+  - 深さは設定の `hosePulleyRange`（`[fluids]`。なければ初期値 128）。ホースプーリーのタンクは 3 バケツ（Fabric は 243000 droplet）。
+  - 出典：`fluids/hosePulley/HosePulleyBlock.java`（`hasPipeTowards`）、`fluids/hosePulley/HosePulleyBlockEntity.java`（`write` の `Tank`・`Offset`、タンクの大きさ）、`infrastructure/config/CFluids.java`（`hosePulleyRange`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（管の口は `facing` の反時計回りの面で同じ。#284）。真下の見方は、このアプリの決めごと（ホースの長さ `Offset` は見ない）。
 - `TP-SPOUT-VALVE` 液体のバルブ（`create:fluid_valve`）：
   - 管の軸は、`facing` の軸ではない。x・y・z の順で `facing` の軸を除いた2つのうち、`axis_along_first=false` なら1つ目、`true` なら2つ目（`FluidValveBlock.getPipeAxis`）。例：`facing=north` なら、`false` で x、`true` で y。回転の軸（`ST-AXIS-DIRECTIONAL`）とも違う。
   - 開くのは、バルブの回転数が正のときだけ（`FluidValveBlockEntity.onSpeedChanged` が、正なら開く向きに、0 か負なら閉じる向きに針を動かし、針に合わせて `enabled` を付け直す。閉じたバルブは液体を通さない）。計算では回転の計算の結果を使い、結果がないときは保存された `enabled` を使う。
-  - 出典：`fluids/pipes/valve/FluidValveBlock.java`（`getPipeAxis`）、`fluids/pipes/valve/FluidValveBlockEntity.java`（`onSpeedChanged`・`tick`・`ValvePipeBehaviour`）。Create 6.0 のソースで確かめた。0.5.1（Fabric）のソースはまだ見ていない。
+  - 出典：`fluids/pipes/valve/FluidValveBlock.java`（`getPipeAxis`）、`fluids/pipes/valve/FluidValveBlockEntity.java`（`onSpeedChanged`・`tick`・`ValvePipeBehaviour`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（0.5.1 も回転数が正 `speed > 0` のときだけ開く。#284）。
 - 出典：`fluids/spout/SpoutBlockEntity.java`（`below(2)`、`onItemReceived`・`whenItemHeld`）、`fluids/spout/FillingBySpout.java`、`fluids/transfer/GenericItemFilling.java`、`kinetics/belt/behaviour/BeltProcessingBehaviour.java`。液体の管のたどり方は、このアプリの決めごと。
 
 #### アイテムドレイン（`create:item_drain`）
@@ -623,7 +644,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   2. 材料に合う `create:emptying` のレシピ。2つ以上あれば ID の名前順で最初のもの（仮定に載せる）。
   3. なければ、液体の入った物：液体のバケツ（ID が `_bucket` で終わるもの。空のバケツと粉雪のバケツ `powder_snow_bucket` を除く）は、空のバケツ（`minecraft:bucket`）。
   4. どれでもなければ、物は変わらず、止まらずに通り抜ける。
-- 抜いた液体はドレインのタンク（1500 mB）に入り、管で運ばれる。抜く管がなければ、タンクが満杯になって止まる（`TP-JAM-DRAIN`）。計算では、管の先の液体の行き先と流量はたどらない（「この版で扱わないもの」の液体の流量）。
+- 抜いた液体はドレインのタンク（1500 mB。Fabric は 121500 droplet）に入り、管で運ばれる。抜く管がなければ、タンクが満杯になって止まる（`TP-JAM-DRAIN`）。計算では、管の先の液体の行き先と流量はたどらない（「この版で扱わないもの」の液体の流量）。
 - 先へ送る：反対の面の先のブロックが受け取るなら渡し、受け取らなければ放り出す。
 - 計算では：上からと、入れ物として入れた物（機械アーム・ファンネル）は、ドレインに置かれ、取り出すファンネル・機械アームで先へ。
 - 出典：`fluids/drain/ItemDrainBlockEntity.java`（`itemMovementPerTick`、`FILLING_TIME`）、`fluids/transfer/GenericItemEmptying.java`

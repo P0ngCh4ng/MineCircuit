@@ -84,3 +84,11 @@ export const DEFAULT_LOGISTICS = {
   /** `recipes.bulkCutting`（#282） */
   bulkCutting: false,
 } as const
+
+/** 液体の設定の初期値（docs/create-throughput.md「設定ファイルの項目」。#284） */
+export const DEFAULT_FLUIDS = {
+  /** `fluids.mechanicalPumpRange`（ブロック。TP-SPOUT-PUMP） */
+  mechanicalPumpRange: 16,
+  /** `fluids.hosePulleyRange`（ブロック。TP-SPOUT-HOSE-PULLEY） */
+  hosePulleyRange: 128,
+} as const

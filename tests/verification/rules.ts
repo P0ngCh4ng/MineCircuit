@@ -156,7 +156,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'ST-NBT-POS': stress('Minecraft の NbtUtils.writeBlockPos（1.20.5 から int 配列）'),
   // ---- 物の通り道・輸送量（create-throughput.md）。パスは Create の content/ から ----
   // 設定
-  'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing・bulkCutting）'),
+  'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing・bulkCutting）・CFluids.java（mechanicalPumpRange・hosePulleyRange）。Create Astral の実物で確かめた'),
   // 輸送
   'TP-BELT-RATE': tp('kinetics/belt/BeltBlockEntity.java の getBeltMovementSpeed、belt/transport/BeltInventory.java（間隔）'),
   'TP-ARM-RATE': tp('kinetics/mechanicalArm/ArmBlockEntity.java の chasedPointProgress、ArmInteractionPoint.java の extract'),
@@ -293,11 +293,12 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-FAN-RECIPE': tp('kinetics/fan/processing/AllFanProcessingTypes.java の canProcess・process、FanProcessing.java の処理時間'),
   'TP-FAN-ON-BELT': tp('kinetics/fan/AirCurrent.java の findAffectedHandlers、processing/FanProcessing.java の applyProcessing(TransportedItemStack)'),
   'TP-FAN-DROPPED': tp('kinetics/fan/AirCurrent.java の tickAffectedEntities、processing/FanProcessing.java の applyProcessing(ItemEntity)'),
-  'TP-SPOUT': tp('fluids/spout/SpoutBlockEntity.java・FillingBySpout.java、fluids/transfer/GenericItemFilling.java、kinetics/belt/behaviour/BeltProcessingBehaviour.java'),
-  'TP-SPOUT-VALVE': tp('content/fluids/pipes/valve/FluidValveBlock.java（getPipeAxis）・FluidValveBlockEntity.java（onSpeedChanged・ValvePipeBehaviour）'),
-  'TP-SPOUT-PUMP': tp('content/fluids/pump/PumpBlockEntity.java（distributePressureTo・isPullingOnSide・read）、fluids/FluidPropagator.java（getPumpRange）、infrastructure/config/CFluids.java（mechanicalPumpRange）'),
-  'TP-SPOUT-REFILL': tp('content/fluids/spout/SpoutBlockEntity.java（whenItemHeld）'),
-  'TP-SPOUT-HOSE-PULLEY': tp('content/fluids/hosePulley/HosePulleyBlock.java（hasPipeTowards）・HosePulleyBlockEntity.java（write）、infrastructure/config/CFluids.java（hosePulleyRange）'),
+  'TP-SPOUT': tp('fluids/spout/SpoutBlockEntity.java・FillingBySpout.java、fluids/transfer/GenericItemFilling.java（canFillGlassBottleInternally・fillItem）、kinetics/belt/behaviour/BeltProcessingBehaviour.java。液体のタグは Create Astral の jar（data/c/tags/fluids/）で確かめた'),
+  'TP-SPOUT-BUCKET': tp('AllFluids.java（HONEY・CHOCOLATE の bucket、0.5.1 の EmptyItemFluidStorage）、fluids/transfer/GenericItemFilling.java（canFillBucketInternally）。牛乳は milk-lib（0.5.1）の still_milk。バケツの ID は Create Astral の jar で確かめた'),
+  'TP-SPOUT-VALVE': tp('content/fluids/pipes/valve/FluidValveBlock.java（getPipeAxis）・FluidValveBlockEntity.java（onSpeedChanged・ValvePipeBehaviour）。0.5.1（Fabric）と 6.0 で同じ'),
+  'TP-SPOUT-PUMP': tp('content/fluids/pump/PumpBlockEntity.java（distributePressureTo・isPullingOnSide・read）、fluids/FluidPropagator.java（getPumpRange）、infrastructure/config/CFluids.java（mechanicalPumpRange）。0.5.1（Fabric）と 6.0 で同じ'),
+  'TP-SPOUT-REFILL': tp('content/fluids/spout/SpoutBlockEntity.java（whenItemHeld）。0.5.1（Fabric）と 6.0 で同じ'),
+  'TP-SPOUT-HOSE-PULLEY': tp('content/fluids/hosePulley/HosePulleyBlock.java（hasPipeTowards）・HosePulleyBlockEntity.java（write）、infrastructure/config/CFluids.java（hosePulleyRange）。0.5.1（Fabric）と 6.0 で同じ'),
   'TP-SPOUT-FLUID': tpApp('このアプリの決めごと（スパウトの生データのタンクと、液体の管をたどって液体を決める）'),
   'TP-ITEM-DRAIN': tp('fluids/drain/ItemDrainBlockEntity.java の itemMovementPerTick・FILLING_TIME、fluids/transfer/GenericItemEmptying.java'),
   'TP-CRAFTER': tp('kinetics/crafter/MechanicalCrafterBlockEntity.java の Phase・getCountDownSpeed・tryInsert・eject'),

@@ -84,7 +84,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 10
+export const JAR_SUMMARY_FORMAT = 11
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -330,6 +330,7 @@ export class ModpackLoader {
           assets: [],
           recipes: [],
           itemTags: {},
+          fluidTags: {},
         }
         try {
           await this.cache.put(key, summary)

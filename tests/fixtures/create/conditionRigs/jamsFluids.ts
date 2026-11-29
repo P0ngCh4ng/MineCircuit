@@ -1,8 +1,10 @@
 // 試験台：物が詰まる所と液体の通り道（#282・#284）。MineCircuit で開いて、問題・仮定・期待値を見る。
-import type { CalcResult } from '../../../../src/calc/calcPlugin'
+import type { CalcContext, CalcModpack, CalcResult } from '../../../../src/calc/calcPlugin'
 import { planBeltConnection } from '../../../../src/calc/create/createBeltConnector'
+import { runCreateStress } from '../../../../src/calc/create/createStressPlugin'
 import type { VirtualPort } from '../../../../src/calc/virtualPort'
 import { nbt, type NbtList, type RawNbt } from '../../../../src/domain/nbt'
+import type { Blueprint } from '../../../../src/domain/blueprint'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
 import { expectAssumption, expectIssue, expectRpm, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
@@ -209,16 +211,30 @@ function pumpDirectionRig(): BlueprintFixture {
 }
 
 /** 2本の列：北 (z=1) はポンプと水源の間に管 15 本、南 (z=4) は 16 本 */
-function pumpRangeRig(): BlueprintFixture {
-  const fx = rig().size([22, 5, 6])
+function pumpRangeRig(near = 15): BlueprintFixture {
+  const fx = rig().size([near + 7, 5, 6])
   const line = (z: number, pipes: number) => {
     spoutWithPump(fx, z, 'west', true)
     for (let i = 0; i < pipes; i++) fx.place([3 + i, 2, z], 'create:fluid_pipe', PIPE_X)
     waterSource(fx, [3 + pipes, 2, z])
   }
-  line(1, 15)
-  line(4, 16)
+  line(1, near)
+  line(4, near + 1)
   return fx
+}
+
+/** Create Astral の create-server.toml の `[fluids] mechanicalPumpRange`（defaultconfigs/ と、どちらのワールドも 25） */
+const ASTRAL_PUMP_RANGE = 25
+
+/** create-server.toml に `mechanicalPumpRange = 25` だけを書いた Modpack（Create Astral と同じ設定） */
+const ASTRAL_PUMP_CONFIG: CalcModpack = {
+  hasNamespace: (ns) => ns === 'create',
+  config: async (path) => (path === 'defaultconfigs/create-server.toml' ? `[fluids]\n\tmechanicalPumpRange = ${ASTRAL_PUMP_RANGE}\n` : null),
+}
+
+/** Modpack を渡されなければ、Create Astral と同じポンプの設定で計算する */
+function runWithAstralPumpRange(bp: Blueprint, ctx: CalcContext): Promise<CalcResult> {
+  return runCreateStress(bp, { ...ctx, pack: ctx.pack ?? ASTRAL_PUMP_CONFIG })
 }
 
 /**
@@ -420,24 +436,52 @@ export const JAM_FLUID_RIGS: readonly TestRig[] = [
   {
     id: 'fluid-2-pump-range',
     issue: 284,
-    title: 'ポンプと水源の間の管は 15 本まで（16 本では届かない）',
+    title: 'ポンプと水源の間の管は 15 本まで（16 本では届かない）。設定の初期値 mechanicalPumpRange = 16 のとき',
     rules: ['TP-SPOUT-PUMP'],
-    build: pumpRangeRig,
+    build: () => pumpRangeRig(),
     ports: [input('bucket-15', [1, 0, 1], 'minecraft:bucket'), input('bucket-16', [1, 0, 4], 'minecraft:bucket')],
     steps: [
+      `この試験台は設定の初期値（mechanicalPumpRange = 16）の決まりを見る。Create Astral の create-server.toml は mechanicalPumpRange = ${ASTRAL_PUMP_RANGE} なので、Astral では両方の列に入る（境目は fluid-2b-pump-range-astral で見る）`,
       '北の列はポンプと水源の間に管 15 本、南の列は 16 本',
       `${BUCKET_STEP}。北の列だけ入り、南の列は入らないかを見る`,
       '南の列の管を1本外して 15 本にする（水源も1つ西へ移す）。入るようになるかを見る',
     ],
     appChecks: [
+      'Modpack なし（内蔵の初期値）で開いたとき：',
       '北のスパウト (1, 2, 1) のプローブの「レシピ」に minecraft:water_bucket が出て、北のデポ (1, 0, 1) に minecraft:water_bucket が溜まる',
       `問題に「${JAM}${SPOUT_JAM}。管の先の minecraft:water は、回っているポンプでスパウトへ送られていない（ポンプから 16 ブロックより遠い）」が、南のスパウト (1, 2, 4) に出る`,
+      `Create Astral の Modpack を読んで開いたとき：設定の mechanicalPumpRange = ${ASTRAL_PUMP_RANGE} を使うので、南のデポ (1, 0, 4) にも minecraft:water_bucket が溜まり、問題は出ない`,
     ],
     watch: [
       { pos: [1, 2, 1], label: '北のスパウト（管 15 本）' },
       { pos: [1, 2, 4], label: '南のスパウト（管 16 本）' },
     ],
     check: (r) => [...expectWaterBucket(r, [1, 0, 1]), ...expectIssueAt(r, [1, 2, 4], '（ポンプから 16 ブロックより遠い）')],
+  },
+  {
+    id: 'fluid-2b-pump-range-astral',
+    issue: 284,
+    title: `Create Astral の設定（mechanicalPumpRange = ${ASTRAL_PUMP_RANGE}）では、ポンプと水源の間の管は ${ASTRAL_PUMP_RANGE - 1} 本まで（${ASTRAL_PUMP_RANGE} 本では届かない）`,
+    rules: ['TP-SPOUT-PUMP', 'TP-CONFIG'],
+    build: () => pumpRangeRig(ASTRAL_PUMP_RANGE - 1),
+    calc: runWithAstralPumpRange,
+    ports: [input('bucket-24', [1, 0, 1], 'minecraft:bucket'), input('bucket-25', [1, 0, 4], 'minecraft:bucket')],
+    steps: [
+      `Create Astral のワールドで置く（create-server.toml の [fluids] mechanicalPumpRange = ${ASTRAL_PUMP_RANGE}）`,
+      `北の列はポンプと水源の間に管 ${ASTRAL_PUMP_RANGE - 1} 本、南の列は ${ASTRAL_PUMP_RANGE} 本`,
+      `${BUCKET_STEP}。北の列だけ入り、南の列は入らないかを見る`,
+      `南の列の管を1本外して ${ASTRAL_PUMP_RANGE - 1} 本にする（水源も1つ西へ移す）。入るようになるかを見る`,
+    ],
+    appChecks: [
+      `Create Astral の Modpack を読んで開く（設定の mechanicalPumpRange = ${ASTRAL_PUMP_RANGE} を使う。Modpack なしでは初期値 16 になり、両方の列に問題が出る）`,
+      '北のスパウト (1, 2, 1) のプローブの「レシピ」に minecraft:water_bucket が出て、北のデポ (1, 0, 1) に minecraft:water_bucket が溜まる',
+      `問題に「${JAM}${SPOUT_JAM}。管の先の minecraft:water は、回っているポンプでスパウトへ送られていない（ポンプから ${ASTRAL_PUMP_RANGE} ブロックより遠い）」が、南のスパウト (1, 2, 4) に出る`,
+    ],
+    watch: [
+      { pos: [1, 2, 1], label: `北のスパウト（管 ${ASTRAL_PUMP_RANGE - 1} 本）` },
+      { pos: [1, 2, 4], label: `南のスパウト（管 ${ASTRAL_PUMP_RANGE} 本）` },
+    ],
+    check: (r) => [...expectWaterBucket(r, [1, 0, 1]), ...expectIssueAt(r, [1, 2, 4], `（ポンプから ${ASTRAL_PUMP_RANGE} ブロックより遠い）`)],
   },
   {
     id: 'fluid-3-hose-pulley',

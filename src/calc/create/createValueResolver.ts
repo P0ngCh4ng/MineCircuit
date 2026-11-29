@@ -4,7 +4,7 @@
 
 import { candidate, resolveWith, resolved, type Resolved } from '../provenance'
 import type { CreateServerConfig } from './createConfig'
-import { DEFAULT_CAPACITY, DEFAULT_IMPACT, DEFAULT_KINETICS, DEFAULT_LOGISTICS } from './createDefaults'
+import { DEFAULT_CAPACITY, DEFAULT_IMPACT, DEFAULT_FLUIDS, DEFAULT_KINETICS, DEFAULT_LOGISTICS } from './createDefaults'
 
 export class CreateValueResolver {
   /** config がなければ内蔵の初期値だけを使う */
@@ -66,6 +66,16 @@ export class CreateValueResolver {
   /** ソーがスタックごと切るか（#282） */
   bulkCutting(): Resolved<boolean> {
     return this.setting((c) => c.bulkCutting, DEFAULT_LOGISTICS.bulkCutting)
+  }
+
+  /** ポンプが圧力を届ける距離（ブロック。TP-SPOUT-PUMP。#284） */
+  pumpRange(): Resolved<number> {
+    return this.setting((c) => c.mechanicalPumpRange, DEFAULT_FLUIDS.mechanicalPumpRange)
+  }
+
+  /** ホースプーリーが液体を吸う深さ（ブロック。TP-SPOUT-HOSE-PULLEY。#284） */
+  hosePulleyRange(): Resolved<number> {
+    return this.setting((c) => c.hosePulleyRange, DEFAULT_FLUIDS.hosePulleyRange)
   }
 
   private stressValue(

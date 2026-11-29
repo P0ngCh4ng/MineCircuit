@@ -13,7 +13,7 @@ import {
   stripBom,
   type ModInfo,
 } from './modMetadata'
-import { ITEM_TAG_PATH, mergeItemTagFile, mergeItemTagFiles, readItemTagFile, type ItemTagFiles } from './itemTags'
+import { FLUID_TAG_PATH, ITEM_TAG_PATH, mergeItemTagFile, mergeItemTagFiles, readItemTagFile, type ItemTagFiles } from './itemTags'
 import type { ExtractedZip } from './partialZip'
 import { RECIPE_PATH, mayBeKnownRecipe, readRecipe, type ProcessingRecipe } from './recipes'
 
@@ -55,6 +55,8 @@ export interface JarSummary {
    * 入れ子のタグはたどらずにそのまま持つ。jar の中の jar の分は、外の jar の分のあとに足してある
    */
   readonly itemTags: ItemTagFiles
+  /** 液体のタグ（`data/<namespace>/tags/fluids/`、1.21 は tags/fluid/。#284）。形と持ち方はアイテムのタグと同じ */
+  readonly fluidTags: ItemTagFiles
 }
 
 /** jar の中の jar（Forge の JarJar、Fabric の jars）を読む深さ */
@@ -70,7 +72,7 @@ const NAME_KEY = /^(block|item|entity|fluid)\.[^.]+\.[^.]+$/
 
 const METADATA_FILES = new Set([FORGE_MODS_TOML, NEOFORGE_MODS_TOML, FABRIC_MOD_JSON, MANIFEST])
 
-/** jar の中で読むファイルか（Mod の情報、翻訳、ブロック状態の定義、jar の中の jar、レシピ、アイテムのタグ） */
+/** jar の中で読むファイルか（Mod の情報、翻訳、ブロック状態の定義、jar の中の jar、レシピ、アイテム・液体のタグ） */
 export function isWantedJarEntry(name: string): boolean {
   return (
     METADATA_FILES.has(name) ||
@@ -78,7 +80,8 @@ export function isWantedJarEntry(name: string): boolean {
     BLOCKSTATE_PATH.test(name) ||
     NESTED_JAR_PATH.test(name) ||
     RECIPE_PATH.test(name) ||
-    ITEM_TAG_PATH.test(name)
+    ITEM_TAG_PATH.test(name) ||
+    FLUID_TAG_PATH.test(name)
   )
 }
 
@@ -134,7 +137,7 @@ export function parseLenientJson(source: string): unknown {
 }
 
 function emptySummary(jar: string): JarSummary {
-  return { jar, mods: [], namespaces: [], lang: { ja_jp: {}, en_us: {} }, blockStates: {}, problems: [], assets: [], recipes: [], itemTags: {} }
+  return { jar, mods: [], namespaces: [], lang: { ja_jp: {}, en_us: {} }, blockStates: {}, problems: [], assets: [], recipes: [], itemTags: {}, fluidTags: {} }
 }
 
 /** 翻訳ファイルの JSON から、名前のキーだけを取り出す */
@@ -214,6 +217,7 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
   const nestedRecipes: ProcessingRecipe[] = []
   // jar の中の jar のタグ。レシピと同じく、外の jar のタグを読み終えてから足す
   const nestedTags: ItemTagFiles[] = []
+  const nestedFluidTags: ItemTagFiles[] = []
   const read = (name: string): string | null => (files[name] ? text(files[name]) : null)
 
   // Mod の情報
@@ -260,13 +264,16 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
       }
       continue
     }
-    const tag = ITEM_TAG_PATH.exec(name)
+    const itemTag = ITEM_TAG_PATH.exec(name)
+    const fluidTag = itemTag ? null : FLUID_TAG_PATH.exec(name)
+    const tag = itemTag ?? fluidTag
     if (tag) {
+      const tags = itemTag ? summary.itemTags : summary.fluidTags
       // 読めないタグは問題にしない（材料のタグが分からないだけ）
       try {
         const file = readItemTagFile(parseLenientJson(text(data)))
         const id = `${tag[1]}:${tag[2]}`
-        if (file) summary.itemTags[id] = mergeItemTagFile(Object.hasOwn(summary.itemTags, id) ? summary.itemTags[id] : undefined, file)
+        if (file) tags[id] = mergeItemTagFile(Object.hasOwn(tags, id) ? tags[id] : undefined, file)
       } catch {
         // 読めないタグは使わない
       }
@@ -275,7 +282,7 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     if (NESTED_JAR_PATH.test(name) && depth < MAX_NESTED_DEPTH) {
       const nestedName = `${jar}!/${name}`
       try {
-        mergeInto(summary, scan(nestedName, data, depth + 1), namespaces, nestedRecipes, nestedTags)
+        mergeInto(summary, scan(nestedName, data, depth + 1), namespaces, nestedRecipes, nestedTags, nestedFluidTags)
       } catch (e) {
         problems.push(`${name}: jar として読めません（${e instanceof Error ? e.message : String(e)}）`)
       }
@@ -290,13 +297,14 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     summary.recipes.push(r)
   }
   for (const tags of nestedTags) mergeItemTagFiles(summary.itemTags, tags)
+  for (const tags of nestedFluidTags) mergeItemTagFiles(summary.fluidTags, tags)
   summary.namespaces.push(...[...namespaces].sort())
   return summary
 }
 
 /**
  * jar の中の jar の結果を、外の jar の結果に足す。外の jar にあるものを優先する。
- * レシピは nestedRecipes に、アイテムのタグは nestedTags に置き、summarize の最後に足す
+ * レシピは nestedRecipes に、アイテムのタグは nestedTags に、液体のタグは nestedFluidTags に置き、summarize の最後に足す
  */
 function mergeInto(
   target: JarSummary,
@@ -304,6 +312,7 @@ function mergeInto(
   namespaces: Set<string>,
   nestedRecipes: ProcessingRecipe[],
   nestedTags: ItemTagFiles[],
+  nestedFluidTags: ItemTagFiles[],
 ): void {
   target.mods.push(...nested.mods)
   for (const ns of nested.namespaces) namespaces.add(ns)
@@ -315,5 +324,6 @@ function mergeInto(
   }
   nestedRecipes.push(...nested.recipes)
   nestedTags.push(nested.itemTags)
+  nestedFluidTags.push(nested.fluidTags)
   target.problems.push(...nested.problems.map((p) => `${nested.jar}: ${p}`))
 }

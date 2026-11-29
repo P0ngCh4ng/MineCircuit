@@ -261,6 +261,18 @@ describe('設定ファイル', () => {
       expect(values.bulkCutting()).toEqual({ value: false, source: 'builtin' })
     }
   })
+
+  it('[TP-CONFIG][TP-SPOUT-PUMP][TP-SPOUT-HOSE-PULLEY] [fluids] の mechanicalPumpRange・hosePulleyRange を読み、なければ初期値（16、128）（#284）', () => {
+    const path = 'saves/w/serverconfig/create-server.toml'
+    // Create Astral の設定
+    const astral = new CreateValueResolver(readCreateServerConfig('[fluids]\n\tmechanicalPumpRange = 25\n\thosePulleyRange = 64\n', path))
+    expect(astral.pumpRange()).toEqual({ value: 25, source: 'modpack', note: path })
+    expect(astral.hosePulleyRange()).toEqual({ value: 64, source: 'modpack', note: path })
+    for (const values of [new CreateValueResolver(readCreateServerConfig('[kinetics]\n', path)), new CreateValueResolver(null)]) {
+      expect(values.pumpRange()).toEqual({ value: 16, source: 'builtin' })
+      expect(values.hosePulleyRange()).toEqual({ value: 128, source: 'builtin' })
+    }
+  })
 })
 
 describe('輸送量・処理時間の分かれ道（#237）', () => {

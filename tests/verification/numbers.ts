@@ -48,6 +48,10 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createDefaults.ts#HAND_CRANK_SPEED': [game([32], ['ST-SOURCE-CRANK'])],
   'createDefaults.ts#STEAM_ENGINE_BASE_SPEED': [game([16], ['ST-SOURCE-STEAM-ENGINE'])],
   'createDefaults.ts#DEFAULT_LOGISTICS': [game([8], ['TP-CONFIG', 'TP-FUNNEL-RATE'], 'defaultExtractionTimer')],
+  'createDefaults.ts#DEFAULT_FLUIDS': [
+    game([16], ['TP-CONFIG', 'TP-SPOUT-PUMP'], 'mechanicalPumpRange'),
+    game([128], ['TP-CONFIG', 'TP-SPOUT-HOSE-PULLEY'], 'hosePulleyRange'),
+  ],
 
   // 回転のつながりと応力（kineticGraph.ts・kineticBlocks.ts・createRunning.ts）
   'kineticGraph.ts#SPEED_TOLERANCE': [app([65536], '回転数の比の相対誤差の許し（1/65536）', ['ST-STEP-RATIOS'])],
@@ -141,8 +145,6 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'mechanicalCrafter.ts#crafterPassTicks': [game([1000], ['TP-CRAFTER', 'TP-MOTION-CRAFTER'])],
   'mechanicalCrafter.ts#crafterCraftTicks': [game([2000], ['TP-CRAFTER', 'TP-MOTION-CRAFTER'])],
   'spoutDrain.ts#FILLING_TICKS': [game([20], ['TP-SPOUT'])],
-  'spoutDrain.ts#PUMP_RANGE': [game([16], ['TP-SPOUT-PUMP'], 'mechanicalPumpRange')],
-  'spoutDrain.ts#HOSE_PULLEY_RANGE': [game([128], ['TP-SPOUT-HOSE-PULLEY'], 'hosePulleyRange')],
   'spoutDrain.ts#dripstoneFluid': [game([16], ['TP-SPOUT-FLUID'], '鍾乳石が液体を探す深さ')],
 
   // 物の動きの表示（itemMotion.ts）

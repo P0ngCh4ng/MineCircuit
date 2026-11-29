@@ -4,7 +4,7 @@
 import type { CalcModpack } from '../calcPlugin'
 import { parseTomlSubset } from '../tomlSubset'
 
-/** create-server.toml から取り出した、応力の計算に使う値 */
+/** create-server.toml から取り出した、計算に使う値 */
 export interface CreateServerConfig {
   /** どのファイルから読んだか（Modpack のフォルダからの相対パス） */
   readonly path: string
@@ -24,6 +24,10 @@ export interface CreateServerConfig {
   readonly bulkPressing: boolean | null
   /** ソーがスタックごと切るか（`recipes.bulkCutting`。#282） */
   readonly bulkCutting: boolean | null
+  /** ポンプが圧力を届ける距離（`fluids.mechanicalPumpRange`。#284） */
+  readonly mechanicalPumpRange: number | null
+  /** ホースプーリーが液体を吸う深さ（`fluids.hosePulleyRange`。#284） */
+  readonly hosePulleyRange: number | null
   /** stressValues の版（v2 なら 2）。表がなければ null */
   readonly stressVersion: number | null
   /** ブロック名（`create:` なし）→ SU/RPM */
@@ -70,6 +74,8 @@ export function readCreateServerConfig(text: string, path: string): CreateServer
     extractionTimer: num('logistics.defaultExtractionTimer'),
     bulkPressing: bool('recipes.bulkPressing'),
     bulkCutting: bool('recipes.bulkCutting'),
+    mechanicalPumpRange: num('fluids.mechanicalPumpRange'),
+    hosePulleyRange: num('fluids.hosePulleyRange'),
     stressVersion: version,
     impact,
     capacity,

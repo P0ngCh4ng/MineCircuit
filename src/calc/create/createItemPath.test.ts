@@ -1713,13 +1713,17 @@ describe('スパウトとアイテムドレイン（#235）', () => {
     ])
   })
 
-  it('[TP-SPOUT] 水・溶岩でない液体のバケツは <液体>_bucket として仮定に載せる。Modpack がなくても Create の決まりは使う', () => {
-    const { result, log } = trace(spoutOnDepot(tank('create:chocolate')), [port([0, 0, 0], 'minecraft:bucket')], {}, null)
-    expect(sinkOf(result, '0,0,0', 'create:chocolate_bucket')).toBe(1)
+  it('[TP-SPOUT][TP-SPOUT-BUCKET] 表にない液体のバケツは <液体>_bucket として仮定に載せる。Modpack がなくても Create の決まりは使う', () => {
+    const { result, log } = trace(spoutOnDepot(tank('x:oil')), [port([0, 0, 0], 'minecraft:bucket')], {}, null)
+    expect(sinkOf(result, '0,0,0', 'x:oil_bucket')).toBe(1)
     expect(messages(log)).toEqual([
-      'スパウトのタンクの create:chocolate を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。',
-      'create:chocolate のバケツを create:chocolate_bucket とした',
+      'スパウトのタンクの x:oil を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。',
+      'x:oil のバケツを x:oil_bucket とした',
     ])
+    // 表にある液体（チョコレート）は、そのバケツ。仮定には載せない（#284）
+    const chocolate = trace(spoutOnDepot(tank('create:chocolate')), [port([0, 0, 0], 'minecraft:bucket')], {}, null)
+    expect(sinkOf(chocolate.result, '0,0,0', 'create:chocolate_bucket')).toBe(1)
+    expect(messages(chocolate.log)).not.toContain('create:chocolate のバケツを create:chocolate_bucket とした')
     const bottle = trace(spoutOnDepot(tank('create:honey')), [port([0, 0, 0], 'minecraft:glass_bottle')], {}, null)
     expect(sinkOf(bottle.result, '0,0,0', 'minecraft:glass_bottle')).toBe(1)
     expect(messages(bottle.log)).toEqual([
