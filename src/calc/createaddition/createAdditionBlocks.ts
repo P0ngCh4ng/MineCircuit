@@ -1,16 +1,14 @@
 // Create Crafts & Additions のブロックの規則（docs/createaddition-power.md「ブロック」「Create の回転とのやりとり」）。
-// 回るブロック（モーター・発電機・圧延機）は、Create のアドオンの表と同じ形（CREATE_ADDITION_KINETICS）で Create の計算に渡す。
-// Create の場所は import しない。形が同じなので、登録の場所（calc/builtinPlugins.ts）でそのまま渡せる。
+// 回るブロック（モーター・発電機・圧延機）は、Create のアドオンの表と同じ形で Create の計算に渡す（createAdditionKinetics.ts）。
 
 import { BlockState } from '../../domain/blockState'
-import type { Blueprint } from '../../domain/blueprint'
 import { isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import { nbt, type RawNbt } from '../../domain/nbt'
 import type { BlockSettingField, BlockSettings } from '../blockSettings'
-import type { CalcMode, CalcModpack } from '../calcPlugin'
+import type { CalcMode } from '../calcPlugin'
 import { nbtBoolean, nbtNumber } from '../nbtValues'
 import { resolved, type Resolved } from '../provenance'
-import { loadCaValues, type CaValues } from './createAdditionValues'
+import type { CaValues } from './createAdditionValues'
 
 export const CA_NAMESPACE = 'createaddition'
 
@@ -44,7 +42,7 @@ export function motorSetSpeed(be: RawNbt | null): Resolved<number> {
 export function motorActive(state: BlockState, be: RawNbt | null, mode: CalcMode): { active: boolean; note: string | null } {
   if (mode === 'running') {
     if (state.properties.powered === 'true') return { active: false, note: null }
-    return { active: true, note: '動かしたときなので、電気モーターは電気が足りるものとして回した（足りるかは電力の計算で見る）' }
+    return { active: true, note: '動かしたときなので、電気モーターは電気が来るなら回し始め、足りないネットワークのものは止めた' }
   }
   const saved = nbtBoolean(be, 'active')
   if (saved !== null) return { active: saved, note: null }
@@ -66,8 +64,11 @@ export function stressPerRpm(values: CaValues): Resolved<number> {
   return { ...max, value: max.value / 256 }
 }
 
-/** 回るブロックの形と値（CA-KIN-*）。回らないブロック、向きが読めないブロックは null */
-export function caKineticBlock(state: BlockState, be: RawNbt | null, mode: CalcMode, values: CaValues): CaKineticBlock | null {
+/**
+ * 回るブロックの形と値（CA-KIN-*）。回らないブロック、向きが読めないブロックは null。
+ * fed はモーターに電気が来るか（CA-MOTOR-FEED・CA-MOTOR-SETTLE）。false なら回転数 0 の動力源にする
+ */
+export function caKineticBlock(state: BlockState, be: RawNbt | null, mode: CalcMode, values: CaValues, fed = true): CaKineticBlock | null {
   if (state.id.namespace !== CA_NAMESPACE) return null
   const facing = caFacing(state)
   if (!facing) return null
@@ -79,7 +80,7 @@ export function caKineticBlock(state: BlockState, be: RawNbt | null, mode: CalcM
       const set = motorSetSpeed(be)
       const { active, note } = motorActive(state, be, mode)
       const signed = isNegative(facing) ? -set.value : set.value
-      const speed = active ? resolved(signed === 0 ? 0 : signed, set.source) : resolved(0, 'blueprint')
+      const speed = active && fed ? resolved(signed === 0 ? 0 : signed, set.source) : resolved(0, 'blueprint')
       return { axis, shaftFaces: [facing], impact: resolved(0, 'builtin'), source: { speed, capacity: stressPerRpm(values) }, notes: note ? [note] : [] }
     }
     case 'alternator':
@@ -91,18 +92,6 @@ export function caKineticBlock(state: BlockState, be: RawNbt | null, mode: CalcM
     default:
       return null
   }
-}
-
-/** Create の計算に渡すアドオンの表（calc/create/createAddons.ts の CreateKineticAddon と同じ形） */
-export const CREATE_ADDITION_KINETICS = {
-  namespace: CA_NAMESPACE,
-  async load(pack: CalcModpack | null, bp: Blueprint) {
-    const { values } = await loadCaValues(pack, bp)
-    return {
-      notes: [] as readonly string[],
-      block: (state: BlockState, be: RawNbt | null, mode: CalcMode) => caKineticBlock(state, be, mode, values),
-    }
-  },
 }
 
 /** 足りないときに補うプロパティ（どの版にもあるものだけ。docs/createaddition-power.md「ブロック」） */

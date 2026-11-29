@@ -18,7 +18,7 @@ import type {
   SpeedLevel,
 } from '../calcPlugin'
 import { resolved, type Provenance } from '../provenance'
-import { loadAddonTables, type CreateKineticAddon } from './createAddons'
+import { loadAddonTables, settleAddons, type CreateKineticAddon } from './createAddons'
 import { loadCreateConfig } from './createConfig'
 import { CREATE_BASIC_BLOCKS } from './createBasicBlocks'
 import { CREATE_BELT_TOOL } from './createBeltTool'
@@ -101,10 +101,16 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   const values = new CreateValueResolver(lookup.config)
   const addonTables = await loadAddonTables(addons, bp, ctx.pack)
   for (const table of addonTables.values()) for (const note of table.notes) log.add(note)
-  const graph = KineticGraph.build(bp, ctx.ports, values, log, ctx.mode ?? 'saved', addonTables)
+  const mode = ctx.mode ?? 'saved'
   const maxRotationSpeed = values.maxRotationSpeed()
   const disableStress = values.disableStress()
-  const evaluation = graph.evaluate({ maxRotationSpeed: maxRotationSpeed.value, disableStress: disableStress.value })
+  const solve = () => {
+    const g = KineticGraph.build(bp, ctx.ports, values, log, mode, addonTables)
+    return { graph: g, evaluation: g.evaluate({ maxRotationSpeed: maxRotationSpeed.value, disableStress: disableStress.value }) }
+  }
+  let { graph, evaluation } = solve()
+  // アドオンの表が回転の結果で答えを変えたら、計算し直す（#286。電気が足りない Crafts & Additions のモーターを止める）
+  while (settleAddons(addonTables, runningSpeeds(graph, evaluation), mode)) ({ graph, evaluation } = solve())
   if (disableStress.value) log.add('設定で応力が切ってある（disableStress）ので、過負荷にならない')
 
   const rpmAt = runningSpeeds(graph, evaluation)

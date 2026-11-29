@@ -87,6 +87,19 @@ describe('Crafts & Additions の電力のプラグイン', () => {
     expect((await runCreateAdditionPower(mill, { pack: null, ports: [], mode: 'running' })).summary).toEqual([])
   })
 
+  it('[CA-UNKNOWN-USE] 使う量の分からないブロックは、上限をまとめとプローブに出し、余りは出さない。つながらないものはプローブに出さない', async () => {
+    const bp = blueprintFixture()
+      .dataVersion(3955)
+      .place([0, 0, 0], 'createaddition:creative_energy')
+      .place([0, 1, 0], 'createaddition:tesla_coil', { facing: 'up', powered: 'false' })
+      .place([5, 5, 5], 'createaddition:tesla_coil', { facing: 'up', powered: 'false' })
+      .toBlueprint()
+    const r = await runCreateAdditionPower(bp, { pack: null, ports: [] })
+    expect(r.summary.map((s) => s.value.value)).toEqual(['発電 いくらでも / 使用 0 FE/t（ほかに最大 5,000 FE/t）', '発電 いくらでも / 使用 0 FE/t（ほかに最大 5,000 FE/t）'])
+    expect(r.probes?.map((p) => p.pos.join(','))).toEqual(['0,0,0', '0,1,0'])
+    expect(r.probes?.[1].values[1].value).toMatchObject({ value: '最大 5,000 FE/t（分からないので、受け取れる上限）', source: 'assumed' })
+  })
+
   it('前の結果の回転は、先に答えたものを使い、過負荷なら止まっているとみなす', () => {
     expect(earlierRotations(undefined)).toBeNull()
     expect(earlierRotations([{ pluginId: 'a', result: result() }])).toBeNull()

@@ -4,7 +4,7 @@
 
 import type { CalcPlugin } from './calcPlugin'
 import { createStressPlugin } from './create/createStressPlugin'
-import { CREATE_ADDITION_KINETICS } from './createaddition/createAdditionBlocks'
+import { CREATE_ADDITION_KINETICS } from './createaddition/createAdditionKinetics'
 import { createAdditionPowerPlugin } from './createaddition/createAdditionPowerPlugin'
 import { PluginRegistry } from './pluginRegistry'
 

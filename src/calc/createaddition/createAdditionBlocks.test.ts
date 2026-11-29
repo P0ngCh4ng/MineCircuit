@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { blueprintFixture, state } from '../../../tests/fixtures/blueprintFixture'
+import { state } from '../../../tests/fixtures/blueprintFixture'
 import { nbt } from '../../domain/nbt'
 import {
-  CREATE_ADDITION_KINETICS,
   caBlockSettings,
   caKineticBlock,
   completeCaState,
@@ -51,13 +50,6 @@ describe('Crafts & Additions の回るブロック', () => {
     expect(caKineticBlock(state('createaddition:alternator', { facing: 'sideways' }), null, 'saved', V17)).toBeNull()
     expect(caKineticBlock(state('createaddition:alternator'), null, 'saved', V17)).toBeNull()
     expect(caKineticBlock(state('create:shaft', { facing: 'up' }), null, 'saved', V17)).toBeNull()
-  })
-
-  it('Create に渡す表は、設計図の版の値で答える', async () => {
-    const bp = blueprintFixture().dataVersion(2975).place([0, 0, 0], 'createaddition:rolling_mill', { facing: 'east' }).toBlueprint()
-    const table = await CREATE_ADDITION_KINETICS.load(null, bp)
-    expect(table.notes).toEqual([])
-    expect(table.block(state('createaddition:rolling_mill', { facing: 'east' }), null, 'saved')?.impact.value).toBe(16)
   })
 })
 

@@ -13,7 +13,7 @@ import type { CalcContext, CalcModpack, CalcPlugin, CalcProbe, CalcResult, CalcS
 import { resolved, type Provenance } from '../provenance'
 import { CA_NAMESPACE, caBlockSettings, completeCaState } from './createAdditionBlocks'
 import { loadCaValues } from './createAdditionValues'
-import { evaluatePower, formatFe, posKey, type PowerDevice, type PowerEvaluation, type RpmLookup } from './powerNetwork'
+import { evaluatePower, formatFe, posKey, type MotorState, type PowerDevice, type PowerEvaluation, type RpmLookup } from './powerNetwork'
 
 export const CA_POWER_PLUGIN_ID = 'createaddition-power'
 
@@ -66,18 +66,32 @@ function feText(value: number): string {
   return value === Infinity ? 'いくらでも' : `${formatFe(value)} FE/t`
 }
 
+/** 使う量の分からないブロックの上限（CA-UNKNOWN-USE） */
+function unknownText(value: number): string {
+  return value > 0 ? `（ほかに最大 ${formatFe(value)} FE/t）` : ''
+}
+
+const MOTOR_STATE: Readonly<Record<MotorState, string>> = {
+  on: '回っている',
+  off: '止まっている',
+  'no-input': '止まっている（電気が来ていない）',
+  'no-source': '止まっている（電気の出どころがない）',
+  short: '止まる（電気が足りない）',
+}
+
 function summarize(e: PowerEvaluation, source: Provenance): CalcSummaryItem[] {
   if (e.networks.length === 0) return []
   const supply = e.networks.reduce((s, n) => s + n.supply, 0)
   const demand = e.networks.reduce((s, n) => s + n.demand, 0)
-  const items: CalcSummaryItem[] = [{ label: '電力の合計', value: resolved(`発電 ${feText(supply)} / 使用 ${feText(demand)}`, source) }]
+  const unknown = e.networks.reduce((s, n) => s + n.unknownDemand, 0)
+  const items: CalcSummaryItem[] = [{ label: '電力の合計', value: resolved(`発電 ${feText(supply)} / 使用 ${feText(demand)}${unknownText(unknown)}`, source) }]
   for (const n of e.networks) {
-    // CA-NET-SURPLUS。余りはまとめにだけ出す
+    // CA-NET-SURPLUS。余りはまとめにだけ出す。使う量の分からないブロックがあれば、余りは出さない（CA-UNKNOWN-USE）
     const surplus = n.supply - n.demand
-    const rest = surplus > 0 && surplus !== Infinity ? `（余り ${formatFe(surplus)} FE/t）` : ''
+    const rest = surplus > 0 && surplus !== Infinity && n.unknownDemand === 0 ? `（余り ${formatFe(surplus)} FE/t）` : ''
     items.push({
       label: `電力 ${n.index}`,
-      value: resolved(`発電 ${feText(n.supply)} / 使用 ${feText(n.demand)}${rest}`, source),
+      value: resolved(`発電 ${feText(n.supply)} / 使用 ${feText(n.demand)}${unknownText(n.unknownDemand)}${rest}`, source),
       pos: e.devices[n.devices[0]].pos,
       network: true,
     })
@@ -96,8 +110,10 @@ function deviceValues(d: PowerDevice, source: Provenance, hasRotations: boolean)
       return [
         { label: '設定の回転数', value: resolved(`${d.setSpeed} RPM`, 'blueprint') },
         { label: '使う量', value: resolved(feText(d.use), source) },
-        { label: '状態', value: resolved(d.active ? '回っている' : '止まっている', 'blueprint') },
+        { label: '状態', value: resolved(MOTOR_STATE[d.motorState!], 'blueprint') },
       ]
+    case 'unknown':
+      return [{ label: '使う量', value: resolved(`最大 ${feText(d.unknownUse)}（分からないので、受け取れる上限）`, 'assumed') }]
     case 'creative':
       return [{ label: '作る量', value: resolved('いくらでも', 'builtin') }]
     case 'accumulator':
@@ -120,9 +136,11 @@ function deviceValues(d: PowerDevice, source: Provenance, hasRotations: boolean)
 }
 
 function probes(e: PowerEvaluation, source: Provenance, hasRotations: boolean): CalcProbe[] {
-  return e.devices.map((d) => {
-    const network = e.networkAt.get(posKey(d.pos))!
-    return { pos: d.pos, network, values: [{ label: 'ネットワーク', value: resolved(`電力 ${network}`, 'blueprint') }, ...deviceValues(d, source, hasRotations)] }
+  return e.devices.flatMap((d) => {
+    // どこにもつながらない、使う量の分からないブロックはネットワークにしない
+    const network = e.networkAt.get(posKey(d.pos))
+    if (network === undefined) return []
+    return [{ pos: d.pos, network, values: [{ label: 'ネットワーク', value: resolved(`電力 ${network}`, 'blueprint') }, ...deviceValues(d, source, hasRotations)] }]
   })
 }
 

@@ -35,6 +35,20 @@ function line(fx = blueprintFixture().dataVersion(3955)): BlueprintFixture {
   return motor(fx, [5, 0, 0])
 }
 
+/** 発電機 → 電線 → モーターに、電気を出せる蓄電池（2段。下の段だけ EnergyContent を書く。null なら書かない）を足す */
+function withAccumulator(stored: number | null): BlueprintFixture {
+  const fx = blueprintFixture().dataVersion(3955)
+  fx.place([1, 0, 0], 'createaddition:alternator', { facing: 'east' })
+  connector(fx, [1, 1, 0], 'pull', [wire([4, 0, 0])])
+  connector(fx, [5, 1, 0], 'push', [wire([-4, 0, 0]), wire([-2, -1, 1])])
+  motor(fx, [5, 0, 0])
+  const bottom = { top: 'false', bottom: 'true' }
+  if (stored === null) fx.place([3, 0, 0], 'createaddition:modular_accumulator', bottom)
+  else fx.place([3, 0, 0], 'createaddition:modular_accumulator', bottom, nbt.compound({ EnergyContent: nbt.int(stored) }))
+  fx.place([3, 1, 0], 'createaddition:modular_accumulator', { top: 'true', bottom: 'false' })
+  return connector(fx, [3, 0, 1], 'pull', [wire([2, 1, -1])], 'connector', 'north')
+}
+
 function evaluate(fx: BlueprintFixture, rpm: number | null = 64, opts: { values?: CaValues; mode?: CalcMode; rpmAt?: RpmLookup } = {}) {
   const log = new AssumptionLog()
   const result = evaluatePower(fx.toBlueprint(), opts.values ?? V17, opts.mode ?? 'saved', opts.rpmAt ?? (() => rpm), log)
@@ -77,24 +91,41 @@ describe('電力のネットワーク', () => {
     expect(r.issues.find((i) => i.severity === undefined)?.positions).toEqual([[5, 0, 0]])
   })
 
-  it('[CA-NET-SHORTAGE] [CA-NET-GROUP] 電気を出せる蓄電池があれば警告にして、空になるまでの時間を出す。積んだ蓄電池は1つにする', () => {
-    const fx = line()
-    fx.place([3, 0, 0], 'createaddition:modular_accumulator', { top: 'false', bottom: 'true' }, nbt.compound({ EnergyContent: nbt.int(1000) }))
-    fx.place([3, 1, 0], 'createaddition:modular_accumulator', { top: 'true', bottom: 'false' })
-    connector(fx, [3, 0, 1], 'pull', [wire([2, 1, -1])], 'connector', 'north')
-    const r = evaluate(fx, 16)
+  it('[CA-NET-SHORTAGE] [CA-NET-GROUP] [CA-STORED] 蓄えのある蓄電池があれば警告にして、今の蓄えで空になるまでの時間を出す。積んだ蓄電池は1つにする', () => {
+    const r = evaluate(withAccumulator(2_000_000), 16)
     expect(r.networks).toHaveLength(1)
-    expect(r.networks[0]).toMatchObject({ storageCapacity: 4_000_000, storageStored: 1000 })
-    // 不足 38 FE/t。4,000,000 / 38 / 20 / 60 ≒ 87.7 分
-    expect(r.messages).toContain('warning:電力 1：作る量より 38 FE/t 多く使います。蓄電池が満タンからおよそ 87.7 分で空になり、モーターが止まります。')
+    expect(r.networks[0]).toMatchObject({ storageCapacity: 4_000_000, storageStored: 2_000_000 })
+    // 不足 38 FE/t。2,000,000 / 38 / 20 / 60 ≒ 43.9 分。上の段は EnergyContent がないので空
+    expect(r.messages).toContain('warning:電力 1：作る量より 38 FE/t 多く使います。蓄電池の今の蓄え（2,000,000 FE）でおよそ 43.9 分もち、そのあとモーターが止まります。')
     expect(r.log).toContain('隣り合う蓄電池は、1つに積んだものとみなした（生データの Controller は見ていない）')
+    expect(r.log).toContain('蓄電池の生データに EnergyContent がないので、空とみなした')
+    // 1 分より短ければ秒で出す。1000 / 38 / 20 ≒ 1.3 秒
+    expect(evaluate(withAccumulator(1000), 16).messages).toContain('warning:電力 1：作る量より 38 FE/t 多く使います。蓄電池の今の蓄え（1,000 FE）でおよそ 1 秒もち、そのあとモーターが止まります。')
   })
 
-  it('[CA-MOTOR-NO-POWER] 電気の来ないモーター、電源のないネットワークのモーターは警告', () => {
+  it('[CA-NET-SHORTAGE] [CA-STORED] 蓄電池が空なら、容量があってもエラー', () => {
+    for (const stored of [0, null]) {
+      const r = evaluate(withAccumulator(stored), 16)
+      expect(r.networks[0]).toMatchObject({ storageCapacity: 4_000_000, storageStored: 0, hasSource: true })
+      expect(r.messages).toContain('error:電力 1：電気が足りません（作る 22 FE/t、使う 60 FE/t）。ゲームではモーターが止まります。')
+    }
+  })
+
+  it('[CA-MOTOR-FEED] [CA-MOTOR-NO-POWER] 電気の入口がないモーター、出どころのないネットワークのモーターは回さず、警告', () => {
     const alone = motor(blueprintFixture().dataVersion(3955), [0, 0, 0])
-    expect(evaluate(alone).messages).toEqual(['warning:電気モーターに電気が来ていません。接続（電線から出す向き）か発電機をつないでください。'])
+    const r1 = evaluate(alone)
+    expect(r1.messages).toEqual(['warning:電気モーターに電気が来ていないので、回りません。接続（電線から出す向き）か発電機をつないでください。'])
+    expect(r1.devices[0]).toMatchObject({ active: false, use: 0, motorState: 'no-input' })
     const noSource = connector(motor(blueprintFixture().dataVersion(3955), [0, 0, 0]), [0, 1, 0], 'push')
-    expect(evaluate(noSource).messages).toEqual(['warning:電気モーターが、発電機・蓄電池・電源のどれにもつながっていません。'])
+    const r2 = evaluate(noSource)
+    expect(r2.messages).toEqual(['warning:電気モーターが、発電機・蓄えのある蓄電池・電源のどれにもつながっていないので、回りません。'])
+    expect(r2.devices.find((d) => d.kind === 'motor')?.motorState).toBe('no-source')
+    // 空の蓄電池だけにつながるモーターも回らない
+    const empty = withAccumulator(0)
+    empty.place([1, 0, 0], 'minecraft:air')
+    expect(evaluate(empty).devices.find((d) => d.kind === 'motor')?.motorState).toBe('no-source')
+    // 止めてあるモーターは、電気が来なくても警告しない
+    expect(evaluate(motor(blueprintFixture().dataVersion(3955), [0, 0, 0], 32, 0)).messages).toEqual([])
   })
 
   it('[CA-ADJ-OUTPUT] [CA-CREATIVE] 発電機と電源は、隣のモーター・蓄電池へ直接出す', () => {
@@ -156,30 +187,65 @@ describe('電力のネットワーク', () => {
     ])
   })
 
-  it('[CA-WIRE-LENGTH] [CA-WIRE-LARGE] 長すぎる電線と、大きい接続どうしの銅の電線はエラー', () => {
+  it('[CA-WIRE-LENGTH] [CA-WIRE-LARGE] [CA-WIRE-MUTUAL] 長すぎる電線と、大きい接続どうしの銅の電線はエラー。片方にしかない電線は数えない', () => {
     const fx = blueprintFixture().dataVersion(3955)
     connector(fx, [0, 0, 0], 'none', [wire([17, 0, 0])])
     connector(fx, [17, 0, 0], 'none', [wire([-17, 0, 0])], 'large_connector')
     connector(fx, [0, 1, 0], 'none', [wire([3, 0, 0], 0)], 'large_connector')
     connector(fx, [3, 1, 0], 'none', [wire([-3, 0, 0], 0)], 'large_connector')
     connector(fx, [0, 2, 0], 'none', [wire([3, 0, 0], 1)], 'large_connector')
-    connector(fx, [3, 2, 0], 'none', [], 'large_connector')
+    connector(fx, [3, 2, 0], 'none', [wire([-3, 0, 0], 1)], 'large_connector')
+    // 片方にしかない電線
+    connector(fx, [0, 3, 0], 'none', [wire([3, 0, 0])])
+    connector(fx, [3, 3, 0], 'none', [])
     const r = evaluate(fx)
     expect(r.messages).toEqual([
       'error:電線が長すぎます（17 ブロック。上限 16）。ゲームではこの電線を張れません。',
       'error:大きい接続どうしは、銅の電線ではつなげません。金かエレクトラムの電線にしてください。',
+      'warning:電線の先（3, 3, 0）の接続に、この電線が書かれていません。電気が届くかが分からないので、計算に入れていません。',
     ])
     expect(r.wires).toBe(3)
+    expect(r.networkAt.get('0,3,0')).not.toBe(r.networkAt.get('3,3,0'))
   })
 
-  it('[CA-LIGHT-USE] [CA-UNKNOWN-BLOCK] 明かり付きの接続は 1 FE/t 使う。知らないブロックは仮定に載せ、圧延機は載せない', () => {
-    const fx = line()
+  it('[CA-LIGHT-USE] [CA-UNKNOWN-BLOCK] 明かり付きの接続は 1 FE/t 使う。電気を受け取れない知らないブロックは仮定に載せ、圧延機は載せない', () => {
+    const fx = blueprintFixture().dataVersion(3955)
+    fx.place([1, 0, 0], 'createaddition:alternator', { facing: 'east' })
+    connector(fx, [1, 1, 0], 'pull', [wire([4, 0, 0])])
+    connector(fx, [5, 1, 0], 'push', [wire([-4, 0, 0]), wire([0, 0, 1])])
+    motor(fx, [5, 0, 0])
     connector(fx, [5, 1, 1], 'none', [wire([0, 0, -1])], 'small_light_connector')
     fx.place([0, 3, 0], 'createaddition:tesla_coil', { facing: 'up', powered: 'false' })
     fx.place([0, 4, 0], 'createaddition:rolling_mill', { facing: 'east' })
     const r = evaluate(fx)
     expect(r.networks[0].demand).toBe(61)
     expect(r.log).toEqual(['createaddition:tesla_coil の電気の出入りは計算に入れていない'])
+    // どこにもつながらない知らないブロックは、ネットワークにしない
+    expect(r.networks).toHaveLength(1)
+    expect(r.networkAt.has('0,3,0')).toBe(false)
+  })
+
+  it('[CA-UNKNOWN-USE] [CA-NET-SHORTAGE] 電気を受け取れる知らないブロックは、受け取れる上限まで使うとみなす。上限で足りなければ警告だけ', () => {
+    // 出す接続（出力の上限 1000）の先のテスラコイルと、発電機の隣のテスラコイル（generator_max_output 5000）
+    const fx = line()
+    connector(fx, [1, 1, 1], 'push', [wire([0, 0, -1])], 'connector', 'up')
+    fx.place([1, 2, 1], 'createaddition:tesla_coil', { facing: 'up', powered: 'false' })
+    fx.place([1, 0, 1], 'createaddition:tesla_coil', { facing: 'up', powered: 'false' })
+    const r = evaluate(fx)
+    expect(r.networks.map((n) => n.unknownDemand)).toEqual([5000, 1000])
+    expect(r.networks[0]).toMatchObject({ supply: 90, demand: 60, unknownDemand: 5000 })
+    expect(r.log).toContain('createaddition:tesla_coil の使う量は分からないので、受け取れる上限（1,000 FE/t）まで使うとみなした')
+    expect(r.log).toContain('createaddition:tesla_coil の使う量は分からないので、受け取れる上限（5,000 FE/t）まで使うとみなした')
+    expect(r.messages).toEqual([
+      'warning:電線の先（1, 1, 0）の接続に、この電線が書かれていません。電気が届くかが分からないので、計算に入れていません。',
+      'warning:電力 1：使う量の分からないブロックが上限（5,000 FE/t）まで使うと、電気が足りません（作る 90 FE/t、使う最大 5,060 FE/t）。',
+    ])
+    // 動かしたときも、上限で足りないだけならモーターは止めない
+    expect(evaluate(fx, 64, { mode: 'running' }).devices.find((d) => d.kind === 'motor')?.motorState).toBe('on')
+    // クリエイティブの電源なら足りる
+    const creative = blueprintFixture().dataVersion(3955).place([0, 0, 0], 'createaddition:creative_energy')
+    creative.place([0, 1, 0], 'createaddition:tesla_coil', { facing: 'up', powered: 'false' })
+    expect(evaluate(creative).issues).toEqual([])
   })
 
   it('[CA-MOTOR-ACTIVE] 動かしたときは、active でなく powered で決める', () => {
@@ -187,7 +253,13 @@ describe('電力のネットワーク', () => {
     motor(line(fx), [5, 0, 0], 32, 0)
     const r = evaluate(fx, 64, { mode: 'running' })
     expect(r.networks[0].demand).toBe(60)
-    expect(r.log).toEqual(['動かしたときなので、電気モーターは電気が足りるものとして回した（足りるかは電力の計算で見る）'])
+    expect(r.log).toEqual(['動かしたときなので、電気モーターは電気が来るなら回し始め、足りないネットワークのものは止めた'])
+  })
+
+  it('[CA-MOTOR-SETTLE] 動かしたときは、足りないネットワークのモーターを止まるとする。保存された状態では止めない', () => {
+    expect(evaluate(line(), 16, { mode: 'running' }).devices.find((d) => d.kind === 'motor')?.motorState).toBe('short')
+    expect(evaluate(line(), 16).devices.find((d) => d.kind === 'motor')?.motorState).toBe('on')
+    expect(evaluate(line(), 64, { mode: 'running' }).devices.find((d) => d.kind === 'motor')?.motorState).toBe('on')
   })
 
   it('[CA-NET-SHORTAGE] モーターがなくても足りなければエラー。位置はネットワークの先頭のブロック', () => {
