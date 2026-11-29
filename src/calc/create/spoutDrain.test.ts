@@ -43,6 +43,12 @@ describe('スパウトの液体（#235）', () => {
     expect(tankFluid(tanks('InputTanks', { id: nbt.string('minecraft:flowing_lava') }))).toBe('minecraft:lava')
     expect(tankFluid(nbt.compound({ TankContent: nbt.compound({ FluidName: nbt.string('minecraft:lava') }) }))).toBe('minecraft:lava')
     expect(tankFluid(null)).toBeNull()
+    // Fabric（Create Astral で保存した形）：TankContent の Variant.fluid。量は droplet
+    const fabric = (fluid: string) =>
+      nbt.compound({ Variant: nbt.compound({ fluid: nbt.string(fluid) }), Capacity: nbt.long(81000n), Amount: nbt.long(81000n) })
+    expect(tankFluid(nbt.compound({ Tanks: nbt.list('compound', [nbt.compound({ TankContent: fabric('create:honey') })]) }))).toBe('create:honey')
+    expect(tankFluid(nbt.compound({ TankContent: fabric('minecraft:water') }))).toBe('minecraft:water')
+    expect(tankFluid(nbt.compound({ TankContent: fabric('minecraft:empty') }))).toBeNull()
     expect(tankFluid(nbt.compound({ Tanks: nbt.list('string', [nbt.string('x')]) }))).toBeNull()
     expect(stillFluid('minecraft:flowing_water')).toBe('minecraft:water')
   })
@@ -340,6 +346,7 @@ describe('ホースプーリー（#284）', () => {
     expect(pulley(NORTH, nbt.compound({ Tank: nbt.compound({ Fluid: nbt.compound({ id: nbt.string('create:honey') }) }) }))).toBe('create:honey')
     expect(pulley(NORTH, nbt.compound({ Tank: nbt.compound({ id: nbt.string('minecraft:flowing_lava') }) }))).toBe('minecraft:lava')
     expect(pulley(NORTH, nbt.compound({ Tank: nbt.compound({ FluidName: nbt.string('minecraft:empty') }) }), [WATER])).toBe('minecraft:water')
+    expect(pulley(NORTH, nbt.compound({ Tank: nbt.compound({ Variant: nbt.compound({ fluid: nbt.string('minecraft:lava') }) }) }))).toBe('minecraft:lava')
   })
 })
 

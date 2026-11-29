@@ -171,6 +171,14 @@ describe('ベイスンの条件', () => {
     // タンクが別の液体なら止まる
     const lava = trace(basinRig(null, tank('minecraft:lava')), [port([0, 1, 0], 'minecraft:sand')], speeds, pack2)
     expect(used(lava.result, '0,1,0')).toBeUndefined()
+    // Fabric（Variant.fluid）のタンクも読む
+    const fabricTank = nbt.compound({
+      InputTanks: nbt.list('compound', [
+        nbt.compound({ TankContent: nbt.compound({ Variant: nbt.compound({ fluid: nbt.string('minecraft:water') }), Amount: nbt.long(81000n) }) }),
+      ]),
+    })
+    const fabric = trace(basinRig(null, fabricTank), [port([0, 1, 0], 'minecraft:sand')], speeds, pack2)
+    expect(used(fabric.result, '0,1,0')).toBe('create:mixing/clay')
     // InputTanks が一覧でなければ空
     const broken = trace(basinRig(null, nbt.compound({ InputTanks: nbt.int(1) })), [port([0, 1, 0], 'minecraft:sand')], speeds, pack2)
     expect(used(broken.result, '0,1,0')).toBeUndefined()

@@ -26,8 +26,19 @@ export function stillFluid(id: string): string {
 /** 生データのタンクの液体と量 */
 interface TankContent {
   readonly fluid: string
-  /** 量（1.18 は `Amount`、1.21 は `amount`）。なければ null */
+  /**
+   * 量（1.18 は `Amount`、1.21 は `amount`）。なければ null。
+   * 単位は保存したままの数：Forge は mB、Fabric は droplet（1 mB = 81）。レシピの量も同じ単位で書かれているので、そのまま比べる
+   */
   readonly amount: number | null
+}
+
+/**
+ * 液体の入れ物（`TankContent`・ホースプーリーの `Tank` など）の液体の ID。
+ * Forge は `FluidName`（1.21 は `id`）、Fabric は `Variant` の `fluid`。なければ null
+ */
+export function savedFluidName(c: NbtCompound | null): string | null {
+  return nbtString(c, 'FluidName') ?? nbtString(c, 'id') ?? nbtString(nbtCompound(c, 'Variant'), 'fluid')
 }
 
 /** 生データのタンクの液体（`Tanks`・`InputTanks`・`OutputTanks` の `TankContent`、または `TankContent`）。空なら null */
@@ -39,7 +50,7 @@ export function tankFluid(be: RawNbt | null): string | null {
 function tankContent(be: RawNbt | null): TankContent | null {
   if (!be) return null
   const fromContent = (c: NbtCompound | null): TankContent | null => {
-    const name = nbtString(c, 'FluidName') ?? nbtString(c, 'id')
+    const name = savedFluidName(c)
     if (name === null || EMPTY_FLUIDS.has(name)) return null
     return { fluid: stillFluid(name), amount: nbtNumber(c, 'Amount') ?? nbtNumber(c, 'amount') }
   }
@@ -160,7 +171,7 @@ function hosePulleyFluid(bp: Blueprint, pos: Vec3, s: BlockState, entered: Direc
   const facing = s.properties.facing
   if (!facing || !isDirection(facing) || clockwise(facing) !== entered) return null
   const tank = nbtCompound(bp.blockEntityAt(pos), 'Tank')
-  const name = nbtString(tank, 'FluidName') ?? nbtString(tank, 'id') ?? nbtString(nbtCompound(tank, 'Fluid'), 'id')
+  const name = savedFluidName(tank) ?? nbtString(nbtCompound(tank, 'Fluid'), 'id')
   if (name !== null && !EMPTY_FLUIDS.has(name)) return stillFluid(name)
   for (let depth = 1; depth <= HOSE_PULLEY_RANGE; depth++) {
     const below = bp.get([pos[0], pos[1] - depth, pos[2]])
@@ -321,8 +332,7 @@ export function inputTankFluids(be: RawNbt | null): string[] {
   const found = new Set<string>()
   for (const t of list.value) {
     if (t.type !== 'compound') continue
-    const c = nbtCompound(t, 'TankContent')
-    const name = nbtString(c, 'FluidName') ?? nbtString(c, 'id')
+    const name = savedFluidName(nbtCompound(t, 'TankContent'))
     if (name !== null && !EMPTY_FLUIDS.has(name)) found.add(stillFluid(name))
   }
   return [...found].sort()
