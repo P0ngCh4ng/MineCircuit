@@ -360,6 +360,23 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 
 命令を実行中だけ回転を伝え、待機中は出力側を切る。実行中の状態は時間で変わるので、**待機中（powered=true のクラッチと同じ）とみなし**、仮定に載せる。
 
+### レッドストーンの信号（#281）
+
+`ST-REDSTONE-SAVED`
+
+クラッチ・ギアシフト・調整できるチェーンギアシフト・ガントリーのシャフトは、レッドストーンの信号で回転の伝え方を変える。信号は計算しない（回路はたどらない）。設計図に保存した状態を使う。
+
+| ブロック | 保存した状態 | 信号が入っているとき | ゲームが付け直すとき |
+| --- | --- | --- | --- |
+| `clutch` | `powered` | 2つの面の間を切る（`ST-FACE-CLUTCH`） | 隣が変わったとき（`GearshiftBlock.neighborChanged`。クラッチも同じ） |
+| `gearshift` | `powered` | 片側の回る向きを逆にする（`ST-FACE-GEARSHIFT`） | 隣が変わったとき（`GearshiftBlock.neighborChanged`） |
+| `adjustable_chain_gearshift` | 生データの `Signal`（強さ 0〜15） | チェーンでつながる先との比を変える（`ST-LINK-CHAIN`）。ブロック状態の `powered` は見た目だけで、比には使わない | 隣が変わったとき、置いたとき、40 tick ごと（`ChainGearshiftBlockEntity.neighbourChanged`・`lazyTick`。読み込んでから 2 秒のうちに付け直す） |
+| `gantry_shaft` | `powered` | 台車を動かさず、台車の歯車を回す（`ST-LINK-GANTRY`） | 隣が変わったとき。同じ向きで並んだシャフトにも伝わる（`GantryShaftBlock.neighborChanged`・`shouldBePowered`） |
+
+- 信号が入っていて、切る・逆にする・比を変える・台車の歯車を回すときは、信号の源が設計図の外にあるかもしれないので、仮定に載せる（ゲームでは、置いた所の信号で付け直す）。
+- 保存した状態がない（`powered` のプロパティがない、生データがない、`Signal` がない）ときは、信号は入っていないとして、仮定に載せる。
+- 出典は `content/kinetics/transmission/GearshiftBlock.java`・`ClutchBlockEntity.java`・`GearshiftBlockEntity.java`、`chainDrive/ChainGearshiftBlock.java`・`ChainGearshiftBlockEntity.java`、`gantry/GantryShaftBlock.java`・`GantryShaftBlockEntity.java`。0.5.1（Fabric）と 6.0 で同じ（違うのは書き方だけ）。
+
 ### ブロック自身の回転数（ギアボックス・ギアシフト）
 
 `ST-FACE-OWN-SPEED`
@@ -601,7 +618,7 @@ Create の `KineticNetwork.calculateCapacity` は、動力源の **生む回転�
 - `ST-RESULT-ISSUES` `issues`：向きの衝突、速度の衝突、速度超過、回転数が足りない機械、ブロック状態の不足。ネットワーク全体の問題（過負荷）はネットワークごとに1件にまとめる（#153）。
   - 警告（`severity: 'warning'`）として、動力源につながっていないネットワークと止まっているネットワーク。これもネットワークごとに1件。警告は組み立て途中の設計図で多く出るので、3D・2D表示では強調しない。重さの段階の整理は #159。
   - まとめた問題は、位置（`pos`）にネットワークのブロックを1つ、`positions` にネットワークの全ブロックを入れ、文に「（ブロック n 個）」を添える。3D・2D表示の強調は `positions` の全部に付ける。
-- `assumptions`：範囲外を空気とみなした位置、nbt がなく仮定した動力源、シーケンスギアシフトを待機中とみなしたこと、扱わないブロック。
+- `assumptions`：範囲外を空気とみなした位置、nbt がなく仮定した動力源、シーケンスギアシフトを待機中とみなしたこと、保存した信号の状態を使ったこと（`ST-REDSTONE-SAVED`）、扱わないブロック。
 
 - `rotations`：回るブロックごとの回転（表示部分の色分け）。`rpm` は Create の回転数をそのまま入れる。Create の回転数の符号（上の「単位と符号」）は、共通の形（`CalcRotation`：軸の正の向きから見て反時計回りが正）と同じなので、直さない。速さの段階は、0 なら止まっている、`kinetics.stats.fastSpeed`（初期値 100）以上なら高速、`mediumSpeed`（初期値 30）以上なら中速、それより遅ければ低速（回転数の絶対値で比べる）。過負荷のネットワークは止まる前の回転数で段階を決め、`overloaded` を立てる。
 

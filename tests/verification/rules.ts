@@ -98,6 +98,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'ST-FACE-GEARSHIFT': stress('content/kinetics/transmission/GearshiftBlockEntity.java の getRotationSpeedModifier', ABC),
   'ST-FACE-CLUTCH': stress('content/kinetics/transmission/ClutchBlockEntity.java の getRotationSpeedModifier', ABC),
   'ST-FACE-SEQUENCED-GEARSHIFT': stress('content/kinetics/transmission/sequencer/SequencedGearshiftBlockEntity.java の getRotationSpeedModifier', ABC),
+  'ST-REDSTONE-SAVED': stress('content/kinetics/transmission/GearshiftBlock.java の neighborChanged、chainDrive/ChainGearshiftBlockEntity.java の neighbourChanged・lazyTick・Signal、gantry/GantryShaftBlock.java の neighborChanged・shouldBePowered'),
   'ST-FACE-OWN-SPEED': stress('content/kinetics/RotationPropagator.java の getAxisModifier、content/kinetics/base/DirectionalShaftHalvesBlockEntity の getSourceFacing（GearboxBlockEntity・SplitShaftBlockEntity）', ABC),
   // 動力源
   'ST-SOURCE-CREATIVE-MOTOR': stress('content/kinetics/motor/CreativeMotorBlockEntity.java の getGeneratedSpeed', ABC),
@@ -215,7 +216,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-PATH-MERGE': tpApp('このアプリのたどり方（同じ物をまとめる）'),
   'TP-PATH-MULTI-INGREDIENT': tpApp('このアプリの仮定（材料が2つ以上のレシピ）'),
   'TP-PATH-STOPPED': tp('kinetics/base/KineticBlockEntity の getSpeed（回転数 0 で動かない）'),
-  'TP-PATH-REDSTONE': tp('logistics/funnel/FunnelBlock の powered、mechanicalArm/ArmBlockEntity・depot/EjectorBlockEntity の Powered、chute/SmartChuteBlock の powered（どれも隣の信号 hasNeighborSignal で付け直す）'),
+  'TP-PATH-REDSTONE': tp('logistics/funnel/FunnelBlock の powered、mechanicalArm/ArmBlockEntity・depot/EjectorBlockEntity の Powered、chute/SmartChuteBlock の powered、kinetics/deployer/DeployerBlockEntity の Powered（redstoneLocked。どれも隣の信号 hasNeighborSignal で付け直す）'),
   'TP-PATH-BATCH': tpApp('このアプリの仮定（64 個まとめて入れたときの処理時間）'),
   'TP-SAW-BULK': tp('kinetics/saw/SawBlockEntity.java の withSlotLimit(!bulkCutting)、processing/recipe/ProcessingInventory.java の getSlotLimit、infrastructure/config/CRecipes.java の bulkCutting'),
   'TP-SAW-FILTER': tp('kinetics/saw/SawBlockEntity.java の getRecipes（outputMatchesFilter）・start（RecipeIndex、レシピがなければ 10 tick）・applyRecipe'),
@@ -301,6 +302,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-ITEM-DRAIN': tp('fluids/drain/ItemDrainBlockEntity.java の itemMovementPerTick・FILLING_TIME、fluids/transfer/GenericItemEmptying.java'),
   'TP-CRAFTER': tp('kinetics/crafter/MechanicalCrafterBlockEntity.java の Phase・getCountDownSpeed・tryInsert・eject'),
   'TP-CRAFTER-GRID': tp('kinetics/crafter/RecipeGridHandler.java・ConnectedInputHandler.java・MechanicalCrafterBlock.getTargetDirection'),
+  'TP-CRAFTER-SIGNAL': tp('kinetics/crafter/MechanicalCrafterBlockEntity.java の tick（wasPoweredBefore）・checkCompletedRecipe、RecipeGridHandler.getAllCraftersOfChainIf（poweredStart）'),
   'TP-CRAFTER-RECIPE': tp('kinetics/crafter/RecipeGridHandler.tryToApplyRecipe・MechanicalCraftingRecipe.java・MechanicalCraftingInput.java'),
   // 律速
   'TP-BOTTLENECK-USAGE': tpApp('このアプリの計算（使用率、#168）'),

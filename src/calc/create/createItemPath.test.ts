@@ -669,16 +669,21 @@ describe('物の通り道', () => {
     expect(sinkOf(east, '2,1,0', 'minecraft:coal')).toBe(1)
   })
 
-  it('[TP-BLOCK-DEPLOYER-HAND][TP-MOTION-DEPLOYER-HAND] デプロイヤーの手：2つ先のブレイズバーナーに燃料を入れる', () => {
+  it('[TP-BLOCK-DEPLOYER-HAND][TP-MOTION-DEPLOYER-HAND][TP-PATH-REDSTONE] デプロイヤーの手：2つ先のブレイズバーナーに燃料を入れる。信号が入っていれば手に残る', () => {
     const points = nbt.list('compound', [
       nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.compound({ X: nbt.int(-1), Y: nbt.int(0), Z: nbt.int(0) }), Mode: nbt.string('TAKE') }),
       nbt.compound({ Type: nbt.string('create:deployer'), Pos: nbt.compound({ X: nbt.int(0), Y: nbt.int(0), Z: nbt.int(1) }), Mode: nbt.string('DEPOSIT') }),
     ])
-    const build = (mode: string, target: string) =>
+    const build = (mode: string, target: string, powered: boolean | null = false) =>
       blueprintFixture()
-        .place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: points }))
+        .place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: points, Powered: nbt.byte(0) }))
         .place([0, 0, 0], 'create:depot')
-        .place([1, 0, 1], 'create:deployer', { facing: 'up', axis_along_first: 'false' }, nbt.compound({ Mode: nbt.string(mode) }))
+        .place(
+          [1, 0, 1],
+          'create:deployer',
+          { facing: 'up', axis_along_first: 'false' },
+          nbt.compound({ Mode: nbt.string(mode), ...(powered === null ? {} : { Powered: nbt.byte(powered ? 1 : 0) }) }),
+        )
         .place([1, 2, 1], target, { blaze: 'smouldering', facing: 'east' })
     const speeds = (deployer: number) => ({ '1,0,0': 64, '1,0,1': deployer })
     const { result, log } = trace(build('USE', 'create:blaze_burner'), [port([0, 0, 0], 'minecraft:coal', 1)], speeds(16))
@@ -699,6 +704,15 @@ describe('物の通り道', () => {
     const stopped = trace(build('USE', 'create:blaze_burner'), [port([0, 0, 0], 'minecraft:coal', 1)], speeds(0)).result
     expect(rateOf(stopped, '1,2,1', 'minecraft:coal')).toBe(0)
     expect(at(stopped, '1,0,1')?.notes).toContain('止まっているので、物はここで止まる')
+
+    // 信号が入っていれば動かず、物は手に残る。保存した状態がなければ、入っていないとして燃料を入れる
+    const powered = trace(build('USE', 'create:blaze_burner', true), [port([0, 0, 0], 'minecraft:coal', 1)], speeds(16))
+    expect(rateOf(powered.result, '1,2,1', 'minecraft:coal')).toBe(0)
+    expect(at(powered.result, '1,0,1')?.notes).toContain('レッドストーンの信号が入っているので動かず、物は手に残る')
+    expect(messages(powered.log)).toContain('デプロイヤーに信号が入っている（保存した状態）ので止まるとした。信号の源が設計図の外なら、置いた所では変わる')
+    const unknown = trace(build('USE', 'create:blaze_burner', null), [port([0, 0, 0], 'minecraft:coal', 1)], speeds(16))
+    expect(rateOf(unknown.result, '1,2,1', 'minecraft:coal')).toBe(1)
+    expect(messages(unknown.log)).toContain('デプロイヤーに信号が入っているか分からない（保存した状態がない）ので、入っていないとした')
   })
 
   it('[TP-BLOCK-BLAZE-BURNER] ブレイズバーナー：機械アームが入れた物は燃料として燃え、溜まらない。燃料になるかは仮定に載せる', () => {
@@ -1815,10 +1829,12 @@ describe('メカニカルクラフター（#235）', () => {
     expect(at(wrong.result, '0,0,0')).toBeUndefined()
   })
 
-  it('[TP-CRAFTER] 材料が届かないクラフター、止まっている組、Modpack がないときは組み立てない。カバー付きのクラフターは受け取らない', () => {
+  it('[TP-CRAFTER][TP-CRAFTER-SIGNAL] 材料が届かないクラフター、止まっている組、Modpack がないときは組み立てない。カバー付きのクラフターは受け取らない', () => {
     const iron = [port([1, 2, 0], 'minecraft:iron_ingot'), port([1, 1, 0], 'minecraft:iron_ingot')]
     const missing = trace(square(), iron, allAt(SQUARE, 32), CRAFT_BOOK)
-    expect(messages(missing.log)).toEqual(['材料が届かないクラフター（(0, 1, 0)）があるので、組み立てない'])
+    expect(messages(missing.log)).toEqual([
+      '材料が届かないクラフター（(0, 1, 0)）があるので、組み立てない。レッドストーンの信号を入れると空きのまま組み立てるが、信号は設計図に保存されないので、入らないとした',
+    ])
     const all = [...iron, port([0, 1, 0], 'minecraft:gold_ingot')]
     const stopped = trace(square(), all, { ...allAt(SQUARE, 32), '0,2,0': 0 }, CRAFT_BOOK)
     expect(at(stopped.result, '0,1,0')?.notes).toContain('止まっているので、組み立てない')
@@ -2094,30 +2110,40 @@ describe('物が止まる所（#282）', () => {
     expect(onDepot.issues).toHaveLength(1)
   })
 
-  it('[TP-JAM-DEPLOYER] 手に物があれば通し、レシピは扱わないと仮定に載せる。手が分からなければ通すと仮定に載せる。叩く設定・信号なら処理せずに通す', () => {
+  it('[TP-JAM-DEPLOYER][TP-PATH-REDSTONE] 手に物があれば通し、レシピは扱わないと仮定に載せる。手が分からなければ通すと仮定に載せる。叩く設定・信号なら処理せずに通す', () => {
     const run = (be?: NbtCompound) => {
       const fx = line3().place([1, 2, 0], 'create:deployer', { facing: 'down' }, be)
       return trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds({ '1,2,0': 64 }))
     }
-    const holding = run(nbt.compound({ HeldItem: nbt.compound({ id: nbt.string('create:sand_paper'), count: nbt.int(1) }) }))
+    const off = nbt.byte(0)
+    const holding = run(nbt.compound({ Powered: off, HeldItem: nbt.compound({ id: nbt.string('create:sand_paper'), count: nbt.int(1) }) }))
     expect(sinkOf(holding.result, '3,0,0', 'minecraft:stone')).toBe(1)
     expect(messages(holding.log)).toEqual(['デプロイヤーの手の物 create:sand_paper のレシピは扱わないので、物は変わらずに通るとした'])
-    const noCount = run(nbt.compound({ HeldItem: nbt.compound({ id: nbt.string('minecraft:dirt') }) }))
+    const noCount = run(nbt.compound({ Powered: off, HeldItem: nbt.compound({ id: nbt.string('minecraft:dirt') }) }))
     expect(messages(noCount.log)).toEqual(['デプロイヤーの手の物 minecraft:dirt のレシピは扱わないので、物は変わらずに通るとした'])
     for (const be of [undefined, nbt.compound({ Mode: nbt.string('USE') })]) {
       const unknown = run(be)
       expect(sinkOf(unknown.result, '3,0,0', 'minecraft:stone')).toBe(1)
-      expect(messages(unknown.log)).toEqual(['デプロイヤーの手の物が分からない（生データに HeldItem がない）ので、物は変わらずに通るとした'])
+      expect(messages(unknown.log)).toEqual([
+        'デプロイヤーに信号が入っているか分からない（保存した状態がない）ので、入っていないとした',
+        'デプロイヤーの手の物が分からない（生データに HeldItem がない）ので、物は変わらずに通るとした',
+      ])
     }
     const empty = nbt.compound({})
-    for (const [be, note] of [
-      [nbt.compound({ Mode: nbt.string('PUNCH'), HeldItem: empty }), 'デプロイヤーが叩く設定なので、下を通る物を処理しない'],
-      [nbt.compound({ Powered: nbt.byte(1), HeldItem: empty }), 'レッドストーンの信号で止まっているので、下を通る物を処理しない'],
+    for (const [be, note, assumed] of [
+      [nbt.compound({ Mode: nbt.string('PUNCH'), HeldItem: empty }), 'デプロイヤーが叩く設定なので、下を通る物を処理しない', []],
+      [
+        nbt.compound({ Powered: nbt.byte(1), HeldItem: empty }),
+        'レッドストーンの信号で止まっているので、下を通る物を処理しない',
+        ['デプロイヤーに信号が入っている（保存した状態）ので止まるとした。信号の源が設計図の外なら、置いた所では変わる'],
+      ],
     ] as const) {
       const r = run(be)
       expect(sinkOf(r.result, '3,0,0', 'minecraft:stone')).toBe(1)
       expect(at(r.result, '1,2,0')?.notes).toContain(note)
       expect(r.result.issues).toEqual([])
+      // 叩く設定は設計図の中の設定なので仮定に載せない。信号は源が外にあるかもしれないので載せる
+      expect(messages(r.log)).toEqual(assumed)
     }
   })
 
