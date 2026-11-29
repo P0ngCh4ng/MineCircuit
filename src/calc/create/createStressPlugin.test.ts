@@ -9,6 +9,7 @@ import { parseTomlSubset } from '../tomlSubset'
 import { loadCreateConfig, readCreateServerConfig } from './createConfig'
 import { CreateValueResolver } from './createValueResolver'
 import { createStressPlugin, runCreateStress, scriptAssumptions } from './createStressPlugin'
+import { TUNNEL_WITHOUT_CASING } from './createPlacement'
 
 const TOML = `
 # Create のサーバー設定
@@ -240,6 +241,17 @@ describe('Create の応力プラグイン', () => {
     const result = await runCreateStress(bp, { pack: null, ports: [] })
     const placement = result.issues.filter((i) => i.message.startsWith('この位置は設置の規則に合いません'))
     expect(placement.map((i) => i.pos)).toEqual([[0, 0, 0], [1, 0, 0]])
+  })
+
+  it('[TP-TUNNEL-CASING] ケースのないベルトの上のトンネルを、問題に出す', async () => {
+    const bp = blueprintFixture()
+      .place([0, 0, 0], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'start', casing: 'false' })
+      .place([1, 0, 0], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'end', casing: 'false' })
+      .place([0, 1, 0], 'create:andesite_tunnel')
+      .toBlueprint()
+    const result = await runCreateStress(bp, { pack: null, ports: [] })
+    const placement = result.issues.filter((i) => i.message.startsWith('この位置は設置の規則に合いません'))
+    expect(placement).toEqual([{ pos: [0, 1, 0], message: `この位置は設置の規則に合いません。${TUNNEL_WITHOUT_CASING}` }])
   })
 
   it('[ST-CONFIG-TOML] Modpack の設定ファイルの値を使う', async () => {

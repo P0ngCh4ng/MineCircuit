@@ -11,10 +11,10 @@ import { ITEM_PATH_ROLES } from './itemPathRoles'
 
 /**
  * 真ん中に置いて6つの面にチェストを並べる置き方（createItemPathStates.test.ts）で、物が流れるはずのブロック。
- * ほかのたどるブロックは、ブロックごとの置き方（createItemPathLayouts.test.ts）で確かめる
+ * ほかのたどるブロックは、ブロックごとの置き方（createItemPathLayouts.test.ts）で確かめる。
+ * ベルトは1区間だけではゲームが壊すので（ST-LINK-BELT-CHAIN、#285）、ここでは流れない
  */
 export const FLOWS_HERE: readonly string[] = [
-  'create:belt',
   'create:andesite_funnel',
   'create:brass_funnel',
   'create:chute',

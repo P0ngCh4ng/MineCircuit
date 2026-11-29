@@ -86,7 +86,7 @@ describe('R / Shift+R のキー', () => {
     // 水平に回すと axis=z になり、東の小さい歯車が軸に垂直な横に来る
     press('r')
     expect(bp.get([0, 0, 0])?.properties.axis).toBe('x')
-    expect(brush.message).toContain('大きい歯車は小さい歯車の横に置けません')
+    expect(brush.message).toContain('大きい歯車は、小さい歯車や歯車の付いたブロック')
   })
 
   it('選択中のブロックが回せなければ知らせ、選択を変えたら消す', async () => {

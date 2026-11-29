@@ -31,6 +31,7 @@ import {
 import type { CreateAddonKineticTable, CreateAddonTables } from './createAddons'
 import type { CreateValueResolver } from './createValueResolver'
 import { largeWheelSpace, waterWheelFlow } from './waterWheel'
+import { beltChains } from './beltChain'
 import {
   axisIndex,
   directionAxis,
@@ -260,12 +261,17 @@ export class KineticGraph {
     let fluids: FluidField | null = null
     const wheel: WheelContext = { bp, mode, fluids: () => (fluids ??= new FluidField(bp)) }
 
+    // ベルトの並び（ST-LINK-BELT-CHAIN）。壊れる区間はノードにしない
+    const belts = beltChains(bp, log)
+    issues.push(...belts.issues)
+
     // 1. ノードを作る（リージョンが重なる位置は先のリージョンを使う）
     for (const region of bp.regions) {
       region.forEachBlock((x, y, z, state, be) => {
         const pos = addVec3([x, y, z], region.offset)
         const key = posKey(pos)
-        if (byPos.has(key) || bp.locate(pos)?.region !== region) return
+        if (byPos.has(key) || bp.locate(pos)?.region !== region || belts.isBroken(pos)) return
+        if (CONTRAPTION_ANCHORS.has(state.id.toString())) log.add(CONTRAPTION_NOTE, pos)
         const node = makeNode(pos, state, be, values, log, mediumSpeed, issues, running, addons, wheel)
         if (!node) return
         byPos.set(key, nodes.length)
@@ -301,29 +307,18 @@ export class KineticGraph {
       }
     }
 
-    // ベルト：part=start から end までたどる
-    for (let a = 0; a < realCount; a++) {
-      const node = nodes[a]
-      if (node.id !== 'create:belt' || bp.get(node.pos)?.properties.part !== 'start') continue
-      let prev = a
-      for (let step = 0; step < realCount; step++) {
-        const state = bp.get(nodes[prev].pos)
-        if (!state || state.properties.part === 'end') break
-        const next = nextBeltSegment(nodes[prev].pos, state)
-        /* v8 ignore if -- ゲームは横を向いていないベルトを残さない */
-        if (!next) break
-        if (!inside(next)) {
-          log.add('ベルトの続きが設計図の外にある。範囲外は空気とみなした', nodes[prev].pos)
-          break
-        }
-        const b = at(next)
-        if (b === undefined || nodes[b].id !== 'create:belt') break
-        addEdge(prev, b, 1, 'belt')
-        prev = b
+    // ベルト：壊れない並びの、となりの区間どうし（ST-LINK-BELT）
+    for (const chain of belts.chains) {
+      for (let i = 1; i < chain.length; i++) {
+        const a = at(chain[i - 1]!)
+        const b = at(chain[i]!)
+        /* v8 ignore if -- 並びの区間は、どれも facing を持つのでノードになる */
+        if (a === undefined || b === undefined) continue
+        addEdge(a, b, 1, 'belt')
       }
     }
 
-    // チェーンコンベア（6.0）：nbt の Connections
+    // チェーンコンベア（6.0）：nbt の Connections。相手の一覧にもこちらがあるときだけ（ST-LINK-CHAIN-CONVEYOR-MUTUAL）
     for (let a = 0; a < realCount; a++) {
       if (nodes[a].id !== 'create:chain_conveyor') continue
       for (const rel of chainConveyorConnections(blockEntities[a])) {
@@ -333,7 +328,10 @@ export class KineticGraph {
           continue
         }
         const b = at(target)
-        if (b !== undefined && nodes[b].id === 'create:chain_conveyor') addEdge(a, b, 1, 'chain-conveyor')
+        if (b === undefined || nodes[b].id !== 'create:chain_conveyor') continue
+        const back = chainConveyorConnections(blockEntities[b])
+        if (back.some((r) => r[0] === -rel[0] && r[1] === -rel[1] && r[2] === -rel[2])) addEdge(a, b, 1, 'chain-conveyor')
+        else log.add(CHAIN_CONVEYOR_ONE_SIDED, nodes[a].pos)
       }
     }
 
@@ -808,18 +806,26 @@ function chainConnects(a: ChainInfo, b: ChainInfo, d: Direction): boolean {
   return isPositive(d) ? a.positive : a.negative
 }
 
-/** ベルトの次の区間の位置（BeltBlock.nextSegmentPosition の規則） */
-export function nextBeltSegment(pos: Vec3, state: BlockState): Vec3 | null {
-  const facing = state.properties.facing
-  const dir = (['north', 'south', 'east', 'west'] as const).find((f) => f === facing)
-  if (!dir) return null
-  const slope = state.properties.slope
-  if (slope === 'vertical') return addVec3(pos, [0, isPositive(dir) ? 1 : -1, 0])
-  const next = addVec3(pos, directionVector(dir))
-  if (slope === 'upward') return addVec3(next, [0, 1, 0])
-  if (slope === 'downward') return addVec3(next, [0, -1, 0])
-  return next
-}
+export { nextBeltSegment } from './beltChain'
+
+/** 組み立てると仕掛けになるブロック（ST-CONTRAPTION-ASSEMBLY） */
+const CONTRAPTION_ANCHORS: ReadonlySet<string> = new Set(
+  [
+    'mechanical_bearing',
+    'windmill_bearing',
+    'clockwork_bearing',
+    'mechanical_piston',
+    'sticky_mechanical_piston',
+    'rope_pulley',
+    'elevator_pulley',
+    'gantry_carriage',
+  ].map((p) => `create:${p}`),
+)
+export const CONTRAPTION_NOTE =
+  '動く仕掛けは設計図に置かれたままの形でつなぎ、動かすブロックも回転のつながりに数えた（ゲームでは組み立てると、動かすブロックはつながりから抜ける）'
+
+/** チェーンコンベアの相手の Connections に、こちらへのつながりがないとき（ST-LINK-CHAIN-CONVEYOR-MUTUAL） */
+export const CHAIN_CONVEYOR_ONE_SIDED = 'チェーンコンベアのつながる先の Connections に、こちらへのつながりがない。ゲームはこのつながりを消すので、つながないとした'
 
 /** チェーンコンベアの Connections（相対位置の一覧）。int 配列と {X, Y, Z} の両方を読む */
 function chainConveyorConnections(be: RawNbt | null): Vec3[] {

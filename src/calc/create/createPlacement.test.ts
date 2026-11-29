@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { blueprintFixture, state } from '../../../tests/fixtures/blueprintFixture'
-import { LARGE_COG_NEXT_TO_SMALL, NEXT_TO_LARGE_COG, orientForPlacement, placementHelper, placementProblem } from './createPlacement'
+import {
+  LARGE_COG_NEXT_TO_SMALL,
+  NEXT_TO_LARGE_COG,
+  TUNNEL_NOT_ON_BELT,
+  TUNNEL_WITHOUT_CASING,
+  orientForPlacement,
+  placementHelper,
+  placementProblem,
+  tunnelProblem,
+} from './createPlacement'
 
 describe('orientForPlacement（Create）', () => {
   it('[PL-ORIENT-LINK][PL-ORIENT-KEEP] シャフトの端に置くシャフトは、同じ軸にする。つながる相手がなければ変えない', () => {
@@ -74,6 +83,16 @@ describe('placementProblem（Create の歯車）', () => {
     const bp = blueprintFixture({ size: [2, 1, 1] }).place([0, 0, 0], 'create:andesite_encased_large_cogwheel', { axis: 'y' }).toBlueprint()
     expect(placementProblem(bp, [1, 0, 0], state('create:brass_encased_cogwheel', { axis: 'y' }))).toBe(NEXT_TO_LARGE_COG)
     expect(placementProblem(bp, [1, 0, 0], state('create:shaft', { axis: 'y' }))).toBeNull()
+  })
+
+  it('[PL-COG-ICOGWHEEL] 歯車の付いたブロック（ミキサー・石臼など）は小さい歯車として調べる。axis がないので例外にならない', () => {
+    for (const id of ['mechanical_mixer', 'millstone', 'mechanical_arm', 'mechanical_crafter', 'mechanical_pump', 'display_board']) {
+      const bp = blueprintFixture({ size: [2, 1, 1] }).place([0, 0, 0], `create:${id}`, { facing: 'up' }).toBlueprint()
+      expect(placementProblem(bp, [1, 0, 0], large('y')), id).toBe(LARGE_COG_NEXT_TO_SMALL)
+      expect(placementProblem(bp, [1, 0, 0], small('y')), id).toBeNull()
+      // 置くブロックの側は、歯車だけを調べる
+      expect(placementProblem(bp, [1, 0, 0], state(`create:${id}`, { facing: 'up' })), id).toBeNull()
+    }
   })
 
   it('[PL-ORIENT-VALID] 向きを自動で合わせるとき、置けない向きは選ばない', () => {
@@ -170,5 +189,20 @@ describe('置き方の補助の分かれ道（#237）', () => {
       .toBlueprint()
     // 西の次は、上と下が同じ近さなので DIRECTIONS の順で下
     expect(placementHelper(bp, { pos: [1, 1, 0], face: 'south', point: [1.1, 1.5, 1] }, small)?.pos).toEqual([1, 0, 0])
+  })
+})
+
+describe('tunnelProblem（TP-TUNNEL-CASING）', () => {
+  const tunnel = state('create:brass_tunnel')
+  const belt = (props: Record<string, string>) =>
+    blueprintFixture({ size: [1, 2, 1] }).place([0, 0, 0], 'create:belt', { facing: 'east', part: 'start', ...props }).toBlueprint()
+
+  it('[TP-TUNNEL-CASING] トンネルは、真下が水平でケースの付いたベルトのときだけ働く', () => {
+    expect(tunnelProblem(belt({ slope: 'horizontal', casing: 'true' }), [0, 1, 0], tunnel)).toBeNull()
+    expect(tunnelProblem(belt({ slope: 'horizontal', casing: 'false' }), [0, 1, 0], state('create:andesite_tunnel'))).toBe(TUNNEL_WITHOUT_CASING)
+    expect(tunnelProblem(belt({ slope: 'upward', casing: 'true' }), [0, 1, 0], tunnel)).toBe(TUNNEL_NOT_ON_BELT)
+    expect(tunnelProblem(blueprintFixture({ size: [1, 2, 1] }).toBlueprint(), [0, 1, 0], tunnel)).toBe(TUNNEL_NOT_ON_BELT)
+    // トンネルでなければ調べない
+    expect(tunnelProblem(belt({ slope: 'horizontal' }), [0, 1, 0], state('create:depot'))).toBeNull()
   })
 })

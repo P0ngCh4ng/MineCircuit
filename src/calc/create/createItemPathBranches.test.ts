@@ -73,11 +73,11 @@ const messages = (log: AssumptionLog) => log.list().map((a) => a.message)
 const moveOf = (r: ItemPathResult, from: string, to: string, item: string) =>
   r.moves.find((m) => m.from.join(',') === from && m.to.join(',') === to && m.item === item)
 
-/** 水平のベルト（facing の向きに start → end） */
+/** 水平のベルト（facing の向きに start → end）。トンネルを載せられるように、ケースを付ける（TP-TUNNEL-CASING） */
 function belt(fx: BlueprintFixture, y: number, z: number, xs: number[], facing: 'east' | 'west'): BlueprintFixture {
   xs.forEach((x, i) => {
     const part = i === 0 ? 'start' : i === xs.length - 1 ? 'end' : 'middle'
-    fx.place([x, y, z], 'create:belt', { facing, slope: 'horizontal', part })
+    fx.place([x, y, z], 'create:belt', { facing, slope: 'horizontal', part, casing: 'true' })
   })
   return fx
 }
@@ -205,7 +205,7 @@ describe('真鍮のトンネルの組', () => {
     // 東へ進むベルト z = 2 の上 (1,1,2) にトンネル。北隣 (1,0,1) は南北のベルト（北へ進む）で、その上にもトンネル。北の端の先にチェスト (1,0,0)
     const fx = belt(blueprintFixture({ size: [4, 2, 4] }), 0, 2, [0, 1, 2], 'east')
       .place([1, 1, 2], 'create:brass_tunnel')
-      .place([1, 0, 1], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'start' })
+      .place([1, 0, 1], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'start', casing: 'true' })
       .place([1, 1, 1], 'create:brass_tunnel')
       .place([1, 0, 0], 'minecraft:chest', chest)
       .place([3, 0, 2], 'minecraft:chest', chest)
@@ -237,9 +237,9 @@ describe('真鍮のトンネルの組', () => {
 
   it('南北に進むベルトの安山岩のトンネルも、横（東西）に口があれば仮定に載せて素通りする', () => {
     const fx = blueprintFixture({ size: [2, 2, 4] })
-      .place([1, 0, 0], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'start' })
-      .place([1, 0, 1], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'middle' })
-      .place([1, 0, 2], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'end' })
+      .place([1, 0, 0], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'start', casing: 'true' })
+      .place([1, 0, 1], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'middle', casing: 'true' })
+      .place([1, 0, 2], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'end', casing: 'true' })
       .place([1, 1, 1], 'create:andesite_tunnel')
       .place([0, 0, 1], 'create:depot')
       .place([1, 0, 3], 'minecraft:chest', chest)
@@ -297,12 +297,12 @@ describe('メカニカルクラフター', () => {
       grid: { rows: null, ingredients: [ing(['minecraft:oak_log'])], mirrored: true },
     }
     const points = nbt.list('compound', [
-      nbt.compound({ Pos: nbt.intArray([-1, 0, 0]), Mode: nbt.string('TAKE') }),
-      nbt.compound({ Pos: nbt.intArray([-1, 1, 0]), Mode: nbt.string('DEPOSIT') }),
+      nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.intArray([-1, 0, 0]), Mode: nbt.string('TAKE') }),
+      nbt.compound({ Type: nbt.string('create:crafter'), Pos: nbt.intArray([-1, 1, 0]), Mode: nbt.string('DEPOSIT') }),
     ])
     const loop = blueprintFixture({ size: [2, 2, 1] })
       .place([0, 1, 0], 'create:mechanical_crafter', crafter('south', 'down'))
-      .place([0, 0, 0], 'minecraft:chest', chest)
+      .place([0, 0, 0], 'create:depot')
       .place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: points }))
     const { result, log } = trace(loop, [port([0, 1, 0], 'minecraft:oak_log', 0.1)], { '0,1,0': 64, '1,0,0': 64 }, { ...BOOK, recipes: [planks] })
     expect(at(result, '0,1,0')?.recipes[0]?.outputs).toEqual([{ item: 'minecraft:oak_planks', rate: 0.1, source: 'virtual' }])
@@ -341,11 +341,11 @@ describe('レシピのない物と、2回届く物', () => {
 
   it('機械アームがデポに置いた物も、上のプレスで押す', () => {
     const points = nbt.list('compound', [
-      nbt.compound({ Pos: nbt.intArray([-1, 0, 0]), Mode: nbt.string('TAKE') }),
-      nbt.compound({ Pos: nbt.intArray([1, 0, 0]), Mode: nbt.string('DEPOSIT') }),
+      nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.intArray([-1, 0, 0]), Mode: nbt.string('TAKE') }),
+      nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.intArray([1, 0, 0]), Mode: nbt.string('DEPOSIT') }),
     ])
     const fx = blueprintFixture({ size: [3, 3, 1] })
-      .place([0, 0, 0], 'minecraft:chest', chest)
+      .place([0, 0, 0], 'create:depot')
       .place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: points }))
       .place([2, 0, 0], 'create:depot')
       .place([2, 2, 0], 'create:mechanical_press', { facing: 'north' })
@@ -470,12 +470,12 @@ describe('扇風機の処理', () => {
 describe('プローブの値', () => {
   it('物が届かず、注記だけがある所（止まっている機械アーム）は、物の通り道だけを出す', () => {
     const points = nbt.list('compound', [
-      nbt.compound({ Pos: nbt.intArray([-1, 0, 0]), Mode: nbt.string('TAKE') }),
-      nbt.compound({ Pos: nbt.intArray([1, 0, 0]), Mode: nbt.string('DEPOSIT') }),
+      nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.intArray([-1, 0, 0]), Mode: nbt.string('TAKE') }),
+      nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.intArray([1, 0, 0]), Mode: nbt.string('DEPOSIT') }),
     ])
     const fx = blueprintFixture()
       .place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: points }))
-      .place([0, 0, 0], 'minecraft:chest', chest)
+      .place([0, 0, 0], 'create:depot')
       .place([2, 0, 0], 'create:depot')
     const { result } = trace(fx, [port([0, 0, 0], 'minecraft:stone')])
     expect(itemPathValues(at(result, '1,0,0')!)).toEqual([

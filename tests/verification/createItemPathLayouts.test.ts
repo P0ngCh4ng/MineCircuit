@@ -107,10 +107,15 @@ function belt(z = 4): Cell[] {
 const BELT = belt()
 const BELT_2 = belt(5)
 
-/** ベルトの両端の先のチェストと、両端の物の入口・プーリーの動力源。回転数の符号で進む向きが変わる */
-function beltLine(rpm: number, item: string, z = 4): Layout {
+/** ケースを付けたベルト（トンネルを載せる。TP-TUNNEL-CASING） */
+const cased = (cs: readonly Cell[]): Cell[] =>
+  cs.map((c) => ({ ...c, state: new BlockState(c.state.id, { ...c.state.properties, casing: 'true' }) }))
+
+/** ベルトの両端の先のチェストと、両端の物の入口・プーリーの動力源。回転数の符号で進む向きが変わる。casing ならケースを付ける */
+function beltLine(rpm: number, item: string, z = 4, casing = false): Layout {
+  const line = z === 4 ? BELT : BELT_2
   return {
-    cells: [...(z === 4 ? BELT : BELT_2), chest([1, 1, z]), chest([7, 1, z])],
+    cells: [...(casing ? cased(line) : line), chest([1, 1, z]), chest([7, 1, z])],
     items: [
       { pos: [2, 1, z], item },
       { pos: [6, 1, z], item },
@@ -128,12 +133,12 @@ const cells = (...cs: Cell[]): Layout => ({ cells: cs, items: [], sources: [] })
 const items = (item: string, ...ps: Vec3[]): Layout => ({ cells: [], items: ps.map((pos) => ({ pos, item })), sources: [] })
 const source = (pos: Vec3, rpm = RPM): Layout => ({ cells: [], items: [], sources: [{ pos, rpm }] })
 
-/** 機械アームの生データ。取る点と置く点は、アームからの相対位置 */
+/** 機械アームの生データ。取る点と置く点は、アームからの相対位置。点の種類はどちらもデポ（TP-ARM-POINT） */
 function armNbt(take: Vec3, deposit: Vec3): RawNbt {
   return nbt.compound({
     InteractionPoints: nbt.list('compound', [
-      nbt.compound({ Pos: nbt.intArray(take), Mode: nbt.string('TAKE') }),
-      nbt.compound({ Pos: nbt.intArray(deposit), Mode: nbt.string('DEPOSIT') }),
+      nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.intArray(take), Mode: nbt.string('TAKE') }),
+      nbt.compound({ Type: nbt.string('create:depot'), Pos: nbt.intArray(deposit), Mode: nbt.string('DEPOSIT') }),
     ]),
   })
 }
@@ -192,7 +197,7 @@ const LAYOUTS: readonly LayoutDef[] = [
         // 真鍮のトンネルは、生データのない（等しく分ける）ものと、近い方へ出すもの（ScrollValue 4）
         [undefined, nbt.compound({ ScrollValue: nbt.int(4) })].map((be) =>
           join(
-            beltLine(rpm, 'minecraft:cobblestone'),
+            beltLine(rpm, 'minecraft:cobblestone', 4, true),
             cells({ pos: [4, 2, 4], state: s, ...(be ? { nbt: be } : {}) }, chest([4, 1, 3]), chest([4, 1, 5])),
           ),
         ),
@@ -205,8 +210,8 @@ const LAYOUTS: readonly LayoutDef[] = [
     build: (s) =>
       BOTH.map((rpm) =>
         join(
-          beltLine(rpm, 'minecraft:cobblestone'),
-          { ...beltLine(rpm, 'minecraft:cobblestone', 5), items: [] },
+          beltLine(rpm, 'minecraft:cobblestone', 4, true),
+          { ...beltLine(rpm, 'minecraft:cobblestone', 5, true), items: [] },
           cells({ pos: [4, 2, 4], state: s }, { pos: [4, 2, 5], state: s }, chest([4, 1, 3]), chest([4, 1, 6])),
         ),
       ),
@@ -351,20 +356,20 @@ const LAYOUTS: readonly LayoutDef[] = [
       ),
   },
   {
-    name: '機械アーム（デポからチェストへ、チェストからプレスの下のデポへ）',
+    name: '機械アーム（デポからデポへ、デポからプレスの下のデポへ）',
     ids: ['create:mechanical_arm'],
     fixed: ['create:depot'],
     holds: true,
     build: (s) => [
       join(
-        cells({ pos: [4, 1, 4], state: s, nbt: armNbt([-2, 0, 0], [2, 0, 0]) }, { pos: [2, 1, 4], state: DEPOT }, chest([6, 1, 4])),
+        cells({ pos: [4, 1, 4], state: s, nbt: armNbt([-2, 0, 0], [2, 0, 0]) }, { pos: [2, 1, 4], state: DEPOT }, { pos: [6, 1, 4], state: DEPOT }),
         items('minecraft:cobblestone', [2, 1, 4]),
         source([4, 1, 4]),
       ),
       join(
         cells(
           { pos: [4, 1, 4], state: s, nbt: armNbt([0, 0, -2], [0, 0, 2]) },
-          chest([4, 1, 2]),
+          { pos: [4, 1, 2], state: DEPOT },
           { pos: [4, 1, 6], state: DEPOT },
           { pos: [4, 3, 6], state: state('create:mechanical_press', { facing: 'east' }) },
           extractor([5, 1, 6], 'east'),

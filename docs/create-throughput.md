@@ -319,6 +319,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `TP-BLOCK-ARM` | 機械アーム | — | 生データの `InteractionPoints`（`Pos` はアームからの相対座標、`Mode` は `TAKE`・`DEPOSIT`）。物がある `TAKE` の点から、すべての `DEPOSIT` の点へ |
 | `TP-BLOCK-ARM-BELT` | 機械アーム（`TAKE` の点がベルトの区間。#253） | — | その区間を通る物を1つずつ止めて取る（`mechanicalArm/AllArmInteractionPointTypes.java` の `BeltPoint.keepAlive`）。計算では、アームの手が空いている間だけ止めるので、区間の先へ進む物と、`DEPOSIT` の点1つずつを、同じ重みの行き先として分け（`TP-PATH-SPLIT`）、仮定に載せる。次の区間の真鍮のトンネルに入れずに止まった物（`TP-BRASS-TUNNEL-FILTER`）は、全部取る |
 | `TP-BLOCK-ARM-POWERED` | 機械アーム（信号。#281） | — | 生データの `Powered` が `true`（信号が入っている）なら、取りにも置きにも行かず、物を運ばない。取る点の物はそこに溜まる（`ArmBlockEntity.searchForItem` の `redstoneLocked`、`redstoneUpdate`） |
+| `TP-ARM-POINT` | 機械アームの点（#285） | — | 点は、生データの `Type`（`create:basin` など）と、その位置のブロックが合うときだけ使う（`ArmInteractionPoint.deserialize` が `canCreatePoint` で調べる。`mechanicalArm/AllArmInteractionPointTypes.java`）。`basin` ベイスン、`belt` 上にトンネル（安山岩・真鍮）のない、`slope` が `vertical`・`sideways` でないベルト、`blaze_burner` ブレイズバーナー、`chute` シュート・スマートシュート、`crafter` メカニカルクラフター、`crushing_wheels` 粉砕ホイールの中心、`deployer` デプロイヤー、`depot` デポ・重さ付きイジェクター・駅、`funnel` ファンネル（`extracting=true` と `shape=pushing` を除く）、`millstone` 石臼、`packager` パッケージャー・リパッケージャー、`saw` `facing=up` で回っているソー（計算では回っているかは見ない。止まったソーは物を処理しない）、`campfire`・`composter`・`jukebox`・`respawn_anchor`（Minecraft の同じ名前のブロック。焚き火は魂の焚き火を含む）。チェスト・金庫・ホッパーなど、表にないブロックは点にならない。合わない点・`Type` のない点・知らない `Type`（ほかの Mod が足した種類）・設計図の外の点は使わず、仮定に載せる |
+| `TP-ARM-SELECT` | 機械アームの置く先の選び方（#285） | — | 生データの `ScrollValue`（選び方。0 順番、1 必ず順番、2 最初を優先）。2 なら、`InteractionPoints` の並びで最初の（使える）`DEPOSIT` の点へ全部置く。0・1 は `DEPOSIT` の点へ等しく分ける。ないときは 0（`ArmBlockEntity.searchForDestination`、`SelectionMode`）。計算では、置く先が受け取れなくなること（いっぱいになる）は扱わない |
+| `TP-TUNNEL-CASING` | トンネル（安山岩・真鍮。#285） | — | 真下が `slope=horizontal` で `casing=true` のベルトのときだけ、トンネルとして働く。そうでなければ、下が変わったときに外れて落ちる（`BeltTunnelBlock.canSurvive`・`neighborChanged`）。計算では、合わないトンネルはないものとして通り道をたどり、問題に出す |
 | `TP-BLOCK-INVENTORY` | ほかのブロック（チェスト、`create:item_vault` など） | 入れ物とみなす。ブロックエンティティのないブロックを入れ物とみなしたときは仮定に載せる | 取り出すファンネルと機械アームで先へ。どちらもなければ、そこで止まる（物が溜まる所） |
 | `TP-BLOCK-DOUBLE-CHEST` | ラージチェスト（`minecraft:chest`・`trapped_chest` の `type=left`・`right`。#253） | もう片方の半分と1つの入れ物 | もう片方は `type=left` なら `facing` を時計回りに、`right` なら反時計回りに回した向きの隣（同じブロックで `type` が逆のとき）。両方の半分に付いた取り出すファンネル・機械アーム・下のホッパーで先へ（Minecraft の `ChestBlock.getConnectedDirection`） |
 | 下の節 | 重さ付きイジェクター・トンネル・ホッパー・スパウト・アイテムドレイン | — | 下の「物の動き（#233）」の「足すブロック」 |
@@ -677,6 +680,10 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 4. プレスの下のデポに鉄インゴットを 64 個置き、全部が板になるまでの時間を計る（約 96 秒）。
 5. 結果がずれたら、ずれた量をこの書類の「未確認事項」に書く。
 6. 機械が処理を始める条件（#283）は、試験台 `start-1-crushing-direction`（粉砕ホイールの回る向き）・`start-2-basin-heat`（ベイスンの熱・液体の材料・フィルター）・`start-3-fan-burner`（燃料のないブレイズバーナーを通る風）の手順で、満たさない組み方では処理しないことを見る。
+7. つながりや形が壊れているブロック（#285）。アプリで作った設計図をゲームで置き、次を見る。
+   - 機械アーム（`TP-ARM-POINT`）：アプリの生データで、取る点をチェストに、置く点をデポにしたアーム。ゲームでアームの点を見て（アームを持って選ぶと点が光る）、チェストが点にならず、物を運ばないこと。種類（`Type`）を消した点も使われないこと。
+   - 機械アームの選び方（`TP-ARM-SELECT`）：置く点を2つにし、選び方を「最初を優先」にしたとき、最初の点にだけ置くこと。
+   - トンネル（`TP-TUNNEL-CASING`）：`casing=false` のベルトの上にトンネルを置いた設計図。ベルトの区間を1つ壊して置き直したとき、トンネルが外れて落ちること。落ちる前に物が分けられるかも見る。
 
 ## 未確認事項
 
@@ -690,6 +697,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 粉砕ホイールの回転数の符号と中心の向き（`TP-CRUSHING-FACING`）。ソースの式どおりかをゲームで見る（試験台 `start-1-crushing-direction`）。
 - ベイスンの液体の材料が2つ以上のレシピは、どれか1つに合う液体が届けば満たすとしている（材料の液体を1つずつ照らさない）。
 - 扇風機の風の中の物の速さ（式は読んだが、物の摩擦との組み合わせで実際の速さが変わる。ゲームで計る）。
+- 機械アームの点・選び方・トンネルの規則（#285）が、ゲームと同じか。0.5.1（Fabric）でも同じか（0.5.1 のソースはまだ読んでいない）。
 
 ## 参照したソース
 
