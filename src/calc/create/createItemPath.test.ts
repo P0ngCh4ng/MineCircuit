@@ -2143,6 +2143,13 @@ describe('物が止まる所（#282）', () => {
       const dirt = trace(empty, [port([0, 0, 0], 'minecraft:dirt')], {}, null)
       expect(sinkOf(dirt.result, '0,0,0', 'minecraft:dirt')).toBe(1)
       expect(messages(dirt.log)).toEqual(['Modpack のレシピがないので、スパウトで minecraft:dirt に液体を入れられるか分からず、物は変わらないとした'])
+      // 管の先に水があっても、ポンプがなく送られなければ止まり、送られない液体も書く
+      const unpumped = onDepot(nbt.compound({}))
+        .place([1, 2, 0], 'create:fluid_pipe', { north: 'false', south: 'false', east: 'true', west: 'true', up: 'false', down: 'false', waterlogged: 'false' })
+        .place([2, 2, 0], 'minecraft:water', { level: '0' })
+      const held = trace(unpumped, [port([0, 0, 0], 'minecraft:glass_bottle')], {}, DIRT_BOOK).result
+      expect(sinkOf(held, '0,0,0', 'minecraft:glass_bottle')).toBe(0)
+      expect(issueAt(held, '0,2,0')[0]).toMatch(/下の物はスパウトの下で止まる。管の先の minecraft:water は、回っているポンプでスパウトへ送られていない（.+）$/)
     })
 
     it('[TP-JAM-SPOUT] 管がなく、タンクの液体が1回に入れる量より少なければ止まる。足りれば入れられる数を書き、足りるとして仮定に載せる。管があれば載せない', () => {
