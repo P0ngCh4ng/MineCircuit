@@ -9,7 +9,8 @@ import { FluidField } from '../fluidFlow'
 import type { VirtualPort } from '../virtualPort'
 import { readCreateServerConfig, type CreateServerConfig } from './createConfig'
 import { CreateValueResolver } from './createValueResolver'
-import { KineticGraph, OUT_OF_RANGE_NOTE, nextBeltSegment, type KineticEvaluation } from './kineticGraph'
+import { BROKEN_BELT_MESSAGE } from './beltChain'
+import { CHAIN_CONVEYOR_ONE_SIDED, CONTRAPTION_NOTE, KineticGraph, OUT_OF_RANGE_NOTE, nextBeltSegment, type KineticEvaluation } from './kineticGraph'
 
 interface Evaluated {
   graph: KineticGraph
@@ -847,7 +848,7 @@ describe('KineticGraph：規則の分かれ道（#237）', () => {
     expect(next('up', 'horizontal')).toBeNull()
   })
 
-  it('[ST-LINK-BELT] 続きが設計図の外なら仮定に載せる。途中がベルトでなければそこで切れる', () => {
+  it('[ST-LINK-BELT][ST-LINK-BELT-CHAIN] 続きが設計図の外なら仮定に載せる。途中がベルトでなければ、切れたベルトは壊れてつながらない', () => {
     const out = evaluate(
       blueprintFixture({ size: [2, 1, 2] })
         .place([0, 0, 0], 'create:creative_motor', { facing: 'south' }, scroll(16))
@@ -865,7 +866,40 @@ describe('KineticGraph：規則の分かれ道（#237）', () => {
         .place([2, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'end' })
         .toBlueprint(),
     )
-    expect(cut.speed([2, 0, 1])).toBe(0)
+    // start は1区間だけ、end は start に戻れないので、どちらも壊れてノードにならない
+    expect(cut.graph.nodes.some((n) => n.id === 'create:belt')).toBe(false)
+    expect(cut.speed([1, 0, 1])).toBe(0)
+    expect(cut.ev.issues.filter((i) => i.message === BROKEN_BELT_MESSAGE)).toHaveLength(2)
+  })
+
+  it('[ST-LINK-CHAIN-CONVEYOR-MUTUAL] 相手の Connections にこちらがなければつながず、仮定に載せる。相手に生データがなくてもつながない', () => {
+    const conveyor = (...to: Vec3[]) => nbt.compound({ Connections: nbt.list('intArray', to.map((t) => nbt.intArray(t))) })
+    const build = (other: ReturnType<typeof conveyor> | undefined) =>
+      evaluate(
+        blueprintFixture({ size: [4, 2, 1] })
+          .place([0, 0, 0], 'create:creative_motor', { facing: 'up' }, scroll(16))
+          .place([0, 1, 0], 'create:chain_conveyor', {}, conveyor([3, 0, 0]))
+          .place([3, 1, 0], 'create:chain_conveyor', {}, other)
+          .toBlueprint(),
+      )
+    for (const other of [conveyor([-2, 0, 0]), undefined]) {
+      const r = build(other)
+      expect(r.speed([3, 1, 0])).toBe(0)
+      expect(r.graph.edges.filter((e) => e.kind === 'chain-conveyor')).toEqual([])
+      expect(r.log.list()).toContainEqual({ pos: [0, 1, 0], message: CHAIN_CONVEYOR_ONE_SIDED })
+    }
+    expect(build(conveyor([-2, 0, 0], [-3, 0, 0])).speed([3, 1, 0])).toBe(16)
+  })
+
+  it('[ST-CONTRAPTION-ASSEMBLY] 動く仕掛けの元のブロックは、置かれたままの形でつなぎ、仮定に載せる', () => {
+    const r = evaluate(
+      blueprintFixture({ size: [2, 1, 1] })
+        .place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, scroll(16))
+        .place([1, 0, 0], 'create:mechanical_bearing', { facing: 'east' })
+        .toBlueprint(),
+    )
+    expect(r.speed([1, 0, 0])).toBe(16)
+    expect(r.log.list()).toContainEqual({ pos: [1, 0, 0], message: CONTRAPTION_NOTE })
   })
 
   it('[ST-LINK-CONTROLLER] 真上が水平の軸の大歯車で、コントローラーと軸が違うときだけ。設定値がなければ 16', () => {

@@ -8,7 +8,10 @@
 // 置けるか（placementProblem、#121）：Create の歯車の規則（CogWheelBlock.isValidCogwheelPosition）。
 // 軸に垂直な4方向の隣を調べ、隣が大きい歯車なら置けない。自分が大きい歯車で、隣が小さい歯車でも置けない。
 // ただし、隣のブロックの axis がその方向の軸なら問題ない。軸の両端の隣は調べない。ケース入りの歯車も同じ。
-// ゲームでは「その場所に残れるか」の判定なので、あとから隣に置かれても外れて落ちる。
+// ゲームは手で置くときにだけ調べ、あとから隣が変わっても落とさない（AbstractShaftBlock.updateShape。#285）。
+// 隣の「小歯車」には、歯車の付いたブロック（ICogWheel。ミキサー・石臼など）も入る（PL-COG-ICOGWHEEL）。
+//
+// トンネル（TP-TUNNEL-CASING、#285）：真下が水平でケースの付いたベルトでなければ、下が変わると外れて落ちる。
 
 import type { Blueprint } from '../../domain/blueprint'
 import { BlockState } from '../../domain/blockState'
@@ -45,10 +48,20 @@ function cogSize(state: BlockState): CogSize | null {
   return null
 }
 
+/** 歯車の付いた（ICogWheel の）小さい歯車のブロック。axis を持たない */
+const COG_BLOCKS = new Set(['mechanical_mixer', 'millstone', 'mechanical_arm', 'mechanical_crafter', 'mechanical_pump', 'display_board'])
+
+/** 隣のブロックの歯車の大きさ。歯車の付いたブロックは小さい歯車 */
+function neighborCogSize(state: BlockState): CogSize | null {
+  if (state.id.namespace === 'create' && COG_BLOCKS.has(state.id.path)) return 'small'
+  return cogSize(state)
+}
+
 /** 隣に大きい歯車があって置けないとき */
-export const NEXT_TO_LARGE_COG = '大きい歯車の横には歯車を置けません（ゲームでは外れて落ちます）。噛み合わせるときは斜めに置きます。'
+export const NEXT_TO_LARGE_COG = '大きい歯車の横には歯車を置けません（ゲームでは手で置けません）。噛み合わせるときは斜めに置きます。'
 /** 大きい歯車を、小さい歯車の横に置こうとしたとき */
-export const LARGE_COG_NEXT_TO_SMALL = '大きい歯車は小さい歯車の横に置けません（ゲームでは外れて落ちます）。噛み合わせるときは斜めに置きます。'
+export const LARGE_COG_NEXT_TO_SMALL =
+  '大きい歯車は、小さい歯車や歯車の付いたブロック（ミキサー・石臼など）の横に置けません（ゲームでは手で置けません）。噛み合わせるときは斜めに置きます。'
 
 /** pos に state を置けるか。置けないなら理由、置けるなら null */
 export function placementProblem(bp: Blueprint, pos: Vec3, state: BlockState): string | null {
@@ -61,11 +74,27 @@ export function placementProblem(bp: Blueprint, pos: Vec3, state: BlockState): s
     const v = directionVector(d)
     const n = bp.get([pos[0] + v[0], pos[1] + v[1], pos[2] + v[2]])
     if (!n || n.properties.axis === dAxis) continue
-    const other = cogSize(n)
+    const other = neighborCogSize(n)
     if (other === 'large') return NEXT_TO_LARGE_COG
     if (size === 'large' && other === 'small') return LARGE_COG_NEXT_TO_SMALL
   }
   return null
+}
+
+const TUNNELS = new Set(['create:andesite_tunnel', 'create:brass_tunnel'])
+
+/** トンネルの真下が水平のベルトでないとき */
+export const TUNNEL_NOT_ON_BELT = 'トンネルの真下が水平のベルトではありません。ゲームでは外れて落ちます。'
+/** トンネルの真下のベルトにケースがないとき */
+export const TUNNEL_WITHOUT_CASING =
+  'トンネルの真下のベルトにケースが付いていません（casing=false）。ゲームでは、ベルトが変わると外れて落ちます。ベルトを casing=true にしてください。'
+
+/** pos のトンネルが、真下のベルトの上で働けないときの理由（TP-TUNNEL-CASING）。働けるか、トンネルでなければ null */
+export function tunnelProblem(bp: Blueprint, pos: Vec3, state: BlockState): string | null {
+  if (!TUNNELS.has(state.id.toString())) return null
+  const below = bp.get([pos[0], pos[1] - 1, pos[2]])
+  if (below?.id.toString() !== 'create:belt' || below.properties.slope !== 'horizontal') return TUNNEL_NOT_ON_BELT
+  return below.properties.casing === 'true' ? null : TUNNEL_WITHOUT_CASING
 }
 
 /** 3D で当たった所 */

@@ -24,7 +24,7 @@ import { CREATE_BASIC_BLOCKS } from './createBasicBlocks'
 import { CREATE_BELT_TOOL } from './createBeltTool'
 import { createBlockSettings } from './createBlockSettings'
 import { completeCreateState } from './createDefaultStates'
-import { orientForPlacement, placementHelper, placementProblem } from './createPlacement'
+import { orientForPlacement, placementHelper, placementProblem, tunnelProblem } from './createPlacement'
 import { transformCreateBlockEntity, transformCreateState } from './createTransform'
 import { kineticThroughputValues, staticThroughputValues, type ThroughputEnv } from './createThroughput'
 import { CreateValueResolver } from './createValueResolver'
@@ -240,14 +240,14 @@ function staticProbes(bp: Blueprint, env: ThroughputEnv): CalcProbe[] {
   return result
 }
 
-/** 設置の規則に合わないブロック（ゲームでは外れて落ちる）。今は歯車だけ（#121） */
+/** 設置の規則に合わないブロック。歯車（#121）とトンネル（TP-TUNNEL-CASING、#285） */
 function placementIssues(bp: Blueprint): CalcIssue[] {
   const issues: CalcIssue[] = []
   bp.regions.forEach((region) => {
     const [ox, oy, oz] = region.offset
     region.forEachBlock((x, y, z, state) => {
       const pos: [number, number, number] = [x + ox, y + oy, z + oz]
-      const problem = placementProblem(bp, pos, state)
+      const problem = placementProblem(bp, pos, state) ?? tunnelProblem(bp, pos, state)
       if (problem) issues.push({ pos, message: `この位置は設置の規則に合いません。${problem}` })
     })
   })

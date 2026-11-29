@@ -123,6 +123,8 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createItemPath.ts#ItemTracer.deployerHand': [game([2, 2, 2], ['TP-BLOCK-DEPLOYER-HAND'], 'デプロイヤーの手は2つ先')],
   'createItemPath.ts#ItemTracer.process': [math([60], PER_MINUTE)],
   'createItemPath.ts#FAN_PROCESSING_TICKS': [game([151], ['TP-FAN-RECIPE'])],
+  'createItemPath.ts#ARM_PREFER_FIRST': [game([2], ['TP-ARM-SELECT'], '置く先の選び方「最初を優先」の ScrollValue')],
+  'beltChain.ts#MIN_BELT_LENGTH': [game([2], ['ST-LINK-BELT-CHAIN'], 'ゲームが壊さないベルトの区間の数の下限')],
   'createItemPath.ts#BRASS_TUNNEL_TICKS': [game([10], ['TP-BRASS-TUNNEL'])],
   'createItemPath.ts#MAX_TUNNEL_GROUP': [app([8], '真鍮のトンネルの組を探す、横の数の上限', ['TP-BRASS-TUNNEL'])],
   'createItemPath.ts#PREFER_NEAREST': [game([4], ['TP-BRASS-TUNNEL'], '分け方「近い方」の ScrollValue')],

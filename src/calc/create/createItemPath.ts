@@ -53,6 +53,9 @@ import { arcPath, blockCenter, ejectorPath, throwPath, type MotionPath } from '.
 import { testFilter } from './itemFilter'
 import { axisDirections, clockwise, directionAxis } from './kineticBlocks'
 import { ITEM_INPUT_PORT_KIND, nextBeltSegment, weakerSource } from './kineticGraph'
+import { armPointProblem } from './armPoints'
+import { beltChains, type BeltChains } from './beltChain'
+import { tunnelProblem } from './createPlacement'
 
 /** たどる場所の数の上限（1つの物の入口ごと） */
 export const MAX_PATH_STEPS = 256
@@ -175,7 +178,12 @@ interface ArmInfo {
   readonly deposit: readonly Vec3[]
   /** 生データの Powered（レッドストーンの信号。TP-BLOCK-ARM-POWERED）。ないなら null */
   readonly powered: boolean | null
+  /** 置く先の選び方が「最初を優先」（ScrollValue 2。TP-ARM-SELECT） */
+  readonly preferFirst: boolean
 }
+
+/** 機械アームの置く先の選び方「最初を優先」の ScrollValue（ArmBlockEntity.SelectionMode.PREFER_FIRST） */
+const ARM_PREFER_FIRST = 2
 
 /** 渡すときの物の動き（docs/create-throughput.md「物の動き（#233）」） */
 interface Carry {
@@ -300,6 +308,7 @@ class ItemTracer {
   private readonly records = new Map<string, ItemPathRecord>()
   private readonly moves = new Map<string, CalcItemMove>()
   private readonly arms: ArmInfo[]
+  private readonly belts: BeltChains
   private readonly fans: FanCurrents
   /** いまたどっている道の上の「位置|物」。同じものにまた届いたら輪になっている */
   private readonly ancestors = new Set<string>()
@@ -312,7 +321,8 @@ class ItemTracer {
   private readonly crafterGroups = new Map<string, { readonly final: Vec3; done: boolean }>()
 
   constructor(private readonly env: ItemPathEnv) {
-    this.arms = findArms(env.bp)
+    this.arms = findArms(env.bp, env.log)
+    this.belts = beltChains(env.bp, env.log)
     this.fans = findFanCurrents(env.bp, env.rpmAt)
     // 扇風機の風の種類を決めたブレイズバーナーの燃料（TP-BURNER-HEAT）
     for (const p of this.fans.fuelAssumedBurners) env.log.add('扇風機の風が通るブレイズバーナーに、燃料を入れ続けるとした', p)
@@ -436,6 +446,10 @@ class ItemTracer {
   /** ベルト。進む向きに、つながったベルトの端まで進む */
   private belt(pos: Vec3, state: BlockState, flow: Flow, from: Vec3 | null, carry: Carry): void {
     this.arrive(pos, flow, from, carry)
+    if (this.belts.isBroken(pos)) {
+      this.stop(pos, 'ベルトがつながっていない（ゲームでは壊れて落ちる）ので、物はここで止まる')
+      return
+    }
     const slope = beltSlope(state)
     const facing = horizontalFacing(state)
     if (!facing || !BELT_SLOPES.has(slope)) {
@@ -488,7 +502,7 @@ class ItemTracer {
       }
       if (beltSlope(this.env.bp.get(seg)) === 'horizontal') {
         const tpos = addVec3(seg, [0, 1, 0])
-        const tunnel = this.env.bp.get(tpos)?.id.toString()
+        const tunnel = this.tunnelAt(tpos)
         if (tunnel === 'create:brass_tunnel') {
           if (this.tunnelDistributes(tpos)) {
             this.brassTunnel(segments, i, flow, move, prev)
@@ -667,7 +681,7 @@ class ItemTracer {
   private tunnelRefuses(next: Vec3, move: Direction, item: string): boolean {
     if (beltSlope(this.env.bp.get(next)) !== 'horizontal') return false
     const tpos = addVec3(next, [0, 1, 0])
-    if (this.env.bp.get(tpos)?.id.toString() !== 'create:brass_tunnel') return false
+    if (this.tunnelAt(tpos) !== 'create:brass_tunnel') return false
     return !this.filterPasses(tunnelSideFilter(this.env.bp.blockEntityAt(tpos), oppositeDirection(move)), item, tpos)
   }
 
@@ -701,7 +715,17 @@ class ItemTracer {
     if (!s || s.id.toString() !== 'create:belt' || beltSlope(s) !== 'horizontal') return false
     const facing = horizontalFacing(s)
     if (!facing || directionAxis(facing) !== directionAxis(move)) return false
-    return this.env.bp.get(addVec3(p, [0, 1, 0]))?.id.toString() === 'create:brass_tunnel'
+    return this.tunnelAt(addVec3(p, [0, 1, 0])) === 'create:brass_tunnel'
+  }
+
+  /**
+   * tpos のブロックの ID。トンネルで、真下のベルトの上で働けないとき（TP-TUNNEL-CASING）は、ないものとして null。
+   * 呼ぶ前に、真下が水平のベルトであることを確かめている
+   */
+  private tunnelAt(tpos: Vec3): string | null {
+    const state = this.env.bp.get(tpos)
+    if (!state || tunnelProblem(this.env.bp, tpos, state)) return null
+    return state.id.toString()
   }
 
   /**
@@ -1526,7 +1550,8 @@ class ItemTracer {
       }
       // 取る点から置く点へ、アームの上を通る弧を描いて、移動1回分で運ぶ
       const over = addVec3(blockCenter(arm.pos), [0, ARM_ARC_HEIGHT, 0])
-      for (const dep of arm.deposit) {
+      // 最初を優先（TP-ARM-SELECT）なら、並びの最初の置く点へ全部
+      for (const dep of arm.preferFirst ? arm.deposit.slice(0, 1) : arm.deposit) {
         const motion = arcPath(blockCenter(pos), over, blockCenter(dep), ticks / TICKS_PER_SECOND)
         dests.push({ to: dep, face: null, via: arm.pos, from: arm.pos, carry: { seconds: motion.seconds, motion, moveFrom: pos } })
       }
@@ -1890,7 +1915,7 @@ function addOutput(list: ItemOutput[], flow: ItemOutput): void {
 }
 
 /** 設計図の中の機械アームと、生データの InteractionPoints（Pos はアームからの相対座標、Mode は TAKE・DEPOSIT） */
-function findArms(bp: Blueprint): ArmInfo[] {
+function findArms(bp: Blueprint, log: AssumptionLog): ArmInfo[] {
   const arms: ArmInfo[] = []
   bp.regions.forEach((region) => {
     const [ox, oy, oz] = region.offset
@@ -1906,12 +1931,25 @@ function findArms(bp: Blueprint): ArmInfo[] {
           if (point.type !== 'compound') continue
           const rel = nbtPos(point, 'Pos')
           if (!rel) continue
+          const at = addVec3(pos, rel)
+          // 種類とブロックが合わない点は、ゲームが捨てる（TP-ARM-POINT）
+          const problem = armPointProblem(bp, nbtString(point, 'Type'), at)
+          if (problem) {
+            log.add(problem, at)
+            continue
+          }
           const mode = nbtString(point, 'Mode')
-          if (mode === 'TAKE') take.push(addVec3(pos, rel))
-          else if (mode === 'DEPOSIT') deposit.push(addVec3(pos, rel))
+          if (mode === 'TAKE') take.push(at)
+          else if (mode === 'DEPOSIT') deposit.push(at)
         }
       }
-      arms.push({ pos, take, deposit, powered: nbtBoolean(bp.blockEntityAt(pos), 'Powered') })
+      arms.push({
+        pos,
+        take,
+        deposit,
+        powered: nbtBoolean(bp.blockEntityAt(pos), 'Powered'),
+        preferFirst: nbtNumber(bp.blockEntityAt(pos), 'ScrollValue') === ARM_PREFER_FIRST,
+      })
     })
   })
   return arms
