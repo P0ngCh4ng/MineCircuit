@@ -46,6 +46,16 @@ export function kubejsVersionLine(version: string | null | undefined): string | 
 }
 
 /**
+ * KubeJS 6（レシピのスキーマを持つ 1.19.2・1.20.1 の KubeJS）か。1902 は 1902.6 から（1902.5 までは書き方が違う）、2001 はすべて。
+ * 1902.6.2・2001.6.5 のソースで決まりを確かめた（TP-KJS-CREATE-VERSION。#340）
+ */
+export function isKubeJs6(version: string | null | undefined): boolean {
+  const m = /^(\d{4})\.(\d+)\./.exec(version ?? '')
+  if (!m) return false
+  return m[1] === '2001' || (m[1] === '1902' && Number(m[2]) >= 6)
+}
+
+/**
  * KubeJS が量を書かない液体に使う 1 バケツの量（TP-KJS-FLUIDS。#334）。
  * - 1.18.2：Architectury の `FluidStack.bucketAmount()`。Fabric（Mod の ID `fabric`）は 81000 droplet。Forge は確かめていないので null
  * - 1.21.1：KubeJS 2101 の `FluidWrapper` は 1000 mB

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessingRecipe } from '../recipes'
 import { runKubeJsScripts } from './runScripts'
-import { kubejsFluidBucket, kubejsVersionLine, type ScriptRunInput } from './scriptTypes'
+import { isKubeJs6, kubejsFluidBucket, kubejsVersionLine, type ScriptRunInput } from './scriptTypes'
 import { KUBEJS_2101_NO_CHANCE } from './scriptValues'
 
 const wheat: ProcessingRecipe = {
@@ -662,7 +662,7 @@ describe('runKubeJsScripts の kubejs-create の版ごとの決まり（#338）'
       transitionalItem: 'create:precision_mechanism',
       loops: 4,
     })
-    // jar が 1902・2001 なら、onEvent で登録しても 1802 の初期値は付けない（確かめていない版の読み方）
+    // jar が 1902・2001 なら、onEvent で登録しても 1802 の初期値は付けない（KubeJS 6 は初期値を書き出さない。#340）
     for (const v of ['1902.2.4', '2001.3.0', '2101.3.1']) {
       const seq = byId(run({ 's.js': legacy }, { modVersions: { kubejs_create: v } }), 'pack:seq')
       expect(seq?.sequence).toHaveLength(1)
@@ -798,5 +798,224 @@ describe('runKubeJsScripts の kubejs-create の版ごとの決まり（#338）'
     // 2101 でなければ、どの種類も 100。3つ目の引数は読まない
     const old = run({ 't.js': `ServerEvents.recipes(e => { e.recipes.create.mixing('minecraft:a', 'minecraft:b', 200).id('pack:mix') })` })
     expect(byId(old, 'pack:mix')?.duration).toBe(100)
+  })
+})
+
+/** KubeJS 6 の Modpack の jar の版（1.20.1・1.19.2。#340） */
+const KJS_2001 = { kubejs: '2001.6.5-build.16', kubejs_create: '2001.3.0' }
+const KJS_1902 = { kubejs: '1902.6.2-build.50', kubejs_create: '1902.2.4' }
+
+describe('runKubeJsScripts の KubeJS 6（1902・2001）の決まり（#340）', () => {
+  it('[TP-KJS-CREATE-VERSION] KubeJS 6 は 1902.6 からの 1902 と 2001', () => {
+    expect(isKubeJs6('1902.6.2-build.50')).toBe(true)
+    expect(isKubeJs6('1902.5.1-build.1')).toBe(false)
+    expect(isKubeJs6('2001.6.5-build.16')).toBe(true)
+    expect(isKubeJs6('1802.5.5-build.569')).toBe(false)
+    expect(isKubeJs6('2101.7.2-build.381')).toBe(false)
+    expect(isKubeJs6('${file.jarVersion}')).toBe(false)
+    expect(isKubeJs6(undefined)).toBe(false)
+  })
+
+  it('[TP-KJS-SEQ][TP-KJS-ITEMS] 4つ目・5つ目の引数が途中の物と繰り返し。初期値は書き出さない。段のレシピは足さない。withChance はそのまま重み', () => {
+    for (const modVersions of [KJS_2001, KJS_1902]) {
+      const out = run(
+        {
+          'seq.js': `
+            ServerEvents.recipes(e => {
+              let inter = 'create:incomplete_pm'
+              e.recipes.create.sequenced_assembly([Item.of('create:precision_mechanism').withChance(120), Item.of('create:golden_sheet').withChance(30), { item: 'minecraft:x', chance: 50 }], 'create:golden_sheet', [
+                e.recipes.create.deploying(inter, [inter, 'create:cogwheel']).id('pack:d'),
+                e.recipes.create.pressing(inter, inter),
+              ], inter, 3).id('pack:pos')
+              e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [e.recipes.create.pressing('minecraft:c', 'minecraft:b')]).id('pack:none')
+              e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [e.recipes.create.pressing('minecraft:c', 'minecraft:b')]).transitionalItem('minecraft:t').loops(2).id('pack:set')
+            })`,
+        },
+        { modVersions },
+      )
+      expect(byId(out, 'pack:pos')).toMatchObject({
+        transitionalItem: 'create:incomplete_pm',
+        loops: 3,
+        // 確率は抑えずに重みとして割る。オブジェクトの chance は読まない（1）
+        results: [
+          { item: 'create:precision_mechanism', chance: 120 / 151 },
+          { item: 'create:golden_sheet', chance: 30 / 151 },
+          { item: 'minecraft:x', chance: 1 / 151 },
+        ],
+      })
+      expect(byId(out, 'pack:none')).not.toHaveProperty('transitionalItem')
+      expect(byId(out, 'pack:none')).not.toHaveProperty('loops')
+      expect(byId(out, 'pack:set')).toMatchObject({ transitionalItem: 'minecraft:t', loops: 2 })
+      expect(out.recipes.filter((r) => ['create:deploying', 'create:pressing'].includes(r.type))).toEqual([])
+    }
+  })
+
+  it('[TP-KJS-SEQ] レシピの値でない段で止まり、後の段は残る。引数の数が合わなければ段を読まずに作らない', () => {
+    const out = run(
+      {
+        'seq.js': `
+          ServerEvents.recipes(e => {
+            e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [
+              e.recipes.create.deploying('minecraft:x1', ['minecraft:b', 'minecraft:c']).id('pack:d1'),
+              { type: 'create:cutting', ingredients: [{ item: 'minecraft:b' }], results: [{ item: 'minecraft:b' }] },
+              e.recipes.create.pressing('minecraft:x2', 'minecraft:b').id('pack:p1'),
+            ], 'minecraft:t').id('pack:json')
+            e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [e.recipes.create.pressing('minecraft:x3', 'minecraft:b').id('pack:p2')], 'minecraft:t', 2, 'extra').id('pack:six')
+          })`,
+      },
+      { modVersions: KJS_2001 },
+    )
+    expect(byId(out, 'pack:json')).toBeUndefined()
+    expect(byId(out, 'pack:six')).toBeUndefined()
+    expect(out.recipes.filter((r) => r.id.startsWith('pack:')).map((r) => r.id)).toEqual(['pack:p1', 'pack:p2'])
+  })
+
+  it('[TP-KJS-PROCESSING-TIME][TP-RECIPE-INGREDIENT-LIST][TP-KJS-ITEMS] 処理時間・熱・手の物の引数、個数はミキサー・圧縮だけ分ける、確率', () => {
+    const out = run(
+      {
+        'p.js': `
+          ServerEvents.recipes(e => {
+            e.recipes.create.mixing('minecraft:a', ['2x minecraft:b', 'minecraft:c']).id('pack:mix')
+            e.recipes.create.pressing('minecraft:a', '2x minecraft:b').id('pack:press')
+            e.recipes.create.milling([Item.of('minecraft:a').withChance(2), { item: 'minecraft:d', count: 2, chance: 0.5 }], 'minecraft:b').id('pack:mill')
+            e.recipes.create.crushing('minecraft:a', 'minecraft:b').id('pack:crush')
+            e.recipes.create.mixing('minecraft:a', 'minecraft:b', 40.5, 'HEATED').id('pack:heat')
+            e.recipes.create.compacting('minecraft:a', 'minecraft:b', 40, 'none').id('pack:none')
+            e.recipes.create.deploying('minecraft:a', ['minecraft:b', 'minecraft:c'], 100, 'none', true).id('pack:keep')
+            e.recipes.create.milling('minecraft:a', 'minecraft:b', 100, 'none', true).id('pack:five')
+            e.recipes.create.milling('minecraft:a').id('pack:one')
+          })`,
+      },
+      { modVersions: KJS_1902 },
+    )
+    expect(byId(out, 'pack:mix')).toMatchObject({ duration: 0 })
+    expect(byId(out, 'pack:mix')?.ingredients).toHaveLength(3)
+    expect(byId(out, 'pack:press')).toMatchObject({ duration: 0, ingredients: [{ items: ['minecraft:b'], tags: [] }] })
+    expect(byId(out, 'pack:mill')).toMatchObject({
+      duration: 100,
+      results: [
+        { item: 'minecraft:a', count: 1, chance: 1 },
+        { item: 'minecraft:d', count: 2, chance: 1 },
+      ],
+    })
+    expect(byId(out, 'pack:crush')?.duration).toBe(100)
+    expect(byId(out, 'pack:heat')).toMatchObject({ duration: 40, heat: 'heated' })
+    expect(byId(out, 'pack:none')).not.toHaveProperty('heat')
+    expect(byId(out, 'pack:keep')).toMatchObject({ duration: 100, keepHeldItem: true })
+    // 引数の数に合う並びがなければ作らない
+    expect(byId(out, 'pack:five')).toBeUndefined()
+    expect(byId(out, 'pack:one')).toBeUndefined()
+  })
+
+  it('[TP-KJS-RECIPE-CALLS][TP-KJS-PROCESSING-TIME] event.custom と引数が1つの JSON は、KubeJS 6 が書き足す値を足して読む', () => {
+    const script = `
+      ServerEvents.recipes(e => {
+        e.custom({ type: 'create:milling', ingredients: [{ item: 'minecraft:b' }], results: [{ item: 'minecraft:a', chance: 0.5 }] }).id('pack:custom')
+        e.custom({ type: 'create:cutting', ingredients: [{ item: 'minecraft:b' }], results: [{ item: 'minecraft:a' }], processingTime: 30 }).id('pack:cut')
+        e.custom({ type: 'create:mixing', ingredients: [{ item: 'minecraft:b', count: 3 }, { tag: 'c:x', count: 1 }, { fluid: 'minecraft:water', amount: 250 }], results: [{ item: 'minecraft:a' }] }).id('pack:mix')
+        e.recipes.create.crushing({ type: 'create:milling', ingredients: [{ item: 'minecraft:b' }], results: [{ item: 'minecraft:a' }] }).id('pack:one')
+        e.recipes.createMilling({ ingredients: [{ item: 'minecraft:b' }], results: [{ item: 'minecraft:a' }] }).id('pack:prefixed')
+      })`
+    const out = run({ 'c.js': script }, { modVersions: KJS_2001 })
+    expect(byId(out, 'pack:custom')).toMatchObject({ duration: 100, results: [{ item: 'minecraft:a', chance: 0.5 }] })
+    expect(byId(out, 'pack:cut')?.duration).toBe(30)
+    expect(byId(out, 'pack:mix')?.ingredients).toHaveLength(4)
+    expect(byId(out, 'pack:mix')?.fluidIngredients).toHaveLength(1)
+    // 引数が1つの JSON は、その関数の種類で読む
+    expect(byId(out, 'pack:one')).toMatchObject({ type: 'create:crushing', duration: 100, items: ['minecraft:b'] })
+    expect(byId(out, 'pack:prefixed')).toMatchObject({ type: 'create:milling', duration: 100 })
+    // KubeJS 6 でなければ、JSON をそのまま読む
+    const old = run({ 'c.js': script }, { modVersions: { kubejs_create: '2101.3.1' } })
+    expect(byId(old, 'pack:custom')?.duration).toBe(0)
+    expect(byId(old, 'pack:mix')?.ingredients).toHaveLength(2)
+  })
+
+  it('[TP-KJS-FILTERS][TP-KJS-FOR-EACH] 消す・置き換える・forEachRecipe の相手は jar・kubejs/data のレシピだけ。type は minecraft: だけを補う', () => {
+    const script = `
+      ServerEvents.recipes(e => {
+        e.recipes.create.milling('create:wheat_flour', 'minecraft:wheat').id('pack:flour')
+        e.custom({ type: 'create:crushing', ingredients: [{ item: 'minecraft:iron_ore' }], results: [{ item: 'minecraft:a' }] }).id('pack:crush')
+        global.seen = e.findRecipes({ type: 'create:milling' }).length
+        e.forEachRecipe({ type: 'create:crushing' }, r => { global.each = (global.each || 0) + 1 })
+        global.count = e.countRecipes({})
+        e.remove({ output: 'create:wheat_flour' })
+        e.replaceInput({}, 'minecraft:iron_ore', 'minecraft:gold_ore')
+        e.remove({ type: 'crushing' })
+      })
+      ServerEvents.recipes(e => { e.recipes.create.pressing('minecraft:x', 'minecraft:y').id('pack:press'); global.contains = e.containsRecipe({ id: 'pack:flour' }) })`
+    const out = run({ 'f.js': script, 'z.js': `ServerEvents.recipes(e => { e.remove({ id: 'pack:press' }); e.remove({ mod: 'pack' }) })` }, { modVersions: KJS_2001 })
+    expect(out.recipes.map((r) => r.id).sort()).toEqual(['create:crushing/iron_ore', 'pack:crush', 'pack:flour', 'pack:press'])
+    // jar のレシピのタグの材料（鉄の鉱石を含む）は替わり、スクリプトのレシピは替わらない
+    expect(byId(out, 'create:crushing/iron_ore')).toMatchObject({ items: ['minecraft:gold_ore'], tags: [] })
+    expect(byId(out, 'pack:crush')?.items).toEqual(['minecraft:iron_ore'])
+    expect(out.summary).toMatchObject({ removed: 1, replaced: 1 })
+    expect(out.summary.errors).toEqual([])
+    // KubeJS 6 でなければ、スクリプトのレシピも相手。type の namespace を Mod の表から探す
+    const old = run({ 'f.js': script, 'z.js': `ServerEvents.recipes(e => { e.remove({ id: 'pack:press' }) })` })
+    expect(old.recipes.map((r) => r.id)).toEqual([])
+  })
+
+  it('[TP-KJS-FILTERS][TP-KJS-REPLACE] input と置き換えは、物を受け付ける材料ごと。タグはタグの物で照らす', () => {
+    const recipes: ProcessingRecipe[] = [
+      { ...ironOre, ingredients: [{ items: [], tags: ['c:ores/iron'] }] },
+      { ...wheat, id: 'create:milling/both', items: ['minecraft:wheat', 'minecraft:iron_ore'], ingredients: [{ items: ['minecraft:wheat', 'minecraft:iron_ore'], tags: [] }] },
+      {
+        ...wheat,
+        id: 'create:mixing/two',
+        type: 'create:mixing',
+        items: ['minecraft:wheat', 'minecraft:sugar'],
+        ingredients: [
+          { items: ['minecraft:wheat'], tags: [] },
+          { items: ['minecraft:sugar'], tags: [] },
+        ],
+      },
+      { ...wheat, id: 'create:milling/sugar', items: ['minecraft:sugar'], results: [{ item: 'minecraft:iron_ore', count: 2, chance: 0.5 }] },
+    ]
+    const itemTags = { 'c:ores/iron': { replace: false, values: ['minecraft:iron_ore'] }, 'c:empty': { replace: false, values: [] } }
+    const out = run(
+      {
+        'r.js': `
+          ServerEvents.recipes(e => {
+            global.n = e.countRecipes({ input: '#c:ores/iron' })
+            e.remove({ input: '#c:empty' })
+            e.replaceInput({ type: 'create:milling' }, '#c:ores/iron', '#c:ores/gold')
+            e.replaceInput({ type: 'create:mixing' }, 'minecraft:sugar', 'minecraft:honey')
+            e.replaceOutput({}, '#c:ores/iron', 'minecraft:gold_ore')
+          })`,
+      },
+      { modVersions: KJS_2001, recipes, itemTags },
+    )
+    expect(out.recipes).toHaveLength(4)
+    expect(byId(out, 'create:milling/both')).toMatchObject({ items: [], tags: ['c:ores/gold'], ingredients: [{ items: [], tags: ['c:ores/gold'] }] })
+    expect(byId(out, 'create:mixing/two')).toMatchObject({
+      items: ['minecraft:wheat', 'minecraft:honey'],
+      ingredients: [
+        { items: ['minecraft:wheat'], tags: [] },
+        { items: ['minecraft:honey'], tags: [] },
+      ],
+    })
+    expect(byId(out, 'create:milling/sugar')?.results).toEqual([{ item: 'minecraft:gold_ore', count: 2, chance: 0.5 }])
+    expect(byId(out, 'create:crushing/iron_ore')?.tags).toEqual(['c:ores/iron'])
+  })
+
+  it('[TP-KJS-REPLACE] KubeJS 6 でなければ、材料の並びも ID か同じタグだけを替える', () => {
+    const recipes: ProcessingRecipe[] = [
+      {
+        ...ironOre,
+        ingredients: [
+          { items: [], tags: ['c:ores/iron'] },
+          { items: ['minecraft:coal'], tags: [] },
+        ],
+      },
+    ]
+    const out = run({ 'r.js': `ServerEvents.recipes(e => { e.replaceInput({}, '#c:ores/iron', 'minecraft:gold_ore'); e.replaceOutput({}, '#c:x', 'minecraft:a') })` }, { recipes })
+    expect(byId(out, 'create:crushing/iron_ore')).toMatchObject({
+      items: ['minecraft:gold_ore'],
+      tags: [],
+      ingredients: [
+        { items: ['minecraft:gold_ore'], tags: [] },
+        { items: ['minecraft:coal'], tags: [] },
+      ],
+    })
   })
 })
