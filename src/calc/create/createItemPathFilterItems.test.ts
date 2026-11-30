@@ -212,6 +212,34 @@ describe('フィルターに物の区別と NBT を渡す（#328）', () => {
     expect(at(result, '1,0,1')?.recipes.map((r) => r.choice.recipe?.id)).toEqual(['x:cutting/b_unnamed'])
   })
 
+  it('[TP-FILTER][TP-SEQ-STEP] ソーは、組み立て工程の段に書いたできる物を NBT で照らす。最後の段でできる物は NBT を持つ（#330）', () => {
+    const assembly = (written: RecipeResult): RecipeBook => ({
+      ...BOOK,
+      recipes: [
+        {
+          ...recipe('x:sequenced_assembly/paper', 'sequenced_assembly', 'minecraft:oak_log', [UNNAMED]),
+          ingredients: [{ items: ['minecraft:oak_log'], tags: [] }],
+          transitionalItem: 'x:incomplete',
+          sequence: [recipe('x:cut', 'cutting', 'x:incomplete', [written])],
+          loops: 1,
+        },
+      ],
+    })
+    const fx = blueprintFixture()
+      .place([1, 0, 1], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' }, filtered())
+      .place([2, 0, 1], 'create:depot')
+    const run = (written: RecipeResult) => trace(fx, [1, 0, 1], 'minecraft:oak_log', { '1,0,1': 32 }, assembly(written))
+    // 書いたできる物に名前がなければ段を使い、組み立て工程のできる物（NBT つき）ができる
+    const used = run({ ...UNNAMED, item: 'x:incomplete' })
+    expect(at(used.result, '1,0,1')?.recipes.map((r) => r.choice.recipe?.id)).toEqual(['x:sequenced_assembly/paper_step_0'])
+    expect(at(used.result, '2,0,1')?.sinks.map((s) => [s.item, s.nbt?.key])).toEqual([[PAPER, 'tag|{Damage:0}']])
+    expect(used.log).not.toContain(UNKNOWN)
+    // 名前が付いていれば段を使わず、切るレシピもないので、そのまま放り出す
+    const skipped = run({ ...NAMED, item: 'x:incomplete' })
+    expect(at(skipped.result, '1,0,1')?.recipes).toEqual([])
+    expect(at(skipped.result, '2,0,1')?.sinks.map((s) => s.item)).toEqual(['minecraft:oak_log'])
+  })
+
   it('[TP-FILTER][TP-BASIN-FILTER] ベイスンのフィルターは、レシピのできる物を NBT で照らす', () => {
     const book = (r: RecipeResult): RecipeBook => ({ ...BOOK, recipes: [recipe('x:mixing/paper', 'mixing', 'minecraft:sand', [r])] })
     const fx = blueprintFixture({ size: [4, 4, 1] })

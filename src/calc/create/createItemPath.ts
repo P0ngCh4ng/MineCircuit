@@ -1561,7 +1561,7 @@ class ItemTracer {
     // 組み立て工程の段のレシピを先に使う。段のレシピに書いた1つ目のできる物がフィルターに合うときだけ（TP-SEQ-STEP）
     const step = sequencedStep(item, flow.variant, 'cutting', book, createVersionOf(this.env.bp))
     const written = step?.written
-    if (step && (!filter || (written !== undefined && this.filterPasses(filter, { id: written }, pos)))) {
+    if (step && (!filter || (written !== undefined && this.filterPasses(filter, resultFilterItem(written), pos)))) {
       return this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, holdAt, undefined, recipeChoice('cutting', step.recipe, item, step.tie), step)
     }
     const all = machineRecipes(book, 'cutting', this.settings)
