@@ -84,6 +84,42 @@ describe('フィルター（#253）', () => {
     expect(testFilter(empty({ 'create:filter_items_blacklist': nbt.byte(1) }), 'create:filter').pass).toBe(false)
   })
 
+  it('[TP-FILTER] 6.0 のリストフィルターの「NBT も比べる」：分かっている NBT（components）で照らす。分からなければ通して載せる（#328）', () => {
+    const named = nbt.compound({ 'minecraft:custom_name': nbt.string('"x"') })
+    const item = (components?: NbtCompound) => nbt.compound({ id: nbt.string('minecraft:paper'), count: nbt.int(1), ...(components ? { components } : {}) })
+    const filter = (respect: boolean, inner: NbtCompound) =>
+      nbt.compound({
+        id: nbt.string('create:filter'),
+        count: nbt.int(1),
+        components: nbt.compound({
+          'create:filter_items': nbt.list('compound', [nbt.compound({ slot: nbt.int(0), item: inner })]),
+          ...(respect ? { 'create:filter_items_respect_nbt': nbt.byte(1) } : {}),
+        }),
+      })
+    const respect = filter(true, item(named))
+    expect(testFilter(respect, { id: 'minecraft:paper', stack: item(named) })).toEqual({ pass: true, unknown: null })
+    expect(testFilter(respect, { id: 'minecraft:paper', stack: item() })).toEqual({ pass: false, unknown: null })
+    // NBT のない中の物は、NBT のない物だけ
+    expect(testFilter(filter(true, item()), { id: 'minecraft:paper', stack: item() }).pass).toBe(true)
+    // ID が違えば NBT によらない
+    expect(testFilter(respect, { id: 'minecraft:stone', stack: item(named) })).toEqual({ pass: false, unknown: null })
+    // NBT が分からない物と区別のある物は決まらない
+    const unknown = { pass: true, unknown: 'リストフィルターは NBT も比べるが、minecraft:paper の NBT が分からない' }
+    expect(testFilter(respect, 'minecraft:paper')).toEqual(unknown)
+    expect(testFilter(respect, { id: 'minecraft:paper', variant: 'x', stack: item(named) })).toEqual(unknown)
+    // 比べない設定なら ID だけ
+    expect(testFilter(filter(false, item(named)), { id: 'minecraft:paper', stack: item() })).toEqual({ pass: true, unknown: null })
+    // 0.5.1 は RespectNBT を無視する
+    const legacy = stack(
+      'create:filter',
+      nbt.compound({
+        RespectNBT: nbt.byte(1),
+        Items: nbt.compound({ Items: nbt.list('compound', [stack('minecraft:paper', nbt.compound({ Damage: nbt.int(1) }))]) }),
+      }),
+    )
+    expect(testFilter(legacy, { id: 'minecraft:paper', stack: stack('minecraft:paper') })).toEqual({ pass: true, unknown: null })
+  })
+
   it('[TP-FILTER] 読めないフィルターは通し、読めなかったことを返す', () => {
     const unread = { pass: true, unknown: 'フィルター create:package_filter の中身は読めない' }
     expect(testFilter(stack('create:package_filter'), 'minecraft:stone')).toEqual(unread)
