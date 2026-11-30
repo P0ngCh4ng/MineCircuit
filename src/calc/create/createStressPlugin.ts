@@ -148,7 +148,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
       recipeSettings: values.recipeSettings(),
     },
   )
-  const env: ThroughputEnv = { bp, values, recipes, log, pathItems: (pos) => path.itemsAt(pos) }
+  const env: ThroughputEnv = { bp, values, recipes, log, pathItems: (pos) => path.itemsAt(pos), pathSteps: (pos) => path.stepRecipesAt(pos) }
   const flow = flowLinks(bp, graph, rpmAt)
   const allProbes = withBottleneck(withItemPath([...probes(graph, evaluation, env), ...staticProbes(bp, env)], path.records), path.line)
 

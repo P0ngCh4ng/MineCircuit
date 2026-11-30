@@ -43,6 +43,15 @@ export interface ProcessingRecipe {
   readonly fluidResultAmount?: number
   /** 手の物を減らさない（`keepHeldItem`、1.21 は `keep_held_item`）。デプロイヤーのレシピで true のものだけが持つ（#308。TP-DEPLOYER-HELD） */
   readonly keepHeldItem?: boolean
+  /** 組み立て工程の途中の物（`transitionalItem`、1.21 は `transitional_item`）。組み立て工程のレシピだけが持つ（#308。TP-SEQ-READ） */
+  readonly transitionalItem?: string
+  /**
+   * 組み立て工程の段のレシピ（書いてあるまま。1つ目の材料の置き換えは計算でする）。組み立て工程のレシピだけが持つ。
+   * results は、段を進めた物に置き換わるので使わない
+   */
+  readonly sequence?: ProcessingRecipe[]
+  /** 繰り返しの数（`loops`）。組み立て工程のレシピで、書いてあるものだけが持つ（書いていなければ版で決まる） */
+  readonly loops?: number
 }
 
 /** 液体の材料1つ分。どれか1つが合えばよい */
@@ -115,6 +124,11 @@ export interface RecipeBook {
 export interface RecipeScriptContext {
   /** スクリプトで作ったレシピの ID を作る */
   nextId(): string
+  /**
+   * ほかのレシピの中に書いたレシピ（組み立て工程の段の `event.recipes.create.deploying(…)` など。#308）を取り出す。
+   * スクリプトが作ったレシピの値なら、足したレシピから外して返す。レシピの JSON なら読む。読めなければ null
+   */
+  nested(value: unknown): ProcessingRecipe | null
 }
 
 /** スクリプトのレシピの関数1つ。引数はスクリプトが渡したまま。作れなければ null */
@@ -307,7 +321,7 @@ export function fluidIngredientAmount(value: unknown): number | null {
  * できる物を読む。1.18 は `{ item, count?, chance? }`、1.21 は `{ id, count?, chance? }`。
  * 液体（1.18 は `{ fluid, amount }`、1.21 は `{ id, amount }`）と、ID が文字列でないものは見ない
  */
-export function readResults(value: unknown): RecipeResult[] {
+export function readResults(value: unknown, weights = false): RecipeResult[] {
   if (!Array.isArray(value)) return []
   const results: RecipeResult[] = []
   for (const v of value) {
@@ -315,7 +329,8 @@ export function readResults(value: unknown): RecipeResult[] {
     const item = typeof v.item === 'string' ? v.item : typeof v.id === 'string' ? v.id : null
     if (item === null) continue
     const count = typeof v.count === 'number' && Number.isFinite(v.count) && v.count >= 1 ? Math.floor(v.count) : 1
-    const chance = typeof v.chance === 'number' && Number.isFinite(v.chance) && v.chance >= 0 ? Math.min(v.chance, 1) : 1
+    // weights なら、確率を 1 で抑えない（組み立て工程のできる物の重み。#308）
+    const chance = typeof v.chance === 'number' && Number.isFinite(v.chance) && v.chance >= 0 ? (weights ? v.chance : Math.min(v.chance, 1)) : 1
     results.push({ item, count, chance })
   }
   return results

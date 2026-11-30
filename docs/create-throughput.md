@@ -173,7 +173,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 `TP-DEPLOYER-RECIPE` ベルト・デポの2段上のデプロイヤーが使うレシピ（#308）。下の物と手の物（生データの `HeldItem`）で、次の順に探し、最初に見つかったものを使う（`DeployerBlockEntity.getRecipe`、`DeployerRecipeSearchEvent.addRecipe`。優先度が今のものより大きいときだけ探すので、同じ優先度の後のものは使わない）。
 
 1. 手の物が紙やすり（`create:sand_paper`・`create:red_sand_paper`）なら、紙やすりで磨くレシピ（`create:sandpaper_polishing`。材料は下の物だけ）。0.5.1 は、合うものがなければほかを探さず、物は変わらずに通る。6.0 は 2 に進む（`TP-VERSION`）。
-2. 組み立て工程の段のレシピ（優先度 100。下の「扱わないもの」）。
+2. 組み立て工程の段のレシピ（`TP-SEQ-STEP`。優先度 100）。段のレシピの材料の1つ目が下の物、2つ目が手の物に合うもの。
 3. 手で使うレシピ（`create:deploying`。優先度 50）。材料の1つ目が下の物、2つ目が手の物に合うもの（ID とタグ）。
 4. 物を当てるレシピ（`create:item_application`。優先度 50。3 が見つかれば使わない）。材料の並びは 3 と同じ。
 
@@ -183,6 +183,35 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - レシピを使うときは、1回の動作（`TP-DEPLOYER-TIME`）で1個処理し、できる物はレシピの `results`（確率は期待値）。物の流れの表示では、1回の動作のあいだ止まる。
 - Modpack がなければ、手の物で変わるか分からないので、物は変わらずに通るとして仮定に載せる（処理できる数は 1回の動作で出す）。
 - 出典：`kinetics/deployer/DeployerBlockEntity.java`（`getRecipe`）、`BeltDeployerCallbacks.java`（`onItemReceived`・`activate`）、`DeployerRecipeSearchEvent.java`
+
+### 組み立て工程（`create:sequenced_assembly`。#308）
+
+`TP-SEQ-READ` 組み立て工程のレシピの読み方。
+
+- 材料は `ingredient`（1つ）、途中の物は `transitionalItem`（1.21 は `transitional_item`。`{ item }`・`{ id }`）、段は `sequence`（段のレシピの JSON の並び）、できる物は `results`、繰り返しは `loops`。
+- 段のレシピの種類は `create:deploying`・`create:pressing`・`create:cutting`・`create:filling`（`IAssemblyRecipe` を持つもの）。ほかの種類の段があれば、ゲームは読み込みで失敗するので、組み立て工程ごと読まない。ほかの Mod が足した段の種類も読まない。途中の物か段がないものも読まない。
+- 段 i のレシピの ID は `<組み立て工程の ID>_step_<i>`（0 始まり）。段のレシピの1つ目の材料は、最初の段は「途中の物か、組み立て工程の材料」、ほかの段は「途中の物」に置き換わる（`SequencedRecipe.fromJson`）。
+- できる物の `chance` は重みで、ゲームは重みの合計で割った割合で1つを選ぶ（`rollResult`）。計算は割合を期待値として、できる物ごとに分けて流す。
+- 繰り返しを書いていなければ、0.5.1 は 5（`SequencedAssemblyRecipe` のコンストラクタ）、6.0 は 1（`optionalFieldOf("loops", 1)`）（`TP-VERSION`）。
+- KubeJS のスクリプトでは `event.recipes.create.sequenced_assembly(できる物, 材料, [段のレシピ…])`（1.18 は `createSequencedAssembly`）に `.transitionalItem(…)`・`.loops(n)` を付ける。段には `event.recipes.create.deploying(…)` などで作ったレシピの値か、レシピの JSON を書く。できる物の確率は `Item.of(…).withChance(重み)`。段に書いたレシピは、それだけのレシピとしては足さない（未確認事項）。
+- 出典：`processing/sequenced/SequencedAssemblyRecipeSerializer.java`（`readFromJson`）、`SequencedRecipe.java`（`fromJson`）、`SequencedAssemblyRecipe.java`（コンストラクタ。6.0 は `SequencedAssemblyRecipeSerializer` の `CODEC`）
+
+`TP-SEQ-STEP` 機械が段のレシピを使うとき。ソー・ベルトとデポの上のプレス・スパウト・デプロイヤーは、ふつうのレシピより先に、組み立て工程の段のレシピを探す（`SequencedAssemblyRecipe.getRecipe`）。
+
+- 物がその組み立て工程の物か（`appliesTo`）：工程の材料に合う（ID とタグ。NBT は見ない）か、物が途中の物で、物の区別（`seq:<工程の ID>:<段>`。ゲームでは物の NBT の `SequencedAssembly`）がその工程のもの。
+- 済んだ段の数は、物の区別の段（区別がなければ 0。どの工程のものかは見ない。`getStep`）。次の段は `sequence[済んだ段 % 段の数]`。その種類が機械の種類と違えば使わない。
+- ソーとプレスは、段のレシピの材料を調べない。スパウトは段の1つ目の材料が物に合い、液体の材料がスパウトの液体に合うもの（`FillingBySpout`）、デプロイヤーは1つ目が下の物、2つ目が手の物に合うもの（`TP-DEPLOYER-RECIPE`）。ソーは、段のレシピに書いた1つ目のできる物が、ソーのフィルター（`TP-SAW-FILTER`）に合うときだけ使う。
+- 合う組み立て工程が2つ以上なら、ID の名前順で最初のものを使い、仮定に載せる（ゲームはレシピの一覧の順）。
+- 段のレシピが見つからなければ、ふつうのレシピを物の ID で探す（ふつうのレシピは NBT を見ない）。
+- 処理時間・処理できる数は、その機械の規則に段のレシピを当てる（ソーは段のレシピの処理時間、スパウトは段のレシピの液体の量）。ソーの処理時間のプローブは、届く物が途中の物だけなら、物の通り道で使った段のレシピの処理時間を使う。
+- 出典：`processing/sequenced/SequencedAssemblyRecipe.java`（`getRecipe`・`appliesTo`・`getNextRecipe`・`getStep`）、`kinetics/saw/SawBlockEntity.java`（`getRecipes`）、`kinetics/press/MechanicalPressBlockEntity.java`（`getRecipe`）、`fluids/spout/FillingBySpout.java`、`kinetics/deployer/DeployerBlockEntity.java`（`getRecipe`）
+
+`TP-SEQ-RESULT` 段のレシピを使ったときにできる物（`enforceNextResult` で、段のレシピのできる物が置き換わる）。
+
+- (済んだ段 + 1) ÷ 段の数（切り捨て）が繰り返しの数に届けば、組み立て工程のできる物（`TP-SEQ-READ` の割合）。
+- 届かなければ、途中の物1個で、区別の段を1つ進める（`advance`）。
+- 途中の物は、段が違えば別の物としてたどる（輪になったベルトを何度も回る）。同じ段で同じ所に2回届けば、輪として止める（`TP-PATH-LOOP`）。
+- 出典：`processing/sequenced/SequencedAssemblyRecipe.java`（`advance`・`rollResult`）
 
 `TP-DEPLOYER-HELD` 手の物（#308）。
 
@@ -210,7 +239,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-RECIPE-INGREDIENTS` 材料のうち液体（`amount` を持つもの、`fluid`・`fluidTag`）は、アイテムの材料には入れない。液体を入れるレシピ（`create:filling`）と、ベイスンのレシピ（`create:mixing`・`create:compacting`。#283）は、液体の材料を別に持つ（液体の ID は `fluid`、タグは 1.18 の `fluidTag`・1.21 の `tag`）。量（`amount`）は読まない。
 - `TP-RECIPE-HEAT` ベイスンのレシピ（`create:mixing`・`create:compacting`）の熱の条件は、1.18 は `heatRequirement`、1.21 は `heat_requirement`。値は `none`・`heated`・`superheated`。書いていなければ `none`。KubeJS のスクリプトでは `.heated()`・`.superheated()`・`.heatRequirement("heated")` で付ける（#283）。
 - 材料の形は（`TP-RECIPE-INGREDIENTS`）`{ item }`・`{ tag }`・その配列のほか、NeoForge のいずれかの材料 `{ type: "neoforge:compound", ingredients: [...] }` の中も読む（Create 6.0 の Mod 連携のレシピ。`create:milling/compat/...` など、Create 6.0.10 の加工のレシピ 553 のうち 353 がこの形。2026-10-28 に確認）。1.21.2 からの文字列の形（`"minecraft:wheat"`、`"#c:crops/wheat"`）も読む。
-- `TP-RECIPE-TYPES` 読むのは `type` が `create:milling`・`create:crushing`・`create:cutting`・`create:mixing`・`create:pressing`・`create:compacting`、スパウトとアイテムドレイン（#235）に使う `create:filling`・`create:emptying`、メカニカルクラフター（#235）とベイスン（#283。`TP-BASIN-CRAFTING`）に使う `create:mechanical_crafting`・`minecraft:crafting_shaped`・`minecraft:crafting_shapeless`、ソー（#283。`TP-SAW-STONECUTTING`）に使う `minecraft:stonecutting`、扇風機の処理（#235。下の「扇風機」）に使う `create:splashing`・`create:haunting`・`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`、デプロイヤー（#308。`TP-DEPLOYER-RECIPE`）に使う `create:deploying`・`create:item_application`・`create:sandpaper_polishing` のものだけ。材料（`ingredients` の `item` と `tag`）と処理時間（`processingTime`）とできる物（`results`）だけを持つ。
+- `TP-RECIPE-TYPES` 読むのは `type` が `create:milling`・`create:crushing`・`create:cutting`・`create:mixing`・`create:pressing`・`create:compacting`、スパウトとアイテムドレイン（#235）に使う `create:filling`・`create:emptying`、メカニカルクラフター（#235）とベイスン（#283。`TP-BASIN-CRAFTING`）に使う `create:mechanical_crafting`・`minecraft:crafting_shaped`・`minecraft:crafting_shapeless`、ソー（#283。`TP-SAW-STONECUTTING`）に使う `minecraft:stonecutting`、扇風機の処理（#235。下の「扇風機」）に使う `create:splashing`・`create:haunting`・`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`、デプロイヤー（#308。`TP-DEPLOYER-RECIPE`）に使う `create:deploying`・`create:item_application`・`create:sandpaper_polishing`、組み立て工程（#308。`TP-SEQ-READ`）の `create:sequenced_assembly` のものだけ。材料（`ingredients` の `item` と `tag`）と処理時間（`processingTime`）とできる物（`results`）だけを持つ。
 - `TP-RECIPE-INGREDIENT-LIST` Create の処理のレシピは、材料を `ingredients` の1つの項目ごとに1つの材料として並びも持つ（#283。同じ物を2つ使うレシピは、同じ項目を2つ書く）。項目が配列なら、そのどれかが合えばよい1つの材料。液体の材料も1つの項目ごとに分けて持つ。できる物の液体（`results` の `fluid`。1.21 は `{ id, amount }`）は、液体のできる物として別に持つ。KubeJS のスクリプトでは、材料の配列の1つが1つの材料で、`"2x minecraft:iron_nugget"` のように個数があれば、その数だけ並べる（kubejs-create の `ProcessingRecipeJS` が個数の分だけ材料を足す）。
 - `TP-RECIPE-STONECUTTING` 石切台のレシピ（`minecraft:stonecutting`）は、材料が `ingredient`、できる物が `result`（1.18 は ID の文字列、1.21 は `{ id, count }`）と `count`（1.18。書いていなければ 1）。KubeJS のスクリプトでは `event.stonecutting(出る物, 材料)`。
 - `TP-RECIPE-TYPES` Minecraft の料理のレシピ（`minecraft:smelting` など）は、材料が `ingredient`（1つの材料か、そのどれか）、できる物が `result`（1.18 は ID の文字列で1個、1.21 は `{ id, count }`。`{ item, count }` も読む）。処理時間（`cookingtime`）は扇風機では使わないので読まない。
@@ -537,7 +566,6 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 放り出した物の正確な落ちる先、レッドストーンの信号そのもの（回路はたどらず、保存した状態を使う。`TP-PATH-REDSTONE`）。
 - ブロックの当たり判定。`TP-NO-COLLISION` の表にないブロックは、当たり判定があるとみなす。
 - 醸造（ミキサーで、液体の薬に材料を混ぜる。`allowBrewingInMixer`）。組み合わせは Minecraft のコード（`PotionBrewing`）にあり、データのファイルにない。薬の液体は種類を液体の NBT で持ち、計算の液体は ID だけで見るので区別できない。届いたら、ほかのレシピがなければ止まる。
-- 組み立て工程（`create:sequenced_assembly`）。ゲームでは、ソー・プレス・スパウト・デプロイヤーは、組み立て工程の途中の物（`transitionalItem`）と最初の材料に、ふつうのレシピより先に工程の段のレシピを使う（`SequencedAssemblyRecipe.getRecipe`）。何段目かは物の NBT で決まり、計算の物は ID だけなので、この版では扱わない。デプロイヤーの手の物のレシピも扱わないので、工程は途中で止まる。
 - 受け取る面：機械アーム・ファンネル・ベイスンが入れるときは、入れ物に直接入れるので面を問わない。シュートと粉砕ホイールが面で受け取るのは上からだけ（ベルトの端などから DirectBeltInput に入れるときは横からも。`TP-RECEIVE-BELT`）。水平の `facing` のベイスンの出す先が空気なら、ベイスンに溜まるとして仮定に載せる。
 
 ## 物の動き（#233）
@@ -943,6 +971,10 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | リストフィルターの NBT を比べる設定（`TP-FILTER`） | Fabric はいつも無視する | 設定に従う（計算では扱わない） |
 | 属性のない属性フィルター（`TP-FILTER-ATTRIBUTE`） | `create:attribute_filter` そのものだけを通す | `components` があれば、どれか1つなら何も通さず、ほかは何でも通す |
 | 属性フィルターの `added_by`（`TP-FILTER-ATTRIBUTE`） | 物の ID の namespace | `getCreatorModId`（本体のエンチャントの本・ポーション・効能付きの矢は中身の Mod） |
+| デプロイヤーの紙やすり（`TP-DEPLOYER-RECIPE`） | 磨くレシピがなければ、ほかのレシピを探さない | 磨くレシピがなければ、ほかのレシピを探す |
+| デプロイヤーの `_manual_only` のレシピ（`TP-DEPLOYER-RECIPE`） | 使う | 使わない |
+| 組み立て工程の繰り返しの初期値（`TP-SEQ-READ`） | 5 | 1 |
+| 組み立て工程の途中の物の JSON（`TP-SEQ-READ`） | `transitionalItem`、できる物は `{ item, chance }` | `transitional_item`、できる物は `{ id, chance }` |
 
 ベルト・ファンネル・シュート・プレス・石臼・ソー・デプロイヤーの規則と、`defaultExtractionTimer`・`bulkPressing` の初期値は同じ。
 
@@ -1016,6 +1048,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - ベルトの端の先の、ベルトの方を向いた水平のファンネルに物が入るか（#280。ソースでは DirectBeltInput が断るように読める。計算では入るとして仮定に載せている）。
 - 受け取るブロックの規則（`TP-RECEIVE-*`・`TP-BRASS-TUNNEL-EXIT`）は、Create Fabric 0.5.1-f のソースとも照合した（#280）。ゲームではまだ確かめていない。
 - 焚き火・ジュークボックスに機械アームが入れる物は、まだ計算しない。
+- KubeJS のスクリプトで組み立て工程の段に書いたレシピ（`event.recipes.create.deploying(…)` など）が、それだけのレシピとしても足されるか（`TP-SEQ-READ`。kubejs-create のソースは見ていない。計算では足さない）。段に使えない種類の段があって工程を足せなかったときも、段に書いたレシピは足さない。
+- 合う組み立て工程が2つ以上あるとき、ゲームがどれを使うか（`TP-SEQ-STEP`。レシピの一覧の順で決まる。計算では ID の名前順）。
 
 ## 参照したソース
 

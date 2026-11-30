@@ -10,7 +10,7 @@ import type { NbtCompound } from '../../domain/nbt'
 import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
-import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientUses, machineRecipes, type RecipeSettings } from './machineRecipes'
+import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientUses, machineRecipes, type RecipeSettings } from './machineRecipes'
 import { letsMachineThrough } from './collision'
 import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
 import { createTags, type CreateTags } from './createBlockTags'
@@ -88,7 +88,8 @@ import { createVersionOf } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
 import { itemLabel } from './itemVariant'
-import { deployerRecipe } from './deployerRecipes'
+import { deployerRecipe, type DeployerPick } from './deployerRecipes'
+import { sequencedStep, type SeqStep } from './sequencedAssembly'
 
 /** たどる場所の数の上限（1つの物の入口ごと） */
 export const MAX_PATH_STEPS = 256
@@ -137,6 +138,8 @@ export interface AppliedRecipe {
   readonly input: string
   /** 材料の ID のほかの区別（#308） */
   readonly inputVariant?: string
+  /** 組み立て工程の段のレシピなら、組み立て工程のレシピの ID（TP-SEQ-STEP。#308） */
+  readonly assembly?: string
   readonly choice: RecipeChoice
   readonly outputs: ItemOutput[]
 }
@@ -216,8 +219,10 @@ export interface ItemPathResult {
   /** 「処理が追いつかない」 */
   readonly issues: readonly CalcIssue[]
   readonly line: LineFlow | null
-  /** その位置に届く物の ID（レシピを決めるのに使う。docs/create-throughput.md「どのレシピか」の 1） */
+  /** その位置に届く物の ID（レシピを決めるのに使う。docs/create-throughput.md「どのレシピか」の 1）。区別のある物は除く */
   itemsAt(pos: Vec3): string[]
+  /** その位置の機械が使った、組み立て工程の段のレシピ（処理時間のプローブに使う。TP-SEQ-STEP。#308） */
+  stepRecipesAt(pos: Vec3): RecipeChoice[]
 }
 
 /** 機械アームの取る先・置く先（設計図全体の座標） */
@@ -431,6 +436,9 @@ class ItemTracer {
         const r = byKey.get(posKey(pos))
         // ID のほかの区別のある物（組み立て工程の途中の物など）は、ふつうのレシピを使わないので数えない（#308）
         return r ? [...new Set(r.arrivals.filter((a) => a.variant === undefined).map((a) => a.item))] : []
+      },
+      stepRecipesAt(pos: Vec3): RecipeChoice[] {
+        return byKey.get(posKey(pos))?.recipes.filter((a) => a.assembly !== undefined).map((a) => a.choice) ?? []
       },
     }
   }
@@ -1100,6 +1108,7 @@ class ItemTracer {
     flow: Flow,
     holdAt: { readonly pos: Vec3; readonly from: Vec3 | null },
     limit: PipedLimit | null,
+    step?: SeqStep,
   ): Flow[] {
     if (proc.assumption) this.env.log.add(proc.assumption, pos)
     if (this.env.recipes?.scriptsChangeRecipes) {
@@ -1118,13 +1127,13 @@ class ItemTracer {
     if (processed <= EPSILON) return []
     const source = weakerSource(flow.source, rec.capacitySource)
     const outs: ItemOutput[] = []
-    for (const r of proc.recipe.results) addOutput(outs, { item: r.item, rate: processed * r.count * r.chance, source })
+    for (const r of proc.recipe.results) addOutput(outs, { item: r.item, ...stepVariant(step), rate: processed * r.count * r.chance, source })
     const kept = outs.filter((o) => o.rate > EPSILON)
     const existing = rec.recipes.find((a) => a.choice.recipe?.id === proc.recipe.id && sameInput(a, flow))
     if (existing) {
       for (const o of kept) addOutput(existing.outputs, o)
     } else {
-      rec.recipes.push({ type: proc.type, ...inputOf(flow), choice: proc.choice, outputs: kept.map((o) => ({ ...o })) })
+      rec.recipes.push({ type: proc.type, ...inputOf(flow), ...assemblyOf(step), choice: proc.choice, outputs: kept.map((o) => ({ ...o })) })
     }
     return kept
   }
@@ -1203,7 +1212,10 @@ class ItemTracer {
     // 物はベルトやデポの上を通るので、機械へ動く物としては記録しない
     this.recordArrival(mpos, flow, base)
     if (isDeployer) return this.deployerAbove(mpos, base, flow, baseFrom, rpm)
-    return this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom })
+    // 組み立て工程の段のレシピを先に使う（TP-SEQ-STEP。プレスは段のレシピの材料を調べない）
+    const step = sequencedStep(flow.item, flow.variant, 'pressing', this.env.recipes, createVersionOf(this.env.bp))
+    const picked = step ? recipeChoice('pressing', step.recipe, flow.item, step.tie) : undefined
+    return this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom }, undefined, picked, step ?? undefined)
   }
 
   /**
@@ -1214,7 +1226,11 @@ class ItemTracer {
     this.recordArrival(mpos, flow, base)
     const book = this.env.recipes
     const item = flow.item
-    const fillable = canBeFilled(item, book)
+    const version = createVersionOf(this.env.bp)
+    // 組み立て工程の段のレシピを先に使う（TP-SEQ-STEP。FillingBySpout は段のレシピの材料と液体を調べる）
+    const stepFor = (fluid: string | null) =>
+      sequencedStep(item, flow.variant, 'filling', book, version, (r, first) => ingredientAccepts(first, item, book) && (fluid === null || fluidAccepts(r, fluid, book)))
+    const fillable = stepFor(null) ? true : canBeFilled(item, book)
     if (fillable === false) {
       this.note(mpos, `${item} には液体を入れられないので、物は変わらずに通る`)
       return 'pass'
@@ -1248,7 +1264,10 @@ class ItemTracer {
       this.env.log.add(`スパウトのタンクが空なので、回っているポンプが管で送る ${sf.fluid} が入るとした${more}`, mpos)
     }
     const fluid = sf.fluid!
-    const proc = fillItem(item, fluid, book)
+    const step = stepFor(fluid)
+    const proc: FluidProcess | null = step
+      ? { type: 'filling', choice: recipeChoice('filling', step.recipe, item), recipe: step.recipe, assumption: step.tie, drained: null }
+      : fillItem(item, fluid, book)
     if (!proc) {
       if (!book) this.env.log.add(noBook, mpos)
       else this.note(mpos, `${item} には ${fluid} を入れられないので、物は変わらずに通る`)
@@ -1274,7 +1293,7 @@ class ItemTracer {
     const unit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos))
     const limit =
       supplied === undefined ? null : this.pipedLimit(supplied, requiredFluidAmount(proc), unit, 'スパウトへ送る液体の出どころは尽きないとした')
-    return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom }, limit)
+    return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom }, limit, step ?? undefined)
   }
 
   /**
@@ -1314,7 +1333,15 @@ class ItemTracer {
       )
       return 'pass'
     }
-    const pick = deployerRecipe(flow.item, held.id, book, createVersionOf(this.env.bp))
+    // 組み立て工程の段のレシピ（TP-SEQ-STEP。材料の1つ目が下の物、2つ目が手の物に合うもの）
+    const seq = (): DeployerPick | null => {
+      const s = sequencedStep(flow.item, flow.variant, 'deploying', book, createVersionOf(this.env.bp), (r, first) => {
+        const second = r.ingredients?.[1]
+        return ingredientAccepts(first, flow.item, book) && second !== undefined && ingredientAccepts(second, held.id, book)
+      })
+      return s ? { kind: 'deploying', recipe: s.recipe, tie: s.tie, step: s } : null
+    }
+    const pick = deployerRecipe(flow.item, held.id, book, createVersionOf(this.env.bp), seq)
     if (!pick) {
       // 合うレシピがなければ、デプロイヤーは動かず、物はそのまま通る（BeltDeployerCallbacks の PASS）
       this.note(mpos, `下の物 ${flow.item} と手の物 ${held.id} に合うレシピがないので、物は変わらずに通る`)
@@ -1322,7 +1349,7 @@ class ItemTracer {
     }
     this.deployerUsesHeld(mpos, held, pick.recipe)
     const choice = recipeChoice(pick.kind, pick.recipe, flow.item, pick.tie)
-    return this.process(mpos, pick.kind, flow, 'deployer', rpm, { pos: base, from: baseFrom }, undefined, choice)
+    return this.process(mpos, pick.kind, flow, 'deployer', rpm, { pos: base, from: baseFrom }, undefined, choice, pick.step)
   }
 
   /** レシピを使うたびに、手の物が減るか（TP-DEPLOYER-HELD）。減るなら、補給されるとして仮定に載せる */
@@ -1482,11 +1509,17 @@ class ItemTracer {
     const holdAt = { pos, from }
     if (!book) return this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, holdAt)
     const item = flow.item
+    const filter = nbtCompound(this.env.bp.blockEntityAt(pos), 'Filter')
+    // 組み立て工程の段のレシピを先に使う。段のレシピに書いた1つ目のできる物がフィルターに合うときだけ（TP-SEQ-STEP）
+    const step = sequencedStep(item, flow.variant, 'cutting', book, createVersionOf(this.env.bp))
+    const written = step?.written
+    if (step && (!filter || (written !== undefined && this.filterPasses(filter, written, pos)))) {
+      return this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, holdAt, undefined, recipeChoice('cutting', step.recipe, item, step.tie), step)
+    }
     const all = machineRecipes(book, 'cutting', this.settings)
       .filter((r) => recipeAccepts(r, item, book))
       // 等しく分けるので、使う順は結果に関わらない。記録の並びをそろえるために ID の名前順にする
       .sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id))
-    const filter = nbtCompound(this.env.bp.blockEntityAt(pos), 'Filter')
     const usable = filter
       ? all.filter((r) => {
           const first = r.results[0]?.item
@@ -2181,6 +2214,7 @@ class ItemTracer {
     holdAt: { readonly pos: Vec3; readonly from: Vec3 | null },
     gate?: RecipeGate,
     picked?: RecipeChoice,
+    step?: SeqStep,
   ): Flow[] | null {
     const book = this.env.recipes
     const choice = picked ?? chooseRecipe(type, [flow.item], book, gate ? (r) => gate.reject(r) === null : undefined, this.settings)
@@ -2240,13 +2274,13 @@ class ItemTracer {
     this.hold(holdAt.pos, holdAt.from, flow, machineCycleTicks(machine, rpm, choice.duration.value))
     // 同じ物が2つの結果に出るレシピ（小麦 → 小麦粉 と 小麦粉（25%））は、まとめて1つの流れにする
     const outs: ItemOutput[] = []
-    for (const r of recipe.results) addOutput(outs, { item: r.item, rate: (processed / uses) * r.count * r.chance, source })
+    for (const r of recipe.results) addOutput(outs, { item: r.item, ...stepVariant(step), rate: (processed / uses) * r.count * r.chance, source })
     outs.splice(0, outs.length, ...outs.filter((o) => o.rate > EPSILON))
     const existing = rec.recipes.find((a) => a.choice.recipe?.id === recipe.id && sameInput(a, flow))
     if (existing) {
       for (const o of outs) addOutput(existing.outputs, o)
     } else {
-      rec.recipes.push({ type, ...inputOf(flow), choice, outputs: outs.map((o) => ({ ...o })) })
+      rec.recipes.push({ type, ...inputOf(flow), ...assemblyOf(step), choice, outputs: outs.map((o) => ({ ...o })) })
     }
     if (outs.length === 0) {
       // 液体だけができるレシピは、液体をベイスンの出口のタンクに入れる（TP-BASIN-FLUID-RESULT）
@@ -2584,6 +2618,16 @@ function inputOf(f: Flow): { input: string; inputVariant?: string } {
 
 function sameInput(a: AppliedRecipe, f: Flow): boolean {
   return a.input === f.item && a.inputVariant === f.variant
+}
+
+/** 組み立て工程の段のできる物の区別（最後の段なら区別なし） */
+function stepVariant(step: SeqStep | undefined): { variant?: string } {
+  return step?.variant === undefined ? {} : { variant: step.variant }
+}
+
+/** 使ったレシピが組み立て工程の段なら、その組み立て工程 */
+function assemblyOf(step: SeqStep | undefined): { assembly?: string } {
+  return step ? { assembly: step.assembly.id } : {}
 }
 
 /** 設計図の中の機械アームと、生データの InteractionPoints（Pos はアームからの相対座標、Mode は TAKE・DEPOSIT） */

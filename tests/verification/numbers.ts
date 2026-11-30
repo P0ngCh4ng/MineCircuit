@@ -106,6 +106,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
     game([100, 100, 50, 100], ['TP-RECIPE-FALLBACK']),
     game([50], ['TP-SAW-STONECUTTING'], '石切台のレシピの処理時間（SawBlockEntity.start の time = 50）'),
   ],
+  'sequencedAssembly.ts#DEFAULT_LOOPS': [game([5], ['TP-SEQ-READ'], '0.5.1 の繰り返しの初期値（SequencedAssemblyRecipe のコンストラクタの loops = 5。6.0 の初期値 1 は数えない数）')],
   'createThroughput.ts#SAW_PASS_TIME': [game([10], ['TP-SAW-PASS'], 'SawBlockEntity.start（レシピがなければ remainingTime = 10）')],
   'machineRecipes.ts#canCompress': [game([4, 9], ['TP-BASIN-CRAFTING'], 'MechanicalPressBlockEntity.canCompress（材料の数が 4 か 9）')],
   'createThroughput.ts#beltSpeed': [game([24], ['TP-BELT-RATE'])],

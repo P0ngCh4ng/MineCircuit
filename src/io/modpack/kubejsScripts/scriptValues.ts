@@ -13,6 +13,7 @@ export class ScriptItem {
     /** アイテムの ID か、`#` 付きのタグ */
     readonly id: string,
     readonly count: number = 1,
+    /** 確率。組み立て工程のできる物は重み（1 を超える。#308）なので、ここでは 1 で抑えない（toResults が抑える） */
     readonly chance: number = 1,
   ) {
     return new Proxy(this, {
@@ -24,7 +25,7 @@ export class ScriptItem {
   }
 
   withChance(chance: unknown): ScriptItem {
-    return new ScriptItem(this.id, this.count, typeof chance === 'number' && Number.isFinite(chance) ? Math.min(Math.max(chance, 0), 1) : 1)
+    return new ScriptItem(this.id, this.count, typeof chance === 'number' && Number.isFinite(chance) ? Math.max(chance, 0) : 1)
   }
 
   withCount(count: unknown): ScriptItem {
@@ -121,7 +122,7 @@ export function toScriptItems(value: unknown): ScriptItem[] {
   }
   if (!isObject(value) || 'fluid' in value || 'fluidTag' in value || 'amount' in value) return []
   const count = positiveInt(value.count) ?? 1
-  const chance = typeof value.chance === 'number' && Number.isFinite(value.chance) ? Math.min(Math.max(value.chance, 0), 1) : 1
+  const chance = typeof value.chance === 'number' && Number.isFinite(value.chance) ? Math.max(value.chance, 0) : 1
   if (typeof value.item === 'string') return [new ScriptItem(withNamespace(value.item), count, chance)]
   if (typeof value.tag === 'string') return [new ScriptItem(`#${withNamespace(value.tag)}`, count, chance)]
   if (typeof value.id === 'string') return [new ScriptItem(withNamespace(value.id), count, chance)]
@@ -201,8 +202,13 @@ export function toFluidResults(value: unknown): string[] {
   return list.flatMap((v) => fluidOf(v)?.fluids ?? [])
 }
 
-/** できる物に直す。タグは除く */
+/** できる物に直す。タグは除く。確率は 1 で抑える */
 export function toResults(value: unknown): RecipeResult[] {
+  return toWeightedResults(value).map((r) => ({ ...r, chance: Math.min(r.chance, 1) }))
+}
+
+/** できる物に直す。確率を抑えない（組み立て工程のできる物の重み。#308） */
+export function toWeightedResults(value: unknown): RecipeResult[] {
   return toScriptItems(value)
     .filter((s) => !s.id.startsWith('#'))
     .map((s) => ({ item: s.id, count: s.count, chance: s.chance }))

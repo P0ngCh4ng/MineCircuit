@@ -175,6 +175,9 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-SAW-TIME': tp('kinetics/saw/SawBlockEntity.java の start・tick（Fabric 0.5.1-f の 730774c で確かめた）'),
   'TP-DEPLOYER-TIME': tp('kinetics/deployer/DeployerBlockEntity.java'),
   'TP-DEPLOYER-RECIPE': tp('kinetics/deployer/DeployerBlockEntity.java の getRecipe、DeployerRecipeSearchEvent.java の addRecipe、BeltDeployerCallbacks.java の onItemReceived（PASS）'),
+  'TP-SEQ-READ': tp('processing/sequenced/SequencedAssemblyRecipeSerializer.java の readFromJson、SequencedRecipe.java の fromJson、SequencedAssemblyRecipe.java のコンストラクタ（loops = 5。6.0 は CODEC の loops = 1）'),
+  'TP-SEQ-STEP': tp('processing/sequenced/SequencedAssemblyRecipe.java の getRecipe・appliesTo・getNextRecipe・getStep、SawBlockEntity.java の getRecipes、MechanicalPressBlockEntity.java の getRecipe、FillingBySpout.java、DeployerBlockEntity.java の getRecipe'),
+  'TP-SEQ-RESULT': tp('processing/sequenced/SequencedAssemblyRecipe.java の advance・rollResult'),
   'TP-DEPLOYER-HELD': tp('kinetics/deployer/BeltDeployerCallbacks.java の activate（shouldKeepHeldItem・Unbreakable）、ItemApplicationRecipe.java（keepHeldItem・keep_held_item）、DeployerBlockEntity.java の tick（filtering.test）'),
   // レシピの読む場所
   'TP-RECIPE-SOURCES': tp('Minecraft のデータパックの読み込み（data/<ns>/recipes/、1.21 は recipe/）と KubeJS の kubejs/data/'),

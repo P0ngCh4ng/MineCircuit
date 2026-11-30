@@ -97,6 +97,8 @@ export class FakeKubeJs {
   /** いま動かしているファイル（ID を作るのとエラーの場所に使う） */
   private currentPath = ''
   private readonly serial = new Map<string, number>()
+  /** スクリプトに返したレシピの値 → そのときのレシピ（組み立て工程の段に使う。#308） */
+  private readonly builders = new WeakMap<object, () => ProcessingRecipe>()
   private flatTags: Record<string, string[]> | null = null
   /** スクリプトどうしで共有する `global` */
   private readonly sharedGlobal: Record<string, unknown> = Object.create(null) as Record<string, unknown>
@@ -360,13 +362,29 @@ export class FakeKubeJs {
         return () => builder
       },
     })
+    this.builders.set(builder, () => current)
     return builder
+  }
+
+  /** ほかのレシピの中に書いたレシピ（RecipeScriptContext.nested） */
+  private nested(value: unknown): ProcessingRecipe | null {
+    const get = typeof value === 'object' && value !== null ? this.builders.get(value) : undefined
+    if (get) {
+      // 中に書いたレシピは、それだけでは足さない（未確認事項。docs/create-throughput.md の TP-SEQ-READ）
+      const recipe = get()
+      if (this.recipes.get(recipe.id) === recipe) {
+        this.recipes.delete(recipe.id)
+        this.added--
+      }
+      return recipe
+    }
+    return readRecipe(this.nextId(), toPlainJson(value))
   }
 
   /** 読み方の表の関数を、スクリプトから呼べる関数にする。作れたレシピは足し、作れなければ何もしない値を返す */
   private scriptFunction(builder: RecipeScriptBuilder): (...args: unknown[]) => unknown {
     return (...args) => {
-      const recipe = builder({ nextId: () => this.nextId() }, args)
+      const recipe = builder({ nextId: () => this.nextId(), nested: (v) => this.nested(v) }, args)
       return recipe ? this.addRecipe(recipe) : NOOP
     }
   }

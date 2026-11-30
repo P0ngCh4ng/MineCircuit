@@ -12,7 +12,7 @@ describe('Create の計算が使うレシピの種類', () => {
     expect(recipeTypeId('crafting_shaped')).toBe('minecraft:crafting_shaped')
     expect(recipeTypeId('stonecutting')).toBe('minecraft:stonecutting')
     for (const kind of CREATE_RECIPE_KINDS) expect(recipeKind(recipeTypeId(kind))).toBe(kind)
-    expect(CREATE_RECIPE_KINDS).toHaveLength(20)
+    expect(CREATE_RECIPE_KINDS).toHaveLength(21)
     expect(recipeKind('create:deploying')).toBe('deploying')
     // Create の計算が使わない種類
     expect(recipeKind('create:conversion')).toBeNull()

@@ -59,7 +59,7 @@ describe('readRecipe', () => {
 
   it('[TP-RECIPE-TYPES] 石臼・粉砕・ソー・ミキサー・プレス・圧縮・洗う・憑依のレシピを読む。種類は種類の ID', () => {
     for (const type of CREATE_RECIPE_TYPES) {
-      if (type === 'mechanical_crafting') continue
+      if (type === 'mechanical_crafting' || type === 'sequenced_assembly') continue
       const r = readRecipe(`create:${type}/x`, { type: `create:${type}`, ingredients: [{ item: 'minecraft:wheat' }] })
       const fluids = ['filling', 'mixing', 'compacting'].includes(type) ? { fluids: [], fluidTags: [], fluidIngredients: [] } : {}
       const ingredients = [{ items: ['minecraft:wheat'], tags: [] }]
@@ -86,7 +86,64 @@ describe('readRecipe', () => {
       'create:deploying',
       'create:item_application',
       'create:sandpaper_polishing',
+      'create:sequenced_assembly',
     ])
+  })
+
+  it('[TP-SEQ-READ] 組み立て工程（1.18・1.21）：材料・途中の物・段のレシピ・重みを確率にしたできる物・繰り返し', () => {
+    const steps = [
+      { type: 'create:deploying', ingredients: [{ item: 'create:incomplete_pm' }, { item: 'create:cogwheel' }], results: [{ item: 'create:incomplete_pm' }], keepHeldItem: true },
+      { type: 'create:pressing', ingredients: [{ item: 'create:incomplete_pm' }], results: [{ item: 'create:incomplete_pm' }] },
+      { type: 'create:filling', ingredients: [{ item: 'create:incomplete_pm' }, { fluid: 'minecraft:lava', amount: 100 }], results: [{ item: 'create:incomplete_pm' }] },
+      { type: 'create:cutting', ingredients: [{ item: 'create:incomplete_pm' }], results: [{ item: 'create:incomplete_pm' }], processingTime: 50 },
+    ]
+    const old = readRecipe('create:sequenced_assembly/pm', {
+      type: 'create:sequenced_assembly',
+      ingredient: { tag: 'c:plates/gold' },
+      transitionalItem: { item: 'create:incomplete_pm' },
+      sequence: steps,
+      results: [{ item: 'create:precision_mechanism', chance: 120 }, { item: 'create:golden_sheet', count: 2, chance: 30 }],
+      loops: 5,
+    })
+    expect(old).toMatchObject({
+      type: 'create:sequenced_assembly',
+      tags: ['c:plates/gold'],
+      ingredients: [{ items: [], tags: ['c:plates/gold'] }],
+      transitionalItem: 'create:incomplete_pm',
+      results: [
+        { item: 'create:precision_mechanism', count: 1, chance: 0.8 },
+        { item: 'create:golden_sheet', count: 2, chance: 0.2 },
+      ],
+      loops: 5,
+    })
+    expect(old?.sequence?.map((s) => [s.id, s.type])).toEqual([
+      ['create:sequenced_assembly/pm_step_0', 'create:deploying'],
+      ['create:sequenced_assembly/pm_step_1', 'create:pressing'],
+      ['create:sequenced_assembly/pm_step_2', 'create:filling'],
+      ['create:sequenced_assembly/pm_step_3', 'create:cutting'],
+    ])
+    expect(old?.sequence?.[0]?.keepHeldItem).toBe(true)
+    expect(old?.sequence?.[2]).toMatchObject({ fluids: ['minecraft:lava'], fluidAmount: 100 })
+    expect(old?.sequence?.[3]?.duration).toBe(50)
+    // 1.21：transitional_item と { id }。loops がなければ持たない（版で決まる）。重みがすべて 0 なら確率も 0
+    const now = readRecipe('create:sequenced_assembly/x', {
+      type: 'create:sequenced_assembly',
+      ingredient: { item: 'create:golden_sheet' },
+      transitional_item: { id: 'create:incomplete_pm' },
+      sequence: [steps[1]],
+      results: [{ id: 'create:precision_mechanism', chance: 0 }],
+    })
+    expect(now).toMatchObject({ items: ['create:golden_sheet'], transitionalItem: 'create:incomplete_pm', results: [{ item: 'create:precision_mechanism', chance: 0 }] })
+    expect(now).not.toHaveProperty('loops')
+    // 段に使えない種類・途中の物がない・段がないものは読まない（ゲームは読み込みで失敗する）
+    const base = { type: 'create:sequenced_assembly', ingredient: { item: 'a:b' }, transitionalItem: { item: 'a:c' }, results: [] }
+    expect(readRecipe('create:s/1', { ...base, sequence: [{ type: 'create:milling', ingredients: [] }] })).toBeNull()
+    expect(readRecipe('create:s/2', { ...base, sequence: [{ type: 'other:pressing' }] })).toBeNull()
+    expect(readRecipe('create:s/3', { ...base, sequence: ['create:pressing'] })).toBeNull()
+    expect(readRecipe('create:s/4', { ...base, sequence: [] })).toBeNull()
+    expect(readRecipe('create:s/5', { ...base, sequence: {} })).toBeNull()
+    expect(readRecipe('create:s/6', { ...base, transitionalItem: {}, sequence: [steps[1]] })).toBeNull()
+    expect(readRecipe('create:s/7', { ...base, sequence: [steps[1]], loops: 1.5 })).not.toHaveProperty('loops')
   })
 
   it('[TP-DEPLOYER-HELD] デプロイヤーのレシピの、手の物を減らさない設定（1.18 は keepHeldItem、1.21 は keep_held_item）', () => {
