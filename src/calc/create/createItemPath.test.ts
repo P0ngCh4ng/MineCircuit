@@ -2253,6 +2253,26 @@ describe('物が止まる所（#282）', () => {
       ])
       expect(sinkOf(run('create:shaft', filtered('minecraft:oak_planks')).result, '3,0,0', 'create:cogwheel')).toBe(1)
     })
+
+    it('[TP-DEPLOYER-HELD][TP-FILTER-ATTRIBUTE] 属性フィルターは、保存された手の物の NBT で照らす（#323）', () => {
+      const renamed = nbt.compound({
+        id: nbt.string('create:attribute_filter'),
+        Count: nbt.byte(1),
+        tag: nbt.compound({ MatchedAttributes: nbt.list('compound', [nbt.compound({ standard_trait: nbt.compound({ RENAMED: nbt.byte(1) }) })]) }),
+      })
+      const holding = (tag?: NbtCompound) =>
+        nbt.compound({
+          Powered: nbt.byte(0),
+          HeldItem: nbt.compound({ id: nbt.string('minecraft:oak_planks'), Count: nbt.byte(64), ...(tag ? { tag } : {}) }),
+          Filter: renamed,
+        })
+      const named = run('create:shaft', holding(nbt.compound({ display: nbt.compound({ Name: nbt.string('"x"') }) })))
+      expect(sinkOf(named.result, '3,0,0', 'create:cogwheel')).toBe(1)
+      expect(messages(named.log).some((m) => m.includes('属性フィルター'))).toBe(false)
+      const plain = run('create:shaft', holding())
+      expect(sinkOf(plain.result, '3,0,0', 'create:shaft')).toBe(0)
+      expect(issueAt(plain.result, '1,2,0')[0]).toContain('フィルターに合わないので、手から出されて手が空になり')
+    })
   })
 
   describe('スパウト', () => {

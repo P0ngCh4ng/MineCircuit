@@ -33,6 +33,8 @@ describe('フィルター（#253）', () => {
     expect(testFilter(nbt.compound({ id: nbt.string('minecraft:dirt'), Count: nbt.byte(0) }), 'minecraft:stone').pass).toBe(true)
     expect(testFilter(stack('minecraft:copper_ingot'), 'minecraft:copper_ingot').pass).toBe(true)
     expect(testFilter(stack('minecraft:copper_ingot'), 'minecraft:raw_copper').pass).toBe(false)
+    // 区別・保存された NBT を持つ物も、ふつうの物は ID で照らす（#323）
+    expect(testFilter(stack('minecraft:potion'), { id: 'minecraft:potion', variant: 'potion:minecraft:swiftness' }).pass).toBe(true)
     // 1.21.1 は数が count
     expect(testFilter(nbt.compound({ id: nbt.string('minecraft:dirt'), count: nbt.int(1) }), 'minecraft:stone').pass).toBe(false)
   })
@@ -148,7 +150,7 @@ describe('属性フィルター（#316）', () => {
   })
 
   it('[TP-FILTER-ATTRIBUTE] 決まらない属性は、ほかの属性で結果が決まらなければ通して仮定に載せる', () => {
-    const unknown = '属性フィルターの属性「has_enchant」は物の ID・タグ・レシピでは決まらない'
+    const unknown = '属性フィルターの属性「has_enchant」は物の ID・NBT・タグ・レシピでは決まらない'
     expect(testFilter(legacy(0, [legacyEnchant]), 'minecraft:stone', TAGS)).toEqual({ pass: true, unknown })
     // どれか1つ：合う属性があれば決まる。なければ決まらない
     expect(testFilter(legacy(0, [legacyEnchant, legacyTag('c', 'ingots')]), 'minecraft:iron_ingot', TAGS)).toEqual({ pass: true, unknown: null })
@@ -161,13 +163,13 @@ describe('属性フィルター（#316）', () => {
     // Modpack がなければ in_tag は決まらない。added_by は ID だけで決まる
     expect(testFilter(legacy(0, [legacyTag('c', 'ingots')]), 'minecraft:iron_ingot')).toEqual({
       pass: true,
-      unknown: '属性フィルターの属性「in_tag（#c:ingots）」は物の ID・タグ・レシピでは決まらない',
+      unknown: '属性フィルターの属性「in_tag（#c:ingots）」は物の ID・NBT・タグ・レシピでは決まらない',
     })
     expect(testFilter(legacy(0, [legacyMod('create')]), 'create:brass_ingot')).toEqual({ pass: true, unknown: null })
     expect(testFilter(legacy(0, [legacyMod('minecraft')]), 'stone')).toEqual({ pass: true, unknown: null })
-    // standard_trait（性質）も決まらない
+    // Mod の物の、物の ID の性質（置ける）は決まらない
     const placeable = nbt.compound({ standard_trait: nbt.compound({ PLACEABLE: nbt.byte(1) }), Inverted: nbt.byte(0) })
-    expect(testFilter(legacy(0, [placeable]), 'minecraft:stone', TAGS).unknown).toBe('属性フィルターの属性「standard_trait（PLACEABLE）」は物の ID・タグ・レシピでは決まらない')
+    expect(testFilter(legacy(0, [placeable]), 'create:brass_ingot', TAGS).unknown).toBe('属性フィルターの属性「standard_trait（PLACEABLE）」は物の ID・NBT・タグ・レシピでは決まらない')
   })
 
   it('[TP-FILTER-ATTRIBUTE] 洗える・憑依できる・砕ける・焼ける・燻せる・溶鉱炉で焼ける性質は、物を材料にするレシピで決める。堆肥は本体の表で決める（#308）', () => {
@@ -194,11 +196,11 @@ describe('属性フィルター（#316）', () => {
     expect(pass(legacy(0, [trait('SMELTABLE')]), 'minecraft:iron_ingot').pass).toBe(true)
     expect(pass(legacy(0, [trait('SMOKABLE')]), 'minecraft:beef').pass).toBe(true)
     expect(pass(legacy(0, [trait('BLASTABLE')]), 'minecraft:beef').pass).toBe(false)
-    // 名前が2つあれば StandardTraits の順で最初のもの（PLACEABLE は決まらない）
+    // 名前が2つあれば StandardTraits の順で最初のもの（PLACEABLE。Mod の物は決まらない）
     const two = nbt.compound({ standard_trait: nbt.compound({ WASHABLE: nbt.byte(1), PLACEABLE: nbt.byte(1) }) })
-    expect(pass(legacy(0, [two]), 'minecraft:gravel').unknown).toBe('属性フィルターの属性「standard_trait（PLACEABLE）」は物の ID・タグ・レシピでは決まらない')
+    expect(pass(legacy(0, [two]), 'create:crushed_raw_iron').unknown).toBe('属性フィルターの属性「standard_trait（PLACEABLE）」は物の ID・NBT・タグ・レシピでは決まらない')
     // 知らない性質の名前
-    expect(pass(legacy(0, [trait('SHINY')]), 'minecraft:gravel').unknown).toBe('属性フィルターの属性「standard_trait」は物の ID・タグ・レシピでは決まらない')
+    expect(pass(legacy(0, [trait('SHINY')]), 'minecraft:gravel').unknown).toBe('属性フィルターの属性「standard_trait」は物の ID・NBT・タグ・レシピでは決まらない')
     // 堆肥：本体の表にあれば合う。本体の物で表になければ合わない。Mod の物は決まらない
     expect(pass(legacy(0, [trait('COMPOSTABLE')]), 'minecraft:wheat_seeds').pass).toBe(true)
     expect(pass(legacy(0, [trait('COMPOSTABLE')]), 'minecraft:stone')).toEqual({ pass: false, unknown: null })
@@ -208,7 +210,7 @@ describe('属性フィルター（#316）', () => {
     expect(pass(modern('blacklist', [modernEntry('create:crushable', null)]), 'minecraft:wheat').pass).toBe(false)
     // Modpack のレシピがなければ決まらない
     expect(testFilter(legacy(0, [trait('WASHABLE')]), 'minecraft:gravel', TAGS).unknown).toBe(
-      '属性フィルターの属性「standard_trait（WASHABLE）」は物の ID・タグ・レシピでは決まらない',
+      '属性フィルターの属性「standard_trait（WASHABLE）」は物の ID・NBT・タグ・レシピでは決まらない',
     )
   })
 
@@ -249,8 +251,8 @@ describe('属性フィルター（#316）', () => {
     const empty = nbt.compound({ id: nbt.string('create:attribute_filter'), count: nbt.int(1), components: nbt.compound({}) })
     expect(testFilter(empty, 'minecraft:stone', TAGS).pass).toBe(false)
     // 決まらない属性、type のない属性（飛ばす）、value のない in_tag（決まらない）
-    expect(testFilter(modern('whitelist_disj', [modernEntry('create:has_enchant', null)]), 'minecraft:stone', TAGS).unknown).toBe(
-      '属性フィルターの属性「create:has_enchant」は物の ID・タグ・レシピでは決まらない',
+    expect(testFilter(modern('whitelist_disj', [modernEntry('create:has_enchant', 'minecraft:sharpness')]), 'minecraft:stone', TAGS).unknown).toBe(
+      '属性フィルターの属性「create:has_enchant」は物の ID・NBT・タグ・レシピでは決まらない',
     )
     // inverted がなければ反対にしない
     const noInverted = nbt.compound({ attribute: nbt.compound({ type: nbt.string('create:in_tag'), value: nbt.string('c:ingots') }) })
@@ -266,7 +268,7 @@ describe('属性フィルター（#316）', () => {
     expect(testFilter(vanilla, 'create:brass_ingot', TAGS).pass).toBe(false)
     expect(testFilter(vanilla, 'minecraft:enchanted_book', TAGS)).toEqual({
       pass: true,
-      unknown: '属性フィルターの属性「added_by（minecraft）」は物の ID・タグ・レシピでは決まらない',
+      unknown: '属性フィルターの属性「added_by（minecraft）」は物の ID・NBT・タグ・レシピでは決まらない',
     })
     // 0.5.1 は ID の namespace で決まる
     expect(testFilter(legacy(0, [legacyMod('minecraft')]), 'minecraft:enchanted_book', TAGS).pass).toBe(true)
