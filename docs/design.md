@@ -331,6 +331,7 @@ interface RecipeFormat {
 }
 const RECIPE_FORMATS: readonly RecipeFormat[]   // recipes/index.ts。Mod を足すときはここに1行足す
 function readRecipe(id: string, data: unknown): ProcessingRecipe | null   // type の ID から表を引いて読む
+function readScriptJson(ctx: RecipeScriptContext, id: string, data: unknown): ProcessingRecipe | null   // スクリプトが JSON で足したレシピ（event.custom）。表の script.readJson があればそれで読む（KubeJS が書き足す値。#340）
 
 interface ProcessingRecipe {
   readonly id: string        // 'create:milling/wheat'
