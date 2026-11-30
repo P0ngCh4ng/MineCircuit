@@ -255,3 +255,28 @@ describe('scanJar のレシピ', () => {
     expect(isWantedJarEntry('data/create/recipes/x.nbt')).toBe(false)
   })
 })
+
+describe('scanJar（物のデータ。#333）', () => {
+  it('[TP-FILTER-ATTRIBUTE] エンチャントと NeoForge の物の data map を読む。jar の中の jar のエンチャントは外の jar のものを優先し、data map は後に足す', () => {
+    const inner = fakeJar({
+      files: {
+        'data/pack/enchantment/zap.json': JSON.stringify({ max_level: 2 }),
+        'data/pack/enchantment/only.json': JSON.stringify({ max_level: 1 }),
+        'data/neoforge/data_maps/item/compostables.json': JSON.stringify({ values: { 'pack:b': 0.5 } }),
+      },
+    })
+    const s = scanJar('outer.jar', fakeJar({
+      files: {
+        'data/pack/enchantment/zap.json': JSON.stringify({ max_level: 5 }),
+        'data/pack/enchantment/broken.json': '{ broken',
+        'data/neoforge/data_maps/item/compostables.json': JSON.stringify({ values: { 'pack:a': 0.3 } }),
+      },
+      nestedJars: { 'inner-1.jar': inner },
+    }))
+    expect(s.itemData?.enchantments).toEqual({ 'pack:zap': 5, 'pack:only': 1 })
+    expect(s.itemData?.dataMaps['neoforge:compostables']?.map((f) => f.values[0]?.key)).toEqual(['pack:a', 'pack:b'])
+    expect(isWantedJarEntry('data/pack/enchantment/zap.json')).toBe(true)
+    expect(isWantedJarEntry('data/neoforge/data_maps/item/furnace_fuels.json')).toBe(true)
+    expect(isWantedJarEntry('data/neoforge/data_maps/item/other.json')).toBe(false)
+  })
+})

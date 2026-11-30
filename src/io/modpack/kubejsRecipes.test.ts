@@ -94,8 +94,21 @@ describe('readKubeJsRecipes', () => {
       blockTags: {},
       fluidTags: {},
       recipeFiles: { recipes: [], recipe: [] },
+      itemData: { enchantments: {}, dataMaps: {} },
       problems: [],
     })
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] kubejs/data/ のエンチャントと NeoForge の物の data map を読む（#333）', async () => {
+    const source = new MemoryFileSource([
+      ['kubejs/data/pack/enchantment/zap.json', json({ max_level: 4 })],
+      ['kubejs/data/neoforge/data_maps/item/furnace_fuels.json', json({ values: { 'pack:peat': { burn_time: 800 } } })],
+    ])
+    const result = await readKubeJsRecipes(source)
+    expect(result.itemData.enchantments).toEqual({ 'pack:zap': 4 })
+    expect(result.itemData.dataMaps['neoforge:furnace_fuels']).toEqual([
+      { replace: false, conditional: false, values: [{ key: 'pack:peat', value: 800, replace: false }], remove: [] },
+    ])
   })
 
   it('JSON として読めないレシピと、読めないファイルは problems に入れて、ほかは読む', async () => {

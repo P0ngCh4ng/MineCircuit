@@ -7,6 +7,7 @@ import type { AssetReader } from '../assets/assetTypes'
 import { ModpackAssetReader, type AssetLocation } from '../assets/modpackAssetReader'
 import { FileNotFoundError, normalizePath, type FileSource } from '../fileSource'
 import { LANG_CODES, type JarSummary, type JsonValue, type LangCode, type LangTable } from './jarScanner'
+import { emptyItemData, mergeItemData, type ItemDataFiles } from './itemData'
 import { flattenItemTags, mergeItemTagFiles, type ItemTagFiles, type TagFileSet } from './itemTags'
 import type { ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { kubeJsBlockAssets, type KubeJsStartup } from './kubejs'
@@ -78,6 +79,21 @@ export function recipeOrderInfo(
   return { minecraft, kubejs, files: ids.size }
 }
 
+/**
+ * 物のデータ（エンチャントの最大のレベルと NeoForge の物の data map。#333）を、Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順にまとめる。
+ * 同じ ID のエンチャントは後のもの、data map のファイルはこの順に並べる
+ */
+export function modpackItemData(
+  vanilla: VanillaLoadResult | null,
+  summaries: readonly Pick<JarSummary, 'itemData'>[],
+  kubejs: ItemDataFiles | undefined,
+): ItemDataFiles {
+  return [vanilla?.assets?.summary.itemData, ...summaries.map((s) => s.itemData), kubejs].reduce<ItemDataFiles>(
+    (all, d) => mergeItemData(all, d),
+    emptyItemData(),
+  )
+}
+
 /** 1.21 以降の版か（レシピのフォルダが `recipe/`） */
 function isAtLeast121(version: string): boolean {
   const [major = 0, minor = 0] = version.split('.').map(Number)
@@ -138,7 +154,9 @@ export class Modpack {
     vanilla: VanillaLoadResult | null = null,
     kubejs: Pick<KubeJsStartup, 'namespaces' | 'blocks'> | null = null,
     machines: Readonly<Record<string, string>> = {},
-    kubejsRecipes: (Pick<KubeJsRecipes, 'recipes' | 'scriptsChangeRecipes'> & Partial<TagFileSet> & Partial<Pick<KubeJsRecipes, 'recipeFiles'>>) | null = null,
+    kubejsRecipes:
+      | (Pick<KubeJsRecipes, 'recipes' | 'scriptsChangeRecipes'> & Partial<TagFileSet> & Partial<Pick<KubeJsRecipes, 'recipeFiles' | 'itemData'>>)
+      | null = null,
     scripts: ScriptRunOutput | null = null,
   ) {
     const mods: ModInfo[] = []
@@ -192,6 +210,7 @@ export class Modpack {
       blockTags: flattenItemTags(sources.blockTags),
       tagOwners: [...new Set([...(base ? ['minecraft'] : []), ...mods.map((m) => m.modId)])].sort(),
       order: recipeOrderInfo(vanilla, summaries, kubejsRecipes?.recipeFiles),
+      itemData: modpackItemData(vanilla, summaries, kubejsRecipes?.itemData),
       ...(scripts ? { scripts: scripts.summary } : {}),
     }
     this.assetLocations = [

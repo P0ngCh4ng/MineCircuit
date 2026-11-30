@@ -343,6 +343,7 @@ describe('ModpackLoader（KubeJS のレシピ）', () => {
       blockTags: {},
       tagOwners: ['gears'],
       order: { minecraft: null, kubejs: false, files: null },
+      itemData: { enchantments: {}, dataMaps: {} },
     })
     expect(pack.problems.map((p) => p.jar)).toEqual(['kubejs/data'])
   })

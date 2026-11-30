@@ -3,6 +3,7 @@
 
 import { FileNotFoundError, isDirectoryEntry, type FileSource } from '../fileSource'
 import { parseLenientJson } from './jarScanner'
+import { emptyItemData, itemDataFileOf, readItemDataFile, type ItemDataFiles } from './itemData'
 import { mergeItemTagFile, readItemTagFile, tagFileOf, tagsOfKind, type ItemTagFiles } from './itemTags'
 import { KUBEJS_DIR } from './kubejs'
 import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, readRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
@@ -28,6 +29,8 @@ export interface KubeJsRecipes {
   readonly fluidTags: ItemTagFiles
   /** kubejs/data/<namespace>/recipes/ のレシピのファイルの ID（読まない種類のものも。TP-RECIPE-ORDER。#324） */
   readonly recipeFiles: RecipeFileIds
+  /** kubejs/data/ のエンチャントと NeoForge の物の data map（itemData.ts。#333） */
+  readonly itemData: ItemDataFiles
   readonly problems: string[]
 }
 
@@ -36,6 +39,7 @@ export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecip
   const recipes: ProcessingRecipe[] = []
   const recipeFiles = emptyRecipeFileIds()
   const tagSet = { itemTags: {} as ItemTagFiles, blockTags: {} as ItemTagFiles, fluidTags: {} as ItemTagFiles }
+  const itemData = emptyItemData()
   const problems: string[] = []
   const decoder = new TextDecoder('utf-8')
   let scriptsChangeRecipes = false
@@ -71,6 +75,10 @@ export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecip
       if (file) tags[tag.id] = mergeItemTagFile(Object.hasOwn(tags, tag.id) ? tags[tag.id] : undefined, file)
       return
     }
+    if (itemDataFileOf(relative)) {
+      readItemDataFile(itemData, relative, parseLenientJson(decoder.decode(await source.read(path))))
+      return
+    }
     const m = RECIPE_PATH.exec(relative)
     if (!m) return
     const data = parseLenientJson(decoder.decode(await source.read(path)))
@@ -83,5 +91,5 @@ export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecip
     if (scriptsChangeRecipes || !path.toLowerCase().endsWith('.js')) return
     if (RECIPE_EVENT.test(decoder.decode(await source.read(path)))) scriptsChangeRecipes = true
   })
-  return { recipes, scriptsChangeRecipes, ...tagSet, recipeFiles, problems }
+  return { recipes, scriptsChangeRecipes, ...tagSet, recipeFiles, itemData, problems }
 }

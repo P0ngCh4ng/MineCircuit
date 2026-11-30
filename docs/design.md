@@ -924,6 +924,7 @@ interface Flow {
 - 区別のある物が、区別を見ない機械（石臼など）に届いたときは、ゲームと同じく ID でレシピを探す（ゲームのレシピも NBT を見ない）。
 - フィルター（`calc/create/itemFilter.ts`）には、ID だけでなく物（`FilterItem`：ID・区別・保存されたアイテムスタックの NBT）を渡せる。属性フィルターは、区別のある物を「属性に関わる NBT を持たない物」として照らし、デプロイヤーの手の物のように設計図に保存された物は、その NBT で照らす（create-throughput.md の `TP-FILTER-ATTRIBUTE`。#323）。ID だけを渡したときは、NBT が分からない物として扱う。
 - 物の通り道（`createItemPath.ts`）は、フィルターを照らすどの所でも、流れる物から作った `FilterItem` を渡す（#328）。流れる物（`Flow`・`ItemArrival`・`ItemOutput`）は、区別のほかに、分かっている NBT（`nbt`：`calc/create/itemNbt.ts` の `KnownItemNbt`）を持てる。レシピの結果（`RecipeResult.nbt`：SNBT と、アイテムスタックの `tag`・`components` のどちらに入るか）を読み込みで持ち、計算はそれを NBT にして運ぶ。足し合わせる鍵と輪を見る鍵には、区別と同じく NBT の鍵も入れる。SNBT の読み書きは `io/nbt/snbt.ts`。`RecipeResult` の形を変えたので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 16 にした。
+- 属性フィルターが使う物のデータ（#333）：エンチャントの最大のレベル（`data/<ns>/enchantment/`）と NeoForge の物の data map（`data/neoforge/data_maps/item/` の `furnace_fuels`・`compostables`）を、`io/modpack/itemData.ts` で読む。`JarSummary.itemData`・kubejs/data の結果に持ち、`Modpack` が本体の jar → jar → kubejs/data の順にまとめて `RecipeBook.itemData`（`ItemDataFiles`：エンチャントの ID → 最大のレベル、data map の ID → ファイルの並び）にする。data map は物の ID とタグを書いたままの形で持ち、タグで照らすのは計算の側（`calc/create/itemDataMaps.ts`）。jar の要約の形が変わったので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 17 にした。規則は create-throughput.md の `TP-FILTER-ATTRIBUTE`「物のデータ」。
 
 **レシピの読み込み（#308）。** `ProcessingRecipe` に、組み立て工程とデプロイヤーのための省略できる項目を足す。読む種類に `create:sequenced_assembly`・`create:deploying`・`create:item_application`・`create:sandpaper_polishing` を足したので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 14 にした。
 

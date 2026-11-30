@@ -4,13 +4,16 @@
 // NBT が分かる物（設計図に保存された物、区別のある物）ならその NBT で照らす（#323）。決まらないものは決まらないとする。
 
 import type { NbtCompound, NbtTag } from '../../domain/nbt'
+import { COMPOSTABLES, FURNACE_FUELS, type DataMapFile } from '../../io/modpack/itemData'
 import type { RecipeBook } from '../../io/modpack/recipes'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import type { CreateTags } from './createBlockTags'
 import { compostChance } from './composter'
 import { recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
 import type { CreateVersion } from './createVersion'
+import { dataMapHas } from './itemDataMaps'
 import { parsePotionItemVariant } from './itemVariant'
+import { vanillaMaxLevel } from './vanillaEnchantments'
 import {
   DYE_COLORS,
   dyeItemColor,
@@ -95,6 +98,8 @@ const STANDARD_TRAITS = [
 
 const WRITTEN_BOOK = 'minecraft:written_book'
 const ENCHANTED_BOOK = 'minecraft:enchanted_book'
+const FIREWORK_ROCKET = 'minecraft:firework_rocket'
+const FIREWORK_STAR = 'minecraft:firework_star'
 /** 6.0 の、物の NBT を書き換えた値（data component） */
 const MAX_STACK_SIZE = 'minecraft:max_stack_size'
 const MAX_DAMAGE = 'minecraft:max_damage'
@@ -117,8 +122,7 @@ function compounds(tag: NbtTag | undefined): NbtCompound[] {
 function traitTest(trait: string, facts: AttributeFacts): Test | undefined {
   const recipe = Object.hasOwn(RECIPE_TRAITS, trait) ? RECIPE_TRAITS[trait] : undefined
   if (recipe === 'compost') {
-    // 本体の表にない物は、Mod が堆肥にできる物を足しているかもしれないので、本体の物だけを決める
-    return (s) => (compostChance(s.id) !== null ? true : isVanilla(s.id) ? false : null)
+    return (s) => isCompostable(s, facts)
   }
   if (recipe) {
     return (s) => {
@@ -138,14 +142,13 @@ const ITEM_TRAITS: Readonly<Record<string, (s: Subject, facts: AttributeFacts) =
     const patch = componentPatch(s, FOOD)
     return patch === undefined ? isFood(s.id) : patch !== 'removed'
   },
-  // 液体の入れ物の口は Mod のコードが付ける
-  fluid_container: () => null,
-  enchanted: (s) => mapLength(enchantmentIds(s, false)),
-  max_enchanted: (s) => {
-    // エンチャントの最大のレベルの表を持たないので、エンチャントがあれば決まらない
-    const n = mapLength(enchantmentIds(s, s.version === '0.5.1'))
-    return n === false ? false : null
+  // 0.5.1 の液体の入れ物の口は Mod のコード（Fabric API・Porting Lib を含む）が付ける
+  fluid_container: (s) => {
+    const fluids = fluidsOf(s)
+    return fluids === null ? null : fluids.length > 0
   },
+  enchanted: (s) => mapLength(enchantmentIds(s, false)),
+  max_enchanted: (s, facts) => maxEnchanted(s, facts),
   renamed: (s) => {
     if (s.data === undefined) return null
     return s.version === '0.5.1' ? nbtString(nbtCompound(s.data, 'display'), 'Name') !== null : (s.data?.value.has('minecraft:custom_name') ?? false)
@@ -221,20 +224,121 @@ function enchantmentIds(s: Subject, stored: boolean): string[] | null {
   return [...(levels?.value.keys() ?? [])].filter((k) => k !== 'show_in_tooltip').map(withNamespace)
 }
 
+/** Modpack の data map のファイル。6.0 で Modpack の物のデータがあるときだけ（なければ null） */
+function dataMapFiles(s: Subject, facts: AttributeFacts, id: string): readonly DataMapFile[] | null {
+  const data = s.version === '6.0' ? facts.recipes?.itemData : undefined
+  return data ? (data.dataMaps[id] ?? []) : null
+}
+
 /** 燃料か（TP-FILTER-ATTRIBUTE の FURNACE_FUEL） */
 function isFuel(s: Subject, facts: AttributeFacts): boolean | null {
+  const files = dataMapFiles(s, facts, FURNACE_FUELS)
   const listed = isFuelItem(s.id, s.version)
-  if (listed === true) return true
-  let unknown = false
-  for (const tag of fuelTags(s.version)) {
+  // 本体の燃料の表（6.0 は NeoForge 自身の data map と同じ）に入るか
+  let base: boolean | null = listed === true
+  for (const tag of listed === true ? [] : fuelTags(s.version)) {
     const inTag = facts.item(tag, s.id)
     if (inTag === false) continue
     const never = inTag === null ? null : facts.item(NON_FLAMMABLE_WOOD, s.id)
-    if (never === false) return true
-    if (never === null) unknown = true
+    if (never === false) {
+      base = true
+      break
+    }
+    if (never === null) base = null
   }
-  // 本体の物で表にもタグにもなければ合わない。Mod の物は Mod のコードで燃料になるかもしれない
-  return unknown ? null : listed === false ? false : null
+  const fuel = files ? dataMapHas(files, base, s.id, facts.item, (t) => t > 0) : base
+  // 本体の物で燃料の表にもタグにもなければ合わない。Mod の物は Mod のコードで燃料になるかもしれない
+  return fuel === false && !isVanilla(s.id) ? null : fuel
+}
+
+/** 堆肥にできるか（TP-FILTER-ATTRIBUTE の COMPOSTABLE） */
+function isCompostable(s: Subject, facts: AttributeFacts): boolean | null {
+  const listed = compostChance(s.id) !== null
+  const files = dataMapFiles(s, facts, COMPOSTABLES)
+  // 6.0 は data map だけで決まる。NeoForge 自身の data map は本体の表と同じ
+  if (files) return dataMapHas(files, listed, s.id, facts.item, (chance) => chance > 0)
+  // 本体の表にない物は、Mod が堆肥にできる物を足しているかもしれないので、本体の物だけを決める
+  return listed ? true : isVanilla(s.id) ? false : null
+}
+
+/** 0.5.1 の ResourceLocation として読める ID か（ResourceLocation.tryParse） */
+const VALID_ID = /^[a-z0-9_.-]+:[a-z0-9/._-]*$/
+
+/**
+ * 物のエンチャントと、そのレベル（max_enchanted）。0.5.1 は EnchantmentHelper.getEnchantments（エンチャントの本は保存されたエンチャント）、
+ * 6.0 は getTagEnchantments（minecraft:enchantments だけ）。NBT が分からない、または読めなければ null
+ */
+function enchantmentLevels(s: Subject): Map<string, number> | null {
+  if (s.data === undefined) return null
+  const out = new Map<string, number>()
+  if (s.version === '0.5.1') {
+    for (const e of compounds(s.data?.value.get(s.id === ENCHANTED_BOOK ? 'StoredEnchantments' : 'Enchantments'))) {
+      const id = withNamespace(str(e, 'id'))
+      // 読めない ID は登録されていないので飛ばす。レベルは整数にして 0〜255 に収める（getEnchantmentLevel）
+      if (!VALID_ID.test(id)) continue
+      out.set(id, Math.min(255, Math.max(0, Math.floor(nbtNumber(e, 'lvl') ?? 0))))
+    }
+    return out
+  }
+  const c = nbtCompound(s.data, 'minecraft:enchantments')
+  const levels = nbtCompound(c, 'levels') ?? c
+  for (const key of levels?.value.keys() ?? []) {
+    if (key === 'show_in_tooltip') continue
+    const level = nbtNumber(levels, key)
+    // レベルは 0〜255 の整数（ItemEnchantments の LEVEL_CODEC）。外れれば物の NBT が読めない
+    if (level === null || !Number.isInteger(level) || level < 0 || level > 255) return null
+    out.set(withNamespace(key), level)
+  }
+  return out
+}
+
+/** エンチャントの最大のレベル。登録されていなければ 'unregistered'、分からなければ null */
+function maxLevelOf(id: string, s: Subject, facts: AttributeFacts): number | 'unregistered' | null {
+  if (s.version === '6.0') {
+    const data = facts.recipes?.itemData?.enchantments
+    if (data && Object.hasOwn(data, id)) return data[id]!
+    return vanillaMaxLevel(id, '6.0')
+  }
+  // 1.18.2 のエンチャントの最大のレベルはコード。本体の namespace で表にない ID は登録されていない
+  if (!isVanilla(id)) return null
+  return vanillaMaxLevel(id, '0.5.1') ?? 'unregistered'
+}
+
+/** エンチャントのどれかが、そのエンチャントの最大のレベル以上か（maxEnchanted） */
+function maxEnchanted(s: Subject, facts: AttributeFacts): boolean | null {
+  const levels = enchantmentLevels(s)
+  if (levels === null) return null
+  let unknown = false
+  for (const [id, level] of levels) {
+    const max = maxLevelOf(id, s, facts)
+    if (max === 'unregistered') continue
+    if (max === null) unknown = true
+    else if (max <= level) return true
+  }
+  return unknown ? null : false
+}
+
+/**
+ * 6.0 の、液体の入れ物の口（NeoForge の FluidHandler.ITEM）を持つ物と中身の液体（TP-FILTER-ATTRIBUTE「6.0 の液体の入れ物」）。
+ * NeoForge が FluidBucketWrapper を付ける、クラスが BucketItem そのものの物と牛乳のバケツ（Create が牛乳の液体を有効にする）
+ */
+const FLUID_ITEMS: ReadonlyMap<string, string> = new Map([
+  ['minecraft:bucket', 'minecraft:empty'],
+  ['minecraft:water_bucket', 'minecraft:water'],
+  ['minecraft:lava_bucket', 'minecraft:lava'],
+  ['minecraft:milk_bucket', 'neoforge:milk'],
+  ['create:honey_bucket', 'create:honey'],
+  ['create:chocolate_bucket', 'create:chocolate'],
+])
+
+/** 6.0 の物の液体の入れ物の中身。入れ物でなければ空、0.5.1 とほかの Mod の物は分からないので null */
+function fluidsOf(s: Subject): readonly string[] | null {
+  if (s.version === '0.5.1') return null
+  const fluid = FLUID_ITEMS.get(s.id)
+  if (fluid !== undefined) return [fluid]
+  // 本体と Create のほかの物は入れ物でない
+  const ns = namespaceOf(s.id)
+  return ns === 'minecraft' || ns === 'create' ? [] : null
 }
 
 /** 6.0 の getCreatorModId（NeoForge の CommonHooks.getDefaultCreatorModId） */
@@ -312,44 +416,81 @@ function colorsOf(s: Subject, facts: AttributeFacts): readonly DyeColor[] | null
     if (inTag === null) return null
     if (inTag) return [color]
   }
-  if (fireworkColors(s)) return null
+  const firework = fireworkColors(s)
+  if (firework === null) return null
   const path = s.id.slice(s.id.indexOf(':') + 1)
-  return DYE_COLORS.filter((c) => path.startsWith(`${c}_`))
+  return [...firework, ...DYE_COLORS.filter((c) => path.startsWith(`${c}_`))]
 }
 
-/** 花火の爆発の色があるか（色の値から染料の色を引く表を持たないので、あれば色は決まらない）。NBT が分からなければ true */
-function fireworkColors(s: Subject): boolean {
-  const rocket = s.id === 'minecraft:firework_rocket'
-  const star = s.version === '0.5.1' && s.id === 'minecraft:firework_star'
-  if (!rocket && !star) return false
-  if (s.data === undefined) return true
-  const colored = (e: NbtCompound, keys: readonly string[]) =>
-    keys.some((k) => {
-      const t = e.value.get(k)
-      return t?.type === 'intArray' && t.value.length > 0
-    })
-  if (s.version === '6.0') return compounds(nbtCompound(s.data, 'minecraft:fireworks')?.value.get('explosions')).some((e) => colored(e, ['colors', 'fade_colors']))
-  const explosions = rocket ? compounds(nbtCompound(s.data, 'Fireworks')?.value.get('Explosions')) : [nbtCompound(s.data, 'Explosion')].filter((e) => e !== null)
-  return explosions.some((e) => colored(e, ['Colors', 'FadeColors']))
+/** 花火の色（DyeColor の fireworkColor。DYE_COLORS の順。1.18.2 と 1.21.1 で同じ） */
+const FIREWORK_COLORS: readonly number[] = [
+  15790320, 15435844, 12801229, 6719955, 14602026, 4312372, 14188952, 4408131, 11250603, 2651799, 8073150, 2437522, 5320730, 3887386, 11743532, 1973019,
+]
+
+/** 爆発の色の数。0.5.1 は int の配列だけ（getIntArray）、6.0 は数のリストも読む（data component の読み方） */
+function colorValues(tag: NbtTag | undefined, version: CreateVersion): number[] {
+  if (tag?.type === 'intArray') return [...tag.value]
+  if (version === '0.5.1' || tag?.type !== 'list') return []
+  return tag.value.flatMap((e) => (e.type === 'byte' || e.type === 'short' || e.type === 'int' ? [e.value] : []))
+}
+
+/**
+ * 花火の爆発の色（getFireworkStarColors）。花火でなければ空、NBT が分からなければ null。
+ * 6.0 の花火の星はふつう minecraft:fireworks を持たないので、NBT が分からなければ爆発がないとみなす
+ */
+function fireworkColors(s: Subject): DyeColor[] | null {
+  const rocket = s.id === FIREWORK_ROCKET
+  if (!rocket && s.id !== FIREWORK_STAR) return []
+  if (s.data === undefined) return s.version === '6.0' && !rocket ? [] : null
+  const v1 = s.version === '0.5.1'
+  let explosions: NbtCompound[]
+  if (!v1) explosions = compounds(nbtCompound(s.data, 'minecraft:fireworks')?.value.get('explosions'))
+  else if (rocket) explosions = compounds(nbtCompound(s.data, 'Fireworks')?.value.get('Explosions'))
+  else explosions = [nbtCompound(s.data, 'Explosion')].filter((e) => e !== null)
+  const out = new Set<DyeColor>()
+  for (const e of explosions) {
+    for (const key of v1 ? ['Colors', 'FadeColors'] : ['colors', 'fade_colors']) {
+      for (const value of colorValues(e.value.get(key), s.version)) {
+        // 同じ数の花火の色がなければ、何の色にもならない（byFireworkColor が null）
+        const color = DYE_COLORS[FIREWORK_COLORS.indexOf(value)]
+        if (color) out.add(color)
+      }
+    }
+  }
+  return [...out]
 }
 
 /** 名前（has_name）。名前がなければ空の文字、分からなければ null */
 function customName(s: Subject): string | null {
   if (s.data === undefined) return null
   if (s.version === '6.0') {
-    // ItemNameAttribute は名前の文字をもう一度 JSON として読むので、名前があれば決まらない
-    return s.data?.value.has('minecraft:custom_name') ? null : ''
+    if (!s.data?.value.has('minecraft:custom_name')) return ''
+    // ItemNameAttribute は名前の文字を、もう一度 JSON として読む（Gson のゆるい読み方）
+    const name = nbtString(s.data, 'minecraft:custom_name')
+    const text = name === null ? null : jsonText(name)
+    if (text === null || text === '') return text
+    // 英字か _ で始まり、英字・数字・_ だけの文字（true・false・null を除く）は、そのまま文字として読まれる
+    return /^[A-Za-z_]\w*$/.test(text) && !/^(true|false|null)$/i.test(text) ? text : null
   }
   const name = nbtString(nbtCompound(s.data, 'display'), 'Name')
   if (name === null) return ''
-  let json: unknown
+  // Component.Serializer.fromJson が JsonParseException を投げると、空の文字
+  return isJson(name) ? plainText(JSON.parse(name)) : ''
+}
+
+/** JSON として読めるか */
+function isJson(source: string): boolean {
   try {
-    json = JSON.parse(name)
+    JSON.parse(source)
+    return true
   } catch {
-    // Component.Serializer.fromJson が JsonParseException を投げると、空の文字
-    return ''
+    return false
   }
-  return plainText(json)
+}
+
+/** JSON の文字の、名前の文字。JSON として読めない、または文字だけでは決まらなければ null */
+function jsonText(source: string): string | null {
+  return isJson(source) ? plainText(JSON.parse(source)) : null
 }
 
 /** JSON の文字（Component.getString）。翻訳など、文字だけでは決まらないものは null */
@@ -608,9 +749,14 @@ function componentTest(type: string, attribute: NbtCompound | null, facts: Attri
       const color = DYE_COLORS.find((c) => c === value)
       return color ? hasColor(color, facts) : UNKNOWN
     }
-    case 'create:has_fluid':
-      // 液体の入れ物の口の中身は Mod のコードが決める
-      return UNKNOWN
+    case 'create:has_fluid': {
+      if (value === null) return UNKNOWN
+      const want = withNamespace(value)
+      return (s) => {
+        const fluids = fluidsOf(s)
+        return fluids === null ? null : fluids.includes(want)
+      }
+    }
     case 'create:has_name':
       return value === null ? UNKNOWN : equalsOrNull(customName, value)
     case 'create:book_author':

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { nbt, type NbtCompound, type NbtTag } from '../../domain/nbt'
+import { COMPOSTABLES, FURNACE_FUELS, type DataMapFile, type ItemDataFiles } from '../../io/modpack/itemData'
 import type { RecipeBook } from '../../io/modpack/recipes'
 import { testAttributeFilter, type AttributeFacts, type FilterItem } from './attributeFilter'
 import { createTags } from './createBlockTags'
+import { dataMapHas } from './itemDataMaps'
 import { potionItemVariant, seqVariant } from './itemVariant'
 import { maxStackSize } from './vanillaItems'
 
@@ -90,7 +92,7 @@ describe('属性フィルター：本体の物の性質（#323）', () => {
     expect(v6(entry('create:equipable'), 'create:goggles')).toBeNull()
     expect(v1(trait('DUMMY'), 'minecraft:stone')).toBe(false)
     expect(v1(trait('FLUID_CONTAINER'), 'minecraft:bucket')).toBeNull()
-    expect(v6(entry('create:fluid_container'), 'minecraft:bucket')).toBeNull()
+    expect(v6(entry('create:fluid_container'), 'minecraft:bucket')).toBe(true)
     // 6.0 に DUMMY はない
     expect(v6(entry('create:dummy'), 'minecraft:stone')).toBeNull()
     expect(maxStackSize('minecraft:ender_pearl')).toBe(16)
@@ -143,9 +145,9 @@ describe('属性フィルター：物の NBT（#323）', () => {
     expect(v1(trait('ENCHANTED'), sword)).toBe(true)
     expect(v1(trait('ENCHANTED'), book)).toBe(false)
     expect(v1(trait('ENCHANTED'), old('minecraft:diamond_sword'))).toBe(false)
-    // 最大のレベルの表は持たない
-    expect(v1(trait('MAX_ENCHANTED'), sword)).toBeNull()
-    expect(v1(trait('MAX_ENCHANTED'), book)).toBeNull()
+    // 鋭さの最大のレベルは 5
+    expect(v1(trait('MAX_ENCHANTED'), sword)).toBe(true)
+    expect(v1(trait('MAX_ENCHANTED'), book)).toBe(true)
     expect(v1(trait('MAX_ENCHANTED'), old('minecraft:diamond_sword', {}))).toBe(false)
     const has = (id: string) => attr('has_enchant', { id: nbt.string(id) })
     expect(v1(has('minecraft:sharpness'), sword)).toBe(true)
@@ -164,7 +166,7 @@ describe('属性フィルター：物の NBT（#323）', () => {
     expect(v6(entry('create:has_enchant', nbt.string('minecraft:sharpness')), neu('minecraft:diamond_sword'))).toBe(false)
   })
 
-  it('[TP-FILTER-ATTRIBUTE] 名前：0.5.1 は display.Name の JSON の文字、6.0 は名前があれば決まらない', () => {
+  it('[TP-FILTER-ATTRIBUTE] 名前：0.5.1 は display.Name の JSON の文字、6.0 はそれをもう一度 JSON として読む', () => {
     const named = (json: string) => old('minecraft:stone', { display: nbt.compound({ Name: nbt.string(json) }) })
     const name = (n: string) => attr('has_name', { name: nbt.string(n) })
     expect(v1(trait('RENAMED'), named('"x"'))).toBe(true)
@@ -179,7 +181,7 @@ describe('属性フィルター：物の NBT（#323）', () => {
     expect(v1(name('Iron'), named('{"text":"Ir","extra":[{"translate":"x"}]}'))).toBeNull()
     expect(v1(name(''), old('minecraft:stone'))).toBe(true)
     expect(v6(entry('create:renamed'), neu('minecraft:stone', { 'minecraft:custom_name': nbt.string('"x"') }))).toBe(true)
-    expect(v6(entry('create:has_name', nbt.string('x')), neu('minecraft:stone', { 'minecraft:custom_name': nbt.string('"x"') }))).toBeNull()
+    expect(v6(entry('create:has_name', nbt.string('x')), neu('minecraft:stone', { 'minecraft:custom_name': nbt.string('"x"') }))).toBe(true)
     expect(v6(entry('create:has_name', nbt.string('x')), neu('minecraft:stone'))).toBe(false)
     expect(v6(entry('create:has_name'), neu('minecraft:stone'))).toBeNull()
   })
@@ -331,24 +333,24 @@ describe('属性フィルター：シュルカーボックス・色・液体・�
     expect(v1(color(99), 'minecraft:white_wool')).toBe(true)
     expect(v1(color(-1), 'minecraft:white_wool')).toBe(true)
     expect(v1(attr('color', { id: nbt.string('red') }), 'minecraft:white_wool')).toBe(true)
-    // 花火：爆発の色があれば決まらない
+    // 花火：爆発の色から染料の色を引く（#333）
     expect(v1(color(RED), 'minecraft:firework_rocket')).toBeNull()
     expect(v1(color(RED), old('minecraft:firework_rocket'))).toBe(false)
     const explosion = (colors: number[]) => nbt.compound({ Colors: nbt.intArray(colors), FadeColors: nbt.intArray([]) })
-    expect(v1(color(RED), old('minecraft:firework_rocket', { Fireworks: nbt.compound({ Explosions: nbt.list('compound', [explosion([11743532])]) }) }))).toBeNull()
+    expect(v1(color(RED), old('minecraft:firework_rocket', { Fireworks: nbt.compound({ Explosions: nbt.list('compound', [explosion([11743532])]) }) }))).toBe(true)
     expect(v1(color(RED), old('minecraft:firework_rocket', { Fireworks: nbt.compound({ Explosions: nbt.list('compound', [explosion([])]) }) }))).toBe(false)
-    expect(v1(color(RED), old('minecraft:firework_star', { Explosion: explosion([1]) }))).toBeNull()
+    expect(v1(color(RED), old('minecraft:firework_star', { Explosion: explosion([1]) }))).toBe(false)
     expect(v1(color(RED), old('minecraft:firework_star', {}))).toBe(false)
     expect(v6(entry('create:has_color', nbt.string('red')), 'minecraft:firework_star')).toBe(false)
     const rocket6 = (colors: number[]) =>
       neu('minecraft:firework_rocket', { 'minecraft:fireworks': nbt.compound({ explosions: nbt.list('compound', [nbt.compound({ colors: nbt.intArray(colors) })]) }) })
-    expect(v6(entry('create:has_color', nbt.string('red')), rocket6([1]))).toBeNull()
+    expect(v6(entry('create:has_color', nbt.string('red')), rocket6([1]))).toBe(false)
     expect(v6(entry('create:has_color', nbt.string('red')), rocket6([]))).toBe(false)
   })
 
   it('[TP-FILTER-ATTRIBUTE] 液体（0.5.1 は何にも合わない）・タブ（決まらない）', () => {
     expect(v1(attr('has_fluid', { id: nbt.string('minecraft:water') }), 'minecraft:water_bucket')).toBe(false)
-    expect(v6(entry('create:has_fluid', nbt.string('minecraft:water')), 'minecraft:water_bucket')).toBeNull()
+    expect(v6(entry('create:has_fluid', nbt.string('minecraft:water')), 'minecraft:water_bucket')).toBe(true)
     expect(v1(attr('in_item_group', {}), 'minecraft:stone')).toBeNull()
     expect(v6(entry('create:in_item_group', nbt.string('minecraft:building_blocks')), 'minecraft:stone')).toBeNull()
   })
@@ -371,5 +373,172 @@ describe('属性フィルター：シュルカーボックス・色・液体・�
     const gem = attr('astralsorcery_perk_gem', { type: nbt.string('reach') })
     expect(v1(gem, astral({ attribute_modifiers: nbt.list('compound', [nbt.compound({ type: nbt.string('reach') })]) }))).toBe(true)
     expect(v1(gem, astral({}))).toBe(false)
+  })
+})
+
+describe('属性フィルター：ファイルから決まる属性（#333）', () => {
+  /** 6.0 の Modpack の物のデータ */
+  const withData = (itemData: ItemDataFiles, tags: Record<string, string[]> = {}): AttributeFacts => {
+    const book: RecipeBook = { ...BOOK, itemTags: { ...BOOK.itemTags, ...tags }, itemData }
+    return { item: createTags(book).item, recipes: book }
+  }
+  const file = (values: Record<string, number | null>, extra: Partial<DataMapFile> = {}): DataMapFile => ({
+    replace: false,
+    conditional: false,
+    values: Object.entries(values).map(([key, value]) => ({ key, value, replace: false })),
+    remove: [],
+    ...extra,
+  })
+  const fuel = entry('create:furnace_fuel')
+  const compost = entry('create:compostable')
+
+  it('[TP-FILTER-ATTRIBUTE] 最大のエンチャント：本体の表（1.18.2・1.21.1）と、1.21.1 は Modpack のエンチャントのファイル', () => {
+    const ench = (list: [string, NbtTag | null][]) =>
+      nbt.list(
+        'compound',
+        list.map(([id, lvl]) => nbt.compound({ id: nbt.string(id), ...(lvl ? { lvl } : {}) })),
+      )
+    const sword = (list: [string, NbtTag | null][]) => old('minecraft:diamond_sword', { Enchantments: ench(list) })
+    const max = trait('MAX_ENCHANTED')
+    expect(v1(max, sword([['minecraft:sharpness', nbt.short(4)]]))).toBe(false)
+    expect(v1(max, sword([['sweeping', nbt.short(3)]]))).toBe(true)
+    // 1.18.2 にない ID・読めない ID は登録されていないので飛ばす。レベルは 0〜255 に収める
+    expect(v1(max, sword([['minecraft:swift_sneak', nbt.short(9)]]))).toBe(false)
+    expect(v1(max, sword([['Bad Id', nbt.short(9)]]))).toBe(false)
+    expect(v1(max, sword([['minecraft:mending', null]]))).toBe(false)
+    expect(v1(max, sword([['minecraft:mending', nbt.int(300)]]))).toBe(true)
+    expect(v1(max, sword([['minecraft:mending', nbt.double(1.5)]]))).toBe(true)
+    // Mod のエンチャントは 1.18.2 では決まらない。ほかで合えば合う
+    expect(v1(max, sword([['mod:frost', nbt.short(1)]]))).toBeNull()
+    expect(v1(max, sword([['mod:frost', nbt.short(1)], ['minecraft:mending', nbt.short(1)]]))).toBe(true)
+    // 6.0：minecraft:enchantments だけ。表、Modpack のファイル（条件付きなら分からない）
+    const max6 = entry('create:max_enchanted')
+    const sword6 = (levels: Record<string, NbtTag>) => neu('minecraft:diamond_sword', { 'minecraft:enchantments': nbt.compound({ levels: nbt.compound(levels) }) })
+    expect(v6(max6, sword6({ 'minecraft:breach': nbt.int(4) }))).toBe(true)
+    expect(v6(max6, sword6({ 'minecraft:sharpness': nbt.int(4) }))).toBe(false)
+    expect(v6(max6, sword6({ 'mod:frost': nbt.int(2) }))).toBeNull()
+    expect(v6(max6, sword6({ 'minecraft:sharpness': nbt.int(300) }))).toBeNull()
+    expect(v6(max6, sword6({ 'minecraft:sharpness': nbt.string('x') }))).toBeNull()
+    expect(v6(max6, neu('minecraft:diamond_sword'))).toBe(false)
+    // levels の中身だけの形。show_in_tooltip はエンチャントでない
+    const short = nbt.compound({ 'minecraft:sharpness': nbt.int(4), show_in_tooltip: nbt.byte(1) })
+    expect(v6(max6, neu('minecraft:diamond_sword', { 'minecraft:enchantments': short }))).toBe(false)
+    const data = withData({ enchantments: { 'mod:frost': 2, 'minecraft:sharpness': 10, 'mod:odd': null }, dataMaps: {} })
+    expect(v6(max6, sword6({ 'mod:frost': nbt.int(2) }), data)).toBe(true)
+    expect(v6(max6, sword6({ 'minecraft:sharpness': nbt.int(5) }), data)).toBe(false)
+    expect(v6(max6, sword6({ 'mod:odd': nbt.int(5) }), data)).toBeNull()
+    expect(v6(max6, sword6({ 'mod:other': nbt.int(5) }), data)).toBeNull()
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 花火の色：花火の色の数から染料の色を引く。同じ数の色がなければ何の色にもならない', () => {
+    const color = (c: string) => entry('create:has_color', nbt.string(c))
+    const RED = 11743532
+    const BLUE = 2437522
+    const explosion = (colors: NbtTag, fade?: NbtTag) => nbt.compound({ colors, ...(fade ? { fade_colors: fade } : {}) })
+    const rocket6 = (...explosions: NbtCompound[]) => neu('minecraft:firework_rocket', { 'minecraft:fireworks': nbt.compound({ explosions: nbt.list('compound', explosions) }) })
+    expect(v6(color('red'), rocket6(explosion(nbt.intArray([RED]))))).toBe(true)
+    expect(v6(color('blue'), rocket6(explosion(nbt.intArray([RED]), nbt.intArray([BLUE]))))).toBe(true)
+    // 6.0 は数のリストも読む
+    expect(v6(color('blue'), rocket6(explosion(nbt.list('int', [nbt.int(BLUE)]))))).toBe(true)
+    expect(v6(color('blue'), rocket6(explosion(nbt.list('string', [nbt.string('x')]))))).toBe(false)
+    // 6.0 の花火の星も minecraft:fireworks を読む。NBT が分からない花火の星は爆発がない
+    expect(v6(color('red'), neu('minecraft:firework_star', { 'minecraft:fireworks': nbt.compound({ explosions: nbt.list('compound', [explosion(nbt.intArray([RED]))]) }) }))).toBe(true)
+    expect(v6(color('red'), 'minecraft:firework_rocket')).toBeNull()
+    // 0.5.1 は int の配列だけ
+    const star = (colors: NbtTag) => old('minecraft:firework_star', { Explosion: nbt.compound({ Colors: colors }) })
+    expect(v1(attr('color', { id: nbt.int(11) }), star(nbt.intArray([BLUE])))).toBe(true)
+    expect(v1(attr('color', { id: nbt.int(11) }), star(nbt.list('int', [nbt.int(BLUE)])))).toBe(false)
+    expect(v1(attr('color', { id: nbt.int(11) }), 'minecraft:firework_star')).toBeNull()
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 6.0 の液体の入れ物：NeoForge のバケツと牛乳のバケツ、Create のバケツ', () => {
+    const container = entry('create:fluid_container')
+    const has = (fluid: string) => entry('create:has_fluid', nbt.string(fluid))
+    expect(v6(container, 'minecraft:milk_bucket')).toBe(true)
+    expect(v6(container, 'create:honey_bucket')).toBe(true)
+    expect(v6(container, 'minecraft:powder_snow_bucket')).toBe(false)
+    expect(v6(container, 'create:fluid_tank')).toBe(false)
+    expect(v6(container, 'mod:tank')).toBeNull()
+    expect(v6(has('neoforge:milk'), 'minecraft:milk_bucket')).toBe(true)
+    expect(v6(has('create:chocolate'), 'create:chocolate_bucket')).toBe(true)
+    expect(v6(has('minecraft:empty'), 'minecraft:bucket')).toBe(true)
+    expect(v6(has('water'), 'minecraft:lava_bucket')).toBe(false)
+    expect(v6(has('minecraft:water'), 'minecraft:stone')).toBe(false)
+    expect(v6(has('minecraft:water'), 'mod:tank')).toBeNull()
+    expect(v6(entry('create:has_fluid'), 'minecraft:water_bucket')).toBeNull()
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 6.0 の名前：名前の文字をもう一度 JSON として読む。英字・数字・_ の文字だけ決まる', () => {
+    const has = (n: string) => entry('create:has_name', nbt.string(n))
+    const named = (name: NbtTag) => neu('minecraft:stone', { 'minecraft:custom_name': name })
+    expect(v6(has('Iron_2'), named(nbt.string('{"text":"Iron_2"}')))).toBe(true)
+    expect(v6(has(''), named(nbt.string('""')))).toBe(true)
+    // 空白・記号のある文字、true などの言葉、翻訳、読めない JSON、文字でない名前は決まらない
+    expect(v6(has('Iron Bar'), named(nbt.string('"Iron Bar"')))).toBeNull()
+    expect(v6(has('True'), named(nbt.string('"True"')))).toBeNull()
+    expect(v6(has('x'), named(nbt.string('{"translate":"x"}')))).toBeNull()
+    expect(v6(has('x'), named(nbt.string('{bad')))).toBeNull()
+    expect(v6(has('x'), named(nbt.int(1)))).toBeNull()
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 6.0 の燃料・堆肥：Modpack の data map のファイルを、本体の表のあとに当てはめる', () => {
+    const data = withData(
+      {
+        enchantments: {},
+        dataMaps: {
+          [FURNACE_FUELS]: [file({ 'mod:coke': 3200, '#mod:fuels': 100 }), file({}, { remove: [{ key: 'minecraft:coal', conditional: false }] })],
+          [COMPOSTABLES]: [file({ 'mod:leaf': 0.3, 'mod:rock': 0 })],
+        },
+      },
+      { 'mod:fuels': ['mod:peat'] },
+    )
+    expect(v6(fuel, 'mod:coke', data)).toBe(true)
+    expect(v6(fuel, 'mod:peat', data)).toBe(true)
+    expect(v6(fuel, 'minecraft:coal', data)).toBe(false)
+    expect(v6(fuel, 'minecraft:oak_log', data)).toBe(true)
+    // data map にない Mod の物は、Mod のコードで燃料になるかもしれない
+    expect(v6(fuel, 'mod:stone', data)).toBeNull()
+    expect(v6(compost, 'mod:leaf', data)).toBe(true)
+    expect(v6(compost, 'mod:rock', data)).toBe(false)
+    expect(v6(compost, 'mod:stone', data)).toBe(false)
+    expect(v6(compost, 'minecraft:apple', data)).toBe(true)
+    // data map がなければ本体の表だけ。Modpack がなければ Mod の物は決まらない
+    const empty = withData({ enchantments: {}, dataMaps: {} })
+    expect(v6(compost, 'mod:leaf', empty)).toBe(false)
+    expect(v6(compost, 'mod:leaf')).toBeNull()
+    expect(v6(compost, 'minecraft:stone')).toBe(false)
+    expect(v6(compost, 'minecraft:apple')).toBe(true)
+    // 0.5.1 は data map を見ない
+    expect(v1(trait('COMPOSTABLE'), 'mod:leaf', data)).toBeNull()
+    expect(v1(trait('FURNACE_FUEL'), 'mod:coke', data)).toBeNull()
+  })
+})
+
+describe('NeoForge の data map の当てはめ（#333）', () => {
+  const yes = (t: string, id: string): boolean | null => (t === 'mod:unknown' ? null : t === 'mod:all' || id === t)
+  const pos = (n: number) => n > 0
+  const e = (key: string, value: number | null = 1) => ({ key, value, replace: false })
+  const f = (x: Partial<DataMapFile>): DataMapFile => ({ replace: false, conditional: false, values: [], remove: [], ...x })
+  const has = (files: DataMapFile[], base: boolean | null = false) => dataMapHas(files, base, 'mod:a', yes, pos)
+
+  it('[TP-FILTER-ATTRIBUTE] replace・values・remove をファイルの順に当てはめる', () => {
+    expect(has([f({ values: [e('mod:a')] })])).toBe(true)
+    expect(has([f({ values: [e('mod:b')] })])).toBe(false)
+    expect(has([f({ values: [e('#mod:all'), e('mod:a', 0)] })])).toBe(false)
+    expect(has([f({ replace: true })], true)).toBe(false)
+    expect(has([f({ values: [e('mod:a')], remove: [{ key: '#mod:all', conditional: false }] })])).toBe(false)
+    expect(has([f({ remove: [{ key: 'mod:b', conditional: false }] })], true)).toBe(true)
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 当たるか分からない・条件付きのものが結果を変えうるなら決まらない', () => {
+    expect(has([f({ values: [e('#mod:unknown')] })])).toBeNull()
+    expect(has([f({ values: [e('#mod:unknown')] })], true)).toBe(true)
+    expect(has([f({ values: [e('mod:a', null)] })])).toBeNull()
+    expect(has([f({ conditional: true, values: [e('mod:a')] })], true)).toBe(true)
+    expect(has([f({ conditional: true, values: [e('mod:a')] })])).toBeNull()
+    expect(has([f({ conditional: true, replace: true })], true)).toBeNull()
+    expect(has([f({ conditional: true, replace: true })], false)).toBe(false)
+    expect(has([f({ remove: [{ key: 'mod:a', conditional: true }] })], true)).toBeNull()
+    expect(has([f({ remove: [{ key: '#mod:unknown', conditional: false }] })], false)).toBe(false)
   })
 })
