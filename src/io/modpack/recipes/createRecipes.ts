@@ -146,7 +146,7 @@ function readSequenced(id: string, data: Record<string, unknown>): ProcessingRec
     items: [...items],
     tags: [...tags],
     duration: 0,
-    results: weightsToChances(readResults(data.results, true)),
+    results: weightsToChances(readResults(data.results, true, true)),
     ingredients: readIngredientList([data.ingredient]),
     transitionalItem: transit,
     sequence,
@@ -184,7 +184,8 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
     items: [...items],
     tags: [...tags],
     duration: typeof time === 'number' && Number.isFinite(time) && time > 0 ? Math.floor(time) : 0,
-    results: readResults(data.results),
+    // できる物の NBT は、1.18 の nbt も読む（TP-FILTER-ATTRIBUTE。#328）
+    results: readResults(data.results, false, true),
     // 材料の並び（TP-RECIPE-INGREDIENT-LIST。#283）
     ingredients: readIngredientList(data.ingredients),
   }

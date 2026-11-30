@@ -4,6 +4,7 @@
 // スクリプトを作り物の KubeJS で動かして集める（kubejsScripts/。#145）。
 // ここには Mod の名前を出さない。Mod ごとの読み方は <mod>Recipes.ts に置く。
 
+import { formatSnbt, parseSnbtCompound } from '../../nbt/snbt'
 import type { ScriptRunSummary } from '../kubejsScripts/scriptTypes'
 
 /** レシピ1つ分。IndexedDB に保存し、Worker にも送るので、ただのデータだけにする */
@@ -89,6 +90,18 @@ export interface RecipeResult {
   readonly count: number
   /** できる確率（0〜1）。書いていなければ 1 */
   readonly chance: number
+  /** できる物の NBT。レシピに書いてあって読めたものだけが持つ（#328） */
+  readonly nbt?: ResultNbt
+}
+
+/**
+ * レシピに書いたできる物の NBT（docs/create-throughput.md の TP-FILTER-ATTRIBUTE「物の NBT」）。
+ * key は物のアイテムスタックのどこに入るか（1.18 の `nbt` は `tag`、1.21 の `components` は `components`）。
+ * snbt は SNBT（項目を名前順に並べたもの。同じ NBT なら同じ文字）
+ */
+export interface ResultNbt {
+  readonly key: 'tag' | 'components'
+  readonly snbt: string
 }
 
 /** Modpack のレシピ全体 */
@@ -366,10 +379,11 @@ export function fluidIngredientAmount(value: unknown): number | null {
 }
 
 /**
- * できる物を読む。1.18 は `{ item, count?, chance? }`、1.21 は `{ id, count?, chance? }`。
- * 液体（1.18 は `{ fluid, amount }`、1.21 は `{ id, amount }`）と、ID が文字列でないものは見ない
+ * できる物を読む。1.18 は `{ item, count?, chance?, nbt? }`、1.21 は `{ id, count?, chance?, components? }`。
+ * 液体（1.18 は `{ fluid, amount }`、1.21 は `{ id, amount }`）と、ID が文字列でないものは見ない。
+ * `components` はいつも読み、`nbt` は legacyNbt のときだけ読む（1.18 の本体のレシピは Fabric では `nbt` を読まない。#328）
  */
-export function readResults(value: unknown, weights = false): RecipeResult[] {
+export function readResults(value: unknown, weights = false, legacyNbt = false): RecipeResult[] {
   if (!Array.isArray(value)) return []
   const results: RecipeResult[] = []
   for (const v of value) {
@@ -379,9 +393,25 @@ export function readResults(value: unknown, weights = false): RecipeResult[] {
     const count = typeof v.count === 'number' && Number.isFinite(v.count) && v.count >= 1 ? Math.floor(v.count) : 1
     // weights なら、確率を 1 で抑えない（組み立て工程のできる物の重み。#308）
     const chance = typeof v.chance === 'number' && Number.isFinite(v.chance) && v.chance >= 0 ? (weights ? v.chance : Math.min(v.chance, 1)) : 1
-    results.push({ item, count, chance })
+    const nbt = resultNbt(v, legacyNbt)
+    results.push(nbt ? { item, count, chance, nbt } : { item, count, chance })
   }
   return results
+}
+
+/**
+ * できる物に書いた NBT。1.21 は `components`（JSON の値）。1.18 の `nbt` は JSON の値か SNBT の文字で、
+ * JSON の値は JSON の文字にしてから SNBT として読む（Create の `ProcessingOutput.deserialize`）。なければ・読めなければ null
+ */
+function resultNbt(v: Record<string, unknown>, legacyNbt: boolean): ResultNbt | null {
+  const read = (key: ResultNbt['key'], text: string): ResultNbt | null => {
+    const tag = parseSnbtCompound(text)
+    return tag ? { key, snbt: formatSnbt(tag) } : null
+  }
+  if (isObject(v.components)) return read('components', JSON.stringify(v.components))
+  if (!legacyNbt) return null
+  if (isObject(v.nbt)) return read('tag', JSON.stringify(v.nbt))
+  return typeof v.nbt === 'string' ? read('tag', v.nbt) : null
 }
 
 /**

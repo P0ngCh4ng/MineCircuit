@@ -587,4 +587,44 @@ describe('readRecipe（できる物）', () => {
       { item: 'a:zero', count: 1, chance: 0 },
     ])
   })
+
+  it('[TP-FILTER-ATTRIBUTE] できる物の NBT：Create の nbt（JSON の値か SNBT）と、1.21 の components。読めなければ持たない（#328）', () => {
+    const r = readRecipe('create:milling/n', {
+      type: 'create:milling',
+      ingredients: [{ item: 'minecraft:wheat' }],
+      results: [
+        { item: 'a:obj', nbt: { display: { Name: '"x"' }, Damage: 3 } },
+        { item: 'a:str', nbt: "{Damage:3s,display:{Name:'\"x\"'}}" },
+        { id: 'a:comp', components: { 'minecraft:damage': 3 } },
+        { item: 'a:bad', nbt: '{Damage:' },
+        { item: 'a:num', nbt: 5 },
+        { item: 'a:none' },
+      ],
+    })
+    expect(r?.results).toEqual([
+      { item: 'a:obj', count: 1, chance: 1, nbt: { key: 'tag', snbt: '{"Damage":3,"display":{"Name":"\\"x\\""}}' } },
+      { item: 'a:str', count: 1, chance: 1, nbt: { key: 'tag', snbt: '{"Damage":3s,"display":{"Name":"\\"x\\""}}' } },
+      { item: 'a:comp', count: 1, chance: 1, nbt: { key: 'components', snbt: '{"minecraft:damage":3}' } },
+      { item: 'a:bad', count: 1, chance: 1 },
+      { item: 'a:num', count: 1, chance: 1 },
+      { item: 'a:none', count: 1, chance: 1 },
+    ])
+    // 組み立て工程のできる物も読む
+    const seq = readRecipe('create:sequenced_assembly/n', {
+      type: 'create:sequenced_assembly',
+      ingredient: { item: 'a:b' },
+      transitionalItem: { item: 'a:c' },
+      sequence: [{ type: 'create:pressing', ingredients: [{ item: 'a:c' }], results: [{ item: 'a:c' }] }],
+      results: [{ item: 'a:d', nbt: { Damage: 1 } }],
+    })
+    expect(seq?.results[0]?.nbt).toEqual({ key: 'tag', snbt: '{"Damage":1}' })
+    // 1.18 の本体のレシピ（Fabric）は nbt を読まない。1.21 の components は読む
+    const shaped = (result: Record<string, unknown>) =>
+      readRecipe('minecraft:s', { type: 'minecraft:crafting_shaped', pattern: ['a'], key: { a: { item: 'minecraft:stick' } }, result })?.results[0]
+    expect(shaped({ item: 'minecraft:torch', nbt: { Damage: 1 } })).toEqual({ item: 'minecraft:torch', count: 1, chance: 1 })
+    expect(shaped({ id: 'minecraft:torch', components: { 'minecraft:custom_name': '"x"' } })?.nbt).toEqual({
+      key: 'components',
+      snbt: '{"minecraft:custom_name":"\\"x\\""}',
+    })
+  })
 })

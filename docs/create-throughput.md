@@ -81,14 +81,18 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 
 - 真鍮のファンネル・真鍮のベルトのファンネルは生データの `Filter`、真鍮のトンネルは面ごとの `Filters`（`TP-BRASS-TUNNEL-FILTER`）に、フィルターの物（アイテムスタック）を持つ。安山岩のファンネルにはフィルターがない。
 - 空（`id` がない・`minecraft:air`・数（`Count` か `count`）が 0）なら、何でも通す。
-- ふつうの物なら、ID が同じ物だけを通す。NBT は比べない（NBT も比べる設定は、この版では扱わない）。Fabric 0.5.1 のリストフィルターは、NBT も比べる設定（`RespectNBT`）をいつも無視する（`ListFilterItemStack` の `shouldRespectNBT` が常に false。Fabric 0.5.1-f で確かめた）ので、Create Astral では NBT を比べないのがゲームと同じ。
+- ふつうの物なら、ID が同じ物だけを通す。NBT は比べない（フィルターを1つだけ付けたときは、ゲームも NBT を比べない。`FilterItemStack.test(world, stack)` が `matchNBT` を false で呼ぶ）。
+- リストフィルターの中のふつうの物は、リストフィルターの「NBT も比べる」設定に従う（#328）。
+  - 0.5.1：Fabric 0.5.1 のリストフィルターは、この設定（`RespectNBT`）をいつも無視する（`ListFilterItemStack` の `shouldRespectNBT` が常に false。Fabric 0.5.1-f で確かめた）ので、Create Astral では NBT を比べないのがゲームと同じ。
+  - 6.0：`components` の `create:filter_items_respect_nbt` が true なら、ID が同じで、物の NBT（`components`）が中の物の `components` と同じ物だけを通す（`FilterItem.testDirect` の `ItemStack.isSameItemSameComponents`）。物の NBT が分からないとき（下の `TP-FILTER-ATTRIBUTE`「物の NBT」）と、区別のある物（組み立て工程の途中の物・薬の物。区別は NBT に書かれるが、計算はその NBT の形を持たない）は決まらないので、通すとして仮定に載せる。ID が違えば NBT によらず通さない。
+- フィルターで照らす物は、どこで照らしても同じものを使う（#328）：物の ID、区別（variant）、分かっている NBT（`TP-FILTER-ATTRIBUTE` の「物の NBT」）。物の入口の物とレシピでできた物も、区別と NBT を持ったまま運ぶ。
 - リストフィルター（`create:filter`）なら、中の物のどれかに合えば通す。通さない一覧（ブラックリスト）なら逆。中の物もフィルターとして同じ読み方をする。中の物がないとき：
   - 0.5.1：`create:filter` そのものだけを通す（`ListFilterItemStack.test` が `FilterItemStack.test` に戻る。Fabric 0.5.1-f で確かめた）。
   - 6.0：`components` があれば、通さない一覧（`create:filter_items` があり `create:filter_items_blacklist` が true）なら何でも通し、ほかは何も通さない（`ListFilterItemStack.test` が `isBlacklist` を返す）。`components` がなければ 0.5.1 と同じ。
   - 1.18.2（0.5.1）：`tag.Items.Items` の各 `id`、`tag.Blacklist`。
   - 1.21.1（6.0）：`components` の `create:filter_items` の各 `item.id`、`create:filter_items_blacklist`。
 - 属性フィルター（`create:attribute_filter`）は下の `TP-FILTER-ATTRIBUTE`。ほかのフィルター（ID が `_filter` で終わるもの）は読めないので、何でも通すとして仮定に載せる。
-- 使う所：入れるファンネル（合わない物は受け取らない）、取り出すファンネル・押し出すベルトのファンネル（合う物だけを取り出す）、取り込むベルトのファンネル（合わない物は下を通り過ぎる）、真鍮のトンネル。
+- 使う所：入れるファンネル（合わない物は受け取らない）、取り出すファンネル・押し出すベルトのファンネル（合う物だけを取り出す）、取り込むベルトのファンネル（ベルトの上もデポの上も。合わない物は下を通り過ぎる）、真鍮のトンネル（面ごと）、スマートシュート、機械アームの置く点の見積もり（`TP-ARM-FIRST-ITEM`）、デプロイヤーの手の物（`TP-DEPLOYER-HELD`）、ソー（`TP-SAW-FILTER`）とベイスン（`TP-BASIN-FILTER`）のレシピのできる物。
 - 出典：`content/logistics/filter/FilterItemStack.java`（`ListFilterItemStack.test`）、`content/logistics/filter/FilterItem.java`（`testDirect`）
 
 `TP-FILTER-ATTRIBUTE` 属性フィルター（#316）。属性の一覧と、照らし方（一覧の種類）を持つ。
@@ -102,9 +106,11 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 0.5.1 の `standard_trait` は、書いてある性質の名前のうち `StandardTraits` の順（`DUMMY`・`PLACEABLE`・`CONSUMABLE`・`FLUID_CONTAINER`・`ENCHANTED`・`MAX_ENCHANTED`・`RENAMED`・`DAMAGED`・`BADLY_DAMAGED`・`NOT_STACKABLE`・`EQUIPABLE`・`FURNACE_FUEL`・`WASHABLE`・`HAUNTABLE`・`CRUSHABLE`・`SMELTABLE`・`SMOKABLE`・`BLASTABLE`・`COMPOSTABLE`）で最初のものを使う（`readNBT`）。
   - ほかの属性は下の表（#323）。
 - 物の NBT（#323）：属性の多くは物の NBT（1.18.2 は `tag`、1.21.1 は data component の `components`）で決まる。計算が物の NBT を知っているのは次の物だけ。
-  - 設計図に保存された物：デプロイヤーの手の物（生データの `HeldItem`。手の物がフィルターに合うか。`TP-DEPLOYER-HELD`）。保存された NBT をそのまま読む。
+  - 設計図に保存された物：デプロイヤーの手の物（生データの `HeldItem`。手の物がフィルターに合うか。`TP-DEPLOYER-HELD`）。保存された NBT をそのまま読む。物の通り道は物の入口から始まるので、ベルト・デポ・入れ物に保存された物は運ばない。
   - 計算が作った、区別（variant）のある物：組み立て工程の途中の物と薬の物（docs/design.md「物と液体の ID のほかの区別」）。組み立て工程の段・薬の種類のほかに、属性に関わる NBT を持たない（`SequencedAssemblyRecipe.advance` は途中の物を新しく作り、スパウト・ミキサーは薬の種類だけを書く）。6.0 の `added_by` は、薬の物なら薬の namespace。
-  - ほかの物（物の入口の物、レシピでできた物）は、NBT が分からない。NBT で決まる属性は決まらないとして仮定に載せる。
+  - レシピの JSON に NBT が書いてある、できる物（#328）：Create の処理のレシピ（組み立て工程のできる物も）は、できる物を書いたとおりに新しく作る（`ProcessingOutput.rollOutput` が書いた物を写す）ので、NBT が全部分かる。0.5.1 は `results` の各項目の `nbt`（JSON の値か、SNBT の文字。値は JSON の文字にしてから SNBT として読む。`ProcessingOutput.deserialize` の `TagParser.parseTag`）を物の `tag` にする。6.0 は `components`（`ItemStack` の書き方）を物の `components` にする。JSON の値は SNBT と同じ読み方で NBT にする（数は小数点がなければ int、あれば double、`true`・`false` は byte）ので、ゲームが data component を書く型とは違うことがあるが、属性の照らし方は数の型を見ない。本体のレシピの結果は、1.21.1 なら `components` を読む。1.18.2 の本体のレシピ（Fabric）と、機械で作る作業台のレシピ（`create:mechanical_crafting`。本体の読み方を使う）は `nbt` を読まない。SNBT が読めなければ、書いていないのと同じにする。
+  - ほかの物（物の入口の物、NBT を書いていないレシピでできた物、KubeJS のスクリプトで作ったレシピでできた物、ソーのフィルターで照らす組み立て工程の段に書いたできる物）は、NBT が分からない。NBT で決まる属性は決まらないとして仮定に載せる。
+  - NBT の違う物は、ID と区別が同じでも別の物として運ぶ（物の通り道の輪の見分けも、届く物・できる物の記録も）。
 - 本体の物の性質（#323）：最大の数・最大の耐久・食べ物・ブロックを置く物（`BlockItem`）・装備の場所・燃料・染料の物（`DyeItem`）は、本体の物（`minecraft:`）なら物の ID で決まる。値は Minecraft 1.18.2・1.21.1 のもの（`calc/create/vanillaItems.ts`。出典は下）。両方の版にある物は、燃料と装備の場所のほかは同じ値。Mod の物は Mod のコードで決まるので、これらで決まる属性は決まらない。
   - 1.21.1 では最大の数・最大の耐久・食べ物も data component だが、本体がそれを物ごとに書き換えることはない（コマンドで書いたときだけ）。NBT が分からない物は、物の ID の値とみなす。NBT が分かる物は、書き換えた値（`minecraft:max_stack_size`・`minecraft:max_damage`）があればそれを使う。
   - 同じ考えで、本体の物の NBT のうち、本体が特定の物にしか付けないもの（署名された本の著者と写しの世代は `minecraft:written_book` だけ）は、ほかの本体の物には付いていないとみなす。
@@ -1124,7 +1130,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | 機械アームが入れ物から取る物（`TP-ARM-FIRST-ITEM`） | 最初の種類の物だけ（Fabric。Forge は枠を順に見る） | 置く先が受け取る物を、枠を順に探す |
 | コンポスター（`TP-BLOCK-COMPOSTER`） | 入れ物（Fabric API。Forge は入れ物にしない）。機械アームは骨粉を取り出せない。`level` 0 でも確率どおり（`TP-COMPOSTER-CHANCE`） | ファンネル・シュート・ホッパーは調べていない（同じとして扱う）。機械アームは下の面から骨粉を取り出せる。`level` 0 では必ず上がる |
 | 中の物のないリストフィルター（`TP-FILTER`） | `create:filter` そのものだけを通す | 通さない一覧なら何でも通し、ほかは何も通さない |
-| リストフィルターの NBT を比べる設定（`TP-FILTER`） | Fabric はいつも無視する | 設定に従う（計算では扱わない） |
+| リストフィルターの NBT を比べる設定（`TP-FILTER`） | Fabric はいつも無視する | 設定に従う（物の NBT が分からなければ通すとして仮定に載せる。#328） |
+| レシピのできる物の NBT（`TP-FILTER-ATTRIBUTE`） | Create のレシピの `nbt` | `components`（Create・本体のレシピ） |
 | 属性のない属性フィルター（`TP-FILTER-ATTRIBUTE`） | `create:attribute_filter` そのものだけを通す | `components` があれば、どれか1つなら何も通さず、ほかは何でも通す |
 | 属性フィルターの `added_by`（`TP-FILTER-ATTRIBUTE`） | 物の ID の namespace | `getCreatorModId`（本体のエンチャントの本・ポーション・効能付きの矢は中身の Mod） |
 | デプロイヤーの紙やすり（`TP-DEPLOYER-RECIPE`） | 磨くレシピがなければ、ほかのレシピを探さない | 磨くレシピがなければ、ほかのレシピを探す |

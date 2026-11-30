@@ -8,7 +8,7 @@ import type { Blueprint } from '../../domain/blueprint'
 import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { NbtCompound } from '../../domain/nbt'
 import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
-import type { FluidIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
+import type { FluidIngredient, ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
 import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
 import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientUses, machineRecipes, type RecipeSettings } from './machineRecipes'
 import { letsMachineThrough } from './collision'
@@ -80,6 +80,7 @@ import { crushingSetup } from './crushingWheel'
 import { FAN_PROCESSING_NAMES, findFanCurrents, type FanCell, type FanCurrents, type FanProcessingKind } from './fanCurrent'
 import { arcPath, blockCenter, ejectorPath, throwPath, type MotionPath } from './itemMotion'
 import { testFilter, type FilterItem } from './itemFilter'
+import { resultFilterItem, resultItemNbt, type KnownItemNbt } from './itemNbt'
 import type { AttributeFacts } from './attributeFilter'
 import { axisDirections, clockwise, directionAxis } from './kineticBlocks'
 import { ITEM_INPUT_PORT_KIND, nextBeltSegment, weakerSource } from './kineticGraph'
@@ -107,6 +108,8 @@ interface Flow {
   readonly item: string
   /** ID のほかの区別（組み立て工程の段など。itemVariant.ts）。区別のない物は持たない（#308） */
   readonly variant?: string
+  /** 分かっている NBT（レシピに書いてあるもの。TP-FILTER-ATTRIBUTE。#328）。分からなければ持たない */
+  readonly nbt?: KnownItemNbt
   /** 個/秒 */
   readonly rate: number
   /** 物の入口（'virtual'）、レシピ、仮定のうち、一番弱い出どころ */
@@ -118,6 +121,8 @@ export interface ItemArrival {
   readonly item: string
   /** ID のほかの区別（#308） */
   readonly variant?: string
+  /** 分かっている NBT（#328） */
+  readonly nbt?: KnownItemNbt
   /** 個/秒 */
   readonly rate: number
   /** どこから来たか。null は物の入口 */
@@ -130,6 +135,8 @@ export interface ItemOutput {
   readonly item: string
   /** ID のほかの区別（#308） */
   readonly variant?: string
+  /** 分かっている NBT（#328） */
+  readonly nbt?: KnownItemNbt
   /** 個/秒 */
   readonly rate: number
   readonly source: Provenance
@@ -569,7 +576,7 @@ class ItemTracer {
     for (let i = start; i < segments.length; i++) {
       const seg = segments[i]!
       const prev = i === start ? entryFrom : segments[i - 1]!
-      const funnel = this.beltFunnelTaking(seg, move, flow.item)
+      const funnel = this.beltFunnelTaking(seg, move, flow)
       if (funnel === 'jam') return
       if (funnel) {
         this.handOff(funnel.from, funnel.to, flow, null, funnel.via)
@@ -683,7 +690,7 @@ class ItemTracer {
    * または押し出さない形で `facing` が進む向きの逆なら取り込み、`facing` の反対側の入れ物に入れる。
    * 進む向きの逆を向いたファンネルが取り込めなければ、物はその前で止まる（'jam'。TP-JAM-BELT-FUNNEL）
    */
-  private beltFunnelTaking(seg: Vec3, move: Direction, item: string): Destination | 'jam' | null {
+  private beltFunnelTaking(seg: Vec3, move: Direction, item: Variantable): Destination | 'jam' | null {
     const f = addVec3(seg, [0, 1, 0])
     const s = this.env.bp.get(f)
     if (!s || !BELT_FUNNELS.has(s.id.toString())) return null
@@ -701,7 +708,7 @@ class ItemTracer {
     }
     if (s.properties.powered === 'true') return cannot('ベルトのファンネルにレッドストーンの信号が入っていて取り込まないので、物はファンネルの前で止まる')
     // フィルターに合わない物（TP-FILTER）
-    if (!this.blockFilterPasses(f, item)) return cannot(`${item} はベルトのファンネルのフィルターに合わないので、物はファンネルの前で止まる`)
+    if (!this.blockFilterPasses(f, filterItemOf(item))) return cannot(`${item.item} はベルトのファンネルのフィルターに合わないので、物はファンネルの前で止まる`)
     const to = addVec3(f, directionVector(oppositeDirection(facing)))
     if (!this.insertable(to)) return cannot('ベルトのファンネルの後ろに入れ物がないので、物はファンネルの前で止まる')
     // 区間の真ん中を過ぎたときに取り込み、後ろの入れ物に入れる（移動しない受け渡し）
@@ -727,19 +734,19 @@ class ItemTracer {
       for (let k = 0; k < MAX_TUNNEL_GROUP; k++) {
         const next = addVec3(cur, directionVector(side))
         if (this.isTunnelBelt(next, move)) {
-          if (this.tunnelOutputOpen(addVec3(next, [0, 1, 0]), move, flow.item) && this.tunnelExitOpen(next, move, move)) {
+          if (this.tunnelOutputOpen(addVec3(next, [0, 1, 0]), move, flow) && this.tunnelExitOpen(next, move, move)) {
             others.push({ from: next, to: addVec3(next, directionVector(move)), face: oppositeDirection(move) })
           }
           cur = next
           continue
         }
-        if (this.tunnelExitOpen(cur, side, move) && this.tunnelOutputOpen(addVec3(cur, [0, 1, 0]), side, flow.item)) {
+        if (this.tunnelExitOpen(cur, side, move) && this.tunnelOutputOpen(addVec3(cur, [0, 1, 0]), side, flow)) {
           others.push({ from: cur, to: next, face: oppositeDirection(side) })
         }
         break
       }
     }
-    const forward = this.tunnelOutputOpen(tpos, move, flow.item) && this.tunnelExitOpen(seg, move, move)
+    const forward = this.tunnelOutputOpen(tpos, move, flow) && this.tunnelExitOpen(seg, move, move)
     if (!forward && others.length === 0) {
       this.stop(seg, '真鍮のトンネルに物を出せる口がないので、物はここで止まる')
       return
@@ -789,22 +796,22 @@ class ItemTracer {
   }
 
   /** 真鍮のトンネルの side の向きの出口が使えるか。口（Sides）にあり、その面のフィルターに合うこと（TP-BRASS-TUNNEL-FILTER） */
-  private tunnelOutputOpen(tpos: Vec3, side: Direction, item: string): boolean {
+  private tunnelOutputOpen(tpos: Vec3, side: Direction, item: Variantable): boolean {
     const be = this.env.bp.blockEntityAt(tpos)
     const sides = tunnelDirections(be, 'Sides')
     if (sides !== null && !sides.includes(side)) return false
-    return this.filterPasses(tunnelSideFilter(be, side), item, tpos)
+    return this.filterPasses(tunnelSideFilter(be, side), filterItemOf(item), tpos)
   }
 
   /**
    * 区間 next の上の真鍮のトンネルが、move の向きに進んできた物を入れないか（TP-BRASS-TUNNEL-FILTER）。
    * 入る側（move の反対）のフィルターに合わない物は、手前の区間で止まる
    */
-  private tunnelRefuses(next: Vec3, move: Direction, item: string): boolean {
+  private tunnelRefuses(next: Vec3, move: Direction, item: Variantable): boolean {
     if (beltSlope(this.env.bp.get(next)) !== 'horizontal') return false
     const tpos = addVec3(next, [0, 1, 0])
     if (this.tunnelAt(tpos) !== 'create:brass_tunnel') return false
-    return !this.filterPasses(tunnelSideFilter(this.env.bp.blockEntityAt(tpos), oppositeDirection(move)), item, tpos)
+    return !this.filterPasses(tunnelSideFilter(this.env.bp.blockEntityAt(tpos), oppositeDirection(move)), filterItemOf(item), tpos)
   }
 
   /**
@@ -814,8 +821,8 @@ class ItemTracer {
   private leaveSegment(segments: readonly Vec3[], i: number, flow: Flow, move: Direction): Flow | null {
     const seg = segments[i]!
     const next = segments[i + 1]
-    const blocked = next !== undefined && this.tunnelRefuses(next, move, flow.item)
-    const arms = this.armDestinations(seg, flow.item, false)
+    const blocked = next !== undefined && this.tunnelRefuses(next, move, flow)
+    const arms = this.armDestinations(seg, flow, false)
     if (blocked) {
       if (arms.length === 0) {
         this.stop(seg, '次の区間の真鍮のトンネルのフィルターに合わないので、物はここで止まる')
@@ -1072,7 +1079,7 @@ class ItemTracer {
     }
     const source = weakest(sources)
     const outs: ItemOutput[] = []
-    for (const r of recipe.results) addOutput(outs, { item: r.item, rate: rate * r.count * r.chance, source })
+    for (const r of recipe.results) addOutput(outs, { item: r.item, ...nbtOf(r), rate: rate * r.count * r.chance, source })
     for (const item of match.items) {
       const rest = craftingRemainder(item)
       if (rest) addOutput(outs, { item: rest, rate, source })
@@ -1148,7 +1155,7 @@ class ItemTracer {
     const source = weakerSource(flow.source, rec.capacitySource)
     const outs: ItemOutput[] = []
     const variant = step ? stepVariant(step) : proc.resultVariant !== undefined ? { variant: proc.resultVariant } : {}
-    for (const r of proc.recipe.results) addOutput(outs, { item: r.item, ...variant, rate: processed * r.count * r.chance, source })
+    for (const r of proc.recipe.results) addOutput(outs, { item: r.item, ...variant, ...nbtOf(r), rate: processed * r.count * r.chance, source })
     const kept = outs.filter((o) => o.rate > EPSILON)
     const existing = rec.recipes.find((a) => a.choice.recipe?.id === proc.recipe.id && sameInput(a, flow))
     if (existing) {
@@ -1415,7 +1422,7 @@ class ItemTracer {
     const flows = kind ? (this.fanProcess(pos, kind, flow, { pos, from: moveFrom }) ?? [flow]) : [flow]
     for (const f of flows) {
       // 1段上の pulling のベルトのファンネルが取り込めるなら、2段上の機械より先に取り込む（TP-DEPOT-FUNNEL-FIRST）
-      if (this.depotFunnelTakes(pos, f.item)) {
+      if (this.depotFunnelTakes(pos, f)) {
         this.emit(pos, f, { beltFunnelAbove: true })
         continue
       }
@@ -1426,14 +1433,14 @@ class ItemTracer {
   }
 
   /** デポの1段上の pulling のベルトのファンネルが、item を取り込めるか（TP-DEPOT-FUNNEL-FIRST） */
-  private depotFunnelTakes(pos: Vec3, item: string): boolean {
+  private depotFunnelTakes(pos: Vec3, item: Variantable): boolean {
     const f = addVec3(pos, [0, 1, 0])
     const s = this.env.bp.get(f)
     if (!s || !BELT_FUNNELS.has(s.id.toString()) || s.properties.shape !== 'pulling' || s.properties.powered === 'true') return false
     const facing = horizontalFacing(s)
     /* v8 ignore next -- ゲームはベルトのファンネルを水平の向きでしか残さない */
     if (!facing) return false
-    return this.blockFilterPasses(f, item) && this.insertable(addVec3(f, directionVector(oppositeDirection(facing))))
+    return this.blockFilterPasses(f, filterItemOf(item)) && this.insertable(addVec3(f, directionVector(oppositeDirection(facing))))
   }
 
   /** シュート。上から受け取り、真下（斜めなら pos.below().relative(facing の反対)）へ */
@@ -1442,7 +1449,7 @@ class ItemTracer {
       this.refuse(pos, 'シュートは上からしか受け取らないので、物はここで止まる')
       return
     }
-    if (!this.smartChuteAccepts(pos, state, flow.item)) return
+    if (!this.smartChuteAccepts(pos, state, flow)) return
     this.arrive(pos, flow, from, carry)
     const fan = [1, -1].some((dy) => this.env.bp.get(addVec3(pos, [0, dy, 0]))?.id.toString() === 'create:encased_fan')
     if (fan) this.env.log.add('シュートに扇風機がつながっているが、物は下へ流れるとした', pos)
@@ -1554,7 +1561,7 @@ class ItemTracer {
     // 組み立て工程の段のレシピを先に使う。段のレシピに書いた1つ目のできる物がフィルターに合うときだけ（TP-SEQ-STEP）
     const step = sequencedStep(item, flow.variant, 'cutting', book, createVersionOf(this.env.bp))
     const written = step?.written
-    if (step && (!filter || (written !== undefined && this.filterPasses(filter, written, pos)))) {
+    if (step && (!filter || (written !== undefined && this.filterPasses(filter, { id: written }, pos)))) {
       return this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, holdAt, undefined, recipeChoice('cutting', step.recipe, item, step.tie), step)
     }
     const all = machineRecipes(book, 'cutting', this.settings)
@@ -1563,8 +1570,8 @@ class ItemTracer {
       .sort((a, b) => Number(a.id > b.id) - Number(a.id < b.id))
     const usable = filter
       ? all.filter((r) => {
-          const first = r.results[0]?.item
-          return first !== undefined && this.filterPasses(filter, first, pos)
+          const first = r.results[0]
+          return first !== undefined && this.filterPasses(filter, resultFilterItem(first), pos)
         })
       : all
     if (usable.length === 0) {
@@ -1707,15 +1714,15 @@ class ItemTracer {
           const why = blocked ? `（管の先にはあるが、${blockedReasonsText(piped)}）` : ''
           return `レシピ ${r.id} の液体の材料（${names}）がベイスンに届かない${why}ので、処理せず、物はここで止まる`
         }
-        const result = r.results[0]?.item
-        if (result !== undefined && !testFilter(filter, result, this.filterFacts).pass) {
-          return `レシピ ${r.id} のできる物 ${result} がベイスンのフィルターに合わないので、処理せず、物はここで止まる`
+        const result = r.results[0]
+        if (result !== undefined && !testFilter(filter, resultFilterItem(result), this.filterFacts).pass) {
+          return `レシピ ${r.id} のできる物 ${result.item} がベイスンのフィルターに合わないので、処理せず、物はここで止まる`
         }
         return null
       },
       accepted: (r) => {
-        const result = r.results[0]?.item
-        if (result !== undefined) this.filterPasses(filter, result, pos)
+        const result = r.results[0]
+        if (result !== undefined) this.filterPasses(filter, resultFilterItem(result), pos)
         // 液体だけができるレシピは、フィルターを液体で照らす。照らせないので合うとする（TP-BASIN-FILTER）
         else if (filter && (r.fluidResults?.length ?? 0) > 0) this.env.log.add(`レシピ ${r.id} のできる液体は、ベイスンのフィルターに合うとした`, pos)
         if (r.heat && heat.fuelAssumed) this.env.log.add('ベイスンの下のブレイズバーナーに、燃料を入れ続けるとした', below)
@@ -1906,13 +1913,13 @@ class ItemTracer {
    * スマートシュートが item を受け取るか（TP-BLOCK-SMART-CHUTE）。信号が入っている（powered=true）か、
    * フィルターに合わなければ受け取らない。スマートシュートでなければ、シュートかどうかを返す
    */
-  private smartChuteAccepts(pos: Vec3, state: BlockState, item: string): boolean {
+  private smartChuteAccepts(pos: Vec3, state: BlockState, item: Variantable): boolean {
     const id = state.id.toString()
     if (id !== 'create:smart_chute') return id === 'create:chute'
     const powered = state.properties.powered
     if (this.signalled(pos, powered === undefined ? null : powered === 'true', 'スマートシュート')) return false
-    if (!this.blockFilterPasses(pos, item)) {
-      this.refuse(pos, `${item} はスマートシュートのフィルターに合わないので、スマートシュートは受け取らない`)
+    if (!this.blockFilterPasses(pos, filterItemOf(item))) {
+      this.refuse(pos, `${item.item} はスマートシュートのフィルターに合わないので、スマートシュートは受け取らない`)
       return false
     }
     return true
@@ -1932,12 +1939,12 @@ class ItemTracer {
   }
 
   /** pos のブロックの生データのフィルター（Filter）が item を通すか（TP-FILTER） */
-  private blockFilterPasses(pos: Vec3, item: string | FilterItem): boolean {
+  private blockFilterPasses(pos: Vec3, item: FilterItem): boolean {
     return this.filterPasses(nbtCompound(this.env.bp.blockEntityAt(pos), 'Filter'), item, pos)
   }
 
   /** フィルターが item を通すか。読めないフィルターは通すとして仮定に載せる */
-  private filterPasses(filter: NbtCompound | null, item: string | FilterItem, pos: Vec3): boolean {
+  private filterPasses(filter: NbtCompound | null, item: FilterItem, pos: Vec3): boolean {
     const t = testFilter(filter, item, this.filterFacts)
     if (t.unknown !== null) this.env.log.add(`${t.unknown}ので、物を通すとした`, pos)
     return t.pass
@@ -2068,7 +2075,7 @@ class ItemTracer {
       const below = addVec3(pos, [0, -1, 0])
       const s = bp.get(below)
       // スマートシュートが受け取らないなら、取り出さずに溜まる（TP-BLOCK-SMART-CHUTE）
-      if (s && (s.id.toString() === 'create:chute' || this.smartChuteAccepts(below, s, flow.item))) {
+      if (s && (s.id.toString() === 'create:chute' || this.smartChuteAccepts(below, s, flow))) {
         dests.push({ to: below, face: 'up', via: null, from: pos, carry: INSTANT })
       }
     }
@@ -2089,7 +2096,7 @@ class ItemTracer {
       }
     }
     // ラージチェストはもう片方の半分（TP-BLOCK-DOUBLE-CHEST）、金庫はつながった金庫（TP-BLOCK-VAULT）に付いたものからも出す
-    for (const p of this.inventoryParts(pos)) dests.push(...this.containerOutputs(p, flow.item, opts.multiSlot === true, opts.bottomOnly === true))
+    for (const p of this.inventoryParts(pos)) dests.push(...this.containerOutputs(p, flow, opts.multiSlot === true, opts.bottomOnly === true))
     if (dests.length === 0) {
       this.sink(pos, flow)
       return
@@ -2101,7 +2108,7 @@ class ItemTracer {
    * 入れ物 pos から取り出すもの：下のホッパー、取り出すファンネル・押し出すベルトのファンネル（フィルターに合う物だけ）、
    * TAKE の点がここの機械アーム。bottomOnly なら下の面から取り出すものだけ（コンポスター。TP-COMPOSTER-OUTPUT）
    */
-  private containerOutputs(pos: Vec3, item: string, multiSlot: boolean, bottomOnly = false): Destination[] {
+  private containerOutputs(pos: Vec3, item: Variantable, multiSlot: boolean, bottomOnly = false): Destination[] {
     const dests: Destination[] = []
     const bp = this.env.bp
     // 下のホッパーは、上の入れ物から吸い込む
@@ -2114,7 +2121,7 @@ class ItemTracer {
       // 押し出すベルトのファンネル：取り出して真下のベルト・デポに置く（移動しない受け渡し）
       const beltFacing = s && BELT_FUNNELS.has(s.id.toString()) ? horizontalFacing(s) : null
       if (s && beltFacing && equalsVec3(addVec3(n, directionVector(oppositeDirection(beltFacing))), pos) && this.beltFunnelPushing(n, s)) {
-        if (this.blockFilterPasses(n, item)) dests.push({ to: addVec3(n, [0, -1, 0]), face: 'up', via: n, from: n, carry: INSTANT })
+        if (this.blockFilterPasses(n, filterItemOf(item))) dests.push({ to: addVec3(n, [0, -1, 0]), face: 'up', via: n, from: n, carry: INSTANT })
         continue
       }
       if (!s || !FUNNELS.has(s.id.toString()) || s.properties.extracting !== 'true' || s.properties.powered === 'true') continue
@@ -2122,7 +2129,7 @@ class ItemTracer {
       /* v8 ignore next -- ゲームは向きのないファンネルを残さない */
       if (!facing || !isDirection(facing)) continue
       if (!equalsVec3(addVec3(n, directionVector(oppositeDirection(facing))), pos)) continue
-      if (!this.blockFilterPasses(n, item)) continue
+      if (!this.blockFilterPasses(n, filterItemOf(item))) continue
       if (facing === 'up') {
         // 口の前に置く。前が空気なら放り出す
         dests.push({ to: addVec3(n, directionVector(facing)), face: oppositeDirection(facing), via: n, from: n, carry: { seconds: 0, dropVy: 0 } })
@@ -2153,14 +2160,14 @@ class ItemTracer {
    * 機械アーム：TAKE の点が pos なら、すべての DEPOSIT の点へ（TP-BLOCK-ARM）。
    * multiSlot は pos がいくつもの枠を持つ入れ物か（TP-ARM-FIRST-ITEM）
    */
-  private armDestinations(pos: Vec3, item: string, multiSlot: boolean): Destination[] {
+  private armDestinations(pos: Vec3, item: Variantable, multiSlot: boolean): Destination[] {
     const dests: Destination[] = []
     for (const arm of this.arms) {
       if (!arm.take.some((t) => equalsVec3(t, pos)) || arm.deposit.length === 0) continue
       // Fabric の機械アームは、入れ物の中の最初の種類の物だけを取ろうとする（TP-ARM-FIRST-ITEM）
       if (multiSlot && createVersionOf(this.env.bp) === '0.5.1' && !arm.deposit.some((d) => this.armDepositTakes(d, item))) {
         this.env.log.add(
-          `Fabric の機械アームは、入れ物の中の最初の種類の物だけを取ろうとする。${item} はどの置く点にも入らないので、入れ物の中で ${item} が最初の種類になると、アームはここから何も取らなくなる（Forge は次の枠の物を取る）`,
+          `Fabric の機械アームは、入れ物の中の最初の種類の物だけを取ろうとする。${item.item} はどの置く点にも入らないので、入れ物の中で ${item.item} が最初の種類になると、アームはここから何も取らなくなる（Forge は次の枠の物を取る）`,
           pos,
         )
       }
@@ -2188,14 +2195,14 @@ class ItemTracer {
    * 機械アームの置く点 dep が item を受け取るか（TP-ARM-FIRST-ITEM）。フィルター（ファンネル・ベルトのファンネル・スマートシュート）と、
    * グロウストーンしか入らないリスポーンアンカーだけを見る
    */
-  private armDepositTakes(dep: Vec3, item: string): boolean {
+  private armDepositTakes(dep: Vec3, item: Variantable): boolean {
     const state = this.env.bp.get(dep)
     /* v8 ignore next -- 置く点は、点の種類に合うブロックのある位置だけ（TP-ARM-POINT） */
     if (!state) return true
     const id = state.id.toString()
-    if (id === 'minecraft:respawn_anchor') return item === GLOWSTONE
+    if (id === 'minecraft:respawn_anchor') return item.item === GLOWSTONE
     if (FUNNELS.has(id) || BELT_FUNNELS.has(id) || id === 'create:smart_chute') {
-      return testFilter(nbtCompound(this.env.bp.blockEntityAt(dep), 'Filter'), item, this.filterFacts).pass
+      return testFilter(nbtCompound(this.env.bp.blockEntityAt(dep), 'Filter'), filterItemOf(item), this.filterFacts).pass
     }
     return true
   }
@@ -2380,7 +2387,7 @@ class ItemTracer {
     this.hold(holdAt.pos, holdAt.from, flow, machineCycleTicks(machine, rpm, choice.duration.value))
     // 同じ物が2つの結果に出るレシピ（小麦 → 小麦粉 と 小麦粉（25%））は、まとめて1つの流れにする
     const outs: ItemOutput[] = []
-    for (const r of recipe.results) addOutput(outs, { item: r.item, ...stepVariant(step), rate: (processed / uses) * r.count * r.chance, source })
+    for (const r of recipe.results) addOutput(outs, { item: r.item, ...stepVariant(step), ...nbtOf(r), rate: (processed / uses) * r.count * r.chance, source })
     outs.splice(0, outs.length, ...outs.filter((o) => o.rate > EPSILON))
     const existing = rec.recipes.find((a) => a.choice.recipe?.id === recipe.id && sameInput(a, flow))
     if (existing) {
@@ -2515,7 +2522,7 @@ class ItemTracer {
     const rec = this.record(pos)
     const source = weakerSource(flow.source, choice.duration.source)
     const outs: ItemOutput[] = []
-    for (const r of recipe.results) addOutput(outs, { item: r.item, rate: flow.rate * r.count * r.chance, source })
+    for (const r of recipe.results) addOutput(outs, { item: r.item, ...nbtOf(r), rate: flow.rate * r.count * r.chance, source })
     const kept = outs.filter((o) => o.rate > EPSILON)
     const existing = rec.recipes.find((a) => a.choice.recipe?.id === recipe.id && a.input === item)
     if (existing) {
@@ -2715,26 +2722,36 @@ function addOutput(list: ItemOutput[], flow: ItemOutput): void {
   list[i] = { item: o.item, ...variantOf(o), rate: o.rate + flow.rate, source: weakerSource(o.source, flow.source) }
 }
 
-type Variantable = { readonly item: string; readonly variant?: string }
+type Variantable = { readonly item: string; readonly variant?: string; readonly nbt?: KnownItemNbt }
 
-/** 同じ物か（ID と、ID のほかの区別の両方。#308） */
+/** 同じ物か（ID と、ID のほかの区別と、分かっている NBT。#308・#328） */
 function sameItem(a: Variantable, b: Variantable): boolean {
-  return a.item === b.item && a.variant === b.variant
+  return a.item === b.item && a.variant === b.variant && a.nbt?.key === b.nbt?.key
 }
 
-/** 物の鍵（ID と、区別があればその区別） */
+/** 物の鍵（ID と、区別があればその区別、NBT が分かればその NBT） */
 function flowKey(f: Variantable): string {
-  return f.variant === undefined ? f.item : `${f.item}|${f.variant}`
+  const base = f.variant === undefined ? f.item : `${f.item}|${f.variant}`
+  return f.nbt === undefined ? base : `${base}|${f.nbt.key}`
 }
 
-/** フィルターで照らす物（区別のある物は、属性に関わる NBT を持たない物として照らす。TP-FILTER-ATTRIBUTE） */
+/**
+ * フィルターで照らす物（TP-FILTER・TP-FILTER-ATTRIBUTE。#328）。区別のある物は、属性に関わる NBT を持たない物として照らし、
+ * NBT の分かっている物はその NBT で照らす。どちらもなければ NBT が分からない物
+ */
 function filterItemOf(f: Variantable): FilterItem {
-  return { id: f.item, variant: f.variant }
+  return { id: f.item, variant: f.variant, ...(f.nbt ? { stack: f.nbt.stack } : {}) }
 }
 
-/** 区別を写す（区別のない物は variant を持たせない） */
-function variantOf(f: { readonly variant?: string }): { variant?: string } {
-  return f.variant === undefined ? {} : { variant: f.variant }
+/** 区別と NBT を写す（区別のない物は variant を、NBT の分からない物は nbt を持たせない） */
+function variantOf(f: { readonly variant?: string; readonly nbt?: KnownItemNbt }): { variant?: string; nbt?: KnownItemNbt } {
+  return { ...(f.variant === undefined ? {} : { variant: f.variant }), ...(f.nbt === undefined ? {} : { nbt: f.nbt }) }
+}
+
+/** レシピのできる物の NBT（書いてあれば。#328） */
+function nbtOf(r: RecipeResult): { nbt?: KnownItemNbt } {
+  const known = resultItemNbt(r)
+  return known ? { nbt: known } : {}
 }
 
 /** 使ったレシピの材料 */

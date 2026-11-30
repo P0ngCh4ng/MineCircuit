@@ -2,7 +2,8 @@
 // ファンネル・ベルトのファンネル・真鍮のトンネルの生データにあるフィルターの物を読み、物を通すかを決める。
 // 属性フィルターは attributeFilter.ts（TP-FILTER-ATTRIBUTE。#316）。
 
-import type { NbtCompound } from '../../domain/nbt'
+import { nbt, type NbtCompound } from '../../domain/nbt'
+import { nbtEquals } from '../../io/nbt/nbtEquals'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import { testAttributeFilter, type AttributeFacts, type FilterItem } from './attributeFilter'
 import { BUILTIN_CREATE_TAGS } from './createBlockTags'
@@ -20,6 +21,8 @@ const ATTRIBUTE_FILTER = 'create:attribute_filter'
 /** リストフィルターの中の物（1.21.1 の data component） */
 const FILTER_ITEMS = 'create:filter_items'
 const FILTER_BLACKLIST = 'create:filter_items_blacklist'
+/** リストフィルターの「NBT も比べる」（1.21.1 の data component。#328） */
+const FILTER_RESPECT_NBT = 'create:filter_items_respect_nbt'
 /** 中のフィルターを読む深さの上限（フィルターの中のフィルター） */
 const MAX_DEPTH = 4
 
@@ -33,7 +36,8 @@ export function testFilter(filter: NbtCompound | null, item: string | FilterItem
   return test(filter, typeof item === 'string' ? { id: item } : item, tags, 0)
 }
 
-function test(filter: NbtCompound | null, item: FilterItem, tags: AttributeFacts, depth: number): FilterTest {
+/** matchNbt はリストフィルターの「NBT も比べる」（6.0 の create:filter_items_respect_nbt。#328） */
+function test(filter: NbtCompound | null, item: FilterItem, tags: AttributeFacts, depth: number, matchNbt = false): FilterTest {
   if (!filter) return PASS
   const id = nbtString(filter, 'id')
   const count = nbtNumber(filter, 'Count') ?? nbtNumber(filter, 'count') ?? 1
@@ -43,7 +47,7 @@ function test(filter: NbtCompound | null, item: FilterItem, tags: AttributeFacts
     if (list.items.length > 0) {
       let unknown: string | null = null
       for (const inner of list.items) {
-        const t = test(inner, item, tags, depth + 1)
+        const t = test(inner, item, tags, depth + 1, list.respectNbt)
         unknown ??= t.unknown
         if (t.pass && t.unknown === null) return { pass: !list.blacklist, unknown }
       }
@@ -61,14 +65,29 @@ function test(filter: NbtCompound | null, item: FilterItem, tags: AttributeFacts
     return { pass: item.id === id, unknown: null }
   }
   if (id.endsWith('_filter') || id === LIST_FILTER) return { pass: true, unknown: `フィルター ${id} の中身は読めない` }
-  return { pass: item.id === id, unknown: null }
+  if (item.id !== id || !matchNbt) return { pass: item.id === id, unknown: null }
+  return sameComponents(filter, item)
+}
+
+/**
+ * 物の NBT（components）が、リストフィルターの中の物と同じか（6.0 の ItemStack.isSameItemSameComponents。TP-FILTER。#328）。
+ * 物の NBT が分からない・区別のある物（区別は NBT に書かれるが、その形を持たない）は決まらない
+ */
+function sameComponents(filter: NbtCompound, item: FilterItem): FilterTest {
+  if (!item.stack || item.variant !== undefined) {
+    return { pass: true, unknown: `リストフィルターは NBT も比べるが、${item.id} の NBT が分からない` }
+  }
+  const empty = nbt.compound()
+  const want = nbtCompound(filter, 'components') ?? empty
+  const have = nbtCompound(item.stack, 'components') ?? empty
+  return { pass: nbtEquals(want, have), unknown: null }
 }
 
 /**
  * リストフィルターの中の物と、通さない一覧か。1.18.2 は tag、1.21.1 は components。
  * hasList は 6.0 の components があるか（中の物が空なら、通さない一覧（一覧があるときだけ）は何でも通し、ほかは何も通さない）
  */
-function listFilter(filter: NbtCompound): { items: NbtCompound[]; blacklist: boolean; hasList: boolean } {
+function listFilter(filter: NbtCompound): { items: NbtCompound[]; blacklist: boolean; hasList: boolean; respectNbt: boolean } {
   const items: NbtCompound[] = []
   const tag = nbtCompound(filter, 'tag')
   if (tag) {
@@ -80,13 +99,14 @@ function listFilter(filter: NbtCompound): { items: NbtCompound[]; blacklist: boo
         if (e.type === 'compound') items.push(e)
       }
     }
-    return { items, blacklist: nbtBoolean(tag, 'Blacklist') ?? false, hasList: false }
+    // 0.5.1（Fabric）は RespectNBT をいつも無視する（shouldRespectNBT が常に false）
+    return { items, blacklist: nbtBoolean(tag, 'Blacklist') ?? false, hasList: false, respectNbt: false }
   }
   const components = nbtCompound(filter, 'components')
   if (components) {
     const list = components.value.get(FILTER_ITEMS)
     // 一覧がなければ、通さない一覧の印も読まない（ListFilterItemStack の hasFilterItems）。何も通さない
-    if (list?.type !== 'list') return { items, blacklist: false, hasList: true }
+    if (list?.type !== 'list') return { items, blacklist: false, hasList: true, respectNbt: false }
     for (const e of list.value) {
       /* v8 ignore if -- NBT のリストの要素は同じ型で、ゲームは filter_items を compound のリストで書く */
       if (e.type !== 'compound') continue
@@ -94,7 +114,12 @@ function listFilter(filter: NbtCompound): { items: NbtCompound[]; blacklist: boo
       /* v8 ignore else -- ゲームは filter_items の要素に必ず item を書く */
       if (stack) items.push(stack)
     }
-    return { items, blacklist: nbtBoolean(components, FILTER_BLACKLIST) ?? false, hasList: true }
+    return {
+      items,
+      blacklist: nbtBoolean(components, FILTER_BLACKLIST) ?? false,
+      hasList: true,
+      respectNbt: nbtBoolean(components, FILTER_RESPECT_NBT) ?? false,
+    }
   }
-  return { items, blacklist: false, hasList: false }
+  return { items, blacklist: false, hasList: false, respectNbt: false }
 }
