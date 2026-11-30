@@ -1657,7 +1657,8 @@ describe('スパウトとアイテムドレイン（#235）', () => {
       .place([3, 2, 0], 'minecraft:pointed_dripstone', { vertical_direction: 'down', thickness: 'tip', waterlogged: 'false' })
       .place([3, 3, 0], 'minecraft:stone')
       .place([3, 4, 0], 'minecraft:lava', { level: '0' })
-    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 32 }, FLUID_BOOK)
+    // 1回に 1 バケツ使うので、256 RPM（128 mB/tick）で回す（TP-SPOUT-RATE。1秒に1個まで入れられる）
+    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 256 }, FLUID_BOOK)
     expect(sinkOf(result, '0,0,0', 'minecraft:lava_bucket')).toBe(1)
     expect(messages(log)).toEqual(['スパウトのタンクが空なので、回っているポンプが管で送る minecraft:lava が入るとした'])
     // 管の口の先に水の水源もあれば、名前順で最初の溶岩を使う
@@ -1676,8 +1677,9 @@ describe('スパウトとアイテムドレイン（#235）', () => {
       .place([1, 2, 0], 'create:mechanical_pump', { facing: 'west', waterlogged: 'false' })
       .place([2, 2, 0], 'create:fluid_valve', { facing: 'north', axis_along_first: 'false', enabled: 'false', waterlogged: 'false' })
       .place([3, 2, 0], 'minecraft:lava', { level: '0' })
+    // 1回に 1 バケツ使う。32 RPM のポンプは 16 mB/tick なので、1秒に 0.32 個まで（TP-SPOUT-RATE）
     const open = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 32, '2,2,0': 32 }, FLUID_BOOK)
-    expect(sinkOf(open.result, '0,0,0', 'minecraft:lava_bucket')).toBe(1)
+    expect(sinkOf(open.result, '0,0,0', 'minecraft:lava_bucket')).toBeCloseTo(0.32)
     const closed = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 32, '2,2,0': -32 }, FLUID_BOOK)
     expect(sinkOf(closed.result, '0,0,0', 'minecraft:bucket')).toBe(1)
   })
@@ -1706,7 +1708,7 @@ describe('スパウトとアイテムドレイン（#235）', () => {
       'スパウトのタンクの minecraft:water を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。管が設計図の外へ続くので、外から送られるかは分からない。',
     ])
     fx.place([3, 2, 0], 'minecraft:water', { level: '0' })
-    const refilled = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 32 }, FLUID_BOOK)
+    const refilled = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 256 }, FLUID_BOOK)
     expect(sinkOf(refilled.result, '0,0,0', 'minecraft:water_bucket')).toBe(1)
     expect(messages(refilled.log)).toEqual([])
   })

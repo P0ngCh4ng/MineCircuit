@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { blueprintFixture, state } from '../../../tests/fixtures/blueprintFixture'
 import type { RecipeBook } from '../../io/modpack/recipes'
 import { BUILTIN_CREATE_TAGS, createTags } from './createBlockTags'
-import { isOpenEndBlock, solidFaces } from './pipeOpenEnd'
+import { isOpenEndBlock, noBlockForm, openEndIntake, plainModBlock, solidFaces } from './pipeOpenEnd'
 import { PipePressure } from './pipePressure'
 import { drainOutlet } from './spoutDrain'
 
@@ -89,6 +89,78 @@ describe('液体の管の開いた口（#322）', () => {
     const pp = new PipePressure(tee('minecraft:powder_snow_cauldron[level=1]'), () => 64, 16, { version: '0.5.1', tags: BUILTIN_CREATE_TAGS })
     expect(pp.transfer({ pos: [1, 0, 0], dir: 'west' })).toBe(16)
     expect(new PipePressure(tee('minecraft:powder_snow_cauldron[level=1]'), () => 64, 16, { version: '6.0' }).transfer({ pos: [1, 0, 0], dir: 'west' })).toBe(32)
+  })
+})
+
+describe('開いた口が受け取る液体（#332）', () => {
+  const HOT = '暑い次元（ネザーなど）ではないとした。暑い次元では、水のタグの液体は開いた口で置かれずに消え続ける'
+  const MILK = '牛乳はブロックの形がないとして、開いた口で 1 tick に 1 mB ずつ消えるとした（牛乳を置けるようにする Mod があると、限りなく消える）'
+  const intake = (s: string | null, fluid: string, version: '0.5.1' | '6.0' = '6.0', placeSources = true) =>
+    openEndIntake(s === null ? null : state(s), fluid, { version, tags: BUILTIN_CREATE_TAGS, placeSources })
+
+  it('[TP-PUMP-OPEN-SINK] 置ける液体は、水源を置くと受け取らなくなるので 0。水のタグの液体は暑い次元でないとし、形の分からない液体は形があるとして仮定に載せる', () => {
+    expect(intake(null, 'minecraft:water')).toEqual({ perTick: 0, notes: [HOT] })
+    expect(intake('minecraft:air', 'minecraft:flowing_water')).toEqual({ perTick: 0, notes: [HOT] })
+    expect(intake(null, 'minecraft:lava')).toEqual({ perTick: 0, notes: [] })
+    expect(intake(null, 'create:honey')).toEqual({ perTick: 0, notes: [] })
+    expect(intake(null, 'pack:goo')).toEqual({ perTick: 0, notes: ['pack:goo はブロックの形があるとして、開いた口で置かれたあとは受け取らないとした'] })
+    // 置き換えられず、水浸しにもできないブロックには置かない
+    expect(intake('minecraft:stone', 'minecraft:water', '6.0', false)).toEqual({ perTick: 0, notes: [] })
+    expect(intake('minecraft:stone', 'create:potion')).toEqual({ perTick: 0, notes: [] })
+  })
+
+  it('[TP-PUMP-OPEN-SINK] 形のない液体（薬・お茶・牛乳）は 1 tick に 1 mB 消える。牛乳は仮定に載せる', () => {
+    expect(intake(null, 'create:potion')).toEqual({ perTick: 1, notes: [] })
+    expect(intake('minecraft:stone_slab[type=top,waterlogged=true]', 'create:tea')).toEqual({ perTick: 1, notes: [] })
+    expect(intake(null, 'minecraft:milk')).toEqual({ perTick: 1, notes: [MILK] })
+    expect(intake(null, 'milk:still_milk', '0.5.1')).toEqual({ perTick: 1, notes: [MILK] })
+    expect(noBlockForm('minecraft:milk', '0.5.1')).toBe(false)
+    expect(noBlockForm('milk:flowing_milk', '0.5.1')).toBe(true)
+    expect(noBlockForm('create:potion', '0.5.1')).toBe(true)
+    expect(noBlockForm('minecraft:flowing_water', '6.0')).toBe(false)
+  })
+
+  it('[TP-PUMP-OPEN-SINK] 設定で水源を置かないなら、限りなく消える。0.5.1 は水浸しにしたあとで見るので、水浸しにできるブロックでは消えない', () => {
+    expect(intake(null, 'minecraft:water', '6.0', false)).toEqual({ perTick: Infinity, notes: [] })
+    expect(intake(null, 'minecraft:lava', '0.5.1', false)).toEqual({ perTick: Infinity, notes: [] })
+    expect(intake('minecraft:oak_fence[waterlogged=false]', 'minecraft:water', '6.0', false)).toEqual({ perTick: Infinity, notes: [] })
+    expect(intake('minecraft:oak_fence[waterlogged=false]', 'minecraft:water', '0.5.1', false)).toEqual({ perTick: 0, notes: [HOT] })
+  })
+
+  it('[TP-PUMP-OPEN-SINK] 水源・別の液体のある所には置かない。水浸しにできるブロックには水だけ。0.5.1 は流れる液体にも置かない', () => {
+    expect(intake('minecraft:water[level=0]', 'minecraft:water', '6.0', false)).toEqual({ perTick: 0, notes: [] })
+    expect(intake('minecraft:bubble_column[drag=true]', 'minecraft:water', '6.0', false)).toEqual({ perTick: 0, notes: [] })
+    expect(intake('minecraft:stone_slab[type=top,waterlogged=true]', 'minecraft:water', '6.0', false)).toEqual({ perTick: 0, notes: [] })
+    expect(intake('minecraft:water[level=3]', 'minecraft:water', '6.0', false)).toEqual({ perTick: Infinity, notes: [] })
+    expect(intake('minecraft:water[level=3]', 'minecraft:water', '0.5.1', false)).toEqual({ perTick: 0, notes: [] })
+    expect(intake('minecraft:water[level=3]', 'minecraft:lava', '6.0', false)).toEqual({ perTick: 0, notes: [] })
+    expect(intake('minecraft:lava[level=2]', 'minecraft:lava', '6.0', false)).toEqual({ perTick: Infinity, notes: [] })
+    expect(intake('minecraft:oak_fence[waterlogged=false]', 'minecraft:lava', '6.0', false)).toEqual({ perTick: 0, notes: [] })
+  })
+
+  it('[TP-PUMP-OPEN-END] 形はブロックのタグでも決める。葉はどの面も固くない。Mod の液体のブロックは置き換えられる', () => {
+    const tags = createTags({
+      ...book({ 'minecraft:slabs': ['pack:weird'], 'minecraft:leaves': ['pack:leafy_slab'], 'minecraft:stairs': [], 'minecraft:trapdoors': ['pack:hatch'] }),
+      fluidTags: { 'c:goo': ['pack:goo'] },
+    })
+    expect(solidFaces(state('pack:weird[type=top]'), tags)).toEqual(['up'])
+    expect(solidFaces(state('pack:weird[type=top]'))).toEqual([])
+    expect(solidFaces(state('pack:leafy_slab[type=bottom]'), tags)).toEqual([])
+    expect(solidFaces(state('pack:leafy_slab[type=bottom]'))).toEqual(['down'])
+    expect(solidFaces(state('pack:hatch[half=top,open=false]'), tags)).toEqual(['up'])
+    expect(isOpenEndBlock(state('pack:goo[level=0]'), 'down', '6.0', tags)).toBe(true)
+    // level のない液体のブロックは水源とする（置かない）
+    expect(openEndIntake(state('pack:goo'), 'pack:goo', { version: '6.0', tags, placeSources: false })).toEqual({ perTick: 0, notes: [] })
+    expect(isOpenEndBlock(state('pack:goo[level=0]'), 'down', '6.0', BUILTIN_CREATE_TAGS)).toBe(false)
+    // 液体を出し入れしないと分かる Mod のブロック
+    expect(['pack:goo', 'pack:weird', 'pack:leafy_slab', 'pack:hatch', 'pack:marble_stairs', 'pack:thing'].map((id) => plainModBlock(state(id), tags))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ])
   })
 })
 

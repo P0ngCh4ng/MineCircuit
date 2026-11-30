@@ -14,7 +14,7 @@ import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredie
 import { letsMachineThrough } from './collision'
 import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
 import { createTags, type CreateTags } from './createBlockTags'
-import type { AssumptionLog } from '../assumptionLog'
+import { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue, CalcItemMove, CalcSummaryItem } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
 import { resolved, type Provenance } from '../provenance'
@@ -54,12 +54,16 @@ import {
   pipedRate,
   requiredFluidAmount,
   spoutFluid,
+  toMb,
+  type DrainedFluid,
   type FluidProcess,
   type FluidRanges,
   type FluidUnit,
+  type PipeExtras,
   type SpoutFluid,
 } from './spoutDrain'
-import type { PipedSupply } from './pipePressure'
+import type { PipedSupply, PipeNote } from './pipePressure'
+import { bucketFluids, POTION_FLUID, stillFluid } from './fluidIds'
 import {
   CRAFTER_ID,
   crafterCovered,
@@ -193,6 +197,29 @@ export interface ItemPathEnv {
   readonly fluidRanges?: FluidRanges
   /** 機械が使うレシピの種類の設定（#283。TP-SAW-STONECUTTING・TP-BASIN-CRAFTING）。なければ初期値 */
   readonly recipeSettings?: RecipeSettings
+  /** 設定の pipesPlaceFluidSourceBlocks（開いた口が水源を置くか。TP-PUMP-OPEN-SINK）。なければ初期値（置く） */
+  readonly pipesPlaceFluidSources?: boolean
+  /** 行き先のスパウト・ベイスンが使う量を決めるために、物の通り道を計算する回数の上限（TP-PUMP-DEMAND）。なければ 4 */
+  readonly maxFluidPasses?: number
+}
+
+/** 行き先のスパウト・ベイスンが使う液体の量を決めるために、物の通り道を計算する回数の上限（TP-PUMP-DEMAND の 3） */
+const MAX_FLUID_PASSES = 4
+
+/**
+ * 物の通り道で決まった、スパウト・ベイスンが使う液体の量（TP-PUMP-DEMAND の 3）。
+ * perTick は「位置|液体」→ 1 tick に使う量（mB）。unknown は使う量の決まらない「位置|液体」
+ */
+interface FluidDraws {
+  readonly perTick: ReadonlyMap<string, number>
+  readonly unknown: ReadonlySet<string>
+}
+
+/** 2回の計算で使う量が同じか（EPSILON の桁で丸めて比べる） */
+function sameDraws(a: FluidDraws, b: FluidDraws): boolean {
+  const sign = (d: FluidDraws): string =>
+    JSON.stringify([[...d.perTick].map(([k, v]) => `${k}=${Math.round(v / EPSILON)}`).sort(), [...d.unknown].sort()])
+  return sign(a) === sign(b)
 }
 
 /** 律速の機械。docs/create-throughput.md「律速（#168）」 */
@@ -300,12 +327,35 @@ interface Destination {
 
 /** 物の入口からたどる。docs/create-throughput.md「物の通り道」 */
 export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv): ItemPathResult {
-  const tracer = new ItemTracer(env)
+  // 行き先のスパウト・ベイスンが使う量は、物の通り道で決まる。前の計算の量で計算し直し、変わらなくなるまで繰り返す（TP-PUMP-DEMAND の 3）
+  const limit = env.maxFluidPasses ?? MAX_FLUID_PASSES
+  let draws: FluidDraws | null = null
+  for (let pass = 1; ; pass++) {
+    const log = new AssumptionLog()
+    const tracer: ItemTracer = new ItemTracer({ ...env, log }, draws)
+    const result = tracePorts(ports, tracer, log)
+    const next: FluidDraws = tracer.fluidDraws()
+    const settled = !tracer.askedDemand || (draws !== null && sameDraws(draws, next))
+    if (settled || pass >= limit) {
+      if (!settled) {
+        env.log.add(
+          `行き先のスパウト・ベイスンが使う液体の量が、${pass} 回計算しても決まらないので、最後に計算した量で分けた（決まらなかったものは受け取り続けるとした）`,
+        )
+      }
+      for (const a of log.list()) env.log.add(a.message, a.pos)
+      return result
+    }
+    draws = next
+  }
+}
+
+/** 物の入口から順にたどる（traceItemPaths の1回分） */
+function tracePorts(ports: readonly VirtualPort[], tracer: ItemTracer, log: AssumptionLog): ItemPathResult {
   for (const port of ports) {
     if (port.kind !== ITEM_INPUT_PORT_KIND) continue
     const item = port.items?.item
     if (!item) {
-      env.log.add('物の入口のアイテムが選ばれていない', port.pos)
+      log.add('物の入口のアイテムが選ばれていない', port.pos)
       continue
     }
     const rate = port.params.rate ?? 0
@@ -403,8 +453,19 @@ class ItemTracer {
   private readonly crafterGroups = new Map<string, { readonly final: Vec3; done: boolean }>()
   /** 物が止まる所（位置|理由 → 問題。TP-JAM） */
   private readonly jams = new Map<string, CalcIssue>()
+  /** この計算で決まった、スパウト・ベイスンが使う液体の量（TP-PUMP-DEMAND の 3） */
+  private readonly drawPerTick = new Map<string, number>()
+  private readonly drawUnknown = new Set<string>()
+  /** 位置ごとに、使う量に数えた物の数（個/秒。機械が処理できる数まで） */
+  private readonly drawItems = new Map<string, number>()
+  /** 管の計算で、行き先のスパウト・ベイスンが使う量を聞かれた */
+  askedDemand = false
 
-  constructor(private readonly env: ItemPathEnv) {
+  /** prior は前の計算で決まった使う量（1回目は null で、行き先のスパウト・ベイスンは受け取り続けるとする） */
+  constructor(
+    private readonly env: ItemPathEnv,
+    private readonly prior: FluidDraws | null = null,
+  ) {
     this.arms = findArms(env.bp, env.log)
     this.belts = beltChains(env.bp, env.log)
     this.tags = createTags(env.recipes)
@@ -412,6 +473,45 @@ class ItemTracer {
     this.fans = findFanCurrents(env.bp, env.rpmAt, this.tags)
     // 扇風機の風の種類を決めたブレイズバーナーの燃料（TP-BURNER-HEAT）
     for (const p of this.fans.fuelAssumedBurners) env.log.add('扇風機の風が通るブレイズバーナーに、燃料を入れ続けるとした', p)
+  }
+
+  /** この計算で決まった、スパウト・ベイスンが使う液体の量 */
+  fluidDraws(): FluidDraws {
+    return { perTick: this.drawPerTick, unknown: this.drawUnknown }
+  }
+
+  /** 管の計算に渡す、行き先のスパウト・ベイスンが使う量（mB/tick。決まらなければ null。TP-PUMP-DEMAND） */
+  private readonly demandOf = (pos: Vec3, fluid: string | null): number | null => {
+    this.askedDemand = true
+    const d = this.prior
+    if (d === null || fluid === null) return null
+    const f = `${posKey(pos)}|${stillFluid(fluid)}`
+    if (d.unknown.has(f)) return null
+    return d.perTick.get(f) ?? 0
+  }
+
+  /**
+   * スパウト・ベイスン pos が液体 fluids を使う量を足す（TP-PUMP-DEMAND の 3）。届く物 items 個/秒のうち、処理できる数 cap 個/秒まで、
+   * 1個に mbPerItem mB（null は決まらない）
+   */
+  private recordDraw(pos: Vec3, fluids: readonly string[], items: number, cap: number, mbPerItem: number | null): void {
+    const k = posKey(pos)
+    if (mbPerItem === null) {
+      for (const f of fluids) this.drawUnknown.add(`${k}|${stillFluid(f)}`)
+      return
+    }
+    const used = this.drawItems.get(k) ?? 0
+    const add = Math.max(0, Math.min(items, cap - used))
+    this.drawItems.set(k, used + add)
+    for (const f of fluids) {
+      const key = `${k}|${stillFluid(f)}`
+      this.drawPerTick.set(key, (this.drawPerTick.get(key) ?? 0) + (add * mbPerItem) / TICKS_PER_SECOND)
+    }
+  }
+
+  /** 管をたどって分かった、仮定に載せる文（開いた口の形・暑い次元など） */
+  private logPipeNotes(notes: readonly PipeNote[]): void {
+    for (const n of notes) this.env.log.add(n.text, n.pos)
   }
 
   /** 物の入口から pos のブロックに入れる。面は問わない（入れ物に直接入れるのと同じ。#195） */
@@ -916,16 +1016,19 @@ class ItemTracer {
     let limit: PipedLimit | null = null
     if (proc) {
       // 抜いた液体はタンク（1500 mB）に入る。抜く管がなければ、満杯になって物が止まる（TP-JAM-DRAIN）
-      const outlet = drainOutlet(this.env.bp, pos, this.env.rpmAt, this.env.fluidRanges, this.tags)
+      const outlet = drainOutlet(this.env.bp, pos, this.env.rpmAt, this.env.fluidRanges, this.pipeExtras(), drainedFluid(proc, flow.item))
+      this.logPipeNotes(outlet.pipeNotes)
+      for (const u of outlet.unknownFilters) this.env.log.add(`${u.text}ので、抜いた液体を通すとした`, u.pos)
       if (!outlet.connected) {
         this.jam(pos, 'アイテムドレインのタンク（1500 mB）から液体を抜く管がないので、タンクが満杯になると、物はドレインの真ん中で止まる')
         return
       }
       // 管の液体はポンプでだけ動く。吸うポンプがなければ、タンクが満杯になって止まる（TP-ITEM-DRAIN-RATE）
       if (!outlet.pumped && !outlet.offEdge) {
+        const filtered = outlet.filtered ? '（抜いた液体を通さないスマートな液体の管の先は数えない）' : ''
         this.jam(
           pos,
-          'アイテムドレインの管に、ドレインから吸う回っているポンプがない（ポンプがない・止まっている・向きが逆・遠すぎる）ので、抜いた液体は運び出されず、タンク（1500 mB）が満杯になると、物はドレインの真ん中で止まる',
+          `アイテムドレインの管に、ドレインから吸う回っているポンプがない（ポンプがない・止まっている・向きが逆・遠すぎる）${filtered}ので、抜いた液体は運び出されず、タンク（1500 mB）が満杯になると、物はドレインの真ん中で止まる`,
         )
         return
       }
@@ -946,7 +1049,7 @@ class ItemTracer {
         const unit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(pos))
         limit = this.pipedLimit(outlet.supply, drainedAmount(proc, unit), unit, {
           endless: null,
-          shared: '抜いた液体の行き先（ほかの Mod のブロック・設計図の外など）は、受け取り続けるとした',
+          shared: '抜いた液体の行き先（ほかの Mod のブロック・ホースプーリー・設計図の外・使う量が決まらない機械など）は、受け取り続けるとした',
           full: '行き先が受け取る分だけ運び出す',
         })
       }
@@ -1196,9 +1299,20 @@ class ItemTracer {
    * スマートな液体の管のフィルターで液体が決まらないときは、通すとして仮定に載せる（TP-SMART-FLUID-PIPE）
    */
   private pipedFluid(pos: Vec3, faces?: readonly Direction[]): SpoutFluid {
-    const sf = spoutFluid(this.env.bp, pos, (p) => this.env.rpmAt(p), faces, this.env.fluidRanges, undefined, { book: this.env.recipes, tags: this.tags })
+    const sf = spoutFluid(this.env.bp, pos, (p) => this.env.rpmAt(p), faces, this.env.fluidRanges, undefined, this.pipeExtras())
     for (const u of sf.unknownFilters) this.env.log.add(`${u.text}ので、液体を通すとした`, u.pos)
+    this.logPipeNotes(sf.pipeNotes)
     return sf
+  }
+
+  /** 液体の管の計算に渡すもの（TP-SMART-FLUID-PIPE・TP-PUMP-OPEN-END・TP-PUMP-OPEN-SINK・TP-PUMP-DEMAND） */
+  private pipeExtras(): PipeExtras {
+    return {
+      book: this.env.recipes,
+      tags: this.tags,
+      ...(this.env.pipesPlaceFluidSources !== undefined ? { placeSources: this.env.pipesPlaceFluidSources } : {}),
+      demand: this.demandOf,
+    }
   }
 
   /** 管で送る液体の量で抑えたことを、プローブと仮定に書く（TP-PUMP-FLOW） */
@@ -1317,13 +1431,19 @@ class ItemTracer {
       ? { type: 'filling', choice: recipeChoice('filling', step.recipe, item), recipe: step.recipe, assumption: step.tie, drained: null }
       : fillItem(item, fluid, book, variants[0])
     if (!proc) {
-      if (!book) this.env.log.add(noBook, mpos)
-      else this.note(mpos, `${item} には ${fluid} を入れられないので、物は変わらずに通る`)
+      if (!book) {
+        this.env.log.add(noBook, mpos)
+        this.recordDraw(mpos, [fluid], flow.rate, 1, null)
+      } else this.note(mpos, `${item} には ${fluid} を入れられないので、物は変わらずに通る`)
       return 'pass'
     }
+    // 行き先として使う量（TP-PUMP-DEMAND の 3）：届く物のうち1秒に1個まで × 1回に入れる量
+    const drawUnit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos))
+    const drawNeed = requiredFluidAmount(proc, drawUnit)
+    this.recordDraw(mpos, [fluid], flow.rate, FLUID_PROCESS_PER_MINUTE / 60, drawNeed === null ? null : toMb(drawNeed, drawUnit))
     if (sf.from === 'tank' && sf.candidates.length === 0) {
       // 補給されないので、タンクの中身だけで入れる（TP-SPOUT-REFILL・TP-JAM-SPOUT）
-      const need = requiredFluidAmount(proc)
+      const need = requiredFluidAmount(proc, fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos)))
       if (need !== null && sf.amount !== null) {
         if (sf.amount < need && !sf.offEdge) {
           this.jam(mpos, `スパウトのタンクの液体の量（${sf.amount}）が、1回に入れる量（${need}）より少なく、回っているポンプが管で補給しないので、下の物はスパウトの下で止まる`)
@@ -1340,7 +1460,7 @@ class ItemTracer {
     const supplied = sf.supply[fluid]
     const unit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos))
     const limit =
-      supplied === undefined ? null : this.pipedLimit(supplied, requiredFluidAmount(proc), unit, 'スパウトへ送る液体の出どころは尽きないとした')
+      supplied === undefined ? null : this.pipedLimit(supplied, requiredFluidAmount(proc, unit), unit, 'スパウトへ送る液体の出どころは尽きないとした')
     return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom }, limit, step ?? undefined)
   }
 
@@ -1748,6 +1868,17 @@ class ItemTracer {
           .filter((v): v is PipedSupply => v !== null)
         const best = known.sort((a, b) => b.perTick - a.perTick)[0] ?? null
         return this.pipedLimit(best, r.fluidAmount ?? null, fluidUnitOf(bp, be), 'ベイスンへ送る液体の出どころは尽きないとした')
+      },
+      // 行き先として使う量（TP-PUMP-DEMAND の 3）：1つ目の液体の材料に合う管の液体は、処理する回数 × 量。2つ目からのものは決まらない
+      draw: (r, items, cap, uses) => {
+        const [first, ...others] = fluidIngredientsOf(r)
+        if (!first) return
+        const book = this.env.recipes
+        const matching = piped.candidates.filter((f) => fluidAccepts(first, f, book))
+        const unit = fluidUnitOf(bp, be)
+        this.recordDraw(pos, matching, items, cap, r.fluidAmount === undefined ? null : toMb(r.fluidAmount, unit) / uses)
+        const rest = piped.candidates.filter((f) => !matching.includes(f) && others.some((ing) => fluidAccepts(ing, f, book)))
+        this.recordDraw(pos, rest, items, cap, null)
       },
     }
   }
@@ -2367,6 +2498,8 @@ class ItemTracer {
     const uses = deployer ? 1 : ingredientUses(recipe, flow.item, book)
     if (uses > 1) this.note(pos, `レシピ ${recipe.id} は ${flow.item} を ${uses} 個使うので、届く ${uses} 個ごとに1回処理する`)
     const machineCycles = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
+    // 行き先として使う量は、送る量で抑えない数で記録する（TP-PUMP-DEMAND の 3）
+    gate?.draw(recipe, flow.rate, (Number(machineCycles) * uses) / 60, uses)
     // ベイスンは、管で送る液体の量でも抑える（TP-BASIN-FLUID-RATE）
     const limit = gate?.limit(recipe) ?? null
     // machineCycles は null にならない（下の v8 ignore と同じ）。Number(null) は 0 なので、そのときは抑えない
@@ -2643,6 +2776,8 @@ interface RecipeGate {
   accepted(recipe: ProcessingRecipe): void
   /** 管で送る液体で決まる、1分に処理できる回数の上限（TP-BASIN-FLUID-RATE）。抑えなければ null */
   limit(recipe: ProcessingRecipe): PipedLimit | null
+  /** 届く物 items 個/秒（処理できる数 cap 個/秒まで。uses 個で1回）で、管の液体を使う量を記録する（TP-PUMP-DEMAND の 3） */
+  draw(recipe: ProcessingRecipe, items: number, cap: number, uses: number): void
 }
 
 /** 管で送る液体で決まる、1分に処理できる数（TP-PUMP-FLOW。#305） */
@@ -2655,7 +2790,7 @@ interface PipedTexts {
 
 /** スパウト・ベイスンへ送る液体の文 */
 const TO_DESTINATION: Omit<PipedTexts, 'endless'> = {
-  shared: '液体の管の行き先が2つ以上あるので、ほかの行き先（スパウト・ベイスン・ほかの Mod のブロックなど）も受け取り続けるとして、送る量を分けた',
+  shared: '液体の管の行き先が2つ以上あり、使う量が決まらない行き先（ほかの Mod のブロック・ホースプーリーなど）は受け取り続けるとして、送る量を分けた',
   full: '満杯になる行き先の分が回ってきた',
 }
 
@@ -2900,6 +3035,20 @@ function beltSlope(state: BlockState | null): string {
 function travelSeconds(distance: number, speed: number): number {
   /* v8 ignore next -- 動いているベルトに入った物だけが進み、1本のベルトの区間はどれも同じ回転数 */
   return speed > 0 ? distance / speed : 0
+}
+
+/**
+ * アイテムドレインが抜く液体（TP-SMART-PIPE-DRAIN の 2）。ポーションは薬の液体、液体のバケツはその液体（表にあり1つに決まるもの）、
+ * レシピはできる液体の1つ目。決まらなければ null
+ */
+function drainedFluid(proc: FluidProcess, item: string): DrainedFluid | null {
+  if (proc.drained === 'bottle') return { fluid: POTION_FLUID }
+  if (proc.drained === 'bucket') {
+    const b = bucketFluids(item)
+    return b && !b.assumed && b.fluids.length === 1 ? { fluid: b.fluids[0]! } : null
+  }
+  const first = proc.recipe.fluidResults?.[0]
+  return first === undefined ? null : { fluid: stillFluid(first) }
 }
 
 function posKey(p: Vec3): string {

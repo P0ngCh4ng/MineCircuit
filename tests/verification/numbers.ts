@@ -137,7 +137,9 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createItemPath.ts#ItemTracer.saw': [math([0.5], 'ソーの上の面（座標 + 0.5）')],
   'createItemPath.ts#ItemTracer.basin': [game([2], ['TP-BLOCK-BASIN'], 'バサンの2段上のミキサー・プレス')],
   'createItemPath.ts#ItemTracer.deployerHand': [game([2, 2, 2], ['TP-BLOCK-DEPLOYER-HAND'], 'デプロイヤーの手は2つ先')],
-  'createItemPath.ts#ItemTracer.process': [math([60], PER_MINUTE)],
+  'createItemPath.ts#ItemTracer.process': [math([60, 60], PER_MINUTE)],
+  'createItemPath.ts#ItemTracer.spout': [math([60], PER_MINUTE)],
+  'createItemPath.ts#MAX_FLUID_PASSES': [app([4], '行き先のスパウト・ベイスンが使う量を決めるために、物の通り道を計算する回数の上限', ['TP-PUMP-DEMAND'])],
   'createItemPath.ts#ItemTracer.applyFluidProcess': [math([60], PER_MINUTE)],
   'createItemPath.ts#FAN_PROCESSING_TICKS': [game([151], ['TP-FAN-RECIPE'])],
   'createItemPath.ts#ARM_PREFER_FIRST': [game([2], ['TP-ARM-SELECT'], '置く先の選び方「最初を優先」の ScrollValue')],
@@ -176,7 +178,9 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'spoutDrain.ts#FABRIC_BOTTLE_DROPLETS': [game([27000], ['TP-ITEM-DRAIN-AMOUNT'], 'Fabric の FluidConstants.BOTTLE')],
   'spoutDrain.ts#bucketAmount': [game([1000], ['TP-ITEM-DRAIN-AMOUNT', 'TP-BREWING-MIX'], '1 バケツ（mB）')],
   'pipePressure.ts#transferPerTick': [game([2], ['TP-PUMP-FLOW'], 'FluidNetwork の transferSpeed（圧力 / 2）')],
-  'pipeOpenEnd.ts#solidFaces': [game([2], ['TP-PUMP-OPEN-END'], '雪の層がこれ以上なら下の面が固い（SnowLayerBlock の当たり判定）')],
+  'pipePressure.ts#spoutUse': [game([2], ['TP-PUMP-DEMAND'], 'スパウトが液体を入れる物の、2段下（below(2)）')],
+  'pipePressure.ts#basinUse': [game([2], ['TP-PUMP-DEMAND'], 'ベイスンの2段上のミキサー・プレス')],
+  'pipeOpenEnd.ts#shapeOf': [game([2], ['TP-PUMP-OPEN-END'], '雪の層がこれ以上なら下の面が固い（SnowLayerBlock の当たり判定）')],
   'smartFluidPipe.ts#MAX_DEPTH': [app([4], 'リストフィルターの中のリストフィルターを読む深さの上限（壊れた生データで止まらないように）', ['TP-SMART-FLUID-PIPE'])],
 
   // 物の動きの表示（itemMotion.ts）

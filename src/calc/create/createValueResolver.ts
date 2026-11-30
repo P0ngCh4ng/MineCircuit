@@ -91,6 +91,11 @@ export class CreateValueResolver {
     return this.setting((c) => c.hosePulleyRange, DEFAULT_FLUIDS.hosePulleyRange)
   }
 
+  /** 管の開いた口が液体の水源を置くか（TP-PUMP-OPEN-SINK。#332） */
+  pipesPlaceFluidSources(): Resolved<boolean> {
+    return this.setting((c) => c.pipesPlaceFluidSourceBlocks, DEFAULT_FLUIDS.pipesPlaceFluidSourceBlocks)
+  }
+
   /** 機械が使うレシピの種類を決める設定（#283。docs/create-throughput.md「機械が使うレシピの種類」） */
   recipeSettings(): RecipeSettings {
     return {
