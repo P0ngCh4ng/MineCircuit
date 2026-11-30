@@ -191,20 +191,21 @@ export function toFluidIngredients(value: unknown): { fluids: string[]; fluidTag
 }
 
 /** 1つの材料に並べる個数の上限（`"99x …"` のような書き間違いで並びが大きくなりすぎないように） */
-const MAX_INGREDIENT_COPIES = 64
+export const MAX_INGREDIENT_COPIES = 64
 
 /**
  * 材料の並びに直す（TP-RECIPE-INGREDIENT-LIST。#283）。配列の1つが1つの材料で、その中の配列はどれか1つ。
- * 個数のある1つの物（`"2x minecraft:iron_nugget"`）は、その数だけ並べる。液体と読めないものは除く
+ * 個数のある1つの物（`"2x minecraft:iron_nugget"`）は、その数だけ並べる（splitCounts が false なら1つ。KubeJS 6 のミキサー・圧縮でない種類。#340）。
+ * 液体と読めないものは除く
  */
-export function toIngredientList(value: unknown): CraftingIngredient[] {
+export function toIngredientList(value: unknown, splitCounts = true): CraftingIngredient[] {
   const list = Array.isArray(value) ? value : [value]
   const out: CraftingIngredient[] = []
   for (const v of list) {
     const items = toScriptItems(v)
     if (items.length === 0) continue
     const { items: ids, tags } = toIngredients(items)
-    const copies = items.length === 1 ? Math.min(items[0]!.count, MAX_INGREDIENT_COPIES) : 1
+    const copies = splitCounts && items.length === 1 ? Math.min(items[0]!.count, MAX_INGREDIENT_COPIES) : 1
     for (let i = 0; i < copies; i++) out.push({ items: ids, tags })
   }
   return out

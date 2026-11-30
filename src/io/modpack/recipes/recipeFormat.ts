@@ -225,6 +225,11 @@ export interface RecipeScriptApi {
    * そのレシピに関わらない呼び出しなら、レシピをそのまま返す
    */
   readonly recipeMethods?: Readonly<Record<string, (recipe: ProcessingRecipe, args: readonly unknown[]) => ProcessingRecipe>>
+  /**
+   * スクリプトが JSON で足したレシピ（`event.custom(json)`・KubeJS 6 の引数が1つの JSON）を読む。type は types のどれか。
+   * KubeJS が JSON に書き足す値（いつも書き出す初期値など。#340）を足してから読む。なければ read と同じ
+   */
+  readJson?(ctx: RecipeScriptContext, id: string, type: string, data: Record<string, unknown>): ProcessingRecipe | null
 }
 
 /** ある Mod（namespace）のレシピの読み方 */
