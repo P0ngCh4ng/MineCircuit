@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ResourceLocation } from '../../domain/resourceLocation'
 import { jarKeyPrefix } from './indexedDbJarCache'
 import type { JarSummary } from './jarScanner'
-import { Modpack } from './modpack'
+import { Modpack, recipeOrderInfo } from './modpack'
 import { MemoryFileSource } from '../memoryFileSource'
 import type { ProcessingRecipe } from './recipes'
 
@@ -13,6 +13,34 @@ function recipe(id: string, duration: number): ProcessingRecipe {
 function summary(jar: string, partial: Partial<JarSummary>): JarSummary {
   return { jar, mods: [], namespaces: [], lang: { ja_jp: {}, en_us: {} }, blockStates: {}, problems: [], assets: [], recipes: [], itemTags: {}, fluidTags: {}, blockTags: {}, ...partial }
 }
+
+describe('recipeOrderInfo（TP-RECIPE-ORDER。#324）', () => {
+  const vanilla = (version: string | null, recipeFiles?: JarSummary['recipeFiles']) => ({
+    status: { kind: 'found' as const, version: version ?? '', where: 'Modpack', jarPath: 'v.jar', jaJp: false },
+    assets: { version: version ?? '', source: new MemoryFileSource([]), jarPath: 'v.jar', summary: summary('v.jar', recipeFiles ? { recipeFiles } : {}), jaJp: {} },
+  })
+  const kubejs = { modId: 'kubejs', name: 'KubeJS', version: '1', jar: 'kubejs.jar' }
+  const files = (recipes: string[], recipe: string[] = []) => ({ recipes, recipe })
+
+  it('本体の jar・jar・kubejs/data のレシピのファイルの ID を、版のフォルダだけ、同じ ID は1つに数える。KubeJS の有無', () => {
+    const jars = [summary('a.jar', { recipeFiles: files(['a:x', 'minecraft:stone'], ['a:new']), mods: [kubejs] }), summary('old.jar', {})]
+    expect(recipeOrderInfo(vanilla('1.18.2', files(['minecraft:stone', 'minecraft:planks'])), jars, files(['kubejs:k', 'a:x']))).toEqual({
+      minecraft: '1.18.2',
+      kubejs: true,
+      files: 4,
+    })
+    expect(recipeOrderInfo(vanilla('1.21.1', files([], ['minecraft:stone'])), jars, undefined)).toEqual({ minecraft: '1.21.1', kubejs: true, files: 2 })
+    expect(recipeOrderInfo(vanilla('2.0', files([], ['minecraft:stone'])), [], undefined).files).toBe(1)
+  })
+
+  it('版が分からなければ両方のフォルダを数える。本体の jar を読めていなければ数は null', () => {
+    const missing = { status: { kind: 'missing' as const, version: '1.18.2' }, assets: null }
+    expect(recipeOrderInfo(missing, [], undefined)).toEqual({ minecraft: '1.18.2', kubejs: false, files: null })
+    expect(recipeOrderInfo(null, [], undefined)).toEqual({ minecraft: null, kubejs: false, files: null })
+    const unknown = { ...vanilla(null, files(['a:x'], ['a:y'])), status: { kind: 'missing' as const, version: null } }
+    expect(recipeOrderInfo(unknown, [], undefined)).toEqual({ minecraft: null, kubejs: false, files: 2 })
+  })
+})
 
 describe('Modpack', () => {
   it('後の jar の表示名を優先し、item の名前でも探す', () => {
@@ -108,7 +136,15 @@ describe('Modpack', () => {
 
   it('KubeJS のレシピがなければ jar のレシピだけで、スクリプトはレシピを変えていない扱い', async () => {
     const pack = new Modpack([summary('a.jar', { recipes: [recipe('create:milling/wheat', 100)] })], null)
-    expect(await pack.recipeBook()).toEqual({ recipes: [recipe('create:milling/wheat', 100)], scriptsChangeRecipes: false, itemTags: {}, fluidTags: {}, blockTags: {}, tagOwners: [] })
+    expect(await pack.recipeBook()).toEqual({
+      recipes: [recipe('create:milling/wheat', 100)],
+      scriptsChangeRecipes: false,
+      itemTags: {},
+      fluidTags: {},
+      blockTags: {},
+      tagOwners: [],
+      order: { minecraft: null, kubejs: false, files: null },
+    })
   })
 
   it('アイテムのタグを Minecraft 本体 → jar の順 → kubejs/data/ の順にまとめ、入れ子のタグを平らにする', async () => {

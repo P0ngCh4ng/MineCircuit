@@ -126,6 +126,11 @@ describe('組み立て工程', () => {
     expect(messages(r.log)).toContain(
       'create:golden_sheet に合う組み立て工程が 2 つあるので、ID の名前順で最初の create:sequenced_assembly/a を使った（ゲームはレシピの一覧の順に探す）',
     )
+    // Modpack に順を決める値があれば、ゲームがレシピを探す順（表の大きさ 16 では b が入れ物 12、a が 13）
+    const ordered: RecipeBook = { ...two, order: { minecraft: '1.21.1', kubejs: false, files: 10 } }
+    const o = trace(fx(V6), [port([0, 0, 0], 'create:golden_sheet')], speeds, ordered)
+    expect(at(o.result, '1,2,0')?.recipes[0]?.assembly).toBe('create:sequenced_assembly/b')
+    expect(messages(o.log)).toContain('create:golden_sheet に合う組み立て工程が 2 つあるので、ゲームがレシピを探す順で最初の create:sequenced_assembly/b を使った')
   })
 
   it('[TP-SEQ-STEP][TP-SPOUT] スパウトの段は、タンクの液体が段のレシピの液体に合うときだけ使う', () => {

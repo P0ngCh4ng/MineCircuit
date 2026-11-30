@@ -14,7 +14,7 @@ import type { KubeJsRecipes } from './kubejsRecipes'
 import type { LangPack } from './langPacks'
 import type { ModInfo } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
-import { mergeRecipes, type ProcessingRecipe, type RecipeBook } from './recipes'
+import { mergeRecipes, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
 
 /** KubeJS のスクリプトから組み立てた資産の場所の名前（problems に出る） */
@@ -52,6 +52,36 @@ export function baseRecipeSources(
     blockTags: merge((t) => t.blockTags),
     fluidTags: merge((t) => t.fluidTags),
   }
+}
+
+/**
+ * ゲームがレシピを探す順を決める値（TP-RECIPE-ORDER。#324）。レシピのファイルの数は、Minecraft 本体の jar・jar・kubejs/data/ の
+ * レシピのファイルの ID（同じ ID は1つ）の数。1.21 からは `recipe/`、それより前は `recipes/` のフォルダのものを数える
+ * （版が分からなければ両方）。本体の jar を読めていなければ数は null
+ */
+export function recipeOrderInfo(
+  vanilla: VanillaLoadResult | null,
+  summaries: readonly Pick<JarSummary, 'mods' | 'recipeFiles'>[],
+  kubejsFiles: RecipeFileIds | undefined,
+): RecipeOrderInfo {
+  const minecraft = vanilla?.status.version ?? null
+  const kubejs = summaries.some((s) => s.mods.some((m) => m.modId === 'kubejs'))
+  const base = vanilla?.assets?.summary.recipeFiles
+  if (!base) return { minecraft, kubejs, files: null }
+  const singular = minecraft === null ? null : isAtLeast121(minecraft)
+  const ids = new Set<string>()
+  for (const files of [base, ...summaries.map((s) => s.recipeFiles), kubejsFiles]) {
+    if (!files) continue
+    if (singular !== false) for (const id of files.recipe) ids.add(id)
+    if (singular !== true) for (const id of files.recipes) ids.add(id)
+  }
+  return { minecraft, kubejs, files: ids.size }
+}
+
+/** 1.21 以降の版か（レシピのフォルダが `recipe/`） */
+function isAtLeast121(version: string): boolean {
+  const [major = 0, minor = 0] = version.split('.').map(Number)
+  return major > 1 || (major === 1 && minor >= 21)
 }
 
 /** 表示名を探す翻訳キーの種類（前にあるものを優先） */
@@ -108,7 +138,7 @@ export class Modpack {
     vanilla: VanillaLoadResult | null = null,
     kubejs: Pick<KubeJsStartup, 'namespaces' | 'blocks'> | null = null,
     machines: Readonly<Record<string, string>> = {},
-    kubejsRecipes: (Pick<KubeJsRecipes, 'recipes' | 'scriptsChangeRecipes'> & Partial<TagFileSet>) | null = null,
+    kubejsRecipes: (Pick<KubeJsRecipes, 'recipes' | 'scriptsChangeRecipes'> & Partial<TagFileSet> & Partial<Pick<KubeJsRecipes, 'recipeFiles'>>) | null = null,
     scripts: ScriptRunOutput | null = null,
   ) {
     const mods: ModInfo[] = []
@@ -161,6 +191,7 @@ export class Modpack {
       fluidTags: flattenItemTags(sources.fluidTags),
       blockTags: flattenItemTags(sources.blockTags),
       tagOwners: [...new Set([...(base ? ['minecraft'] : []), ...mods.map((m) => m.modId)])].sort(),
+      order: recipeOrderInfo(vanilla, summaries, kubejsRecipes?.recipeFiles),
       ...(scripts ? { scripts: scripts.summary } : {}),
     }
     this.assetLocations = [

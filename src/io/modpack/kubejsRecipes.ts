@@ -5,7 +5,7 @@ import { FileNotFoundError, isDirectoryEntry, type FileSource } from '../fileSou
 import { parseLenientJson } from './jarScanner'
 import { mergeItemTagFile, readItemTagFile, tagFileOf, tagsOfKind, type ItemTagFiles } from './itemTags'
 import { KUBEJS_DIR } from './kubejs'
-import { RECIPE_PATH, readRecipe, type ProcessingRecipe } from './recipes'
+import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, readRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
 
 export const KUBEJS_DATA_DIR = `${KUBEJS_DIR}/data`
 export const KUBEJS_SERVER_DIR = `${KUBEJS_DIR}/server_scripts`
@@ -26,12 +26,15 @@ export interface KubeJsRecipes {
   readonly blockTags: ItemTagFiles
   /** kubejs/data/<namespace>/tags/fluids/（1.21 は tags/fluid/）の液体のタグ（#310） */
   readonly fluidTags: ItemTagFiles
+  /** kubejs/data/<namespace>/recipes/ のレシピのファイルの ID（読まない種類のものも。TP-RECIPE-ORDER。#324） */
+  readonly recipeFiles: RecipeFileIds
   readonly problems: string[]
 }
 
 /** kubejs/data/<namespace>/recipes/ のレシピ、tags/ のアイテム・ブロック・液体のタグと、kubejs/server_scripts/ のスクリプトがレシピを変えているかを読む */
 export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecipes> {
   const recipes: ProcessingRecipe[] = []
+  const recipeFiles = emptyRecipeFileIds()
   const tagSet = { itemTags: {} as ItemTagFiles, blockTags: {} as ItemTagFiles, fluidTags: {} as ItemTagFiles }
   const problems: string[] = []
   const decoder = new TextDecoder('utf-8')
@@ -70,12 +73,15 @@ export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecip
     }
     const m = RECIPE_PATH.exec(relative)
     if (!m) return
-    const recipe = readRecipe(`${m[1]}:${m[2]}`, parseLenientJson(decoder.decode(await source.read(path))))
+    const data = parseLenientJson(decoder.decode(await source.read(path)))
+    // 読めたファイルは、読まない種類のものも数える（TP-RECIPE-ORDER。読めないファイルはゲームも読まない）
+    addRecipeFileId(recipeFiles, relative)
+    const recipe = readRecipe(`${m[1]}:${m[2]}`, data)
     if (recipe) recipes.push(recipe)
   })
   await visit(KUBEJS_SERVER_DIR, 0, async (path) => {
     if (scriptsChangeRecipes || !path.toLowerCase().endsWith('.js')) return
     if (RECIPE_EVENT.test(decoder.decode(await source.read(path)))) scriptsChangeRecipes = true
   })
-  return { recipes, scriptsChangeRecipes, ...tagSet, problems }
+  return { recipes, scriptsChangeRecipes, ...tagSet, recipeFiles, problems }
 }

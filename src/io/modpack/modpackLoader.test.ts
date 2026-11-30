@@ -335,7 +335,15 @@ describe('ModpackLoader（KubeJS のレシピ）', () => {
     ])
     const pack = await new ModpackLoader(source).load()
     const book = await pack.recipeBook()
-    expect(book).toEqual({ recipes: [], scriptsChangeRecipes: false, itemTags: {}, fluidTags: {}, blockTags: {}, tagOwners: ['gears'] })
+    expect(book).toEqual({
+      recipes: [],
+      scriptsChangeRecipes: false,
+      itemTags: {},
+      fluidTags: {},
+      blockTags: {},
+      tagOwners: ['gears'],
+      order: { minecraft: null, kubejs: false, files: null },
+    })
     expect(pack.problems.map((p) => p.jar)).toEqual(['kubejs/data'])
   })
 })

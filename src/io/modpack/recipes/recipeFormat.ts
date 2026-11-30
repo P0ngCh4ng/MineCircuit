@@ -118,12 +118,48 @@ export interface RecipeBook {
    * そのタグは持ち主の jar の中身を含む（計算の側は内蔵の表で補わない。#316）。Modpack がなければない
    */
   readonly tagOwners?: readonly string[]
+  /** ゲームがレシピを探す順を決める値（docs/create-throughput.md の TP-RECIPE-ORDER。#324）。Modpack がなければない */
+  readonly order?: RecipeOrderInfo
 }
+
+/**
+ * ゲームがレシピを探す順を決める値（TP-RECIPE-ORDER）。RecipeManager はレシピを Java の HashMap に入れて、その並びで探す。
+ * 並びは表の大きさで変わるので、レシピの数を持つ
+ */
+export interface RecipeOrderInfo {
+  /** Minecraft の版（`1.18.2`）。分からなければ null */
+  readonly minecraft: string | null
+  /** KubeJS（Mod の ID `kubejs`）が入っている */
+  readonly kubejs: boolean
+  /**
+   * レシピのファイルの数（Minecraft 本体の jar・jar・kubejs/data/ の `data/<ns>/recipes/`（1.21 からは `recipe/`）の JSON。
+   * 読まない種類のものも数え、同じ ID は1つ）。Minecraft 本体の jar を読めていなければ null
+   */
+  readonly files: number | null
+}
+
+/** jar・データパックにあるレシピのファイルの ID（読まない種類のものも。TP-RECIPE-ORDER）。フォルダの名前ごと */
+export interface RecipeFileIds {
+  /** `data/<ns>/recipes/`（1.20.6 まで） */
+  readonly recipes: string[]
+  /** `data/<ns>/recipe/`（1.21 から） */
+  readonly recipe: string[]
+}
+
+/** 作り物の KubeJS が、ID を決めずに足したレシピに付ける ID の頭（TP-KJS-IDS）。ゲームでは中身から作る ID になる */
+export const SCRIPT_RECIPE_ID_PREFIX = 'kubejs:script/'
 
 /** 作り物の KubeJS がレシピを作るときに渡す値 */
 export interface RecipeScriptContext {
   /** スクリプトで作ったレシピの ID を作る */
   nextId(): string
+  /** 1.18 の KubeJS のイベント（`onEvent('recipes', …)` で登録したもの）を動かしている（TP-SEQ-READ） */
+  readonly legacy: boolean
+  /**
+   * スクリプトが作ったレシピの値なら、足したレシピから外して返す（1.18 の kubejs-create の `dontAdd`。TP-SEQ-READ）。
+   * レシピの値でなければ null（何も外さない）
+   */
+  take(value: unknown): ProcessingRecipe | null
   /**
    * ほかのレシピの中に書いたレシピ（組み立て工程の段の `event.recipes.create.deploying(…)` など。#308）を取り出す。
    * スクリプトが作ったレシピの値なら、足したレシピから外して返す。レシピの JSON なら読む。読めなければ null
@@ -165,6 +201,18 @@ export interface RecipeFormat {
 
 /** jar・データパックの中のレシピのパス。1: namespace、2: recipes/ の下のパス（.json なし） */
 export const RECIPE_PATH = /^data\/([^/]+)\/recipes?\/(.+)\.json$/
+
+/** 空のレシピのファイルの ID の入れ物 */
+export function emptyRecipeFileIds(): RecipeFileIds {
+  return { recipes: [], recipe: [] }
+}
+
+/** レシピのファイルの ID を、フォルダの名前（`recipes/`・`recipe/`）ごとに入れる。path がレシピのファイルでなければ何もしない */
+export function addRecipeFileId(ids: RecipeFileIds, path: string): void {
+  const m = /^data\/([^/]+)\/(recipes?)\/(.+)\.json$/.exec(path)
+  if (!m) return
+  ;(m[2] === 'recipes' ? ids.recipes : ids.recipe).push(`${m[1]}:${m[3]}`)
+}
 
 /** レシピを ID でまとめる。同じ ID なら後のものを使う */
 export function mergeRecipes(...lists: readonly (readonly ProcessingRecipe[])[]): ProcessingRecipe[] {

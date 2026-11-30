@@ -173,15 +173,25 @@ describe('ミキサーの醸造', () => {
     expect(messages(log)).toContain('ベイスンの下のブレイズバーナーに、燃料を入れ続けるとした')
   })
 
-  it('[TP-BREWING-MIX] 薬の液体の区別で組み合わせを選ぶ。2つ以上の液体で醸造できれば、名前順で最初のものを使い仮定に載せる', () => {
+  it('[TP-BREWING-MIX] 薬の液体の区別で組み合わせを選ぶ。2つ以上の液体で醸造できれば、PotionMixingRecipes の並びで最初のもの（仮定にしない）', () => {
     const awkward = trace(basinRig(inputTanks(potion60('minecraft:awkward'))), 'minecraft:sugar', book())
     expect(at(awkward.result, '0,1,0')?.recipes[0]?.choice.recipe?.fluidResults).toEqual(['create:potion（minecraft:swiftness・飲む瓶）'])
+    // 火薬は入れ物を変える組み合わせ。薬の並び（登録の順）で、水が奇妙なポーションより先
     for (const tanks of [inputTanks(water, potion60('minecraft:awkward')), inputTanks(potion60('minecraft:awkward'), water)]) {
       const both = trace(basinRig(tanks), 'minecraft:gunpowder', book())
-      expect(at(both.result, '0,1,0')?.recipes[0]?.choice.assumption).toBe(
-        'ベイスンの液体のうち 2 つが minecraft:gunpowder で醸造できるので、名前順で最初の create:potion（minecraft:awkward・飲む瓶） を使った',
-      )
+      const choice = at(both.result, '0,1,0')?.recipes[0]?.choice
+      expect(choice?.recipe?.fluidResults).toEqual(['create:potion（minecraft:water・スプラッシュ）'])
+      expect(choice?.assumption).toBeNull()
     }
+  })
+
+  it('[TP-BREWING-MODDED] ベイスンに水か薬の液体があるのに、Minecraft の組み合わせに合わなければ、Mod が足した組み合わせは読めないことを仮定に載せる', () => {
+    const { log } = trace(basinRig(inputTanks(potion60('minecraft:awkward'))), 'minecraft:dirt', book())
+    expect(messages(log)).toContain(
+      'ベイスンの液体と minecraft:dirt は Minecraft の醸造の組み合わせに合わないので、醸造しないとした（ほかの Mod や KubeJS の startup スクリプトが足した組み合わせは読めない）',
+    )
+    const lava = trace(basinRig(inputTanks(nbt.compound({ FluidName: nbt.string('minecraft:lava'), Amount: nbt.int(1000) }))), 'minecraft:dirt', book())
+    expect(messages(lava.log).some((m) => m.includes('醸造の組み合わせに合わない'))).toBe(false)
   })
 
   it('[TP-BREWING-FLUID][TP-BREWING-MIX] ポンプが管で送る液体タンクの薬の液体も、区別を見て醸造に使う', () => {

@@ -179,6 +179,9 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-SEQ-STEP': tp('processing/sequenced/SequencedAssemblyRecipe.java の getRecipe・appliesTo・getNextRecipe・getStep、SawBlockEntity.java の getRecipes、MechanicalPressBlockEntity.java の getRecipe、FillingBySpout.java、DeployerBlockEntity.java の getRecipe'),
   'TP-SEQ-RESULT': tp('processing/sequenced/SequencedAssemblyRecipe.java の advance・rollResult'),
   'TP-BREWING-MIX': tp('kinetics/mixer/MechanicalMixerBlockEntity.java の getMatchingRecipes（allowBrewingInMixer）、fluids/potion/PotionMixingRecipes.java の createRecipes（熱する・1 バケツ）、組み合わせは Minecraft の PotionBrewing'),
+  'TP-BREWING-MODDED': tp(
+    'fluids/potion/PotionMixingRecipes.java の createRecipes（POTION_MIXES と、0.5.1 は porting_lib の BrewingRecipeRegistry、6.0 は NeoForge の BrewingRecipe）。Create Astral の jar（Naturalist・Hephaestus・Yttr・MoreJS）のクラスファイルを読んだ。読めないことを仮定に載せるのはこのアプリの決めごと',
+  ),
   'TP-BREWING-FLUID': tp('fluids/potion/PotionFluid.java・PotionFluidHandler.java（getFluidFromPotion・fillBottle・itemFromBottleType）、生データの液体の NBT（0.5.1 は Potion・Bottle、6.0 は components）'),
   'TP-DEPLOYER-HELD': tp('kinetics/deployer/BeltDeployerCallbacks.java の activate（shouldKeepHeldItem・Unbreakable）、ItemApplicationRecipe.java（keepHeldItem・keep_held_item）、DeployerBlockEntity.java の tick（filtering.test）'),
   // レシピの読む場所
@@ -195,7 +198,10 @@ export const RULES: Readonly<Record<string, Rule>> = {
   // タグの集め方（#310）
   'TP-TAG-SOURCES': tp('Minecraft 1.18.2 の TagLoader（data/<ns>/tags/<種類>/、replace、入れ子のタグ、required）と KubeJS の kubejs/data/・タグのイベント'),
   'TP-TAG-BLOCK': tp('Create Fabric 0.5.1-f の jar の data/create/tags/（fan_transparent・fan_processing_catalysts・passive_boiler_heaters）と、それを見る AirCurrent.getFlowLimit・AllFanProcessingTypes.isValidAt・BasinBlockEntity.getHeatLevelOf。内蔵の表を足し合わせるのはこのアプリの決めごと'),
-  'TP-RECIPE-TIE': tpApp('このアプリの決め方（ID の名前順）'),
+  'TP-RECIPE-TIE': tpApp('このアプリの決め方（ゲームがレシピを探す順、分からなければ ID の名前順）'),
+  'TP-RECIPE-ORDER': tp(
+    'Minecraft 1.18.2・1.21.1 の RecipeManager（apply・getRecipeFor・getAllRecipesFor・getRecipesFor・getRecipes）・SimpleJsonResourceReloadListener・ResourceLocation.hashCode、Java の HashMap、KubeJS 1802（RecipeManagerMixin・RecipeEventJS.post）と 2101（RecipesKubeEvent）。利用者の PC の jar のクラスファイルを読んだ',
+  ),
   'TP-RECIPE-FALLBACK': tpApp('このアプリの仮定（初期値は MillstoneBlockEntity・CrushingWheelControllerBlockEntity・SawBlockEntity・MechanicalMixerBlockEntity）'),
   'TP-RECIPE-NO-PACK': tpApp('このアプリの仮定（Modpack なし）'),
   // 機械が処理を始める条件（#283）
@@ -226,6 +232,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-KJS-UNKNOWN-ITEM': tpApp('このアプリの作り物の KubeJS（知らない項目）'),
   'TP-KJS-FILTERS': tpApp('このアプリの作り物の KubeJS（レシピの条件）'),
   'TP-KJS-IDS': tpApp('このアプリの作り物の KubeJS（足したレシピの ID）'),
+  'TP-KJS-SEQ': tp('kubejs-create 1802 の SequencedAssemblyRecipeJS.create、KubeJS 1802 の RecipeJS.dontAdd・RecipeFunction（Create Astral の jar のクラスファイルを読んだ）'),
   'TP-KJS-REPLACE': tpApp('このアプリの作り物の KubeJS（replaceInput・replaceOutput）'),
   'TP-KJS-FOR-EACH': tpApp('このアプリの作り物の KubeJS（forEachRecipe・findRecipes）'),
   'TP-KJS-TAGS': tpApp('このアプリの作り物の KubeJS（タグのイベント）'),

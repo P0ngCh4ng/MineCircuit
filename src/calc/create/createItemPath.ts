@@ -93,7 +93,7 @@ import { VAULT, vaultLayout } from './itemVault'
 import { itemLabel } from './itemVariant'
 import { deployerRecipe, type DeployerPick } from './deployerRecipes'
 import { sequencedStep, type SeqStep } from './sequencedAssembly'
-import { brewingMix, type BrewingFluid, type BrewingMix } from './potionBrewing'
+import { brewingMixOf, isBrewingFluid, type BrewingFluid } from './potionBrewing'
 
 /** たどる場所の数の上限（1つの物の入口ごと） */
 export const MAX_PATH_STEPS = 256
@@ -1043,7 +1043,7 @@ class ItemTracer {
     }
     const recipe = match.recipe
     if (match.count > 1) {
-      this.env.log.add(`メカニカルクラフターの材料の並びに合うレシピが ${match.count} つあるので、ID の名前順で最初の ${recipe.id} を使った`, final)
+      this.env.log.add(`メカニカルクラフターの材料の並びに合うレシピが ${match.count} つあるので、${match.pick}`, final)
     }
     if (match.unordered) {
       this.env.log.add('入力をつないだクラフターに2種類以上の物が届くので、並びは分からず、材料の数と種類だけでレシピを決めた', final)
@@ -1624,11 +1624,18 @@ class ItemTracer {
     const book = this.env.recipes
     if (chooseRecipe('mixing', [flow.item], book, (r) => gate.reject(r) === null, this.settings).recipe) return null
     const version = createVersionOf(bp)
-    const mixes = this.basinFluids(pos)
-      .map((f) => brewingMix(f, flow.item, version))
-      .filter((m): m is BrewingMix => m !== null)
-    const mix = mixes[0]
-    if (!mix) return null
+    const fluids = this.basinFluids(pos)
+    // 2つ以上の液体で醸造できれば、ミキサーが探す順（PotionMixingRecipes の並び）で最初のもの
+    const mix = brewingMixOf(fluids, flow.item, version)
+    if (!mix) {
+      if (fluids.some(isBrewingFluid)) {
+        this.env.log.add(
+          `ベイスンの液体と ${flow.item} は Minecraft の醸造の組み合わせに合わないので、醸造しないとした（ほかの Mod や KubeJS の startup スクリプトが足した組み合わせは読めない）`,
+          pos,
+        )
+      }
+      return null
+    }
     const to = itemLabel(mix.to.fluid, mix.to.variant)
     const recipe: ProcessingRecipe = {
       id: `Create の決まり（醸造：${itemLabel(mix.from.fluid, mix.from.variant)} と ${mix.ingredient} → ${to}）`,
@@ -1651,11 +1658,7 @@ class ItemTracer {
       return 'stopped'
     }
     if (!book) this.env.log.add(`Modpack のレシピがないので、ミキサーのふつうのレシピで ${flow.item} を使うものはないとして、醸造した`, pos)
-    const tie =
-      mixes.length > 1
-        ? `ベイスンの液体のうち ${mixes.length} つが ${flow.item} で醸造できるので、名前順で最初の ${itemLabel(mix.from.fluid, mix.from.variant)} を使った`
-        : null
-    const choice = recipeChoice('mixing', recipe, flow.item, tie)
+    const choice = recipeChoice('mixing', recipe, flow.item)
     return { ...choice, duration: resolved(choice.duration.value, 'builtin', '醸造（PotionMixingRecipes）') }
   }
 

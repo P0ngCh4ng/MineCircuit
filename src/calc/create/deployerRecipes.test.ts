@@ -30,4 +30,14 @@ describe('deployerRecipe', () => {
     expect(deployerRecipe('minecraft:stone', 'minecraft:stick', book(a), '6.0')).toEqual({ kind: 'deploying', recipe: a, tie: null })
     expect(deployerRecipe('minecraft:dirt', 'minecraft:stick', book(a), '6.0')).toBeNull()
   })
+
+  it('[TP-DEPLOYER-RECIPE][TP-RECIPE-ORDER] Modpack に順を決める値があれば、ゲームがレシピを探す順で最初のもの', () => {
+    // 表の大きさ 16 では b:x（入れ物 6）が a:x（7）より先
+    const a = deploying('a:x', 'minecraft:stone', 'minecraft:stick')
+    const b = deploying('b:x', 'minecraft:stone', 'minecraft:stick')
+    const ordered: RecipeBook = { ...book(a, b), order: { minecraft: '1.21.1', kubejs: false, files: 10 } }
+    const pick = deployerRecipe('minecraft:stone', 'minecraft:stick', ordered, '6.0')
+    expect(pick?.recipe.id).toBe('b:x')
+    expect(pick?.tie).toBe('デプロイヤーの下の物 minecraft:stone と手の物 minecraft:stick に合うレシピが 2 つあるので、ゲームがレシピを探す順で最初の b:x を使った')
+  })
 })

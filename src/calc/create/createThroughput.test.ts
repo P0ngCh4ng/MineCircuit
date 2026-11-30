@@ -325,6 +325,26 @@ describe('輸送量・処理時間の分かれ道（#237）', () => {
     expect(recipeAccepts(tagged, 'minecraft:wheat', null)).toBe(false)
   })
 
+  it('[TP-RECIPE-ORDER][TP-RECIPE-TIE] Modpack に順を決める値があれば、ゲームがレシピを探す順で最初のもの。ソーは名前順のまま', () => {
+    // レシピのファイルが 1000 なら表の大きさは 2048。pack:milling/b（入れ物 478）が a（481）より先
+    const book: RecipeBook = {
+      recipes: ['a', 'b'].map((n) => recipe(`pack:milling/${n}`, 'milling', ['minecraft:wheat'], 100)),
+      scriptsChangeRecipes: false,
+      itemTags: {},
+      order: { minecraft: '1.18.2', kubejs: false, files: 1000 },
+    }
+    const choice = chooseRecipe('milling', ['minecraft:wheat'], book)
+    expect(choice.recipe?.id).toBe('pack:milling/b')
+    expect(choice.assumption).toBe('石臼の材料 minecraft:wheat に合うレシピが 2 つあるので、ゲームがレシピを探す順で最初の pack:milling/b を使った')
+    // ソーはゲームの順を使わず名前順（並べる前の順によらない）
+    for (const names of [['b', 'a'], ['a', 'b']]) {
+      const saw = { ...book, recipes: names.map((n) => recipe(`pack:cutting/${n}`, 'cutting', ['minecraft:oak_log'], 100)) }
+      expect(chooseRecipe('cutting', ['minecraft:oak_log'], saw).assumption).toBe(
+        'ソーの材料 minecraft:oak_log に合うレシピが 2 つあるので、ID の名前順で最初の pack:cutting/a を使った',
+      )
+    }
+  })
+
   it('[TP-ARM-RATE][TP-DEPLOYER-TIME][TP-PRESS-TIME] 機械アーム・デプロイヤー・スタックごと押すプレスのプローブ', () => {
     const e = env(blueprintFixture().toBlueprint(), {
       values: new CreateValueResolver(readCreateServerConfig('[recipes]\n  bulkPressing = true\n', 'p')),

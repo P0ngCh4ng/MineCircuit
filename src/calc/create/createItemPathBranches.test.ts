@@ -303,6 +303,13 @@ describe('メカニカルクラフター', () => {
     expect(messages(log)).toContain(
       'メカニカルクラフターの材料の並びに合うレシピが 2 つあるので、ID の名前順で最初の create:mechanical_crafting/pair を使った',
     )
+    // Modpack に順を決める値があれば、ゲームがレシピを探す順（表の大きさ 16 では pair_b が入れ物 7、pair が 9。TP-RECIPE-ORDER）
+    const ordered: RecipeBook = { ...book, order: { minecraft: '1.18.2', kubejs: true, files: 10 } }
+    const o = trace(fx(), ports, speeds, ordered)
+    expect(at(o.result, '1,1,0')?.recipes[0]?.choice.recipe?.id).toBe('create:mechanical_crafting/pair_b')
+    expect(messages(o.log)).toContain(
+      'メカニカルクラフターの材料の並びに合うレシピが 2 つあるので、ゲームがレシピを探す順で最初の create:mechanical_crafting/pair_b を使った',
+    )
   })
 
   it('組み立てたあとに、できた物が同じ組に戻ってきても、組み立てには入れない', () => {

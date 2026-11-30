@@ -345,6 +345,45 @@ describe('runKubeJsScripts（1.19 からの書き方）', () => {
     expect(chance.recipes.find((r) => r.id === 'pack:c')?.results).toEqual([{ item: 'minecraft:a', count: 1, chance: 1 }])
   })
 
+  it('[TP-KJS-SEQ][TP-SEQ-READ] 1.18（onEvent）の組み立て工程は kubejs-create 1802 と同じ：初期値を付け、段を前から見て、使えない段で止まる（#324）', () => {
+    const out = run({
+      'seq.js': `
+        onEvent('recipes', e => {
+          let inter = 'create:incomplete_pm'
+          e.recipes.createSequencedAssembly(['create:precision_mechanism'], 'create:golden_sheet', [
+            e.recipes.createDeploying(inter, [inter, 'create:cogwheel']),
+            e.recipes.createPressing(inter, inter),
+          ]).id('pack:pm')
+          e.recipes.createSequencedAssembly(['minecraft:a'], 'minecraft:b', [
+            e.recipes.createDeploying('minecraft:x1', ['minecraft:b', 'minecraft:c']).id('pack:d1'),
+            e.recipes.createMilling('minecraft:x2', 'minecraft:b').id('pack:m1'),
+            e.recipes.createPressing('minecraft:x3', 'minecraft:b').id('pack:p1'),
+          ]).id('pack:bad')
+          e.recipes.createSequencedAssembly(['minecraft:a'], 'minecraft:b', [
+            { type: 'create:cutting', ingredients: [{ item: 'minecraft:b' }], results: [{ item: 'minecraft:b' }] },
+            e.recipes.createPressing('minecraft:x4', 'minecraft:b').id('pack:p2'),
+          ]).id('pack:json')
+          e.recipes.createSequencedAssembly(['minecraft:a'], 'minecraft:b', [e.recipes.createPressing('minecraft:x5', 'minecraft:b').id('pack:p3')])
+            .transitionalItem('minecraft:t').loops(2).id('pack:set')
+          e.recipes.createSequencedAssembly(['minecraft:a'], 'minecraft:b', []).id('pack:empty')
+        })`,
+    })
+    const by = (id: string) => byId(out, id)
+    // 途中の物と繰り返しを書かなければ、precision_mechanism と 4
+    expect(by('pack:pm')).toMatchObject({ transitionalItem: 'create:precision_mechanism', loops: 4 })
+    expect(by('pack:pm')?.sequence?.map((s) => s.type)).toEqual(['create:deploying', 'create:pressing'])
+    expect(by('pack:set')).toMatchObject({ transitionalItem: 'minecraft:t', loops: 2 })
+    // 使えない段（milling）で止まる：工程も、そこまでの段も足さず、後の段は残る。JSON の段でも止まる
+    expect(by('pack:bad')).toBeUndefined()
+    expect(by('pack:json')).toBeUndefined()
+    expect(by('pack:empty')).toBeUndefined()
+    expect(out.recipes.filter((r) => r.type !== 'create:sequenced_assembly' && r.id.startsWith('pack:')).map((r) => r.id).sort()).toEqual([
+      'pack:p1',
+      'pack:p2',
+    ])
+    expect(out.recipes.filter((r) => r.type === 'create:deploying')).toEqual([])
+  })
+
   it('[TP-DEPLOYER-HELD] デプロイヤーのレシピの .keepHeldItem() で、手の物を減らさない（#308）', () => {
     const out = run({
       'deploy.js': `

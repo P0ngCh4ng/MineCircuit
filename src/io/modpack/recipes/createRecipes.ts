@@ -35,6 +35,7 @@ import {
   type RecipeFormat,
   type RecipeResult,
   type RecipeScriptBuilder,
+  type RecipeScriptContext,
 } from './recipeFormat'
 
 /** Create の処理のレシピの種類（`create:` を外した名前） */
@@ -87,12 +88,31 @@ function weightsToChances(results: RecipeResult[]): RecipeResult[] {
   return results.map((r) => ({ ...r, chance: total > 0 ? r.chance / total : 0 }))
 }
 
+/** 段に使える種類のレシピか */
+function isStepRecipe(s: ProcessingRecipe | null): s is ProcessingRecipe {
+  return s !== null && SEQ_STEP_TYPES.some((t) => s.type === `create:${t}`)
+}
+
 /** 段のレシピの並び。どれかが段に使えない種類なら null */
 function stepList(steps: readonly (ProcessingRecipe | null)[]): ProcessingRecipe[] | null {
+  return steps.length > 0 && steps.every(isStepRecipe) ? [...steps] : null
+}
+
+/** 1.18 の kubejs-create が、組み立て工程に書いていなければ付ける途中の物と繰り返しの数（`SequencedAssemblyRecipeJS.create`） */
+const LEGACY_TRANSITIONAL_ITEM = 'create:precision_mechanism'
+const LEGACY_LOOPS = 4
+
+/**
+ * 1.18 の kubejs-create の段（`SequencedAssemblyRecipeJS.create`。TP-SEQ-READ）。段を前から順に見て、スクリプトが作ったレシピの値は
+ * 足したレシピから外す（`dontAdd`）。段に使えない種類のレシピか、レシピの値でないもの（JSON など）があれば、そこで止めて
+ * 組み立て工程を作らない（そこより後の段のレシピは、足したレシピに残る）
+ */
+function legacySteps(ctx: RecipeScriptContext, values: readonly unknown[]): ProcessingRecipe[] | null {
   const list: ProcessingRecipe[] = []
-  for (const s of steps) {
-    if (!s || !SEQ_STEP_TYPES.some((t) => s.type === `create:${t}`)) return null
-    list.push(s)
+  for (const v of values) {
+    const recipe = ctx.take(v)
+    if (!isStepRecipe(recipe)) return null
+    list.push(recipe)
   }
   return list.length > 0 ? list : null
 }
@@ -235,10 +255,12 @@ const mechanicalCraftingBuilder: RecipeScriptBuilder = (ctx, [output, pattern, k
 
 /**
  * `event.recipes.create.sequenced_assembly(できる物, 材料, [段のレシピ…])`（1.18 は `createSequencedAssembly`）。
- * 途中の物は `.transitionalItem(…)`、繰り返しは `.loops(n)` で付ける（kubejs-create。TP-SEQ-READ）
+ * 途中の物は `.transitionalItem(…)`、繰り返しは `.loops(n)` で付ける（kubejs-create。TP-SEQ-READ）。
+ * 1.18 の書き方のイベントでは、段の読み方と初期値を 1.18 の kubejs-create に合わせる（legacySteps）
  */
 const sequencedBuilder: RecipeScriptBuilder = (ctx, [outputs, input, steps]) => {
-  const sequence = stepList((Array.isArray(steps) ? steps : [steps]).map((s) => ctx.nested(s)))
+  const values = Array.isArray(steps) ? steps : [steps]
+  const sequence = ctx.legacy ? legacySteps(ctx, values) : stepList(values.map((s) => ctx.nested(s)))
   if (!sequence) return null
   const { items, tags } = toIngredients(input)
   return {
@@ -250,6 +272,7 @@ const sequencedBuilder: RecipeScriptBuilder = (ctx, [outputs, input, steps]) => 
     results: weightsToChances(toWeightedResults(outputs)),
     ingredients: toIngredientList(input).slice(0, 1),
     sequence,
+    ...(ctx.legacy ? { transitionalItem: LEGACY_TRANSITIONAL_ITEM, loops: LEGACY_LOOPS } : {}),
   }
 }
 
