@@ -909,7 +909,7 @@ class ItemTracer {
     let limit: PipedLimit | null = null
     if (proc) {
       // 抜いた液体はタンク（1500 mB）に入る。抜く管がなければ、満杯になって物が止まる（TP-JAM-DRAIN）
-      const outlet = drainOutlet(this.env.bp, pos, this.env.rpmAt, this.env.fluidRanges)
+      const outlet = drainOutlet(this.env.bp, pos, this.env.rpmAt, this.env.fluidRanges, this.tags)
       if (!outlet.connected) {
         this.jam(pos, 'アイテムドレインのタンク（1500 mB）から液体を抜く管がないので、タンクが満杯になると、物はドレインの真ん中で止まる')
         return
@@ -926,9 +926,22 @@ class ItemTracer {
       if (!outlet.pumped) {
         this.env.log.add('アイテムドレインの管が設計図の外へ続くので、抜いた液体は外のポンプで運び出されるとした', pos)
       } else {
+        // 吸うポンプの先の行き先がどれも受け取らなければ、運び出されない（TP-ITEM-DRAIN-RATE・TP-PUMP-SHARE）
+        if (outlet.supply?.perTick === 0) {
+          this.jam(
+            pos,
+            'アイテムドレインから吸うポンプの先の行き先が、どれも液体を受け取らない（液体を抜くポンプのないタンク・開いた口など）ので、抜いた液体は運び出されず、タンク（1500 mB）が満杯になると、物はドレインの真ん中で止まる',
+          )
+          return
+        }
         this.env.log.add('アイテムドレインで抜いた液体は、つながった管から抜けるとした', pos)
+        if (outlet.smartPipes) this.env.log.add('アイテムドレインから液体を抜く管のスマートな液体の管は、抜いた液体を通すとした', pos)
         const unit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(pos))
-        limit = this.pipedLimit(outlet.supply, drainedAmount(proc, unit), unit, '抜いた液体の行き先は、受け取り続けるとした')
+        limit = this.pipedLimit(outlet.supply, drainedAmount(proc, unit), unit, {
+          endless: null,
+          shared: '抜いた液体の行き先（ほかの Mod のブロック・設計図の外など）は、受け取り続けるとした',
+          full: '行き先が受け取る分だけ運び出す',
+        })
       }
     }
     const flows = proc ? this.applyFluidProcess(pos, proc, flow, { pos, from }, limit) : [flow]
@@ -1151,19 +1164,34 @@ class ItemTracer {
    * 回っているとしたことは仮定に載せてある）、need は1回に使う量（分からなければ null）。抑えないときは null。
    * endless は液体の出どころ・行き先の仮定の文
    */
-  private pipedLimit(supply: PipedSupply | null, need: number | null, unit: FluidUnit, endless: string): PipedLimit | null {
+  private pipedLimit(supply: PipedSupply | null, need: number | null, unit: FluidUnit, texts: PipedTexts | string): PipedLimit | null {
     if (need === null || supply === null) return null
+    const t: PipedTexts = typeof texts === 'string' ? { ...TO_DESTINATION, endless: texts } : texts
     const r = pipedRate(supply.perTick, need, unit)
-    const assumptions = [endless]
-    // ほかの行き先が受け取らなくなると、その分はここへ回る（FluidNetwork.tick）
-    if (supply.shared) assumptions.push('液体の管の行き先が2つ以上あるので、ほかの行き先も受け取り続けるとして、送る量を等しく分けた')
-    const why = [supply.reduced ? '管の分かれ目で圧力が分かれた' : null, supply.shared ? 'ほかの行き先と等しく分けた' : null].filter((t) => t !== null)
+    const assumptions = t.endless === null ? [] : [t.endless]
+    // 満杯になる行き先の分は、ここへ回る（TP-PUMP-SHARE）。受け取り続けるとした行き先と分けたときだけ仮定
+    if (supply.shared) assumptions.push(t.shared)
+    const why = [
+      supply.reduced ? '管の分かれ目で圧力が分かれた' : null,
+      supply.split ? 'ほかの行き先と分けた' : null,
+      supply.full ? t.full : null,
+    ].filter((x) => x !== null)
     return {
       perMinute: r.perMinute,
       source: supply.shared ? 'assumed' : 'builtin',
       note: `ポンプが送る液体は ${formatRate(r.mbPerSecond)} mB/秒${why.length > 0 ? `（${why.join('・')}量）` : ''}。1回に ${fluidAmountText(need, unit)} 使うので、1分に ${formatRate(r.perMinute)} 回まで`,
       assumptions,
     }
+  }
+
+  /**
+   * 液体の管をたどる（TP-SPOUT-FLUID。faces は管とつながる面。初期値はスパウトの上と横）。
+   * スマートな液体の管のフィルターで液体が決まらないときは、通すとして仮定に載せる（TP-SMART-FLUID-PIPE）
+   */
+  private pipedFluid(pos: Vec3, faces?: readonly Direction[]): SpoutFluid {
+    const sf = spoutFluid(this.env.bp, pos, (p) => this.env.rpmAt(p), faces, this.env.fluidRanges, undefined, { book: this.env.recipes, tags: this.tags })
+    for (const u of sf.unknownFilters) this.env.log.add(`${u.text}ので、液体を通すとした`, u.pos)
+    return sf
   }
 
   /** 管で送る液体の量で抑えたことを、プローブと仮定に書く（TP-PUMP-FLOW） */
@@ -1243,7 +1271,7 @@ class ItemTracer {
       this.note(mpos, `${item} には液体を入れられないので、物は変わらずに通る`)
       return 'pass'
     }
-    const sf = spoutFluid(this.env.bp, mpos, (p) => this.env.rpmAt(p), undefined, this.env.fluidRanges)
+    const sf = this.pipedFluid(mpos)
     for (const p of sf.assumedPumps) {
       this.env.log.add('ポンプの回転数が分からないので、回っているとした', p)
     }
@@ -1634,7 +1662,7 @@ class ItemTracer {
   /** ベイスンに届く液体と、その区別（生データのタンクと、回っているポンプが管で送るもの。名前順。TP-BREWING-FLUID） */
   private basinFluids(pos: Vec3): BrewingFluid[] {
     const bp = this.env.bp
-    const piped = spoutFluid(bp, pos, (p) => this.env.rpmAt(p), DIRECTIONS, this.env.fluidRanges)
+    const piped = this.pipedFluid(pos, DIRECTIONS)
     const list: BrewingFluid[] = [...inputTankFluidVariants(bp.blockEntityAt(pos))]
     for (const f of piped.candidates) {
       const variants = piped.variants[f] ?? []
@@ -1655,7 +1683,7 @@ class ItemTracer {
     const heat = heatBelow(bp.get(below), bp.blockEntityAt(below), this.tags)
     const be = bp.blockEntityAt(pos)
     // 届く液体：生データのタンクと、回っているポンプが管で送る液体（スパウトと同じたどり方。全部の面から）
-    const piped = spoutFluid(bp, pos, (p) => this.env.rpmAt(p), DIRECTIONS, this.env.fluidRanges)
+    const piped = this.pipedFluid(pos, DIRECTIONS)
     const fluids = [...new Set([...inputTankFluids(be), ...piped.candidates])].sort()
     const filter = nbtCompound(be, 'Filter')
     const needsFluid = (r: ProcessingRecipe): boolean => fluidIngredientsOf(r).length > 0
@@ -2608,6 +2636,19 @@ interface RecipeGate {
 }
 
 /** 管で送る液体で決まる、1分に処理できる数（TP-PUMP-FLOW。#305） */
+/** 管で送る液体で抑えたときの文（TP-PUMP-FLOW・TP-PUMP-SHARE）。endless は出どころの仮定、shared は受け取り続けるとした行き先の仮定 */
+interface PipedTexts {
+  readonly endless: string | null
+  readonly shared: string
+  readonly full: string
+}
+
+/** スパウト・ベイスンへ送る液体の文 */
+const TO_DESTINATION: Omit<PipedTexts, 'endless'> = {
+  shared: '液体の管の行き先が2つ以上あるので、ほかの行き先（スパウト・ベイスン・ほかの Mod のブロックなど）も受け取り続けるとして、送る量を分けた',
+  full: '満杯になる行き先の分が回ってきた',
+}
+
 interface PipedLimit {
   readonly perMinute: number
   /** 出どころ。行き先が2つ以上で、送る量をほかの行き先と等しく分けたなら仮定（TP-PUMP-FLOW） */

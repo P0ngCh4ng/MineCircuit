@@ -86,6 +86,10 @@ describe('ブロックの一覧', () => {
       'book_author',
       'book_copy',
       'dummy',
+      // 液体の管の開いた口の雪（minecraft:snow）と、液体を通さないフィルター・リストフィルターの data component（pipeOpenEnd.ts・smartFluidPipe.ts。#322）
+      'snow',
+      'package_filter',
+      'filter_items_respect_nbt',
     ])
     const missing = [...names].filter((n) => !notBlocks.has(n) && !ALL_BLOCK_IDS.has(`create:${n}`))
     expect(missing).toEqual([])

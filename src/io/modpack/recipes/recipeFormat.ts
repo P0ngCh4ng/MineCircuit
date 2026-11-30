@@ -37,9 +37,9 @@ export interface ProcessingRecipe {
   readonly ingredients?: CraftingIngredient[]
   /** 液体の材料の並び（1つが1つの材料）。液体を材料にする種類だけが持つ（#283） */
   readonly fluidIngredients?: FluidIngredient[]
-  /** できる液体の ID。液体ができる種類で、液体ができるものだけが持つ（#283。TP-BASIN-FLUID-RESULT） */
+  /** できる液体の ID。液体ができる種類（ベイスンのレシピ・`create:emptying`）で、液体ができるものだけが持つ（#283・#322。TP-BASIN-FLUID-RESULT・TP-SMART-FLUID-PIPE） */
   readonly fluidResults?: string[]
-  /** できる液体の量（1つ目の液体の `amount`）。ドレインのレシピ（`create:emptying`）で、書いてあるものだけが持つ（#315。TP-ITEM-DRAIN-AMOUNT） */
+  /** できる液体の量（1つ目の液体の `amount`）。ドレインのレシピ（`create:emptying`）で、書いてあるものだけが持つ（#315・#322。TP-ITEM-DRAIN-AMOUNT・TP-KJS-FLUIDS） */
   readonly fluidResultAmount?: number
   /** 手の物を減らさない（`keepHeldItem`、1.21 は `keep_held_item`）。デプロイヤーのレシピで true のものだけが持つ（#308。TP-DEPLOYER-HELD） */
   readonly keepHeldItem?: boolean

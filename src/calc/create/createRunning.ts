@@ -23,7 +23,8 @@ import {
 } from './createDefaults'
 import { AXES, directionAxis, isPositive } from './kineticBlocks'
 import { DEFAULT_FLUID_RANGES, spoutFluid } from './spoutDrain'
-import { faceKey, PipePressure, totalSupply, type PipeFace, type PumpSpeed } from './pipePressure'
+import { faceKey, PipePressure, type PipeFace, type PumpSpeed } from './pipePressure'
+import { smartPipeAxis, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
 
 /** 動かしたときの蒸気エンジン1台が軸に与えるもの */
 export interface RunningEngine {
@@ -106,7 +107,8 @@ function isCreateInlet(state: BlockState, toTank: Direction): boolean {
     case 'mechanical_pump':
       return facing !== undefined && isDirection(facing) && directionAxis(facing) === directionAxis(toTank)
     case 'smart_fluid_pipe':
-      return true
+      // 管の軸の2つの面（TP-SMART-FLUID-PIPE）
+      return smartPipeAxis(state) === directionAxis(toTank)
     default:
       return false
   }
@@ -117,7 +119,7 @@ function isCreateInlet(state: BlockState, toTank: Direction): boolean {
  * creative はクリエイティブのタンク、pumped はポンプを通って水に届く管、assumed は管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）、
  * no-pump は水に届くがポンプを通らない、no-water は管が水に届かない、null は口がない
  */
-type BoilerWaterKind = 'creative' | 'pumped' | 'assumed' | 'no-pump' | 'no-water' | null
+type BoilerWaterKind = 'creative' | 'pumped' | 'assumed' | 'filtered' | 'no-pump' | 'no-water' | null
 
 interface BoilerWater {
   readonly kind: BoilerWaterKind
@@ -125,15 +127,19 @@ interface BoilerWater {
   readonly sources: readonly PipeFace[]
   /** 管の先をたどれない口もある（そこから入る水は分からない） */
   readonly assumed: boolean
+  /** 水を通すか決まらず、通すとしたスマートな液体の管のフィルター（TP-SMART-FLUID-PIPE） */
+  readonly unknownFilters: readonly { readonly pos: Vec3; readonly text: string }[]
 }
 
 function boilerWater(bp: Blueprint, group: TankGroup, range: number): BoilerWater {
-  if (group.creative) return { kind: 'creative', sources: [], assumed: false }
+  if (group.creative) return { kind: 'creative', sources: [], assumed: false, unknownFilters: [] }
   const members = new Set(group.members.map(key))
   const sources = new Map<string, PipeFace>()
   let assumed = false
   let noPump = false
+  let filtered = false
   let inlet = false
+  const unknownFilters = new Map<string, { readonly pos: Vec3; readonly text: string }>()
   for (const tank of group.members) {
     for (const d of DIRECTIONS) {
       const p = addVec3(tank, directionVector(d))
@@ -147,21 +153,23 @@ function boilerWater(bp: Blueprint, group: TankGroup, range: number): BoilerWate
       }
       if (!isCreateInlet(state, oppositeDirection(d))) continue
       inlet = true
-      if (state.id.path === 'smart_fluid_pipe') {
-        assumed = true
-        continue
-      }
       // 管をたどる（スパウトと同じたどり方。TP-SPOUT-PUMP）。ポンプは回っているとみなす（送る量は回転数で別に決める）
       const traced = spoutFluid(bp, tank, undefined, [d], { ...DEFAULT_FLUID_RANGES, pumpRange: range })
       for (const s of traced.sources[WATER] ?? []) sources.set(faceKey(s), s)
+      for (const u of traced.unknownFilters) unknownFilters.set(key(u.pos), u)
       if (traced.offEdge) assumed = true
       // 水はあるが、ポンプがないか、ポンプが逆に押す
-      if (traced.blocked.includes(WATER)) noPump = true
+      // スマートな液体の管のフィルターが水を通さない（TP-SMART-FLUID-PIPE）
+      if (traced.blocked.includes(WATER)) {
+        if (traced.reasons.includes('filtered')) filtered = true
+        else noPump = true
+      }
     }
   }
   const found = [...sources.values()]
-  const kind: BoilerWaterKind = found.length > 0 ? 'pumped' : assumed ? 'assumed' : noPump ? 'no-pump' : inlet ? 'no-water' : null
-  return { kind, sources: found, assumed }
+  const kind: BoilerWaterKind =
+    found.length > 0 ? 'pumped' : assumed ? 'assumed' : noPump ? 'no-pump' : filtered ? 'filtered' : inlet ? 'no-water' : null
+  return { kind, sources: found, assumed, unknownFilters: [...unknownFilters.values()] }
 }
 
 /**
@@ -187,14 +195,15 @@ export class BoilerWaterFlow {
 const WATER = 'minecraft:water'
 
 const PUMPED_NOTE = 'ポンプの回転数が分からないので、ボイラーの水は足りているとみなした'
-const ASSUMED_NOTE = 'ボイラーの管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした'
+const ASSUMED_NOTE = 'ボイラーの管の先をたどれない（設計図の外・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした'
 
 /** 量の文（小数は1桁まで） */
 function formatAmount(v: number): string {
   return String(Math.round(v * 10) / 10)
 }
 
-const WATER_ISSUES: Readonly<Record<'no-pump' | 'no-water' | 'none', string>> = {
+const WATER_ISSUES: Readonly<Record<'filtered' | 'no-pump' | 'no-water' | 'none', string>> = {
+  filtered: 'ボイラーへの水の管にあるスマートな液体の管のフィルターが、水を通しません。フィルターを外すか、水のバケツにしてください',
   'no-pump': 'ボイラーへ水を送るポンプがありません。水の管にポンプを付け、ボイラーの向きに回してください',
   'no-water': 'ボイラーに水が届きません。ボイラーにつないだ管の先を、水源か水の入ったタンクにつないでください',
   none: 'ボイラーに水を入れる管がありません。タンクに管かポンプをつなぎ、水を入れ続けてください',
@@ -373,13 +382,16 @@ export function runningSteamEngines(
       const members = new Set(group.members.map(key))
       const speed = flow.speed
       const pressure = speed && new PipePressure(bp, speed, flow.range)
-      const supply = pressure && totalSupply(water.sources.map((s) => pressure.supplyTo(s, (p) => members.has(key(p)))))
+      // 水を通さないスマートな液体の管の先の行き先は数えない（TP-SMART-FLUID-PIPE）
+      const passes = (pipe: Vec3): boolean => testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), WATER, undefined, null).pass
+      const supply = pressure && pressure.supplyFrom(water.sources, (p) => members.has(key(p)), passes)
+      for (const u of water.unknownFilters) flow.notes.push({ message: `${u.text}ので、水を通すとした`, pos: u.pos })
       if (supply) forWater = Math.min(MAX_BOILER_LEVEL, Math.floor(Math.ceil(supply.perTick) / BOILER_WATER_PER_LEVEL))
       flow.levels.set(key(group.min), forWater)
       if (supply) {
         flow.notes.push({ message: 'ボイラーの水の出どころは尽きないとした', pos: group.min })
         if (supply.shared) {
-          flow.notes.push({ message: '水の管の行き先が2つ以上あるので、ほかの行き先も受け取り続けるとして、送る量を等しく分けた', pos: group.min })
+          flow.notes.push({ message: '水の管の行き先が2つ以上あるので、ほかの行き先（スパウト・ベイスンなど）も受け取り続けるとして、送る量を分けた', pos: group.min })
         }
         if (forWater === 0) {
           issues.push({

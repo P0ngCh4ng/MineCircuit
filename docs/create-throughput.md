@@ -459,7 +459,10 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `event.remove(条件)` | 条件に合うレシピを消す |
 | `event.replaceInput(条件, 元, 先)`・`event.replaceOutput(条件, 元, 先)` | 条件に合うレシピの材料・できる物を置き換える |
 
-- `TP-KJS-ITEMS` 出る物・材料には、文字列（`"minecraft:stone"`、`"3x minecraft:stone"`、`"#c:ores/iron"`）、`Item.of(id, 数)`、`.withChance(確率)`、`Ingredient.of(…)`、`CreateItem.of(id, 確率)`（1.21）、`{ item, count, chance }`、`{ tag }`、それらの配列を受け付ける。液体（`Fluid.of(…)`、`{ fluid, amount }`）は、ファイルのレシピと同じく見ない。
+- `TP-KJS-ITEMS` 出る物・材料には、文字列（`"minecraft:stone"`、`"3x minecraft:stone"`、`"#c:ores/iron"`）、`Item.of(id, 数)`、`.withChance(確率)`、`Ingredient.of(…)`、`CreateItem.of(id, 確率)`（1.21）、`{ item, count, chance }`、`{ tag }`、それらの配列を受け付ける。液体は、物としては見ない（下の `TP-KJS-FLUIDS`）。
+- `TP-KJS-FLUIDS` 液体（#322）：`Fluid.of(id, 量)`（1.18〜1.21）、`Fluid.water(量)`・`Fluid.lava(量)`、`.withAmount(量)`、`{ fluid, amount }`（1.18）・`{ id, amount }`（1.21。`amount` のあるもの）を、液体の ID と量として読む。量は書いたまま（Fabric は droplet）。量を書かない `Fluid.of(id)` は、量が分からないとする（KubeJS は 1 バケツにするが、アプリでは決めない）。
+  - 液体の材料（スパウト・ベイスンのレシピ）は ID とタグ、`create:emptying` のできる液体（`TP-ITEM-DRAIN-AMOUNT`・`TP-SMART-FLUID-PIPE`）は1つ目の液体の ID と量、ベイスンのレシピのできる液体（`TP-BASIN-FLUID-RESULT`）は ID を使う。
+  - `event.custom(json)` の中の `Fluid.of(id, 量)` も、`{ fluid: id, amount: 量 }` にしてからファイルのレシピと同じに読む。
 - `TP-KJS-UNKNOWN-ITEM` 物の知らない項目（`.ignoreNBT()`・`.or(…)` など）は、物をそのまま返す。`Ingredient.of(/正規表現/)` は空の物にして、仮定に載せる。
 - `TP-KJS-FILTERS` 条件（`event.remove` などの1つ目）は、`id`・`type`・`output`・`input`・`mod` と、その配列（どれか）・オブジェクト（全部）・`{ not: … }` を扱う。照らす相手は、その時点のすべてのレシピ（jar・kubejs/data・それまでにスクリプトで足したもの）。知らない項目のある条件は、何も消さずに仮定に載せる。`type` に namespace がなければ、KubeJS と同じく `minecraft:` の種類を探し、なければ読み方の表（docs/design.md「レシピ（Mod ごとの読み方）」）の順にほかの Mod の種類を探す（`milling` は `create:milling`。#265）。
 - `TP-KJS-IDS` 操作は呼ばれた順に当てはめる。ID を決めずに足したレシピの ID は `kubejs:script/<ファイルのパス（.js なし）>/<その中の番号>` にする。
@@ -854,30 +857,65 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   1. ポンプの面から、つながった管を幅優先でたどる。ポンプからの距離は、ポンプの隣の管が 1。ポンプへ戻る口と、ほかのポンプの中はたどらない。
   2. 道の端（行き先）になる口：
      - 液体を出し入れするブロック：液体タンク・クリエイティブの液体タンク・ベイスン・ポータブル液体インターフェース、スパウト（下の面を除く）、アイテムドレイン（上の面を除く）、ホースプーリー（管のつながる面だけ。`TP-SPOUT-HOSE-PULLEY`）（`getFluidStorage`）。ほかの Mod のブロックも、液体を出し入れできるとみなす。
-     - 開いた口：空気・水・溶岩・大釜（中身によらない）・蜂の巣と、水浸しにできるブロック（`FluidPropagator.isOpenEnd`・`VanillaFluidTargets.shouldPipesConnectTo`）。設計図の外も空気とみなす。
+     - 開いた口（下の `TP-PUMP-OPEN-END`。空気・液体・大釜・蜂の巣・置き換えられるブロック・面の固くない水浸しにできるブロックなど）。設計図の外も空気とみなす。
      - 軸の合うポンプで、吸う・押すが逆のもの（押す側の端が、吸う側を向けたポンプにつながるなど）。吸う・押すが同じポンプは、端にもならず、たどりもしない。
      - 距離 R − 1 の管の、さらに先の口（R はポンプの届く距離。`TP-SPOUT-PUMP`）。ゲームはそこを端とみなす。
   3. 端まで続く道の上の口（道の上の管の、入る面と出る面。ポンプの面を含む）を、距離ごとに数える。その数を n とすると、その距離の口にかかる圧力は |回転数| ÷ max(1, n − 1)（`pressure / parallelBranches`）。端に届かない枝（行き止まり）の口は数えない。
   4. 分かれない1本の管では、どの距離でも口は2つ（入る面と出る面）なので、圧力は |回転数|。
      - 例：ポンプから 3 ブロック目の管が T 字に2つに分かれると、その管の口は3つ（入る面1つ、出る面2つ）なので、そこは |回転数| ÷ 2。その先の2本の管は、同じ距離に口が4つ並ぶので |回転数| ÷ 3。2本の長さが違えば、短い方が端に着いた先の距離では、口は長い方の2つだけになり、|回転数| に戻る。
   5. 2つ以上のポンプが同じ口に圧力をかけるときは、足し合わせる（`addPressure`）。
-  - 計算では、このとおりにたどる。開いた口になるのは、上の一覧のブロックと、水浸しのプロパティ（`waterlogged`）を持つブロック（このアプリの近似。ゲームは、置き換えられるか・面が固いかも見る）。スマートな液体の管（`smart_fluid_pipe`）はたどらない。閉じたバルブも圧力は通す（`ValvePipeBehaviour` は管の軸でつながる。液体を通すかは `TP-SPOUT-VALVE`）。
+  - 計算では、このとおりにたどる。開いた口は `TP-PUMP-OPEN-END` で決める。スマートな液体の管（`smart_fluid_pipe`）は、軸の2つの面でつながる管としてたどる（圧力はフィルターによらず通る。`TP-SMART-FLUID-PIPE`。#322）。閉じたバルブも圧力は通す（`ValvePipeBehaviour` は管の軸でつながる。液体を通すかは `TP-SPOUT-VALVE`）。
   - 出典：`fluids/pump/PumpBlockEntity.java`（`distributePressureTo`・`searchForEndpointRecursively`・`hasReachedValidEndpoint`・`PumpFluidTransferBehaviour`）、`fluids/FluidTransportBehaviour.java`（`addPressure`）、`fluids/FluidPropagator.java`（`isOpenEnd`）、`fluids/pipes/VanillaFluidTargets.java`（`shouldPipesConnectTo`）、`fluids/pipes/valve/FluidValveBlockEntity.java`（`ValvePipeBehaviour`）、`getFluidStorage`（`SpoutBlockEntity`・`ItemDrainBlockEntity`・`BasinBlockEntity`・`HosePulleyBlockEntity`・`FluidTankBlockEntity`）。Create Fabric 0.5.1-f（`730774c`）と 6.0 のソースで確かめた（同じ）。
+- `TP-PUMP-OPEN-END` 管の口の先が開いた口か（#322。`FluidPropagator.isOpenEnd`。ポンプの道の端 `TP-PUMP-PRESSURE` の 2 と、管が世界の液体を吸う・置く所 `OpenEndedPipe` を決める）。口の先のブロックを、上から順に見て、最初に決まったもの：
+  1. 口の向きに液体を通せる管か、軸の合うポンプなら、開いた口でない（つながる）。
+  2. `honey_level` のプロパティを持つブロック（蜂の巣・ミツバチの巣）と大釜なら、開いた口。大釜は、6.0 は `cauldron`・`water_cauldron`・`lava_cauldron`（`VanillaFluidTargets.canProvideFluidWithoutCapability`）、0.5.1 は本体のタグ `minecraft:cauldrons`（粉雪の大釜 `powder_snow_cauldron` も入る。`shouldPipesConnectTo`）。
+  3. 口に向いた面が固い（当たり判定がその面をすき間なく覆う。葉は固くない。`BlockHelper.hasBlockSolidSide`）なら、開いた口でない。ただし、扇風機を通すブロック（タグ `create:fan_transparent`。`TP-TAG-BLOCK`）は面の固さを見ない。
+  4. 液体を出し入れするブロック（`hasFluidCapability`。`TP-PUMP-PRESSURE` の 2 の一覧）なら、開いた口でない（行き先）。
+  5. 置き換えられるブロック（壊せないものを除く）か、水浸しにできるブロック（`waterlogged` のプロパティを持つ）なら、開いた口。どちらでもなければ、開いた口でない（行き止まり）。
+  - 置き換えられるブロック（1.18 の `Material.isReplaceable`、1.20 からの `canBeReplaced`。どちらも同じ顔ぶれ）：空気（`air`・`cave_air`・`void_air`）・`structure_void`・水・溶岩・`bubble_column`・火（`fire`・`soul_fire`）・雪（`snow`。層の数によらない）、草（`grass`・`short_grass`・`tall_grass`・`fern`・`large_fern`・`dead_bush`・`vine`・`glow_lichen`・`hanging_roots`・`nether_sprouts`・`crimson_roots`・`warped_roots`・`seagrass`・`tall_seagrass`）。`light` は壊せないので入らない（水浸しにできるので、5 で開いた口になる）。
+  - 面が固いか（ゲームの当たり判定はコードの中にあるので、このアプリは次の表で決める。面が固いかを見るのは、2 で決まらず、置き換えられるか水浸しにできるブロックだけ。ほかのブロックは 5 で開いた口にならない）：
+
+    | ブロック | 固い面 |
+    | --- | --- |
+    | ハーフブロック（ID が `_slab` で終わる） | `type=double` は全部の面、`bottom` は下、`top` は上 |
+    | 階段（`_stairs`） | `half=bottom` は下、`top` は上。横は、`shape=straight` なら `facing` の面、`inner_left` なら `facing` とその左回り（上から見て反時計回り）の面、`inner_right` なら `facing` とその右回りの面。`outer_left`・`outer_right` は横の面なし |
+    | トラップドア（`_trapdoor`） | 閉じていれば（`open=false`）、`half=bottom` は下、`top` は上。開いていれば `facing` の反対の面 |
+    | はしご（`ladder`。Create の金属のはしご `_ladder` も） | `facing` の反対の面 |
+    | 雪（`snow`） | `layers` が 2 以上なら下（`layers=1` は当たり判定がない） |
+    | 焚き火（`campfire`・`soul_campfire`）・スカルクセンサー（`sculk_sensor`・`calibrated_sculk_sensor`）・スカルクシュリーカー（`sculk_shrieker`） | 下 |
+    | マングローブの根（`mangrove_roots`）・銅の格子（`copper_grate` の仲間）・バリア（`barrier`） | 全部の面 |
+    | ほかの水浸しにできるブロック（柵・塀・板ガラス・鉄格子・鎖・ランタン・チェスト・看板・足場・レール・ろうそく・Create の軸や歯車など）、置き換えられるブロック | なし |
+
+  - 例：管の口の先が、水浸しでない下付きのハーフブロックなら、横と上から来た口は開いた口（液体を置ける）、下から来た口（ハーフブロックの下の面に当たる）は行き止まり。草や雪（1層）の先は開いた口、石や Create のケーシングの先は行き止まり。
+  - 出典：`fluids/FluidPropagator.java`（`isOpenEnd`）、`fluids/pipes/VanillaFluidTargets.java`（6.0 の `canProvideFluidWithoutCapability`、0.5.1 の `shouldPipesConnectTo`）、`foundation/utility/BlockHelper.java`（`hasBlockSolidSide`）。Create 6.0 と 0.5.1（Fabric。`730774c`）のソースで確かめた。違うのは 2 の大釜だけ（0.5.1 は置き換えられるかを `Material.isReplaceable` で見る）。当たり判定の形は Minecraft の `SlabBlock`・`StairBlock`・`TrapDoorBlock`・`LadderBlock`・`SnowLayerBlock`・`CampfireBlock`・`SculkSensorBlock`・`SculkShriekerBlock` の形。
 - `TP-PUMP-FLOW` ポンプが送る液体の量（#305・#315）：
   - 送る量：液体の出どころ（ポンプが吸う側の端）の口ごとに、その口の圧力（`TP-PUMP-PRESSURE`）を P とすると、1 tick に ⌊max(1, P / 2)⌋ mB を出どころから取り出す（`FluidNetwork.tick` の `transferSpeed`。出どころの口ごとに別々の `FluidNetwork`）。Fabric（0.5.1）は量を droplet で数え、⌊max(1, P / 2)⌋ × 81 droplet（同じ mB）。6.0 と 0.5.1 で同じ量。
   - 例：分かれない管で、256 RPM なら 1 tick に 128 mB（2560 mB/秒）、64 RPM で 32 mB（640 mB/秒）、16 RPM で 8 mB（160 mB/秒）、1 RPM でも 1 mB（20 mB/秒）。
   - 直列のポンプ（前のポンプの押す側が、次のポンプの吸う側につながる）では、出どころの口に圧力をかけるのは、出どころに近いポンプだけ（次のポンプの吸う側は、前のポンプで端になる）。送る量は、出どころに近いポンプの回転数で決まる。どのポンプも回っていないと、液体は先へ進まない。
   - 行き先：出どころから液体が流れる先の、液体を出し入れするブロックの口（`TP-PUMP-PRESSURE` の 2。圧力をかけるポンプの押す側の端。端が回っているポンプなら、その押す側の端も）。開いた口は、液体を置くと受け取らなくなる（`OpenEndedPipe` の `provideFluidToSpace` は、水源のある所に置かない）ので、行き先に数えない。
-  - 行き先が2つ以上なら、取り出した量を行き先の口の数で等しく分ける（受け取れない行き先の分は、ほかの行き先へ回す。`FluidNetwork.tick`）。1つのブロックに2つ以上の口でつながれば、その口の数の分を受け取る。
+  - 行き先が2つ以上なら、取り出した量を行き先の口の数で等しく分ける（受け取れない行き先の分は、ほかの行き先へ回す。下の `TP-PUMP-SHARE`）。1つのブロックに2つ以上の口でつながれば、その口の数の分を受け取る。
   - 管の口から世界の液体（水源のブロック・水浸しのブロック）を吸うときは、1回に 1 バケツまで（`OpenEndedPipe` の `extract`）。吸った水源のブロックは消える（無限の水源なら、本体の決まりでまた水源になる）。
   - 計算では：
     1. 行き先に届く量は、液体の出どころの口ごとに「取り出す量 × 行き先の口の数 ÷ 全部の行き先の口の数」を出し、足し合わせる。
-    2. 行き先が2つ以上あるときは、ほかの行き先も受け取り続けるとして等しく分け、仮定に載せる（ゲームでは、満杯になった行き先の分がほかへ回るので、もっと多く届くことがある）。割り切れない分は、平均にならす（ゲームでは、毎 tick 同じ行き先に 1 mB 多く回る）。
+    2. 行き先が2つ以上あるときは、`TP-PUMP-SHARE` で分ける（満杯になる行き先の分は、ほかの行き先へ回す）。受け取り続けるとした行き先と分けたときは、仮定に載せる。割り切れない分は、平均にならす（ゲームでは、毎 tick 同じ行き先に 1 mB 多く回る）。
     3. 液体の出どころは尽きないとする（仮定に載せる）。
     4. ポンプの回転数が分からない（回っているとしたポンプ。そのことは仮定に載せる）ときと、たどった行き先にこのブロックが入らないときは、送る量で処理の数を抑えない。
-    5. 2 と 3 の仮定は、送る量で処理の数を抑えたとき（送る量が機械の処理できる数より少ないとき）だけ載せ、プローブに送る量と1分の数を書く。圧力が分かれ目で割られたときと、ほかの行き先と分けたときは、プローブにそう書く。
+    5. 2 と 3 の仮定は、送る量で処理の数を抑えたとき（送る量が機械の処理できる数より少ないとき）だけ載せ、プローブに送る量と1分の数を書く。圧力が分かれ目で割られたとき、ほかの行き先と分けたとき、満杯になる行き先の分が回ってきたときは、プローブにそう書く。
     6. 量の単位：行き先の生データのタンクが Fabric の形（`Variant`）なら droplet、Forge の形（`FluidName`・`id`）なら mB。生データのタンクがなければ版で決める（0.5.1 は droplet、6.0 は mB。`TP-VERSION`）。レシピの液体の量も同じ単位とみなす（Fabric の Create は droplet で書く）。
   - 出典：`fluids/pump/PumpBlockEntity.java`（`distributePressureTo`・`PumpFluidTransferBehaviour`）、`fluids/FluidNetwork.java`（`tick` の `transferSpeed`、`dividedTransfer`・`remainder` で行き先に分ける所）、`fluids/PipeConnection.java`（`manageFlows`。出どころの口ごとに `FluidNetwork` を作る）、`fluids/OpenEndedPipe.java`（`extract`・`provideFluidToSpace`・`removeFluidFromSpace`）。Create Fabric 0.5.1-f（`730774c`）と 6.0 のソースで確かめた（6.0 は `transferSpeed` に 81 を掛けない）。
+- `TP-PUMP-SHARE` 行き先が受け取らなくなったときの分け直し（#322）：
+  - ゲーム：出どころの口ごとに、毎 tick、取り出す量を行き先の口の数で等しく分け（割り切れない分は前の口から 1 ずつ多く）、行き先ごとに入れる。入れようとした量を受け取りきれなかった行き先は、その tick の残りから外し、残った量を、まだ外れていない行き先の口で分け直す。量がなくなるか、行き先がなくなるまで繰り返す。先に試しに入れて、入った量だけを出どころから取り出すので、どの行き先も受け取らなければ取り出さない。1つのブロックに2つ以上の口でつながる行き先は、口ごとに分けるが、ブロックが受け取る量は口の分を合わせて数える（`accumulatedFill`）。
+  - クリエイティブの流体タンクは、入れた分を全部受け取る（`CreativeSmartFluidTank` の `fill`・`insert`）。
+  - 計算では、しばらく動かしたあと（行き先のタンクが満杯になったあと）の、1 tick あたりの量で考える。行き先のブロックごとに、1 tick に受け取る量 c を決める：
+    1. 送る量を数える行き先（スパウト・ベイスン・ボイラーの組）は、受け取り続ける（c に限りがない）。
+    2. クリエイティブの流体タンクは、受け取り続ける。
+    3. 液体タンク（同じ組のタンクは1つの行き先。組は、生データの `Controller` が同じタンク。生データがなければ、隣り合う同じタンク）とアイテムドレインは、満杯になると、抜かれる分だけ受け取る。c は、そのブロックの口（隣の管・ポンプの、そのブロックを向いた面）から、回っているポンプが吸って取り出す量（`TP-PUMP-FLOW`）の合計。吸うポンプがなければ 0（満杯になって受け取らない）。回転数の分からないポンプがあれば、受け取り続けるとし、仮定に載せる。
+    4. ほかのスパウト・ベイスン（使う量は、そこに届く物で決まる）、ホースプーリー（世界へ液体を置く）、ポータブル液体インターフェース、ほかの Mod のブロックは、受け取り続けるとし、仮定に載せる。
+  - 分け方はゲームと同じ：取り出す量を全部の行き先の口で等しく分け、c が分けた量より少ない行き先は c だけ受け取るとして外し、残りをほかの行き先の口で分け直す（口の数 k のブロックは k 口分を受け取る）。割り切れない分は平均にならす。
+  - 液体の出どころの口が2つ以上あれば、見つけた順に分け、行き先の c から、前の出どころが入れた分を引いて使う。
+  - 例：64 RPM のポンプ（1 tick に 32 mB）の先で、スパウトと、液体を抜くポンプのない液体タンクに分かれる管では、タンクが満杯になったあとは 32 mB 全部がスパウトへ届く。タンクから 8 mB/tick を吸うポンプがあれば、タンクは 8 mB、スパウトは 24 mB。
+  - 満杯になる行き先の分が回ってきたときは、プローブにそう書く（仮定ではない）。受け取り続けるとした行き先と分けたときだけ、仮定に載せる。
+  - 出典：`fluids/FluidNetwork.java`（`tick` の `availableOutputs`・`dividedTransfer`・`remainder`・`accumulatedFill`、`simulate` で試してから入れる所）、`fluids/tank/CreativeFluidTankBlockEntity.java`（`CreativeSmartFluidTank`）。Create 6.0 と 0.5.1（Fabric。`730774c`。Transaction で試す）のソースで確かめた（同じ）。
 - `TP-SPOUT-RATE` スパウトが1分に液体を入れられる数（#305）：min(1200 ÷ 20 = 60 個、送る量（1分あたり）÷ 1回に入れる量)。管から送られるとき（`TP-PUMP-FLOW`）だけ送る量で抑える。1回に入れる量（レシピの `amount`）が分からないとき、送る量が分からないとき、タンクの中身だけで入れるとき（`TP-SPOUT-REFILL`）は 60 個。スパウトは律速の機械に入る（`TP-BOTTLENECK-MACHINES`）。処理できる数を超えて届いた物は、スパウトの下で待つ（処理されない分は先へ流れない）。
   - 例：64 RPM のポンプ（1 tick に 32 mB）で水入り瓶（Forge は 250 mB）を作ると、32 × 1200 ÷ 250 = 153.6 個/分なので 60 個/分。8 RPM（1 tick に 4 mB）なら 4 × 1200 ÷ 250 = 19.2 個/分。
 - `TP-SPOUT-REFILL` スパウトのタンクの中身と補給：
@@ -897,6 +935,21 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 回転数の符号は、バルブの回転の軸（`ST-AXIS-DIRECTIONAL`。管の軸とは違う）の正の向きが基準で、ほかの回るブロックと同じ（`getSpeed`）。バルブの `facing` で符号は逆にならない（`onSpeedChanged` は `getSpeed() > 0` だけを見る。バルブは回転数の符号を変えるブロックでない）。回転の軸が同じなら、`facing` が逆向きのバルブも同じ回転数で開く。
   - 計算では：回転数が正なら開き、負なら閉じる。0 のときと、回転の計算の結果がないときは、保存された状態を使う：生データの `Pointer` の `Value` が 1 なら開き、0 なら閉じる。それ以外（`Pointer` がない・途中の値）は、ブロック状態の `enabled`。
   - 出典：`fluids/pipes/valve/FluidValveBlock.java`（`getPipeAxis`）、`fluids/pipes/valve/FluidValveBlockEntity.java`（`onSpeedChanged`・`getChaseSpeed`・`tick`・`write`・`ValvePipeBehaviour`）、`kinetics/base/DirectionalAxisKineticBlock.java`（`getRotationAxis`）、`foundation/utility/animation/LerpedFloat.java`（`tickChaser`・`Chaser.LINEAR`・`writeNBT`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（どちらも `speed > 0` のときだけ開く向きに動かす。#284・#305）。
+- `TP-SMART-FLUID-PIPE` スマートな液体の管（`create:smart_fluid_pipe`。#322）：
+  - つながる面は、管の軸の2つの面だけ。軸は、`face=wall` なら y、`floor`・`ceiling` なら `facing` の軸（`SmartFluidPipeBlock.getPipeAxis`・`SmartPipeBehaviour.canHaveFlowToward`）。
+  - 圧力は、ふつうの管と同じに通る（フィルターによらない）。
+  - 液体は、生データの `Filter`（物1つ。`FilteringBehaviour`）に合うものだけを、隣から管に入れる（`SmartPipeBehaviour.canPullFluidFrom`）。合わない液体は、この管より先へ流れない（`FilterItemStack.test` の液体の版）：
+    1. フィルターが空（物がない・`minecraft:air`・数が 0）なら、何でも通す。
+    2. リストフィルター（`create:filter`）で中の物の一覧がある（0.5.1 は `tag`、6.0 は `components`）なら、中の物のどれかに合えば通し（通さない一覧なら通さない）、どれにも合わなければ通さない（通さない一覧なら通す）。中の物と比べるときは、液体の区別（薬の種類）を、6.0 はフィルターの「NBT を見る」（`create:filter_items_respect_nbt`）のときだけ比べる。0.5.1 はいつも比べない（`ListFilterItemStack` は `tag` のあるとき `shouldRespectNBT` を false にする）。
+    3. 属性フィルター（`create:attribute_filter`）・パッケージのフィルター（6.0 の `create:package_filter`）は、何も通さない（`AttributeFilterItemStack.test`・`PackageFilterItemStack.test` は液体に false）。
+    4. ほかの物（一覧のないリストフィルター・属性フィルターを含む）は、その物から液体を抜いたときの液体（`GenericItemEmptying.emptyItem`。`TP-ITEM-DRAIN` のできる物と同じ順：ポーションは薬の液体 `create:potion`、`create:emptying` のレシピは1つ目のできる液体、液体のバケツはその液体）と同じ液体だけを通す。区別（薬の種類）も比べる。液体を抜けない物なら、何も通さない。
+  - バケツの液体：`water_bucket` は水、`lava_bucket` は溶岩、`milk_bucket` は牛乳（`minecraft:milk`・`milk:still_milk`）、`create:honey_bucket`・`create:chocolate_bucket` は Create のハチミツ・チョコレート。魚・ウーパールーパー・オタマジャクシのバケツ（`MobBucketItem`）は水。ほかの `<名前>_bucket` は `<名前>` の液体とみなし、仮定に載せる（`TP-SPOUT-BUCKET` の逆）。空のバケツと粉雪のバケツは液体を抜けない。
+  - 計算では：
+    1. スパウト・ベイスン・ボイラーへ液体をたどるとき（`TP-SPOUT-FLUID`）、間のスマートな液体の管のフィルターに合わない液体は届かない（送られない理由「スマートな液体の管のフィルターが通さない」。ボイラーは、水がそれだけで届かないとき問題に「スマートな液体の管のフィルターが、水を通しません」と出す）。
+    2. ポンプが送る量の行き先（`TP-PUMP-SHARE`）も、その液体を通さないスマートな液体の管の先の行き先は数えない。
+    3. Modpack のレシピがなく、ポーション・バケツでもない物のフィルター（と、液体を書かない `create:emptying` のレシピの物）は、液体が決まらないので、通すとして仮定に載せる。ポーションの中身が分からないときも、通すとして仮定に載せる。リストフィルターの中のリストフィルターは 4 段まで読む（それより深いものは通さない。このアプリの決めごと）。
+    4. アイテムドレインから液体を抜く管（`TP-ITEM-DRAIN-RATE`）のスマートな液体の管は、抜いた液体を通すとし、仮定に載せる。
+  - 出典：`fluids/pipes/SmartFluidPipeBlock.java`（`getPipeAxis`）、`fluids/pipes/SmartFluidPipeBlockEntity.java`（`SmartPipeBehaviour`）、`foundation/blockEntity/behaviour/filtering/FilteringBehaviour.java`（`write` の `Filter`、`test`）、`content/logistics/filter/FilterItemStack.java`（`test`・`resolveFluid`・`ListFilterItemStack`・`AttributeFilterItemStack`）。Create 6.0 と 0.5.1（Fabric。`730774c`）のソースで確かめた（同じ）。
 - 出典：`fluids/spout/SpoutBlockEntity.java`（`below(2)`、`onItemReceived`・`whenItemHeld`）、`fluids/spout/FillingBySpout.java`、`fluids/transfer/GenericItemFilling.java`、`kinetics/belt/behaviour/BeltProcessingBehaviour.java`。液体の管のたどり方は、このアプリの決めごと。
 
 #### アイテムドレイン（`create:item_drain`）
@@ -912,16 +965,20 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   4. どれでもなければ、物は変わらず、止まらずに通り抜ける。
 - 抜いた液体はドレインのタンク（1500 mB。Fabric は 121500 droplet）に入り、管で運ばれる。抜く管がなければ、タンクが満杯になって止まる（`TP-JAM-DRAIN`）。計算では、管の先の液体の行き先はたどらない。
 - `TP-ITEM-DRAIN-RATE` 抜いた液体を運び出す量（#305・#315）：管の液体は、ポンプの圧力でだけ動く（`TP-SPOUT-PUMP`）。ドレインから管をたどり、ドレインから離れる向きに押す（ドレインの側から吸う）回っているポンプが R ブロック以内にあれば、運び出す。
-  - 運び出す量は、ドレインの隣の口（ドレインにつながる管・ポンプの面。ドレインが液体の出どころ）ごとに、その口の圧力（`TP-PUMP-PRESSURE`）で取り出す量（`TP-PUMP-FLOW`）の合計。
+  - 運び出す量は、ドレインの隣の口（ドレインにつながる管・ポンプの面。ドレインが液体の出どころ）ごとに、その口の圧力（`TP-PUMP-PRESSURE`）で取り出す量（`TP-PUMP-FLOW`）の合計。ただし、口ごとに、吸ったポンプの先の行き先が受け取る量（`TP-PUMP-SHARE` の c の合計）までしか取り出さない（ゲームは、行き先に入った分だけ取り出す。#322）。
+  - 行き先が受け取る量で抑えるのは、行き先がすべて c の決まるもの（抜くポンプのない・あるタンクとドレイン、開いた口・行き止まり・届く距離の端は 0）のときだけ。受け取り続ける行き先（クリエイティブの流体タンク、受け取り続けるとした行き先）があるか、ポンプの先の管が設計図の外へ続くときは抑えない。
+  - 行き先がすべて受け取らない（ポンプの先が、抜くポンプのないタンクだけ・開いた口だけなど）ときは、運び出す量は 0 なので、ドレインのタンクが満杯になると物は止まる（`TP-JAM-DRAIN` と同じ）。
   - 1分に液体を抜ける数 = min(60 個、運び出す量（1分あたり）÷ 1個から抜く量（`TP-ITEM-DRAIN-AMOUNT`）)。1個から抜く量が分からなければ 60 個。ドレインは律速の機械に入る。
   - 抜く管はあるが、吸うポンプが見つからない（ポンプがない・止まっている・向きが逆・遠すぎる）ときは、液体は運び出されず、タンクが満杯になると物は止まる（`TP-JAM-DRAIN` と同じ）。管が設計図の外へ続くときは、外のポンプで運び出されるかもしれないので止めず、仮定に載せる。
-  - 量の単位は、ドレインの生データのタンクの形で決める（`TP-PUMP-FLOW` の 6）。抑えたときは、抜いた液体の行き先が受け取り続けるとして仮定に載せる。
+  - 量の単位は、ドレインの生データのタンクの形で決める（`TP-PUMP-FLOW` の 6）。抑えたときは、受け取り続けるとした行き先があれば、そう仮定に載せる。
+  - 抜く管にスマートな液体の管があれば、抜いた液体を通すとし、仮定に載せる（`TP-SMART-FLUID-PIPE` の計算の 4）。
   - 出典：`fluids/drain/ItemDrainBlockEntity.java`、`fluids/FluidNetwork.java`（`transferSpeed`）。ポンプをたどる向きと距離は、スパウトのたどり方（`TP-SPOUT-PUMP`）を逆にしたもの（このアプリの決めごと）。
 - `TP-ITEM-DRAIN-AMOUNT` 1個から抜く液体の量（#315）。抜いた物を決める順（上の「できる物」）と同じに決める（`GenericItemEmptying.emptyItem`）：
   1. ポーションは瓶1本（Forge は 250 mB、Fabric は `FluidConstants.BOTTLE` = 27000 droplet。`PotionFluidHandler.getFluidFromPotionItem`）。
   2. `create:emptying` のレシピは、できる液体の量（`results` の1つ目の液体の `amount`。`EmptyingRecipe.getResultingFluid`）。単位はレシピのまま（Fabric の Create は droplet で書く。ハチミツ入りの瓶は 20250 = 250 mB）。1.18 の `{ fluid, amount }` と 1.21 の `{ id, amount }` のどちらも読む。
   3. 液体の入った物（液体のバケツ）は、入れ物から 1 バケツまで抜く（6.0 は `drain(1000)`、0.5.1 Fabric は `extractAnyFluid(tank, FluidConstants.BUCKET)` = 81000 droplet）。バケツは 1 バケツ入っているので 1 バケツ。
-  - 量が分からない（KubeJS のスクリプトで作ったレシピ・`amount` を書かないレシピ）ときは、運び出す量で抑えない。
+  - KubeJS のスクリプトで足したレシピ（`event.recipes.create.emptying(…)`・1.18 の `event.recipes.createEmptying(…)`・`event.custom(…)`）も、できる液体の量を読む（`TP-KJS-FLUIDS`。#322）。
+  - 量が分からない（`amount` を書かないレシピ、量を書かない `Fluid.of(id)`）ときは、運び出す量で抑えない。
   - 出典：`fluids/transfer/GenericItemEmptying.java`（`emptyItem`）、`fluids/transfer/EmptyingRecipe.java`（`getResultingFluid`）、`fluids/potion/PotionFluidHandler.java`。Create Fabric 0.5.1-f（`730774c`。生成されたレシピ `data/create/recipes/emptying/honey_bottle.json`）と 6.0 のソースで確かめた。
 - 先へ送る：反対の面の先のブロックが受け取るなら渡し、受け取らなければ放り出す。
 - 計算では：上からと、入れ物として入れた物（機械アーム・ファンネル）は、ドレインに置かれ、取り出すファンネル・機械アームで先へ。
@@ -1053,7 +1110,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 運ぶブロック（ベルト・機械アーム・ファンネル）の輸送量で決まる律速（上の「律速（#168）」）。
 - シュートの扇風機の風と、扇風機の風が物を押し流す動き。規則は「物の動き（#233）」の「扇風機」に書いた。扇風機の処理は #235 で計算に入れた。
 - チェーンコンベアとパッケージ（Create 6.0 だけにある）。
-- 液体の行き先が満杯になって受け取らなくなったときに、ほかの行き先へ回る量（`TP-PUMP-FLOW` の 2。行き先は受け取り続けるとして仮定に載せる）。液体の出どころが尽きること。
+- 液体の出どころが尽きること。行き先のうち、ほかのスパウト・ベイスンが使う量（受け取り続けるとする。`TP-PUMP-SHARE` の 4）。
+- 開いた口から世界へ液体を捨て続けること（設定の `pipesPlaceFluidSourceBlocks` が false のとき、ブロックにならない液体（薬の液体など）のとき。ゲームは置かずに受け取り続ける。アプリは開いた口を行き先に数えない）。
 - ワールドのデータパックのレシピ。
 - KubeJS のスクリプトのうち、上の「KubeJS のスクリプトのレシピ」の表にない呼び出しで作るレシピ（`forEachRecipe` でほかの種類から作るもの、Java のクラスを使うものなど）。
 - 動く仕掛け（Contraption）のドリルやハーベスター。

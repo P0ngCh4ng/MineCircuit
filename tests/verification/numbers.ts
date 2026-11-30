@@ -176,6 +176,8 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'spoutDrain.ts#FABRIC_BOTTLE_DROPLETS': [game([27000], ['TP-ITEM-DRAIN-AMOUNT'], 'Fabric の FluidConstants.BOTTLE')],
   'spoutDrain.ts#bucketAmount': [game([1000], ['TP-ITEM-DRAIN-AMOUNT', 'TP-BREWING-MIX'], '1 バケツ（mB）')],
   'pipePressure.ts#transferPerTick': [game([2], ['TP-PUMP-FLOW'], 'FluidNetwork の transferSpeed（圧力 / 2）')],
+  'pipeOpenEnd.ts#solidFaces': [game([2], ['TP-PUMP-OPEN-END'], '雪の層がこれ以上なら下の面が固い（SnowLayerBlock の当たり判定）')],
+  'smartFluidPipe.ts#MAX_DEPTH': [app([4], 'リストフィルターの中のリストフィルターを読む深さの上限（壊れた生データで止まらないように）', ['TP-SMART-FLUID-PIPE'])],
 
   // 物の動きの表示（itemMotion.ts）
   'itemMotion.ts#ITEM_GRAVITY': [game([0.04], ['TP-MOTION-THROWN'])],

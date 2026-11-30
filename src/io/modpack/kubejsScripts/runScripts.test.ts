@@ -533,3 +533,45 @@ describe('runKubeJsScripts（安全）', () => {
     })
   })
 })
+
+describe('runKubeJsScripts の液体の量（#322）', () => {
+  it('[TP-KJS-FLUIDS] ドレインのレシピは、できる液体と量を持つ：Fluid.of(id, 量)・Fluid.water(量)・withAmount。量を書かなければ量は持たない', () => {
+    const out = run({
+      'drain.js': `
+        ServerEvents.recipes(e => {
+          e.recipes.create.emptying([Fluid.of('create:honey', 250), 'minecraft:glass_bottle'], 'minecraft:honey_bottle').id('pack:of')
+          e.recipes.create.emptying(['minecraft:bucket', Fluid.water(1000)], 'minecraft:water_bucket').id('pack:water')
+          e.recipes.create.emptying([Fluid.of('create:chocolate').withAmount(500)], 'pack:jar').id('pack:with')
+          e.recipes.create.emptying([Fluid.of('create:tea')], 'pack:cup').id('pack:none')
+          e.recipes.create.emptying([{ fluid: 'create:honey', amount: 100 }], 'pack:comb').id('pack:json')
+          e.recipes.create.emptying([{ id: 'create:honey', amount: 50 }], 'pack:drop').id('pack:json21')
+        })
+      `,
+    })
+    expect(byId(out, 'pack:of')).toMatchObject({ fluidResults: ['create:honey'], fluidResultAmount: 250 })
+    expect(byId(out, 'pack:water')).toMatchObject({ fluidResults: ['minecraft:water'], fluidResultAmount: 1000 })
+    expect(byId(out, 'pack:with')).toMatchObject({ fluidResults: ['create:chocolate'], fluidResultAmount: 500 })
+    expect(byId(out, 'pack:none')).toMatchObject({ fluidResults: ['create:tea'] })
+    expect(byId(out, 'pack:none')).not.toHaveProperty('fluidResultAmount')
+    expect(byId(out, 'pack:json')).toMatchObject({ fluidResults: ['create:honey'], fluidResultAmount: 100 })
+    expect(byId(out, 'pack:json21')).toMatchObject({ fluidResults: ['create:honey'], fluidResultAmount: 50 })
+  })
+
+  it('[TP-KJS-FLUIDS] event.custom のドレインのレシピ：1.18 の { fluid, amount }・1.21 の { id, amount }・Fluid.of の量', () => {
+    const out = run({
+      'custom.js': `
+        onEvent('recipes', e => {
+          e.custom({ type: 'create:emptying', ingredients: [{ item: 'pack:a' }], results: [{ item: 'minecraft:bucket' }, { fluid: 'create:honey', amount: 250 }] }).id('pack:c18')
+          e.custom({ type: 'create:emptying', ingredients: [{ item: 'pack:b' }], results: [{ id: 'create:chocolate', amount: 81000 }] }).id('pack:c21')
+          e.custom({ type: 'create:emptying', ingredients: [{ item: 'pack:c' }], results: [Fluid.of('minecraft:lava', 1000)] }).id('pack:cof')
+          e.custom({ type: 'create:emptying', ingredients: [{ item: 'pack:d' }], results: [Fluid.of('minecraft:lava')] }).id('pack:cnone')
+        })
+      `,
+    })
+    expect(byId(out, 'pack:c18')).toMatchObject({ fluidResults: ['create:honey'], fluidResultAmount: 250 })
+    expect(byId(out, 'pack:c21')).toMatchObject({ fluidResults: ['create:chocolate'], fluidResultAmount: 81000 })
+    expect(byId(out, 'pack:cof')).toMatchObject({ fluidResults: ['minecraft:lava'], fluidResultAmount: 1000 })
+    expect(byId(out, 'pack:cnone')).toMatchObject({ fluidResults: ['minecraft:lava'] })
+    expect(byId(out, 'pack:cnone')).not.toHaveProperty('fluidResultAmount')
+  })
+})

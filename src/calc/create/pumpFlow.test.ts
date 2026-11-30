@@ -116,20 +116,43 @@ describe('スパウト（TP-SPOUT-RATE）', () => {
     expect(at(noAmount.result, '0,2,0')?.capacityPerMinute).toBe(60)
   })
 
-  it('[TP-PUMP-FLOW] 押す側の行き先が2つ以上なら、送る量を等しく分け、ほかの行き先も受け取り続けるとして仮定に載せる。出どころは仮定', () => {
-    // スパウト (0,2,0) ← 分かれる管 (1,2,0)（上にタンク）← 西へ押すポンプ (2,2,0) ← 水。8 RPM は 4 mB/tick、2つで分けて 2 mB
+  it('[TP-PUMP-FLOW][TP-PUMP-SHARE] 押す側の行き先が2つ以上なら、受け取り続ける行き先とは等しく分けて仮定に載せる。満杯になるタンクの分はスパウトへ回る', () => {
+    // スパウト (0,2,0) ← 分かれる管 (1,2,0)（上に other）← 西へ押すポンプ (2,2,0) ← 水。8 RPM は 4 mB/tick
+    const rig = (other: string) =>
+      blueprintFixture({ size: [4, 4, 1] })
+        .place([0, 0, 0], 'create:depot')
+        .place([0, 2, 0], 'create:spout', {}, forgeEmpty)
+        .place([1, 2, 0], 'create:fluid_pipe', TEE)
+        .place([1, 3, 0], other, other === 'create:fluid_tank' ? { bottom: 'true', top: 'true', shape: 'window' } : {})
+        .place([2, 2, 0], 'create:mechanical_pump', WEST_PUMP)
+        .place([3, 2, 0], 'minecraft:water', { level: '0' })
+    // 上がベイスン（受け取り続けるとする）なら、2つで分けて 2 mB
+    const basin = trace(rig('create:basin'), [port([0, 0, 0], 'minecraft:dirt')], { '2,2,0': 8 }, grass(250))
+    expect(at(basin.result, '0,2,0')?.capacityPerMinute).toBeCloseTo(9.6)
+    expect(at(basin.result, '0,2,0')?.capacitySource).toBe('assumed')
+    expect(at(basin.result, '0,2,0')?.notes).toEqual(['ポンプが送る液体は 40 mB/秒（ほかの行き先と分けた量）。1回に 250 mB 使うので、1分に 9.6 回まで'])
+    expect(messages(basin.log)).toContain('液体の管の行き先が2つ以上あるので、ほかの行き先（スパウト・ベイスン・ほかの Mod のブロックなど）も受け取り続けるとして、送る量を分けた')
+    // 上が液体を抜くポンプのないタンクなら、満杯になったあとは 4 mB 全部がスパウトへ（仮定にしない）
+    const tank = trace(rig('create:fluid_tank'), [port([0, 0, 0], 'minecraft:dirt')], { '2,2,0': 8 }, grass(250))
+    expect(at(tank.result, '0,2,0')?.capacityPerMinute).toBeCloseTo(19.2)
+    expect(at(tank.result, '0,2,0')?.capacitySource).toBe('builtin')
+    expect(at(tank.result, '0,2,0')?.notes).toEqual([
+      'ポンプが送る液体は 80 mB/秒（ほかの行き先と分けた・満杯になる行き先の分が回ってきた量）。1回に 250 mB 使うので、1分に 19 回まで',
+    ])
+  })
+
+  it('[TP-SMART-FLUID-PIPE] スパウトへの管のスマートな液体の管のフィルターで液体が決まらなければ、通すとして仮定に載せる', () => {
+    // スパウト (0,2,0) ← 西へ押すポンプ (1,2,0) ← 横のスマートな液体の管 (2,2,0) ← 水
     const fx = blueprintFixture({ size: [4, 4, 1] })
       .place([0, 0, 0], 'create:depot')
       .place([0, 2, 0], 'create:spout', {}, forgeEmpty)
-      .place([1, 2, 0], 'create:fluid_pipe', TEE)
-      .place([1, 3, 0], 'create:fluid_tank', { bottom: 'true', top: 'true', shape: 'window' })
-      .place([2, 2, 0], 'create:mechanical_pump', WEST_PUMP)
+      .place([1, 2, 0], 'create:mechanical_pump', WEST_PUMP)
+      .place([2, 2, 0], 'create:smart_fluid_pipe', { face: 'floor', facing: 'east', powered: 'false', waterlogged: 'false' }, nbt.compound({ Filter: nbt.compound({ id: nbt.string('x:jar'), Count: nbt.byte(1) }) }))
       .place([3, 2, 0], 'minecraft:water', { level: '0' })
-    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:dirt')], { '2,2,0': 8 }, grass(250))
-    expect(at(result, '0,2,0')?.capacityPerMinute).toBeCloseTo(9.6)
-    expect(at(result, '0,2,0')?.capacitySource).toBe('assumed')
-    expect(at(result, '0,2,0')?.notes).toEqual(['ポンプが送る液体は 40 mB/秒（ほかの行き先と等しく分けた量）。1回に 250 mB 使うので、1分に 9.6 回まで'])
-    expect(messages(log)).toContain('液体の管の行き先が2つ以上あるので、ほかの行き先も受け取り続けるとして、送る量を等しく分けた')
+    const jar = recipe('x:empty_jar', 'emptying', 'x:jar', 'x:empty')
+    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 256 }, book(jar, ...grass(250).recipes))
+    expect(at(result, '0,2,0')?.capacityPerMinute).toBe(60)
+    expect(messages(log)).toContain('スマートな液体の管のフィルター x:jar から抜く液体が決まらない（Modpack のレシピがない・レシピに液体が書いていない）ので、液体を通すとした')
   })
 })
 
@@ -146,7 +169,11 @@ describe('アイテムドレイン（TP-ITEM-DRAIN-RATE）', () => {
     expect(at(bucket.result, '0,0,0')?.capacityPerMinute).toBeCloseTo(9.6)
     expect(sinkOf(bucket.result, '0,0,0', 'minecraft:bucket')).toBeCloseTo(0.16)
     expect(at(bucket.result, '0,0,0')?.notes).toContain('ポンプが送る液体は 160 mB/秒。1回に 81000 droplet 使うので、1分に 9.6 回まで')
-    expect(messages(bucket.log)).toEqual(['アイテムドレインで抜いた液体は、つながった管から抜けるとした', '抜いた液体の行き先は、受け取り続けるとした'])
+    // ポンプの先は設計図の外なので、行き先は受け取り続けるとする
+    expect(messages(bucket.log)).toEqual([
+      'アイテムドレインで抜いた液体は、つながった管から抜けるとした',
+      '抜いた液体の行き先（ほかの Mod のブロック・設計図の外など）は、受け取り続けるとした',
+    ])
     expect(bucket.result.line?.bottleneck?.machine).toBe('アイテムドレイン')
     // Fabric の瓶1本は 27000 droplet：8 × 81 × 1200 ÷ 27000 = 28.8 個/分。6.0 は 250 mB：38.4 個/分
     const potion = trace(rig(), [port([0, 0, 0], 'minecraft:potion')], { '0,0,1': 16 }, null)
@@ -156,6 +183,39 @@ describe('アイテムドレイン（TP-ITEM-DRAIN-RATE）', () => {
     // 速いポンプなら 60 個/分
     const fast = trace(rig(), [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,1': 256 }, null)
     expect(at(fast.result, '0,0,0')?.capacityPerMinute).toBe(60)
+  })
+
+  it('[TP-ITEM-DRAIN-RATE][TP-PUMP-SHARE] 抜いた液体は、行き先が受け取る分だけ運び出す。液体を抜くポンプのないタンクへ送れば、ドレインは止まる', () => {
+    // ドレイン (0,0,0) ← 南へ押すポンプ (0,0,1) → タンク (0,0,2) → 南へ押すポンプ (0,0,3) → クリエイティブの液体タンク (0,0,4)
+    const tank = { bottom: 'true', top: 'true', shape: 'window' }
+    const chain = (outlet: boolean) => {
+      const fx = blueprintFixture({ size: [1, 1, 5] })
+        .place([0, 0, 0], 'create:item_drain')
+        .place([0, 0, 1], 'create:mechanical_pump', { facing: 'south', waterlogged: 'false' })
+        .place([0, 0, 2], 'create:fluid_tank', tank)
+      if (outlet) fx.place([0, 0, 3], 'create:mechanical_pump', { facing: 'south', waterlogged: 'false' }).place([0, 0, 4], 'create:creative_fluid_tank', tank)
+      return fx
+    }
+    // 64 RPM のポンプは 32 mB/tick 取り出すが、タンクからは 16 RPM のポンプが 8 mB/tick しか抜かないので、8 mB/tick（バケツは 9.6 個/分）
+    const limited = trace(chain(true), [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,1': 64, '0,0,3': 16 }, null)
+    expect(at(limited.result, '0,0,0')?.capacityPerMinute).toBeCloseTo(9.6)
+    expect(at(limited.result, '0,0,0')?.capacitySource).toBe('builtin')
+    expect(at(limited.result, '0,0,0')?.notes).toContain('ポンプが送る液体は 160 mB/秒（行き先が受け取る分だけ運び出す量）。1回に 81000 droplet 使うので、1分に 9.6 回まで')
+    expect(messages(limited.log)).toEqual(['アイテムドレインで抜いた液体は、つながった管から抜けるとした'])
+    // 液体を抜くポンプのないタンクは満杯になるので、運び出されない
+    const jammed = trace(chain(false), [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,1': 64 }, null)
+    expect(jammed.result.issues.map((i) => i.message)).toContain(
+      '物がここで止まり、ベルトが詰まります。アイテムドレインから吸うポンプの先の行き先が、どれも液体を受け取らない（液体を抜くポンプのないタンク・開いた口など）ので、抜いた液体は運び出されず、タンク（1500 mB）が満杯になると、物はドレインの真ん中で止まる',
+    )
+  })
+
+  it('[TP-ITEM-DRAIN-RATE][TP-SMART-FLUID-PIPE] ドレインから液体を抜く管のスマートな液体の管は、抜いた液体を通すとして仮定に載せる', () => {
+    const fx = blueprintFixture({ size: [1, 1, 3] })
+      .place([0, 0, 0], 'create:item_drain')
+      .place([0, 0, 1], 'create:smart_fluid_pipe', { face: 'floor', facing: 'south', powered: 'false', waterlogged: 'false' })
+      .place([0, 0, 2], 'create:mechanical_pump', { facing: 'south', waterlogged: 'false' })
+    const { log } = trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,2': 16 }, null)
+    expect(messages(log)).toContain('アイテムドレインから液体を抜く管のスマートな液体の管は、抜いた液体を通すとした')
   })
 
   it('[TP-ITEM-DRAIN-RATE] 回転数の分からないポンプでは抑えず、回っているとして仮定に載せる', () => {

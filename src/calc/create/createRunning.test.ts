@@ -54,7 +54,7 @@ function pipeProps(...faces: string[]): Record<string, string> {
 }
 
 /** 管の先が設計図の外へ続く（外から水が来るとみなす）ときの仮定 */
-const WATER_ASSUMED = 'ボイラーの管の先をたどれない（設計図の外・スマート管・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした'
+const WATER_ASSUMED = 'ボイラーの管の先をたどれない（設計図の外・ほかの Mod のブロック）ので、水が足りるだけ入るとみなした'
 /** 管がポンプを通って水に届くが、ポンプの回転数がまだ分からないときの仮定（ST-RUN-BOILER-WATER-FLOW） */
 const WATER_PUMPED = 'ポンプの回転数が分からないので、ボイラーの水は足りているとみなした'
 
@@ -300,7 +300,8 @@ describe('動かしたとき：ボイラーの水と燃料（#279）', () => {
       // facing が x なら、管の軸は y・z の 2 つ目（axis_along_first=true）が z
       { id: 'create:fluid_valve', props: { facing: 'east', axis_along_first: 'true', enabled: 'true' } },
       { id: 'create:mechanical_pump', props: { facing: 'south' } },
-      { id: 'create:smart_fluid_pipe', props: { face: 'wall', facing: 'south' } },
+      // スマートな液体の管は、壁に付けると縦（y）、床・天井なら facing の軸（TP-SMART-FLUID-PIPE）
+      { id: 'create:smart_fluid_pipe', props: { face: 'floor', facing: 'south', powered: 'false' } },
     ]
     for (const block of inlets) {
       const { r, shaft } = withInlet(block)
@@ -314,6 +315,8 @@ describe('動かしたとき：ボイラーの水と燃料（#279）', () => {
       { id: 'create:fluid_valve', props: {} },
       { id: 'create:mechanical_pump', props: { facing: 'up' } },
       { id: 'create:mechanical_pump', props: {} },
+      // 壁に付けたスマートな液体の管は縦（y）なので、北のタンクにつながらない
+      { id: 'create:smart_fluid_pipe', props: { face: 'wall', facing: 'south', powered: 'false' } },
       { id: 'create:andesite_casing' },
       { id: 'minecraft:stone' },
     ]
@@ -449,21 +452,74 @@ describe('動かしたとき：ボイラーの水と燃料（#279）', () => {
       expect(r.notes).not.toContain(WATER_PUMPED)
     })
 
-    it('水の管の行き先がほかにもあれば、等しく分けたとして仮定に載せる', async () => {
-      // ポンプ (1,6,2) とボイラーの間の管 (1,5,2) が北のタンク (1,5,1) へも分かれる
-      const f = blueprintFixture({ size: [6, 9, 5] })
-      boiler(f, { at: [1, 1, 2], pipe: false })
-      const shaft = engine(f, [1, 1, 2], 'east', 'y')
-      f.place([1, 5, 2], 'create:fluid_pipe', pipeProps('down', 'up', 'north'))
-      f.place([1, 5, 1], 'create:fluid_tank', { bottom: 'true', top: 'true', shape: 'window' })
-      f.place([1, 6, 2], 'create:mechanical_pump', { facing: 'down', waterlogged: 'false' })
-      f.place([1, 7, 2], 'minecraft:water', { level: '0' })
-      f.place([2, 6, 2], 'create:cogwheel', { axis: 'y', waterlogged: 'false' })
-      f.place([2, 5, 2], 'create:creative_motor', { facing: 'up' }, nbt.compound({ ScrollValue: nbt.int(64) }))
-      const r = await solve(f.toBlueprint())
-      // 64 RPM は 32 mB/tick。2つで分けて 16 mB/tick なので、上限 1
-      expect(r.rpm(shaft)).toBe(64)
-      expect(r.notes).toContain('水の管の行き先が2つ以上あるので、ほかの行き先も受け取り続けるとして、送る量を等しく分けた')
+    it('[TP-PUMP-SHARE] 水の管の行き先がほかにもあれば、受け取り続ける行き先とは分けて仮定に載せ、満杯になるタンクの分はボイラーへ回す', async () => {
+      // ポンプ (1,6,2) とボイラーの間の管 (1,5,2) が北の other (1,5,1) へも分かれる
+      const run = async (other: string) => {
+        const f = blueprintFixture({ size: [6, 9, 5] })
+        boiler(f, { at: [1, 1, 2], pipe: false })
+        const shaft = engine(f, [1, 1, 2], 'east', 'y')
+        f.place([1, 5, 2], 'create:fluid_pipe', pipeProps('down', 'up', 'north'))
+        f.place([1, 5, 1], other, other === 'create:fluid_tank' ? { bottom: 'true', top: 'true', shape: 'window' } : {})
+        f.place([1, 6, 2], 'create:mechanical_pump', { facing: 'down', waterlogged: 'false' })
+        f.place([1, 7, 2], 'minecraft:water', { level: '0' })
+        f.place([2, 6, 2], 'create:cogwheel', { axis: 'y', waterlogged: 'false' })
+        f.place([2, 5, 2], 'create:creative_motor', { facing: 'up' }, nbt.compound({ ScrollValue: nbt.int(64) }))
+        return { r: await solve(f.toBlueprint()), shaft }
+      }
+      const shared = '水の管の行き先が2つ以上あるので、ほかの行き先（スパウト・ベイスンなど）も受け取り続けるとして、送る量を分けた'
+      // 64 RPM は 32 mB/tick。ベイスン（受け取り続けるとする）と分けて 16 mB/tick
+      const basin = await run('create:basin')
+      expect(basin.r.rpm(basin.shaft)).toBe(64)
+      expect(basin.r.notes).toContain(shared)
+      // 液体を抜くポンプのないタンクは満杯になるので、32 mB/tick 全部がボイラーへ（仮定にしない）
+      const tank = await run('create:fluid_tank')
+      expect(tank.r.rpm(tank.shaft)).toBe(64)
+      expect(tank.r.notes).not.toContain(shared)
+    })
+
+    it('[TP-SMART-FLUID-PIPE] ボイラーへの水の管のスマートな液体の管は、フィルターが水を通すときだけ水を通す。分かれた先の管が水を通さなければ、その行き先と分けない', async () => {
+      const filter = (item: string) => nbt.compound({ Filter: nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) }) })
+      // ポンプ (1,6,2) とボイラーの間に、縦のスマートな液体の管 (1,5,2)
+      const run = async (item: string) => {
+        const f = blueprintFixture({ size: [6, 9, 5] })
+        boiler(f, { at: [1, 1, 2], pipe: false })
+        const shaft = engine(f, [1, 1, 2], 'east', 'y')
+        f.place([1, 5, 2], 'create:smart_fluid_pipe', { face: 'wall', facing: 'north', powered: 'false', waterlogged: 'false' }, filter(item))
+        f.place([1, 6, 2], 'create:mechanical_pump', { facing: 'down', waterlogged: 'false' })
+        f.place([1, 7, 2], 'minecraft:water', { level: '0' })
+        f.place([2, 6, 2], 'create:cogwheel', { axis: 'y', waterlogged: 'false' })
+        f.place([2, 5, 2], 'create:creative_motor', { facing: 'up' }, nbt.compound({ ScrollValue: nbt.int(64) }))
+        return { r: await solve(f.toBlueprint()), shaft }
+      }
+      const water = await run('minecraft:water_bucket')
+      expect(water.r.rpm(water.shaft)).toBe(64)
+      const lava = await run('minecraft:lava_bucket')
+      expect(lava.r.rpm(lava.shaft)).toBe(0)
+      expect(lava.r.issues).toContain('ボイラーへの水の管にあるスマートな液体の管のフィルターが、水を通しません。フィルターを外すか、水のバケツにしてください')
+      // フィルターの物から抜く液体が決まらなければ、通すとして仮定に載せる
+      const jar = await run('x:jar')
+      expect(jar.r.rpm(jar.shaft)).toBe(64)
+      expect(jar.r.notes).toContain('スマートな液体の管のフィルター x:jar から抜く液体が決まらない（Modpack のレシピがない・レシピに液体が書いていない）ので、水を通すとした')
+
+      // 分かれる管 (1,5,2) の北に、溶岩だけを通すスマートな液体の管 (1,5,1) とベイスン (1,5,0)
+      const branch = async (item: string) => {
+        const f = blueprintFixture({ size: [6, 9, 5] })
+        boiler(f, { at: [1, 1, 2], pipe: false })
+        const shaft = engine(f, [1, 1, 2], 'east', 'y')
+        f.place([1, 5, 2], 'create:fluid_pipe', pipeProps('down', 'up', 'north'))
+        f.place([1, 5, 1], 'create:smart_fluid_pipe', { face: 'floor', facing: 'north', powered: 'false', waterlogged: 'false' }, filter(item))
+        f.place([1, 5, 0], 'create:basin', {})
+        f.place([1, 6, 2], 'create:mechanical_pump', { facing: 'down', waterlogged: 'false' })
+        f.place([1, 7, 2], 'minecraft:water', { level: '0' })
+        f.place([2, 6, 2], 'create:cogwheel', { axis: 'y', waterlogged: 'false' })
+        f.place([2, 5, 2], 'create:creative_motor', { facing: 'up' }, nbt.compound({ ScrollValue: nbt.int(64) }))
+        const r = await solve(f.toBlueprint())
+        expect(r.rpm(shaft)).toBe(64)
+        return r.notes
+      }
+      const shared = '水の管の行き先が2つ以上あるので、ほかの行き先（スパウト・ベイスンなど）も受け取り続けるとして、送る量を分けた'
+      expect(await branch('minecraft:lava_bucket')).not.toContain(shared)
+      expect(await branch('minecraft:water_bucket')).toContain(shared)
     })
   })
 

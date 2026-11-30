@@ -7,7 +7,7 @@ import { RECIPE_FORMATS, isKnownRecipeType, readRecipe, recipeFormat, type Proce
 import type { ScriptError, ScriptRunInput, UnsupportedCall } from './scriptTypes'
 import { snakeCase } from './scriptRecipes'
 import { isSvalInternalName } from './svalNames'
-import { ScriptFluid, ScriptItem, itemOf, toPlainJson, toScriptItems, toSingleId, withNamespace } from './scriptValues'
+import { ScriptFluid, ScriptItem, fluidAmountOf, itemOf, toPlainJson, toScriptItems, toSingleId, withNamespace } from './scriptValues'
 
 /** 呼ぶイベントの処理（登録したファイルと一緒に覚える） */
 interface Handler {
@@ -181,8 +181,9 @@ export class FakeKubeJs {
     }
     const fluid = new Proxy(Object.create(null) as Record<string, unknown>, {
       get: (_t, key) => {
-        if (key === 'of') return (id: unknown) => new ScriptFluid(String(id))
-        if (typeof key === 'string') return () => new ScriptFluid(`minecraft:${key}`)
+        // `Fluid.of(id, 量)`・`Fluid.water(量)`（TP-KJS-FLUIDS）
+        if (key === 'of') return (id: unknown, amount?: unknown) => new ScriptFluid(String(id), fluidAmountOf(amount))
+        if (typeof key === 'string') return (amount?: unknown) => new ScriptFluid(`minecraft:${key}`, fluidAmountOf(amount))
         return undefined
       },
     })

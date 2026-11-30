@@ -5,7 +5,7 @@ import type { Blueprint } from '../../domain/blueprint'
 import type { Direction } from '../../domain/direction'
 import { nbt, type RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
-import { faceKey, pipeFaces, PipePressure, pumpFront, totalSupply, transferPerTick, type PipeFace } from './pipePressure'
+import { faceKey, pipeFaces, PipePressure, pumpFront, transferPerTick, type PipeFace } from './pipePressure'
 
 type Piece = readonly [string, Record<string, string>?, RawNbt?]
 
@@ -33,7 +33,13 @@ function row(pieces: readonly (Piece | null)[], size: Vec3 = [pieces.length, 1, 
 /** x ごとの回転数 */
 const speeds = (map: Record<number, number | null>) => (p: Vec3) => (p[0] in map ? map[p[0]]! : null)
 const at = (x: number) => (p: Vec3) => p[0] === x
-const supplied = (perTick: number, reduced = false, shared = false) => ({ perTick, reduced, shared })
+const supplied = (perTick: number, reduced = false, shared = false, more: { split?: boolean; full?: boolean } = {}) => ({
+  perTick,
+  reduced,
+  split: more.split ?? shared,
+  shared,
+  full: more.full ?? false,
+})
 /** 水 (0) → 東へ押すポンプ (1) の、吸う口 */
 const PUMP_SOURCE: PipeFace = { pos: [1, 0, 0], dir: 'west' }
 
@@ -166,14 +172,17 @@ describe('[TP-PUMP-PRESSURE] 圧力の分かれ方', () => {
 
 describe('[TP-PUMP-FLOW] 行き先と直列のポンプ', () => {
   it('行き先が2つ以上なら等しく分ける。こちらの口が2つなら2つ分', () => {
-    // ポンプ (1) の先の管 (2) が東のタンク (3) と上のタンク (2,1,0) に分かれる
-    const fx = blueprintFixture({ size: [4, 2, 1] })
-      .place([0, 0, 0], WATER[0], WATER[1])
-      .place([1, 0, 0], 'create:mechanical_pump', { facing: 'east', ...W })
-      .place([2, 0, 0], ...(pipe('west', 'east', 'up') as [string, Record<string, string>]))
-      .place([3, 0, 0], TANK[0], TANK[1])
-      .place([2, 1, 0], TANK[0], TANK[1])
-    const pp = new PipePressure(fx.toBlueprint(), () => 32, 16)
+    // ポンプ (1) の先の管 (2) が東の行き先 (3) と上の行き先 (2,1,0) に分かれる
+    const tee = (other: Piece) =>
+      blueprintFixture({ size: [4, 2, 1] })
+        .place([0, 0, 0], WATER[0], WATER[1])
+        .place([1, 0, 0], 'create:mechanical_pump', { facing: 'east', ...W })
+        .place([2, 0, 0], ...(pipe('west', 'east', 'up') as [string, Record<string, string>]))
+        .place([3, 0, 0], TANK[0], TANK[1])
+        .place([2, 1, 0], other[0], other[1] ?? {})
+        .toBlueprint()
+    // 上がベイスン（受け取り続けるとする）なら等しく分ける
+    const pp = new PipePressure(tee(['create:basin']), () => 32, 16)
     expect(pp.supplyTo(PUMP_SOURCE, (p) => p[0] === 3)).toEqual(supplied(8, false, true))
     expect(pp.supplyTo(PUMP_SOURCE, (p) => p[0] >= 2)).toEqual(supplied(16, false, false))
   })
@@ -211,8 +220,123 @@ describe('[TP-PUMP-FLOW] 行き先と直列のポンプ', () => {
   })
 
   it('出どころの口ごとの量を足す。口がない・どれかが分からなければ null', () => {
-    expect(totalSupply([supplied(8), supplied(4, true), supplied(2, false, true)])).toEqual(supplied(14, true, true))
-    expect(totalSupply([])).toBeNull()
-    expect(totalSupply([supplied(8), null])).toBeNull()
+    // 水 (0,0,0)・(0,0,2) から、東へ押すポンプ (1,0,0)・(1,0,2) が、管で合わさってタンク (3,0,1) へ
+    const f = blueprintFixture({ size: [4, 1, 3] })
+    const place = (p: Vec3, piece: Piece) => f.place(p, piece[0], piece[1] ?? {})
+    place([0, 0, 0], WATER)
+    place([0, 0, 2], WATER)
+    place([1, 0, 0], pump('east'))
+    place([1, 0, 2], pump('east'))
+    place([2, 0, 0], pipe('west', 'south'))
+    place([2, 0, 2], pipe('west', 'north'))
+    place([2, 0, 1], pipe('north', 'south', 'east'))
+    place([3, 0, 1], TANK)
+    const both: PipeFace[] = [PUMP_SOURCE, { pos: [1, 0, 2], dir: 'west' }]
+    expect(new PipePressure(f.toBlueprint(), speeds({ 1: 32 }), 16).supplyFrom(both, (p) => p[0] === 3)).toEqual(supplied(32))
+    expect(new PipePressure(f.toBlueprint(), () => 32, 16).supplyFrom([], at(3))).toBeNull()
+    expect(new PipePressure(f.toBlueprint(), (p) => (p[2] === 0 ? 32 : null), 16).supplyFrom(both, at(3))).toBeNull()
+  })
+})
+
+describe('満杯になる行き先の分を回す（TP-PUMP-SHARE。#322）', () => {
+  /**
+   * 水 (0,0,0) → 東へ押すポンプ (1,0,0) → 分かれる管 (2,0,0) → 東のベイスン (3,0,0)（こちらの行き先）。
+   * 管の上 (2,1,0) に other、その上 (2,2,0) に上へ押すポンプ（outlet のとき）、その上 (2,3,0) にクリエイティブの液体タンク
+   */
+  const rig = (other: Piece, outlet = true) => {
+    const f = blueprintFixture({ size: [4, 4, 1] })
+    const place = (p: Vec3, piece: Piece) => f.place(p, piece[0], piece[1] ?? {}, piece[2])
+    place([0, 0, 0], WATER)
+    place([1, 0, 0], pump('east'))
+    place([2, 0, 0], pipe('west', 'east', 'up'))
+    place([3, 0, 0], ['create:basin'])
+    place([2, 1, 0], other)
+    if (outlet) {
+      place([2, 2, 0], pump('up'))
+      place([2, 3, 0], ['create:creative_fluid_tank', TANK[1]])
+    }
+    return f.toBlueprint()
+  }
+  const ours = (p: Vec3) => p[0] === 3
+  /** 東へ押すポンプは 64 RPM（32 mB/tick）、タンクから抜くポンプは top RPM */
+  const speedOf = (top: number | null) => (p: Vec3) => (p[1] === 2 ? top : 64)
+
+  it('[TP-PUMP-SHARE] タンクは抜かれる分だけ受け取り、残りはほかの行き先へ回る。抜かれなければ全部が回る', () => {
+    // 16 RPM で抜くと 8 mB/tick。32 を 16 ずつ分け、タンクは 8 だけ受け取り、残り 24 がベイスンへ
+    expect(new PipePressure(rig(TANK), speedOf(16), 16).supplyFrom([PUMP_SOURCE], ours)).toEqual(supplied(24, false, false, { split: true, full: true }))
+    // 抜くポンプが止まっていれば、32 全部
+    expect(new PipePressure(rig(TANK), speedOf(0), 16).supplyFrom([PUMP_SOURCE], ours)).toEqual(supplied(32, false, false, { split: true, full: true }))
+    expect(new PipePressure(rig(TANK, false), speedOf(16), 16).supplyFrom([PUMP_SOURCE], ours)).toEqual(supplied(32, false, false, { split: true, full: true }))
+    // 速く抜けば、等しく分けた 16
+    expect(new PipePressure(rig(TANK), speedOf(256), 16).supplyFrom([PUMP_SOURCE], ours)).toEqual(supplied(16, false, false, { split: true }))
+  })
+
+  it('[TP-PUMP-SHARE] クリエイティブの液体タンクは全部受け取る。抜くポンプの回転数が分からなければ、受け取り続けるとする（仮定）', () => {
+    expect(new PipePressure(rig(['create:creative_fluid_tank', TANK[1]], false), speedOf(16), 16).supplyFrom([PUMP_SOURCE], ours)).toEqual(
+      supplied(16, false, false, { split: true }),
+    )
+    expect(new PipePressure(rig(TANK), speedOf(null), 16).supplyFrom([PUMP_SOURCE], ours)).toEqual(supplied(16, false, true))
+    // アイテムドレインも抜かれる分だけ受け取る
+    expect(new PipePressure(rig(['create:item_drain'], false), speedOf(16), 16).supplyFrom([PUMP_SOURCE], ours)).toEqual(
+      supplied(32, false, false, { split: true, full: true }),
+    )
+  })
+
+  it('[TP-PUMP-SHARE] 液体タンクの組（Controller が同じ・隣り合う）は1つの行き先。抜く先が設計図の外なら、受け取り続けるとする（仮定）', () => {
+    // 管の上 (2,1,0) と東 (3,1,0) の2つのタンクが1つの組。組は東のポンプ (3,2,0) から抜かれる
+    const controller = nbt.compound({ Controller: nbt.intArray([2, 1, 0]) })
+    const f = blueprintFixture({ size: [4, 3, 1] })
+    const place = (p: Vec3, piece: Piece) => f.place(p, piece[0], piece[1] ?? {}, piece[2])
+    place([0, 0, 0], WATER)
+    place([1, 0, 0], pump('east'))
+    place([2, 0, 0], pipe('west', 'east', 'up'))
+    place([3, 0, 0], ['create:basin'])
+    place([2, 1, 0], [TANK[0], TANK[1], controller])
+    place([3, 1, 0], [TANK[0], TANK[1], controller])
+    place([3, 2, 0], pump('up'))
+    // 抜くポンプの先は設計図の外なので、ポンプが抜く 8 mB/tick を受け取り続けるとする。残り 24 がベイスンへ
+    expect(new PipePressure(f.toBlueprint(), speedOf(16), 16).supplyFrom([PUMP_SOURCE], ours)).toEqual(supplied(24, false, true, { full: true }))
+    // 抜くポンプが止まっていれば、組は満杯になる
+    expect(new PipePressure(f.toBlueprint(), speedOf(0), 16).supplyFrom([PUMP_SOURCE], ours)).toEqual(supplied(32, false, false, { split: true, full: true }))
+  })
+
+  it('[TP-PUMP-SHARE] 出どころの口が2つあれば、前の口が入れた分を引いて、満杯になる行き先を決める', () => {
+    // 水 (0,0,0)・(0,0,2) から東へ押すポンプ (1,0,0)・(1,0,2)。管で合わさって分かれる管 (3,0,1) へ。東 (4,0,1) にベイスン、
+    // 上 (3,1,1) にタンク、その上 (3,2,1) に上へ押すポンプ、その上 (3,3,1) にクリエイティブの液体タンク
+    const f = blueprintFixture({ size: [5, 4, 3] })
+    const place = (p: Vec3, piece: Piece) => f.place(p, piece[0], piece[1] ?? {}, piece[2])
+    place([0, 0, 0], WATER)
+    place([0, 0, 2], WATER)
+    place([1, 0, 0], pump('east'))
+    place([1, 0, 2], pump('east'))
+    place([2, 0, 0], pipe('west', 'south'))
+    place([2, 0, 2], pipe('west', 'north'))
+    place([2, 0, 1], pipe('north', 'south', 'east'))
+    place([3, 0, 1], pipe('west', 'east', 'up'))
+    place([4, 0, 1], ['create:basin'])
+    place([3, 1, 1], TANK)
+    place([3, 2, 1], pump('up'))
+    place([3, 3, 1], ['create:creative_fluid_tank', TANK[1]])
+    const both: PipeFace[] = [PUMP_SOURCE, { pos: [1, 0, 2], dir: 'west' }]
+    // 1つ目の口：タンク 8・ベイスン 24。2つ目の口：タンクは残り 0 なので、ベイスン 32
+    const pp = new PipePressure(f.toBlueprint(), (p) => (p[1] === 2 ? 16 : 64), 16)
+    expect(pp.supplyFrom(both, (p) => p[0] === 4)).toEqual(supplied(56, false, false, { split: true, full: true }))
+  })
+
+  it('[TP-PUMP-SHARE][TP-SMART-FLUID-PIPE] 液体を通さないスマートな液体の管の先の行き先とは分けない', () => {
+    // 管の上 (2,1,0) に縦のスマートな液体の管、その上 (2,2,0) にベイスン
+    const f = blueprintFixture({ size: [4, 3, 1] })
+    const place = (p: Vec3, piece: Piece) => f.place(p, piece[0], piece[1] ?? {}, piece[2])
+    place([0, 0, 0], WATER)
+    place([1, 0, 0], pump('east'))
+    place([2, 0, 0], pipe('west', 'east', 'up'))
+    place([3, 0, 0], ['create:basin'])
+    place([2, 1, 0], ['create:smart_fluid_pipe', { face: 'wall', facing: 'north', ...W }])
+    place([2, 2, 0], ['create:basin'])
+    const pp = new PipePressure(f.toBlueprint(), () => 64, 16)
+    expect(pp.supplyFrom([PUMP_SOURCE], ours, () => false)).toEqual(supplied(32))
+    expect(pp.supplyFrom([PUMP_SOURCE], ours)).toEqual(supplied(16, false, true))
+    // 行き先にこちらのブロックがなければ null
+    expect(pp.supplyFrom([PUMP_SOURCE], (p) => p[0] === 9)).toBeNull()
   })
 })
