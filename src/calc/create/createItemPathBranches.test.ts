@@ -444,7 +444,7 @@ describe('デプロイヤー・ファンネル', () => {
     // Modpack がなければタグは分からないので、通して仮定に載せる
     const noPack = trace(fx(inTag), [port([0, 1, 0], 'minecraft:stone')], {}, null)
     expect(sinkOf(noPack.result, '0,0,1', 'minecraft:stone')).toBe(1)
-    expect(messages(noPack.log)).toContain('属性フィルターの属性「in_tag（#c:ores）」は物の ID とタグでは決まらないので、物を通すとした')
+    expect(messages(noPack.log)).toContain('属性フィルターの属性「in_tag（#c:ores）」は物の ID・タグ・レシピでは決まらないので、物を通すとした')
   })
 
   it('上向きの取り出すファンネルは、口の前（上）に置く', () => {

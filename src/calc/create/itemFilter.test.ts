@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { nbt, type NbtCompound } from '../../domain/nbt'
 import { createTags } from './createBlockTags'
 import { testFilter } from './itemFilter'
+import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 
 /** 1.18.2 のアイテムスタック */
 const stack = (id: string, tag?: NbtCompound): NbtCompound =>
@@ -147,7 +148,7 @@ describe('属性フィルター（#316）', () => {
   })
 
   it('[TP-FILTER-ATTRIBUTE] 決まらない属性は、ほかの属性で結果が決まらなければ通して仮定に載せる', () => {
-    const unknown = '属性フィルターの属性「has_enchant」は物の ID とタグでは決まらない'
+    const unknown = '属性フィルターの属性「has_enchant」は物の ID・タグ・レシピでは決まらない'
     expect(testFilter(legacy(0, [legacyEnchant]), 'minecraft:stone', TAGS)).toEqual({ pass: true, unknown })
     // どれか1つ：合う属性があれば決まる。なければ決まらない
     expect(testFilter(legacy(0, [legacyEnchant, legacyTag('c', 'ingots')]), 'minecraft:iron_ingot', TAGS)).toEqual({ pass: true, unknown: null })
@@ -160,13 +161,55 @@ describe('属性フィルター（#316）', () => {
     // Modpack がなければ in_tag は決まらない。added_by は ID だけで決まる
     expect(testFilter(legacy(0, [legacyTag('c', 'ingots')]), 'minecraft:iron_ingot')).toEqual({
       pass: true,
-      unknown: '属性フィルターの属性「in_tag（#c:ingots）」は物の ID とタグでは決まらない',
+      unknown: '属性フィルターの属性「in_tag（#c:ingots）」は物の ID・タグ・レシピでは決まらない',
     })
     expect(testFilter(legacy(0, [legacyMod('create')]), 'create:brass_ingot')).toEqual({ pass: true, unknown: null })
     expect(testFilter(legacy(0, [legacyMod('minecraft')]), 'stone')).toEqual({ pass: true, unknown: null })
     // standard_trait（性質）も決まらない
     const placeable = nbt.compound({ standard_trait: nbt.compound({ PLACEABLE: nbt.byte(1) }), Inverted: nbt.byte(0) })
-    expect(testFilter(legacy(0, [placeable]), 'minecraft:stone', TAGS).unknown).toBe('属性フィルターの属性「standard_trait」は物の ID とタグでは決まらない')
+    expect(testFilter(legacy(0, [placeable]), 'minecraft:stone', TAGS).unknown).toBe('属性フィルターの属性「standard_trait（PLACEABLE）」は物の ID・タグ・レシピでは決まらない')
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 洗える・憑依できる・砕ける・焼ける・燻せる・溶鉱炉で焼ける性質は、物を材料にするレシピで決める。堆肥は本体の表で決める（#308）', () => {
+    const r = (type: string, items: string[], tags: string[] = []): ProcessingRecipe => ({ id: `x:${type}`, type, items, tags, duration: 0, results: [] })
+    const book: RecipeBook = {
+      recipes: [
+        r('create:splashing', ['minecraft:gravel']),
+        r('create:haunting', ['minecraft:soul_sand']),
+        r('create:milling', ['minecraft:wheat']),
+        r('minecraft:smelting', [], ['c:ingots']),
+        r('minecraft:smoking', ['minecraft:beef']),
+        r('minecraft:blasting', ['minecraft:raw_iron'], ['c:missing']),
+      ],
+      scriptsChangeRecipes: false,
+      itemTags: { 'c:ingots': ['minecraft:iron_ingot'] },
+    }
+    const facts = { item: TAGS.item, recipes: book }
+    const trait = (name: string) => nbt.compound({ standard_trait: nbt.compound({ [name]: nbt.byte(1) }), Inverted: nbt.byte(0) })
+    const pass = (filter: NbtCompound, item: string) => testFilter(filter, item, facts)
+    expect(pass(legacy(0, [trait('WASHABLE')]), 'minecraft:gravel')).toEqual({ pass: true, unknown: null })
+    expect(pass(legacy(0, [trait('WASHABLE')]), 'minecraft:stone')).toEqual({ pass: false, unknown: null })
+    expect(pass(legacy(0, [trait('HAUNTABLE')]), 'minecraft:soul_sand').pass).toBe(true)
+    expect(pass(legacy(0, [trait('CRUSHABLE')]), 'minecraft:wheat').pass).toBe(true)
+    expect(pass(legacy(0, [trait('SMELTABLE')]), 'minecraft:iron_ingot').pass).toBe(true)
+    expect(pass(legacy(0, [trait('SMOKABLE')]), 'minecraft:beef').pass).toBe(true)
+    expect(pass(legacy(0, [trait('BLASTABLE')]), 'minecraft:beef').pass).toBe(false)
+    // 名前が2つあれば StandardTraits の順で最初のもの（PLACEABLE は決まらない）
+    const two = nbt.compound({ standard_trait: nbt.compound({ WASHABLE: nbt.byte(1), PLACEABLE: nbt.byte(1) }) })
+    expect(pass(legacy(0, [two]), 'minecraft:gravel').unknown).toBe('属性フィルターの属性「standard_trait（PLACEABLE）」は物の ID・タグ・レシピでは決まらない')
+    // 知らない性質の名前
+    expect(pass(legacy(0, [trait('SHINY')]), 'minecraft:gravel').unknown).toBe('属性フィルターの属性「standard_trait」は物の ID・タグ・レシピでは決まらない')
+    // 堆肥：本体の表にあれば合う。本体の物で表になければ合わない。Mod の物は決まらない
+    expect(pass(legacy(0, [trait('COMPOSTABLE')]), 'minecraft:wheat_seeds').pass).toBe(true)
+    expect(pass(legacy(0, [trait('COMPOSTABLE')]), 'minecraft:stone')).toEqual({ pass: false, unknown: null })
+    expect(pass(legacy(0, [trait('COMPOSTABLE')]), 'farmersdelight:rice').unknown).not.toBeNull()
+    // 6.0 の ID
+    expect(pass(modern('whitelist_disj', [modernEntry('create:washable', null)]), 'minecraft:gravel').pass).toBe(true)
+    expect(pass(modern('blacklist', [modernEntry('create:crushable', null)]), 'minecraft:wheat').pass).toBe(false)
+    // Modpack のレシピがなければ決まらない
+    expect(testFilter(legacy(0, [trait('WASHABLE')]), 'minecraft:gravel', TAGS).unknown).toBe(
+      '属性フィルターの属性「standard_trait（WASHABLE）」は物の ID・タグ・レシピでは決まらない',
+    )
   })
 
   it('[TP-FILTER-ATTRIBUTE] 0.5.1：tag がない・属性が1つもない（知らない属性だけ）なら、そのものだけを通す', () => {
@@ -207,7 +250,7 @@ describe('属性フィルター（#316）', () => {
     expect(testFilter(empty, 'minecraft:stone', TAGS).pass).toBe(false)
     // 決まらない属性、type のない属性（飛ばす）、value のない in_tag（決まらない）
     expect(testFilter(modern('whitelist_disj', [modernEntry('create:has_enchant', null)]), 'minecraft:stone', TAGS).unknown).toBe(
-      '属性フィルターの属性「create:has_enchant」は物の ID とタグでは決まらない',
+      '属性フィルターの属性「create:has_enchant」は物の ID・タグ・レシピでは決まらない',
     )
     // inverted がなければ反対にしない
     const noInverted = nbt.compound({ attribute: nbt.compound({ type: nbt.string('create:in_tag'), value: nbt.string('c:ingots') }) })
@@ -223,7 +266,7 @@ describe('属性フィルター（#316）', () => {
     expect(testFilter(vanilla, 'create:brass_ingot', TAGS).pass).toBe(false)
     expect(testFilter(vanilla, 'minecraft:enchanted_book', TAGS)).toEqual({
       pass: true,
-      unknown: '属性フィルターの属性「added_by（minecraft）」は物の ID とタグでは決まらない',
+      unknown: '属性フィルターの属性「added_by（minecraft）」は物の ID・タグ・レシピでは決まらない',
     })
     // 0.5.1 は ID の namespace で決まる
     expect(testFilter(legacy(0, [legacyMod('minecraft')]), 'minecraft:enchanted_book', TAGS).pass).toBe(true)

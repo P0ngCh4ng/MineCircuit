@@ -97,13 +97,16 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 属性の照らし方：
   - `in_tag`：物がアイテムのタグに入るか。Modpack のアイテムのタグ（`TP-TAG-SOURCES`）で決める。Modpack がないとき、本体のタグ（`minecraft:`）で本体の jar を読めていないときは決まらない。
   - `added_by`：物を足した Mod。0.5.1 は物の ID の namespace（`Registry.ITEM.getKey`）。6.0 は `getCreatorModId` で、ふつうは ID の namespace だが、本体のエンチャントの本・ポーション（投げる・残留も）・効能付きの矢は中身の Mod になるので決まらない。
-  - ほか（`standard_trait`（0.5.1）・6.0 の `create:placeable` などの性質、`in_item_group`、`has_enchant`、`color`、`has_fluid`、`has_name`、`book_author`、`book_copy`、`shulker_level` など）は、物の NBT・Mod のコード・ワールドのレシピが要るので決まらない。
+  - レシピで決まる性質（#308）：洗える（0.5.1 の `standard_trait` の `WASHABLE`、6.0 の `create:washable`）・憑依できる（`HAUNTABLE`・`create:hauntable`）は、物を材料にする `create:splashing`・`create:haunting` のレシピがあるか（扇風機の `canProcess`）。砕ける（`CRUSHABLE`・`create:crushable`）は `create:crushing` か `create:milling`、焼ける（`SMELTABLE`・`create:smeltable`）は `minecraft:smelting`、燻せる（`SMOKABLE`・`create:smokable`）は `minecraft:smoking`、溶鉱炉で焼ける（`BLASTABLE`・`create:blastable`）は `minecraft:blasting` のレシピがあるか（`testRecipe`）。レシピは Modpack のもの（`TP-RECIPE-SOURCES`）で、材料は物の ID とタグで照らす。Modpack がなければ決まらない。
+  - 堆肥にできる（`COMPOSTABLE`・`create:compostable`）は、本体の堆肥にできる物の表（`TP-COMPOSTER-CHANCE`）にあれば合う。本体の物（`minecraft:`）で表になければ合わない。Mod の物は、Mod が足しているかもしれないので決まらない。
+  - 0.5.1 の `standard_trait` は、書いてある性質の名前のうち `StandardTraits` の順（`DUMMY`・`PLACEABLE`・`CONSUMABLE`・`FLUID_CONTAINER`・`ENCHANTED`・`MAX_ENCHANTED`・`RENAMED`・`DAMAGED`・`BADLY_DAMAGED`・`NOT_STACKABLE`・`EQUIPABLE`・`FURNACE_FUEL`・`WASHABLE`・`HAUNTABLE`・`CRUSHABLE`・`SMELTABLE`・`SMOKABLE`・`BLASTABLE`・`COMPOSTABLE`）で最初のものを使う（`readNBT`）。
+  - ほか（上のもの以外の性質（置ける・食べられる・燃料など）、`in_item_group`、`has_enchant`、`color`、`has_fluid`、`has_name`、`book_author`、`book_copy`、`shulker_level` など）は、物の NBT・Mod のコードが要るので決まらない。
 - 決まらない属性があっても、ほかの属性で結果が決まれば（どれか1つで合う属性がある、全部で合わない属性がある、通さない一覧で合う属性がある）、その結果を使う。決まらなければ、通すとして仮定に載せる。
 - 読み方：
   - 1.18.2（0.5.1）：`tag.WhitelistMode`（0・1・2 の順に上の3つ）、`tag.MatchedAttributes` の各要素。要素は属性の名前の項目（`in_tag: { space, path }`、`added_by: { id }`、`standard_trait: { <性質>: 1b }` など）と `Inverted`。属性の名前は登録の順（`standard_trait`・`in_tag`・`in_item_group`・`added_by`・`has_enchant`・`shulker_level`・`color`・`has_fluid`・`has_name`・`book_author`・`book_copy`・Astral Sorcery の4つ）に探し、どれもなければその要素を飛ばす（`ItemAttribute.fromNBT`）。`tag` がない、または属性が1つもなければ、ふつうの物と同じく `create:attribute_filter` そのものだけを通す（`FilterItemStack.of`・`AttributeFilterItemStack.test` が `super.test` に戻る）。
   - 1.21.1（6.0）：`components` の `create:attribute_filter_whitelist_mode`（`whitelist_disj`・`whitelist_conj`・`blacklist`。なければ `whitelist_disj`）と `create:attribute_filter_matched_attributes` の各要素 `{ attribute: { type, value }, inverted }`（`type` は `create:in_tag`・`create:added_by` など、`value` はタグの名前・Mod の ID）。`components` がなければ、そのものだけを通す。`components` があれば、属性がなくても上の一覧の種類で決める（`FilterItemStack.of`）。
 - リストフィルターの中の属性フィルターも、同じ読み方をする。
-- 出典：0.5.1 は `content/logistics/filter/FilterItemStack.java`（`AttributeFilterItemStack`）・`ItemAttribute.java`（Fabric 0.5.1-f で確かめた）。6.0 は `content/logistics/filter/FilterItemStack.java`・`AttributeFilterWhitelistMode.java`、`content/logistics/item/filter/attribute/`（`ItemAttribute`・`AllItemAttributeTypes`・`attributes/InTagAttribute`・`AddedByAttribute`）、`AllDataComponents.java`。
+- 出典：0.5.1 は `content/logistics/filter/FilterItemStack.java`（`AttributeFilterItemStack`）・`ItemAttribute.java`（`StandardTraits`。Fabric 0.5.1-f で確かめた）・`kinetics/fan/processing/AllFanProcessingTypes.java`（`canProcess`）。6.0 は `content/logistics/filter/FilterItemStack.java`・`AttributeFilterWhitelistMode.java`、`content/logistics/item/filter/attribute/`（`ItemAttribute`・`AllItemAttributeTypes`（`testRecipe`・`singleton`）・`attributes/InTagAttribute`・`AddedByAttribute`）、`AllDataComponents.java`。
 
 ### シュート（`create:chute`, `create:smart_chute`）
 

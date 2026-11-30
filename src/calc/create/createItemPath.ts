@@ -80,6 +80,7 @@ import { crushingSetup } from './crushingWheel'
 import { FAN_PROCESSING_NAMES, findFanCurrents, type FanCell, type FanCurrents, type FanProcessingKind } from './fanCurrent'
 import { arcPath, blockCenter, ejectorPath, throwPath, type MotionPath } from './itemMotion'
 import { testFilter } from './itemFilter'
+import type { AttributeFacts } from './attributeFilter'
 import { axisDirections, clockwise, directionAxis } from './kineticBlocks'
 import { ITEM_INPUT_PORT_KIND, nextBeltSegment, weakerSource } from './kineticGraph'
 import { armPointProblem } from './armPoints'
@@ -382,6 +383,8 @@ class ItemTracer {
   private readonly fans: FanCurrents
   /** 規則に使うブロック・液体のタグ（TP-TAG-BLOCK） */
   private readonly tags: CreateTags
+  /** フィルターの属性を照らすのに使うもの（アイテムのタグとレシピ。TP-FILTER-ATTRIBUTE） */
+  private readonly filterFacts: AttributeFacts
   /** いまたどっている道の上の「位置|物」。同じものにまた届いたら輪になっている */
   private readonly ancestors = new Set<string>()
   private steps = 0
@@ -398,6 +401,7 @@ class ItemTracer {
     this.arms = findArms(env.bp, env.log)
     this.belts = beltChains(env.bp, env.log)
     this.tags = createTags(env.recipes)
+    this.filterFacts = { item: (tag, id) => this.tags.item(tag, id), recipes: env.recipes }
     this.fans = findFanCurrents(env.bp, env.rpmAt, this.tags)
     // 扇風機の風の種類を決めたブレイズバーナーの燃料（TP-BURNER-HEAT）
     for (const p of this.fans.fuelAssumedBurners) env.log.add('扇風機の風が通るブレイズバーナーに、燃料を入れ続けるとした', p)
@@ -1673,7 +1677,7 @@ class ItemTracer {
           return `レシピ ${r.id} の液体の材料（${names}）がベイスンに届かない${why}ので、処理せず、物はここで止まる`
         }
         const result = r.results[0]?.item
-        if (result !== undefined && !testFilter(filter, result, this.tags).pass) {
+        if (result !== undefined && !testFilter(filter, result, this.filterFacts).pass) {
           return `レシピ ${r.id} のできる物 ${result} がベイスンのフィルターに合わないので、処理せず、物はここで止まる`
         }
         return null
@@ -1903,7 +1907,7 @@ class ItemTracer {
 
   /** フィルターが item を通すか。読めないフィルターは通すとして仮定に載せる */
   private filterPasses(filter: NbtCompound | null, item: string, pos: Vec3): boolean {
-    const t = testFilter(filter, item, this.tags)
+    const t = testFilter(filter, item, this.filterFacts)
     if (t.unknown !== null) this.env.log.add(`${t.unknown}ので、物を通すとした`, pos)
     return t.pass
   }
@@ -2160,7 +2164,7 @@ class ItemTracer {
     const id = state.id.toString()
     if (id === 'minecraft:respawn_anchor') return item === GLOWSTONE
     if (FUNNELS.has(id) || BELT_FUNNELS.has(id) || id === 'create:smart_chute') {
-      return testFilter(nbtCompound(this.env.bp.blockEntityAt(dep), 'Filter'), item, this.tags).pass
+      return testFilter(nbtCompound(this.env.bp.blockEntityAt(dep), 'Filter'), item, this.filterFacts).pass
     }
     return true
   }

@@ -69,6 +69,14 @@ describe('ブロックの一覧', () => {
       'mixing',
       'potion',
       'potion_fluid_bottle_type',
+      // 属性フィルターの性質（attributeFilter.ts。#308）
+      'washable',
+      'hauntable',
+      'crushable',
+      'smeltable',
+      'smokable',
+      'blastable',
+      'compostable',
     ])
     const missing = [...names].filter((n) => !notBlocks.has(n) && !ALL_BLOCK_IDS.has(`create:${n}`))
     expect(missing).toEqual([])
