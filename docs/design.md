@@ -241,7 +241,7 @@ class ModpackLoader {
 }
 
 class Modpack {
-  readonly mods: ModInfo[]                                  // modId, 名前, バージョン
+  readonly mods: ModInfo[]                                  // modId, 名前, バージョン, ローダー（mods.toml・neoforge.mods.toml・fabric.mod.json のどれで読んだか。#342）
   hasNamespace(ns: string): boolean                         // jar の assets/ 以下のフォルダ名で判定
   displayName(id: ResourceLocation, lang: 'ja_jp' | 'en_us'): string | null
   config(path: string): Promise<string | null>              // 設定ファイルの中身。なければ null
@@ -337,6 +337,7 @@ interface ProcessingRecipe {
   readonly id: string        // 'create:milling/wheat'
   readonly type: string      // 種類の ID（'create:milling'、'minecraft:smelting'）
   items; tags; duration; results; fluids?; fluidTags?; grid?   // いまと同じ。Mod によらない形
+  readonly group?: string    // JSON の group（書いてあれば）。KubeJS の条件 group に使う（#342。ModInfo のローダーと合わせて、jar の保存の版 JAR_SUMMARY_FORMAT を 19 にした）
 }
 ```
 
@@ -974,8 +975,8 @@ KubeJS のスクリプトのレシピは、スクリプトを作り物の KubeJS
 | 層 | ファイル | 中身 |
 | --- | --- | --- |
 | io | `io/modpack/kubejsScripts/scriptFiles.ts` | `server_scripts/` の `.js` を読み、先頭のコメントを読んで動かす順に並べる |
-| io | `io/modpack/kubejsScripts/scriptTypes.ts` | Worker とやりとりする形。渡すもの（`ScriptRunInput`：スクリプト・レシピ・タグ・Mod の一覧と、jar に書いた Mod の版 `modVersions`）と結果（`ScriptRunOutput`：当てはめたあとのレシピ・タグと、まとめの `ScriptRunSummary`） |
-| io | `io/modpack/kubejsScripts/fakeKubeJs.ts`・`scriptValues.ts` | 作り物の KubeJS。呼ばれた操作を、その場でレシピとタグに当てはめる。物の書き方をレシピのデータに直す |
+| io | `io/modpack/kubejsScripts/scriptTypes.ts` | Worker とやりとりする形。渡すもの（`ScriptRunInput`：スクリプト・レシピ・タグ・Mod の一覧と、jar に書いた Mod の版 `modVersions`、量を書かない液体の量 `fluidBucket`（Minecraft の版と、KubeJS の jar のローダーで決める。`kubejsFluidBucket`。#342））と結果（`ScriptRunOutput`：当てはめたあとのレシピ・タグと、まとめの `ScriptRunSummary`） |
+| io | `io/modpack/kubejsScripts/fakeKubeJs.ts`・`scriptValues.ts`・`scriptTime.ts` | 作り物の KubeJS。呼ばれた操作を、その場でレシピとタグに当てはめる。物の書き方をレシピのデータに直す。処理時間の文字（`'10s'`）を版ごとの読み方で tick にする（#342） |
 | io | `io/modpack/kubejsScripts/runScripts.ts`・`svalNames.ts` | sval の大域を削り、ファイルを順に動かしてからイベントを呼ぶ |
 | io | `io/modpack/modpackLoader.ts`・`modpack.ts` | jar・kubejs/data・Minecraft 本体を読んだあと、`ScriptRunner`（外から渡す関数）でスクリプトを動かし、失敗していなければその結果で `RecipeBook` を作る |
 | workers | `workers/kubejsScripts.worker.ts`・`kubejsScriptsClient.ts`・`kubejsScriptsHarden.ts`・`kubejsScriptsProtocol.ts` | `ScriptRunner` の Worker の実装。大域を削り、時間の上限で止める |

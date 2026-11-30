@@ -274,9 +274,10 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
 
   // Mod の情報
   const manifest = read(MANIFEST)
-  const toml = read(NEOFORGE_MODS_TOML) ?? read(FORGE_MODS_TOML)
+  const neoforgeToml = read(NEOFORGE_MODS_TOML)
+  const toml = neoforgeToml ?? read(FORGE_MODS_TOML)
   const fabric = read(FABRIC_MOD_JSON)
-  if (toml !== null) summary.mods.push(...modsFromToml(toml, jar, manifest))
+  if (toml !== null) summary.mods.push(...modsFromToml(toml, jar, manifest, neoforgeToml !== null ? 'neoforge' : 'forge'))
   else if (fabric !== null) summary.mods.push(...modsFromFabricJson(fabric, jar))
 
   for (const name of Object.keys(files).sort()) {

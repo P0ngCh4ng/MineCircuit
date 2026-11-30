@@ -33,6 +33,12 @@ describe('modsFromToml', () => {
     expect(modsFromToml(toml, 'm.jar', null)[0].version).toBeNull()
   })
 
+  it('[TP-KJS-FLUIDS] ローダーは読んだファイルで決める（mods.toml は forge、neoforge.mods.toml は neoforge。#342）', () => {
+    const toml = '[[mods]]\nmodId="kubejs"\nversion="1"\n'
+    expect(modsFromToml(toml, 'k.jar', null)[0].loader).toBe('forge')
+    expect(modsFromToml(toml, 'k.jar', null, 'neoforge')[0].loader).toBe('neoforge')
+  })
+
   it('modId のない [[mods]] は捨てる', () => {
     expect(modsFromToml('[[mods]]\nversion="1"\n', 'm.jar', null)).toEqual([])
   })
@@ -48,7 +54,7 @@ describe('manifestVersion', () => {
 describe('modsFromFabricJson', () => {
   it('id・name・version を読み、読めなければ空', () => {
     expect(modsFromFabricJson('{"id":"f","version":"1"}', 'f.jar')).toEqual([
-      { modId: 'f', name: 'f', version: '1', jar: 'f.jar' },
+      { modId: 'f', name: 'f', version: '1', jar: 'f.jar', loader: 'fabric' },
     ])
     expect(modsFromFabricJson('{', 'f.jar')).toEqual([])
     expect(modsFromFabricJson('[]', 'f.jar')).toEqual([])

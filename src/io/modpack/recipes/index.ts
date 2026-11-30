@@ -41,7 +41,12 @@ export function isKnownRecipeType(typeId: string): boolean {
 export function readRecipe(id: string, data: unknown): ProcessingRecipe | null {
   if (!isObject(data) || typeof data.type !== 'string') return null
   const found = lookup(data.type)
-  return found ? found.format.read(id, found.type, data) : null
+  return found ? withGroup(found.format.read(id, found.type, data), data) : null
+}
+
+/** レシピの JSON の `group` を付ける（空でない文字のときだけ。KubeJS の条件の group に使う。TP-KJS-FILTERS。#342） */
+function withGroup(recipe: ProcessingRecipe | null, data: Record<string, unknown>): ProcessingRecipe | null {
+  return recipe && typeof data.group === 'string' && data.group !== '' ? { ...recipe, group: data.group } : recipe
 }
 
 /** スクリプトが JSON で足したレシピを読む（`event.custom(json)`）。読み方の表の `script.readJson` があればそれで読む（#340） */
@@ -50,7 +55,7 @@ export function readScriptJson(ctx: RecipeScriptContext, id: string, data: unkno
   const found = lookup(data.type)
   if (!found) return null
   const readJson = found.format.script?.readJson
-  return readJson ? readJson(ctx, id, found.type, data) : found.format.read(id, found.type, data)
+  return withGroup(readJson ? readJson(ctx, id, found.type, data) : found.format.read(id, found.type, data), data)
 }
 
 function escapeRegExp(s: string): string {

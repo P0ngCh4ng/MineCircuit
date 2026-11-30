@@ -34,6 +34,7 @@ import { emptyItemData } from './itemData'
 import { emptyRecipeFileIds } from './recipes'
 import { findLangPacks, hasNames, langPackFromSummary, readFolderLangPack, type LangPack, type LangPackLocation } from './langPacks'
 import { baseRecipeSources, Modpack, type ModpackProblem } from './modpack'
+import type { ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
 import { readZipPartially, ZipLayoutError, type RangeReader } from './partialZip'
 import {
@@ -106,7 +107,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 18
+export const JAR_SUMMARY_FORMAT = 19
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -159,6 +160,13 @@ export function modVersionsOf(summaries: readonly Pick<JarSummary, 'mods'>[]): R
   const out: Record<string, string> = {}
   for (const s of summaries) for (const m of s.mods) if (m.version !== null) out[m.modId] = m.version
   return out
+}
+
+/** Mod のローダー（その Mod の情報のファイルで決める）。Mod がない・分からなければ null（TP-KJS-FLUIDS。#342） */
+export function modLoaderOf(summaries: readonly Pick<JarSummary, 'mods'>[], modId: string): ModLoader | null {
+  let loader: ModLoader | null = null
+  for (const s of summaries) for (const m of s.mods) if (m.modId === modId) loader = m.loader ?? null
+  return loader
 }
 
 export class ModpackLoader {
@@ -361,7 +369,7 @@ export class ModpackLoader {
       blockTags: base.blockTags,
       fluidTags: base.fluidTags,
       modIds: [...modIds].sort(),
-      fluidBucket: kubejsFluidBucket(vanilla?.status.version ?? null, modIds),
+      fluidBucket: kubejsFluidBucket(vanilla?.status.version ?? null, modLoaderOf(summaries, 'kubejs')),
       modVersions: modVersionsOf(summaries),
     })
   }

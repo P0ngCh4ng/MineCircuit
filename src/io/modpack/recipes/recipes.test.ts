@@ -21,6 +21,14 @@ describe('readRecipe', () => {
     expect(mayBeKnownRecipe('{"type":"minecraft:stonecutting"}')).toBe(true)
   })
 
+  it('[TP-KJS-FILTERS] レシピの group は、空でない文字を書いてあるものだけが持つ（KubeJS の条件の group。#342）', () => {
+    const json = { type: 'minecraft:stonecutting', ingredient: { item: 'minecraft:stone' }, result: 'minecraft:stone_slab' }
+    expect(readRecipe('minecraft:a', { ...json, group: 'slabs' })?.group).toBe('slabs')
+    expect(readRecipe('minecraft:b', { ...json, group: '' })).not.toHaveProperty('group')
+    expect(readRecipe('minecraft:c', { ...json, group: 3 })).not.toHaveProperty('group')
+    expect(readRecipe('minecraft:d', json)).not.toHaveProperty('group')
+  })
+
   it('[TP-RECIPE-INGREDIENT-LIST] Create の処理のレシピの材料の並び（同じ物は2つ、配列はどれか1つ）、液体の材料の並び、できる液体（1.18・1.21）', () => {
     const r = readRecipe('create:mixing/x', {
       type: 'create:mixing',
