@@ -262,13 +262,23 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 段 i のレシピの ID は `<組み立て工程の ID>_step_<i>`（0 始まり）。段のレシピの1つ目の材料は、最初の段は「途中の物か、組み立て工程の材料」、ほかの段は「途中の物」に置き換わる（`SequencedRecipe.fromJson`）。
 - できる物の `chance` は重みで、ゲームは重みの合計で割った割合で1つを選ぶ（`rollResult`）。計算は割合を期待値として、できる物ごとに分けて流す。
 - 繰り返しを書いていなければ、0.5.1 は 5（`SequencedAssemblyRecipe` のコンストラクタ）、6.0 は 1（`optionalFieldOf("loops", 1)`）（`TP-VERSION`）。
-- KubeJS のスクリプトでは `event.recipes.create.sequenced_assembly(できる物, 材料, [段のレシピ…])`（1.18 は `createSequencedAssembly`）に `.transitionalItem(…)`・`.loops(n)` を付ける。段には `event.recipes.create.deploying(…)` などで作ったレシピの値か、レシピの JSON を書く。できる物の確率は `Item.of(…).withChance(重み)`。
-- `TP-KJS-SEQ` 1.18 の書き方（`onEvent('recipes', …)`）のイベントでは、1.18 の kubejs-create（1802 の `SequencedAssemblyRecipeJS.create`）と同じにする（#324）。
-  - 途中の物を書かなければ `create:precision_mechanism`、繰り返しを書かなければ 4 を付ける（あとの `.transitionalItem(…)`・`.loops(n)` で変わる）。
-  - 段を前から順に見る。スクリプトで作ったレシピの値（`event.recipes.createDeploying(…)`・`event.custom(…)` など）は、足したレシピから外す（`dontAdd`。それだけのレシピとしては足さない）。
-  - 段に使えない種類のレシピの値か、レシピの値でないもの（JSON をそのまま書いたものなど。`Object must be a recipe`）があれば、そこで止まり、組み立て工程は足さない（KubeJS はエラーをログに出し、スクリプトは続ける。`RecipeFunction`）。止まるまでに見た段（止まった段がレシピの値ならそれも）は足さず、そこより後の段のレシピは、それだけのレシピとして残る。段が1つもなければ足さない。
-  - 1.19 からの書き方（`ServerEvents.recipes`）では、段に書いたレシピの値を足さず、JSON の段も読み、段に使えない種類があれば組み立て工程を足さない（kubejs-create の 1.19 からのものは見ていない。未確認事項）。
-  - 出典：Create Astral の jar の kubejs-create（1802）の `SequencedAssemblyRecipeJS`、KubeJS（1802）の `RecipeJS.dontAdd`・`RecipeEventJS`・`RecipeFunction`（利用者の PC の jar のクラスファイルを読んだ）
+- KubeJS のスクリプトでは `event.recipes.create.sequenced_assembly(できる物, 材料, [段のレシピ…])`（1.18 は `createSequencedAssembly`）に `.transitionalItem(…)`・`.loops(n)` を付ける。段には `event.recipes.create.deploying(…)` などで作ったレシピの値か、レシピの JSON を書く。できる物の確率は `Item.of(…).withChance(重み)`（1.21.1 は `CreateItem.of(物, 確率)`）。どの決まりで読むかは kubejs-create の版で決める（`TP-KJS-CREATE-VERSION`）。
+- `TP-KJS-SEQ` スクリプトの組み立て工程は、kubejs-create の版（`TP-KJS-CREATE-VERSION`）ごとに次のように読む。
+  - **1802（1.18.2。確かめた）**：kubejs-create 1802 の `SequencedAssemblyRecipeJS.create` と同じにする（#324）。
+    - 途中の物を書かなければ `create:precision_mechanism`、繰り返しを書かなければ 4 を付ける（あとの `.transitionalItem(…)`・`.loops(n)` で変わる）。
+    - 段を前から順に見る。スクリプトで作ったレシピの値（`event.recipes.createDeploying(…)`・`event.custom(…)` など）は、足したレシピから外す（`dontAdd`。それだけのレシピとしては足さない）。
+    - 段に使えない種類のレシピの値か、レシピの値でないもの（JSON をそのまま書いたものなど。`Object must be a recipe`）があれば、そこで止まり、組み立て工程は足さない（KubeJS はエラーをログに出し、スクリプトは続ける。`RecipeFunction`）。止まるまでに見た段（止まった段がレシピの値ならそれも）は足さず、そこより後の段のレシピは、それだけのレシピとして残る。段が1つもなければ足さない。
+    - 出典：Create Astral の jar の kubejs-create（1802.2.4）の `SequencedAssemblyRecipeJS`、KubeJS（1802.5.5）の `RecipeJS.dontAdd`・`RecipeEventJS`・`RecipeFunction`（利用者の PC の jar のクラスファイルを読んだ）
+  - **2101（1.21.1。確かめた。#338）**：kubejs-create 2101.3.1 のスキーマ（`data/create/kubejs/recipe_schema/sequenced_assembly.json`）と、KubeJS 2101.7.2 の作り方に合わせる。
+    - 値は `results`・`ingredient`・`sequence`・`transitional_item`・`loops` の順で、引数は3〜5つ（`sequenced_assembly(できる物, 材料, 段, 途中の物, 繰り返し)`。KubeJS は、スキーマの値の頭から、要る値の数より多い引数の並びを作る。`RecipeSchema.constructors`）。`.transitionalItem(…)`・`.loops(n)` でも付けられる（値の名前を camelCase にした関数）。
+    - 途中の物と繰り返しを書かなければ、レシピの JSON に書き出さない。スキーマは初期値（`create:incomplete_precision_mechanism`・5）を持つが、KubeJS は `always_write` のない初期値を書き出さない（`KubeRecipe.initValues`・`serialize`）。Create 6.0 は `transitional_item` がないと読み込めない（`SequencedAssemblyRecipeSerializer` の `CODEC`）ので、途中の物のない工程は計算に使わない。繰り返しは Create の初期値（6.0 は 1。`TP-SEQ-READ`）。
+    - 段は、前から順にレシピの値（`event.recipes.create.deploying(…)`・`event.custom(…)` の値）を受け取り、それだけのレシピとしては足さない（`NestedRecipeComponent.wrap` が `newRecipe = false` にし、`RecipesKubeEvent.applyChanges` が足したレシピから外す）。
+    - レシピの値でない段（スクリプトのオブジェクト `{ type: … }`・文字など。`NestedRecipeComponent` が受け取るのは Gson の `JsonObject` だけ）があれば、そこでエラーになり、組み立て工程は足さない（KubeJS はエラーをログに出し、スクリプトは続ける。`RecipeTypeFunction.call`）。そこまでの段のレシピは足さず、後の段のレシピは残る。段が1つもなければ足さない。
+    - 段に使えない種類のレシピの値があっても KubeJS は工程を作るが、Create が読み込めないので工程はない。段のレシピは、どれもそれだけでは足さない。
+    - できる物の確率は 0〜1 に抑えてから重みとして割る（`TP-KJS-ITEMS`）。
+    - 出典：kube-mods/KubeJS-Create の main（`b1f7084`、2101.3.1）の `recipe_schema/`・`KubeCreateOutput`、KubeJS 2101.7.2-build.381 の `NestedRecipeComponent`・`KubeRecipeEventOps`・`RecipesKubeEvent`・`RecipeTypeFunction`・`RecipeSchema`・`RecipeConstructor`・`KubeRecipe`・`ListRecipeComponent`（利用者の PC の jar のクラスファイル）、Create 6.0 の `SequencedAssemblyRecipeSerializer`
+  - **1902・2001（1.19.2・1.20.1。kubejs-create は見た。KubeJS 本体は見ていない）**：kubejs-create 1902.2.4（Forge・Fabric）と 2001.3.0（Forge）の `SequencedAssemblyRecipeSchema` は同じで、値は `results`・`ingredient`・`sequence`（`NestedRecipeComponent.RECIPE_ARRAY`）・`transitionalItem`（初期値 `create:incomplete_precision_mechanism`）・`loops`（初期値 4）。初期値を書き出すか、段のレシピの値をどう扱うか、4つ目・5つ目の引数を受け付けるかは KubeJS 6（1902.6・2001.6）の本体で決まるが、本体は手元にないので確かめていない（未確認事項）。計算では、下の「版の分からないとき」の読み方にする。
+  - **版の分からないとき**（1902・2001 と、jar の版が分からない `ServerEvents.recipes`）：段に書いたレシピの値は足さず、JSON の段も読み、段に使えない種類があれば組み立て工程を足さない。途中の物と繰り返しは `.transitionalItem(…)`・`.loops(n)` で付けたものだけ（初期値は付けない）。
 - 出典：`processing/sequenced/SequencedAssemblyRecipeSerializer.java`（`readFromJson`）、`SequencedRecipe.java`（`fromJson`）、`SequencedAssemblyRecipe.java`（コンストラクタ。6.0 は `SequencedAssemblyRecipeSerializer` の `CODEC`）
 
 `TP-SEQ-STEP` 機械が段のレシピを使うとき。ソー・ベルトとデポの上のプレス・スパウト・デプロイヤーは、ふつうのレシピより先に、組み立て工程の段のレシピを探す（`SequencedAssemblyRecipe.getRecipe`）。
@@ -316,7 +326,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-RECIPE-HEAT` ベイスンのレシピ（`create:mixing`・`create:compacting`）の熱の条件は、1.18 は `heatRequirement`、1.21 は `heat_requirement`。値は `none`・`heated`・`superheated`。書いていなければ `none`。KubeJS のスクリプトでは `.heated()`・`.superheated()`・`.heatRequirement("heated")` で付ける（#283）。
 - 材料の形は（`TP-RECIPE-INGREDIENTS`）`{ item }`・`{ tag }`・その配列のほか、NeoForge のいずれかの材料 `{ type: "neoforge:compound", ingredients: [...] }` の中も読む（Create 6.0 の Mod 連携のレシピ。`create:milling/compat/...` など、Create 6.0.10 の加工のレシピ 553 のうち 353 がこの形。2026-10-28 に確認）。1.21.2 からの文字列の形（`"minecraft:wheat"`、`"#c:crops/wheat"`）も読む。
 - `TP-RECIPE-TYPES` 読むのは `type` が `create:milling`・`create:crushing`・`create:cutting`・`create:mixing`・`create:pressing`・`create:compacting`、スパウトとアイテムドレイン（#235）に使う `create:filling`・`create:emptying`、メカニカルクラフター（#235）とベイスン（#283。`TP-BASIN-CRAFTING`）に使う `create:mechanical_crafting`・`minecraft:crafting_shaped`・`minecraft:crafting_shapeless`、ソー（#283。`TP-SAW-STONECUTTING`）に使う `minecraft:stonecutting`、扇風機の処理（#235。下の「扇風機」）に使う `create:splashing`・`create:haunting`・`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`、デプロイヤー（#308。`TP-DEPLOYER-RECIPE`）に使う `create:deploying`・`create:item_application`・`create:sandpaper_polishing`、組み立て工程（#308。`TP-SEQ-READ`）の `create:sequenced_assembly` のものだけ。材料（`ingredients` の `item` と `tag`）と処理時間（`processingTime`）とできる物（`results`）だけを持つ。
-- `TP-RECIPE-INGREDIENT-LIST` Create の処理のレシピは、材料を `ingredients` の1つの項目ごとに1つの材料として並びも持つ（#283。同じ物を2つ使うレシピは、同じ項目を2つ書く）。項目が配列なら、そのどれかが合えばよい1つの材料。液体の材料も1つの項目ごとに分けて持つ。できる物の液体（`results` の `fluid`。1.21 は `{ id, amount }`）は、液体のできる物として別に持つ。KubeJS のスクリプトでは、材料の配列の1つが1つの材料で、`"2x minecraft:iron_nugget"` のように個数があれば、その数だけ並べる（kubejs-create の `ProcessingRecipeJS` が個数の分だけ材料を足す）。
+- `TP-RECIPE-INGREDIENT-LIST` Create の処理のレシピは、材料を `ingredients` の1つの項目ごとに1つの材料として並びも持つ（#283。同じ物を2つ使うレシピは、同じ項目を2つ書く）。項目が配列なら、そのどれかが合えばよい1つの材料。液体の材料も1つの項目ごとに分けて持つ。できる物の液体（`results` の `fluid`。1.21 は `{ id, amount }`）は、液体のできる物として別に持つ。KubeJS のスクリプトでは、材料の配列の1つが1つの材料で、`"2x minecraft:iron_nugget"` のように個数があれば、その数だけ並べる（kubejs-create 1802 の `ProcessingRecipeJS` が個数の分だけ材料を足す。2101 は処理のレシピのスキーマの `ingredients` が `sized_ingredient` を `spread` で分ける。1902・2001 はミキサー・圧縮（`INGREDIENTS_UNWRAPPED`）が分けることだけを kubejs-create で確かめた。ほかの種類は KubeJS 6 の本体による。未確認事項）。
 - `TP-RECIPE-STONECUTTING` 石切台のレシピ（`minecraft:stonecutting`）は、材料が `ingredient`、できる物が `result`（1.18 は ID の文字列、1.21 は `{ id, count }`）と `count`（1.18。書いていなければ 1）。KubeJS のスクリプトでは `event.stonecutting(出る物, 材料)`。
 - `TP-RECIPE-TYPES` Minecraft の料理のレシピ（`minecraft:smelting` など）は、材料が `ingredient`（1つの材料か、そのどれか）、できる物が `result`（1.18 は ID の文字列で1個、1.21 は `{ id, count }`。`{ item, count }` も読む）。処理時間（`cookingtime`）は扇風機では使わないので読まない。
 - `TP-RECIPE-CRAFTING` 作業台のレシピとメカニカルクラフターのレシピは、材料の並びも持つ。
@@ -529,6 +539,15 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `onEvent('fluid.tags', fn)` / `onEvent('tags.fluids', fn)` | 1.18 | 液体のタグ（#310） |
 | `ServerEvents.tags('block', fn)`・`ServerEvents.tags('fluid', fn)` | 1.19〜1.21 | ブロック・液体のタグ（`minecraft:block` などの書き方も。#310） |
 
+**kubejs-create の版。** `TP-KJS-CREATE-VERSION` Create のレシピを足す呼び出しの読み方は、Modpack の jar の kubejs-create（Mod の ID `kubejs_create`）の版の頭の4桁（`1802`・`1902`・`2001`・`2101`）で決める（#338）。jar に版が書いていない・読めないとき（kubejs-create がないときも）は、イベントの書き方で決める（`onEvent` は 1802、`ServerEvents` は版が分からないとする）。版ごとの違いは `TP-KJS-SEQ`・`TP-KJS-PROCESSING-TIME`・`TP-KJS-ITEMS`。jar の版は、読み込みで集めた Mod の一覧（`mods.toml`・`neoforge.mods.toml`・`fabric.mod.json` の `version`）から取る。同じ書き方の KubeJS 本体の決まり（`.withChance` のエラー）は、Mod の ID `kubejs` の版で決める。
+
+| kubejs-create | Minecraft | 見たもの | 確かめたこと |
+| --- | --- | --- | --- |
+| 1802.2.4 | 1.18.2 | jar のクラスファイルと KubeJS 1802.5.5 | 組み立て工程の初期値と段（#324） |
+| 1902.2.4（Forge・Fabric） | 1.19.2 | ソース（`b27fe85`・`6d28e04`）。KubeJS 1902.6 の本体はない | スキーマの値と初期値。書き出すかなどは未確認 |
+| 2001.3.0（Forge） | 1.20.1 | ソース（`cd2962d`）。KubeJS 2001.6 の本体はない | 1902 と同じスキーマ。書き出すかなどは未確認 |
+| 2101.3.1 | 1.21.1 | ソース（main の `b1f7084`）と KubeJS 2101.7.2 のクラスファイル | 組み立て工程・処理時間・確率 |
+
 **レシピのイベントで扱う呼び出し。** `TP-KJS-RECIPE-CALLS` レシピは、この節の上の「読む場所」と同じ形（材料・処理時間・できる物）に直す。読むのは同じ種類だけ。
 
 | 呼び出し | すること |
@@ -536,12 +555,19 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `event.recipes.createMilling(出る物, 材料)` など（`create` + 種類の名前。`createSplashing`・`createHaunting` も） | レシピを足す。1.18 の kubejs-create の書き方 |
 | `event.recipes.create.milling(出る物, 材料)` など | レシピを足す。1.19 からの書き方 |
 | `event.smelting(出る物, 材料)`・`event.blasting(…)`・`event.smoking(…)`、`event.recipes.minecraft.smelting(…)` など | 料理のレシピを足す（扇風機の処理に使う。#235）。出る物は1つ |
-| 上の2つに続く `.processingTime(n)`・`.id(id)` | 処理時間・ID を決める。`.heatRequirement(…)` など、ほかは何もしない。`.processingTime` を呼ばなければ 100（kubejs-create の初期値。1802 の `ProcessingRecipeJS`、2001 の `ProcessingRecipeSchema`） |
+| 上の2つに続く `.processingTime(n)`・`.id(id)` | 処理時間・ID を決める。`.heatRequirement(…)` など、ほかは何もしない。`.processingTime` を呼ばないときは `TP-KJS-PROCESSING-TIME` |
 | `event.custom(json)` | JSON を、jar のレシピ JSON と同じ読み方で読む |
 | `event.remove(条件)` | 条件に合うレシピを消す |
 | `event.replaceInput(条件, 元, 先)`・`event.replaceOutput(条件, 元, 先)` | 条件に合うレシピの材料・できる物を置き換える |
 
+- `TP-KJS-PROCESSING-TIME` `.processingTime(n)` を呼ばないときの処理時間（#338）：
+  - 1802：100（`ProcessingRecipeJS`）。
+  - 1902・2001：粉砕・ソー・石臼（`create:crushing`・`create:cutting`・`create:milling`）は 100 をいつも書き出す（`PROCESSING_TIME_REQUIRED` の `alwaysWrite`）。ほかの種類も kubejs-create の初期値は 100（`PROCESSING_TIME`）だが、書き出すかは KubeJS 6 の本体で決まり、確かめていない。計算では 100 とする（未確認事項）。
+  - 2101：粉砕・ソー・石臼は 100（`processing_with_time` の `always_write`）。ほかの種類は書き出さないので、Create の初期値 0（ファイルのレシピに `processing_time` を書かないのと同じ）。3つ目の引数に数を書けば、それが処理時間（`processing_time` は値の3つ目。`TP-KJS-SEQ` の引数の並びと同じ）。
+  - 版の分からないとき：100。
 - `TP-KJS-ITEMS` 出る物・材料には、文字列（`"minecraft:stone"`、`"3x minecraft:stone"`、`"#c:ores/iron"`）、`Item.of(id, 数)`、`.withChance(確率)`、`Ingredient.of(…)`、`CreateItem.of(id, 確率)`（1.21）、`{ item, count, chance }`、`{ tag }`、それらの配列を受け付ける。液体は、物としては見ない（下の `TP-KJS-FLUIDS`）。
+  - KubeJS 2101（Mod の ID `kubejs` の版が 2101）では、`Item.of(…)`・`Ingredient.of(…)` の物の `.withChance(…)` はエラーになる（KubeJS 2101.7.2 の `ItemStackKJS.withChance` が「Minecraft 1.21 では使えない」と投げる）。ファイルやイベントの残りは `TP-KJS-ERRORS` のとおり飛ばす（#338）。
+  - kubejs-create 2101 のできる物（`create:processing_output`）の確率は 0〜1 に抑える：`CreateItem.of(物, 確率)`（確率を書かなければ 1）、`{ …, chance }`、`{ output: 物, chance }`（`KubeCreateOutput.of`・`wrapProcessingOutput` の `Mth.clamp`）。組み立て工程の重みも 1 を超えない（#338）。
 - `TP-KJS-FLUIDS` 液体（#322）：`Fluid.of(id, 量)`（1.18〜1.21）、`Fluid.water(量)`・`Fluid.lava(量)`、`.withAmount(量)`、`{ fluid, amount }`（1.18）・`{ id, amount }`（1.21。`amount` のあるもの）を、液体の ID と量として読む。量は書いたまま（Fabric は droplet）。量を書かない `Fluid.of(id)`・`Fluid.water()`・`Fluid.lava()` は、その版の KubeJS の 1 バケツにする（#334）：
   - 1.21.1（KubeJS 2101）：1000（`FluidWrapper.of`・`water`・`lava`）。
   - 1.18.2 の Fabric（KubeJS 1802。Mod の ID `fabric` があるとき）：81000（`FluidStackJS.of` が Architectury の `FluidStack.bucketAmount()` を使う。architectury 4.12 の Fabric 版で 81000）。
@@ -1248,7 +1274,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | 薬の液体の生データ（`TP-BREWING-FLUID`） | 液体の NBT の `Potion`・`Bottle` | `components` の `minecraft:potion_contents`・`create:potion_fluid_bottle_type` |
 | ゲームがレシピを探す順（`TP-RECIPE-ORDER`） | Minecraft 1.18.2。KubeJS があれば種類ごとの表（その種類の数で決まる） | Minecraft 1.21.1。KubeJS があっても、すべてのレシピの表 |
 | ベイスンの同じ材料の数のレシピの順（`TP-BASIN-ORDER`） | `getRecipes()` の `HashSet`（決まらない） | `RecipeTrie`（決まらない） |
-| 組み立て工程の段に書いたスクリプトのレシピ（`TP-KJS-SEQ`） | 1.18 の kubejs-create に合わせる | 調べていない（段のレシピは足さない） |
+| 組み立て工程の段に書いたスクリプトのレシピ（`TP-KJS-SEQ`） | 1.18 の kubejs-create に合わせる（1.19・1.20 は調べていない） | 1.21.1 の kubejs-create に合わせる |
+| スクリプトのレシピの処理時間の初期値（`TP-KJS-PROCESSING-TIME`） | 100 | 粉砕・ソー・石臼は 100、ほかは 0 |
 | データパックを足す Mod（`TP-RECIPE-DATAPACKS`） | 調べていない（読まない） | OpenLoader 21.1.5 のフォルダを読む |
 | kubejs/data/ とデータパックの順（`TP-RECIPE-DATAPACKS`） | kubejs/data/ がいちばん上 | 最後の zip のパックのすぐ上 |
 | 量を書かない液体（`TP-KJS-FLUIDS`） | Fabric は 81000（Forge は調べていない） | 1000 |
@@ -1326,11 +1353,16 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - ベルトの端の先の、ベルトの方を向いた水平のファンネルに物が入るか（#280。ソースでは DirectBeltInput が断るように読める。計算では入るとして仮定に載せている）。
 - 受け取るブロックの規則（`TP-RECEIVE-*`・`TP-BRASS-TUNNEL-EXIT`）は、Create Fabric 0.5.1-f のソースとも照合した（#280）。ゲームではまだ確かめていない。
 - 焚き火・ジュークボックスに機械アームが入れる物は、まだ計算しない。
-- 1.19 からの kubejs-create（`ServerEvents.recipes`）で、組み立て工程の段に書いたレシピが、それだけのレシピとしても足されるか、段に使えない種類があるときにどうなるか（`TP-KJS-SEQ`。1.19 からの kubejs-create の jar もソースも手元にない。計算では段のレシピは足さず、使えない段があれば工程を足さない）。1.18 の kubejs-create は確かめた。
+- 1.19.2・1.20.1 の kubejs-create（1902・2001）の、KubeJS 6 の本体で決まること（`TP-KJS-SEQ`・`TP-KJS-PROCESSING-TIME`・`TP-RECIPE-INGREDIENT-LIST`）。kubejs-create のソースは見たが、KubeJS 1902.6・2001.6 の本体は手元にない。
+  - 組み立て工程の途中の物（`create:incomplete_precision_mechanism`）・繰り返し（4）と、粉砕・ソー・石臼のほかの処理時間（100）の初期値を、レシピの JSON に書き出すか。kubejs-create が粉砕・ソー・石臼にだけ `alwaysWrite` を付けているので、2101 と同じく書き出さないと思われるが、確かめていない。計算では、組み立て工程の初期値は付けず、処理時間は 100 とした。
+  - 段に書いたレシピの値を、それだけのレシピとしても足すか。段にスクリプトのオブジェクトや使えない種類があるときどうなるか。4つ目・5つ目の引数を受け付けるか。計算では「版の分からないとき」の読み方（段のレシピは足さない・JSON の段も読む・使えない段があれば工程を足さない・引数は3つまで）にした。
+  - `Item.of(…).withChance(…)` の確率がそのまま書き出されるか（計算では書いたまま使う）。ミキサー・圧縮のほかの種類で、`"2x …"` の材料を2つに分けるか。
+- kubejs-create の 1902.2 より前（KubeJS 1902.5 の書き方）と、2101.3.1 のほかの版、KubeJS 2101.7.2 のほかの版は見ていない。版の頭の4桁が同じなら同じ決まりとした（`TP-KJS-CREATE-VERSION`）。
+- KubeJS 2101 で、引数を1つだけにしてレシピの JSON を渡す書き方（`event.recipes.create.milling({ … })`）と、`CreateProcessingOutput` は再現しない。
 - ゲームがレシピを探す順（`TP-RECIPE-ORDER`）のうち、KubeJS があるときの、表の同じ入れ物に入るレシピどうしの順（1.18.2 は読まない種類も入るすべてのレシピの表の並び、1.21.1 は並列に集めた表の順で決まる）。
 - OpenLoader の設定（`load_datapacks_dir`・追加のフォルダ）は読まず、初期値（`datapacks/` も読む）とした。1.21.1 のほかの OpenLoader の版と、ほかの Minecraft の版の OpenLoader は調べていない（`TP-RECIPE-DATAPACKS`）。
 - 1.18.2 の Forge と、1.20.1 の KubeJS の、量を書かない液体の量（`TP-KJS-FLUIDS`）。
 
 ## 参照したソース
 
-上の各節の「出典」。Fabricators-of-Create/create の commit `80ecefb`（物の通り道の照合は `730774c`）と、Creators-of-Create/Create の commit `7ff2760`。パスはどちらも同じ。Fabric API の `ComposterWrapper`（`fabric-transfer-api-v1` 1.6.4。`TopStorage`・`BottomStorage`・`get`・`onFinalCommit`）。堆肥にできる物と確率（`TP-COMPOSTER-CHANCE`）は、Minecraft 1.21.1（6.0）の `ComposterBlock.bootStrap`（101 個。Mojang の対応表で名前を読んだ）と、1.18.2（0.5.1）の同じ処理（91 個。`Items`・`Blocks` の登録の名前で読んだ）。1.18.2 にないのは、1.19 からの物（マングローブの葉・苗・根）と 1.20 からの物（サクラの葉・苗木、ピンクの花びら、トーチフラワーとその種、ピッチャープラントとその莢）だけで、確率は同じ。`short_grass`（1.20.3 から）は、それより前は `grass`。表には両方を書く。金庫の組（`TP-VAULT-SAVED`・`TP-VAULT-FORM`）は、Create Fabric 0.5.1-f（`730774c`）と Create 6.0（`7ff2760`）の `ItemVaultBlockEntity`・`ConnectivityHandler`（同じ規則）。レシピ（「レシピ」の節。#283）は、Create Astral の jar と同じ Create Fabric 0.5.1-f（commit `730774c`、`mod_version = 0.5.1-f`）でも確かめた。ゲームがレシピを探す順（`TP-RECIPE-ORDER`。#324）は、Minecraft 1.18.2・1.21.1 の `RecipeManager`・`SimpleJsonResourceReloadListener`・`ResourceLocation`、KubeJS 1802・2101、NeoForge 21.1 のクラスファイル（利用者の PC の jar）。ベイスンの探し方（`TP-BASIN-ORDER`）は Create Fabric 0.5.1-f（`730774c`）の `BasinOperatingBlockEntity`・`RecipeFinder` と Create 6.0（`7ff2760`）の `RecipeTrie`。1.18 の KubeJS の組み立て工程（`TP-KJS-SEQ`）は kubejs-create 1802.2.4 と KubeJS 1802.5.5 のクラスファイル。醸造の組み合わせの順（`TP-BREWING-MIX`）は Create Fabric 0.5.1-f と Create 6.0 の `PotionMixingRecipes`。データパック（`TP-RECIPE-DATAPACKS`。#334）は、Minecraft 1.18.2・1.21.1、NeoForge 21.1、OpenLoader 21.1.5、KubeJS 1802・2101 のクラスファイル。量を書かない液体（`TP-KJS-FLUIDS`）は、KubeJS 1802・2101 と architectury 4.12（Fabric）のクラスファイル。
+上の各節の「出典」。Fabricators-of-Create/create の commit `80ecefb`（物の通り道の照合は `730774c`）と、Creators-of-Create/Create の commit `7ff2760`。パスはどちらも同じ。Fabric API の `ComposterWrapper`（`fabric-transfer-api-v1` 1.6.4。`TopStorage`・`BottomStorage`・`get`・`onFinalCommit`）。堆肥にできる物と確率（`TP-COMPOSTER-CHANCE`）は、Minecraft 1.21.1（6.0）の `ComposterBlock.bootStrap`（101 個。Mojang の対応表で名前を読んだ）と、1.18.2（0.5.1）の同じ処理（91 個。`Items`・`Blocks` の登録の名前で読んだ）。1.18.2 にないのは、1.19 からの物（マングローブの葉・苗・根）と 1.20 からの物（サクラの葉・苗木、ピンクの花びら、トーチフラワーとその種、ピッチャープラントとその莢）だけで、確率は同じ。`short_grass`（1.20.3 から）は、それより前は `grass`。表には両方を書く。金庫の組（`TP-VAULT-SAVED`・`TP-VAULT-FORM`）は、Create Fabric 0.5.1-f（`730774c`）と Create 6.0（`7ff2760`）の `ItemVaultBlockEntity`・`ConnectivityHandler`（同じ規則）。レシピ（「レシピ」の節。#283）は、Create Astral の jar と同じ Create Fabric 0.5.1-f（commit `730774c`、`mod_version = 0.5.1-f`）でも確かめた。ゲームがレシピを探す順（`TP-RECIPE-ORDER`。#324）は、Minecraft 1.18.2・1.21.1 の `RecipeManager`・`SimpleJsonResourceReloadListener`・`ResourceLocation`、KubeJS 1802・2101、NeoForge 21.1 のクラスファイル（利用者の PC の jar）。ベイスンの探し方（`TP-BASIN-ORDER`）は Create Fabric 0.5.1-f（`730774c`）の `BasinOperatingBlockEntity`・`RecipeFinder` と Create 6.0（`7ff2760`）の `RecipeTrie`。1.18 の KubeJS の組み立て工程（`TP-KJS-SEQ`）は kubejs-create 1802.2.4 と KubeJS 1802.5.5 のクラスファイル。醸造の組み合わせの順（`TP-BREWING-MIX`）は Create Fabric 0.5.1-f と Create 6.0 の `PotionMixingRecipes`。データパック（`TP-RECIPE-DATAPACKS`。#334）は、Minecraft 1.18.2・1.21.1、NeoForge 21.1、OpenLoader 21.1.5、KubeJS 1802・2101 のクラスファイル。量を書かない液体（`TP-KJS-FLUIDS`）は、KubeJS 1802・2101 と architectury 4.12（Fabric）のクラスファイル。kubejs-create の版ごとの決まり（`TP-KJS-CREATE-VERSION`・`TP-KJS-SEQ`・`TP-KJS-PROCESSING-TIME`・`TP-KJS-ITEMS`。#338）は、kube-mods/KubeJS-Create のソース（1902 の Forge `b27fe85`・Fabric `6d28e04`、2001 の Forge `cd2962d`。GNU LGPLv3。main `b1f7084`。MIT License）の `ProcessingRecipeSchema`・`SequencedAssemblyRecipeSchema`・`KubeJSCreatePlugin`・`recipe_schema/`・`KubeCreateOutput` と、KubeJS 2101.7.2-build.381 のクラスファイル（利用者の PC の jar）。

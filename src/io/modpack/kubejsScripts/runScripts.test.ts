@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessingRecipe } from '../recipes'
 import { runKubeJsScripts } from './runScripts'
-import { kubejsFluidBucket, type ScriptRunInput } from './scriptTypes'
+import { kubejsFluidBucket, kubejsVersionLine, type ScriptRunInput } from './scriptTypes'
+import { KUBEJS_2101_NO_CHANCE } from './scriptValues'
 
 const wheat: ProcessingRecipe = {
   id: 'create:milling/wheat',
@@ -638,5 +639,164 @@ describe('runKubeJsScripts の液体の量（#322）', () => {
     expect(kubejsFluidBucket('1.18.2', new Set(['forge']))).toBeNull()
     expect(kubejsFluidBucket('1.20.1', new Set(['fabric']))).toBeNull()
     expect(kubejsFluidBucket(null, new Set())).toBeNull()
+  })
+})
+
+/** Modpack の jar の版（TP-KJS-CREATE-VERSION。#338） */
+const KJS_2101 = { kubejs: '2101.7.2-build.381', kubejs_create: '2101.3.1' }
+
+describe('runKubeJsScripts の kubejs-create の版ごとの決まり（#338）', () => {
+  it('[TP-KJS-CREATE-VERSION] 版の系統は版の頭の4桁。jar の kubejs-create の版で決め、分からなければイベントの書き方で決める', () => {
+    expect(kubejsVersionLine('2101.7.2-build.381')).toBe('2101')
+    expect(kubejsVersionLine('1802.2.4-build.23')).toBe('1802')
+    expect(kubejsVersionLine('${file.jarVersion}')).toBeNull()
+    expect(kubejsVersionLine(null)).toBeNull()
+    expect(kubejsVersionLine(undefined)).toBeNull()
+    const script = `
+      let inter = 'create:incomplete_pm'
+      e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [e.recipes.create.pressing(inter, inter)]).id('pack:seq')`
+    const legacy = `onEvent('recipes', e => { ${script} })`
+    const modern = `ServerEvents.recipes(e => { ${script} })`
+    // jar が 1802 なら、ServerEvents で登録しても 1802 の初期値を付ける
+    expect(byId(run({ 's.js': modern }, { modVersions: { kubejs_create: '1802.2.4-build.23' } }), 'pack:seq')).toMatchObject({
+      transitionalItem: 'create:precision_mechanism',
+      loops: 4,
+    })
+    // jar が 1902・2001 なら、onEvent で登録しても 1802 の初期値は付けない（確かめていない版の読み方）
+    for (const v of ['1902.2.4', '2001.3.0', '2101.3.1']) {
+      const seq = byId(run({ 's.js': legacy }, { modVersions: { kubejs_create: v } }), 'pack:seq')
+      expect(seq?.sequence).toHaveLength(1)
+      expect(seq).not.toHaveProperty('transitionalItem')
+      expect(seq).not.toHaveProperty('loops')
+    }
+    // jar の版が読めなければ、イベントの書き方で決める
+    expect(byId(run({ 's.js': legacy }, { modVersions: { kubejs_create: '${file.jarVersion}' } }), 'pack:seq')).toMatchObject({ loops: 4 })
+    expect(byId(run({ 's.js': modern }), 'pack:seq')).not.toHaveProperty('loops')
+  })
+
+  it('[TP-KJS-SEQ][TP-SEQ-READ] 2101：4つ目・5つ目の引数が途中の物と繰り返し。書かなければ付けない。段のレシピの値は足さない', () => {
+    const out = run(
+      {
+        'seq.js': `
+          ServerEvents.recipes(e => {
+            let inter = 'create:incomplete_pm'
+            e.recipes.create.sequenced_assembly([CreateItem.of('create:precision_mechanism', 120), CreateItem.of('create:golden_sheet', 0.25)], 'create:golden_sheet', [
+              e.recipes.create.deploying(inter, [inter, 'create:cogwheel']).id('pack:d'),
+              e.recipes.create.pressing(inter, inter),
+              e.custom({ type: 'create:cutting', ingredients: [{ item: inter }], results: [{ id: inter }] }),
+            ], inter, 3).id('pack:pos')
+            e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [e.recipes.create.pressing('minecraft:c', 'minecraft:b')]).id('pack:none')
+            e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', e.recipes.create.pressing('minecraft:c', 'minecraft:b'), '#c:x', 1.5).id('pack:bad-args')
+            e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [e.recipes.create.pressing('minecraft:c', 'minecraft:b')]).transitionalItem('minecraft:t').loops(2).id('pack:set')
+          })`,
+      },
+      { modVersions: KJS_2101 },
+    )
+    expect(byId(out, 'pack:pos')).toMatchObject({
+      transitionalItem: 'create:incomplete_pm',
+      loops: 3,
+      // CreateItem.of の確率は 0〜1 に抑えてから、重みとして割る（120 → 1）
+      results: [
+        { item: 'create:precision_mechanism', chance: 0.8 },
+        { item: 'create:golden_sheet', chance: 0.2 },
+      ],
+    })
+    expect(byId(out, 'pack:pos')?.sequence?.map((s) => s.type)).toEqual(['create:deploying', 'create:pressing', 'create:cutting'])
+    // 途中の物も繰り返しも書かなければ、書き出さない（途中の物のない工程は計算に使わない。繰り返しは Create の初期値）
+    expect(byId(out, 'pack:none')).not.toHaveProperty('transitionalItem')
+    expect(byId(out, 'pack:none')).not.toHaveProperty('loops')
+    // 段が1つなら配列でなくてもよい。タグの途中の物・整数でない繰り返しは付けない
+    expect(byId(out, 'pack:bad-args')?.sequence).toHaveLength(1)
+    expect(byId(out, 'pack:bad-args')).not.toHaveProperty('transitionalItem')
+    expect(byId(out, 'pack:bad-args')).not.toHaveProperty('loops')
+    expect(byId(out, 'pack:set')).toMatchObject({ transitionalItem: 'minecraft:t', loops: 2 })
+    // 段のレシピは、それだけでは足さない
+    expect(out.recipes.filter((r) => ['create:deploying', 'create:pressing', 'create:cutting'].includes(r.type))).toEqual([])
+    expect(out.summary.errors).toEqual([])
+  })
+
+  it('[TP-KJS-SEQ] 2101：レシピの値でない段で止まり、そこまでの段は足さず後の段は残る。使えない種類の段なら、工程も段も足さない', () => {
+    const out = run(
+      {
+        'seq.js': `
+          ServerEvents.recipes(e => {
+            e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [
+              e.recipes.create.deploying('minecraft:x1', ['minecraft:b', 'minecraft:c']).id('pack:d1'),
+              { type: 'create:cutting', ingredients: [{ item: 'minecraft:b' }], results: [{ id: 'minecraft:b' }] },
+              e.recipes.create.pressing('minecraft:x2', 'minecraft:b').id('pack:p1'),
+            ], 'minecraft:t').id('pack:json')
+            e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [
+              e.recipes.create.deploying('minecraft:x3', ['minecraft:b', 'minecraft:c']).id('pack:d2'),
+              e.recipes.create.milling('minecraft:x4', 'minecraft:b').id('pack:m1'),
+              e.recipes.create.pressing('minecraft:x5', 'minecraft:b').id('pack:p2'),
+            ], 'minecraft:t').id('pack:mill')
+            e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [], 'minecraft:t').id('pack:empty')
+          })`,
+      },
+      { modVersions: KJS_2101 },
+    )
+    expect(byId(out, 'pack:json')).toBeUndefined()
+    expect(byId(out, 'pack:mill')).toBeUndefined()
+    expect(byId(out, 'pack:empty')).toBeUndefined()
+    expect(out.recipes.filter((r) => r.id.startsWith('pack:')).map((r) => r.id)).toEqual(['pack:p1'])
+  })
+
+  it('[TP-KJS-ITEMS] 2101：Item.of(…).withChance(…) はエラーでイベントの残りを飛ばす。CreateItem.of と { output, chance } の確率は 0〜1', () => {
+    const out = run(
+      {
+        'chance.js': `
+          ServerEvents.recipes(e => {
+            e.recipes.create.crushing([CreateItem.of('2x minecraft:a', 5), { output: 'minecraft:b', chance: 0.5 }, { id: 'minecraft:c', chance: -1 }, { fluid: 'minecraft:water', amount: 1, chance: 1 }, 'minecraft:d'], 'minecraft:e').id('pack:ok')
+            e.recipes.create.crushing([CreateItem.of(Item.of('minecraft:f', 3)), CreateItem.of('minecraft:g', 'x')], 'minecraft:e').id('pack:of')
+            e.recipes.create.crushing([Ingredient.of('minecraft:h').withCount(2)], 'minecraft:e').id('pack:count')
+            e.recipes.create.milling([Item.of('minecraft:a').withChance(0.5)], 'minecraft:b').id('pack:after')
+          })`,
+      },
+      { modVersions: KJS_2101 },
+    )
+    expect(byId(out, 'pack:ok')?.results).toEqual([
+      { item: 'minecraft:a', count: 2, chance: 1 },
+      { item: 'minecraft:b', count: 1, chance: 0.5 },
+      { item: 'minecraft:c', count: 1, chance: 0 },
+      { item: 'minecraft:d', count: 1, chance: 1 },
+    ])
+    expect(byId(out, 'pack:of')?.results).toEqual([
+      { item: 'minecraft:f', count: 3, chance: 1 },
+      { item: 'minecraft:g', count: 1, chance: 1 },
+    ])
+    expect(byId(out, 'pack:count')?.results).toEqual([{ item: 'minecraft:h', count: 2, chance: 1 }])
+    expect(byId(out, 'pack:after')).toBeUndefined()
+    expect(out.summary.errors).toEqual([{ path: 'chance.js', message: KUBEJS_2101_NO_CHANCE }])
+    // Ingredient.of(…) の物も、2つ以上の物も同じ
+    const many = run({ 'm.js': `ServerEvents.recipes(e => { Ingredient.of(['minecraft:a', 'minecraft:b'])[1].withChance(0.5) })` }, { modVersions: KJS_2101 })
+    expect(many.summary.errors).toHaveLength(1)
+    // KubeJS 2101 でなければ、withChance を受け付ける
+    const old = run({ 'c.js': `ServerEvents.recipes(e => { e.recipes.create.milling([Item.of('minecraft:a').withChance(0.5)], 'minecraft:b').id('pack:c') })` }, { modVersions: { kubejs: '2001.6.5-build.16' } })
+    expect(byId(old, 'pack:c')?.results).toEqual([{ item: 'minecraft:a', count: 1, chance: 0.5 }])
+  })
+
+  it('[TP-KJS-PROCESSING-TIME] 2101：processingTime を呼ばなければ、粉砕・ソー・石臼は 100、ほかは 0。3つ目の引数も処理時間', () => {
+    const out = run(
+      {
+        'time.js': `
+          ServerEvents.recipes(e => {
+            e.recipes.create.mixing('minecraft:a', 'minecraft:b').id('pack:mix')
+            e.recipes.create.pressing('minecraft:a', 'minecraft:b').id('pack:press')
+            e.recipes.create.milling('minecraft:a', 'minecraft:b').id('pack:mill')
+            e.recipes.create.crushing('minecraft:a', 'minecraft:b').id('pack:crush')
+            e.recipes.create.cutting('minecraft:a', 'minecraft:b').id('pack:cut')
+            e.recipes.create.mixing('minecraft:a', 'minecraft:b', 200.5).id('pack:arg')
+            e.recipes.create.milling('minecraft:a', 'minecraft:b', 'x').id('pack:bad')
+            e.recipes.create.mixing('minecraft:a', 'minecraft:b').processingTime(40).id('pack:call')
+          })`,
+      },
+      { modVersions: KJS_2101 },
+    )
+    const time = (id: string) => byId(out, id)?.duration
+    expect([time('pack:mix'), time('pack:press'), time('pack:mill'), time('pack:crush'), time('pack:cut')]).toEqual([0, 0, 100, 100, 100])
+    expect([time('pack:arg'), time('pack:bad'), time('pack:call')]).toEqual([200, 100, 40])
+    // 2101 でなければ、どの種類も 100。3つ目の引数は読まない
+    const old = run({ 't.js': `ServerEvents.recipes(e => { e.recipes.create.mixing('minecraft:a', 'minecraft:b', 200).id('pack:mix') })` })
+    expect(byId(old, 'pack:mix')?.duration).toBe(100)
   })
 })

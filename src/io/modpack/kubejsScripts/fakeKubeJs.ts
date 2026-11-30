@@ -4,10 +4,10 @@
 
 import { flattenItemTags, type ItemTagFiles, type TagKind } from '../itemTags'
 import { RECIPE_FORMATS, SCRIPT_RECIPE_ID_PREFIX, isKnownRecipeType, readRecipe, recipeFormat, type ProcessingRecipe, type RecipeScriptBuilder } from '../recipes'
-import type { ScriptError, ScriptRunInput, UnsupportedCall } from './scriptTypes'
+import { kubejsVersionLine, type ScriptError, type ScriptRunInput, type UnsupportedCall } from './scriptTypes'
 import { snakeCase } from './scriptRecipes'
 import { isSvalInternalName } from './svalNames'
-import { ScriptFluid, ScriptItem, fluidAmountOf, itemOf, toPlainJson, toScriptItems, toSingleId, withNamespace } from './scriptValues'
+import { ScriptFluid, ScriptItem, fluidAmountOf, itemOf, toPlainJson, toScriptItems, toSingleId, withNamespace, withoutChance } from './scriptValues'
 
 /** 呼ぶイベントの処理（登録したファイルと一緒に覚える） */
 interface Handler {
@@ -94,6 +94,10 @@ export class FakeKubeJs {
   private readonly modIds: ReadonlySet<string>
   /** 量を書かない液体の量（TP-KJS-FLUIDS。#334） */
   private readonly fluidBucket: number | null
+  /** Mod の版（TP-KJS-CREATE-VERSION。#338） */
+  private readonly modVersions: Readonly<Record<string, string>>
+  /** KubeJS 2101 の物（`.withChance(…)` がエラーになる。TP-KJS-ITEMS。#338） */
+  private readonly noChance: boolean
   private readonly unsupported = new Map<string, number>()
   private readonly recipeHandlers: Handler[] = []
   /** タグのイベント。kind はタグの種類 */
@@ -118,6 +122,18 @@ export class FakeKubeJs {
     this.fluidTags = copy(input.fluidTags)
     this.modIds = new Set(input.modIds)
     this.fluidBucket = input.fluidBucket ?? null
+    this.modVersions = input.modVersions ?? {}
+    this.noChance = kubejsVersionLine(this.modVersions.kubejs) === '2101'
+  }
+
+  /** Mod の版。なければ null */
+  private modVersion(modId: string): string | null {
+    return Object.hasOwn(this.modVersions, modId) ? this.modVersions[modId] : null
+  }
+
+  /** スクリプトに返す物。KubeJS 2101 なら `.withChance(…)` を受け付けない物にする */
+  private scriptItem<T>(value: T): T {
+    return this.noChance ? withoutChance(value) : value
   }
 
   /** 再現しなかった呼び出しを数える */
@@ -168,7 +184,7 @@ export class FakeKubeJs {
     // ほかのイベントの入れ物（StartupEvents など）。登録だけ受け付けて呼ばない
     const otherEvents = new Proxy(Object.create(null) as Record<string, unknown>, { get: () => () => undefined })
     const item = {
-      of: (id: unknown, count?: unknown) => itemOf(id, count),
+      of: (id: unknown, count?: unknown) => this.scriptItem(itemOf(id, count)),
       empty: new ScriptItem('minecraft:air'),
       getEmpty: () => new ScriptItem('minecraft:air'),
       exists: () => true,
@@ -179,8 +195,8 @@ export class FakeKubeJs {
         if (v instanceof RegExp) this.note('Ingredient.of(/正規表現/)')
         const items = toScriptItems(v)
         if (items.length === 0) return new ScriptItem('minecraft:air')
-        if (items.length === 1) return typeof count === 'number' ? items[0].withCount(count) : items[0]
-        return items
+        if (items.length === 1) return this.scriptItem(typeof count === 'number' ? items[0].withCount(count) : items[0])
+        return this.scriptItem(items)
       },
       all: new ScriptItem('#kubejs:all'),
       none: new ScriptItem('minecraft:air'),
@@ -390,7 +406,7 @@ export class FakeKubeJs {
 
   /**
    * ほかのレシピの中に書いたレシピ（RecipeScriptContext.nested）。スクリプトが作ったレシピの値は、それだけでは足さない
-   * （1.19 からの kubejs-create は未確認事項。docs/create-throughput.md の TP-SEQ-READ）
+   * （版ごとの決まりは docs/create-throughput.md の TP-KJS-SEQ）
    */
   private nested(value: unknown): ProcessingRecipe | null {
     return this.take(value) ?? readRecipe(this.nextId(), toPlainJson(value))
@@ -399,7 +415,13 @@ export class FakeKubeJs {
   /** 読み方の表の関数を、スクリプトから呼べる関数にする。作れたレシピは足し、作れなければ何もしない値を返す */
   private scriptFunction(builder: RecipeScriptBuilder): (...args: unknown[]) => unknown {
     return (...args) => {
-      const ctx = { nextId: () => this.nextId(), nested: (v: unknown) => this.nested(v), take: (v: unknown) => this.take(v), legacy: this.legacyEvent }
+      const ctx = {
+        nextId: () => this.nextId(),
+        nested: (v: unknown) => this.nested(v),
+        take: (v: unknown) => this.take(v),
+        legacy: this.legacyEvent,
+        modVersion: (modId: string) => this.modVersion(modId),
+      }
       const recipe = builder(ctx, args)
       return recipe ? this.addRecipe(recipe) : NOOP
     }
