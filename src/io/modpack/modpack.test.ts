@@ -310,6 +310,9 @@ describe('modpackItemData（#333）', () => {
       path: id,
       zip: false,
       recipes: [],
+      itemTags: {},
+      blockTags: {},
+      fluidTags: {},
       recipeFiles: { recipes: [], recipe: [] },
       itemData: data({ 'minecraft:sharpness': level }),
     })
