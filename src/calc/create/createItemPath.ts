@@ -38,6 +38,7 @@ import {
 } from './createThroughput'
 import {
   blockedReasonsText,
+  bucketAmount,
   canBeFilled,
   drainedAmount,
   drainOutlet,
@@ -49,6 +50,7 @@ import {
   fluidAmountText,
   fluidUnitOf,
   inputTankFluids,
+  inputTankFluidVariants,
   pipedRate,
   requiredFluidAmount,
   spoutFluid,
@@ -90,6 +92,7 @@ import { VAULT, vaultLayout } from './itemVault'
 import { itemLabel } from './itemVariant'
 import { deployerRecipe, type DeployerPick } from './deployerRecipes'
 import { sequencedStep, type SeqStep } from './sequencedAssembly'
+import { brewingMix, type BrewingFluid, type BrewingMix } from './potionBrewing'
 
 /** たどる場所の数の上限（1つの物の入口ごと） */
 export const MAX_PATH_STEPS = 256
@@ -1127,7 +1130,8 @@ class ItemTracer {
     if (processed <= EPSILON) return []
     const source = weakerSource(flow.source, rec.capacitySource)
     const outs: ItemOutput[] = []
-    for (const r of proc.recipe.results) addOutput(outs, { item: r.item, ...stepVariant(step), rate: processed * r.count * r.chance, source })
+    const variant = step ? stepVariant(step) : proc.resultVariant !== undefined ? { variant: proc.resultVariant } : {}
+    for (const r of proc.recipe.results) addOutput(outs, { item: r.item, ...variant, rate: processed * r.count * r.chance, source })
     const kept = outs.filter((o) => o.rate > EPSILON)
     const existing = rec.recipes.find((a) => a.choice.recipe?.id === proc.recipe.id && sameInput(a, flow))
     if (existing) {
@@ -1265,9 +1269,14 @@ class ItemTracer {
     }
     const fluid = sf.fluid!
     const step = stepFor(fluid)
+    // 薬の液体の区別（TP-BREWING-FLUID）。タンクの中身か、管で送る液体の出どころのもの
+    const variants = sf.from === 'tank' ? (sf.variant === undefined ? [] : [sf.variant]) : (sf.variants[fluid] ?? [])
+    if (variants.length > 1) {
+      this.env.log.add(`管で送る ${fluid} の中身が ${variants.length} 種類あるので、名前順で最初の ${itemLabel(fluid, variants[0])} が入るとした`, mpos)
+    }
     const proc: FluidProcess | null = step
       ? { type: 'filling', choice: recipeChoice('filling', step.recipe, item), recipe: step.recipe, assumption: step.tie, drained: null }
-      : fillItem(item, fluid, book)
+      : fillItem(item, fluid, book, variants[0])
     if (!proc) {
       if (!book) this.env.log.add(noBook, mpos)
       else this.note(mpos, `${item} には ${fluid} を入れられないので、物は変わらずに通る`)
@@ -1566,8 +1575,70 @@ class ItemTracer {
       return
     }
     const machine = type === 'mixing' ? 'mechanical_mixer' : 'mechanical_press'
-    const outs = this.process(pos, type, flow, machine, rpm, { pos, from }, this.basinGate(pos))
+    const gate = this.basinGate(pos)
+    const brew = type === 'mixing' ? this.brewing(pos, flow, gate) : null
+    if (brew === 'stopped') return
+    const outs = this.process(pos, type, flow, machine, rpm, { pos, from }, gate, brew ?? undefined)
     for (const out of outs ?? []) this.basinOutput(pos, state, out)
+  }
+
+  /**
+   * ミキサーの醸造（TP-BREWING-MIX）。ふつうのミキサーのレシピで使えるものがなく、ベイスンの液体と物が醸造の組み合わせに合えば、
+   * その組み合わせのレシピ。熱などの条件に合わなければ、物を止めて 'stopped'。醸造しなければ null
+   */
+  private brewing(pos: Vec3, flow: Flow, gate: RecipeGate): RecipeChoice | 'stopped' | null {
+    if (!this.settings.allowBrewingInMixer) return null
+    const bp = this.env.bp
+    const book = this.env.recipes
+    if (chooseRecipe('mixing', [flow.item], book, (r) => gate.reject(r) === null, this.settings).recipe) return null
+    const version = createVersionOf(bp)
+    const mixes = this.basinFluids(pos)
+      .map((f) => brewingMix(f, flow.item, version))
+      .filter((m): m is BrewingMix => m !== null)
+    const mix = mixes[0]
+    if (!mix) return null
+    const to = itemLabel(mix.to.fluid, mix.to.variant)
+    const recipe: ProcessingRecipe = {
+      id: `Create の決まり（醸造：${itemLabel(mix.from.fluid, mix.from.variant)} と ${mix.ingredient} → ${to}）`,
+      type: 'create:mixing',
+      items: [mix.ingredient],
+      tags: [],
+      duration: 0,
+      results: [],
+      ingredients: [{ items: [mix.ingredient], tags: [] }],
+      fluids: [mix.from.fluid],
+      fluidTags: [],
+      fluidIngredients: [{ fluids: [mix.from.fluid], fluidTags: [] }],
+      fluidAmount: bucketAmount(fluidUnitOf(bp, bp.blockEntityAt(pos))),
+      fluidResults: [to],
+      heat: 'heated',
+    }
+    const rejected = gate.reject(recipe)
+    if (rejected !== null) {
+      this.stop(pos, rejected)
+      return 'stopped'
+    }
+    if (!book) this.env.log.add(`Modpack のレシピがないので、ミキサーのふつうのレシピで ${flow.item} を使うものはないとして、醸造した`, pos)
+    const tie =
+      mixes.length > 1
+        ? `ベイスンの液体のうち ${mixes.length} つが ${flow.item} で醸造できるので、名前順で最初の ${itemLabel(mix.from.fluid, mix.from.variant)} を使った`
+        : null
+    const choice = recipeChoice('mixing', recipe, flow.item, tie)
+    return { ...choice, duration: resolved(choice.duration.value, 'builtin', '醸造（PotionMixingRecipes）') }
+  }
+
+  /** ベイスンに届く液体と、その区別（生データのタンクと、回っているポンプが管で送るもの。名前順。TP-BREWING-FLUID） */
+  private basinFluids(pos: Vec3): BrewingFluid[] {
+    const bp = this.env.bp
+    const piped = spoutFluid(bp, pos, (p) => this.env.rpmAt(p), DIRECTIONS, this.env.fluidRanges)
+    const list: BrewingFluid[] = [...inputTankFluidVariants(bp.blockEntityAt(pos))]
+    for (const f of piped.candidates) {
+      const variants = piped.variants[f] ?? []
+      if (variants.length === 0) list.push({ fluid: f })
+      for (const variant of variants) list.push({ fluid: f, variant })
+    }
+    const keyOf = (f: BrewingFluid): string => `${f.fluid}|${f.variant ?? ''}`
+    return [...new Map(list.map((f) => [keyOf(f), f])).values()].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1))
   }
 
   /**

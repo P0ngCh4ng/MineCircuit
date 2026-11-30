@@ -305,7 +305,7 @@ describe('ベイスンの液体', () => {
     })
 
   it('[TP-BASIN-FLUID] 液体の材料が2つ以上なら、材料ごとに合う液体が届くこと', () => {
-    const r = processing('create:mixing/tea', 'mixing', [ing('minecraft:sugar')], 'a:tea', {
+    const r = processing('create:mixing/tea', 'mixing', [ing('minecraft:wheat')], 'a:tea', {
       fluids: ['minecraft:water', 'create:milk'],
       fluidTags: [],
       fluidIngredients: [
@@ -313,13 +313,13 @@ describe('ベイスンの液体', () => {
         { fluids: ['create:milk'], fluidTags: ['c:milk'] },
       ],
     })
-    const waterOnly = trace(basinRig('create:mechanical_mixer', tank('minecraft:water')), [port([0, 1, 0], 'minecraft:sugar')], speeds, book(r))
+    const waterOnly = trace(basinRig('create:mechanical_mixer', tank('minecraft:water')), [port([0, 1, 0], 'minecraft:wheat')], speeds, book(r))
     expect(at(waterOnly.result, '0,1,0')?.notes).toContain(
       'レシピ create:mixing/tea の液体の材料（create:milk・#c:milk）がベイスンに届かないので、処理せず、物はここで止まる',
     )
-    const none = trace(basinRig('create:mechanical_mixer'), [port([0, 1, 0], 'minecraft:sugar')], speeds, book(r))
+    const none = trace(basinRig('create:mechanical_mixer'), [port([0, 1, 0], 'minecraft:wheat')], speeds, book(r))
     expect(at(none.result, '0,1,0')?.notes[0]).toContain('液体の材料（minecraft:water、create:milk・#c:milk）')
-    const both = trace(basinRig('create:mechanical_mixer', tank('minecraft:water', 'create:milk')), [port([0, 1, 0], 'minecraft:sugar')], speeds, book(r))
+    const both = trace(basinRig('create:mechanical_mixer', tank('minecraft:water', 'create:milk')), [port([0, 1, 0], 'minecraft:wheat')], speeds, book(r))
     expect(used(both.result, '0,1,0')).toBe('create:mixing/tea')
   })
 

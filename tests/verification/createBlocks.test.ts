@@ -65,6 +65,10 @@ describe('ブロックの一覧', () => {
       // デプロイヤーの紙やすり（deployerRecipes.ts。#308）
       'sand_paper',
       'red_sand_paper',
+      // ミキサーの醸造の合成のレシピの種類と、薬の液体（potionBrewing.ts・spoutDrain.ts。#308）
+      'mixing',
+      'potion',
+      'potion_fluid_bottle_type',
     ])
     const missing = [...names].filter((n) => !notBlocks.has(n) && !ALL_BLOCK_IDS.has(`create:${n}`))
     expect(missing).toEqual([])

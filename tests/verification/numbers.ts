@@ -174,7 +174,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'spoutDrain.ts#TICKS_PER_MINUTE': [math([60], PER_MINUTE)],
   'spoutDrain.ts#FORGE_BOTTLE_MB': [game([250], ['TP-ITEM-DRAIN-AMOUNT'], 'Forge の瓶1本')],
   'spoutDrain.ts#FABRIC_BOTTLE_DROPLETS': [game([27000], ['TP-ITEM-DRAIN-AMOUNT'], 'Fabric の FluidConstants.BOTTLE')],
-  'spoutDrain.ts#drainedAmount': [game([1000], ['TP-ITEM-DRAIN-AMOUNT'], '1 バケツ（mB）')],
+  'spoutDrain.ts#bucketAmount': [game([1000], ['TP-ITEM-DRAIN-AMOUNT', 'TP-BREWING-MIX'], '1 バケツ（mB）')],
   'pipePressure.ts#transferPerTick': [game([2], ['TP-PUMP-FLOW'], 'FluidNetwork の transferSpeed（圧力 / 2）')],
 
   // 物の動きの表示（itemMotion.ts）

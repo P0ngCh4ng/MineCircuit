@@ -42,6 +42,8 @@ export interface CreateServerConfig {
   readonly allowShapedSquareInPress: boolean | null
   /** ミキサーが作業台の形のないレシピも使うか（`recipes.allowShapelessInMixer`。#283） */
   readonly allowShapelessInMixer: boolean | null
+  /** ミキサーで醸造するか（`recipes.allowBrewingInMixer`。#308） */
+  readonly allowBrewingInMixer: boolean | null
   /** stressValues の版（v2 なら 2）。表がなければ null */
   readonly stressVersion: number | null
   /** ブロック名（`create:` なし）→ SU/RPM */
@@ -103,6 +105,7 @@ export function readCreateServerConfig(text: string, path: string): CreateServer
     allowStonecuttingOnSaw: bool('recipes.allowStonecuttingOnSaw'),
     allowShapedSquareInPress: bool('recipes.allowShapedSquareInPress'),
     allowShapelessInMixer: bool('recipes.allowShapelessInMixer'),
+    allowBrewingInMixer: bool('recipes.allowBrewingInMixer'),
     stressVersion: version,
     impact,
     capacity,

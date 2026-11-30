@@ -39,7 +39,7 @@ const filling = (fluids: string[], fluidTags: string[]): ProcessingRecipe => ({
 })
 
 /** 何も見つからないときの結果 */
-const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', amount: null, candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [], pumpRange: 16, sources: {}, supply: {} }
+const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', amount: null, candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [], pumpRange: 16, sources: {}, supply: {}, variants: {} }
 const WEST_PUMP = { facing: 'west', waterlogged: 'false' }
 const glassX = { axis: 'x', waterlogged: 'false' }
 

@@ -37,6 +37,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `recipes.allowStonecuttingOnSaw` | true | ソーが石切台のレシピも使うか（`TP-SAW-STONECUTTING`。#283） |
 | `recipes.allowShapedSquareInPress` | true | ベイスンの上のプレスが、作業台の 2×2・3×3 のレシピも使うか（`TP-BASIN-CRAFTING`。#283） |
 | `recipes.allowShapelessInMixer` | true | ミキサーが、作業台の形のないレシピも使うか（`TP-BASIN-CRAFTING`。#283） |
+| `recipes.allowBrewingInMixer` | true | ミキサーで醸造するか（`TP-BREWING-MIX`。#308） |
 
 手元の Create Astral（2つのワールド）は、`bulkPressing`・`bulkCutting`・`defaultExtractionTimer` は初期値のまま（2026-10-27 に確認）。`recipes.allow*` の3つも初期値のまま（2026-11-30 に `defaultconfigs/` と2つのワールドの `serverconfig/` で確認。初期値は Create Fabric 0.5.1-f（`730774c`）の `infrastructure/config/CRecipes.java`）。`fluids.mechanicalPumpRange` は、`defaultconfigs/` と2つのワールドの `serverconfig/` のどれも **25**、`hosePulleyRange` は 128（2026-11-30 に確認）。Astral ではポンプが 25 ブロック届く。
 
@@ -308,13 +309,35 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - プレス（圧縮）：`create:compacting` と、設定の `recipes.allowShapedSquareInPress` が true（初期値）なら、作業台のレシピ（形のあるもの・形のないもの）のうち、材料の数が 4 か 9 で、全部が同じ材料のもの（2×2・3×3 の正方形に同じ物を並べるレシピなど）。形のあるレシピの材料の数は、空きの行と列を除いた並びの、空きも数えたマスの数（Minecraft の `ShapedRecipe` の `getIngredients`）。
   - ミキサー：`create:mixing` と、設定の `recipes.allowShapelessInMixer` が true（初期値）なら、作業台の形のないレシピのうち、材料が2つ以上で、プレスが使うもの（上の条件）でないもの。
   - 作業台のレシピのできる物は `result` の物と数。作業台のレシピには熱と液体の条件がない。処理時間はないので、ミキサーは r = 1（`TP-MIXER-TIME`）。
-  - 醸造（`allowBrewingInMixer`）はこの版では扱わない（下の「扱わないもの」）。
+  - 醸造（設定の `recipes.allowBrewingInMixer`）は、下の「醸造」（`TP-BREWING-MIX`）。
 - `TP-RECIPE-MANUAL-ONLY` ID（`namespace:path` の path）が `_manual_only` で終わるレシピを、次の機械は使わない（`AllRecipeTypes.shouldIgnoreInAutomation`）。
   - ソー：`create:cutting`・`minecraft:stonecutting` のどちらも（`SawBlockEntity.getRecipes`）。
   - ベイスンの上のプレス・ミキサー：作業台のレシピだけ（`matchStaticFilters` は `create:compacting`・`create:mixing` の種類のレシピには当てはめない）。
   - メカニカルクラフター：作業台のレシピだけ（`RecipeGridHandler.isRecipeAllowed`。`create:mechanical_crafting` は使う）。
   - 扇風機とデプロイヤーは、Fabric 0.5.1-f では `_manual_only` のレシピも使う（調べるコードがない。6.0 の `7ff2760` も、調べるのはソー・プレス・ミキサー・クラフターだけ）。
   - Create Astral は KubeJS のスクリプトで、作業台の形のないレシピに `_manual_only` の ID を付けている（`recipes/minecraft/shapeless.js`。2026-11-30 に確認）。
+
+### 醸造（#308）
+
+`TP-BREWING-MIX` ミキサーの醸造。設定の `recipes.allowBrewingInMixer` が true（初期値）なら、ミキサーはふつうのレシピ（`create:mixing` と作業台のレシピ）のあとに、醸造のレシピを足す（`MechanicalMixerBlockEntity.getMatchingRecipes`）。
+
+- ふつうのレシピで、条件（`TP-BASIN-HEAT`・`TP-BASIN-FLUID`・`TP-BASIN-FILTER`）に合うものがあれば、それを使う。なければ、ベイスンに届いた物と、ベイスンの液体（生データの入るタンクと、回っているポンプが管で送るもの。薬の液体は区別も見る。`TP-BREWING-FLUID`）で醸造の組み合わせを探す。
+- 醸造のレシピ1つは、元の液体 1 バケツ（1000 mB。Fabric は 81000 droplet）と材料1個で、できる液体 1 バケツ。熱する（fading 以上）必要がある。処理時間は書いていない（0）ので、ミキサーは r = 1（`TP-MIXER-TIME`）。熱が足りなければ、ほかのレシピと同じく物はここで止まる。
+- 組み合わせ（`PotionMixingRecipes.createRecipes`）：
+  - 薬の組み合わせ（元の薬・材料・できる薬）を、瓶の種類（飲む瓶・スプラッシュ・残留）ごとに1つずつ。元とできる物は、同じ瓶の種類の薬の液体。
+  - 入れ物を変える組み合わせ（飲む瓶 + 火薬 → スプラッシュ、スプラッシュ + ドラゴンブレス → 残留）を、薬ごとに1つずつ。
+  - 水の飲む瓶は、薬の液体でなく水（`minecraft:water`）になる（`PotionFluidHandler.getFluidFromPotion`）。ほかは薬の液体（`create:potion`）。
+- 組み合わせの表は Minecraft のコードにあり、データのファイルにない。1.18.2 は `PotionBrewing.bootStrap`、1.21.1 は `PotionBrewing.addVanillaMixes` を読んで、計算の表（`calc/create/potionBrewing.ts`）に事実として書いた。0.5.1 は 1.18.2 の表、6.0 は 1.21.1 の表を使う（`TP-VERSION`）。1.18.2 の延長の材料はレッドストーンの線のブロックとして書かれているが、物はレッドストーンの粉（`minecraft:redstone`）。ほかの Mod が足した組み合わせは読まない（未確認事項）。
+- 2つ以上の液体で醸造できるなら、液体の名前順で最初のものを使い、仮定に載せる。Modpack がなければ、ふつうのレシピはないとして醸造し、仮定に載せる。
+- できる液体は、ほかの液体だけができるレシピと同じく、ベイスンの出口のタンクに入れる。液体の行き先はたどらない（`TP-BASIN-FLUID-RESULT`）。
+- 出典：`kinetics/mixer/MechanicalMixerBlockEntity.java`（`getMatchingRecipes`）、`fluids/potion/PotionMixingRecipes.java`（`createRecipes`）、`infrastructure/config/CRecipes.java`（`allowBrewingInMixer`）
+
+`TP-BREWING-FLUID` 薬の液体の区別。薬の液体（`create:potion`）は、薬と瓶の種類を液体の NBT に持つ。計算は液体の区別（`potion:<薬の ID>:<瓶の種類>`。docs/design.md「物と液体の ID のほかの区別」）にして持つ。
+
+- 生データ：0.5.1 は液体の NBT（Forge は `Tag`、Fabric は `Variant` の `tag`）の `Potion` と `Bottle`（`REGULAR`・`SPLASH`・`LINGERING`。なければ `REGULAR`）。6.0 は `components` の `minecraft:potion_contents`（薬の ID の文字列か、`potion` を持つもの）と `create:potion_fluid_bottle_type`（なければ `regular`）。薬が書いていない（`minecraft:empty` を含む）ものは区別なし。
+- 区別を読むのは、スパウトのタンク、ベイスンの入るタンク、管の先の Create の入れ物（液体タンクなど）の生データ。
+- スパウトは、ガラス瓶に薬の液体を入れると、瓶の種類の薬の物（`minecraft:potion`・`splash_potion`・`lingering_potion`）にし、物の区別（`potion:<薬の ID>`）を付ける（`PotionFluidHandler.fillBottle`・`itemFromBottleType`）。液体の区別が分からなければ飲む瓶の薬として仮定に載せる。管で送る薬の液体の区別が2つ以上あれば、名前順で最初のものとして仮定に載せる。
+- 出典：`fluids/potion/PotionFluid.java`、`fluids/potion/PotionFluidHandler.java`、`fluids/transfer/GenericItemFilling.java`
 
 ### 機械が処理を始める条件（#283）
 
@@ -565,7 +588,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 扇風機の風が物を押し流す動き、ベルトの上の粉砕、手に物を受け取ったデプロイヤーが2つ先のブロックに使った結果（ブレイズバーナーに燃料を入れるのは扱う。`TP-BLOCK-DEPLOYER-HAND`。ベルト・デポの上のデプロイヤーのレシピは扱う：`TP-DEPLOYER-RECIPE`）。届いたら素通りするか止まるとして、仮定に載せる。扇風機の処理（洗う・燻す・焼く・憑依）は扱う（`TP-FAN-RECIPE`）。メカニカルクラフターは扱う（`TP-CRAFTER`）。
 - 放り出した物の正確な落ちる先、レッドストーンの信号そのもの（回路はたどらず、保存した状態を使う。`TP-PATH-REDSTONE`）。
 - ブロックの当たり判定。`TP-NO-COLLISION` の表にないブロックは、当たり判定があるとみなす。
-- 醸造（ミキサーで、液体の薬に材料を混ぜる。`allowBrewingInMixer`）。組み合わせは Minecraft のコード（`PotionBrewing`）にあり、データのファイルにない。薬の液体は種類を液体の NBT で持ち、計算の液体は ID だけで見るので区別できない。届いたら、ほかのレシピがなければ止まる。
+
 - 受け取る面：機械アーム・ファンネル・ベイスンが入れるときは、入れ物に直接入れるので面を問わない。シュートと粉砕ホイールが面で受け取るのは上からだけ（ベルトの端などから DirectBeltInput に入れるときは横からも。`TP-RECEIVE-BELT`）。水平の `facing` のベイスンの出す先が空気なら、ベイスンに溜まるとして仮定に載せる。
 
 ## 物の動き（#233）
@@ -748,7 +771,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 動き：液体を入れられる物なら、真ん中で 20 tick（`FILLING_TIME`）止まり、できた物になって進む。入れられない物は止まらずに通る（`onItemReceived` が `PASS`）。
 - できる物（`FillingBySpout.fillItem`）：
   1. 材料の物と、スパウトの液体に合う `create:filling` のレシピ。2つ以上あれば ID の名前順で最初のもの（仮定に載せる）。
-  2. なければ、Create の決まり（`GenericItemFilling`）：バケツ（`minecraft:bucket`）は液体のバケツ（下の `TP-SPOUT-BUCKET`）。ガラス瓶（`minecraft:glass_bottle`）は、水なら `minecraft:potion`（水入り瓶）、Create のお茶（`create:tea`）なら建築家のお茶（`create:builders_tea`）（`canFillGlassBottleInternally` が水・ポーション・お茶を受け付け、`fillItem` がお茶を `BUILDERS_TEA` にする。0.5.1 Fabric と 6.0 で同じ）。
+  2. なければ、Create の決まり（`GenericItemFilling`）：バケツ（`minecraft:bucket`）は液体のバケツ（下の `TP-SPOUT-BUCKET`）。ガラス瓶（`minecraft:glass_bottle`）は、水なら `minecraft:potion`（水入り瓶）、Create のお茶（`create:tea`）なら建築家のお茶（`create:builders_tea`）、薬の液体（`create:potion`）なら瓶の種類の薬（`TP-BREWING-FLUID`）（`canFillGlassBottleInternally` が水・ポーション・お茶を受け付け、`fillItem` がお茶を `BUILDERS_TEA` にする。0.5.1 Fabric と 6.0 で同じ）。
   3. どれでもなければ、物は変わらずに通る。
 - `TP-SPOUT-BUCKET` バケツに入れた液体のバケツ（`Fluid.getBucket`。#284）：
   | 液体 | バケツ |
@@ -975,6 +998,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | デプロイヤーの `_manual_only` のレシピ（`TP-DEPLOYER-RECIPE`） | 使う | 使わない |
 | 組み立て工程の繰り返しの初期値（`TP-SEQ-READ`） | 5 | 1 |
 | 組み立て工程の途中の物の JSON（`TP-SEQ-READ`） | `transitionalItem`、できる物は `{ item, chance }` | `transitional_item`、できる物は `{ id, chance }` |
+| 醸造の組み合わせ（`TP-BREWING-MIX`） | Minecraft 1.18.2 の `PotionBrewing.bootStrap` | Minecraft 1.21.1 の `PotionBrewing.addVanillaMixes`（そよ風・浸食などが増える） |
+| 薬の液体の生データ（`TP-BREWING-FLUID`） | 液体の NBT の `Potion`・`Bottle` | `components` の `minecraft:potion_contents`・`create:potion_fluid_bottle_type` |
 
 ベルト・ファンネル・シュート・プレス・石臼・ソー・デプロイヤーの規則と、`defaultExtractionTimer`・`bulkPressing` の初期値は同じ。
 
@@ -1050,6 +1075,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 焚き火・ジュークボックスに機械アームが入れる物は、まだ計算しない。
 - KubeJS のスクリプトで組み立て工程の段に書いたレシピ（`event.recipes.create.deploying(…)` など）が、それだけのレシピとしても足されるか（`TP-SEQ-READ`。kubejs-create のソースは見ていない。計算では足さない）。段に使えない種類の段があって工程を足せなかったときも、段に書いたレシピは足さない。
 - 合う組み立て工程が2つ以上あるとき、ゲームがどれを使うか（`TP-SEQ-STEP`。レシピの一覧の順で決まる。計算では ID の名前順）。
+- ほかの Mod や KubeJS が足した醸造の組み合わせ（`TP-BREWING-MIX`）。Minecraft の表の組み合わせだけを使う。
+- 2つ以上の液体で醸造できるとき、ゲームがどれを使うか（`TP-BREWING-MIX`。ベイスンの物と液体の並びで決まる。計算では液体の名前順）。
 
 ## 参照したソース
 

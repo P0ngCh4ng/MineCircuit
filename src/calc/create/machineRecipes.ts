@@ -13,12 +13,15 @@ export interface RecipeSettings {
   readonly allowShapedSquareInPress: boolean
   /** ミキサーが、作業台の形のないレシピも使うか（TP-BASIN-CRAFTING） */
   readonly allowShapelessInMixer: boolean
+  /** ミキサーで醸造するか（TP-BREWING-MIX。#308） */
+  readonly allowBrewingInMixer: boolean
 }
 
 export const DEFAULT_RECIPE_SETTINGS: RecipeSettings = {
   allowStonecuttingOnSaw: DEFAULT_LOGISTICS.allowStonecuttingOnSaw,
   allowShapedSquareInPress: DEFAULT_LOGISTICS.allowShapedSquareInPress,
   allowShapelessInMixer: DEFAULT_LOGISTICS.allowShapelessInMixer,
+  allowBrewingInMixer: DEFAULT_LOGISTICS.allowBrewingInMixer,
 }
 
 /** 機械では使わないレシピか（ID の path が `_manual_only` で終わる。TP-RECIPE-MANUAL-ONLY） */
