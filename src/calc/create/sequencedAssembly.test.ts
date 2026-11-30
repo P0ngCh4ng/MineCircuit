@@ -5,7 +5,9 @@ import type { Vec3 } from '../../domain/vec3'
 import type { CraftingIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { AssumptionLog } from '../assumptionLog'
 import type { VirtualPort } from '../virtualPort'
+import type { CalcModpack } from '../calcPlugin'
 import { itemPathValues, traceItemPaths, type ItemPathResult } from './createItemPath'
+import { runCreateStress } from './createStressPlugin'
 import { seqVariant } from './itemVariant'
 import { sequencedStep } from './sequencedAssembly'
 
@@ -183,6 +185,33 @@ describe('sequencedStep', () => {
     const { ingredients: _i, ...noIngredients } = assembly([step('pressing')])
     expect(sequencedStep(INCOMPLETE, seqVariant(PM, 0), 'pressing', book(noIngredients), '6.0', spy)).not.toBeNull()
     expect(firsts.at(-1)).toEqual([INCOMPLETE])
+  })
+
+  it('[TP-SEQ-READ][TP-SEQ-STEP] 段のない工程は使わない。合う工程が2つ以上なら、並びによらず ID の名前順で最初のもの', () => {
+    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', book(assembly([])), '6.0')).toBeNull()
+    const { sequence: _s, ...noSequence } = assembly([step('pressing')])
+    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', book(noSequence), '6.0')).toBeNull()
+    const a = assembly([step('pressing')], 1, 'x:a')
+    const z = assembly([step('pressing')], 1, 'x:z')
+    for (const order of [book(a, z), book(z, a)]) {
+      const s = sequencedStep('create:golden_sheet', undefined, 'pressing', order, '6.0')
+      expect(s?.assembly.id).toBe('x:a')
+      expect(s?.tie).not.toBeNull()
+    }
+  })
+})
+
+describe('組み立て工程とプローブ（runCreateStress）', () => {
+  it('[TP-SEQ-STEP] 物が届かないソーは、物の通り道の段のレシピもないので、生データの物で処理時間を出す', async () => {
+    const pack: CalcModpack = { hasNamespace: (ns) => ns === 'create', config: async () => null, recipeBook: async () => book(assembly([step('cutting')])) }
+    const bp = blueprintFixture()
+      .place([1, 0, 0], 'create:creative_motor', { facing: 'south' }, nbt.compound({ ScrollValue: nbt.int(32) }))
+      .place([1, 0, 1], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' })
+      .dataVersion(V6)
+      .toBlueprint()
+    const result = await runCreateStress(bp, { pack, ports: [] })
+    const probe = result.probes?.find((p) => p.pos.join() === '1,0,1')
+    expect(probe?.values.find((v) => v.label === '処理時間')?.value.value).toMatch(/64 個まとめてなら/)
   })
 })
 
