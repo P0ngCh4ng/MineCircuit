@@ -14,30 +14,18 @@ import { recipeAccepts, type RecipeChoice } from './createThroughput'
 import { DEFAULT_FLUIDS } from './createDefaults'
 import { clockwise, directionAxis } from './kineticBlocks'
 import { createVersionOf } from './createVersion'
-import { PipePressure, pipeFaces, pumpFront, totalSupply, transferPerTick, type PipeFace, type PipedSupply } from './pipePressure'
+import { PipePressure, pipeFaces, pumpFront, type PipeFace, type PipedSupply } from './pipePressure'
+import { SMART_FLUID_PIPE, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
+import type { CreateTags } from './createBlockTags'
 import { BOTTLE_ITEMS, BOTTLE_TYPES, parsePotionFluidVariant, potionFluidVariant, potionItemVariant } from './itemVariant'
+import { FLUID_BUCKETS, POTION_FLUID, stillFluid } from './fluidIds'
+
+export { POTION_FLUID, stillFluid }
 
 /** スパウトが液体を入れる時間、ドレインが液体を抜く時間（tick。`FILLING_TIME`） */
 export const FILLING_TICKS = 20
 const EMPTY_FLUIDS = new Set(['minecraft:empty', ''])
 const AIR_IDS = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air'])
-
-/**
- * 水源の液体の名前に `still_` が付く namespace（Fabric の Create が入れる milk-lib の `milk:still_milk`・`milk:flowing_milk`。#284）
- */
-const STILL_PREFIXED_NAMESPACES = new Set(['milk'])
-
-/**
- * 流れる液体を水源の ID にする（`minecraft:flowing_water` → `minecraft:water`）。
- * milk-lib の牛乳は `milk:flowing_milk` → `milk:still_milk`（#284）
- */
-export function stillFluid(id: string): string {
-  const colon = id.indexOf(':')
-  const ns = id.slice(0, colon)
-  const name = id.slice(colon + 1)
-  if (!name.startsWith('flowing_')) return id
-  return `${ns}:${STILL_PREFIXED_NAMESPACES.has(ns) ? 'still_' : ''}${name.slice('flowing_'.length)}`
-}
 
 /** 生データのタンクの液体と量 */
 interface TankContent {
@@ -51,8 +39,6 @@ interface TankContent {
   readonly variant?: string
 }
 
-/** 薬の液体の ID */
-export const POTION_FLUID = 'create:potion'
 
 /**
  * 生データの薬の液体の区別（TP-BREWING-FLUID。#308）。0.5.1 は液体の NBT（Forge は `Tag`、Fabric は `Variant` の `tag`）の
@@ -283,7 +269,7 @@ function hosePulleyFluid(bp: Blueprint, pos: Vec3, s: BlockState, entered: Direc
 type Reach = 'spout' | 'pumped' | 'dead'
 
 /** 管の先で見つけた液体が送られない理由 */
-export type BlockedReason = 'no-pump' | 'stopped' | 'reversed' | 'too-far'
+export type BlockedReason = 'no-pump' | 'stopped' | 'reversed' | 'too-far' | 'filtered'
 
 /** スパウトの液体 */
 export interface SpoutFluid {
@@ -317,11 +303,13 @@ export interface SpoutFluid {
   readonly supply: Readonly<Record<string, PipedSupply | null>>
   /** candidates の液体ごとに、出どころの入れ物の生データにある区別（薬の液体。名前順。TP-BREWING-FLUID。#308） */
   readonly variants: Readonly<Record<string, readonly string[]>>
+  /** 液体が決まらず、通すとしたスマートな液体の管のフィルター（位置と、仮定の文。TP-SMART-FLUID-PIPE） */
+  readonly unknownFilters: readonly { readonly pos: Vec3; readonly text: string }[]
   /** 生データのタンクの液体の区別（from が 'tank' の薬の液体だけ。#308） */
   readonly variant?: string
 }
 
-const REASON_ORDER: readonly BlockedReason[] = ['no-pump', 'stopped', 'reversed', 'too-far']
+const REASON_ORDER: readonly BlockedReason[] = ['no-pump', 'stopped', 'reversed', 'too-far', 'filtered']
 
 /** 送られない理由の文。pumpRange はポンプの届く距離 */
 export function blockedReasonText(reason: BlockedReason, pumpRange: number): string {
@@ -334,6 +322,8 @@ export function blockedReasonText(reason: BlockedReason, pumpRange: number): str
       return 'ポンプがスパウトと逆の向きに押す'
     case 'too-far':
       return `ポンプから ${pumpRange} ブロックより遠い`
+    case 'filtered':
+      return 'スマートな液体の管のフィルターが通さない'
   }
 }
 
@@ -349,7 +339,8 @@ const SPOUT_FACES: readonly Direction[] = DIRECTIONS.filter((d) => d !== 'down')
  * スパウトの液体を決める（TP-SPOUT-FLUID）。生データのタンクの液体、なければ上と横につながった管をたどり、
  * 回っているポンプがスパウトへ送る液体（TP-SPOUT-PUMP）。speed はバルブとポンプの回転数（TP-SPOUT-VALVE）。
  * faces は管とつながる面（ベイスンは全部の面。TP-BASIN-FLUID）。ranges はポンプとホースプーリーの届く距離（設定ファイルの値）。
- * isDestination は送る量（supply）を数える行き先（初期値は pos。ボイラーはタンクの組）
+ * isDestination は送る量（supply）を数える行き先（初期値は pos。ボイラーはタンクの組）。
+ * extra はスマートな液体の管のフィルターに使うレシピ（TP-SMART-FLUID-PIPE）と、開いた口に使うタグ（TP-PUMP-OPEN-END）
  */
 export function spoutFluid(
   bp: Blueprint,
@@ -358,7 +349,9 @@ export function spoutFluid(
   faces: readonly Direction[] = SPOUT_FACES,
   ranges: FluidRanges = DEFAULT_FLUID_RANGES,
   isDestination: (p: Vec3) => boolean = (p) => key(p) === key(pos),
+  extra: { readonly book?: RecipeBook | null; readonly tags?: CreateTags } = {},
 ): SpoutFluid {
+  const book = extra.book ?? null
   const range = ranges.pumpRange
   const found = new Set<string>()
   const dead = new Set<string>()
@@ -369,23 +362,28 @@ export function spoutFluid(
   // 液体ごとの、出どころの区別（薬の液体）
   const variants = new Map<string, Set<string>>()
   let offEdge = false
-  // 位置と届き方ごとに、ポンプ（かスパウト）からの一番近い距離。近くなったときだけたどり直すので、設計図の大きさで終わる
-  const best = new Map<string, number>([[`${key(pos)}|spout`, 0]])
+  // 決まらないスマートな液体の管のフィルター（位置ごとに1つ）
+  const unknownFilters = new Map<string, { readonly pos: Vec3; readonly text: string }>()
+  /** スマートな液体の管 pipe が、液体 f（区別 v）を通すか */
+  const filterTest = (pipe: Vec3, f: string, v: string | undefined) => testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), f, v, book)
+  // 位置と届き方（と、通ったスマートな液体の管）ごとに、ポンプ（かスパウト）からの一番近い距離。近くなったときだけたどり直すので、設計図の大きさで終わる
+  const best = new Map<string, number>([[`${key(pos)}|spout|`, 0]])
   const queue: {
     readonly pos: Vec3
     readonly faces: readonly Direction[]
     readonly reach: Reach
     readonly dist: number
     readonly came: Direction
+    readonly smart: readonly Vec3[]
   }[] = []
-  const push = (at: Vec3, came: Direction, faces: readonly Direction[], reach: Reach, dist: number): void => {
-    const k = `${key(at)}|${reach}`
+  const push = (at: Vec3, came: Direction, faces: readonly Direction[], reach: Reach, dist: number, smart: readonly Vec3[]): void => {
+    const k = `${key(at)}|${reach}|${smart.map(key).join(';')}`
     const before = best.get(k)
     if (before !== undefined && before <= dist) return
     best.set(k, dist)
-    queue.push({ pos: at, faces, reach, dist, came })
+    queue.push({ pos: at, faces, reach, dist, came, smart })
   }
-  const visit = (from: Vec3, dir: Direction, reach: Reach, dist: number): void => {
+  const visit = (from: Vec3, dir: Direction, reach: Reach, dist: number, smart: readonly Vec3[]): void => {
     const next = addVec3(from, directionVector(dir))
     if (key(next) === key(pos)) return
     if (bp.locate(next) === null) {
@@ -399,51 +397,66 @@ export function spoutFluid(
       // ポンプは facing の軸の2つの面でつながり、たどる向き（dir）のまま抜ける。スパウトの側（dir の反対）へ押し、回っていれば送る
       const front = pumpFront(s, bp.blockEntityAt(next))
       if (!front || directionAxis(front) !== directionAxis(dir)) return
-      if (reach === 'dead') return push(next, dir, [dir], 'dead', 0)
+      if (reach === 'dead') return push(next, dir, [dir], 'dead', 0, smart)
       if (front === dir) {
         reasons.add('reversed')
-        return push(next, dir, [dir], 'dead', 0)
+        return push(next, dir, [dir], 'dead', 0, smart)
       }
       const own = speed ? speed(next) : null
       if (own === 0) {
         reasons.add('stopped')
-        return push(next, dir, [dir], 'dead', 0)
+        return push(next, dir, [dir], 'dead', 0, smart)
       }
       if (own === null) assumedPumps.push(next)
-      return push(next, dir, [dir], 'pumped', 0)
+      return push(next, dir, [dir], 'pumped', 0, smart)
     }
     const faces = s ? pipeOpenFaces(bp, s, next, speed) : null
     if (faces) {
       if (!faces.includes(oppositeDirection(dir))) return
+      // 通ったスマートな液体の管（液体はフィルターに合うものだけ通る。TP-SMART-FLUID-PIPE）
+      const via = s!.id.toString() === SMART_FLUID_PIPE ? [...smart, next] : smart
       // 管はポンプ（かスパウト）から range − 1 ブロック目まで（初期値なら 15）。口（出どころ・ポンプ）は range ブロック目まで届く
-      if (reach === 'dead') return push(next, dir, faces, reach, d)
-      if (d < range) return push(next, dir, faces, reach, d)
+      if (reach === 'dead') return push(next, dir, faces, reach, d, via)
+      if (d < range) return push(next, dir, faces, reach, d, via)
       reasons.add('too-far')
-      return push(next, dir, faces, 'dead', d)
+      return push(next, dir, faces, 'dead', d, via)
     }
     const f = fluidAt(bp, next, dir, ranges.hosePulleyRange)
     if (!f) return
+    const v = fluidVariantAt(bp, next)
     if (reach === 'pumped') {
+      // 間のスマートな液体の管のフィルターに合わない液体は届かない
+      const tests = smart.map((pipe) => ({ pipe, t: filterTest(pipe, f, v) }))
+      if (tests.some((x) => !x.t.pass)) {
+        dead.add(f)
+        reasons.add('filtered')
+        return
+      }
+      for (const x of tests) if (x.t.unknown !== null) unknownFilters.set(key(x.pipe), { pos: x.pipe, text: x.t.unknown })
       found.add(f)
       // 出どころの口（ポンプが吸う管の口）。口ごとに別々に取り出す（TP-PUMP-FLOW）
       const list = sources.get(f) ?? new Map<string, PipeFace>()
       list.set(`${key(from)}|${dir}`, { pos: from, dir })
       sources.set(f, list)
-      const v = fluidVariantAt(bp, next)
       if (v !== undefined) variants.set(f, (variants.get(f) ?? new Set<string>()).add(v))
     } else {
       dead.add(f)
       if (reach === 'spout') reasons.add('no-pump')
     }
   }
-  for (const d of faces) visit(pos, d, 'spout', 0)
+  for (const d of faces) visit(pos, d, 'spout', 0, [])
   for (let node = queue.shift(); node; node = queue.shift()) {
     // 来た面へは戻らない
-    for (const d of node.faces) if (d !== oppositeDirection(node.came)) visit(node.pos, d, node.reach, node.dist)
+    for (const d of node.faces) if (d !== oppositeDirection(node.came)) visit(node.pos, d, node.reach, node.dist, node.smart)
   }
   const candidates = [...found].sort()
-  const pressure = new PipePressure(bp, speed ?? (() => null), range)
+  const pressure = new PipePressure(bp, speed ?? (() => null), range, extra.tags ? { tags: extra.tags } : {})
   const faceList = (f: string): PipeFace[] => [...sources.get(f)!.values()]
+  // 行き先を数えるときも、液体を通さないスマートな液体の管の先は数えない（TP-SMART-FLUID-PIPE の計算の 2）
+  const supplyOf = (f: string): PipedSupply | null => {
+    const v = [...(variants.get(f) ?? [])][0]
+    return pressure.supplyFrom(faceList(f), isDestination, (pipe) => filterTest(pipe, f, v).pass)
+  }
   const rest = {
     candidates,
     blocked: [...dead].filter((f) => !found.has(f)).sort(),
@@ -452,8 +465,9 @@ export function spoutFluid(
     assumedPumps,
     pumpRange: range,
     sources: Object.fromEntries(candidates.map((f) => [f, faceList(f)])),
-    supply: Object.fromEntries(candidates.map((f) => [f, totalSupply(faceList(f).map((s) => pressure.supplyTo(s, isDestination)))])),
+    supply: Object.fromEntries(candidates.map((f) => [f, supplyOf(f)])),
     variants: Object.fromEntries([...variants].map(([f, set]) => [f, [...set].sort()])),
+    unknownFilters: [...unknownFilters.values()],
   }
   const be = bp.blockEntityAt(pos)
   const own = tankContent(be)
@@ -477,17 +491,26 @@ export interface DrainOutlet {
   readonly assumedPumps: readonly Vec3[]
   /** 管が設計図の外へ続く */
   readonly offEdge: boolean
+  /** 抜く管にスマートな液体の管がある（抜いた液体を通すとする。TP-SMART-FLUID-PIPE の計算の 4） */
+  readonly smartPipes: boolean
 }
 
 /**
  * アイテムドレインから液体を抜く管とポンプ（TP-JAM-DRAIN・TP-ITEM-DRAIN-RATE）。上以外の面から管をたどり、
  * ドレインから離れる向きに押す回っているポンプを探す。ポンプから range ブロック以内（間の管は range − 1 ブロックまで）
  */
-export function drainOutlet(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, ranges: FluidRanges = DEFAULT_FLUID_RANGES): DrainOutlet {
+export function drainOutlet(
+  bp: Blueprint,
+  pos: Vec3,
+  speed?: KineticSpeed,
+  ranges: FluidRanges = DEFAULT_FLUID_RANGES,
+  tags?: CreateTags,
+): DrainOutlet {
   const range = ranges.pumpRange
   let connected = false
   let offEdge = false
   let pumped = false
+  let smartPipes = false
   const assumedPumps: Vec3[] = []
   // ドレインの隣の口（ドレインから液体を取り出す口）
   const outlets: PipeFace[] = []
@@ -519,6 +542,7 @@ export function drainOutlet(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, rang
     }
     const faces = pipeOpenFaces(bp, s, next, speed)
     if (!faces || !faces.includes(oppositeDirection(dir))) return
+    if (s.id.toString() === SMART_FLUID_PIPE) smartPipes = true
     if (first) {
       connected = true
       outlets.push({ pos: next, dir: oppositeDirection(dir) })
@@ -536,14 +560,10 @@ export function drainOutlet(bp: Blueprint, pos: Vec3, speed?: KineticSpeed, rang
     // 来た面へは戻らない
     for (const d of node.faces) if (d !== oppositeDirection(node.came)) visit(node.pos, d, node.dist)
   }
-  // 口ごとに、吸う圧力で取り出す（行き先は受け取り続けるとする）
-  const pressure = new PipePressure(bp, speed ?? (() => null), range)
-  const parts = outlets.map((o) => {
-    const p = pressure.sourcePressure(o)
-    return p && { perTick: transferPerTick(p.pressure), reduced: p.reduced, shared: false }
-  })
-  const supply = pumped ? totalSupply(parts) : null
-  return { connected, pumped, supply, assumedPumps, offEdge }
+  // 口ごとに、吸う圧力で取り出す。行き先が受け取る分まで（TP-ITEM-DRAIN-RATE・TP-PUMP-SHARE）
+  const pressure = new PipePressure(bp, speed ?? (() => null), range, tags ? { tags } : {})
+  const supply = pumped ? pressure.outflow(outlets) : null
+  return { connected, pumped, supply, assumedPumps, offEdge, smartPipes }
 }
 
 /**
@@ -719,19 +739,6 @@ export function bucketAmount(unit: FluidUnit): number {
 /** スパウトが1回に入れる液体の量（レシピの液体の材料の amount）。分からなければ null（TP-JAM-SPOUT） */
 export function requiredFluidAmount(proc: FluidProcess): number | null {
   return proc.recipe.fluidAmount ?? null
-}
-
-/**
- * 液体（水源の ID）→ その液体のバケツ（`Fluid.getBucket`。TP-SPOUT-BUCKET。#284）。
- * 牛乳は Fabric の milk-lib の `milk:still_milk`、Forge の `minecraft:milk` のどちらも `minecraft:milk_bucket`
- */
-const FLUID_BUCKETS: Readonly<Record<string, string>> = {
-  'minecraft:water': 'minecraft:water_bucket',
-  'minecraft:lava': 'minecraft:lava_bucket',
-  'minecraft:milk': 'minecraft:milk_bucket',
-  'milk:still_milk': 'minecraft:milk_bucket',
-  'create:honey': 'create:honey_bucket',
-  'create:chocolate': 'create:chocolate_bucket',
 }
 
 /**

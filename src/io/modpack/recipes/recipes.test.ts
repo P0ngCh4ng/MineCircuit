@@ -274,6 +274,7 @@ describe('readRecipe', () => {
       duration: 0,
       results: [{ item: 'minecraft:glass_bottle', count: 1, chance: 1 }],
       ingredients: [{ items: ['minecraft:honey_bottle'], tags: [] }],
+      fluidResults: ['create:honey'],
       fluidResultAmount: 250,
     })
   })

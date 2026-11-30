@@ -11,6 +11,7 @@ import {
   itemOf,
   toFluidIngredientList,
   toFluidIngredients,
+  toFluidResultAmount,
   toFluidResults,
   toIngredientList,
   toIngredients,
@@ -172,9 +173,8 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
     return (data.keepHeldItem ?? data.keep_held_item) === true ? { ...recipe, keepHeldItem: true } : recipe
   }
   if (type === 'emptying') {
-    // ドレインが抜く液体の量（TP-ITEM-DRAIN-AMOUNT。#315）
-    const drained = fluidResultAmount(data.results)
-    return drained !== null ? { ...recipe, fluidResultAmount: drained } : recipe
+    // ドレインが抜く液体と量（TP-ITEM-DRAIN-AMOUNT。#315）。液体はスマートな液体の管のフィルターにも使う（TP-SMART-FLUID-PIPE。#322）
+    return withEmptied(recipe, readFluidResults(data.results), fluidResultAmount(data.results))
   }
   if (!FLUID_INGREDIENT_TYPES.includes(type)) return recipe
   const fluids = new Set<string>()
@@ -195,6 +195,11 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
   return withHeat(fluidResults.length > 0 ? { ...withFluids, fluidResults } : withFluids, heatOf(data.heatRequirement ?? data.heat_requirement))
 }
 
+/** 液体を抜くレシピに、できる液体と量を付ける（どちらも書いてあるものだけ） */
+function withEmptied(recipe: ProcessingRecipe, fluids: string[], amount: number | null): ProcessingRecipe {
+  return { ...recipe, ...(fluids.length > 0 ? { fluidResults: fluids } : {}), ...(amount !== null ? { fluidResultAmount: amount } : {}) }
+}
+
 /** `event.recipes.create.milling(出る物, 材料)`。処理時間は初期値で、`.processingTime(n)` で変わる */
 function processingBuilder(type: CreateRecipeType): RecipeScriptBuilder {
   return (ctx, [outputs, inputs]) => {
@@ -208,6 +213,8 @@ function processingBuilder(type: CreateRecipeType): RecipeScriptBuilder {
       results: toResults(outputs),
       ingredients: toIngredientList(inputs),
     }
+    // 液体を抜くレシピは、できる液体と量（`Fluid.of('create:honey', 250)`。TP-KJS-FLUIDS。#322）
+    if (type === 'emptying') return withEmptied(recipe, toFluidResults(outputs), toFluidResultAmount(outputs))
     // スパウトとベイスンのレシピは液体の材料も持つ（`Fluid.of('minecraft:water', 250)`。#235・#283）
     if (!FLUID_INGREDIENT_TYPES.includes(type)) return recipe
     const withFluids = { ...recipe, ...toFluidIngredients(inputs), fluidIngredients: toFluidIngredientList(inputs) }

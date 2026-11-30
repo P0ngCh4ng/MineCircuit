@@ -67,13 +67,26 @@ export class ScriptItem {
   }
 }
 
-/** 液体。レシピのデータには入れない */
+/** 液体（`Fluid.of(id, 量)`）。量は書いたまま（Fabric は droplet）。書かなければ null（TP-KJS-FLUIDS。#322） */
 export class ScriptFluid {
-  constructor(readonly id: string) {}
+  constructor(
+    readonly id: string,
+    readonly amount: number | null = null,
+  ) {}
 
   withChance(): ScriptFluid {
     return this
   }
+
+  /** `.withAmount(量)`（1.18・1.20 の FluidStackJS） */
+  withAmount(amount: unknown): ScriptFluid {
+    return new ScriptFluid(this.id, fluidAmountOf(amount))
+  }
+}
+
+/** 液体の量。正の有限の数でなければ null */
+export function fluidAmountOf(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null
 }
 
 function positiveInt(v: unknown): number | null {
@@ -196,10 +209,28 @@ export function toFluidIngredientList(value: unknown): FluidIngredient[] {
   return list.flatMap((v) => fluidOf(v) ?? [])
 }
 
-/** できる物のうち液体の ID（`Fluid.of('create:honey', 250)`・`{ fluid }`） */
+/** できる液体の1つの値（`Fluid.of(…)`・`{ fluid, amount }`・1.21 の `{ id, amount }`）の ID と量。液体でなければ null（TP-KJS-FLUIDS） */
+function fluidResultOf(v: unknown): { readonly id: string; readonly amount: number | null } | null {
+  if (v instanceof ScriptFluid) return { id: withNamespace(v.id), amount: v.amount }
+  if (!isObject(v)) return null
+  const id = typeof v.fluid === 'string' ? v.fluid : typeof v.id === 'string' && 'amount' in v ? v.id : null
+  return id === null ? null : { id: withNamespace(id), amount: fluidAmountOf(v.amount) }
+}
+
+/** できる物のうち液体の ID（`Fluid.of('create:honey', 250)`・`{ fluid }`・`{ id, amount }`） */
 export function toFluidResults(value: unknown): string[] {
   const list = Array.isArray(value) ? value : [value]
-  return list.flatMap((v) => fluidOf(v)?.fluids ?? [])
+  return list.flatMap((v) => fluidResultOf(v)?.id ?? [])
+}
+
+/** できる液体の1つ目の量（`create:emptying` の抜く量。TP-ITEM-DRAIN-AMOUNT）。書いていなければ null */
+export function toFluidResultAmount(value: unknown): number | null {
+  const list = Array.isArray(value) ? value : [value]
+  for (const v of list) {
+    const r = fluidResultOf(v)
+    if (r) return r.amount
+  }
+  return null
 }
 
 /** できる物に直す。タグは除く。確率は 1 で抑える */
@@ -223,7 +254,8 @@ export function toSingleId(value: unknown): string | null {
 export function toPlainJson(value: unknown, depth = 0): unknown {
   if (depth > 32) return null
   if (value instanceof ScriptItem) return value.id.startsWith('#') ? { tag: value.id.slice(1) } : { item: value.id, count: value.count, chance: value.chance }
-  if (value instanceof ScriptFluid) return { fluid: value.id, amount: 0 }
+  // 量を書かない液体は amount を付けない（量が分からない。TP-KJS-FLUIDS）
+  if (value instanceof ScriptFluid) return value.amount === null ? { fluid: value.id } : { fluid: value.id, amount: value.amount }
   if (Array.isArray(value)) return value.map((v) => toPlainJson(v, depth + 1))
   if (isObject(value)) {
     const out: Record<string, unknown> = {}
