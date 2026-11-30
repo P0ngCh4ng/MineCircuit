@@ -7,6 +7,7 @@ import type { CreateVersion } from './createVersion'
 import { recipesOfKind, recipeTypeId } from './createRecipeTypes'
 import { ingredientAccepts } from './machineRecipes'
 import { parseSeqVariant, seqVariant } from './itemVariant'
+import { gameRecipeOrder, orderChoiceText } from '../recipeOrder'
 
 /** 工程の段に使えるレシピの種類（`IAssemblyRecipe` を持つもの） */
 export type SeqStepKind = 'deploying' | 'pressing' | 'cutting' | 'filling'
@@ -72,7 +73,7 @@ function appliesTo(a: Assembly, item: string, variant: string | undefined, book:
 /**
  * 物（ID と区別）に、kind の機械が使う工程の段。なければ null。matches は段のレシピが合うか（材料の並び・手の物・液体。
  * プレス・ソーは調べないので渡さない。デプロイヤー・スパウトは `matches` を調べる）。
- * 合う組み立て工程が2つ以上なら ID の名前順で最初のもの（ゲームはレシピの一覧の順）
+ * 合う組み立て工程が2つ以上なら、ゲームがレシピを探す順（TP-RECIPE-ORDER）で最初のもの。分からなければ ID の名前順
  */
 export function sequencedStep(
   item: string,
@@ -95,13 +96,16 @@ export function sequencedStep(
     if (matches && !matches(stepRecipe, stepFirstIngredient(a, index))) continue
     found.push({ a, stepRecipe, index })
   }
-  found.sort((x, y) => (x.a.recipe.id < y.a.recipe.id ? -1 : 1))
-  const first = found[0]
-  if (!first) return null
-  const { a, stepRecipe, index } = first
+  const order = gameRecipeOrder(
+    book,
+    found.map((f) => f.a.recipe),
+  )
+  const firstRecipe = order.recipes[0]
+  if (!firstRecipe) return null
+  const { a, stepRecipe, index } = found.find((f) => f.a.recipe === firstRecipe)!
   const tie =
     found.length > 1
-      ? `${item} に合う組み立て工程が ${found.length} つあるので、ID の名前順で最初の ${a.recipe.id} を使った（ゲームはレシピの一覧の順に探す）`
+      ? `${item} に合う組み立て工程が ${found.length} つあるので、${orderChoiceText(order, `ID の名前順で最初の ${a.recipe.id} を使った（ゲームはレシピの一覧の順に探す）`)}`
       : null
   // 段を進める（advance）。(済んだ段 + 1) ÷ 段の数（切り捨て）が繰り返しの数に届けば、できる物を重みで選ぶ
   const next = step + 1

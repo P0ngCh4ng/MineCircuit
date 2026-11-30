@@ -7,6 +7,7 @@ import type { CreateVersion } from './createVersion'
 import type { SeqStep } from './sequencedAssembly'
 import { recipesOfKind } from './createRecipeTypes'
 import { ingredientAccepts, isManualOnly } from './machineRecipes'
+import { gameRecipeOrder, orderChoiceText } from '../recipeOrder'
 
 /** 紙やすり（`SandPaperItem`） */
 export const SANDPAPERS: readonly string[] = ['create:sand_paper', 'create:red_sand_paper']
@@ -28,15 +29,13 @@ function accepts(ing: CraftingIngredient | undefined, item: string, book: Recipe
   return ing !== undefined && ingredientAccepts(ing, item, book)
 }
 
-/** 合うレシピのうち、ID の名前順で最初のもの */
-function first(kind: DeployerRecipeKind, matches: ProcessingRecipe[], item: string, held: string): DeployerPick | null {
-  const sorted = [...matches].sort((a, b) => (a.id < b.id ? -1 : 1))
-  const recipe = sorted[0]
+/** 合うレシピのうち、ゲームがレシピを探す順で最初のもの（TP-RECIPE-ORDER。分からなければ ID の名前順） */
+function first(kind: DeployerRecipeKind, matches: ProcessingRecipe[], item: string, held: string, book: RecipeBook): DeployerPick | null {
+  const order = gameRecipeOrder(book, matches)
+  const recipe = order.recipes[0]
   if (!recipe) return null
   const tie =
-    sorted.length > 1
-      ? `デプロイヤーの下の物 ${item} と手の物 ${held} に合うレシピが ${sorted.length} つあるので、ID の名前順で最初の ${recipe.id} を使った`
-      : null
+    matches.length > 1 ? `デプロイヤーの下の物 ${item} と手の物 ${held} に合うレシピが ${matches.length} つあるので、${orderChoiceText(order)}` : null
   return { kind, recipe, tie }
 }
 
@@ -57,7 +56,7 @@ export function deployerRecipe(
   const usable = (r: ProcessingRecipe) => version === '0.5.1' || !isManualOnly(r)
   if (SANDPAPERS.includes(held)) {
     const polishing = recipesOfKind(book, 'sandpaper_polishing').filter((r) => usable(r) && accepts(r.ingredients?.[0], item, book))
-    const pick = first('sandpaper_polishing', polishing, item, held)
+    const pick = first('sandpaper_polishing', polishing, item, held, book)
     if (pick || version === '0.5.1') return pick
   }
   const seq = sequenced()
@@ -66,7 +65,7 @@ export function deployerRecipe(
     const matches = recipesOfKind(book, kind).filter(
       (r) => usable(r) && accepts(r.ingredients?.[0], item, book) && accepts(r.ingredients?.[1], held, book),
     )
-    const pick = first(kind, matches, item, held)
+    const pick = first(kind, matches, item, held, book)
     if (pick) return pick
   }
   return null

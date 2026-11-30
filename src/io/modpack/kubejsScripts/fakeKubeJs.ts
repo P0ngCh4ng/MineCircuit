@@ -3,7 +3,7 @@
 // ほかの呼び出しは何もしない値（noop）を返し、名前を数える。スクリプトに渡すのはここで作った値だけにする（runScripts.ts）。
 
 import { flattenItemTags, type ItemTagFiles, type TagKind } from '../itemTags'
-import { RECIPE_FORMATS, isKnownRecipeType, readRecipe, recipeFormat, type ProcessingRecipe, type RecipeScriptBuilder } from '../recipes'
+import { RECIPE_FORMATS, SCRIPT_RECIPE_ID_PREFIX, isKnownRecipeType, readRecipe, recipeFormat, type ProcessingRecipe, type RecipeScriptBuilder } from '../recipes'
 import type { ScriptError, ScriptRunInput, UnsupportedCall } from './scriptTypes'
 import { snakeCase } from './scriptRecipes'
 import { isSvalInternalName } from './svalNames'
@@ -13,6 +13,8 @@ import { ScriptFluid, ScriptItem, fluidAmountOf, itemOf, toPlainJson, toScriptIt
 interface Handler {
   readonly path: string
   readonly fn: (event: unknown) => unknown
+  /** 1.18 の書き方（`onEvent(…)`）で登録した（TP-SEQ-READ） */
+  readonly legacy: boolean
 }
 
 /**
@@ -96,6 +98,8 @@ export class FakeKubeJs {
   private readonly tagHandlers: (Handler & { readonly kind: TagKind })[] = []
   /** いま動かしているファイル（ID を作るのとエラーの場所に使う） */
   private currentPath = ''
+  /** いま動かしているレシピのイベントが、1.18 の書き方で登録したものか */
+  private legacyEvent = false
   private readonly serial = new Map<string, number>()
   /** スクリプトに返したレシピの値 → そのときのレシピ（組み立て工程の段に使う。#308） */
   private readonly builders = new WeakMap<object, () => ProcessingRecipe>()
@@ -138,9 +142,9 @@ export class FakeKubeJs {
 
   /** スクリプトに見せる大域（JavaScript の組み込みを除く） */
   globals(): Record<string, unknown> {
-    const register = (kind: 'recipes' | TagKind, fn: unknown): void => {
+    const register = (kind: 'recipes' | TagKind, fn: unknown, legacy = false): void => {
       if (typeof fn !== 'function') return
-      const handler = { path: this.currentPath, fn: fn as Handler['fn'] }
+      const handler = { path: this.currentPath, fn: fn as Handler['fn'], legacy }
       if (kind === 'recipes') this.recipeHandlers.push(handler)
       else this.tagHandlers.push({ ...handler, kind })
     }
@@ -203,11 +207,11 @@ export class FakeKubeJs {
     const quiet = () => undefined
     return {
       onEvent: (name: unknown, fn: unknown) => {
-        if (name === 'recipes') register('recipes', fn)
+        if (name === 'recipes') register('recipes', fn, true)
         else if (typeof name === 'string') {
           // 1.18 のタグのイベント（`item.tags`・`tags.items`。ブロック・液体も。#310）
           const m = /^(?:(item|block|fluid)\.tags|tags\.(item|block|fluid)s?)$/.exec(name)
-          if (m) register((m[1] ?? m[2]) as TagKind, fn)
+          if (m) register((m[1] ?? m[2]) as TagKind, fn, true)
         }
       },
       ServerEvents: serverEvents,
@@ -253,6 +257,7 @@ export class FakeKubeJs {
 
   private call(h: Handler, event: unknown): void {
     this.currentPath = h.path
+    this.legacyEvent = h.legacy
     try {
       h.fn(event)
     } catch (e) {
@@ -320,7 +325,7 @@ export class FakeKubeJs {
   private nextId(): string {
     const n = (this.serial.get(this.currentPath) ?? 0) + 1
     this.serial.set(this.currentPath, n)
-    return `kubejs:script/${this.currentPath.replace(/\.js$/i, '')}/${n}`
+    return `${SCRIPT_RECIPE_ID_PREFIX}${this.currentPath.replace(/\.js$/i, '')}/${n}`
   }
 
   /** レシピを足し、`.processingTime(n)`・`.id(id)` で変えられる値を返す */
@@ -367,25 +372,31 @@ export class FakeKubeJs {
     return builder
   }
 
-  /** ほかのレシピの中に書いたレシピ（RecipeScriptContext.nested） */
-  private nested(value: unknown): ProcessingRecipe | null {
+  /** スクリプトが作ったレシピの値なら、足したレシピから外して返す（RecipeScriptContext.take）。ほかの値なら null */
+  private take(value: unknown): ProcessingRecipe | null {
     const get = typeof value === 'object' && value !== null ? this.builders.get(value) : undefined
-    if (get) {
-      // 中に書いたレシピは、それだけでは足さない（未確認事項。docs/create-throughput.md の TP-SEQ-READ）
-      const recipe = get()
-      if (this.recipes.get(recipe.id) === recipe) {
-        this.recipes.delete(recipe.id)
-        this.added--
-      }
-      return recipe
+    if (!get) return null
+    const recipe = get()
+    if (this.recipes.get(recipe.id) === recipe) {
+      this.recipes.delete(recipe.id)
+      this.added--
     }
-    return readRecipe(this.nextId(), toPlainJson(value))
+    return recipe
+  }
+
+  /**
+   * ほかのレシピの中に書いたレシピ（RecipeScriptContext.nested）。スクリプトが作ったレシピの値は、それだけでは足さない
+   * （1.19 からの kubejs-create は未確認事項。docs/create-throughput.md の TP-SEQ-READ）
+   */
+  private nested(value: unknown): ProcessingRecipe | null {
+    return this.take(value) ?? readRecipe(this.nextId(), toPlainJson(value))
   }
 
   /** 読み方の表の関数を、スクリプトから呼べる関数にする。作れたレシピは足し、作れなければ何もしない値を返す */
   private scriptFunction(builder: RecipeScriptBuilder): (...args: unknown[]) => unknown {
     return (...args) => {
-      const recipe = builder({ nextId: () => this.nextId(), nested: (v) => this.nested(v) }, args)
+      const ctx = { nextId: () => this.nextId(), nested: (v: unknown) => this.nested(v), take: (v: unknown) => this.take(v), legacy: this.legacyEvent }
+      const recipe = builder(ctx, args)
       return recipe ? this.addRecipe(recipe) : NOOP
     }
   }

@@ -12,6 +12,7 @@ import type { AssumptionLog } from '../assumptionLog'
 import type { CalcSummaryItem } from '../calcPlugin'
 import { nbtNumber } from '../nbtValues'
 import { resolved, type Provenance, type Resolved } from '../provenance'
+import { gameRecipeOrder, orderChoiceText, unknownOrder, type RecipeOrder } from '../recipeOrder'
 import type { CreateValueResolver } from './createValueResolver'
 import { formatNumber, weakerSource } from './kineticGraph'
 
@@ -321,7 +322,8 @@ export function recipeChoice(type: CreateRecipeKind, recipe: ProcessingRecipe, i
 /**
  * どのレシピか（docs/create-throughput.md「どのレシピか」）。
  * itemIds は、物の通り道で届く物（1）があればそれを、なければ生データの物（2）を、優先する順に渡す。
- * 材料はアイテムの ID とタグで照らす（3）。合うレシピが2つ以上あれば ID の名前順で最初のものを使い、仮定に載せる（4）。
+ * 材料はアイテムの ID とタグで照らす（3）。合うレシピが2つ以上あれば、ゲームがレシピを探す順（TP-RECIPE-ORDER）で最初のものを使い、
+ * 仮定に載せる。順が分からなければ ID の名前順にする（4）。
  * 決まらなければ、その種類のレシピの範囲と初期値（5）。Modpack がなければ初期値だけ（6）。
  * usable を渡すと、それが false のレシピ（機械が処理を始める条件に合わないもの。#283）は使わない。
  * レシピは機械が使う種類（machineRecipes。ソーの石切台、ベイスンの作業台のレシピ。#283）から選び、ベイスンは材料の多い順に並べる（TP-BASIN-ORDER）
@@ -338,9 +340,12 @@ export function chooseRecipe(
   const name = RECIPE_MACHINE_NAMES[type]
   const basin = isBasinKind(type)
   for (const item of itemIds) {
-    const matches = recipes.filter((r) => recipeAccepts(r, item, book)).sort(basin ? byIngredientCount : byRecipeId)
+    const accepted = recipes.filter((r) => recipeAccepts(r, item, book))
+    // ベイスン（TP-BASIN-ORDER）とソー（TP-SAW-FILTER）は、ゲームの順が決まっていないか、順に使うので、名前順のまま
+    const order = basin || type === 'cutting' ? null : gameRecipeOrder(book, accepted)
+    const matches = order ? order.recipes : basin ? accepted.sort(byIngredientCount) : unknownOrder(accepted, null).recipes
     const match = matches[0]
-    if (match) return recipeChoice(type, match, item, tieAssumption(name, item, matches, basin))
+    if (match) return recipeChoice(type, match, item, tieAssumption(name, item, matches, basin, order))
   }
   const fallback = DEFAULT_RECIPE_DURATION[type]
   let range = ''
@@ -370,18 +375,14 @@ export function chooseRecipe(
   }
 }
 
-function byRecipeId(a: ProcessingRecipe, b: ProcessingRecipe): number {
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-}
-
 /**
  * 合うレシピが2つ以上のときの仮定（TP-RECIPE-TIE）。ベイスンは材料の多いものを使い、同じ数のものが2つ以上のときだけ名前順にする
- * （TP-BASIN-ORDER）。1つなら null
+ * （TP-BASIN-ORDER）。ほかは order（ゲームがレシピを探す順。TP-RECIPE-ORDER）の最初。1つなら null
  */
-function tieAssumption(name: string, item: string, matches: readonly ProcessingRecipe[], basin: boolean): string | null {
+function tieAssumption(name: string, item: string, matches: readonly ProcessingRecipe[], basin: boolean, order: RecipeOrder | null): string | null {
   const match = matches[0]!
   if (matches.length === 1) return null
-  if (!basin) return `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、ID の名前順で最初の ${match.id} を使った`
+  if (!basin) return `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、${order ? orderChoiceText(order) : `ID の名前順で最初の ${match.id} を使った`}`
   const count = ingredientCount(match)
   const ties = matches.filter((r) => ingredientCount(r) === count).length
   return ties > 1

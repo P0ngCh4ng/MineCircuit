@@ -27,6 +27,11 @@ describe('readKubeJsRecipes', () => {
     ])
     expect(result.problems).toEqual([])
     expect(result.scriptsChangeRecipes).toBe(false)
+    // レシピのファイルの ID は、読まない種類のものも数える（TP-RECIPE-ORDER。#324）
+    expect(result.recipeFiles).toEqual({
+      recipes: ['createastral:milling/grain', 'createastral:shaped', 'createastral:smelt'],
+      recipe: ['pack:deep/a/b/cut'],
+    })
   })
 
   it('[TP-RECIPE-TAGS] kubejs/data/<namespace>/tags/items/ と 1.21 の tags/item/ のアイテムのタグを読む。入れ子のタグはそのまま', async () => {
@@ -88,6 +93,7 @@ describe('readKubeJsRecipes', () => {
       itemTags: {},
       blockTags: {},
       fluidTags: {},
+      recipeFiles: { recipes: [], recipe: [] },
       problems: [],
     })
   })

@@ -11,6 +11,7 @@ import { nbtBoolean, nbtNumber } from '../nbtValues'
 import { recipesOfKind } from './createRecipeTypes'
 import { isCraftingRecipe, isManualOnly } from './machineRecipes'
 import { clockwise } from './kineticBlocks'
+import { gameRecipeOrder, orderChoiceText } from '../recipeOrder'
 
 export const CRAFTER_ID = 'create:mechanical_crafter'
 
@@ -172,6 +173,8 @@ export interface CraftMatch {
   readonly recipe: ProcessingRecipe
   /** 合うレシピの数（2つ以上なら仮定に載せる） */
   readonly count: number
+  /** 2つ以上のとき、どれを使ったか（「…ので、」に続ける。TP-RECIPE-ORDER） */
+  readonly pick: string
   /** クラフターごとに使う物（slots と同じ順） */
   readonly items: readonly string[]
   /** 並びを使わず、材料の数と種類だけで決めた */
@@ -243,10 +246,6 @@ function assign(ingredients: readonly CraftingIngredient[], slots: readonly Craf
   return items
 }
 
-function byId(a: ProcessingRecipe, b: ProcessingRecipe): number {
-  return a.id < b.id ? -1 : 1
-}
-
 /**
  * クラフターの組に入る物で、できる物を決める（TP-CRAFTER-RECIPE）。作業台のレシピ（`_manual_only` は除く。TP-RECIPE-MANUAL-ONLY）、
  * なければメカニカルクラフターのレシピ。どのクラフターの物も1つに決まっていれば並びで照らし、決まらなければ材料の数と種類だけで照らす
@@ -261,7 +260,7 @@ export function matchCrafting(slots: readonly CrafterSlot[], book: RecipeBook): 
   ]
   for (const tier of tiers) {
     const found: { recipe: ProcessingRecipe; items: string[] }[] = []
-    for (const recipe of [...tier].sort(byId)) {
+    for (const recipe of tier) {
       const cells = recipe.grid!.rows ? recipe.grid!.rows.flat().filter((c): c is CraftingIngredient => c !== null) : recipe.grid!.ingredients
       if (ordered && recipe.grid!.rows) {
         if (matchesShaped(recipe, grid, book)) found.push({ recipe, items: slots.map((s) => s.items[0]!) })
@@ -270,8 +269,13 @@ export function matchCrafting(slots: readonly CrafterSlot[], book: RecipeBook): 
       const items = assign(cells, slots, book)
       if (items) found.push({ recipe, items })
     }
-    const first = found[0]
-    if (first) return { recipe: first.recipe, count: found.length, items: first.items, unordered: !ordered }
+    // 合うものが2つ以上なら、ゲームがレシピを探す順で最初のもの（TP-RECIPE-ORDER。分からなければ ID の名前順）
+    const order = gameRecipeOrder(
+      book,
+      found.map((f) => f.recipe),
+    )
+    const first = found.find((f) => f.recipe === order.recipes[0])
+    if (first) return { recipe: first.recipe, count: found.length, pick: orderChoiceText(order), items: first.items, unordered: !ordered }
   }
   return null
 }

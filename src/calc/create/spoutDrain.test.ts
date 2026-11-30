@@ -188,6 +188,22 @@ describe('スパウトの液体（#235）', () => {
     expect(p?.recipe.id).toBe('a:x')
     expect(p?.assumption).toBe('スパウトの材料 minecraft:glass_bottle に合うレシピが 3 つあるので、ID の名前順で最初の a:x を使った')
   })
+
+  it('[TP-SPOUT][TP-RECIPE-ORDER] Modpack に順を決める値があっても、できる物が違えばスパウトの順は分からない。同じなら、ゲームがレシピを探す順', () => {
+    const order = { minecraft: '1.18.2', kubejs: false, files: 10 }
+    const make = (id: string, out: string) => ({ ...filling(['minecraft:water'], []), id, results: [{ item: out, count: 1, chance: 1 }] })
+    const differ = { recipes: [make('b:x', 'b:out'), make('a:x', 'a:out')], scriptsChangeRecipes: false, itemTags: {}, order }
+    expect(fillItem('minecraft:glass_bottle', 'minecraft:water', differ)?.assumption).toBe(
+      'スパウトの材料 minecraft:glass_bottle に合うレシピが 2 つあるので、ID の名前順で最初の a:x を使った（ゲームが探す順が分からない：スパウトは、できる物の翻訳キーの順に並べ直して探すが、翻訳キーはブロックか物かで変わるので分からない）',
+    )
+    // 表の大きさ 16 では b:x（入れ物 6）が a:x（7）より先
+    const same = { ...differ, recipes: [make('a:x', 'x:out'), make('b:x', 'x:out')] }
+    expect(fillItem('minecraft:glass_bottle', 'minecraft:water', same)?.recipe.id).toBe('b:x')
+    const emptying = (id: string) => ({ ...make(id, 'minecraft:bucket'), type: 'create:emptying', items: ['x:full'] })
+    const drain = emptyItem('x:full', { ...differ, recipes: [emptying('a:x'), emptying('b:x')] })
+    expect(drain?.recipe.id).toBe('b:x')
+    expect(drain?.assumption).toBe('アイテムドレインの材料 x:full に合うレシピが 2 つあるので、ゲームがレシピを探す順で最初の b:x を使った')
+  })
 })
 
 describe('液体のバルブ（#284）', () => {

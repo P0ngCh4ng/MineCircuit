@@ -153,6 +153,21 @@ describe('scanJar のレシピ', () => {
     ])
   })
 
+  it('[TP-RECIPE-ORDER] レシピのファイルの ID を、読まない種類のものも、フォルダ（recipes/・recipe/）ごとに持つ。jar の中の jar の分も（#324）', () => {
+    const inner = fakeJar({ files: { 'data/inner/recipes/x.json': JSON.stringify({ type: 'other:thing' }) } })
+    const s = scanJar('outer.jar', fakeJar({
+      files: {
+        'data/create/recipes/milling/wheat.json': milling('outer:wheat', 99),
+        'data/other/recipes/shaped.json': JSON.stringify({ type: 'other:thing' }),
+        'data/new/recipe/a.json': JSON.stringify({ type: 'other:thing' }),
+        'data/other/tags/items/x.json': JSON.stringify({ values: [] }),
+      },
+      nestedJars: { 'inner-1.jar': inner },
+    }))
+    expect([...(s.recipeFiles?.recipes ?? [])].sort()).toEqual(['create:milling/wheat', 'inner:x', 'other:shaped'])
+    expect(s.recipeFiles?.recipe).toEqual(['new:a'])
+  })
+
   it('data/<namespace>/tags/items/ と 1.21 の tags/item/ のアイテムのタグを読む。ブロックのタグと壊れたタグは捨てる', () => {
     const s = scanJar('tags.jar', fakeJar({
       files: {

@@ -938,7 +938,8 @@ interface ProcessingRecipe {
 
 - 組み立て工程のできる物（`results`）の確率は、重み（ゲームは重みの合計で割って選ぶ。`rollResult`）を読み込みのときに合計で割り、確率にして持つ。KubeJS のスクリプトの `withChance` は、組み立て工程の重みのために 1 で抑えずに持ち、ほかのレシピのできる物にするときに 1 で抑える。
 - 段のレシピは書いてあるまま持つ。ゲームが読み込みでする「段の1つ目の材料を途中の物（最初の段は途中の物か工程の材料）に置き換える」と「段の ID を `<工程の ID>_step_<番号>` にする」は、計算（`calc/create/sequencedAssembly.ts`）でする。KubeJS のスクリプトでは `.transitionalItem(…)` を工程を作ったあとに付けるので、読み込みでは置き換えられない。
-- KubeJS のスクリプトで、ほかのレシピの中に書いたレシピ（組み立て工程の段の `event.recipes.create.deploying(…)`）は、作り物の KubeJS の `RecipeScriptContext.nested` で取り出し、それだけのレシピとしては足さない。
+- KubeJS のスクリプトで、ほかのレシピの中に書いたレシピ（組み立て工程の段の `event.recipes.create.deploying(…)`）は、作り物の KubeJS の `RecipeScriptContext.nested`（または `take`）で取り出し、それだけのレシピとしては足さない。`RecipeScriptContext.legacy` は 1.18.2 の書き方（`onEvent`）で足したかを表し、組み立て工程の初期値（途中の物・繰り返す回数）を kubejs-create 1802 に合わせるのに使う（create-throughput.md の TP-KJS-SEQ。#324）。
+- **ゲームがレシピを探す順（#324）。** 同じ材料に合うレシピが複数あるとき、ゲームはレシピの表（Java の HashMap）の並びで最初のものを使う。並びはレシピの ID のハッシュと表の大きさ（レシピの数で決まる）で決まるので、`RecipeBook.order`（`RecipeOrderInfo`：Minecraft の版、KubeJS の有無、レシピのファイルの数）を読み込みで持つ。ファイルの数は jar の要約の `recipeFiles`（`recipes/` と `recipe/` の ID。版で使うフォルダが違う）と KubeJS のデータパックから数えるので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 15 にした。並べるのは Mod によらない `calc/recipeOrder.ts`（`gameRecipeOrder`）で、順が分からないときは名前順にして理由を返す。規則は create-throughput.md の TP-RECIPE-ORDER。
 - 醸造の組み合わせ（Minecraft の `PotionBrewing`）は、データのファイルにないので、Create の計算の中の表（`calc/create/potionBrewing.ts`）に事実として持つ。出典は README の「注記」。
 
 #### KubeJS のスクリプトを動かす（#145）

@@ -15,7 +15,7 @@ import {
 } from './modMetadata'
 import { mergeItemTagFile, mergeItemTagFiles, readItemTagFile, tagFileOf, tagsOfKind, type ItemTagFiles, type TagFileSet } from './itemTags'
 import type { ExtractedZip } from './partialZip'
-import { RECIPE_PATH, mayBeKnownRecipe, readRecipe, type ProcessingRecipe } from './recipes'
+import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, mayBeKnownRecipe, readRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
 
 /** JSON の値 */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
@@ -59,6 +59,11 @@ export interface JarSummary {
   readonly fluidTags: ItemTagFiles
   /** ブロックのタグ（`data/<namespace>/tags/blocks/`、1.21 は tags/block/。#310）。形と持ち方はアイテムのタグと同じ */
   readonly blockTags: ItemTagFiles
+  /**
+   * レシピのファイルの ID（読まない種類のものも。jar の中の jar の分も。TP-RECIPE-ORDER。#324）。
+   * ゲームがレシピを探す順を決めるのに、レシピの数を使う。古い形の保存にはない
+   */
+  readonly recipeFiles?: RecipeFileIds
 }
 
 /** jar の中の jar（Forge の JarJar、Fabric の jars）を読む深さ */
@@ -137,8 +142,21 @@ export function parseLenientJson(source: string): unknown {
   }
 }
 
-function emptySummary(jar: string): JarSummary {
-  return { jar, mods: [], namespaces: [], lang: { ja_jp: {}, en_us: {} }, blockStates: {}, problems: [], assets: [], recipes: [], itemTags: {}, fluidTags: {}, blockTags: {} }
+function emptySummary(jar: string): JarSummary & { readonly recipeFiles: RecipeFileIds } {
+  return {
+    jar,
+    mods: [],
+    namespaces: [],
+    lang: { ja_jp: {}, en_us: {} },
+    blockStates: {},
+    problems: [],
+    assets: [],
+    recipes: [],
+    itemTags: {},
+    fluidTags: {},
+    blockTags: {},
+    recipeFiles: emptyRecipeFileIds(),
+  }
 }
 
 /** 翻訳ファイルの JSON から、名前のキーだけを取り出す */
@@ -252,6 +270,8 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     }
     const recipe = RECIPE_PATH.exec(name)
     if (recipe) {
+      // ファイルの ID は、読まない種類のものも数える（TP-RECIPE-ORDER）
+      addRecipeFileId(summary.recipeFiles, name)
       // 読み方の表にある種類のレシピだけを残す。ほかのレシピは中身を見ずに捨てる。
       // 読めないレシピは問題にしない（計算は初期値で続く）
       const source = text(data)
@@ -280,7 +300,10 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     if (NESTED_JAR_PATH.test(name) && depth < MAX_NESTED_DEPTH) {
       const nestedName = `${jar}!/${name}`
       try {
-        mergeInto(summary, scan(nestedName, data, depth + 1), namespaces, nestedRecipes, nestedTags)
+        const nested = scan(nestedName, data, depth + 1)
+        mergeInto(summary, nested, namespaces, nestedRecipes, nestedTags)
+        summary.recipeFiles.recipes.push(...(nested.recipeFiles?.recipes ?? []))
+        summary.recipeFiles.recipe.push(...(nested.recipeFiles?.recipe ?? []))
       } catch (e) {
         problems.push(`${name}: jar として読めません（${e instanceof Error ? e.message : String(e)}）`)
       }

@@ -111,14 +111,19 @@ function sameFluid(a: BrewingFluid, b: BrewingFluid): boolean {
   return a.fluid === b.fluid && a.variant === b.variant
 }
 
-/** 版ごとの、醸造の組み合わせの全部（`PotionMixingRecipes.createRecipes` と同じ順：薬の組み合わせ × 瓶の種類、入れ物を変える組み合わせ × 薬） */
+/**
+ * 版ごとの、醸造の組み合わせの全部。`PotionMixingRecipes.createRecipes` と同じ順（ミキサーはこの順に探す。TP-BREWING-MIX）：
+ * 瓶の種類（飲む瓶・スプラッシュ・残留）ごとに薬の組み合わせを並べ、そのあとに、入れ物を変える組み合わせ × 薬
+ */
 function allMixes(version: CreateVersion): BrewingMix[] {
   const mixes = version === '0.5.1' ? MIXES_1_18 : MIXES_1_21
   const potions = version === '0.5.1' ? POTIONS_1_18 : POTIONS_1_21
   const list: BrewingMix[] = []
-  for (const line of mixes) {
-    const [from, ingredient, to] = line.split(' ') as [string, string, string]
-    for (const bottle of BOTTLE_TYPES) list.push({ from: potionFluid(MC + from, bottle), ingredient: MC + ingredient, to: potionFluid(MC + to, bottle) })
+  for (const bottle of BOTTLE_TYPES) {
+    for (const line of mixes) {
+      const [from, ingredient, to] = line.split(' ') as [string, string, string]
+      list.push({ from: potionFluid(MC + from, bottle), ingredient: MC + ingredient, to: potionFluid(MC + to, bottle) })
+    }
   }
   for (const [from, ingredient, to] of CONTAINER_MIXES) {
     for (const potion of potions) list.push({ from: potionFluid(MC + potion, from), ingredient, to: potionFluid(MC + potion, to) })
@@ -128,12 +133,29 @@ function allMixes(version: CreateVersion): BrewingMix[] {
 
 const CACHE = new Map<CreateVersion, BrewingMix[]>()
 
-/** ベイスンの液体 fluid と材料 ingredient で醸造したときの組み合わせ（TP-BREWING-MIX）。なければ null */
-export function brewingMix(fluid: BrewingFluid, ingredient: string, version: CreateVersion): BrewingMix | null {
+function mixesOf(version: CreateVersion): BrewingMix[] {
   let mixes = CACHE.get(version)
   if (!mixes) {
     mixes = allMixes(version)
     CACHE.set(version, mixes)
   }
-  return mixes.find((m) => m.ingredient === ingredient && sameFluid(m.from, fluid)) ?? null
+  return mixes
+}
+
+/** ベイスンの液体 fluid と材料 ingredient で醸造したときの組み合わせ（TP-BREWING-MIX）。なければ null */
+export function brewingMix(fluid: BrewingFluid, ingredient: string, version: CreateVersion): BrewingMix | null {
+  return brewingMixOf([fluid], ingredient, version)
+}
+
+/**
+ * ベイスンの液体 fluids のどれかと材料 ingredient で醸造したときの組み合わせ（TP-BREWING-MIX）。2つ以上の液体で醸造できれば、
+ * ミキサーが探す順（`PotionMixingRecipes` の並び）で最初のもの。なければ null
+ */
+export function brewingMixOf(fluids: readonly BrewingFluid[], ingredient: string, version: CreateVersion): BrewingMix | null {
+  return mixesOf(version).find((m) => m.ingredient === ingredient && fluids.some((f) => sameFluid(m.from, f))) ?? null
+}
+
+/** 醸造の元になる液体か（水と Create の薬の液体。Mod が足した組み合わせも、この液体から作る） */
+export function isBrewingFluid(fluid: BrewingFluid): boolean {
+  return fluid.fluid === WATER_POTION || fluid.fluid === 'create:potion'
 }

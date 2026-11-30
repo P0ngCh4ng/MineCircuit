@@ -10,6 +10,7 @@ import type { FluidIngredient, ProcessingRecipe, RecipeBook } from '../../io/mod
 import { recipeTypeId, recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
 import { nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
 import { resolved } from '../provenance'
+import { gameRecipeOrder, orderChoiceText, unknownOrder, type RecipeOrder } from '../recipeOrder'
 import { recipeAccepts, type RecipeChoice } from './createThroughput'
 import { DEFAULT_FLUIDS } from './createDefaults'
 import { clockwise, directionAxis } from './kineticBlocks'
@@ -660,9 +661,16 @@ export interface FluidProcess {
   readonly resultVariant?: string
 }
 
-/** レシピの ID の名前順（まとめたレシピの ID は重ならない） */
-function byId(a: ProcessingRecipe, b: ProcessingRecipe): number {
-  return a.id < b.id ? -1 : 1
+/**
+ * 合うレシピのうち、ゲームがレシピを探す順（TP-RECIPE-ORDER）で最初のもの。スパウトは、できる物の翻訳キー（`getDescriptionId`）の順に
+ * 並べ直してから探す（`getRecipesFor`）ので、できる物が違うレシピどうしの順は分からない（ブロックか物かで翻訳キーが変わる）
+ */
+function recipeOrderOf(type: 'filling' | 'emptying', matches: ProcessingRecipe[], book: RecipeBook | null): RecipeOrder {
+  const results = new Set(matches.map((r) => r.results[0]?.item))
+  if (type === 'filling' && results.size > 1 && book?.order) {
+    return unknownOrder(matches, 'スパウトは、できる物の翻訳キーの順に並べ直して探すが、翻訳キーはブロックか物かで変わるので分からない')
+  }
+  return gameRecipeOrder(book, matches)
 }
 
 function fromRecipes(
@@ -670,8 +678,10 @@ function fromRecipes(
   matches: ProcessingRecipe[],
   item: string,
   machine: string,
+  book: RecipeBook | null,
 ): FluidProcess | null {
-  const match = matches.sort(byId)[0]
+  const order = recipeOrderOf(type, matches, book)
+  const match = order.recipes[0]
   if (!match) return null
   return {
     type,
@@ -684,7 +694,7 @@ function fromRecipes(
       item,
     },
     assumption:
-      matches.length > 1 ? `${machine}の材料 ${item} に合うレシピが ${matches.length} つあるので、ID の名前順で最初の ${match.id} を使った` : null,
+      matches.length > 1 ? `${machine}の材料 ${item} に合うレシピが ${matches.length} つあるので、${orderChoiceText(order)}` : null,
     drained: null,
   }
 }
@@ -757,7 +767,7 @@ const BOTTLE_FILLS: Readonly<Record<string, { readonly result: string; readonly 
 export function fillItem(item: string, fluid: string, book: RecipeBook | null, variant?: string): FluidProcess | null {
   const f = stillFluid(fluid)
   const recipes = recipesOfKind(book, 'filling').filter((r) => recipeAccepts(r, item, book) && fluidAccepts(r, f, book))
-  const fromRecipe = fromRecipes('filling', recipes, item, 'スパウト')
+  const fromRecipe = fromRecipes('filling', recipes, item, 'スパウト', book)
   if (fromRecipe) return fromRecipe
   if (item === 'minecraft:bucket') {
     const known = Object.hasOwn(FLUID_BUCKETS, f) ? FLUID_BUCKETS[f] : null
@@ -782,7 +792,7 @@ const POTIONS = new Set(['minecraft:potion', 'minecraft:splash_potion', 'minecra
 export function emptyItem(item: string, book: RecipeBook | null): FluidProcess | null {
   if (POTIONS.has(item)) return generic('emptying', item, 'minecraft:glass_bottle', 'ポーションを抜く', null, 'bottle')
   const recipes = recipesOfKind(book, 'emptying').filter((r) => recipeAccepts(r, item, book))
-  const fromRecipe = fromRecipes('emptying', recipes, item, 'アイテムドレイン')
+  const fromRecipe = fromRecipes('emptying', recipes, item, 'アイテムドレイン', book)
   if (fromRecipe) return fromRecipe
   if (item.endsWith('_bucket') && item !== 'minecraft:bucket' && item !== 'minecraft:powder_snow_bucket') {
     return generic('emptying', item, 'minecraft:bucket', 'バケツの液体を抜く', null, 'bucket')
