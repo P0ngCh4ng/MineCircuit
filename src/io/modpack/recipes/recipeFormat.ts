@@ -6,6 +6,7 @@
 
 import { formatSnbt, parseSnbtCompound } from '../../nbt/snbt'
 import type { ScriptRunSummary } from '../kubejsScripts/scriptTypes'
+import type { ItemDataFiles } from '../itemData'
 
 /** レシピ1つ分。IndexedDB に保存し、Worker にも送るので、ただのデータだけにする */
 export interface ProcessingRecipe {
@@ -133,6 +134,11 @@ export interface RecipeBook {
   readonly tagOwners?: readonly string[]
   /** ゲームがレシピを探す順を決める値（docs/create-throughput.md の TP-RECIPE-ORDER。#324）。Modpack がなければない */
   readonly order?: RecipeOrderInfo
+  /**
+   * 物のデータ（エンチャントの最大のレベルと NeoForge の物の data map。io/modpack/itemData.ts。#333）。
+   * Minecraft 本体の jar・jar・kubejs/data/ のものを読み込みの順にまとめたもの。Modpack がなければない
+   */
+  readonly itemData?: ItemDataFiles
 }
 
 /**

@@ -226,4 +226,17 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
     ),
   ],
   'vanillaItems.ts#maxStackSize': [game([16, 64], ['TP-FILTER-ATTRIBUTE'], 'Minecraft の物の最大の数（1 のほかの値）')],
+  // 属性フィルターのファイルから決まる属性（#333）
+  'attributeFilter.ts#enchantmentLevels': [
+    game([255, 255], ['TP-FILTER-ATTRIBUTE'], 'エンチャントのレベルの範囲 0〜255（1.18.2 の getEnchantmentLevel、1.21.1 の ItemEnchantments の LEVEL_CODEC）'),
+  ],
+  'attributeFilter.ts#FIREWORK_COLORS': [
+    game(
+      [15790320, 15435844, 12801229, 6719955, 14602026, 4312372, 14188952, 4408131, 11250603, 2651799, 8073150, 2437522, 5320730, 3887386, 11743532, 1973019],
+      ['TP-FILTER-ATTRIBUTE'],
+      'Minecraft 1.18.2・1.21.1 の DyeColor の花火の色（利用者の jar で調べた値）',
+    ),
+  ],
+  'vanillaEnchantments.ts#COMMON': [game([2, 3, 4, 5], ['TP-FILTER-ATTRIBUTE'], 'Minecraft 1.18.2・1.21.1 のエンチャントの最大のレベル（1 のほかの値）')],
+  'vanillaEnchantments.ts#MAX_LEVELS': [game([3, 3, 4, 5], ['TP-FILTER-ATTRIBUTE'], '1.18.2 の範囲攻撃、1.21.1 だけのエンチャントの最大のレベル')],
 }

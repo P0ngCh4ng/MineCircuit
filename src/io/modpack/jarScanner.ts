@@ -14,6 +14,7 @@ import {
   type ModInfo,
 } from './modMetadata'
 import { mergeItemTagFile, mergeItemTagFiles, readItemTagFile, tagFileOf, tagsOfKind, type ItemTagFiles, type TagFileSet } from './itemTags'
+import { emptyItemData, itemDataFileOf, mergeItemData, readItemDataFile, type ItemDataFiles } from './itemData'
 import type { ExtractedZip } from './partialZip'
 import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, mayBeKnownRecipe, readRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
 
@@ -64,6 +65,11 @@ export interface JarSummary {
    * ゲームがレシピを探す順を決めるのに、レシピの数を使う。古い形の保存にはない
    */
   readonly recipeFiles?: RecipeFileIds
+  /**
+   * 物のデータ（エンチャントの最大のレベルと NeoForge の物の data map。itemData.ts。#333）。
+   * jar の中の jar の分は、外の jar の分のあとに足してある。古い形の保存にはない
+   */
+  readonly itemData?: ItemDataFiles
 }
 
 /** jar の中の jar（Forge の JarJar、Fabric の jars）を読む深さ */
@@ -87,7 +93,8 @@ export function isWantedJarEntry(name: string): boolean {
     BLOCKSTATE_PATH.test(name) ||
     NESTED_JAR_PATH.test(name) ||
     RECIPE_PATH.test(name) ||
-    tagFileOf(name) !== null
+    tagFileOf(name) !== null ||
+    itemDataFileOf(name) !== null
   )
 }
 
@@ -142,7 +149,7 @@ export function parseLenientJson(source: string): unknown {
   }
 }
 
-function emptySummary(jar: string): JarSummary & { readonly recipeFiles: RecipeFileIds } {
+function emptySummary(jar: string): JarSummary & { readonly recipeFiles: RecipeFileIds; readonly itemData: ItemDataFiles } {
   return {
     jar,
     mods: [],
@@ -156,6 +163,7 @@ function emptySummary(jar: string): JarSummary & { readonly recipeFiles: RecipeF
     fluidTags: {},
     blockTags: {},
     recipeFiles: emptyRecipeFileIds(),
+    itemData: emptyItemData(),
   }
 }
 
@@ -236,6 +244,8 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
   const nestedRecipes: ProcessingRecipe[] = []
   // jar の中の jar のタグ。レシピと同じく、外の jar のタグを読み終えてから足す
   const nestedTags: TagFileSet[] = []
+  // jar の中の jar の物のデータ。タグと同じく、外の jar の分のあとに足す
+  const nestedItemData: (ItemDataFiles | undefined)[] = []
   const read = (name: string): string | null => (files[name] ? text(files[name]) : null)
 
   // Mod の情報
@@ -297,6 +307,15 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
       }
       continue
     }
+    if (itemDataFileOf(name)) {
+      // 読めない物のデータは使わない（ゲームも読まない）
+      try {
+        readItemDataFile(summary.itemData, name, parseLenientJson(text(data)))
+      } catch {
+        // 読めないファイルは使わない
+      }
+      continue
+    }
     if (NESTED_JAR_PATH.test(name) && depth < MAX_NESTED_DEPTH) {
       const nestedName = `${jar}!/${name}`
       try {
@@ -304,6 +323,7 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
         mergeInto(summary, nested, namespaces, nestedRecipes, nestedTags)
         summary.recipeFiles.recipes.push(...(nested.recipeFiles?.recipes ?? []))
         summary.recipeFiles.recipe.push(...(nested.recipeFiles?.recipe ?? []))
+        nestedItemData.push(nested.itemData)
       } catch (e) {
         problems.push(`${name}: jar として読めません（${e instanceof Error ? e.message : String(e)}）`)
       }
@@ -321,6 +341,12 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     mergeItemTagFiles(summary.itemTags, tags.itemTags)
     mergeItemTagFiles(summary.blockTags, tags.blockTags)
     mergeItemTagFiles(summary.fluidTags, tags.fluidTags)
+  }
+  // data map のファイルは外の jar の分のあとに足す。同じ ID のエンチャントは外の jar のものを使う
+  if (nestedItemData.length > 0) {
+    const outer = { ...summary.itemData.enchantments }
+    for (const d of nestedItemData) mergeItemData(summary.itemData, d)
+    Object.assign(summary.itemData.enchantments, outer)
   }
   summary.namespaces.push(...[...namespaces].sort())
   return summary

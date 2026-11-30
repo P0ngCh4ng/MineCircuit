@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ResourceLocation } from '../../domain/resourceLocation'
 import { jarKeyPrefix } from './indexedDbJarCache'
 import type { JarSummary } from './jarScanner'
-import { Modpack, recipeOrderInfo } from './modpack'
+import { Modpack, modpackItemData, recipeOrderInfo } from './modpack'
 import { MemoryFileSource } from '../memoryFileSource'
 import type { ProcessingRecipe } from './recipes'
 
@@ -142,6 +142,7 @@ describe('Modpack', () => {
       itemTags: {},
       fluidTags: {},
       blockTags: {},
+      itemData: { enchantments: {}, dataMaps: {} },
       tagOwners: [],
       order: { minecraft: null, kubejs: false, files: null },
     })
@@ -286,5 +287,18 @@ describe('Modpack.itemIds（#127）', () => {
       null,
     )
     expect(pack.itemIds()).toEqual(['create:millstone', 'create:wheat_flour'])
+  })
+})
+
+describe('modpackItemData（#333）', () => {
+  it('[TP-FILTER-ATTRIBUTE] 本体の jar → jar → kubejs/data の順にまとめる。同じ ID のエンチャントは後のもの', () => {
+    const data = (enchantments: Record<string, number>) => ({ enchantments, dataMaps: {} })
+    const vanilla = {
+      status: { kind: 'found' as const, version: '1.21.1', where: 'Modpack', jarPath: 'v.jar', jaJp: false },
+      assets: { version: '1.21.1', source: new MemoryFileSource([]), jarPath: 'v.jar', summary: summary('v.jar', { itemData: data({ 'minecraft:sharpness': 5, 'minecraft:mending': 1 }) }), jaJp: {} },
+    }
+    const jars = [summary('a.jar', { itemData: data({ 'minecraft:sharpness': 7 }) }), summary('old.jar', {})]
+    expect(modpackItemData(vanilla, jars, data({ 'minecraft:mending': 3 })).enchantments).toEqual({ 'minecraft:sharpness': 7, 'minecraft:mending': 3 })
+    expect(modpackItemData(null, [], undefined)).toEqual({ enchantments: {}, dataMaps: {} })
   })
 })
