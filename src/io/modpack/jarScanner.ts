@@ -70,6 +70,28 @@ export interface JarSummary {
    * jar の中の jar の分は、外の jar の分のあとに足してある。古い形の保存にはない
    */
   readonly itemData?: ItemDataFiles
+  /**
+   * zip の一番上に `pack.mcmeta` があるか（meta）、`data/` の下に項目があるか（data）。zip をデータパックとして読むかを決める
+   * （TP-RECIPE-DATAPACKS。#334）。古い形の保存にはない
+   */
+  readonly packFiles?: PackFiles
+}
+
+/** zip のデータパックとしての中身（JarSummary.packFiles） */
+export interface PackFiles {
+  readonly meta: boolean
+  readonly data: boolean
+}
+
+/** zip の項目の名前から、データパックとしての中身を調べる */
+export function packFilesOf(names: Iterable<string>): PackFiles {
+  let meta = false
+  let data = false
+  for (const name of names) {
+    if (name === 'pack.mcmeta') meta = true
+    else if (name.startsWith('data/')) data = true
+  }
+  return { meta, data }
 }
 
 /** jar の中の jar（Forge の JarJar、Fabric の jars）を読む深さ */
@@ -188,8 +210,10 @@ export function scanJar(jar: string, bytes: Uint8Array): JarSummary {
 function scan(jar: string, bytes: Uint8Array, depth: number): JarSummary {
   const namespaces = new Set<string>()
   const assets: string[] = []
+  const names: string[] = []
   const files = unzipSync(bytes, {
     filter(file: UnzipFileInfo) {
+      names.push(file.name)
       const ns = ASSETS_NAMESPACE.exec(file.name)
       if (ns) namespaces.add(ns[1])
       if (depth === 0 && isAssetIndexEntry(file.name)) assets.push(file.name)
@@ -198,7 +222,7 @@ function scan(jar: string, bytes: Uint8Array, depth: number): JarSummary {
   })
   const summary = summarize(jar, files, namespaces, depth)
   summary.assets.push(...assets)
-  return summary
+  return { ...summary, packFiles: packFilesOf(names) }
 }
 
 /**
@@ -234,7 +258,7 @@ export function scanJarContent(jar: string, content: JarContent): JarSummary {
   }
   const summary = summarize(jar, inflateExtractedZip(content.zip), namespaces, 0)
   summary.assets.push(...content.zip.names.filter(isAssetIndexEntry))
-  return summary
+  return { ...summary, packFiles: packFilesOf(content.zip.names) }
 }
 
 function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: Set<string>, depth: number): JarSummary {

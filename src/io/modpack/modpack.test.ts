@@ -28,8 +28,9 @@ describe('recipeOrderInfo（TP-RECIPE-ORDER。#324）', () => {
       minecraft: '1.18.2',
       kubejs: true,
       files: 4,
+      ids: ['minecraft:stone', 'minecraft:planks', 'a:x', 'kubejs:k'],
     })
-    expect(recipeOrderInfo(vanilla('1.21.1', files([], ['minecraft:stone'])), jars, undefined)).toEqual({ minecraft: '1.21.1', kubejs: true, files: 2 })
+    expect(recipeOrderInfo(vanilla('1.21.1', files([], ['minecraft:stone'])), jars, undefined)).toEqual({ minecraft: '1.21.1', kubejs: true, files: 2, ids: ['minecraft:stone', 'a:new'] })
     expect(recipeOrderInfo(vanilla('2.0', files([], ['minecraft:stone'])), [], undefined).files).toBe(1)
   })
 
@@ -38,7 +39,7 @@ describe('recipeOrderInfo（TP-RECIPE-ORDER。#324）', () => {
     expect(recipeOrderInfo(missing, [], undefined)).toEqual({ minecraft: '1.18.2', kubejs: false, files: null })
     expect(recipeOrderInfo(null, [], undefined)).toEqual({ minecraft: null, kubejs: false, files: null })
     const unknown = { ...vanilla(null, files(['a:x'], ['a:y'])), status: { kind: 'missing' as const, version: null } }
-    expect(recipeOrderInfo(unknown, [], undefined)).toEqual({ minecraft: null, kubejs: false, files: 2 })
+    expect(recipeOrderInfo(unknown, [], undefined)).toEqual({ minecraft: null, kubejs: false, files: 2, ids: ['a:y', 'a:x'] })
   })
 })
 
@@ -300,5 +301,26 @@ describe('modpackItemData（#333）', () => {
     const jars = [summary('a.jar', { itemData: data({ 'minecraft:sharpness': 7 }) }), summary('old.jar', {})]
     expect(modpackItemData(vanilla, jars, data({ 'minecraft:mending': 3 })).enchantments).toEqual({ 'minecraft:sharpness': 7, 'minecraft:mending': 3 })
     expect(modpackItemData(null, [], undefined)).toEqual({ enchantments: {}, dataMaps: {} })
+  })
+
+  it('[TP-RECIPE-DATAPACKS] データパックの物のデータは jar より後。kubejs/data はデータパックの kubejsIndex 番目の前（#334）', () => {
+    const data = (enchantments: Record<string, number>) => ({ enchantments, dataMaps: {} })
+    const pack = (id: string, level: number) => ({
+      id,
+      path: id,
+      zip: false,
+      recipes: [],
+      itemTags: {},
+      blockTags: {},
+      fluidTags: {},
+      recipeFiles: { recipes: [], recipe: [] },
+      itemData: data({ 'minecraft:sharpness': level }),
+    })
+    const jars = [summary('a.jar', { itemData: data({ 'minecraft:sharpness': 7 }) })]
+    const packs = [pack('file/a', 8), pack('file/b', 9)]
+    const kubejs = data({ 'minecraft:sharpness': 10 })
+    expect(modpackItemData(null, jars, kubejs, { packs, kubejsIndex: 2 }).enchantments).toEqual({ 'minecraft:sharpness': 10 })
+    expect(modpackItemData(null, jars, kubejs, { packs, kubejsIndex: 1 }).enchantments).toEqual({ 'minecraft:sharpness': 9 })
+    expect(modpackItemData(null, jars, undefined, { packs: [packs[0]!], kubejsIndex: 0 }).enchantments).toEqual({ 'minecraft:sharpness': 8 })
   })
 })

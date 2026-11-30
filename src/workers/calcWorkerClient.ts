@@ -128,6 +128,11 @@ export class WorkerCalcBackend implements CalcBackend {
         ...(book.fluidTags ? { fluidTags: Object.fromEntries(Object.entries(book.fluidTags).map(([tag, f]) => [tag, [...f]])) } : {}),
         ...(book.blockTags ? { blockTags: Object.fromEntries(Object.entries(book.blockTags).map(([tag, b]) => [tag, [...b]])) } : {}),
         ...(book.tagOwners ? { tagOwners: [...book.tagOwners] } : {}),
+        // レシピの一覧の順（TP-RECIPE-ORDER）とデータパック（TP-RECIPE-DATAPACKS。#334）
+        ...(book.order ? { order: { ...book.order, ...(book.order.ids ? { ids: [...book.order.ids] } : {}) } } : {}),
+        ...(book.dataPacks
+          ? { dataPacks: { ...book.dataPacks, packs: [...book.dataPacks.packs], skipped: [...book.dataPacks.skipped] } }
+          : {}),
       }
       this.port.postMessage({ type: 'recipes-reply', callId, book: plain })
     } catch (e) {

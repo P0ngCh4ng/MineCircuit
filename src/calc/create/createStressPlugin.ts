@@ -6,6 +6,7 @@ import type { Vec3 } from '../../domain/vec3'
 import type { ScriptRunSummary } from '../../io/modpack/kubejsScripts/scriptTypes'
 import type { RecipeBook } from '../../io/modpack/recipes'
 import { AssumptionLog } from '../assumptionLog'
+import { dataPackAssumptions } from '../dataPackAssumptions'
 import type {
   CalcContext,
   CalcIssue,
@@ -220,6 +221,8 @@ async function loadRecipes(ctx: CalcContext, log: AssumptionLog): Promise<Recipe
   try {
     const book = await pack.recipeBook()
     if (book.scripts) for (const message of scriptAssumptions(book.scripts)) log.add(message)
+    // データパック（TP-RECIPE-DATAPACKS。#334）
+    if (book.dataPacks) for (const message of dataPackAssumptions(book.dataPacks)) log.add(message)
     return book
   } catch {
     log.add('Modpack のレシピを読めなかったので、処理時間は Create の初期値で計算した')

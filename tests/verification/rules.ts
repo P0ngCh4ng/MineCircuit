@@ -186,6 +186,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-DEPLOYER-HELD': tp('kinetics/deployer/BeltDeployerCallbacks.java の activate（shouldKeepHeldItem・Unbreakable）、ItemApplicationRecipe.java（keepHeldItem・keep_held_item）、DeployerBlockEntity.java の tick（filtering.test）'),
   // レシピの読む場所
   'TP-RECIPE-SOURCES': tp('Minecraft のデータパックの読み込み（data/<ns>/recipes/、1.21 は recipe/）と KubeJS の kubejs/data/'),
+  'TP-RECIPE-DATAPACKS': tp('Minecraft 1.18.2・1.21.1 の MinecraftServer.configurePackRepository・FolderRepositorySource、NeoForge 21.1 の ResourcePackLoader、OpenLoader 21.1.5 の OpenLoaderRepositorySource、KubeJS 1802 の ServerScriptManager・2101 の KubeFileResourcePack.findAfterModsIndex。利用者の PC の jar のクラスファイルを読んだ'),
   'TP-RECIPE-TIME-FIELD': tp('foundation/recipe（0.5.1 は ProcessingRecipeSerializer の processingTime、6.0 は processing_time）（Fabric 0.5.1-f の 730774c で確かめた）'),
   'TP-RECIPE-INGREDIENTS': tp('foundation/recipe の材料の読み方、NeoForge の CompoundIngredient（6.0）（Fabric 0.5.1-f の 730774c で確かめた）'),
   'TP-RECIPE-TYPES': tp('AllRecipeTypes.java（milling・crushing・cutting・mixing・pressing・compacting）（Fabric 0.5.1-f の 730774c で確かめた）'),
@@ -200,7 +201,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-TAG-BLOCK': tp('Create Fabric 0.5.1-f の jar の data/create/tags/（fan_transparent・fan_processing_catalysts・passive_boiler_heaters）と、それを見る AirCurrent.getFlowLimit・AllFanProcessingTypes.isValidAt・BasinBlockEntity.getHeatLevelOf。内蔵の表を足し合わせるのはこのアプリの決めごと'),
   'TP-RECIPE-TIE': tpApp('このアプリの決め方（ゲームがレシピを探す順、分からなければ ID の名前順）'),
   'TP-RECIPE-ORDER': tp(
-    'Minecraft 1.18.2・1.21.1 の RecipeManager（apply・getRecipeFor・getAllRecipesFor・getRecipesFor・getRecipes）・SimpleJsonResourceReloadListener・ResourceLocation.hashCode、Java の HashMap、KubeJS 1802（RecipeManagerMixin・RecipeEventJS.post）と 2101（RecipesKubeEvent）。利用者の PC の jar のクラスファイルを読んだ',
+    'Minecraft 1.18.2・1.21.1 の RecipeManager（apply・getRecipeFor・getAllRecipesFor・getRecipesFor・getRecipes）・SimpleJsonResourceReloadListener・ResourceLocation（hashCode・compareTo）・MultiPackResourceManager.listResources、Java の HashMap（JDK 17・21 の putVal・resize・treeifyBin・TreeNode。JDK の HashMap と並びを比べた）、KubeJS 1802（RecipeManagerMixin・RecipeEventJS.post）と 2101（RecipesKubeEvent）。利用者の PC の jar のクラスファイルを読んだ',
   ),
   'TP-RECIPE-FALLBACK': tpApp('このアプリの仮定（初期値は MillstoneBlockEntity・CrushingWheelControllerBlockEntity・SawBlockEntity・MechanicalMixerBlockEntity）'),
   'TP-RECIPE-NO-PACK': tpApp('このアプリの仮定（Modpack なし）'),
@@ -228,7 +229,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-KJS-EVENTS': tpApp('このアプリの作り物の KubeJS（onEvent・ServerEvents）'),
   'TP-KJS-RECIPE-CALLS': tpApp('このアプリの作り物の KubeJS（KubeJS Create の呼び出し）'),
   'TP-KJS-ITEMS': tpApp('このアプリの作り物の KubeJS（物の書き方）'),
-  'TP-KJS-FLUIDS': tpApp('このアプリの作り物の KubeJS（液体の書き方と量。Fluid.of・{ fluid, amount }）'),
+  'TP-KJS-FLUIDS': tpApp('このアプリの作り物の KubeJS（液体の書き方と量。Fluid.of・{ fluid, amount }。量を書かないときの 1 バケツは KubeJS 1802・2101 と architectury 4.12 のクラスファイル）'),
   'TP-KJS-UNKNOWN-ITEM': tpApp('このアプリの作り物の KubeJS（知らない項目）'),
   'TP-KJS-FILTERS': tpApp('このアプリの作り物の KubeJS（レシピの条件）'),
   'TP-KJS-IDS': tpApp('このアプリの作り物の KubeJS（足したレシピの ID）'),

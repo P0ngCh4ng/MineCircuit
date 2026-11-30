@@ -12,9 +12,26 @@ import { isDirectoryEntry, type FileSource, type FileStat } from '../fileSource'
 import { isWantedJarEntry, scanJarContent, type JarContent, type JarSummary } from './jarScanner'
 import { readMachineAppearances } from './customMachinery'
 import { KUBEJS_STARTUP_DIR, readKubeJsStartup } from './kubejs'
+import {
+  SAVES_DIR,
+  findOpenLoaderPacks,
+  findWorldDataPacks,
+  kubejsDataIndex,
+  listWorlds,
+  openLoaderSupport,
+  orderDataPacks,
+  readDataFolder,
+  readLevelDataPacks,
+  type DataPackLocation,
+  type LevelDataPacks,
+  type LoadedDataPack,
+  type LoadedDataPacks,
+} from './dataPacks'
 import { KUBEJS_DATA_DIR, KUBEJS_SERVER_DIR, readKubeJsRecipes } from './kubejsRecipes'
 import { orderScripts, readServerScripts } from './kubejsScripts/scriptFiles'
-import type { ScriptRunner, ScriptRunOutput } from './kubejsScripts/scriptTypes'
+import { kubejsFluidBucket, type ScriptRunner, type ScriptRunOutput } from './kubejsScripts/scriptTypes'
+import { emptyItemData } from './itemData'
+import { emptyRecipeFileIds } from './recipes'
 import { findLangPacks, hasNames, langPackFromSummary, readFolderLangPack, type LangPack, type LangPackLocation } from './langPacks'
 import { baseRecipeSources, Modpack, type ModpackProblem } from './modpack'
 import { MODS_DIR } from './modpackFolder'
@@ -79,12 +96,17 @@ export interface ModpackLoaderOptions {
    * 省略・null ならスクリプトは動かさない（その場で動かすことはしない）
    */
   scripts?: ScriptRunner | null
+  /**
+   * データパックを読むワールド（saves/ の下のフォルダの名前。TP-RECIPE-DATAPACKS。#334）。
+   * 省略・null ならワールドのデータパックは読まない（データパックを足す Mod のフォルダは読む）
+   */
+  world?: string | null
 }
 
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 17
+export const JAR_SUMMARY_FORMAT = 18
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -137,6 +159,7 @@ export class ModpackLoader {
   private readonly signal: AbortSignal | null
   private readonly gameFolders: readonly GameFolder[]
   private readonly scripts: ScriptRunner | null
+  private readonly world: string | null
 
   constructor(source: FileSource, options: ModpackLoaderOptions = {}) {
     this.source = source
@@ -146,6 +169,7 @@ export class ModpackLoader {
     this.signal = options.signal ?? null
     this.gameFolders = options.gameFolders ?? []
     this.scripts = options.scripts ?? null
+    this.world = options.world ?? null
   }
 
   /**
@@ -206,7 +230,10 @@ export class ModpackLoader {
     if (vanilla.cached) fromCache++
 
     this.throwIfAborted()
-    const scripts = await this.runScripts(summaries, vanilla.result, kubejsRecipes, problems, () =>
+    const dataPacks = await this.loadDataPacks(summaries, vanilla.result, problems)
+
+    this.throwIfAborted()
+    const scripts = await this.runScripts(summaries, vanilla.result, kubejsRecipes, dataPacks, problems, () =>
       this.onProgress?.({ done: total - 1, total, fromCache, current: 'KubeJS のスクリプト' }),
     )
 
@@ -223,7 +250,81 @@ export class ModpackLoader {
       machines.machines,
       kubejsRecipes,
       scripts,
+      dataPacks,
     )
+  }
+
+  /**
+   * データパックを探して読む（TP-RECIPE-DATAPACKS。#334）。選んだワールドの saves/<ワールド>/datapacks/ と、
+   * データパックを足す Mod（OpenLoader）のフォルダ。読むのは Modpack のフォルダの中だけ。
+   * 読めないパックは problems に書いて続ける
+   */
+  private async loadDataPacks(
+    summaries: readonly JarSummary[],
+    vanilla: VanillaLoadResult | null,
+    problems: ModpackProblem[],
+  ): Promise<LoadedDataPacks> {
+    const minecraft = vanilla?.status.version ?? null
+    const worlds = await listWorlds(this.source)
+    const skipped: string[] = []
+    const world = this.world !== null && worlds.includes(this.world) ? this.world : null
+    if (this.world !== null && world === null) skipped.push(`ワールド「${this.world}」が saves/ にない`)
+    const found = world ? await findWorldDataPacks(this.source, world) : []
+    const openLoader = openLoaderSupport(
+      summaries.flatMap((s) => s.mods),
+      minecraft,
+    )
+    if (openLoader.read) found.push(...(await findOpenLoaderPacks(this.source)))
+    if (openLoader.note) skipped.push(openLoader.note)
+    let level: LevelDataPacks | null = null
+    if (world) {
+      try {
+        level = await readLevelDataPacks(this.source, world)
+      } catch (e) {
+        problems.push({ jar: `${SAVES_DIR}/${world}/level.dat`, message: `データパックの並びを読めませんでした（${errorText(e)}）` })
+      }
+    }
+    const ordered = orderDataPacks(found, level)
+    skipped.push(...ordered.skipped)
+    const packs: LoadedDataPack[] = []
+    for (const location of ordered.packs) {
+      this.throwIfAborted()
+      try {
+        const pack = await this.loadDataPack(location)
+        if (typeof pack === 'string') skipped.push(`${location.id}（${pack}）`)
+        else packs.push(pack)
+      } catch (e) {
+        if (e instanceof ModpackLoadAbortedError) throw e
+        problems.push({ jar: location.path, message: `データパックを読めませんでした（${errorText(e)}）` })
+      }
+    }
+    return { worlds, world, packs, kubejsIndex: kubejsDataIndex(packs, minecraft), skipped }
+  }
+
+  /** データパック1つを読む。データパックとして使われないものなら理由 */
+  private async loadDataPack(location: DataPackLocation): Promise<LoadedDataPack | string> {
+    const { id, path, zip } = location
+    if (!zip) {
+      const data = await readDataFolder(this.source, path)
+      return { id, path, zip, ...data }
+    }
+    // zip は jar と同じく開いて保存する。保存の鍵はパスで jar と分ける
+    const { summary } = await this.loadArchive(path, `datapack|${path}`)
+    const files = summary.packFiles
+    if (!files?.meta) return 'pack.mcmeta がない'
+    if (location.origin === 'openloader' && !files.data) return 'data/ がない'
+    const { recipes, itemTags, blockTags, fluidTags } = summary
+    return {
+      id,
+      path,
+      zip,
+      recipes,
+      itemTags,
+      blockTags,
+      fluidTags,
+      recipeFiles: summary.recipeFiles ?? emptyRecipeFileIds(),
+      itemData: summary.itemData ?? emptyItemData(),
+    }
   }
 
   /** kubejs/server_scripts/ のスクリプトを動かす。ScriptRunner がない・スクリプトがなければ null */
@@ -231,6 +332,7 @@ export class ModpackLoader {
     summaries: readonly JarSummary[],
     vanilla: VanillaLoadResult | null,
     kubejsRecipes: Parameters<typeof baseRecipeSources>[2],
+    dataPacks: LoadedDataPacks,
     problems: ModpackProblem[],
     onStart: () => void,
   ): Promise<ScriptRunOutput | null> {
@@ -240,7 +342,7 @@ export class ModpackLoader {
     if (read.files.length === 0) return null
     const modIds = new Set(['minecraft', ...summaries.flatMap((s) => s.mods.map((m) => m.modId))])
     const ordered = orderScripts(read.files, modIds)
-    const base = baseRecipeSources(summaries, vanilla, kubejsRecipes)
+    const base = baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks)
     onStart()
     return this.scripts({
       files: ordered.files,
@@ -249,6 +351,7 @@ export class ModpackLoader {
       blockTags: base.blockTags,
       fluidTags: base.fluidTags,
       modIds: [...modIds].sort(),
+      fluidBucket: kubejsFluidBucket(vanilla?.status.version ?? null, modIds),
     })
   }
 

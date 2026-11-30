@@ -15,7 +15,8 @@ import type { KubeJsRecipes } from './kubejsRecipes'
 import type { LangPack } from './langPacks'
 import type { ModInfo } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
-import { mergeRecipes, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
+import { mergeRecipes, type DataPackSummary, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
+import type { LoadedDataPack, LoadedDataPacks } from './dataPacks'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
 
 /** KubeJS のスクリプトから組み立てた資産の場所の名前（problems に出る） */
@@ -31,24 +32,43 @@ export interface ModpackProblem {
   readonly message: string
 }
 
+/** レシピとタグを持つもの（jar・データパック・kubejs/data/） */
+type RecipeSource = Partial<TagFileSet> & { readonly recipes?: readonly ProcessingRecipe[] }
+
+/**
+ * レシピとタグを重ねる順（優先度の低い順）。Minecraft 本体の jar → jar（名前順）→ データパック（TP-RECIPE-DATAPACKS。#334）。
+ * kubejs/data/ は、データパックの kubejsIndex 番目の前に入れる（データパックがなければいちばん上）
+ */
+function recipeSourceOrder(
+  base: readonly (RecipeSource | undefined)[],
+  dataPacks: Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> | null,
+  kubejs: RecipeSource | null,
+): (RecipeSource | undefined | null)[] {
+  const packs: readonly LoadedDataPack[] = dataPacks?.packs ?? []
+  const at = dataPacks?.kubejsIndex ?? packs.length
+  return [...base, ...packs.slice(0, at), kubejs, ...packs.slice(at)]
+}
+
 /**
  * スクリプトを当てはめる前のレシピとタグ（アイテム・ブロック・液体）。
- * レシピは Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順に、同じ ID なら後のものを使う
+ * レシピは Minecraft 本体の jar → jar（名前順）→ データパックと kubejs/data/（recipeSourceOrder）の順に、同じ ID なら後のものを使う
  * （本体の jar から読むのは、扇風機に使う料理のレシピ。#235）。
- * タグは種類ごとに、Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順にまとめる（入れ子はたどらない。#310）
+ * タグは種類ごとに、同じ順にまとめる（入れ子はたどらない。#310）
  */
 export function baseRecipeSources(
   summaries: readonly JarSummary[],
   vanilla: VanillaLoadResult | null,
   kubejsRecipes: (Pick<KubeJsRecipes, 'recipes'> & Partial<TagFileSet>) | null,
+  dataPacks: Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> | null = null,
 ): { recipes: ProcessingRecipe[] } & TagFileSet {
+  const sources = recipeSourceOrder([vanilla?.assets?.summary, ...summaries], dataPacks, kubejsRecipes)
   const merge = (pick: (t: Partial<TagFileSet>) => ItemTagFiles | undefined): ItemTagFiles =>
-    [vanilla?.assets?.summary, ...summaries, kubejsRecipes].reduce<ItemTagFiles>((all, t) => {
+    sources.reduce<ItemTagFiles>((all, t) => {
       const tags = t ? pick(t) : undefined
       return tags ? mergeItemTagFiles(all, tags) : all
     }, {})
   return {
-    recipes: mergeRecipes(vanilla?.assets?.summary.recipes ?? [], ...summaries.map((s) => s.recipes), kubejsRecipes?.recipes ?? []),
+    recipes: mergeRecipes(...sources.map((s) => s?.recipes ?? [])),
     itemTags: merge((t) => t.itemTags),
     blockTags: merge((t) => t.blockTags),
     fluidTags: merge((t) => t.fluidTags),
@@ -56,14 +76,15 @@ export function baseRecipeSources(
 }
 
 /**
- * ゲームがレシピを探す順を決める値（TP-RECIPE-ORDER。#324）。レシピのファイルの数は、Minecraft 本体の jar・jar・kubejs/data/ の
- * レシピのファイルの ID（同じ ID は1つ）の数。1.21 からは `recipe/`、それより前は `recipes/` のフォルダのものを数える
- * （版が分からなければ両方）。本体の jar を読めていなければ数は null
+ * ゲームがレシピを探す順を決める値（TP-RECIPE-ORDER。#324）。レシピのファイルの数は、Minecraft 本体の jar・jar・データパック・
+ * kubejs/data/ のレシピのファイルの ID（同じ ID は1つ）の数。1.21 からは `recipe/`、それより前は `recipes/` のフォルダのものを数える
+ * （版が分からなければ両方）。ID も持つ（#334）。本体の jar を読めていなければ数は null
  */
 export function recipeOrderInfo(
   vanilla: VanillaLoadResult | null,
   summaries: readonly Pick<JarSummary, 'mods' | 'recipeFiles'>[],
   kubejsFiles: RecipeFileIds | undefined,
+  dataPackFiles: readonly RecipeFileIds[] = [],
 ): RecipeOrderInfo {
   const minecraft = vanilla?.status.version ?? null
   const kubejs = summaries.some((s) => s.mods.some((m) => m.modId === 'kubejs'))
@@ -71,27 +92,29 @@ export function recipeOrderInfo(
   if (!base) return { minecraft, kubejs, files: null }
   const singular = minecraft === null ? null : isAtLeast121(minecraft)
   const ids = new Set<string>()
-  for (const files of [base, ...summaries.map((s) => s.recipeFiles), kubejsFiles]) {
+  for (const files of [base, ...summaries.map((s) => s.recipeFiles), ...dataPackFiles, kubejsFiles]) {
     if (!files) continue
     if (singular !== false) for (const id of files.recipe) ids.add(id)
     if (singular !== true) for (const id of files.recipes) ids.add(id)
   }
-  return { minecraft, kubejs, files: ids.size }
+  return { minecraft, kubejs, files: ids.size, ids: [...ids] }
 }
 
 /**
- * 物のデータ（エンチャントの最大のレベルと NeoForge の物の data map。#333）を、Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順にまとめる。
+ * 物のデータ（エンチャントの最大のレベルと NeoForge の物の data map。#333）を、Minecraft 本体の jar → jar（名前順）→
+ * データパックと kubejs/data/（レシピと同じ順。TP-RECIPE-DATAPACKS。#334）の順にまとめる。
  * 同じ ID のエンチャントは後のもの、data map のファイルはこの順に並べる
  */
 export function modpackItemData(
   vanilla: VanillaLoadResult | null,
   summaries: readonly Pick<JarSummary, 'itemData'>[],
   kubejs: ItemDataFiles | undefined,
+  dataPacks: Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> | null = null,
 ): ItemDataFiles {
-  return [vanilla?.assets?.summary.itemData, ...summaries.map((s) => s.itemData), kubejs].reduce<ItemDataFiles>(
-    (all, d) => mergeItemData(all, d),
-    emptyItemData(),
-  )
+  const packs: readonly (ItemDataFiles | undefined)[] = (dataPacks?.packs ?? []).map((p) => p.itemData)
+  const at = dataPacks?.kubejsIndex ?? packs.length
+  const ordered = [vanilla?.assets?.summary.itemData, ...summaries.map((s) => s.itemData), ...packs.slice(0, at), kubejs, ...packs.slice(at)]
+  return ordered.reduce<ItemDataFiles>((all, d) => mergeItemData(all, d), emptyItemData())
 }
 
 /** 1.21 以降の版か（レシピのフォルダが `recipe/`） */
@@ -116,6 +139,12 @@ export class Modpack {
   readonly langPacks: readonly string[]
   /** Minecraft 本体の資産を探した結果。探していなければ null */
   readonly vanilla: VanillaStatus | null
+  /** saves/ の下のワールド（名前順）。データパックを読むワールドを選ぶのに使う（#334） */
+  readonly worlds: readonly string[]
+  /** データパックを読んだワールド。選んでいなければ null */
+  readonly world: string | null
+  /** 読んだデータパックの ID（優先度の低い順） */
+  readonly dataPacks: readonly string[]
 
   private readonly namespaceSet: ReadonlySet<string>
   private readonly lang: Record<LangCode, LangTable>
@@ -144,6 +173,8 @@ export class Modpack {
    * Minecraft 本体の jar のレシピ（扇風機に使う料理のレシピ）は、どの jar よりも優先度を低くする。
    * タグ（アイテム・ブロック・液体）は、Minecraft 本体の jar → jar（名前順）→ kubejs/data/ の順にまとめ、入れ子のタグをたどって平らにする。
    * scripts は KubeJS のスクリプトを動かした結果（#145）。失敗していなければ、そのレシピとタグを使う。
+   * dataPacks は読んだデータパック（ワールドのものと、データパックを足す Mod のもの。#334）。jar より優先し、kubejs/data/ との
+   * 順は dataPacks.kubejsIndex で決まる。レシピの数（TP-RECIPE-ORDER）にも入れる。
    */
   constructor(
     summaries: readonly JarSummary[],
@@ -158,6 +189,7 @@ export class Modpack {
       | (Pick<KubeJsRecipes, 'recipes' | 'scriptsChangeRecipes'> & Partial<TagFileSet> & Partial<Pick<KubeJsRecipes, 'recipeFiles' | 'itemData'>>)
       | null = null,
     scripts: ScriptRunOutput | null = null,
+    dataPacks: LoadedDataPacks | null = null,
   ) {
     const mods: ModInfo[] = []
     const namespaces = new Set<string>()
@@ -201,7 +233,15 @@ export class Modpack {
     this.machines = machines
     // スクリプトを動かせていれば、その結果（jar と kubejs/data/ のものにスクリプトを当てはめたもの）を使う
     const used = scripts && scripts.summary.failed === null ? scripts : null
-    const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes)
+    const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks)
+    this.worlds = dataPacks?.worlds ?? []
+    this.world = dataPacks?.world ?? null
+    this.dataPacks = dataPacks?.packs.map((p) => p.id) ?? []
+    // ワールドもデータパックもなければ載せない（仮定に何も書くことがない）
+    const packSummary: DataPackSummary | null =
+      dataPacks && (dataPacks.worlds.length > 0 || dataPacks.packs.length > 0 || dataPacks.skipped.length > 0)
+        ? { world: dataPacks.world, worlds: dataPacks.worlds.length, packs: this.dataPacks, skipped: dataPacks.skipped }
+        : null
     this.recipes = {
       recipes: sources.recipes,
       scriptsChangeRecipes: used ? false : (kubejsRecipes?.scriptsChangeRecipes ?? false),
@@ -209,9 +249,15 @@ export class Modpack {
       fluidTags: flattenItemTags(sources.fluidTags),
       blockTags: flattenItemTags(sources.blockTags),
       tagOwners: [...new Set([...(base ? ['minecraft'] : []), ...mods.map((m) => m.modId)])].sort(),
-      order: recipeOrderInfo(vanilla, summaries, kubejsRecipes?.recipeFiles),
-      itemData: modpackItemData(vanilla, summaries, kubejsRecipes?.itemData),
+      order: recipeOrderInfo(
+        vanilla,
+        summaries,
+        kubejsRecipes?.recipeFiles,
+        (dataPacks?.packs ?? []).map((p) => p.recipeFiles),
+      ),
+      itemData: modpackItemData(vanilla, summaries, kubejsRecipes?.itemData, dataPacks),
       ...(scripts ? { scripts: scripts.summary } : {}),
+      ...(packSummary ? { dataPacks: packSummary } : {}),
     }
     this.assetLocations = [
       ...(base ? [{ kind: 'zip', path: base.jarPath, assets: base.summary.assets, source: base.source } as const] : []),

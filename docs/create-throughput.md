@@ -104,7 +104,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - レシピで決まる性質（#308）：洗える（0.5.1 の `standard_trait` の `WASHABLE`、6.0 の `create:washable`）・憑依できる（`HAUNTABLE`・`create:hauntable`）は、物を材料にする `create:splashing`・`create:haunting` のレシピがあるか（扇風機の `canProcess`）。砕ける（`CRUSHABLE`・`create:crushable`）は `create:crushing` か `create:milling`、焼ける（`SMELTABLE`・`create:smeltable`）は `minecraft:smelting`、燻せる（`SMOKABLE`・`create:smokable`）は `minecraft:smoking`、溶鉱炉で焼ける（`BLASTABLE`・`create:blastable`）は `minecraft:blasting` のレシピがあるか（`testRecipe`）。レシピは Modpack のもの（`TP-RECIPE-SOURCES`）で、材料は物の ID とタグで照らす。Modpack がなければ決まらない。
   - 堆肥にできる（`COMPOSTABLE`・`create:compostable`）は、本体の堆肥にできる物の表（`TP-COMPOSTER-CHANCE`）にあれば合う。本体の物（`minecraft:`）で表になければ合わない。Mod の物は、Mod が足しているかもしれないので決まらない。
     - 6.0（NeoForge 21.1）は、堆肥にできるかを data map（`neoforge:compostables`）だけで決める（`ComposterBlock.getValue` が data map の確率を返し、0 より大きければ合う）。Modpack の data map のファイル（下の「物のデータ」）があれば、NeoForge の分（本体の表と同じ）にそれを当てはめて決める。Mod の物も、どのファイルにもなければ合わない。Modpack がなければ上のとおり。
-- 物のデータ（#333）：属性に使う、物ごとの値を書いたデータのファイルを、Modpack の Minecraft 本体の jar → jar（名前順。jar の中の jar は外の jar のあと）→ `kubejs/data/` の順に読む（タグと同じ順。`TP-TAG-SOURCES`。ただし同じ ID のエンチャントが jar とその中の jar にあれば、外の jar のもの）。ワールドのデータパックは読まない。
+- 物のデータ（#333）：属性に使う、物ごとの値を書いたデータのファイルを、Modpack の Minecraft 本体の jar → jar（名前順。jar の中の jar は外の jar のあと）→ データパックと `kubejs/data/`（`TP-RECIPE-DATAPACKS` の順。#334）の順に読む（タグと同じ順。`TP-TAG-SOURCES`。ただし同じ ID のエンチャントが jar とその中の jar にあれば、外の jar のもの）。ワールドのデータパックは、画面で選んだワールドのものだけ読む。
   - エンチャント（1.21 から。`data/<ns>/enchantment/<名前>.json`）：`max_level`（1〜255 の整数）。同じ ID は後のものを使う。`neoforge:conditions` が書いてあるファイルは、使われるか分からないので、そのエンチャントの最大のレベルは決まらない。形が違うファイルは読まない。
   - NeoForge の data map（`data/neoforge/data_maps/item/furnace_fuels.json`・`compostables.json`）：`replace`（それまでの値を消す）、`values`（物の ID か `#タグ` → 値。値は `{ "burn_time": <数> }`・`{ "chance": <数> }` か数そのもの、`{ "value": …, "replace": … }` の形も読む）、`remove`（物の ID か `#タグ`、または `{ "key": … }`）。ファイルの順に、`replace` → `values` を書いた順 → `remove` を当てはめる（NeoForge の `DataMapLoader`）。タグは Modpack のアイテムのタグ（入れ子をたどったもの）で照らす。`neoforge:conditions` が書いてあるファイルや値は、当てはまるか分からないので、それが物に関わるなら決まらない。形が違うファイルは読まない（ゲームもそのファイルを使わない）。
   - NeoForge 自身の data map（NeoForge の jar にあり、Modpack の mods/ にはない）は、本体の燃料の表（`vanillaItems.ts`）と堆肥の表（`composter.ts`）を、最初のファイルとして使う（NeoForge 21.1 の `furnace_fuels.json`・`compostables.json` と同じ中身）。
@@ -307,6 +307,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | Minecraft 本体の jar の `data/minecraft/recipes/`（1.21 は `recipe/`） | 扇風機に使う料理のレシピ（かまど・溶鉱炉・燻製器）と、メカニカルクラフターに使う作業台のレシピ（#235）。同じ ID なら Mod の jar を優先 |
 | Mod の jar の `data/<namespace>/recipes/`（1.21 は `recipe/`） | Mod が持つレシピ |
 | Modpack の `kubejs/data/<namespace>/recipes/` | KubeJS のデータパックで足したレシピ。同じ ID なら jar より優先 |
+| 選んだワールドの `saves/<ワールド>/datapacks/`、データパックを足す Mod のフォルダ | データパック（下の `TP-RECIPE-DATAPACKS`。#334）。同じ ID なら jar より優先。kubejs/data/ との順は版で決まる |
 | Modpack の `kubejs/server_scripts/` | KubeJS のスクリプト。作り物の KubeJS の上で動かし、レシピを足す・消す・置き換える操作を集めて、上の2つに当てはめる（下の「KubeJS のスクリプトのレシピ」。#145） |
 
 - `TP-RECIPE-TIME-FIELD` 処理時間の項目は、1.18 は `processingTime`、1.21（Create 6.0）は `processing_time`。どちらも書いていなければ 0。
@@ -326,7 +327,23 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 読む種類を足したときは、保存してある Modpack の読み込みの結果を読み直す（保存の鍵の版を上げる）。
 - 条件付きのレシピ（`conditions`、`fabric:load_conditions`）の条件は見ない。
 - KubeJS のスクリプト（`kubejs/server_scripts/`）で足した・変えたレシピは、スクリプトを動かして集める（下の「KubeJS のスクリプトのレシピ」）。手元の Create Astral は、Create の処理のレシピのほとんどをスクリプトで足している（2026-10-29 に確認。石臼 約 49・粉砕 約 77・ソー 約 49・ミキサー 約 361・プレス 約 14・圧縮 約 97。`kubejs/data/` のレシピ JSON は 52 個だけ）。
-- ワールドのデータパック（`saves/<ワールド>/datapacks/`）は、この版では読まない。
+
+`TP-RECIPE-DATAPACKS` データパック（#334）。読むのは利用者が選んだ Modpack のフォルダの中だけ。
+
+- ワールド：Modpack に `saves/` の下のワールドがあれば、画面でデータパックを読むワールドを1つ選ぶ（docs/ui.md）。既定は「読まない」。選んだワールドと読んだパックは仮定に載せる。選んでいないときも、ワールドがあれば「選んでいない」ことを仮定に載せる。
+- ワールドのパック：`saves/<ワールド>/datapacks/` の `.zip` のファイルと、`pack.mcmeta` のあるフォルダ（`FolderRepositorySource`）。ID は `file/<名前>`。zip は中に `pack.mcmeta` がなければ使わない。
+- データパックを足す Mod：OpenLoader（Mod の ID `openloader`）があり、Minecraft 1.21.1 のときだけ読む（調べたのは NeoForge 1.21.1 の OpenLoader 21.1.5）。
+  - 探す場所は `datapacks/`、`config/openloader/packs/` の順。パックでないフォルダは中へたどる（`data`・`assets` という名前のフォルダには入らない）。
+  - パックは `.zip`・`.jar`（大文字小文字は見ない）のファイルと、`pack.mcmeta` のあるフォルダ。どちらも `pack.mcmeta` と `data/` があるものだけ使う。ID は `openloader/<絶対パス>`。ワールドを選ばなくても読む（ワールドによらず、いつも入る）。
+  - ほかの版の OpenLoader は読まず、読まなかったことを仮定に載せる。
+- 重ねる順（優先度の低い順。`MinecraftServer.configurePackRepository`）：
+  1. ワールドの `level.dat` の `Data.DataPacks.Enabled` の並び（見つかったパックだけ。OpenLoader のパックは、絶対パスの後ろが Modpack のフォルダからのパスと合うもの）。
+  2. そのどちらにも書いていない新しいパック。ワールドのもの → OpenLoader のものの順で、それぞれ ID の順。`Disabled` に書いてあるワールドのパックは使わない（OpenLoader のパックは外せない）。
+  3. `level.dat` がなければ、どれも新しいパックとする。
+- jar との順：データパックはどれも、Minecraft 本体と Mod の jar より上。
+- `kubejs/data/` との順：1.18.2 の KubeJS（1802）は、いちばん上（`ServerScriptManager.wrapResourceManager` が最後に足す）。1.21.1 の KubeJS（2101）は、最後の zip（jar）のパックのすぐ上（`KubeFileResourcePack.findAfterModsIndex`。NeoForge の Mod の jar は数えない）。zip のパックがなければ、いちばん上。
+- 読むもの：`data/<ns>/recipes/`（1.21 は `recipe/`）のレシピ、`data/<ns>/tags/` のアイテム・ブロック・液体のタグ（`TP-TAG-SOURCES`）、物のデータ（エンチャントと NeoForge の物の data map。`TP-FILTER-ATTRIBUTE`。#333）。読み方は `kubejs/data/` と同じ。レシピのファイルの ID は `TP-RECIPE-ORDER` の数に入れる。
+- 出典：Minecraft 1.18.2・1.21.1 の `MinecraftServer`（`configurePackRepository`）・`FolderRepositorySource`・`PackRepository`・`WorldDataConfiguration`、NeoForge 21.1 の `ResourcePackLoader`、OpenLoader 21.1.5 の `OpenLoaderRepositorySource`・`PackType`・設定（`load_datapacks_dir`）、KubeJS 1802 の `ServerScriptManager`、KubeJS 2101 の `KubeFileResourcePack`。利用者の PC の jar のクラスファイルを読んだ（2026-12-01）。
 
 ### どのレシピか
 
@@ -350,17 +367,22 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   | 1.21.1 | なし | 1.18.2 のなしと同じ（フォルダは `recipe/`） | すべてのレシピのファイルの数 |
   | 1.21.1 | あり | KubeJS が、読んだ `HashMap` を空にしてレシピを入れ直し（`RecipesKubeEvent`）、そのあと本体が一覧を作る。空にしても表は小さくならない | ファイルの数と、スクリプトのあとの数（ファイルの数 − 消した数 + 足した数）の大きい方 |
 
-  すべてのレシピのファイルの数は、Minecraft 本体の jar・jar（jar の中の jar も）・kubejs/data/ の `data/<ns>/recipes/`（1.21 からは `recipe/`）の JSON の数。読まない種類のものも数え、同じ ID は1つ。
+  すべてのレシピのファイルの数は、Minecraft 本体の jar・jar（jar の中の jar も）・読んだデータパック（`TP-RECIPE-DATAPACKS`）・kubejs/data/ の `data/<ns>/recipes/`（1.21 からは `recipe/`）の JSON の数。読まない種類のものも数え、同じ ID は1つ。
+- 同じ入れ物の中の順（#334）：入れ物の中は入れた順。KubeJS がなければ、入れる順はファイルを読む順で決まるので、ゲームの表をそのまま作り直して決める。
+  - ファイルを読む順：ファイルの場所（`<ns>:recipes/<path>.json`。1.21 は `recipe/`）の `ResourceLocation` の順（path、同じなら namespace。1.18.2 は `MultiPackResourceManager.listResources` の `Collections.sort`、1.21.1 は `TreeMap`）。同じ ID のファイルは上のパックのものを使うが、入れる順は ID で決まるので、どのパックのものかは順に関わらない。`.json` まで比べるので、`a-b.json` は `a.json` より先（`-` が `.` より小さい）。
+  - 表の作り方は Java の `HashMap`（JDK 17・21 で同じ）のとおり：入れた数が大きさの 0.75 倍を超えると倍にし、入れ物の中を2つに分ける（並びは残る）。1つの入れ物に 9 つ以上集まると、表の大きさが 64 未満なら表を倍にし、64 以上なら入れ物を木にする（`treeifyBin`）。木の中はハッシュ、同じなら `ResourceLocation` の大小で並べ、新しい項目は親のすぐ後ろにつなぎ、根を先頭に移す（`putTreeVal`・`moveRootToFront`）。表を倍にして分けた木は、6 つ以下なら木をやめる（`split`）。
+  - 確かめ方：同じキーを JDK 17 と JDK 21 の `HashMap` に入れた `keySet()` の並びと、アプリの並びを比べた（同じ入れ物に 12 個・木にした入れ物・同じハッシュのキー 16 個・木と分けが混ざるもの・3000 個のキー。どれも一致）。
 - 順が分からないときは、ID の名前順で最初のものを使い、仮定に理由を書く：
-  - 選ぶレシピのうち2つが同じ入れ物に入るとき。入れ物の中は入れた順で、ファイルを読む順やスクリプトの順で決まる（1.21.1 の KubeJS は、並列に集めた表から入れるので決まらない）。
+  - KubeJS があって、選ぶレシピのうち2つが同じ入れ物に入るとき。1.18.2 の KubeJS は、すべてのレシピの表（読まない種類も入り、その数が分からない）の並びで種類ごとの表に入れ直す。1.21.1 の KubeJS は、並列に集めた表から入れ直すので、入れた順が決まらない。表の大きさが 64 未満で1つの入れ物に 9 つ以上集まるとき（入れた順で表の大きさが変わる）も分からないとする。
+  - KubeJS がなくても、レシピのファイルの ID の一覧がない（保存した古い読み込みの結果）とき、選ぶレシピがその一覧にないとき。
   - KubeJS のスクリプトが ID を決めずに足したレシピ（ゲームでは JSON から作るハッシュの ID になる。アプリの ID は `TP-KJS-IDS`）。
   - 1.18.2 の KubeJS で、作業台のレシピ（読まない特別なレシピの種類も `minecraft:crafting` の同じ一覧に入るので、数が分からない）。
   - KubeJS があって、スクリプトを動かしていない・動かせなかったとき。Minecraft の版が分からない・本体の jar を読めていないとき。1.18 と 1.21・1.21.1 のほかの版（調べていない）。
   - 順を決める値のないレシピの一覧（Modpack から作っていないもの）では、名前順にしたことだけを書く。
-- 数に入らないもの（ゲームと順がずれることがある）：ワールドのデータパック、データパックを足す Mod の分、1.18.2 の KubeJS の種類ごとの数のうち読めずに捨てたレシピ、作り物の KubeJS が再現しない呼び出しで足し・消すレシピ。1つの入れ物に 9 つ以上集まったときに表を大きくする決まり（`treeifyBin`）は、まれなので考えない。
+- 数に入らないもの（ゲームと順がずれることがある）：選んでいないワールドのデータパック、読まない版の OpenLoader の分、ほかのデータパックを足す Mod の分、1.18.2 の KubeJS の種類ごとの数のうち読めずに捨てたレシピ、作り物の KubeJS が再現しない呼び出しで足し・消すレシピ。
 - 使う所：粉砕・石臼・プレス・扇風機・デプロイヤー（`TP-DEPLOYER-RECIPE`）・組み立て工程（`TP-SEQ-STEP`）・メカニカルクラフター（作業台、なければ `create:mechanical_crafting`）・アイテムドレイン・スパウト（`TP-SPOUT`）。
 - 使わない所：ベイスン（`TP-BASIN-ORDER`）とソー（`TP-SAW-FILTER`）。
-- 出典：Minecraft 1.18.2・1.21.1 の `RecipeManager`（`apply`・`getRecipeFor`・`getAllRecipesFor`・`getRecipesFor`・`getRecipes`）・`SimpleJsonResourceReloadListener`・`ResourceLocation`（`hashCode`）、Java の `HashMap`、KubeJS 1802 の `RecipeManagerMixin`・`RecipeEventJS`、KubeJS 2101 の `RecipeManagerMixin`・`RecipesKubeEvent`、NeoForge 21.1 の `RecipeManager`。利用者の PC の jar のクラスファイルを読んだ（2026-11-30）。
+- 出典：Minecraft 1.18.2・1.21.1 の `RecipeManager`（`apply`・`getRecipeFor`・`getAllRecipesFor`・`getRecipesFor`・`getRecipes`）・`SimpleJsonResourceReloadListener`・`ResourceLocation`（`hashCode`・`compareTo`）・`MultiPackResourceManager`（`listResources`）、Java の `HashMap`（JDK 17・21。`putVal`・`resize`・`treeifyBin`・`TreeNode`）、KubeJS 1802 の `RecipeManagerMixin`・`RecipeEventJS`、KubeJS 2101 の `RecipeManagerMixin`・`RecipesKubeEvent`、NeoForge 21.1 の `RecipeManager`。利用者の PC の jar のクラスファイルを読んだ（2026-11-30）。
 
 ### タグの集め方（#127・#310）
 
@@ -372,9 +394,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | ブロック | `data/<ns>/tags/blocks/`（`tags/block/`） | 計算の規則のうち、Create がブロックのタグで決めるもの（下の `TP-TAG-BLOCK`） |
 | 液体 | `data/<ns>/tags/fluids/`（`tags/fluid/`） | レシピの液体の材料（`TP-SPOUT` の液体のタグ）、扇風機の処理の種類（`TP-FAN-CATALYST`） |
 
-- 読む順：Minecraft 本体の jar → Mod の jar（名前順。jar の中の jar の分は、外の jar のあと）→ `kubejs/data/` → KubeJS のスクリプトのタグのイベント（`TP-KJS-TAGS`）。同じタグのファイルは、後のものが値を足す。`replace: true` のファイルは、それより前の中身を捨てる。
+- 読む順：Minecraft 本体の jar → Mod の jar（名前順。jar の中の jar の分は、外の jar のあと）→ データパックと `kubejs/data/`（`TP-RECIPE-DATAPACKS` の順）→ KubeJS のスクリプトのタグのイベント（`TP-KJS-TAGS`）。同じタグのファイルは、後のものが値を足す。`replace: true` のファイルは、それより前の中身を捨てる。
 - 値は ID か入れ子のタグ（`#minecraft:fences`）。`{ "id": …, "required": false }` の形は ID だけを読む（その ID がなくても、ほかの値は使う）。入れ子は最後にたどって平らにする。知らないタグを指す値と、輪になった先は飛ばす。
-- ワールドのデータパック（`saves/<ワールド>/datapacks/`）は読まない（`TP-RECIPE-SOURCES` と同じ）。
+- ワールドのデータパックは、画面で選んだワールドのものだけ読む（`TP-RECIPE-DATAPACKS`）。
 - Create Astral（2026-11-30）で、ブロックのタグは 892、値は平らにして 64577 個あった。KubeJS のスクリプトは `onEvent("tags.blocks", …)` で `minecraft:needs_iron_tool` からダイヤモンドの鉱石を外している（計算には使わないタグ）。
 
 `TP-TAG-BLOCK` Create がブロックのタグ・液体のタグで決める規則は、Modpack のタグで決める。内蔵の表（Create の jar のタグと、その中の入れ子の本体のタグの中身）は、Modpack のタグが揃わないときだけ使う（#316）。
@@ -519,7 +541,10 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `event.replaceInput(条件, 元, 先)`・`event.replaceOutput(条件, 元, 先)` | 条件に合うレシピの材料・できる物を置き換える |
 
 - `TP-KJS-ITEMS` 出る物・材料には、文字列（`"minecraft:stone"`、`"3x minecraft:stone"`、`"#c:ores/iron"`）、`Item.of(id, 数)`、`.withChance(確率)`、`Ingredient.of(…)`、`CreateItem.of(id, 確率)`（1.21）、`{ item, count, chance }`、`{ tag }`、それらの配列を受け付ける。液体は、物としては見ない（下の `TP-KJS-FLUIDS`）。
-- `TP-KJS-FLUIDS` 液体（#322）：`Fluid.of(id, 量)`（1.18〜1.21）、`Fluid.water(量)`・`Fluid.lava(量)`、`.withAmount(量)`、`{ fluid, amount }`（1.18）・`{ id, amount }`（1.21。`amount` のあるもの）を、液体の ID と量として読む。量は書いたまま（Fabric は droplet）。量を書かない `Fluid.of(id)` は、量が分からないとする（KubeJS は 1 バケツにするが、アプリでは決めない）。
+- `TP-KJS-FLUIDS` 液体（#322）：`Fluid.of(id, 量)`（1.18〜1.21）、`Fluid.water(量)`・`Fluid.lava(量)`、`.withAmount(量)`、`{ fluid, amount }`（1.18）・`{ id, amount }`（1.21。`amount` のあるもの）を、液体の ID と量として読む。量は書いたまま（Fabric は droplet）。量を書かない `Fluid.of(id)`・`Fluid.water()`・`Fluid.lava()` は、その版の KubeJS の 1 バケツにする（#334）：
+  - 1.21.1（KubeJS 2101）：1000（`FluidWrapper.of`・`water`・`lava`）。
+  - 1.18.2 の Fabric（KubeJS 1802。Mod の ID `fabric` があるとき）：81000（`FluidStackJS.of` が Architectury の `FluidStack.bucketAmount()` を使う。architectury 4.12 の Fabric 版で 81000）。
+  - ほかの版と 1.18.2 の Forge は調べていないので、量が分からないとする。量に数でないものを書いたときも同じ。
   - 液体の材料（スパウト・ベイスンのレシピ）は ID とタグ、`create:emptying` のできる液体（`TP-ITEM-DRAIN-AMOUNT`・`TP-SMART-FLUID-PIPE`）は1つ目の液体の ID と量、ベイスンのレシピのできる液体（`TP-BASIN-FLUID-RESULT`）は ID を使う。
   - `event.custom(json)` の中の `Fluid.of(id, 量)` も、`{ fluid: id, amount: 量 }` にしてからファイルのレシピと同じに読む。
 - `TP-KJS-UNKNOWN-ITEM` 物の知らない項目（`.ignoreNBT()`・`.or(…)` など）は、物をそのまま返す。`Ingredient.of(/正規表現/)` は空の物にして、仮定に載せる。
@@ -1037,7 +1062,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   2. `create:emptying` のレシピは、できる液体の量（`results` の1つ目の液体の `amount`。`EmptyingRecipe.getResultingFluid`）。単位はレシピのまま（Fabric の Create は droplet で書く。ハチミツ入りの瓶は 20250 = 250 mB）。1.18 の `{ fluid, amount }` と 1.21 の `{ id, amount }` のどちらも読む。
   3. 液体の入った物（液体のバケツ）は、入れ物から 1 バケツまで抜く（6.0 は `drain(1000)`、0.5.1 Fabric は `extractAnyFluid(tank, FluidConstants.BUCKET)` = 81000 droplet）。バケツは 1 バケツ入っているので 1 バケツ。
   - KubeJS のスクリプトで足したレシピ（`event.recipes.create.emptying(…)`・1.18 の `event.recipes.createEmptying(…)`・`event.custom(…)`）も、できる液体の量を読む（`TP-KJS-FLUIDS`。#322）。
-  - 量が分からない（`amount` を書かないレシピ、量を書かない `Fluid.of(id)`）ときは、運び出す量で抑えない。
+  - 量が分からない（`amount` を書かないレシピ、1 バケツの量が分からない版で量を書かない `Fluid.of(id)`。`TP-KJS-FLUIDS`）ときは、運び出す量で抑えない。
   - 出典：`fluids/transfer/GenericItemEmptying.java`（`emptyItem`）、`fluids/transfer/EmptyingRecipe.java`（`getResultingFluid`）、`fluids/potion/PotionFluidHandler.java`。Create Fabric 0.5.1-f（`730774c`。生成されたレシピ `data/create/recipes/emptying/honey_bottle.json`）と 6.0 のソースで確かめた。
 - 先へ送る：反対の面の先のブロックが受け取るなら渡し、受け取らなければ放り出す。
 - 計算では：上からと、入れ物として入れた物（機械アーム・ファンネル）は、ドレインに置かれ、取り出すファンネル・機械アームで先へ。
@@ -1165,6 +1190,9 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | ゲームがレシピを探す順（`TP-RECIPE-ORDER`） | Minecraft 1.18.2。KubeJS があれば種類ごとの表（その種類の数で決まる） | Minecraft 1.21.1。KubeJS があっても、すべてのレシピの表 |
 | ベイスンの同じ材料の数のレシピの順（`TP-BASIN-ORDER`） | `getRecipes()` の `HashSet`（決まらない） | `RecipeTrie`（決まらない） |
 | 組み立て工程の段に書いたスクリプトのレシピ（`TP-KJS-SEQ`） | 1.18 の kubejs-create に合わせる | 調べていない（段のレシピは足さない） |
+| データパックを足す Mod（`TP-RECIPE-DATAPACKS`） | 調べていない（読まない） | OpenLoader 21.1.5 のフォルダを読む |
+| kubejs/data/ とデータパックの順（`TP-RECIPE-DATAPACKS`） | kubejs/data/ がいちばん上 | 最後の zip のパックのすぐ上 |
+| 量を書かない液体（`TP-KJS-FLUIDS`） | Fabric は 81000（Forge は調べていない） | 1000 |
 | Mod の醸造の組み合わせ（`TP-BREWING-MODDED`） | porting_lib の `BrewingRecipeRegistry` | NeoForge の `BrewingRecipe` |
 
 ベルト・ファンネル・シュート・プレス・石臼・ソー・デプロイヤーの規則と、`defaultExtractionTimer`・`bulkPressing` の初期値は同じ。
@@ -1179,7 +1207,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - チェーンコンベアとパッケージ（Create 6.0 だけにある）。
 - 液体の出どころが尽きること。行き先のうち、ほかのスパウト・ベイスンが使う量（受け取り続けるとする。`TP-PUMP-SHARE` の 4）。
 - 開いた口から世界へ液体を捨て続けること（設定の `pipesPlaceFluidSourceBlocks` が false のとき、ブロックにならない液体（薬の液体など）のとき。ゲームは置かずに受け取り続ける。アプリは開いた口を行き先に数えない）。
-- ワールドのデータパックのレシピ。
+- 選んでいないワールドのデータパックと、OpenLoader（1.21.1 のもの）のほかのデータパックを足す Mod のレシピ（`TP-RECIPE-DATAPACKS`）。
 - KubeJS のスクリプトのうち、上の「KubeJS のスクリプトのレシピ」の表にない呼び出しで作るレシピ（`forEachRecipe` でほかの種類から作るもの、Java のクラスを使うものなど）。
 - 動く仕掛け（Contraption）のドリルやハーベスター。
 
@@ -1240,8 +1268,10 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 受け取るブロックの規則（`TP-RECEIVE-*`・`TP-BRASS-TUNNEL-EXIT`）は、Create Fabric 0.5.1-f のソースとも照合した（#280）。ゲームではまだ確かめていない。
 - 焚き火・ジュークボックスに機械アームが入れる物は、まだ計算しない。
 - 1.19 からの kubejs-create（`ServerEvents.recipes`）で、組み立て工程の段に書いたレシピが、それだけのレシピとしても足されるか、段に使えない種類があるときにどうなるか（`TP-KJS-SEQ`。1.19 からの kubejs-create の jar もソースも手元にない。計算では段のレシピは足さず、使えない段があれば工程を足さない）。1.18 の kubejs-create は確かめた。
-- ゲームがレシピを探す順（`TP-RECIPE-ORDER`）のうち、表の同じ入れ物に入るレシピどうしの順。ファイルを読む順（データパックの並びと、その中のパスの並び）で決まるが、まだ調べていない。
+- ゲームがレシピを探す順（`TP-RECIPE-ORDER`）のうち、KubeJS があるときの、表の同じ入れ物に入るレシピどうしの順（1.18.2 は読まない種類も入るすべてのレシピの表の並び、1.21.1 は並列に集めた表の順で決まる）。
+- OpenLoader の設定（`load_datapacks_dir`・追加のフォルダ）は読まず、初期値（`datapacks/` も読む）とした。1.21.1 のほかの OpenLoader の版と、ほかの Minecraft の版の OpenLoader は調べていない（`TP-RECIPE-DATAPACKS`）。
+- 1.18.2 の Forge と、1.20.1 の KubeJS の、量を書かない液体の量（`TP-KJS-FLUIDS`）。
 
 ## 参照したソース
 
-上の各節の「出典」。Fabricators-of-Create/create の commit `80ecefb`（物の通り道の照合は `730774c`）と、Creators-of-Create/Create の commit `7ff2760`。パスはどちらも同じ。Fabric API の `ComposterWrapper`（`fabric-transfer-api-v1` 1.6.4。`TopStorage`・`BottomStorage`・`get`・`onFinalCommit`）。堆肥にできる物と確率（`TP-COMPOSTER-CHANCE`）は、Minecraft 1.21.1（6.0）の `ComposterBlock.bootStrap`（101 個。Mojang の対応表で名前を読んだ）と、1.18.2（0.5.1）の同じ処理（91 個。`Items`・`Blocks` の登録の名前で読んだ）。1.18.2 にないのは、1.19 からの物（マングローブの葉・苗・根）と 1.20 からの物（サクラの葉・苗木、ピンクの花びら、トーチフラワーとその種、ピッチャープラントとその莢）だけで、確率は同じ。`short_grass`（1.20.3 から）は、それより前は `grass`。表には両方を書く。金庫の組（`TP-VAULT-SAVED`・`TP-VAULT-FORM`）は、Create Fabric 0.5.1-f（`730774c`）と Create 6.0（`7ff2760`）の `ItemVaultBlockEntity`・`ConnectivityHandler`（同じ規則）。レシピ（「レシピ」の節。#283）は、Create Astral の jar と同じ Create Fabric 0.5.1-f（commit `730774c`、`mod_version = 0.5.1-f`）でも確かめた。ゲームがレシピを探す順（`TP-RECIPE-ORDER`。#324）は、Minecraft 1.18.2・1.21.1 の `RecipeManager`・`SimpleJsonResourceReloadListener`・`ResourceLocation`、KubeJS 1802・2101、NeoForge 21.1 のクラスファイル（利用者の PC の jar）。ベイスンの探し方（`TP-BASIN-ORDER`）は Create Fabric 0.5.1-f（`730774c`）の `BasinOperatingBlockEntity`・`RecipeFinder` と Create 6.0（`7ff2760`）の `RecipeTrie`。1.18 の KubeJS の組み立て工程（`TP-KJS-SEQ`）は kubejs-create 1802.2.4 と KubeJS 1802.5.5 のクラスファイル。醸造の組み合わせの順（`TP-BREWING-MIX`）は Create Fabric 0.5.1-f と Create 6.0 の `PotionMixingRecipes`。
+上の各節の「出典」。Fabricators-of-Create/create の commit `80ecefb`（物の通り道の照合は `730774c`）と、Creators-of-Create/Create の commit `7ff2760`。パスはどちらも同じ。Fabric API の `ComposterWrapper`（`fabric-transfer-api-v1` 1.6.4。`TopStorage`・`BottomStorage`・`get`・`onFinalCommit`）。堆肥にできる物と確率（`TP-COMPOSTER-CHANCE`）は、Minecraft 1.21.1（6.0）の `ComposterBlock.bootStrap`（101 個。Mojang の対応表で名前を読んだ）と、1.18.2（0.5.1）の同じ処理（91 個。`Items`・`Blocks` の登録の名前で読んだ）。1.18.2 にないのは、1.19 からの物（マングローブの葉・苗・根）と 1.20 からの物（サクラの葉・苗木、ピンクの花びら、トーチフラワーとその種、ピッチャープラントとその莢）だけで、確率は同じ。`short_grass`（1.20.3 から）は、それより前は `grass`。表には両方を書く。金庫の組（`TP-VAULT-SAVED`・`TP-VAULT-FORM`）は、Create Fabric 0.5.1-f（`730774c`）と Create 6.0（`7ff2760`）の `ItemVaultBlockEntity`・`ConnectivityHandler`（同じ規則）。レシピ（「レシピ」の節。#283）は、Create Astral の jar と同じ Create Fabric 0.5.1-f（commit `730774c`、`mod_version = 0.5.1-f`）でも確かめた。ゲームがレシピを探す順（`TP-RECIPE-ORDER`。#324）は、Minecraft 1.18.2・1.21.1 の `RecipeManager`・`SimpleJsonResourceReloadListener`・`ResourceLocation`、KubeJS 1802・2101、NeoForge 21.1 のクラスファイル（利用者の PC の jar）。ベイスンの探し方（`TP-BASIN-ORDER`）は Create Fabric 0.5.1-f（`730774c`）の `BasinOperatingBlockEntity`・`RecipeFinder` と Create 6.0（`7ff2760`）の `RecipeTrie`。1.18 の KubeJS の組み立て工程（`TP-KJS-SEQ`）は kubejs-create 1802.2.4 と KubeJS 1802.5.5 のクラスファイル。醸造の組み合わせの順（`TP-BREWING-MIX`）は Create Fabric 0.5.1-f と Create 6.0 の `PotionMixingRecipes`。データパック（`TP-RECIPE-DATAPACKS`。#334）は、Minecraft 1.18.2・1.21.1、NeoForge 21.1、OpenLoader 21.1.5、KubeJS 1802・2101 のクラスファイル。量を書かない液体（`TP-KJS-FLUIDS`）は、KubeJS 1802・2101 と architectury 4.12（Fabric）のクラスファイル。

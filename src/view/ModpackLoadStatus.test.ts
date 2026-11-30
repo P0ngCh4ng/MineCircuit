@@ -84,4 +84,49 @@ describe('ModpackLoadStatus と useModpackContentStore', () => {
     expect(content.phase).toBe('error')
     expect(wrapper.text()).toContain('Mod の jar を読めませんでした（読めない）')
   })
+
+  it('[TP-RECIPE-DATAPACKS] ワールドがあれば、データパックを読むワールドを選べる。既定は読まない。Modpack を選び直すと戻る', async () => {
+    const modpack = useModpackStore()
+    const content = useModpackContentStore()
+    const wrapper = mount(ModpackLoadStatus)
+    await modpack.init(registry())
+    const meta = strToU8(JSON.stringify({ pack: { pack_format: 9 } }))
+    const source = new MemoryFileSource([
+      ['mods/a.jar', fakeJar()],
+      ['saves/World 1/datapacks/p/pack.mcmeta', meta],
+      ['saves/World 1/datapacks/p/data/x/recipes/a.json', strToU8('{}')],
+      ['saves/World 2/level.dat', new Uint8Array()],
+    ])
+    await modpack.register('Test', source, null)
+    await flushPromises()
+    const select = wrapper.find('select')
+    expect(wrapper.text()).toContain('データパックを読むワールド')
+    expect(select.findAll('option').map((o) => o.text())).toEqual(['読まない', 'World 1', 'World 2'])
+    expect((select.element as HTMLSelectElement).value).toBe('')
+    expect(content.pack?.dataPacks).toEqual([])
+
+    await select.setValue('World 1')
+    await flushPromises()
+    expect(content.world).toBe('World 1')
+    expect(content.pack?.world).toBe('World 1')
+    expect(wrapper.text()).toContain('データパック 1 個のレシピとタグも読みました')
+
+    await select.setValue('')
+    await flushPromises()
+    expect(content.world).toBeNull()
+    expect(content.pack?.dataPacks).toEqual([])
+
+    // ほかの Modpack を選ぶと、ワールドの選択を戻す
+    await select.setValue('World 2')
+    await flushPromises()
+    await modpack.register('Other', new MemoryFileSource([['mods/b.jar', fakeJar()]]), null)
+    await flushPromises()
+    expect(content.world).toBeNull()
+    expect(content.worlds).toEqual([])
+    expect(wrapper.find('select').exists()).toBe(false)
+
+    await modpack.select(null)
+    await flushPromises()
+    expect(content.worlds).toEqual([])
+  })
 })

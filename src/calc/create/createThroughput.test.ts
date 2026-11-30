@@ -233,6 +233,13 @@ describe('プローブ（runCreateStress）', () => {
     expect(scripted.assumptions.map((a) => a.message).some((m) => m.startsWith('KubeJS のスクリプトがレシピを変えている'))).toBe(
       true,
     )
+
+    // データパック（TP-RECIPE-DATAPACKS。#334）
+    const dataPacks = { world: null, worlds: 2, packs: [], skipped: [] }
+    const packed = await runCreateStress(line(), { pack: pack({ ...BOOK, dataPacks }), ports: [] })
+    expect(packed.assumptions.map((a) => a.message)).toContain(
+      'データパックを読むワールドを選んでいないので、ワールドのデータパックのレシピ・タグは入っていない',
+    )
   })
 
   it('[TP-PRESS-TIME] プレスの値と、止まっているとき', async () => {
