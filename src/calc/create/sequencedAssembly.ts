@@ -28,8 +28,8 @@ export interface SeqStep {
   readonly recipe: ProcessingRecipe
   /** できる物に付ける区別。最後の段なら undefined */
   readonly variant: string | undefined
-  /** 段のレシピに書いた1つ目のできる物（`getResultItem`。ソーのフィルターに使う）。なければ undefined */
-  readonly written: string | undefined
+  /** 段のレシピに書いた1つ目のできる物（`getResultItem`。書いた NBT も。ソーのフィルターに使う。#330）。なければ undefined */
+  readonly written: RecipeResult | undefined
   /** 合う組み立て工程が2つ以上あったときの仮定の文。なければ null */
   readonly tie: string | null
 }
@@ -116,7 +116,7 @@ export function sequencedStep(
     step,
     recipe: { ...stepRecipe, id: `${a.recipe.id}_step_${index}`, results },
     variant: done ? undefined : seqVariant(a.recipe.id, next),
-    written: stepRecipe.results[0]?.item,
+    written: stepRecipe.results[0],
     tie,
   }
 }
