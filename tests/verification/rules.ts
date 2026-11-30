@@ -159,7 +159,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   // ---- 物の通り道・輸送量（create-throughput.md）。パスは Create の content/ から ----
   // 設定
   'TP-VERSION': tpApp('このアプリの決め方（DataVersion で 0.5.1 と 6.0 を分ける）'),
-  'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing・bulkCutting・allowStonecuttingOnSaw・allowShapedSquareInPress・allowShapelessInMixer。Fabric 0.5.1-f の 730774c で確かめた）・CFluids.java（mechanicalPumpRange・hosePulleyRange）。Create Astral の実物で確かめた'),
+  'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing・bulkCutting・allowStonecuttingOnSaw・allowShapedSquareInPress・allowShapelessInMixer。Fabric 0.5.1-f の 730774c で確かめた）・CFluids.java（mechanicalPumpRange・hosePulleyRange・pipesPlaceFluidSourceBlocks）。Create Astral の実物で確かめた'),
   // 輸送
   'TP-BELT-RATE': tp('kinetics/belt/BeltBlockEntity.java の getBeltMovementSpeed、belt/transport/BeltInventory.java（間隔）'),
   'TP-ARM-RATE': tp('kinetics/mechanicalArm/ArmBlockEntity.java の chasedPointProgress、ArmInteractionPoint.java の extract'),
@@ -344,7 +344,11 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-PUMP-OPEN-END': tp('content/fluids/FluidPropagator.java（isOpenEnd）、fluids/pipes/VanillaFluidTargets.java（6.0 は canProvideFluidWithoutCapability、0.5.1 は shouldPipesConnectTo）、foundation/utility/BlockHelper.java（hasBlockSolidSide）。面の固さは本体の当たり判定の形をこのアプリの表にしたもの'),
   'TP-PUMP-FLOW': tp('content/fluids/pump/PumpBlockEntity.java（distributePressureTo・PumpFluidTransferBehaviour）、fluids/FluidNetwork.java（tick の transferSpeed。Fabric は 81 倍の droplet。dividedTransfer・remainder）、fluids/PipeConnection.java（manageFlows）、fluids/OpenEndedPipe.java（extract・provideFluidToSpace）。0.5.1（Fabric）と 6.0 で同じ量'),
   'TP-PUMP-SHARE': tp('content/fluids/FluidNetwork.java（tick の availableOutputs・dividedTransfer・remainder・accumulatedFill・simulate）、fluids/tank/CreativeFluidTankBlockEntity.java（CreativeSmartFluidTank）。0.5.1（Fabric）と 6.0 で同じ。行き先が受け取る量（タンクは抜かれる分）はこのアプリの決めごと'),
-  'TP-SPOUT-RATE': tp('content/fluids/spout/SpoutBlockEntity.java（FILLING_TIME）、fluids/FluidNetwork.java（transferSpeed）。送る量で抑えるのはこのアプリの決めごと'),
+  'TP-PUMP-DEMAND': tp('content/fluids/spout/SpoutBlockEntity.java（tick・below(2)・BeltProcessingBehaviour）、AllBlockSpoutingBehaviours.java・api/behaviour/spouting/StateChangingBehavior.java・CauldronSpoutingBehavior.java（6.0）、processing/basin/BasinBlockEntity.java、foundation/blockEntity/behaviour/fluid/SmartFluidTankBehaviour.java。0.5.1（Fabric）と 6.0 で確かめた。届く物から使う量を決めて繰り返すのはこのアプリの決めごと'),
+  'TP-PUMP-BOILER-SINK': tp('content/fluids/tank/BoilerData.java（evaluate・isActive・BoilerFluidHandler）・FluidTankBlockEntity.java、decoration/steamWhistle/WhistleBlock.java（getAttachedDirection）、foundation/fluid/FluidHelper.java（isWater）。0.5.1（Fabric）と 6.0 で同じ'),
+  'TP-PUMP-OPEN-SINK': tp('content/fluids/OpenEndedPipe.java（provideFluidToSpace・OpenEndFluidHandler.fill、0.5.1 は insert・EFFECT_HANDLERS）、AllOpenPipeEffectHandlers.java（6.0）、AllFluids.java（virtualFluid）、foundation/fluid/FluidHelper.java（hasBlockState）、infrastructure/config/CFluids.java（pipesPlaceFluidSourceBlocks）、0.5.1 の Create.java（Milk.enableMilkFluid）'),
+  'TP-SMART-PIPE-DRAIN': tp('content/fluids/pipes/SmartFluidPipeBlockEntity.java（SmartPipeBehaviour.canPullFluidFrom）、fluids/transfer/GenericItemEmptying.java（emptyItem）、fluids/potion/PotionFluidHandler.java（getFluidFromPotionItem）。0.5.1（Fabric）と 6.0 で同じ'),
+  'TP-SPOUT-RATE': tp('content/fluids/spout/SpoutBlockEntity.java（FILLING_TIME）、fluids/FluidNetwork.java（transferSpeed）、fluids/transfer/GenericItemFilling.java（getRequiredAmountForItem）、fluids/potion/PotionFluidHandler.java（getRequiredAmountForFilledBottle）。送る量で抑えるのはこのアプリの決めごと'),
   'TP-ITEM-DRAIN-RATE': tp('content/fluids/drain/ItemDrainBlockEntity.java、fluids/FluidNetwork.java（transferSpeed）'),
   'TP-ITEM-DRAIN-AMOUNT': tp('content/fluids/transfer/GenericItemEmptying.java（emptyItem）・EmptyingRecipe.java（getResultingFluid）、fluids/potion/PotionFluidHandler.java（getFluidFromPotionItem）。0.5.1（Fabric）と 6.0 で同じ順'),
   'TP-BASIN-FLUID-RATE': tp('content/fluids/FluidNetwork.java（transferSpeed）、レシピの液体の材料の amount。送る量で抑えるのはこのアプリの決めごと'),

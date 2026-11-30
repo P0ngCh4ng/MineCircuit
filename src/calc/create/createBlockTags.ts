@@ -36,9 +36,13 @@ export type CreateBlockTag =
   | 'create:windmill_sails'
   | 'create:non_movable'
   | 'c:relocation_not_supported'
+  | 'minecraft:slabs'
+  | 'minecraft:stairs'
+  | 'minecraft:trapdoors'
+  | 'minecraft:leaves'
   | CatalystTag
-/** Create の計算が使う液体のタグ（`#` なし） */
-export type CreateFluidTag = CatalystTag
+/** Create の計算が使う液体のタグ（`#` なし）。`minecraft:water` は開いた口で暑い次元に消える液体（TP-PUMP-OPEN-SINK。#332） */
+export type CreateFluidTag = CatalystTag | 'minecraft:water'
 
 /** 本体の `minecraft:campfires` */
 const CAMPFIRES = ['minecraft:campfire', 'minecraft:soul_campfire']
@@ -116,6 +120,11 @@ const BUILTIN_BLOCK_TAGS: Readonly<Record<CreateBlockTag, BuiltinTag>> = {
   'create:non_movable': { ids: [...IE_NON_MOVABLE, 'bitsandchisels:bits_block'] },
   // c は Mod ではないので、持ち主の jar を読めたことにはならず、いつも内蔵の表でも補う
   'c:relocation_not_supported': { ids: ['create:track'] },
+  // 管の口の先の面の固さ（TP-PUMP-OPEN-END。#332）。本体のタグの中身は本体の `*_slab`・`*_stairs`・`*_trapdoor`・`*_leaves`
+  'minecraft:slabs': { ids: [], test: vanillaSuffix('_slab') },
+  'minecraft:stairs': { ids: [], test: vanillaSuffix('_stairs') },
+  'minecraft:trapdoors': { ids: [], test: vanillaSuffix('_trapdoor') },
+  'minecraft:leaves': { ids: [], test: vanillaSuffix('_leaves') },
   'create:fan_processing_catalysts/splashing': { ids: [] },
   'create:fan_processing_catalysts/haunting': { ids: ['create:lit_blaze_burner', 'minecraft:soul_fire', 'minecraft:soul_campfire'] },
   'create:fan_processing_catalysts/smoking': { ids: ['create:blaze_burner', 'create:lit_blaze_burner', 'minecraft:fire', 'minecraft:campfire'] },
@@ -127,6 +136,7 @@ const BUILTIN_FLUID_TAGS: Readonly<Record<CreateFluidTag, BuiltinTag>> = {
   'create:fan_processing_catalysts/haunting': { ids: [] },
   'create:fan_processing_catalysts/smoking': { ids: [] },
   'create:fan_processing_catalysts/blasting': { ids: ['minecraft:lava', 'minecraft:flowing_lava'] },
+  'minecraft:water': { ids: ['minecraft:water', 'minecraft:flowing_water'] },
 }
 
 /** ブロック・液体がタグに入るかを答える */

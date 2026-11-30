@@ -115,4 +115,6 @@ export const DEFAULT_FLUIDS = {
   mechanicalPumpRange: 16,
   /** `fluids.hosePulleyRange`（ブロック。TP-SPOUT-HOSE-PULLEY） */
   hosePulleyRange: 128,
+  /** `fluids.pipesPlaceFluidSourceBlocks`（TP-PUMP-OPEN-SINK。#332） */
+  pipesPlaceFluidSourceBlocks: true,
 } as const

@@ -405,7 +405,8 @@ export const JAM_FLUID_RIGS: readonly TestRig[] = [
     title: '水源 → 管 → ポンプ → スパウト：スパウトへ押して回っているポンプだけが水を送る',
     rules: ['TP-SPOUT-PUMP', 'TP-SPOUT-FLUID', 'TP-JAM-SPOUT'],
     build: pumpDirectionRig,
-    ports: [input('bucket-1', [1, 0, 1], 'minecraft:bucket'), input('bucket-2', [1, 0, 4], 'minecraft:bucket'), input('bucket-3', [1, 0, 7], 'minecraft:bucket')],
+    // 32 RPM のポンプは 16 mB/tick なので、1 バケツずつ入れるスパウトは 0.32 個/秒まで（TP-SPOUT-RATE）。北の列はそれより少なく入れる
+    ports: [input('bucket-1', [1, 0, 1], 'minecraft:bucket', 0.25), input('bucket-2', [1, 0, 4], 'minecraft:bucket'), input('bucket-3', [1, 0, 7], 'minecraft:bucket')],
     steps: [
       '3本の列は、北からスパウトへ押すポンプ、逆向きのポンプ、回っていないポンプ。どれも水源はガラスで囲ってある',
       `${BUCKET_STEP}。北の列だけ入り、真ん中と南の列は入らず、バケツがデポに残るかを見る`,

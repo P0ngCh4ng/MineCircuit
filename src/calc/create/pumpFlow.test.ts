@@ -7,7 +7,7 @@ import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { AssumptionLog } from '../assumptionLog'
 import type { VirtualPort } from '../virtualPort'
-import { traceItemPaths, type ItemPathResult } from './createItemPath'
+import { traceItemPaths, type ItemPathEnv, type ItemPathResult } from './createItemPath'
 import { recipeTypeId, type CreateRecipeKind } from './createRecipeTypes'
 
 /** 1.21.1 の DataVersion（6.0。生データのないタンクの量は mB） */
@@ -126,12 +126,12 @@ describe('スパウト（TP-SPOUT-RATE）', () => {
         .place([1, 3, 0], other, other === 'create:fluid_tank' ? { bottom: 'true', top: 'true', shape: 'window' } : {})
         .place([2, 2, 0], 'create:mechanical_pump', WEST_PUMP)
         .place([3, 2, 0], 'minecraft:water', { level: '0' })
-    // 上がベイスン（受け取り続けるとする）なら、2つで分けて 2 mB
-    const basin = trace(rig('create:basin'), [port([0, 0, 0], 'minecraft:dirt')], { '2,2,0': 8 }, grass(250))
+    // 上がほかの Mod のブロック（受け取り続けるとする）なら、2つで分けて 2 mB
+    const basin = trace(rig('othermod:tank'), [port([0, 0, 0], 'minecraft:dirt')], { '2,2,0': 8 }, grass(250))
     expect(at(basin.result, '0,2,0')?.capacityPerMinute).toBeCloseTo(9.6)
     expect(at(basin.result, '0,2,0')?.capacitySource).toBe('assumed')
     expect(at(basin.result, '0,2,0')?.notes).toEqual(['ポンプが送る液体は 40 mB/秒（ほかの行き先と分けた量）。1回に 250 mB 使うので、1分に 9.6 回まで'])
-    expect(messages(basin.log)).toContain('液体の管の行き先が2つ以上あるので、ほかの行き先（スパウト・ベイスン・ほかの Mod のブロックなど）も受け取り続けるとして、送る量を分けた')
+    expect(messages(basin.log)).toContain('液体の管の行き先が2つ以上あり、使う量が決まらない行き先（ほかの Mod のブロック・ホースプーリーなど）は受け取り続けるとして、送る量を分けた')
     // 上が液体を抜くポンプのないタンクなら、満杯になったあとは 4 mB 全部がスパウトへ（仮定にしない）
     const tank = trace(rig('create:fluid_tank'), [port([0, 0, 0], 'minecraft:dirt')], { '2,2,0': 8 }, grass(250))
     expect(at(tank.result, '0,2,0')?.capacityPerMinute).toBeCloseTo(19.2)
@@ -172,7 +172,7 @@ describe('アイテムドレイン（TP-ITEM-DRAIN-RATE）', () => {
     // ポンプの先は設計図の外なので、行き先は受け取り続けるとする
     expect(messages(bucket.log)).toEqual([
       'アイテムドレインで抜いた液体は、つながった管から抜けるとした',
-      '抜いた液体の行き先（ほかの Mod のブロック・設計図の外など）は、受け取り続けるとした',
+      '抜いた液体の行き先（ほかの Mod のブロック・ホースプーリー・設計図の外・使う量が決まらない機械など）は、受け取り続けるとした',
     ])
     expect(bucket.result.line?.bottleneck?.machine).toBe('アイテムドレイン')
     // Fabric の瓶1本は 27000 droplet：8 × 81 × 1200 ÷ 27000 = 28.8 個/分。6.0 は 250 mB：38.4 個/分
@@ -209,19 +209,151 @@ describe('アイテムドレイン（TP-ITEM-DRAIN-RATE）', () => {
     )
   })
 
-  it('[TP-ITEM-DRAIN-RATE][TP-SMART-FLUID-PIPE] ドレインから液体を抜く管のスマートな液体の管は、抜いた液体を通すとして仮定に載せる', () => {
+  it('[TP-SMART-PIPE-DRAIN] ドレインから液体を抜く管のスマートな液体の管は、抜いた液体が決まらなければ、通すとして仮定に載せる', () => {
     const fx = blueprintFixture({ size: [1, 1, 3] })
       .place([0, 0, 0], 'create:item_drain')
       .place([0, 0, 1], 'create:smart_fluid_pipe', { face: 'floor', facing: 'south', powered: 'false', waterlogged: 'false' })
       .place([0, 0, 2], 'create:mechanical_pump', { facing: 'south', waterlogged: 'false' })
-    const { log } = trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,2': 16 }, null)
-    expect(messages(log)).toContain('アイテムドレインから液体を抜く管のスマートな液体の管は、抜いた液体を通すとした')
+    const smart = 'アイテムドレインから液体を抜く管のスマートな液体の管は、抜いた液体を通すとした'
+    // 表にないバケツは、抜く液体が決まらない
+    expect(messages(trace(fx, [port([0, 0, 0], 'pack:goo_bucket')], { '0,0,2': 16 }, null).log)).toContain(smart)
+    // 水のバケツは水。フィルターのない管は水を通すので、仮定にしない
+    expect(messages(trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,2': 16 }, null).log)).not.toContain(smart)
+  })
+
+  it('[TP-SMART-PIPE-DRAIN] 抜いた液体を通さないスマートな液体の管の先は数えず、物はドレインで止まる。フィルターが決まらなければ通すとして仮定に載せる', () => {
+    const filter = (item: string) => nbt.compound({ Filter: nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) }) })
+    const fx = (item: string) =>
+      blueprintFixture({ size: [1, 1, 3] })
+        .place([0, 0, 0], 'create:item_drain')
+        .place([0, 0, 1], 'create:smart_fluid_pipe', { face: 'floor', facing: 'south', powered: 'false', waterlogged: 'false' }, filter(item))
+        .place([0, 0, 2], 'create:mechanical_pump', { facing: 'south', waterlogged: 'false' })
+    const lava = trace(fx('minecraft:lava_bucket'), [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,2': 16 }, null)
+    expect(lava.result.issues.map((i) => i.message)).toContain(
+      '物がここで止まり、ベルトが詰まります。アイテムドレインの管に、ドレインから吸う回っているポンプがない（ポンプがない・止まっている・向きが逆・遠すぎる）（抜いた液体を通さないスマートな液体の管の先は数えない）ので、抜いた液体は運び出されず、タンク（1500 mB）が満杯になると、物はドレインの真ん中で止まる',
+    )
+    // 薬の液体（ポーション）を、水のバケツのフィルターは通さない
+    expect(trace(fx('minecraft:water_bucket'), [port([0, 0, 0], 'minecraft:potion')], { '0,0,2': 16 }, null).result.issues).toHaveLength(1)
+    const jar = trace(fx('x:jar'), [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,2': 16 }, null)
+    expect(messages(jar.log)).toContain('スマートな液体の管のフィルター x:jar から抜く液体が決まらない（Modpack のレシピがない・レシピに液体が書いていない）ので、抜いた液体を通すとした')
+    // 液体を書かない抜くレシピも、抜く液体が決まらない
+    const jarBook = book(recipe('x:empty_jar', 'emptying', 'x:jar', 'x:empty_jar'))
+    expect(messages(trace(fx('minecraft:lava_bucket'), [port([0, 0, 0], 'x:jar')], { '0,0,2': 16 }, jarBook).log)).toContain(
+      'アイテムドレインから液体を抜く管のスマートな液体の管は、抜いた液体を通すとした',
+    )
+    // 抜くレシピのできる液体（流れる液体は水源にする）で照らす。溶岩だけを通す管は、水を通さない
+    const wetJar = book(recipe('x:empty_wet_jar', 'emptying', 'x:wet_jar', 'x:empty_jar', { fluidResults: ['minecraft:flowing_water'] }))
+    expect(trace(fx('minecraft:lava_bucket'), [port([0, 0, 0], 'x:wet_jar')], { '0,0,2': 16 }, wetJar).result.issues[0]?.message).toContain('抜いた液体を通さないスマートな液体の管の先は数えない')
+    // 牛乳のバケツは、牛乳の液体が2つ（Forge と Fabric）あって決まらないので、通すとする
+    expect(messages(trace(fx('minecraft:lava_bucket'), [port([0, 0, 0], 'minecraft:milk_bucket')], { '0,0,2': 16 }, null).log)).toContain(
+      'アイテムドレインから液体を抜く管のスマートな液体の管は、抜いた液体を通すとした',
+    )
   })
 
   it('[TP-ITEM-DRAIN-RATE] 回転数の分からないポンプでは抑えず、回っているとして仮定に載せる', () => {
     const { result, log } = trace(rig(), [port([0, 0, 0], 'minecraft:water_bucket')], {}, null)
     expect(at(result, '0,0,0')?.capacityPerMinute).toBe(60)
     expect(messages(log)).toEqual(['ポンプの回転数が分からないので、回っているとした', 'アイテムドレインで抜いた液体は、つながった管から抜けるとした'])
+  })
+})
+
+describe('行き先のスパウト・ベイスンが使う量（TP-PUMP-DEMAND。#332）', () => {
+  const grass = book(recipe('create:filling/grass_block', 'filling', 'minecraft:dirt', 'minecraft:grass_block', { fluids: ['minecraft:water'], fluidTags: [], fluidAmount: 250 }))
+  /**
+   * 水 (3,2,1) → 西へ押すポンプ (2,2,1) → 分かれる管 (1,2,1)（東・西・北）→ 西のスパウト A (0,2,1)（下にデポ）。
+   * 管の北 (1,2,0) に other（スパウトなら下にデポ (1,0,0)、ベイスンなら2段上にミキサー (1,4,0)）。6.0 なので量は mB
+   */
+  const rig = (other: 'spout' | 'basin' | null, basinBe?: NbtCompound) => {
+    const fx = blueprintFixture({ size: [4, 5, 2], dataVersion: DATA_VERSION_6 })
+      .place([0, 0, 1], 'create:depot')
+      .place([0, 2, 1], 'create:spout')
+      .place([1, 2, 1], 'create:fluid_pipe', { north: 'true', south: 'false', east: 'true', west: 'true', up: 'false', down: 'false', waterlogged: 'false' })
+      .place([2, 2, 1], 'create:mechanical_pump', WEST_PUMP)
+      .place([3, 2, 1], 'minecraft:water', { level: '0' })
+    if (other === 'spout') fx.place([1, 2, 0], 'create:spout').place([1, 0, 0], 'create:depot')
+    if (other === 'basin') fx.place([1, 2, 0], 'create:basin', { facing: 'down' }, basinBe).place([1, 4, 0], 'create:mechanical_mixer')
+    return fx
+  }
+  /** 8 RPM のポンプは 4 mB/tick */
+  const SPEEDS = { '2,2,1': 8, '1,4,0': 64 }
+  const traceWith = (fx: BlueprintFixture, ports: VirtualPort[], recipes: RecipeBook | null, extra: Partial<ItemPathEnv> = {}) => {
+    const log = new AssumptionLog()
+    const speeds: Record<string, number> = SPEEDS
+    const result = traceItemPaths(ports, { bp: fx.toBlueprint(), recipes, log, rpmAt: (p) => speeds[p.join(',')] ?? null, bulkPressing: false, ...extra })
+    return { result, log: messages(log) }
+  }
+  const SHARED = '液体の管の行き先が2つ以上あり、使う量が決まらない行き先（ほかの Mod のブロック・ホースプーリーなど）は受け取り続けるとして、送る量を分けた'
+  const A = port([0, 0, 1], 'minecraft:dirt')
+
+  it('[TP-PUMP-DEMAND] 物の届かないスパウトは液体を使わないので、送る量は全部ほかのスパウトへ回る', () => {
+    const { result, log } = traceWith(rig('spout'), [A], grass)
+    // 4 mB/tick × 1200 ÷ 250 = 19.2 個/分
+    expect(at(result, '0,2,1')?.capacityPerMinute).toBeCloseTo(19.2)
+    expect(at(result, '0,2,1')?.capacitySource).toBe('builtin')
+    expect(log).not.toContain(SHARED)
+    expect(log.some((m) => m.includes('回計算しても'))).toBe(false)
+  })
+
+  it('[TP-PUMP-DEMAND] 物の届くスパウトは、届く数 × 1回の量だけ受け取り、残りがほかへ回る', () => {
+    // B に 0.1 個/秒届くので、B は 0.1 × 250 ÷ 20 = 1.25 mB/tick。A には 2.75 mB/tick（13.2 個/分）
+    const { result, log } = traceWith(rig('spout'), [A, port([1, 0, 0], 'minecraft:dirt', 0.1)], grass)
+    expect(at(result, '0,2,1')?.capacityPerMinute).toBeCloseTo(13.2)
+    expect(at(result, '0,2,1')?.capacitySource).toBe('builtin')
+    // A は 12.5 mB/tick 使うので、B には等しく分けた 2 mB/tick（9.6 個/分）
+    expect(at(result, '1,2,0')?.capacityPerMinute).toBeCloseTo(9.6)
+    expect(log).not.toContain(SHARED)
+  })
+
+  it('[TP-PUMP-DEMAND] 計算する回数の上限で決まらなければ、最後の量で分けて仮定に載せる', () => {
+    const { result, log } = traceWith(rig('spout'), [A], grass, { maxFluidPasses: 1 })
+    // 1回目は、ほかのスパウトが受け取り続けるとして分ける
+    expect(at(result, '0,2,1')?.capacityPerMinute).toBeCloseTo(9.6)
+    expect(log).toContain(SHARED)
+    expect(log).toContain('行き先のスパウト・ベイスンが使う液体の量が、1 回計算しても決まらないので、最後に計算した量で分けた（決まらなかったものは受け取り続けるとした）')
+  })
+
+  it('[TP-PUMP-DEMAND] Modpack のレシピがなく、スパウトで入れられるか分からなければ、受け取り続けるとする', () => {
+    // 液体を入れられるか分からない物（土）。A も B も液体を使う量が決まらない
+    const { log } = traceWith(rig('spout'), [A, port([1, 0, 0], 'minecraft:dirt', 0.1)], null)
+    expect(log.some((m) => m.includes('回計算しても'))).toBe(false)
+    expect(log).toContain('Modpack のレシピがないので、スパウトで minecraft:dirt に液体を入れられるか分からず、物は変わらないとした')
+  })
+
+  it('[TP-PUMP-DEMAND] ベイスンは、処理する回数 × 1つ目の液体の材料の量を受け取る。量のないレシピ・2つ目からの液体の材料に合う液体は決まらない', () => {
+    const clay = (extra: Partial<ProcessingRecipe>) => recipe('x:clay', 'mixing', 'minecraft:sand', 'minecraft:clay', { fluids: ['minecraft:water'], fluidTags: [], ...extra })
+    const both = (r: ProcessingRecipe) => ({ ...grass, recipes: [...grass.recipes, r] })
+    const basin = port([1, 2, 0], 'minecraft:sand', 0.1)
+    // 0.1 × 1000 ÷ 20 = 5 mB/tick 使うので、等しく分けた 2 mB/tick は受け取りきる。A にも 2 mB/tick（9.6 個/分）、仮定にしない
+    const known = traceWith(rig('basin'), [A, basin], both(clay({ fluidAmount: 1000 })))
+    expect(at(known.result, '0,2,1')?.capacityPerMinute).toBeCloseTo(9.6)
+    expect(at(known.result, '0,2,1')?.capacitySource).toBe('builtin')
+    expect(known.log).not.toContain(SHARED)
+    // 0.01 個/秒なら 0.5 mB/tick。A には 3.5 mB/tick（16.8 個/分）
+    const few = traceWith(rig('basin'), [A, port([1, 2, 0], 'minecraft:sand', 0.01)], both(clay({ fluidAmount: 1000 })))
+    expect(at(few.result, '0,2,1')?.capacityPerMinute).toBeCloseTo(16.8)
+    // 量のないレシピは決まらない
+    const noAmount = traceWith(rig('basin'), [A, basin], both(clay({})))
+    expect(at(noAmount.result, '0,2,1')?.capacitySource).toBe('assumed')
+    expect(noAmount.log).toContain(SHARED)
+    // 1つ目が溶岩（ベイスンのタンクにある）、2つ目が水のレシピ：管の水は2つ目の材料なので決まらない
+    const second = clay({ fluids: [], fluidIngredients: [{ fluids: ['minecraft:lava'], fluidTags: [] }, { fluids: ['minecraft:water'], fluidTags: [] }], fluidAmount: 1000 })
+    const lava = nbt.compound({
+      InputTanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound({ FluidName: nbt.string('minecraft:lava'), Amount: nbt.int(1000) }) })]),
+    })
+    const two = traceWith(rig('basin', lava), [A, basin], both(second))
+    expect(two.log).toContain(SHARED)
+    // 液体を使わないレシピなら 0
+    const dry = traceWith(rig('basin'), [A, basin], both(recipe('x:dry', 'mixing', 'minecraft:sand', 'minecraft:clay')))
+    expect(at(dry.result, '0,2,1')?.capacityPerMinute).toBeCloseTo(19.2)
+  })
+
+  it('[TP-PUMP-OPEN-SINK] 開いた口は、設定で水源を置かないなら行き先になる。水のタグの液体は暑い次元でないとして仮定に載せる', () => {
+    const open = traceWith(rig(null), [A], grass)
+    expect(at(open.result, '0,2,1')?.capacityPerMinute).toBeCloseTo(19.2)
+    expect(open.log).toContain('暑い次元（ネザーなど）ではないとした。暑い次元では、水のタグの液体は開いた口で置かれずに消え続ける')
+    const voided = traceWith(rig(null), [A], grass, { pipesPlaceFluidSources: false })
+    expect(at(voided.result, '0,2,1')?.capacityPerMinute).toBeCloseTo(9.6)
+    expect(at(voided.result, '0,2,1')?.capacitySource).toBe('builtin')
   })
 })
 

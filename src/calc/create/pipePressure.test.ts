@@ -5,6 +5,7 @@ import type { Blueprint } from '../../domain/blueprint'
 import type { Direction } from '../../domain/direction'
 import { nbt, type RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
+import { BUILTIN_CREATE_TAGS, createTags } from './createBlockTags'
 import { faceKey, pipeFaces, PipePressure, pumpFront, transferPerTick, type PipeFace } from './pipePressure'
 
 type Piece = readonly [string, Record<string, string>?, RawNbt?]
@@ -181,8 +182,8 @@ describe('[TP-PUMP-FLOW] 行き先と直列のポンプ', () => {
         .place([3, 0, 0], TANK[0], TANK[1])
         .place([2, 1, 0], other[0], other[1] ?? {})
         .toBlueprint()
-    // 上がベイスン（受け取り続けるとする）なら等しく分ける
-    const pp = new PipePressure(tee(['create:basin']), () => 32, 16)
+    // 上がほかの Mod のブロック（受け取り続けるとする）なら等しく分ける
+    const pp = new PipePressure(tee(['othermod:tank']), () => 32, 16)
     expect(pp.supplyTo(PUMP_SOURCE, (p) => p[0] === 3)).toEqual(supplied(8, false, true))
     expect(pp.supplyTo(PUMP_SOURCE, (p) => p[0] >= 2)).toEqual(supplied(16, false, false))
   })
@@ -324,7 +325,7 @@ describe('満杯になる行き先の分を回す（TP-PUMP-SHARE。#322）', ()
   })
 
   it('[TP-PUMP-SHARE][TP-SMART-FLUID-PIPE] 液体を通さないスマートな液体の管の先の行き先とは分けない', () => {
-    // 管の上 (2,1,0) に縦のスマートな液体の管、その上 (2,2,0) にベイスン
+    // 管の上 (2,1,0) に縦のスマートな液体の管、その上 (2,2,0) にほかの Mod のタンク
     const f = blueprintFixture({ size: [4, 3, 1] })
     const place = (p: Vec3, piece: Piece) => f.place(p, piece[0], piece[1] ?? {}, piece[2])
     place([0, 0, 0], WATER)
@@ -332,11 +333,129 @@ describe('満杯になる行き先の分を回す（TP-PUMP-SHARE。#322）', ()
     place([2, 0, 0], pipe('west', 'east', 'up'))
     place([3, 0, 0], ['create:basin'])
     place([2, 1, 0], ['create:smart_fluid_pipe', { face: 'wall', facing: 'north', ...W }])
-    place([2, 2, 0], ['create:basin'])
+    place([2, 2, 0], ['othermod:tank'])
     const pp = new PipePressure(f.toBlueprint(), () => 64, 16)
     expect(pp.supplyFrom([PUMP_SOURCE], ours, () => false)).toEqual(supplied(32))
     expect(pp.supplyFrom([PUMP_SOURCE], ours)).toEqual(supplied(16, false, true))
     // 行き先にこちらのブロックがなければ null
     expect(pp.supplyFrom([PUMP_SOURCE], (p) => p[0] === 9)).toBeNull()
+  })
+})
+
+describe('行き先の機械・ボイラー・開いた口が受け取る量（#332）', () => {
+  /**
+   * 水 (0,2,1) → 東へ押すポンプ (1,2,1) → 分かれる管 (2,2,1) → 東のベイスン (3,2,1)（こちらの行き先）。
+   * 管の北 (2,2,0) に other。extra は ほかに置くもの（位置と部品）
+   */
+  const rig = (other: Piece | null, extra: [Vec3, Piece][] = []) => {
+    const f = blueprintFixture({ size: [4, 5, 2] })
+    const place = (p: Vec3, piece: Piece) => f.place(p, piece[0], piece[1] ?? {}, piece[2])
+    place([0, 2, 1], WATER)
+    place([1, 2, 1], pump('east'))
+    place([2, 2, 1], pipe('west', 'east', 'north'))
+    place([3, 2, 1], ['create:basin'])
+    if (other) place([2, 2, 0], other)
+    for (const [p, piece] of extra) place(p, piece)
+    return f.toBlueprint()
+  }
+  const source: PipeFace = { pos: [1, 2, 1], dir: 'west' }
+  const ours = (p: Vec3) => p[0] === 3
+  const SPOUT: Piece = ['create:spout']
+  /** 64 RPM は 32 mB/tick */
+  const run = (bp: Blueprint, fluid: string | null = 'minecraft:water', options: ConstructorParameters<typeof PipePressure>[3] = {}) =>
+    new PipePressure(bp, () => 64, 16, options).supplyFrom([source], ours, undefined, fluid)
+  const full = (perTick: number) => supplied(perTick, false, false, { split: true, full: true })
+
+  it('[TP-PUMP-DEMAND] スパウトは、2段下が物に入れる先（ベルト・デポ・重さ付きイジェクター）なら、物の通り道で決まる量を受け取る', () => {
+    const depot = (gap: Piece | null = null) => rig(SPOUT, [[[2, 0, 0], ['create:depot']], ...(gap ? [[[2, 1, 0], gap] as [Vec3, Piece]] : [])])
+    // 使う量が決まらなければ、受け取り続けるとする（仮定）
+    expect(run(depot())).toEqual(supplied(16, false, true))
+    // 6 mB/tick 使うなら、残り 26 がこちらへ
+    const asked: [Vec3, string | null][] = []
+    const demand = (pos: Vec3, fluid: string | null) => {
+      asked.push([pos, fluid])
+      return 6
+    }
+    expect(run(depot(), 'minecraft:water', { demand })).toEqual(full(26))
+    expect(asked).toEqual([[[2, 2, 0], 'minecraft:water']])
+    // 間の1段が機械を通さなければ、物に入れない。ファンネルは通す
+    expect(run(depot(['minecraft:stone']), 'minecraft:water', { demand })).toEqual(full(32))
+    expect(run(depot(['create:andesite_funnel', { facing: 'north' }]), 'minecraft:water', { demand })).toEqual(full(26))
+  })
+
+  it('[TP-PUMP-DEMAND] スパウトの下が物に入れる先でなければ 0。6.0 の耕地とほかの Mod のブロックは受け取り続けるとする（仮定）', () => {
+    const below = (block: Piece) => rig(SPOUT, [[[2, 0, 0], block]])
+    expect(run(rig(SPOUT))).toEqual(full(32))
+    expect(run(below(['minecraft:dirt']))).toEqual(full(32))
+    expect(run(below(['minecraft:cauldron']))).toEqual(full(32))
+    expect(run(below(['minecraft:farmland', { moisture: '0' }]), 'minecraft:water', { version: '6.0' })).toEqual(supplied(16, false, true))
+    expect(run(below(['minecraft:farmland', { moisture: '0' }]), 'minecraft:water', { version: '0.5.1' })).toEqual(full(32))
+    expect(run(below(['othermod:casting_table']))).toEqual(supplied(16, false, true))
+  })
+
+  it('[TP-PUMP-DEMAND] ベイスンは、2段上がミキサー・プレスなら物の通り道で決まる量を受け取り、なければ 0', () => {
+    const basin: Piece = ['create:basin']
+    expect(run(rig(basin))).toEqual(full(32))
+    const mixer = rig(basin, [[[2, 4, 0], ['create:mechanical_mixer']]])
+    expect(run(mixer)).toEqual(supplied(16, false, true))
+    expect(run(mixer, 'minecraft:water', { demand: () => 4 })).toEqual(full(28))
+    expect(run(rig(basin, [[[2, 4, 0], ['create:mechanical_press', { facing: 'north' }]]]), 'minecraft:water', { demand: () => 0 })).toEqual(full(32))
+  })
+
+  it('[TP-PUMP-DEMAND] ホースプーリーは、ブロックの形のない液体を受け取らない。ほかの液体は受け取り続けるとする（仮定）', () => {
+    // 管は南にあるので、facing=east（右回りが南）のホースプーリー
+    const pulley = rig(['create:hose_pulley', { facing: 'east' }])
+    expect(run(pulley, 'create:potion')).toEqual(full(32))
+    expect(run(pulley, 'minecraft:water')).toEqual(supplied(16, false, true))
+    expect(run(pulley, null)).toEqual(supplied(16, false, true))
+  })
+
+  it('[TP-PUMP-BOILER-SINK] ボイラーの組は水を全部受け取り、ほかの液体は受け取らない。液体が分からなければ受け取り続けるとする（仮定）', () => {
+    const tank = (attached: Piece) => rig(TANK, [[[2, 3, 0], attached]])
+    const engine = tank(['create:steam_engine', { face: 'floor', facing: 'north' }])
+    expect(run(engine, 'minecraft:water')).toEqual(supplied(16, false, false, { split: true }))
+    expect(run(engine, 'minecraft:flowing_water')).toEqual(supplied(16, false, false, { split: true }))
+    expect(run(engine, 'minecraft:lava')).toEqual(full(32))
+    expect(run(engine, null)).toEqual(supplied(16, false, true))
+    // 床の汽笛（下のタンクに付く）もボイラーにする
+    expect(run(tank(['create:steam_whistle', { wall: 'false', facing: 'north' }]), 'minecraft:water')).toEqual(supplied(16, false, false, { split: true }))
+    // タンクを向いていないエンジン・汽笛は付いていない。抜く管のないタンクは満杯になる
+    expect(run(tank(['create:steam_engine', { face: 'wall', facing: 'north' }]), 'minecraft:water')).toEqual(full(32))
+    expect(run(tank(['create:steam_whistle', { wall: 'true', facing: 'north' }]), 'minecraft:water')).toEqual(full(32))
+    expect(run(tank(['create:steam_whistle', { wall: 'true' }]), 'minecraft:water')).toEqual(full(32))
+  })
+
+  it('[TP-PUMP-OPEN-SINK] 開いた口：水源を置く液体は受け取らない。置かずに消すとき（設定・形のない液体）は行き先になる', () => {
+    // 管の北 (2,2,0) に、南と上の開いた管。上 (2,3,0) が開いた口
+    const bp = rig(pipe('south', 'up'))
+    const pp = new PipePressure(bp, () => 64, 16)
+    expect(pp.supplyFrom([source], ours, undefined, 'minecraft:water')).toEqual(supplied(32))
+    // 水のタグの液体は、暑い次元では置かれずに消える（仮定に載せる）
+    expect(pp.notes().map((n) => n.text)).toEqual(['暑い次元（ネザーなど）ではないとした。暑い次元では、水のタグの液体は開いた口で置かれずに消え続ける'])
+    expect(pp.notes()[0]!.pos).toEqual([2, 3, 0])
+    expect(run(bp, 'minecraft:lava')).toEqual(supplied(32))
+    // 設定で水源を置かないなら、限りなく受け取る
+    expect(run(bp, 'minecraft:water', { placeSources: false })).toEqual(supplied(16, false, false, { split: true }))
+    // 形のない液体（薬）は 1 tick に 1 mB
+    expect(run(bp, 'create:potion')).toEqual(full(31))
+    // 液体が分からなければ、受け取らないとする
+    expect(run(bp, null)).toEqual(supplied(32))
+  })
+
+  it('[TP-PUMP-OPEN-END] Mod のブロックは液体を出し入れするとみなす。Mod の液体のブロック・ハーフブロックなどは、開いた口かを形で決める', () => {
+    const above = (block: Piece, tags = BUILTIN_CREATE_TAGS) =>
+      new PipePressure(rig(pipe('south', 'up'), [[[2, 3, 0], block]]), () => 64, 16, { tags }).supplyFrom([source], ours, undefined, 'minecraft:water')
+    // ほかの Mod のブロックは行き先（受け取り続けるとする）
+    expect(above(['pack:thing', { waterlogged: 'false' }])).toEqual(supplied(16, false, true))
+    // 下付きのハーフブロックの下の面は固いので行き止まり。上付きなら開いた口（水源を置くと受け取らない）
+    expect(above(['pack:marble_slab', { type: 'bottom', waterlogged: 'false' }])).toEqual(supplied(32))
+    expect(above(['pack:marble_slab', { type: 'top', waterlogged: 'false' }])).toEqual(supplied(32))
+    // Modpack の液体のタグにある液体のブロックは、置き換えられる開いた口。設定で水源を置かなければ受け取る
+    const goo = createTags({ recipes: [], scriptsChangeRecipes: false, itemTags: {}, fluidTags: { 'c:goo': ['pack:goo'] } })
+    const open = new PipePressure(rig(pipe('south', 'up'), [[[2, 3, 0], ['pack:goo', { level: '0' }]]]), () => 64, 16, { tags: goo, placeSources: false })
+    expect(open.supplyFrom([source], ours, undefined, 'minecraft:water')).toEqual(supplied(32))
+    expect(open.supplyFrom([source], ours, undefined, 'pack:goo')).toEqual(supplied(32))
+    const flowing = new PipePressure(rig(pipe('south', 'up'), [[[2, 3, 0], ['pack:goo', { level: '3' }]]]), () => 64, 16, { tags: goo, placeSources: false, version: '6.0' })
+    expect(flowing.supplyFrom([source], ours, undefined, 'pack:goo')).toEqual(supplied(16, false, false, { split: true }))
   })
 })

@@ -15,7 +15,7 @@ import { recipeAccepts, type RecipeChoice } from './createThroughput'
 import { DEFAULT_FLUIDS } from './createDefaults'
 import { clockwise, directionAxis } from './kineticBlocks'
 import { createVersionOf } from './createVersion'
-import { PipePressure, pipeFaces, pumpFront, type PipeFace, type PipedSupply } from './pipePressure'
+import { PipePressure, pipeFaces, pumpFront, type MachineDemand, type PipeFace, type PipeNote, type PipePressureOptions, type PipedSupply } from './pipePressure'
 import { SMART_FLUID_PIPE, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
 import type { CreateTags } from './createBlockTags'
 import { BOTTLE_ITEMS, BOTTLE_TYPES, parsePotionFluidVariant, potionFluidVariant, potionItemVariant } from './itemVariant'
@@ -135,6 +135,11 @@ export function fluidUnitOf(bp: Blueprint, be: RawNbt | null): FluidUnit {
 /** 単位 unit で 1 mB の量 */
 function perMb(unit: FluidUnit): number {
   return unit === 'droplet' ? DROPLETS_PER_MB : 1
+}
+
+/** 単位 unit の量 amount を mB にする */
+export function toMb(amount: number, unit: FluidUnit): number {
+  return amount / perMb(unit)
 }
 
 /** 1秒・1分の tick の数（createThroughput.ts の TICKS_PER_SECOND と同じ。互いに読み込むので、ここでも決める） */
@@ -306,8 +311,30 @@ export interface SpoutFluid {
   readonly variants: Readonly<Record<string, readonly string[]>>
   /** 液体が決まらず、通すとしたスマートな液体の管のフィルター（位置と、仮定の文。TP-SMART-FLUID-PIPE） */
   readonly unknownFilters: readonly { readonly pos: Vec3; readonly text: string }[]
+  /** 管をたどって仮定に載せる文（開いた口の形・暑い次元・液体の形。TP-PUMP-OPEN-END・TP-PUMP-OPEN-SINK。#332） */
+  readonly pipeNotes: readonly PipeNote[]
   /** 生データのタンクの液体の区別（from が 'tank' の薬の液体だけ。#308） */
   readonly variant?: string
+}
+
+/**
+ * 液体の管の計算に使うもの：スマートな液体の管のフィルターに使うレシピ（TP-SMART-FLUID-PIPE）、開いた口に使うタグ（TP-PUMP-OPEN-END）、
+ * 設定の `pipesPlaceFluidSourceBlocks`（TP-PUMP-OPEN-SINK）、行き先の機械が使う量（TP-PUMP-DEMAND）
+ */
+export interface PipeExtras {
+  readonly book?: RecipeBook | null
+  readonly tags?: CreateTags
+  readonly placeSources?: boolean
+  readonly demand?: MachineDemand
+}
+
+/** PipePressure の決め方（なければ初期値） */
+function pressureOptions(extra: PipeExtras): PipePressureOptions {
+  return {
+    ...(extra.tags ? { tags: extra.tags } : {}),
+    ...(extra.placeSources !== undefined ? { placeSources: extra.placeSources } : {}),
+    ...(extra.demand ? { demand: extra.demand } : {}),
+  }
 }
 
 const REASON_ORDER: readonly BlockedReason[] = ['no-pump', 'stopped', 'reversed', 'too-far', 'filtered']
@@ -341,7 +368,7 @@ const SPOUT_FACES: readonly Direction[] = DIRECTIONS.filter((d) => d !== 'down')
  * 回っているポンプがスパウトへ送る液体（TP-SPOUT-PUMP）。speed はバルブとポンプの回転数（TP-SPOUT-VALVE）。
  * faces は管とつながる面（ベイスンは全部の面。TP-BASIN-FLUID）。ranges はポンプとホースプーリーの届く距離（設定ファイルの値）。
  * isDestination は送る量（supply）を数える行き先（初期値は pos。ボイラーはタンクの組）。
- * extra はスマートな液体の管のフィルターに使うレシピ（TP-SMART-FLUID-PIPE）と、開いた口に使うタグ（TP-PUMP-OPEN-END）
+ * extra はスマートな液体の管のフィルターに使うレシピ・開いた口に使うタグと設定・行き先の機械が使う量（PipeExtras）
  */
 export function spoutFluid(
   bp: Blueprint,
@@ -350,7 +377,7 @@ export function spoutFluid(
   faces: readonly Direction[] = SPOUT_FACES,
   ranges: FluidRanges = DEFAULT_FLUID_RANGES,
   isDestination: (p: Vec3) => boolean = (p) => key(p) === key(pos),
-  extra: { readonly book?: RecipeBook | null; readonly tags?: CreateTags } = {},
+  extra: PipeExtras = {},
 ): SpoutFluid {
   const book = extra.book ?? null
   const range = ranges.pumpRange
@@ -451,12 +478,12 @@ export function spoutFluid(
     for (const d of node.faces) if (d !== oppositeDirection(node.came)) visit(node.pos, d, node.reach, node.dist, node.smart)
   }
   const candidates = [...found].sort()
-  const pressure = new PipePressure(bp, speed ?? (() => null), range, extra.tags ? { tags: extra.tags } : {})
+  const pressure = new PipePressure(bp, speed ?? (() => null), range, pressureOptions(extra))
   const faceList = (f: string): PipeFace[] => [...sources.get(f)!.values()]
   // 行き先を数えるときも、液体を通さないスマートな液体の管の先は数えない（TP-SMART-FLUID-PIPE の計算の 2）
   const supplyOf = (f: string): PipedSupply | null => {
     const v = [...(variants.get(f) ?? [])][0]
-    return pressure.supplyFrom(faceList(f), isDestination, (pipe) => filterTest(pipe, f, v).pass)
+    return pressure.supplyFrom(faceList(f), isDestination, (pipe) => filterTest(pipe, f, v).pass, f)
   }
   const rest = {
     candidates,
@@ -471,10 +498,11 @@ export function spoutFluid(
     unknownFilters: [...unknownFilters.values()],
   }
   const be = bp.blockEntityAt(pos)
+  const withNotes = { ...rest, pipeNotes: pressure.notes() }
   const own = tankContent(be)
-  if (own) return { fluid: own.fluid, from: 'tank', amount: own.amount, ...rest, ...(own.variant !== undefined ? { variant: own.variant } : {}) }
-  if (candidates.length > 0) return { fluid: candidates[0]!, from: 'pipe', amount: null, ...rest }
-  return { fluid: null, from: be ? 'empty' : 'unknown', amount: null, ...rest }
+  if (own) return { fluid: own.fluid, from: 'tank', amount: own.amount, ...withNotes, ...(own.variant !== undefined ? { variant: own.variant } : {}) }
+  if (candidates.length > 0) return { fluid: candidates[0]!, from: 'pipe', amount: null, ...withNotes }
+  return { fluid: null, from: be ? 'empty' : 'unknown', amount: null, ...withNotes }
 }
 
 /** アイテムドレインから液体を抜く管とポンプ（TP-JAM-DRAIN・TP-ITEM-DRAIN-RATE） */
@@ -492,26 +520,45 @@ export interface DrainOutlet {
   readonly assumedPumps: readonly Vec3[]
   /** 管が設計図の外へ続く */
   readonly offEdge: boolean
-  /** 抜く管にスマートな液体の管がある（抜いた液体を通すとする。TP-SMART-FLUID-PIPE の計算の 4） */
+  /** 抜いた液体が分からず、抜く管にスマートな液体の管がある（抜いた液体を通すとする。TP-SMART-PIPE-DRAIN の 4） */
   readonly smartPipes: boolean
+  /** 抜いた液体を通さないスマートな液体の管があり、その先をたどらなかった（TP-SMART-PIPE-DRAIN の 1） */
+  readonly filtered: boolean
+  /** 抜いた液体を通すか決まらず、通すとしたスマートな液体の管のフィルター（位置と、仮定の文。TP-SMART-FLUID-PIPE） */
+  readonly unknownFilters: readonly { readonly pos: Vec3; readonly text: string }[]
+  /** 管をたどって仮定に載せる文（TP-PUMP-OPEN-END・TP-PUMP-OPEN-SINK） */
+  readonly pipeNotes: readonly PipeNote[]
+}
+
+/** アイテムドレインが抜いた液体と、その区別（薬の液体。TP-SMART-PIPE-DRAIN） */
+export interface DrainedFluid {
+  readonly fluid: string
+  readonly variant?: string
 }
 
 /**
  * アイテムドレインから液体を抜く管とポンプ（TP-JAM-DRAIN・TP-ITEM-DRAIN-RATE）。上以外の面から管をたどり、
- * ドレインから離れる向きに押す回っているポンプを探す。ポンプから range ブロック以内（間の管は range − 1 ブロックまで）
+ * ドレインから離れる向きに押す回っているポンプを探す。ポンプから range ブロック以内（間の管は range − 1 ブロックまで）。
+ * drained は抜いた液体（分からなければ null。スマートな液体の管のフィルターで照らす。TP-SMART-PIPE-DRAIN）
  */
 export function drainOutlet(
   bp: Blueprint,
   pos: Vec3,
   speed?: KineticSpeed,
   ranges: FluidRanges = DEFAULT_FLUID_RANGES,
-  tags?: CreateTags,
+  extra: PipeExtras = {},
+  drained: DrainedFluid | null = null,
 ): DrainOutlet {
   const range = ranges.pumpRange
+  const book = extra.book ?? null
   let connected = false
   let offEdge = false
   let pumped = false
   let smartPipes = false
+  let filtered = false
+  const unknownFilters = new Map<string, { readonly pos: Vec3; readonly text: string }>()
+  /** スマートな液体の管 pipe が、抜いた液体を通すか（TP-SMART-PIPE-DRAIN） */
+  const passes = (pipe: Vec3): boolean => drained === null || testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), drained.fluid, drained.variant, book).pass
   const assumedPumps: Vec3[] = []
   // ドレインの隣の口（ドレインから液体を取り出す口）
   const outlets: PipeFace[] = []
@@ -543,10 +590,21 @@ export function drainOutlet(
     }
     const faces = pipeOpenFaces(bp, s, next, speed)
     if (!faces || !faces.includes(oppositeDirection(dir))) return
-    if (s.id.toString() === SMART_FLUID_PIPE) smartPipes = true
     if (first) {
       connected = true
       outlets.push({ pos: next, dir: oppositeDirection(dir) })
+    }
+    if (s.id.toString() === SMART_FLUID_PIPE) {
+      // 抜いた液体が分からなければ、通すとする。分かれば、フィルターに合わない液体はこの管より先へ流れない
+      if (drained === null) smartPipes = true
+      else {
+        const t = testFluidFilter(smartPipeFilter(bp.blockEntityAt(next)), drained.fluid, drained.variant, book)
+        if (!t.pass) {
+          filtered = true
+          return
+        }
+        if (t.unknown !== null) unknownFilters.set(key(next), { pos: next, text: t.unknown })
+      }
     }
     // 管はポンプから range − 1 ブロック目まで。ドレインからの距離でも同じ
     const d = dist + 1
@@ -562,9 +620,9 @@ export function drainOutlet(
     for (const d of node.faces) if (d !== oppositeDirection(node.came)) visit(node.pos, d, node.dist)
   }
   // 口ごとに、吸う圧力で取り出す。行き先が受け取る分まで（TP-ITEM-DRAIN-RATE・TP-PUMP-SHARE）
-  const pressure = new PipePressure(bp, speed ?? (() => null), range, tags ? { tags } : {})
-  const supply = pumped ? pressure.outflow(outlets) : null
-  return { connected, pumped, supply, assumedPumps, offEdge, smartPipes }
+  const pressure = new PipePressure(bp, speed ?? (() => null), range, pressureOptions(extra))
+  const supply = pumped ? pressure.outflow(outlets, drained?.fluid ?? null, passes) : null
+  return { connected, pumped, supply, assumedPumps, offEdge, smartPipes, filtered, unknownFilters: [...unknownFilters.values()], pipeNotes: pressure.notes() }
 }
 
 /**
@@ -655,7 +713,10 @@ export interface FluidProcess {
   readonly recipe: ProcessingRecipe
   /** 仮定に載せる文（なければ null） */
   readonly assumption: string | null
-  /** ドレインが Create の決まりで抜く量：液体のバケツは 'bucket'、ポーションは 'bottle'。ほかは null（TP-ITEM-DRAIN-RATE） */
+  /**
+   * Create の決まりで抜く・入れる量：バケツは 'bucket'、瓶は 'bottle'。レシピの量を使うときは null
+   * （TP-ITEM-DRAIN-RATE・TP-SPOUT-RATE）
+   */
   readonly drained: 'bucket' | 'bottle' | null
   /** できる物の区別（瓶に薬の液体を入れたときの薬。TP-BREWING-FLUID。#308） */
   readonly resultVariant?: string
@@ -699,7 +760,7 @@ function fromRecipes(
   }
 }
 
-/** Create の決まり（GenericItemFilling・GenericItemEmptying）で作る処理。drained はドレインが抜く量（TP-ITEM-DRAIN-RATE） */
+/** Create の決まり（GenericItemFilling・GenericItemEmptying）で作る処理。drained は抜く・入れる量（TP-ITEM-DRAIN-RATE・TP-SPOUT-RATE） */
 function generic(
   type: 'filling' | 'emptying',
   item: string,
@@ -746,8 +807,12 @@ export function bucketAmount(unit: FluidUnit): number {
   return 1000 * perMb(unit)
 }
 
-/** スパウトが1回に入れる液体の量（レシピの液体の材料の amount）。分からなければ null（TP-JAM-SPOUT） */
-export function requiredFluidAmount(proc: FluidProcess): number | null {
+/**
+ * スパウトが1回に入れる液体の量（単位は unit。TP-SPOUT-RATE・TP-JAM-SPOUT）。レシピの液体の材料の amount。
+ * Create の決まりで入れるなら、バケツは 1 バケツ、瓶は瓶1本（`GenericItemFilling.getRequiredAmountForItem`）。分からなければ null
+ */
+export function requiredFluidAmount(proc: FluidProcess, unit: FluidUnit = 'mB'): number | null {
+  if (proc.drained !== null) return drainedAmount(proc, unit)
   return proc.recipe.fluidAmount ?? null
 }
 
@@ -771,17 +836,17 @@ export function fillItem(item: string, fluid: string, book: RecipeBook | null, v
   if (fromRecipe) return fromRecipe
   if (item === 'minecraft:bucket') {
     const known = Object.hasOwn(FLUID_BUCKETS, f) ? FLUID_BUCKETS[f] : null
-    if (known) return generic('filling', item, known, 'バケツに液体を入れる', null, null)
-    return generic('filling', item, `${f}_bucket`, 'バケツに液体を入れる', `${f} のバケツを ${f}_bucket とした`, null)
+    if (known) return generic('filling', item, known, 'バケツに液体を入れる', null, 'bucket')
+    return generic('filling', item, `${f}_bucket`, 'バケツに液体を入れる', `${f} のバケツを ${f}_bucket とした`, 'bucket')
   }
   const bottle = item === 'minecraft:glass_bottle' && Object.hasOwn(BOTTLE_FILLS, f) ? BOTTLE_FILLS[f] : null
-  if (bottle) return generic('filling', item, bottle.result, bottle.rule, null, null)
+  if (bottle) return generic('filling', item, bottle.result, bottle.rule, null, 'bottle')
   if (item === 'minecraft:glass_bottle' && f === POTION_FLUID) {
     const potion = parsePotionFluidVariant(variant)
     if (!potion) {
-      return generic('filling', item, BOTTLE_ITEMS.regular, '瓶に薬を入れる', '薬の液体の中身（薬と瓶の種類）が分からないので、飲む瓶のポーションになるとした', null)
+      return generic('filling', item, BOTTLE_ITEMS.regular, '瓶に薬を入れる', '薬の液体の中身（薬と瓶の種類）が分からないので、飲む瓶のポーションになるとした', 'bottle')
     }
-    return { ...generic('filling', item, BOTTLE_ITEMS[potion.bottle], '瓶に薬を入れる', null, null), resultVariant: potionItemVariant(potion.potion) }
+    return { ...generic('filling', item, BOTTLE_ITEMS[potion.bottle], '瓶に薬を入れる', null, 'bottle'), resultVariant: potionItemVariant(potion.potion) }
   }
   return null
 }

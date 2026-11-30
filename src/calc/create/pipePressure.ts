@@ -9,11 +9,14 @@ import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direc
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import { nbtBoolean, nbtPos } from '../nbtValues'
+import { letsMachineThrough } from './collision'
 import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 import { createVersionOf, type CreateVersion } from './createVersion'
+import { stillFluid } from './fluidIds'
 import { AXES, clockwise, directionAxis } from './kineticBlocks'
-import { isOpenEndBlock } from './pipeOpenEnd'
+import { isOpenEndBlock, noBlockForm, openEndIntake, plainModBlock } from './pipeOpenEnd'
 import { SMART_FLUID_PIPE, smartPipeAxis } from './smartFluidPipe'
+import { isBoiler } from './steamBoiler'
 
 /** ブロック pos の、dir の向きの面（管の口）。pos + dir が口の先のブロック */
 export interface PipeFace {
@@ -75,6 +78,8 @@ interface Capacity {
 
 const ENDLESS: Capacity = { perTick: Infinity, assumed: false }
 const ASSUMED: Capacity = { perTick: Infinity, assumed: true }
+/** 受け取らない（満杯になったあと、使わない。TP-PUMP-DEMAND・TP-PUMP-BOILER-SINK） */
+const NOTHING: Capacity = { perTick: 0, assumed: false }
 
 /** 出どころの口1つから運び出す量（TP-ITEM-DRAIN-RATE） */
 interface Outflow {
@@ -87,17 +92,39 @@ interface Outflow {
   readonly assumed: boolean
 }
 
-/** PipePressure の決め方：開いた口（TP-PUMP-OPEN-END）に使うタグと版。なければ内蔵のタグと設計図の版 */
+/**
+ * 物の通り道の計算で決まる、行き先のスパウト・ベイスン pos が液体 fluid を 1 tick に使う量（mB。TP-PUMP-DEMAND。#332）。
+ * 決まらなければ null（受け取り続けるとする）
+ */
+export type MachineDemand = (pos: Vec3, fluid: string | null) => number | null
+
+/**
+ * PipePressure の決め方：開いた口（TP-PUMP-OPEN-END）に使うタグと版（なければ内蔵のタグと設計図の版）、
+ * 設定の `pipesPlaceFluidSourceBlocks`（TP-PUMP-OPEN-SINK。なければ true）、行き先の機械が使う量（TP-PUMP-DEMAND。なければ決まらない）
+ */
 export interface PipePressureOptions {
   readonly tags?: CreateTags
   readonly version?: CreateVersion
+  readonly placeSources?: boolean
+  readonly demand?: MachineDemand
 }
 
-/** 開いた口の決め方に使う、タグと版 */
+/** 仮定に載せる文と位置 */
+export interface PipeNote {
+  readonly pos: Vec3
+  readonly text: string
+}
+
+/** 開いた口の決め方に使う、タグと版。note は仮定に載せる文を覚える */
 interface OpenEndContext {
   readonly tags: CreateTags
   readonly version: CreateVersion
+  readonly note: (pos: Vec3, text: string) => void
 }
+
+/** スパウトが液体を入れる物を置く、2段下のブロック（`BeltProcessingBehaviour`。TP-PUMP-DEMAND） */
+const SPOUT_TARGETS = new Set(['create:belt', 'create:depot', 'create:weighted_ejector'])
+const WATER = 'minecraft:water'
 
 function key(p: Vec3): string {
   return `${p[0]},${p[1]},${p[2]}`
@@ -183,7 +210,8 @@ function endAt(bp: Blueprint, cur: Vec3, face: Direction, pull: boolean, ctx: Op
   }
   if (pipeFaces(state)?.includes(side)) return null
   const ns = state.id.namespace
-  if (ns === 'create' ? createHandler(state, side) : ns !== 'minecraft') return 'handler'
+  // ほかの Mod のブロックは液体を出し入れするとみなす。液体のブロック・形の決まるブロックは除く（TP-PUMP-OPEN-END。#332）
+  if (ns === 'create' ? createHandler(state, side) : ns !== 'minecraft' && !plainModBlock(state, ctx.tags)) return 'handler'
   return isOpenEndBlock(state, side, ctx.version, ctx.tags) ? 'open' : null
 }
 
@@ -330,6 +358,30 @@ function distribute(total: number, groups: ReadonlyMap<string, Group>): { got: M
   return { got, capped }
 }
 
+
+/** スパウト・ベイスンが液体を使うか（TP-PUMP-DEMAND）。'none' は使わない、'items' は届く物で決まる、'assumed' は決まらない */
+type MachineUse = 'none' | 'items' | 'assumed'
+
+/**
+ * スパウトが液体を使うか（TP-PUMP-DEMAND の 1）。2段下がベルト・デポ・重さ付きイジェクターで、間の1段が機械を通すなら、届く物で決まる。
+ * Minecraft・Create のブロック（土・大釜は一度入れれば終わる）と何もないときは使わない。6.0 の耕地（乾くとまた入れる）と、
+ * ほかの Mod のブロック（ブロックへ入れる決まりを持ちうる）は決まらない
+ */
+function spoutUse(bp: Blueprint, pos: Vec3, version: CreateVersion): MachineUse {
+  const target = bp.get(addVec3(pos, [0, -2, 0]))
+  const id = target?.id.toString()
+  if (id !== undefined && SPOUT_TARGETS.has(id)) return letsMachineThrough(bp.get(addVec3(pos, [0, -1, 0]))) ? 'items' : 'none'
+  const ns = target?.id.namespace
+  if (ns !== undefined && ns !== 'minecraft' && ns !== 'create') return 'assumed'
+  return version === '6.0' && id === 'minecraft:farmland' ? 'assumed' : 'none'
+}
+
+/** ベイスンが液体を使うか（TP-PUMP-DEMAND の 2）。2段上がミキサー・プレスなら、届く物で決まる */
+function basinUse(bp: Blueprint, pos: Vec3): MachineUse {
+  const id = bp.get(addVec3(pos, [0, 2, 0]))?.id.toString()
+  return id === 'create:mechanical_mixer' || id === 'create:mechanical_press' ? 'items' : 'none'
+}
+
 /**
  * 液体の管の圧力と送る量（TP-PUMP-PRESSURE・TP-PUMP-FLOW・TP-PUMP-SHARE）。speed はポンプの回転数（分からなければ null）。
  * range はポンプが圧力を届ける距離（`mechanicalPumpRange`）
@@ -337,6 +389,10 @@ function distribute(total: number, groups: ReadonlyMap<string, Group>): { got: M
 export class PipePressure {
   private readonly sides = new Map<string, PumpSide>()
   private readonly ctx: OpenEndContext
+  private readonly placeSources: boolean
+  private readonly demand: MachineDemand
+  /** 仮定に載せる文（位置と文ごとに1つ） */
+  private readonly noted = new Map<string, PipeNote>()
 
   constructor(
     private readonly bp: Blueprint,
@@ -344,7 +400,17 @@ export class PipePressure {
     private readonly range: number,
     options: PipePressureOptions = {},
   ) {
-    this.ctx = { tags: options.tags ?? BUILTIN_CREATE_TAGS, version: options.version ?? createVersionOf(bp) }
+    const note = (pos: Vec3, text: string): void => {
+      this.noted.set(`${key(pos)}|${text}`, { pos, text })
+    }
+    this.ctx = { tags: options.tags ?? BUILTIN_CREATE_TAGS, version: options.version ?? createVersionOf(bp), note }
+    this.placeSources = options.placeSources ?? true
+    this.demand = options.demand ?? (() => null)
+  }
+
+  /** これまでの計算で、仮定に載せる文（開いた口の形・暑い次元・液体の形。TP-PUMP-OPEN-END・TP-PUMP-OPEN-SINK） */
+  notes(): PipeNote[] {
+    return [...this.noted.values()]
   }
 
   private pumpSide(pump: Vec3, side: Direction): PumpSide {
@@ -406,12 +472,23 @@ export class PipePressure {
   }
 
   /**
-   * 出どころの口から送る液体の行き先（液体を出し入れするブロックの口）。圧力をかけるポンプの押す側の端で、
-   * 回っているポンプの端なら、その押す側の端もたどる（直列のポンプ）。開いた口は、液体を置くと受け取らなくなるので含めない。
+   * 出どころの口 source から、吸うポンプ pump までの道のスマートな液体の管が、液体を通すか（TP-SMART-PIPE-DRAIN。#332）。
+   * 通さなければ、そのポンプの先へは液体が流れない
+   */
+  private pullPasses(pump: PipeFace, source: PipeFace, passes: (pipe: Vec3) => boolean): boolean {
+    return this.pumpSide(pump.pos, pump.dir)
+      .ends.filter((e) => faceKey(e.face) === faceKey(source))
+      .every((e) => e.smart.every(passes))
+  }
+
+  /**
+   * 出どころの口から送る液体の行き先（液体を出し入れするブロックの口と、開いた口）。圧力をかけるポンプの押す側の端で、
+   * 回っているポンプの端なら、その押す側の端もたどる（直列のポンプ）。
    * passes は、道の上のスマートな液体の管が液体を通すか（TP-SMART-FLUID-PIPE）。outside は設計図の外へ続く端がある
    */
-  private targets(pumps: readonly PipeFace[], passes: (pipe: Vec3) => boolean): { faces: PipeFace[]; outside: boolean } {
+  private targets(pumps: readonly PipeFace[], passes: (pipe: Vec3) => boolean): { faces: PipeFace[]; opens: PipeFace[]; outside: boolean } {
     const found = new Map<string, PipeFace>()
+    const opens = new Map<string, PipeFace>()
     const seen = new Set<string>()
     let outside = false
     const visit = (pump: Vec3, pullSide: Direction): void => {
@@ -422,16 +499,17 @@ export class PipePressure {
         if (!end.smart.every(passes)) continue
         if (end.kind === 'outside') outside = true
         if (end.kind === 'handler') found.set(faceKey(end.face), end.face)
+        if (end.kind === 'open') opens.set(faceKey(end.face), end.face)
         if (end.kind !== 'pump') continue
         const next = beyond(end.face)
         if (this.speed(next) !== 0) visit(next, oppositeDirection(end.face.dir))
       }
     }
     for (const p of pumps) visit(p.pos, p.dir)
-    return { faces: [...found.values()], outside }
+    return { faces: [...found.values()], opens: [...opens.values()], outside }
   }
 
-  /** 液体タンクの組（生データの `Controller` が同じ、隣り合う同じタンク。TP-PUMP-SHARE の 3） */
+  /** 液体タンクの組（生データの `Controller` が同じ、隣り合う同じタンク。TP-PUMP-SHARE の 4） */
   private tankGroup(pos: Vec3): Vec3[] {
     const id = this.bp.get(pos)!.id.toString()
     const controller = (p: Vec3): string | null => {
@@ -460,16 +538,51 @@ export class PipePressure {
     return { key: members.map(key).sort()[0]!, members }
   }
 
+  /** 開いた口 face が液体 fluid を 1 tick に受け取る量（TP-PUMP-OPEN-SINK）。液体が分からなければ 0（受け取らないとする） */
+  private openIntake(face: PipeFace, fluid: string | null): number {
+    if (fluid === null) return 0
+    const at = beyond(face)
+    const intake = openEndIntake(this.bp.get(at), fluid, { version: this.ctx.version, tags: this.ctx.tags, placeSources: this.placeSources })
+    for (const text of intake.notes) this.ctx.note(at, text)
+    return intake.perTick
+  }
+
+  /** スパウト・ベイスンの受け取る量（TP-PUMP-DEMAND） */
+  private machine(pos: Vec3, fluid: string | null, use: MachineUse): Capacity {
+    if (use === 'none') return NOTHING
+    const demand = use === 'items' ? this.demand(pos, fluid) : null
+    return demand === null ? ASSUMED : { perTick: demand, assumed: false }
+  }
+
   /**
-   * 行き先のブロックが 1 tick に受け取る量（TP-PUMP-SHARE の 1〜4）。memo は1回の計算の中で組ごとの量を覚える
-   * （たどっている途中の組は、受け取り続けるとする）
+   * 行き先のブロックが液体 fluid（分からなければ null）を 1 tick に受け取る量（TP-PUMP-SHARE の c）。
+   * memo は1回の計算の中で組ごとの量を覚える（たどっている途中の組は、受け取り続けるとする）
    */
-  private capacity(pos: Vec3, isDestination: (p: Vec3) => boolean, memo: Map<string, Capacity>): Capacity {
+  private capacity(pos: Vec3, isDestination: (p: Vec3) => boolean, memo: Map<string, Capacity>, fluid: string | null, passes: (pipe: Vec3) => boolean): Capacity {
     if (isDestination(pos)) return ENDLESS
     const id = this.bp.get(pos)!.id.toString()
-    if (id === 'create:creative_fluid_tank') return ENDLESS
-    if (id !== 'create:fluid_tank' && id !== 'create:item_drain') return ASSUMED
+    switch (id) {
+      case 'create:creative_fluid_tank':
+        return ENDLESS
+      case 'create:spout':
+        return this.machine(pos, fluid, spoutUse(this.bp, pos, this.ctx.version))
+      case 'create:basin':
+        return this.machine(pos, fluid, basinUse(this.bp, pos))
+      case 'create:hose_pulley':
+        // ブロックの形のない液体は受け取らない（HosePulleyFluidHandler.fill）。ほかは世界の形で決まる
+        return fluid !== null && noBlockForm(fluid, this.ctx.version) ? NOTHING : ASSUMED
+      case 'create:fluid_tank':
+      case 'create:item_drain':
+        break
+      default:
+        return ASSUMED
+    }
     const g = this.group(pos)
+    // ボイラーの組は、水を全部受け取り、ほかの液体は受け取らない（TP-PUMP-BOILER-SINK）
+    if (id === 'create:fluid_tank' && isBoiler(this.bp, g.members)) {
+      if (fluid === null) return ASSUMED
+      return stillFluid(fluid) === WATER ? ENDLESS : NOTHING
+    }
     const before = memo.get(g.key)
     if (before) return before
     memo.set(g.key, ASSUMED)
@@ -477,7 +590,7 @@ export class PipePressure {
     let perTick = 0
     let assumed = false
     for (const face of this.outlets(g.members, id === 'create:item_drain')) {
-      const out = this.flowOut(face, isDestination, memo)
+      const out = this.flowOut(face, isDestination, memo, fluid, passes)
       if (!out) {
         perTick = Infinity
         assumed = true
@@ -510,15 +623,17 @@ export class PipePressure {
   }
 
   /**
-   * 出どころの口 source から、行き先が受け取る分だけ運び出す量（TP-ITEM-DRAIN-RATE・TP-PUMP-SHARE の 3）。
-   * 設計図の外へ続く端・受け取り続ける行き先があれば抑えない。回転数の分からないポンプがあれば null
+   * 出どころの口 source から、行き先が受け取る分だけ運び出す量（TP-ITEM-DRAIN-RATE・TP-PUMP-SHARE の 4）。
+   * 設計図の外へ続く端・受け取り続ける行き先があれば抑えない。回転数の分からないポンプがあれば null。
+   * fluid は運び出す液体（分からなければ null）、passes は道の上のスマートな液体の管がその液体を通すか（TP-SMART-PIPE-DRAIN）
    */
-  private flowOut(source: PipeFace, isDestination: (p: Vec3) => boolean, memo: Map<string, Capacity>): Outflow | null {
+  private flowOut(source: PipeFace, isDestination: (p: Vec3) => boolean, memo: Map<string, Capacity>, fluid: string | null, passes: (pipe: Vec3) => boolean): Outflow | null {
     const p = this.sourcePressure(source)
     if (!p) return null
     const transfer = p.pumps.length > 0 ? transferPerTick(p.pressure) : 0
     if (transfer === 0) return { perTick: 0, transfer, reduced: p.reduced, assumed: false }
-    const { faces, outside } = this.targets(p.pumps, () => true)
+    const pumps = p.pumps.filter((pump) => this.pullPasses(pump, source, passes))
+    const { faces, opens, outside } = this.targets(pumps, passes)
     if (outside) return { perTick: transfer, transfer, reduced: p.reduced, assumed: true }
     const seen = new Set<string>()
     let room = 0
@@ -528,10 +643,12 @@ export class PipePressure {
       const g = this.group(pos)
       if (seen.has(g.key)) continue
       seen.add(g.key)
-      const cap = this.capacity(pos, isDestination, memo)
+      const cap = this.capacity(pos, isDestination, memo, fluid, passes)
       room += cap.perTick
       if (cap.assumed) assumed = true
     }
+    // 開いた口は、置かずに消す液体だけを受け取る（TP-PUMP-OPEN-SINK）
+    for (const o of opens) room += this.openIntake(o, fluid)
     // 受け取り続けるとした行き先があれば、抑えない（room が Infinity）
     return { perTick: Math.min(transfer, room), transfer, reduced: p.reduced, assumed }
   }
@@ -539,10 +656,16 @@ export class PipePressure {
   /**
    * 出どころの口 sources（見つけた順）から、isDestination のブロックに届く量の合計（TP-PUMP-FLOW・TP-PUMP-SHARE）。
    * 口ごとに、取り出した量を行き先の口に等しく分け、受け取りきれない行き先の分はほかへ回す。行き先の受け取る量は、
-   * 前の口が入れた分を引いて使う。passes は道の上のスマートな液体の管が液体を通すか。
+   * 前の口が入れた分を引いて使う。passes は道の上のスマートな液体の管が液体を通すか。fluid は送る液体（ボイラー・開いた口・
+   * 行き先の機械の量を決めるのに使う。分からなければ null）。
    * 口がない・回転数の分からないポンプがある・どれかの口の行き先にこのブロックが入らないときは null
    */
-  supplyFrom(sources: readonly PipeFace[], isDestination: (pos: Vec3) => boolean, passes: (pipe: Vec3) => boolean = () => true): PipedSupply | null {
+  supplyFrom(
+    sources: readonly PipeFace[],
+    isDestination: (pos: Vec3) => boolean,
+    passes: (pipe: Vec3) => boolean = () => true,
+    fluid: string | null = null,
+  ): PipedSupply | null {
     if (sources.length === 0) return null
     const memo = new Map<string, Capacity>()
     const used = new Map<string, number>()
@@ -555,9 +678,11 @@ export class PipePressure {
       const p = this.sourcePressure(source)
       if (!p) return null
       // 回っているポンプが吸わなければ、液体は動かない
-      if (p.pumps.length === 0) continue
+      const pumps = p.pumps.filter((pump) => this.pullPasses(pump, source, passes))
+      if (pumps.length === 0) continue
       const groups = new Map<string, Group>()
-      for (const f of this.targets(p.pumps, passes).faces) {
+      const { faces, opens } = this.targets(pumps, passes)
+      for (const f of faces) {
         const pos = beyond(f)
         const g = this.group(pos)
         const before = groups.get(g.key)
@@ -566,8 +691,15 @@ export class PipePressure {
           continue
         }
         const ours = isDestination(pos)
-        const cap = this.capacity(pos, isDestination, memo)
+        const cap = this.capacity(pos, isDestination, memo, fluid, passes)
         groups.set(g.key, { k: 1, ours, cap: { ...cap, perTick: cap.perTick - (used.get(g.key) ?? 0) } })
+      }
+      // 置かずに消す開いた口も行き先（TP-PUMP-OPEN-SINK）。受け取らない開いた口は数えない
+      for (const o of opens) {
+        const intake = this.openIntake(o, fluid)
+        if (intake === 0) continue
+        const k = `open|${faceKey(o)}`
+        groups.set(k, { k: 1, ours: false, cap: { perTick: intake - (used.get(k) ?? 0), assumed: false } })
       }
       if (![...groups.values()].some((g) => g.ours)) return null
       const total = transferPerTick(p.pressure)
@@ -595,16 +727,17 @@ export class PipePressure {
 
   /**
    * 出どころの口 sources から運び出す量の合計（TP-ITEM-DRAIN-RATE）。口ごとに、行き先が受け取る分（TP-PUMP-SHARE）まで。
+   * fluid は運び出す液体（分からなければ null）、passes はスマートな液体の管がその液体を通すか（TP-SMART-PIPE-DRAIN）。
    * 回転数の分からないポンプがあれば null
    */
-  outflow(sources: readonly PipeFace[]): PipedSupply | null {
+  outflow(sources: readonly PipeFace[], fluid: string | null, passes: (pipe: Vec3) => boolean): PipedSupply | null {
     const memo = new Map<string, Capacity>()
     let perTick = 0
     let reduced = false
     let shared = false
     let full = false
     for (const s of sources) {
-      const out = this.flowOut(s, () => false, memo)
+      const out = this.flowOut(s, () => false, memo, fluid, passes)
       if (!out) return null
       perTick += out.perTick
       if (out.reduced) reduced = true

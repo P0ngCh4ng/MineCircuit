@@ -109,7 +109,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   const maxRotationSpeed = values.maxRotationSpeed()
   const disableStress = values.disableStress()
   // 動かしたときのボイラーの水は、ポンプの回転数で決まる（#315。ST-RUN-BOILER-WATER-FLOW）
-  const boilerWater = new BoilerWaterFlow(values.pumpRange().value, true)
+  const boilerWater = new BoilerWaterFlow(values.pumpRange().value, true, values.pipesPlaceFluidSources().value)
   // Modpack のレシピの本のブロックのタグ（#313。ST-RUN-TAGS）。回転のつながりを作る前に読む
   const recipes = await loadRecipes(ctx, log)
   const tags = createTags(recipes)
@@ -146,6 +146,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
       bulkPressing: values.bulkPressing().value,
       bulkCutting: values.bulkCutting().value,
       fluidRanges: { pumpRange: values.pumpRange().value, hosePulleyRange: values.hosePulleyRange().value },
+      pipesPlaceFluidSources: values.pipesPlaceFluidSources().value,
       recipeSettings: values.recipeSettings(),
     },
   )

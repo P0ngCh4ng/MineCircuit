@@ -39,7 +39,7 @@ const filling = (fluids: string[], fluidTags: string[]): ProcessingRecipe => ({
 })
 
 /** 何も見つからないときの結果 */
-const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', amount: null, candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [], pumpRange: 16, sources: {}, supply: {}, variants: {}, unknownFilters: [] }
+const NOTHING: SpoutFluid = { fluid: null, from: 'unknown', amount: null, candidates: [], blocked: [], reasons: [], offEdge: false, assumedPumps: [], pumpRange: 16, sources: {}, supply: {}, variants: {}, unknownFilters: [], pipeNotes: [] }
 const WEST_PUMP = { facing: 'west', waterlogged: 'false' }
 const glassX = { axis: 'x', waterlogged: 'false' }
 
@@ -516,7 +516,11 @@ describe('物が止まる所の液体（#282）', () => {
     expect(canBeFilled('minecraft:dirt', book)).toBe(true)
     expect(canBeFilled('minecraft:stone', book)).toBe(false)
     expect(requiredFluidAmount(fillItem('minecraft:dirt', 'minecraft:water', book)!)).toBe(500)
-    expect(requiredFluidAmount(fillItem('minecraft:bucket', 'minecraft:water', null)!)).toBeNull()
+    // Create の決まりで入れるなら、バケツは 1 バケツ、瓶は瓶1本（TP-SPOUT-RATE。#332）
+    expect(requiredFluidAmount(fillItem('minecraft:bucket', 'minecraft:water', null)!)).toBe(1000)
+    expect(requiredFluidAmount(fillItem('minecraft:bucket', 'minecraft:water', null)!, 'droplet')).toBe(81000)
+    expect(requiredFluidAmount(fillItem('minecraft:glass_bottle', 'minecraft:water', null)!)).toBe(250)
+    expect(requiredFluidAmount(fillItem('minecraft:glass_bottle', 'create:potion', null)!, 'droplet')).toBe(27000)
   })
 
   it('[TP-JAM-DRAIN] ドレインの液体を抜く管：上以外の面の隣の、ドレインの側につながる管・ポンプ。上の管と、向きの合わない管は抜かない', () => {
@@ -599,7 +603,7 @@ describe('アイテムドレインの抜く管とポンプ（#305・#315）', ()
     pieces.forEach(([id, props, data], i) => fx.place([i + 1, 0, 0], id, props ?? {}, data))
     return fx.toBlueprint()
   }
-  const NONE = { connected: false, pumped: false, supply: null, assumedPumps: [], offEdge: false, smartPipes: false }
+  const NONE = { connected: false, pumped: false, supply: null, assumedPumps: [], offEdge: false, smartPipes: false, filtered: false, unknownFilters: [], pipeNotes: [] }
   // 抜く管の先は設計図の外なので、行き先は受け取り続けるとする（shared。TP-PUMP-SHARE）
   const outward = (perTick: number, reduced = false) => ({ ...supplied(perTick, reduced), shared: true })
 
@@ -691,6 +695,53 @@ describe('アイテムドレインの抜く管とポンプ（#305・#315）', ()
     expect(drainOutlet(smart, [0, 0, 0], () => 64).supply).toEqual({ perTick: 0, reduced: false, split: false, shared: false, full: true })
   })
 
+  it('[TP-SMART-PIPE-DRAIN] 抜いた液体が分かれば、抜く管のスマートな液体の管のフィルターで照らす。通さない管の先はたどらない', () => {
+    const filter = (item: string) => nbt.compound({ Filter: nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) }) })
+    // ドレイン (0,0,0) → スマートな液体の管 (1,0,0) → 東へ押すポンプ (2,0,0)
+    const rig = (item: string | null) =>
+      drainRow([['create:smart_fluid_pipe', { face: 'floor', facing: 'east', powered: 'false', waterlogged: 'false' }, item ? filter(item) : undefined], PUMP_E])
+    const water = { fluid: 'minecraft:water' }
+    // 溶岩だけを通す管は、水を通さない。ポンプへは届かない
+    expect(drainOutlet(rig('minecraft:lava_bucket'), [0, 0, 0], () => 64, DEFAULT_FLUID_RANGES, {}, water)).toEqual({ ...NONE, connected: true, filtered: true })
+    expect(drainOutlet(rig('minecraft:water_bucket'), [0, 0, 0], () => 64, DEFAULT_FLUID_RANGES, {}, water)).toEqual({ ...NONE, connected: true, pumped: true, supply: outward(32) })
+    expect(drainOutlet(rig(null), [0, 0, 0], () => 64, DEFAULT_FLUID_RANGES, {}, water)).toEqual({ ...NONE, connected: true, pumped: true, supply: outward(32) })
+    // フィルターの液体が決まらなければ、通すとして仮定の文を返す
+    const jar = drainOutlet(rig('x:jar'), [0, 0, 0], () => 64, DEFAULT_FLUID_RANGES, {}, water)
+    expect(jar).toMatchObject({ pumped: true, smartPipes: false, filtered: false })
+    expect(jar.unknownFilters).toEqual([{ pos: [1, 0, 0], text: 'スマートな液体の管のフィルター x:jar から抜く液体が決まらない（Modpack のレシピがない・レシピに液体が書いていない）' }])
+    // 抜いた液体が分からなければ、通すとする（smartPipes）
+    expect(drainOutlet(rig('minecraft:lava_bucket'), [0, 0, 0], () => 64)).toMatchObject({ pumped: true, smartPipes: true, filtered: false })
+  })
+
+  it('[TP-PUMP-OPEN-SINK][TP-ITEM-DRAIN-RATE] 抜いた液体が形のない液体なら、ポンプの先の開いた口が 1 tick に 1 mB 受け取る', () => {
+    // ドレイン (0,0,0) ← 東へ押すポンプ (1,0,0) → 分かれる管 (2,0,0)（上は開いた口）→ 抜く管のない液体タンク (3,0,0)
+    const bp = blueprintFixture({ size: [4, 2, 1] })
+      .place([0, 0, 0], 'create:item_drain')
+      .place([1, 0, 0], 'create:mechanical_pump', { facing: 'east', waterlogged: 'false' })
+      .place([2, 0, 0], 'create:fluid_pipe', { north: 'false', south: 'false', east: 'true', west: 'true', up: 'true', down: 'false', waterlogged: 'false' })
+      .place([3, 0, 0], 'create:fluid_tank', { bottom: 'true', top: 'true', shape: 'window' })
+      .toBlueprint()
+    expect(drainOutlet(bp, [0, 0, 0], () => 64, DEFAULT_FLUID_RANGES, {}, { fluid: 'create:potion' }).supply).toEqual({ ...supplied(1), full: true })
+    expect(drainOutlet(bp, [0, 0, 0], () => 64, DEFAULT_FLUID_RANGES, {}, { fluid: 'minecraft:lava' }).supply).toEqual({ ...supplied(0), full: true })
+  })
+
+  it('[TP-SMART-PIPE-DRAIN][TP-PUMP-SHARE] ポンプの先の行き先も、通さないスマートな液体の管の先は数えない', () => {
+    const filter = nbt.compound({ Filter: nbt.compound({ id: nbt.string('minecraft:lava_bucket'), Count: nbt.byte(1) }) })
+    // ドレイン (0,0,0) ← 東へ押すポンプ (1,0,0) → 分かれる管 (2,0,0) → 東の液体タンク (3,0,0)（抜く管がない）。
+    // 上 (2,1,0) に溶岩だけを通すスマートな液体の管、その上 (2,2,0) にほかの Mod のタンク
+    const bp = blueprintFixture({ size: [4, 3, 1] })
+      .place([0, 0, 0], 'create:item_drain')
+      .place([1, 0, 0], 'create:mechanical_pump', { facing: 'east', waterlogged: 'false' })
+      .place([2, 0, 0], 'create:fluid_pipe', { north: 'false', south: 'false', east: 'true', west: 'true', up: 'true', down: 'false', waterlogged: 'false' })
+      .place([3, 0, 0], 'create:fluid_tank', { bottom: 'true', top: 'true', shape: 'window' })
+      .place([2, 1, 0], 'create:smart_fluid_pipe', { face: 'wall', facing: 'north', powered: 'false', waterlogged: 'false' }, filter)
+      .place([2, 2, 0], 'othermod:tank')
+      .toBlueprint()
+    // 水は東のタンクだけへ行き、満杯になるので運び出されない。溶岩は上のタンクが受け取り続けるので 32
+    expect(drainOutlet(bp, [0, 0, 0], () => 64, DEFAULT_FLUID_RANGES, {}, { fluid: 'minecraft:water' }).supply).toEqual({ ...supplied(0), full: true })
+    expect(drainOutlet(bp, [0, 0, 0], () => 64, DEFAULT_FLUID_RANGES, {}, { fluid: 'minecraft:lava' }).supply).toEqual(outward(32))
+  })
+
   it('[TP-ITEM-DRAIN-AMOUNT] 1個から抜く量：ポーションは瓶1本（Forge 250 mB、Fabric 27000 droplet）、レシピはできる液体の amount、液体のバケツは 1 バケツ', () => {
     const bucket = emptyItem('minecraft:water_bucket', null)!
     const potion = emptyItem('minecraft:potion', null)!
@@ -702,7 +753,8 @@ describe('アイテムドレインの抜く管とポンプ（#305・#315）', ()
     expect(drainedAmount(emptyItem('x:jar', book({ ...jar, fluidResultAmount: 20250 }))!, 'droplet')).toBe(20250)
     // 量を書かないレシピ（KubeJS のスクリプトのものなど）は分からない
     expect(drainedAmount(emptyItem('x:jar', book(jar))!, 'mB')).toBeNull()
-    expect(fillItem('minecraft:bucket', 'minecraft:water', null)?.drained).toBeNull()
+    expect(fillItem('minecraft:bucket', 'minecraft:water', null)?.drained).toBe('bucket')
+    expect(fillItem('minecraft:glass_bottle', 'create:tea', null)?.drained).toBe('bottle')
   })
 })
 

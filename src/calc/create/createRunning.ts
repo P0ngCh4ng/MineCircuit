@@ -25,6 +25,9 @@ import { AXES, directionAxis, isPositive } from './kineticBlocks'
 import { DEFAULT_FLUID_RANGES, spoutFluid } from './spoutDrain'
 import { faceKey, PipePressure, type PipeFace, type PumpSpeed } from './pipePressure'
 import { smartPipeAxis, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
+import { engineAttachedDirection } from './steamBoiler'
+
+export { engineAttachedDirection }
 
 /** 動かしたときの蒸気エンジン1台が軸に与えるもの */
 export interface RunningEngine {
@@ -189,6 +192,8 @@ export class BoilerWaterFlow {
     readonly range: number,
     /** notes を仮定に載せず、呼んだ側で最後の計算の分だけを載せる */
     readonly deferNotes = false,
+    /** 設定の pipesPlaceFluidSourceBlocks（開いた口が水源を置くか。TP-PUMP-OPEN-SINK） */
+    readonly placeSources = true,
   ) {}
 }
 
@@ -209,14 +214,6 @@ const WATER_ISSUES: Readonly<Record<'filtered' | 'no-pump' | 'no-water' | 'none'
   none: 'ボイラーに水を入れる管がありません。タンクに管かポンプをつなぎ、水を入れ続けてください',
 }
 
-/** 蒸気エンジンの付いている向き（SteamEngineBlock.getFacing）。床なら上、天井なら下、壁なら facing */
-export function engineAttachedDirection(state: BlockState): Direction | null {
-  const face = state.properties.face
-  if (face === 'floor') return 'up'
-  if (face === 'ceiling') return 'down'
-  const facing = state.properties.facing
-  return facing && isDirection(facing) ? facing : null
-}
 
 /**
  * 保存された powered_shaft を回す蒸気エンジンがあるか（ST-SOURCE-STEAM-ENGINE-VALID。PoweredShaftBlock.stillValid）。
@@ -381,17 +378,18 @@ export function runningSteamEngines(
       // ポンプが送る量で、水による段階の上限を決める（ST-RUN-BOILER-WATER-FLOW）。回転数がまだなければ足りるとみなす
       const members = new Set(group.members.map(key))
       const speed = flow.speed
-      const pressure = speed && new PipePressure(bp, speed, flow.range)
+      const pressure = speed && new PipePressure(bp, speed, flow.range, { tags, placeSources: flow.placeSources })
       // 水を通さないスマートな液体の管の先の行き先は数えない（TP-SMART-FLUID-PIPE）
       const passes = (pipe: Vec3): boolean => testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), WATER, undefined, null).pass
-      const supply = pressure && pressure.supplyFrom(water.sources, (p) => members.has(key(p)), passes)
+      const supply = pressure && pressure.supplyFrom(water.sources, (p) => members.has(key(p)), passes, WATER)
       for (const u of water.unknownFilters) flow.notes.push({ message: `${u.text}ので、水を通すとした`, pos: u.pos })
       if (supply) forWater = Math.min(MAX_BOILER_LEVEL, Math.floor(Math.ceil(supply.perTick) / BOILER_WATER_PER_LEVEL))
       flow.levels.set(key(group.min), forWater)
+      if (pressure) for (const n of pressure.notes()) flow.notes.push({ message: n.text, pos: n.pos })
       if (supply) {
         flow.notes.push({ message: 'ボイラーの水の出どころは尽きないとした', pos: group.min })
         if (supply.shared) {
-          flow.notes.push({ message: '水の管の行き先が2つ以上あるので、ほかの行き先（スパウト・ベイスンなど）も受け取り続けるとして、送る量を分けた', pos: group.min })
+          flow.notes.push({ message: '水の管の行き先が2つ以上あり、使う量が決まらない行き先（物の届くスパウト・ベイスン・ホースプーリー・ほかの Mod のブロックなど）は受け取り続けるとして、送る量を分けた', pos: group.min })
         }
         if (forWater === 0) {
           issues.push({
