@@ -12,6 +12,7 @@ import {
   MemoryJarCache,
   ModpackLoadAbortedError,
   ModpackLoader,
+  modVersionsOf,
   type JarScanner,
   type ModpackLoadProgress,
 } from './modpackLoader'
@@ -382,6 +383,22 @@ describe('jarCacheKey', () => {
   })
 })
 
+describe('modVersionsOf（#338）', () => {
+  it('[TP-KJS-CREATE-VERSION] jar に書いた Mod の版を、Mod の ID ごとにまとめる（版の分からない Mod は入れない）', () => {
+    expect(
+      modVersionsOf([
+        { mods: [{ modId: 'kubejs', name: 'KubeJS', version: '2101.7.2-build.381', jar: 'mods/kubejs.jar' }] },
+        {
+          mods: [
+            { modId: 'kubejs_create', name: 'KubeJS Create', version: '2101.3.1', jar: 'mods/kjsc.jar' },
+            { modId: 'unknown', name: 'X', version: null, jar: 'mods/x.jar' },
+          ],
+        },
+      ]),
+    ).toEqual({ kubejs: '2101.7.2-build.381', kubejs_create: '2101.3.1' })
+  })
+})
+
 describe('ModpackLoader（KubeJS のスクリプトを動かす。#145）', () => {
   const json = (v: unknown) => strToU8(JSON.stringify(v))
   function createJar(): Uint8Array {
@@ -417,6 +434,20 @@ describe('ModpackLoader（KubeJS のスクリプトを動かす。#145）', () =
     expect(book.itemTags['c:grain']).toEqual(['minecraft:wheat', 'minecraft:rice'])
     expect(book.scriptsChangeRecipes).toBe(false)
     expect(book.scripts).toMatchObject({ files: 2, added: 1, removed: 1, replaced: 0, errors: [], failed: null })
+  })
+
+  it('[TP-KJS-CREATE-VERSION] jar に書いた Mod の版を、スクリプトを動かすときに渡す（#338）', async () => {
+    const { inlineScriptRunner } = await import('./kubejsScripts/runScripts')
+    const kjsCreate = fakeJar({ neoforgeMods: [{ modId: 'kubejs_create', displayName: 'KubeJS Create', version: '2101.3.1' }] })
+    const source = new MemoryFileSource([['mods/create.jar', createJar()], ['mods/kubejs-create.jar', kjsCreate], ...Object.entries(scripts)])
+    let versions: unknown = null
+    await new ModpackLoader(source, {
+      scripts: (input) => {
+        versions = input.modVersions
+        return inlineScriptRunner(input)
+      },
+    }).load()
+    expect(versions).toEqual({ kubejs_create: '2101.3.1' })
   })
 
   it('ScriptRunner がなければスクリプトは動かさず、レシピを変えるスクリプトがあることだけを知らせる', async () => {

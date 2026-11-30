@@ -7,7 +7,9 @@
 // sequenced_assembly は組み立て工程。段のレシピも読む（#308。TP-SEQ-READ）。
 
 import { craftingJsonFromScript, snakeCase } from '../kubejsScripts/scriptRecipes'
+import { kubejsVersionLine } from '../kubejsScripts/scriptTypes'
 import {
+  ScriptItem,
   itemOf,
   toFluidIngredientList,
   toFluidIngredients,
@@ -117,6 +119,59 @@ function legacySteps(ctx: RecipeScriptContext, values: readonly unknown[]): Proc
   return list.length > 0 ? list : null
 }
 
+/**
+ * スクリプトの Create のレシピに当てはめる kubejs-create の決まり（TP-KJS-CREATE-VERSION。#338）。
+ * - `1802`：1.18 の kubejs-create（1802.2.4 で確かめた）
+ * - `2101`：1.21.1 の kubejs-create（2101.3.1 と KubeJS 2101.7.2 で確かめた）
+ * - `unconfirmed`：1902・2001（KubeJS 本体を見ていない）と、版の分からない 1.19 からの書き方
+ */
+type KubeJsCreateRules = '1802' | '2101' | 'unconfirmed'
+
+/** Modpack の jar の kubejs-create の版で決める。jar の版が分からなければ、イベントの書き方（`onEvent` なら 1802）で決める */
+function kubejsCreateRules(ctx: RecipeScriptContext): KubeJsCreateRules {
+  const line = kubejsVersionLine(ctx.modVersion('kubejs_create'))
+  if (line === '1802' || line === '2101') return line
+  if (line !== null) return 'unconfirmed'
+  return ctx.legacy ? '1802' : 'unconfirmed'
+}
+
+/**
+ * 1.21.1 の kubejs-create の段（TP-KJS-SEQ。#338）。段の値は前から順に、レシピの値なら足したレシピから外す
+ * （KubeJS 2101 の `NestedRecipeComponent` が `newRecipe = false` にし、`applyChanges` で外す）。レシピの値でないもの
+ * （スクリプトのオブジェクト `{ type: … }` など）があれば、そこでエラーになり組み立て工程を作らない（後の段のレシピは残る）。
+ * 段に使えない種類のレシピがあれば、KubeJS は工程を作るが Create が読み込めないので、工程を作らない（段のレシピはどれも足さない）
+ */
+function schemaSteps(ctx: RecipeScriptContext, values: readonly unknown[]): ProcessingRecipe[] | null {
+  const list: ProcessingRecipe[] = []
+  for (const v of values) {
+    const recipe = ctx.take(v)
+    if (!recipe) return null
+    list.push(recipe)
+  }
+  return stepList(list)
+}
+
+/** 1.21.1 の kubejs-create の確率（`KubeCreateOutput`）。0〜1 に抑える。数でなければ 1 */
+function clampChance(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.min(Math.max(value, 0), 1) : 1
+}
+
+/**
+ * 1.21.1 の kubejs-create のできる物（`create:processing_output`。TP-KJS-ITEMS）。確率は 0〜1 に抑え、
+ * `{ output, chance }` の形も読む（`KubeCreateOutput.wrapProcessingOutput`）。液体は除く
+ */
+function processingOutputs(value: unknown): RecipeResult[] {
+  const list = Array.isArray(value) ? value : [value]
+  return toWeightedResults(
+    list.map((v: unknown) => {
+      if (typeof v !== 'object' || v === null || v instanceof ScriptItem || Array.isArray(v) || !('chance' in v)) return v
+      const o = v as Record<string, unknown>
+      const base = itemOf('output' in o ? o.output : o)
+      return base.id === 'minecraft:air' ? v : new ScriptItem(base.id, base.count, clampChance(o.chance))
+    }),
+  ).map((r) => ({ ...r, chance: Math.min(r.chance, 1) }))
+}
+
 /** 繰り返しの数。書いていない・読めなければ null */
 function loopsOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) ? value : null
@@ -165,8 +220,19 @@ function withHeat(recipe: ProcessingRecipe, heat: HeatRequirement | null): Proce
   return heat ? { ...rest, heat } : rest
 }
 
-/** `.processingTime(n)` を呼ばないときの処理時間。kubejs-create の初期値（1802 の ProcessingRecipeJS、2001 の ProcessingRecipeSchema） */
+/** `.processingTime(n)` を呼ばないときの処理時間。kubejs-create の初期値（1802 の ProcessingRecipeJS、1902・2001 の ProcessingRecipeSchema。TP-KJS-PROCESSING-TIME） */
 const SCRIPT_PROCESSING_TIME = 100
+/**
+ * 処理時間をいつも書き出す種類（1902〜2101 の kubejs-create の `PROCESSING_TIME_REQUIRED`・`processing_with_time`）。
+ * 1.21.1 では、ほかの種類は書き出さないので Create の初期値 0 になる（TP-KJS-PROCESSING-TIME。#338）
+ */
+const ALWAYS_WRITTEN_TIME_TYPES: readonly string[] = ['crushing', 'cutting', 'milling']
+
+/** スクリプトで足したレシピの処理時間（`.processingTime(n)` を呼ばないとき。1.21.1 は3つ目の引数も） */
+function scriptDuration(type: CreateRecipeType, rules: KubeJsCreateRules, time: unknown): number {
+  if (rules === '2101' && typeof time === 'number' && Number.isFinite(time) && time >= 0) return Math.floor(time)
+  return rules !== '2101' || ALWAYS_WRITTEN_TIME_TYPES.includes(type) ? SCRIPT_PROCESSING_TIME : 0
+}
 
 function read(id: string, type: string, data: Record<string, unknown>): ProcessingRecipe | null {
   if (type === 'mechanical_crafting') {
@@ -221,17 +287,21 @@ function withEmptied(recipe: ProcessingRecipe, fluids: string[], amount: number 
   return { ...recipe, ...(fluids.length > 0 ? { fluidResults: fluids } : {}), ...(amount !== null ? { fluidResultAmount: amount } : {}) }
 }
 
-/** `event.recipes.create.milling(出る物, 材料)`。処理時間は初期値で、`.processingTime(n)` で変わる */
+/**
+ * `event.recipes.create.milling(出る物, 材料)`。処理時間は初期値で、`.processingTime(n)` で変わる。
+ * 1.21.1 は3つ目の引数が処理時間（KubeJS 2101 の引数の並びは、スキーマの値の頭から。TP-KJS-PROCESSING-TIME）
+ */
 function processingBuilder(type: CreateRecipeType): RecipeScriptBuilder {
-  return (ctx, [outputs, inputs]) => {
+  return (ctx, [outputs, inputs, time]) => {
+    const rules = kubejsCreateRules(ctx)
     const { items, tags } = toIngredients(inputs)
     const recipe: ProcessingRecipe = {
       id: ctx.nextId(),
       type: `create:${type}`,
       items,
       tags,
-      duration: SCRIPT_PROCESSING_TIME,
-      results: toResults(outputs),
+      duration: scriptDuration(type, rules, time),
+      results: rules === '2101' ? processingOutputs(outputs) : toResults(outputs),
       ingredients: toIngredientList(inputs),
     }
     // 液体を抜くレシピは、できる液体と量（`Fluid.of('create:honey', 250)`。TP-KJS-FLUIDS。#322）
@@ -257,24 +327,40 @@ const mechanicalCraftingBuilder: RecipeScriptBuilder = (ctx, [output, pattern, k
 /**
  * `event.recipes.create.sequenced_assembly(できる物, 材料, [段のレシピ…])`（1.18 は `createSequencedAssembly`）。
  * 途中の物は `.transitionalItem(…)`、繰り返しは `.loops(n)` で付ける（kubejs-create。TP-SEQ-READ）。
- * 1.18 の書き方のイベントでは、段の読み方と初期値を 1.18 の kubejs-create に合わせる（legacySteps）
+ * 段の読み方と初期値は kubejs-create の版で決める（TP-KJS-SEQ）：1802 は legacySteps と初期値、2101 は schemaSteps と
+ * 4つ目・5つ目の引数（途中の物・繰り返し。書かなければ書き出さない）、ほかは確かめていない版の読み方
  */
-const sequencedBuilder: RecipeScriptBuilder = (ctx, [outputs, input, steps]) => {
+const sequencedBuilder: RecipeScriptBuilder = (ctx, [outputs, input, steps, transit, loopCount]) => {
+  const rules = kubejsCreateRules(ctx)
   const values = Array.isArray(steps) ? steps : [steps]
-  const sequence = ctx.legacy ? legacySteps(ctx, values) : stepList(values.map((s) => ctx.nested(s)))
+  const sequence =
+    rules === '1802' ? legacySteps(ctx, values) : rules === '2101' ? schemaSteps(ctx, values) : stepList(values.map((s) => ctx.nested(s)))
   if (!sequence) return null
   const { items, tags } = toIngredients(input)
-  return {
+  const recipe: ProcessingRecipe = {
     id: ctx.nextId(),
     type: 'create:sequenced_assembly',
     items,
     tags,
     duration: 0,
-    results: weightsToChances(toWeightedResults(outputs)),
+    results: weightsToChances(rules === '2101' ? processingOutputs(outputs) : toWeightedResults(outputs)),
     ingredients: toIngredientList(input).slice(0, 1),
     sequence,
-    ...(ctx.legacy ? { transitionalItem: LEGACY_TRANSITIONAL_ITEM, loops: LEGACY_LOOPS } : {}),
+    ...(rules === '1802' ? { transitionalItem: LEGACY_TRANSITIONAL_ITEM, loops: LEGACY_LOOPS } : {}),
   }
+  return rules === '2101' ? setLoops(setTransitionalItem(recipe, transit), loopCount) : recipe
+}
+
+/** 途中の物を付ける（書いていない・タグ・読めないものは付けない） */
+function setTransitionalItem(recipe: ProcessingRecipe, item: unknown): ProcessingRecipe {
+  const id = item === undefined ? null : toSingleId(item)
+  return id && !id.startsWith('#') ? { ...recipe, transitionalItem: id } : recipe
+}
+
+/** 繰り返しの数を付ける（書いていない・整数でなければ付けない） */
+function setLoops(recipe: ProcessingRecipe, n: unknown): ProcessingRecipe {
+  const loops = loopsOf(n)
+  return loops !== null ? { ...recipe, loops } : recipe
 }
 
 /** 組み立て工程のレシピだけを変える呼び出し（`.transitionalItem(…)`・`.loops(n)`） */
@@ -298,8 +384,15 @@ export const CREATE_RECIPES: RecipeFormat = {
   script: {
     builder,
     prefixedNames: true,
-    // 1.21 の kubejs-create の確率付きの物
-    globals: { CreateItem: { of: (id: unknown, chance?: unknown) => itemOf(id).withChance(chance ?? 1) } },
+    // 1.21 の kubejs-create の確率付きの物。確率は 0〜1 に抑える（`KubeCreateOutput.of`。TP-KJS-ITEMS）
+    globals: {
+      CreateItem: {
+        of: (id: unknown, chance?: unknown) => {
+          const base = itemOf(id)
+          return new ScriptItem(base.id, base.count, clampChance(chance))
+        },
+      },
+    },
     recipeMethods: {
       heated: heatMethod(() => 'heated'),
       superheated: heatMethod(() => 'superheated'),
@@ -307,14 +400,8 @@ export const CREATE_RECIPES: RecipeFormat = {
       // `.keepHeldItem()`（デプロイヤーのレシピで、手の物を減らさない）
       keepHeldItem: (recipe: ProcessingRecipe): ProcessingRecipe =>
         HELD_TYPES.some((t) => recipe.type === `create:${t}`) ? { ...recipe, keepHeldItem: true } : recipe,
-      transitionalItem: sequencedMethod((recipe, [item]) => {
-        const id = toSingleId(item)
-        return id && !id.startsWith('#') ? { ...recipe, transitionalItem: id } : recipe
-      }),
-      loops: sequencedMethod((recipe, [n]) => {
-        const loops = loopsOf(n)
-        return loops !== null ? { ...recipe, loops } : recipe
-      }),
+      transitionalItem: sequencedMethod((recipe, [item]) => setTransitionalItem(recipe, item)),
+      loops: sequencedMethod((recipe, [n]) => setLoops(recipe, n)),
     },
   },
 }

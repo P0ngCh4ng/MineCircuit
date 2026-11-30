@@ -193,6 +193,8 @@ export interface RecipeScriptContext {
   nextId(): string
   /** 1.18 の KubeJS のイベント（`onEvent('recipes', …)` で登録したもの）を動かしている（TP-SEQ-READ） */
   readonly legacy: boolean
+  /** Modpack の jar に書いた Mod の版（`kubejs_create` → `2101.3.1`）。Mod がない・版が分からなければ null（TP-KJS-CREATE-VERSION。#338） */
+  modVersion(modId: string): string | null
   /**
    * スクリプトが作ったレシピの値なら、足したレシピから外して返す（1.18 の kubejs-create の `dontAdd`。TP-SEQ-READ）。
    * レシピの値でなければ null（何も外さない）

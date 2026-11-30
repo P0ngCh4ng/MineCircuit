@@ -4,6 +4,9 @@
 import type { CraftingIngredient, FluidIngredient, RecipeResult } from '../recipes/recipeFormat'
 import { isSvalInternalName } from './svalNames'
 
+/** KubeJS 2101 の `.withChance(…)` のエラー（`ItemStackKJS.withChance` の文を短くしたもの） */
+export const KUBEJS_2101_NO_CHANCE = '.withChance() は Minecraft 1.21 の KubeJS では使えません（CreateItem.of(物, 確率) を使う）'
+
 /**
  * 作り物の `Item.of` などが返す値。スクリプトからは `.withChance(c)` などで変える。
  * 知らない項目（`.ignoreNBT()`・`.or(…)` など）は、自分を返す関数にする（そこでファイルが止まらないように）
@@ -15,6 +18,11 @@ export class ScriptItem {
     readonly count: number = 1,
     /** 確率。組み立て工程のできる物は重み（1 を超える。#308）なので、ここでは 1 で抑えない（toResults が抑える） */
     readonly chance: number = 1,
+    /**
+     * `.withChance(…)` を受け付けない（KubeJS 2101 の物。`ItemStackKJS.withChance` はエラーを投げる。TP-KJS-ITEMS。#338）。
+     * スクリプトに返す物（`Item.of`・`Ingredient.of`）だけに付ける
+     */
+    readonly noChance: boolean = false,
   ) {
     return new Proxy(this, {
       get: (target, key, receiver) => {
@@ -25,11 +33,12 @@ export class ScriptItem {
   }
 
   withChance(chance: unknown): ScriptItem {
+    if (this.noChance) throw new Error(KUBEJS_2101_NO_CHANCE)
     return new ScriptItem(this.id, this.count, typeof chance === 'number' && Number.isFinite(chance) ? Math.max(chance, 0) : 1)
   }
 
   withCount(count: unknown): ScriptItem {
-    return new ScriptItem(this.id, positiveInt(count) ?? 1, this.chance)
+    return new ScriptItem(this.id, positiveInt(count) ?? 1, this.chance, this.noChance)
   }
 
   /** 1.18 の KubeJS の別名 */
@@ -115,6 +124,13 @@ export function itemOf(id: unknown, count?: unknown): ScriptItem {
   const base = id instanceof ScriptItem ? id : typeof id === 'string' ? parseItemString(id) : (toScriptItems(id)[0] ?? null)
   if (!base) return new ScriptItem('minecraft:air')
   return typeof count === 'number' ? base.withCount(count) : base
+}
+
+/** スクリプトに返す物を、`.withChance(…)` を受け付けない物にする（KubeJS 2101。配列はそれぞれ）。物でなければそのまま */
+export function withoutChance<T>(value: T): T {
+  if (value instanceof ScriptItem) return new ScriptItem(value.id, value.count, value.chance, true) as T
+  if (Array.isArray(value)) return value.map((v: unknown) => withoutChance(v)) as T
+  return value
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {

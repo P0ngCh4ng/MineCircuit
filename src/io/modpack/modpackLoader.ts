@@ -151,6 +151,16 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e)
 }
 
+/**
+ * jar に書いた Mod の版（Mod の ID → 版）。版の分からない Mod は入れない。同じ Mod が2つあれば、jar の名前順で後のもの
+ * （KubeJS の版ごとの決まりを選ぶのに使う。docs/create-throughput.md の TP-KJS-CREATE-VERSION。#338）
+ */
+export function modVersionsOf(summaries: readonly Pick<JarSummary, 'mods'>[]): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const s of summaries) for (const m of s.mods) if (m.version !== null) out[m.modId] = m.version
+  return out
+}
+
 export class ModpackLoader {
   private readonly source: FileSource
   private readonly cache: JarCache | null
@@ -352,6 +362,7 @@ export class ModpackLoader {
       fluidTags: base.fluidTags,
       modIds: [...modIds].sort(),
       fluidBucket: kubejsFluidBucket(vanilla?.status.version ?? null, modIds),
+      modVersions: modVersionsOf(summaries),
     })
   }
 

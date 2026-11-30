@@ -30,6 +30,19 @@ export interface ScriptRunInput {
    * 分からない版なら null（量が分からないとする）。省略は null と同じ
    */
   readonly fluidBucket?: number | null
+  /**
+   * Modpack の Mod の版（Mod の ID → jar に書いた版。`kubejs` → `2101.7.2-build.381`）。版の分からない Mod は入れない。
+   * KubeJS と、Mod の KubeJS の連携（kubejs-create など）の版ごとの決まりを選ぶのに使う（TP-KJS-CREATE-VERSION。#338）。省略は空と同じ
+   */
+  readonly modVersions?: Readonly<Record<string, string>>
+}
+
+/**
+ * KubeJS と、その連携の Mod の版の系統（`2101.7.2-build.381` → `2101`、`1802.2.4-build.23` → `1802`）。
+ * 版の頭の4桁の数（Minecraft の版を表す）。読めなければ null（TP-KJS-CREATE-VERSION）
+ */
+export function kubejsVersionLine(version: string | null | undefined): string | null {
+  return /^(\d{4})\./.exec(version ?? '')?.[1] ?? null
 }
 
 /**
