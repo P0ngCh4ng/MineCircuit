@@ -892,6 +892,11 @@ class CreateStressPlugin implements CalcPlugin {
 - レシピの処理時間を使う機械（石臼・粉砕ホイール・ソー・ミキサー）のために、`CalcModpack` に `recipeBook?(): Promise<RecipeBook>` を足す。持たない実装もあるので省略できる。
 - レシピは jar の読み込みのときに `data/<namespace>/recipes/`（1.21 は `recipe/`）から、読み方の表（上の「レシピ（Mod ごとの読み方）」）にある種類だけを材料と処理時間に縮めて `JarSummary.recipes` に入れる。形を変えたので保存の版を 3 にした。
 - Modpack の `kubejs/data/` のレシピは jar より優先する。`kubejs/server_scripts/` のスクリプトは動かして、レシピとタグの変更を集める（下の「KubeJS のスクリプトを動かす」）。
+- **データパック（#334）。** 利用者が画面で選んだワールドの `saves/<ワールド>/datapacks/` と、データパックを足す Mod（1.21.1 の OpenLoader）のフォルダを読む（`io/modpack/dataPacks.ts`）。読むのは選んだ Modpack のフォルダの中だけで、Tauri の許可も外部への通信も足さない。
+  - ワールドは `ModpackLoader` の `world` で渡す（既定は null で、ワールドのデータパックは読まない）。画面の状態（選んだワールド）は `view/stores/modpackContent.ts` が持ち、変わると読み直す。Modpack を選び直すと null に戻す。
+  - 並びは `level.dat` の `Data.DataPacks` で決める（NBT は `io/nbt/` で読む）。フォルダのパックの `data/` は `kubejs/data/` と同じ処理（`readDataFolder`）で読み、zip のパックは jar と同じく開いて保存する（保存の鍵は `datapack|<パス>`。zip の中に `pack.mcmeta`・`data/` があるかを `JarSummary.packFiles` に持つので、保存の版を 18 にした）。エンチャントと NeoForge の物の data map（#333）も、`kubejs/data/` と同じく読み、レシピと同じ順に重ねる。
+  - レシピとタグは、jar → データパックと `kubejs/data/`（版で決まる順）の順に重ねる（`modpack.ts` の `recipeSourceOrder`）。スクリプトに渡すレシピとタグも同じ。レシピのファイルの ID は `RecipeOrderInfo.ids` に入れ、ゲームがレシピを探す順に使う。
+  - 選んだワールドと読んだパック・読まなかったパックは `RecipeBook.dataPacks`（`DataPackSummary`）に持ち、計算プラグインが仮定に載せる（`calc/dataPackAssumptions.ts`）。規則は create-throughput.md の TP-RECIPE-DATAPACKS。
 - タグはアイテム・ブロック・液体の3種類を同じ形（`ItemTagFiles`。`io/modpack/itemTags.ts`）で読み、`JarSummary`・kubejs/data・スクリプトの入出力（`ScriptRunInput`・`ScriptRunOutput`）に種類ごとに持つ。`RecipeBook` は入れ子をたどって平らにした `itemTags`・`fluidTags`・`blockTags` を持つ（#310。ブロックのタグを足したので保存の版を 13 にした）。集め方の規則は [create-throughput.md](create-throughput.md)「タグの集め方」。
 - 計算の側は、規則に使うタグを Mod の場所に置く（Create は `calc/create/createBlockTags.ts`）。タグの名前は Mod ごとのものなので、共通の層には置かない。
 - `RecipeBook.tagOwners` は、タグを読んだ jar の Mod の ID（本体の jar を読めたら `minecraft`）。計算の側は、タグの namespace の Mod がここにあれば Modpack のタグだけで決め、なければ内蔵の表で補う（create-throughput.md の `TP-TAG-BLOCK`。#316）。
@@ -924,7 +929,7 @@ interface Flow {
 - 区別のある物が、区別を見ない機械（石臼など）に届いたときは、ゲームと同じく ID でレシピを探す（ゲームのレシピも NBT を見ない）。
 - フィルター（`calc/create/itemFilter.ts`）には、ID だけでなく物（`FilterItem`：ID・区別・保存されたアイテムスタックの NBT）を渡せる。属性フィルターは、区別のある物を「属性に関わる NBT を持たない物」として照らし、デプロイヤーの手の物のように設計図に保存された物は、その NBT で照らす（create-throughput.md の `TP-FILTER-ATTRIBUTE`。#323）。ID だけを渡したときは、NBT が分からない物として扱う。
 - 物の通り道（`createItemPath.ts`）は、フィルターを照らすどの所でも、流れる物から作った `FilterItem` を渡す（#328）。流れる物（`Flow`・`ItemArrival`・`ItemOutput`）は、区別のほかに、分かっている NBT（`nbt`：`calc/create/itemNbt.ts` の `KnownItemNbt`）を持てる。レシピの結果（`RecipeResult.nbt`：SNBT と、アイテムスタックの `tag`・`components` のどちらに入るか）を読み込みで持ち、計算はそれを NBT にして運ぶ。足し合わせる鍵と輪を見る鍵には、区別と同じく NBT の鍵も入れる。SNBT の読み書きは `io/nbt/snbt.ts`。`RecipeResult` の形を変えたので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 16 にした。
-- 属性フィルターが使う物のデータ（#333）：エンチャントの最大のレベル（`data/<ns>/enchantment/`）と NeoForge の物の data map（`data/neoforge/data_maps/item/` の `furnace_fuels`・`compostables`）を、`io/modpack/itemData.ts` で読む。`JarSummary.itemData`・kubejs/data の結果に持ち、`Modpack` が本体の jar → jar → kubejs/data の順にまとめて `RecipeBook.itemData`（`ItemDataFiles`：エンチャントの ID → 最大のレベル、data map の ID → ファイルの並び）にする。data map は物の ID とタグを書いたままの形で持ち、タグで照らすのは計算の側（`calc/create/itemDataMaps.ts`）。jar の要約の形が変わったので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 17 にした。規則は create-throughput.md の `TP-FILTER-ATTRIBUTE`「物のデータ」。
+- 属性フィルターが使う物のデータ（#333）：エンチャントの最大のレベル（`data/<ns>/enchantment/`）と NeoForge の物の data map（`data/neoforge/data_maps/item/` の `furnace_fuels`・`compostables`）を、`io/modpack/itemData.ts` で読む。`JarSummary.itemData`・kubejs/data の結果に持ち、`Modpack` が本体の jar → jar → データパックと kubejs/data（TP-RECIPE-DATAPACKS の順。#334）の順にまとめて `RecipeBook.itemData`（`ItemDataFiles`：エンチャントの ID → 最大のレベル、data map の ID → ファイルの並び）にする。data map は物の ID とタグを書いたままの形で持ち、タグで照らすのは計算の側（`calc/create/itemDataMaps.ts`）。jar の要約の形が変わったので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 17 にした。規則は create-throughput.md の `TP-FILTER-ATTRIBUTE`「物のデータ」。
 
 **レシピの読み込み（#308）。** `ProcessingRecipe` に、組み立て工程とデプロイヤーのための省略できる項目を足す。読む種類に `create:sequenced_assembly`・`create:deploying`・`create:item_application`・`create:sandpaper_polishing` を足したので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 14 にした。
 
@@ -942,6 +947,7 @@ interface ProcessingRecipe {
 - 段のレシピは書いてあるまま持つ。ゲームが読み込みでする「段の1つ目の材料を途中の物（最初の段は途中の物か工程の材料）に置き換える」と「段の ID を `<工程の ID>_step_<番号>` にする」は、計算（`calc/create/sequencedAssembly.ts`）でする。KubeJS のスクリプトでは `.transitionalItem(…)` を工程を作ったあとに付けるので、読み込みでは置き換えられない。
 - KubeJS のスクリプトで、ほかのレシピの中に書いたレシピ（組み立て工程の段の `event.recipes.create.deploying(…)`）は、作り物の KubeJS の `RecipeScriptContext.nested`（または `take`）で取り出し、それだけのレシピとしては足さない。`RecipeScriptContext.legacy` は 1.18.2 の書き方（`onEvent`）で足したかを表し、組み立て工程の初期値（途中の物・繰り返す回数）を kubejs-create 1802 に合わせるのに使う（create-throughput.md の TP-KJS-SEQ。#324）。
 - **ゲームがレシピを探す順（#324）。** 同じ材料に合うレシピが複数あるとき、ゲームはレシピの表（Java の HashMap）の並びで最初のものを使う。並びはレシピの ID のハッシュと表の大きさ（レシピの数で決まる）で決まるので、`RecipeBook.order`（`RecipeOrderInfo`：Minecraft の版、KubeJS の有無、レシピのファイルの数）を読み込みで持つ。ファイルの数は jar の要約の `recipeFiles`（`recipes/` と `recipe/` の ID。版で使うフォルダが違う）と KubeJS のデータパックから数えるので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 15 にした。並べるのは Mod によらない `calc/recipeOrder.ts`（`gameRecipeOrder`）で、順が分からないときは名前順にして理由を返す。規則は create-throughput.md の TP-RECIPE-ORDER。
+  - 同じ入れ物に入るレシピの順（#334）：`RecipeOrderInfo.ids`（すべてのレシピのファイルの ID）から、ゲームがファイルを読む順に Java の `HashMap` へ入れた並びを作り直す（`javaHashMapOrder`。表を大きくする・入れ物を木にする・木をやめるまで、JDK の処理のとおり）。作った並びは `RecipeOrderInfo` ごとに覚える。KubeJS があるときは入れる順が分からないので、同じ入れ物なら理由を返す。
 - 醸造の組み合わせ（Minecraft の `PotionBrewing`）は、データのファイルにないので、Create の計算の中の表（`calc/create/potionBrewing.ts`）に事実として持つ。出典は README の「注記」。
 
 #### KubeJS のスクリプトを動かす（#145）

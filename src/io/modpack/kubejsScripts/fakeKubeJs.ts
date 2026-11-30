@@ -92,6 +92,8 @@ export class FakeKubeJs {
   readonly replacedIds = new Set<string>()
 
   private readonly modIds: ReadonlySet<string>
+  /** 量を書かない液体の量（TP-KJS-FLUIDS。#334） */
+  private readonly fluidBucket: number | null
   private readonly unsupported = new Map<string, number>()
   private readonly recipeHandlers: Handler[] = []
   /** タグのイベント。kind はタグの種類 */
@@ -115,6 +117,7 @@ export class FakeKubeJs {
     this.blockTags = copy(input.blockTags)
     this.fluidTags = copy(input.fluidTags)
     this.modIds = new Set(input.modIds)
+    this.fluidBucket = input.fluidBucket ?? null
   }
 
   /** 再現しなかった呼び出しを数える */
@@ -185,9 +188,10 @@ export class FakeKubeJs {
     }
     const fluid = new Proxy(Object.create(null) as Record<string, unknown>, {
       get: (_t, key) => {
-        // `Fluid.of(id, 量)`・`Fluid.water(量)`（TP-KJS-FLUIDS）
-        if (key === 'of') return (id: unknown, amount?: unknown) => new ScriptFluid(String(id), fluidAmountOf(amount))
-        if (typeof key === 'string') return (amount?: unknown) => new ScriptFluid(`minecraft:${key}`, fluidAmountOf(amount))
+        // `Fluid.of(id, 量)`・`Fluid.water(量)`（TP-KJS-FLUIDS）。量を書かなければ、その版の 1 バケツ（#334）
+        const amountOf = (amount: unknown) => (amount === undefined ? this.fluidBucket : fluidAmountOf(amount))
+        if (key === 'of') return (id: unknown, amount?: unknown) => new ScriptFluid(String(id), amountOf(amount))
+        if (typeof key === 'string') return (amount?: unknown) => new ScriptFluid(`minecraft:${key}`, amountOf(amount))
         return undefined
       },
     })

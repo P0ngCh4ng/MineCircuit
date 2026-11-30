@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessingRecipe } from '../recipes'
 import { runKubeJsScripts } from './runScripts'
-import type { ScriptRunInput } from './scriptTypes'
+import { kubejsFluidBucket, type ScriptRunInput } from './scriptTypes'
 
 const wheat: ProcessingRecipe = {
   id: 'create:milling/wheat',
@@ -612,5 +612,31 @@ describe('runKubeJsScripts の液体の量（#322）', () => {
     expect(byId(out, 'pack:cof')).toMatchObject({ fluidResults: ['minecraft:lava'], fluidResultAmount: 1000 })
     expect(byId(out, 'pack:cnone')).toMatchObject({ fluidResults: ['minecraft:lava'] })
     expect(byId(out, 'pack:cnone')).not.toHaveProperty('fluidResultAmount')
+  })
+
+  it('[TP-KJS-FLUIDS] 量を書かない Fluid.of(id)・Fluid.water() は、その版の 1 バケツ（#334）', () => {
+    const scripts = {
+      'drain.js': `
+        ServerEvents.recipes(e => {
+          e.recipes.create.emptying([Fluid.of('create:tea')], 'pack:cup').id('pack:of')
+          e.recipes.create.emptying([Fluid.water()], 'pack:bucket').id('pack:water')
+          e.recipes.create.emptying([Fluid.of('create:honey', 'x')], 'pack:comb').id('pack:bad')
+        })
+      `,
+    }
+    const out = run(scripts, { fluidBucket: 81000 })
+    expect(byId(out, 'pack:of')).toMatchObject({ fluidResults: ['create:tea'], fluidResultAmount: 81000 })
+    expect(byId(out, 'pack:water')).toMatchObject({ fluidResults: ['minecraft:water'], fluidResultAmount: 81000 })
+    // 量に数でないものを書いたときは、量が分からない
+    expect(byId(out, 'pack:bad')).not.toHaveProperty('fluidResultAmount')
+    expect(byId(run(scripts, { fluidBucket: null }), 'pack:of')).not.toHaveProperty('fluidResultAmount')
+  })
+
+  it('[TP-KJS-FLUIDS] 1 バケツの量は、1.21.1 は 1000、1.18.2 の Fabric は 81000。ほかは分からない', () => {
+    expect(kubejsFluidBucket('1.21.1', new Set())).toBe(1000)
+    expect(kubejsFluidBucket('1.18.2', new Set(['fabric', 'kubejs']))).toBe(81000)
+    expect(kubejsFluidBucket('1.18.2', new Set(['forge']))).toBeNull()
+    expect(kubejsFluidBucket('1.20.1', new Set(['fabric']))).toBeNull()
+    expect(kubejsFluidBucket(null, new Set())).toBeNull()
   })
 })

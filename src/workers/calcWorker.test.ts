@@ -208,6 +208,9 @@ describe('計算の Worker', () => {
           blockTags: { 'create:fan_transparent': [`${name}:bars`] },
           fluidTags: { 'c:water': ['minecraft:water'] },
           tagOwners: ['create', 'minecraft'],
+          // 順（TP-RECIPE-ORDER）とデータパック（TP-RECIPE-DATAPACKS）も渡す（#334）
+          order: { minecraft: '1.21.1', kubejs: false, files: 1, ids: [`${name}:x`] },
+          dataPacks: { world: 'W', worlds: 1, packs: ['file/p'], skipped: [] },
         }
       },
     })
@@ -215,7 +218,7 @@ describe('計算の Worker', () => {
       ...noopCalcPlugin(),
       run: async (_bp, ctx) => {
         const book = await ctx.pack?.recipeBook?.()
-        const text = `${book?.blockTags?.['create:fan_transparent']?.join()}/${book?.fluidTags?.['c:water']?.join()}/${book?.tagOwners?.join()}`
+        const text = `${book?.blockTags?.['create:fan_transparent']?.join()}/${book?.fluidTags?.['c:water']?.join()}/${book?.tagOwners?.join()}/${book?.order?.ids?.join()}/${book?.dataPacks?.packs.join()}`
         return { summary: [{ label: 'タグ', value: resolved(text, 'modpack') }], issues: [], assumptions: [] }
       },
     }
@@ -223,13 +226,13 @@ describe('計算の Worker', () => {
     const backend = new WorkerCalcBackend(worker)
     const a = packOf('a')
     const value = (o: Awaited<ReturnType<typeof backend.run>>) => (o[0]?.status === 'ok' ? o[0].result.summary[0].value.value : null)
-    expect(value(await backend.run({ blueprint: bp, pack: a, ports: [] }))).toBe('a:bars/minecraft:water/create,minecraft')
-    expect(value(await backend.run({ blueprint: bp, pack: a, ports: [] }))).toBe('a:bars/minecraft:water/create,minecraft')
+    expect(value(await backend.run({ blueprint: bp, pack: a, ports: [] }))).toBe('a:bars/minecraft:water/create,minecraft/a:x/file/p')
+    expect(value(await backend.run({ blueprint: bp, pack: a, ports: [] }))).toBe('a:bars/minecraft:water/create,minecraft/a:x/file/p')
     expect(asked).toEqual(['a'])
     // Modpack が変われば問い合わせ直し、前のものは捨てる
     const b = packOf('b')
-    expect(value(await backend.run({ blueprint: bp, pack: b, ports: [] }))).toBe('b:bars/minecraft:water/create,minecraft')
-    expect(value(await backend.run({ blueprint: bp, pack: a, ports: [] }))).toBe('a:bars/minecraft:water/create,minecraft')
+    expect(value(await backend.run({ blueprint: bp, pack: b, ports: [] }))).toBe('b:bars/minecraft:water/create,minecraft/b:x/file/p')
+    expect(value(await backend.run({ blueprint: bp, pack: a, ports: [] }))).toBe('a:bars/minecraft:water/create,minecraft/a:x/file/p')
     expect(asked).toEqual(['a', 'b', 'a'])
     expect(worker.sent.filter((m) => m.type === 'recipes-reply')).toHaveLength(3)
   })

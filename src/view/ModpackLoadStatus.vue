@@ -9,7 +9,16 @@ const summary = computed(() => {
   const pack = content.pack
   if (!pack) return null
   const packs = pack.langPacks.length > 0 ? `リソースパックなど ${pack.langPacks.length} 個の翻訳も読みました。` : ''
-  return `Mod ${pack.mods.length} 個（jar ${pack.jarCount} 個）を読みました。${packs}表示名は日本語 ${pack.displayNameCount('ja_jp')} 件、英語 ${pack.displayNameCount('en_us')} 件です。`
+  const dataPacks = pack.dataPacks.length > 0 ? `データパック ${pack.dataPacks.length} 個のレシピとタグも読みました。` : ''
+  return `Mod ${pack.mods.length} 個（jar ${pack.jarCount} 個）を読みました。${packs}${dataPacks}表示名は日本語 ${pack.displayNameCount('ja_jp')} 件、英語 ${pack.displayNameCount('en_us')} 件です。`
+})
+
+/** データパックを読むワールドの選択（TP-RECIPE-DATAPACKS。#334）。空文字は「読まない」 */
+const chosenWorld = computed({
+  get: () => content.world ?? '',
+  set: (v: string) => {
+    content.world = v === '' ? null : v
+  },
 })
 </script>
 
@@ -30,6 +39,13 @@ const summary = computed(() => {
     </template>
     <p v-else-if="content.phase === 'loaded' && summary" class="note" role="status">{{ summary }}</p>
     <p v-else-if="content.phase === 'error'" class="note error" role="alert">{{ content.message }}</p>
+    <label v-if="content.worlds.length > 0" class="note world">
+      データパックを読むワールド
+      <select v-model="chosenWorld" :disabled="content.phase === 'loading'">
+        <option value="">読まない</option>
+        <option v-for="w in content.worlds" :key="w" :value="w">{{ w }}</option>
+      </select>
+    </label>
     <details v-if="content.pack && content.pack.problems.length > 0" class="note">
       <summary>読めなかったファイルが {{ content.pack.problems.length }} 個あります（ほかの Mod は使えます）</summary>
       <ul>
@@ -55,6 +71,12 @@ const summary = computed(() => {
 
 .error {
   opacity: 1;
+}
+
+.world {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 progress {

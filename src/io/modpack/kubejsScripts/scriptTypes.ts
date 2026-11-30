@@ -25,6 +25,23 @@ export interface ScriptRunInput {
   readonly fluidTags: ItemTagFiles
   /** Modpack の Mod の ID（`Platform.isLoaded` の答え） */
   readonly modIds: readonly string[]
+  /**
+   * 量を書かない `Fluid.of(id)`・`Fluid.water()` の量（1 バケツ。TP-KJS-FLUIDS。#334）。
+   * 分からない版なら null（量が分からないとする）。省略は null と同じ
+   */
+  readonly fluidBucket?: number | null
+}
+
+/**
+ * KubeJS が量を書かない液体に使う 1 バケツの量（TP-KJS-FLUIDS。#334）。
+ * - 1.18.2：Architectury の `FluidStack.bucketAmount()`。Fabric（Mod の ID `fabric`）は 81000 droplet。Forge は確かめていないので null
+ * - 1.21.1：KubeJS 2101 の `FluidWrapper` は 1000 mB
+ * - ほかの版：確かめていないので null
+ */
+export function kubejsFluidBucket(minecraft: string | null, modIds: ReadonlySet<string>): number | null {
+  if (minecraft === '1.21.1') return 1000
+  if (minecraft === '1.18.2' && modIds.has('fabric')) return 81000
+  return null
 }
 
 /** アプリで再現しなかった呼び出し1種類 */

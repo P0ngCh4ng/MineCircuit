@@ -136,9 +136,23 @@ export interface RecipeBook {
   readonly order?: RecipeOrderInfo
   /**
    * 物のデータ（エンチャントの最大のレベルと NeoForge の物の data map。io/modpack/itemData.ts。#333）。
-   * Minecraft 本体の jar・jar・kubejs/data/ のものを読み込みの順にまとめたもの。Modpack がなければない
+   * Minecraft 本体の jar・jar・データパック（#334）・kubejs/data/ のものを読み込みの順にまとめたもの。Modpack がなければない
    */
   readonly itemData?: ItemDataFiles
+  /** 読んだデータパック（ワールドのものと、データパックを足す Mod のもの。TP-RECIPE-DATAPACKS。#334）。Modpack がなければない */
+  readonly dataPacks?: DataPackSummary
+}
+
+/** 読んだデータパックのまとめ（TP-RECIPE-DATAPACKS。#334）。計算の仮定に載せる */
+export interface DataPackSummary {
+  /** 読んだワールド（`saves/` の下のフォルダの名前）。選んでいなければ null */
+  readonly world: string | null
+  /** Modpack にあるワールドの数 */
+  readonly worlds: number
+  /** 読んだデータパック（`file/<名前>`・`openloader/<パス>`。優先度の低い順） */
+  readonly packs: readonly string[]
+  /** 読まなかったデータパックとその理由（使わないパック、調べていない Mod のフォルダなど） */
+  readonly skipped: readonly string[]
 }
 
 /**
@@ -155,6 +169,11 @@ export interface RecipeOrderInfo {
    * 読まない種類のものも数え、同じ ID は1つ）。Minecraft 本体の jar を読めていなければ null
    */
   readonly files: number | null
+  /**
+   * そのレシピのファイルの ID（同じ ID は1つ。並びは決めない）。ゲームの表をそのまま作り、同じ入れ物に入るレシピの順も決めるのに使う（#334）。
+   * Minecraft 本体の jar を読めていなければない
+   */
+  readonly ids?: readonly string[]
 }
 
 /** jar・データパックにあるレシピのファイルの ID（読まない種類のものも。TP-RECIPE-ORDER）。フォルダの名前ごと */

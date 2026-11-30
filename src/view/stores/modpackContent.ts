@@ -62,10 +62,14 @@ export const useModpackContentStore = defineStore('modpackContent', () => {
   const phase = ref<ModpackLoadPhase>('idle')
   const progress = ref<ModpackLoadProgress | null>(null)
   const message = ref<string | null>(null)
+  /** データパックを読むワールド（TP-RECIPE-DATAPACKS。#334）。null なら読まない。Modpack を選び直すと null に戻す */
+  const world = ref<string | null>(null)
+  /** Modpack にあるワールド（最後に読み終えたときのもの。読み直しの間も選べるように残す） */
+  const worlds = ref<readonly string[]>([])
 
   let controller: AbortController | null = null
 
-  async function load(source: FileSource | null, gameFolders: readonly GameFolder[]): Promise<void> {
+  async function load(source: FileSource | null, gameFolders: readonly GameFolder[], chosenWorld: string | null): Promise<void> {
     controller?.abort()
     controller = null
     pack.value = null
@@ -73,6 +77,7 @@ export const useModpackContentStore = defineStore('modpackContent', () => {
     message.value = null
     if (!source) {
       phase.value = 'idle'
+      worlds.value = []
       return
     }
     const own = new AbortController()
@@ -85,6 +90,7 @@ export const useModpackContentStore = defineStore('modpackContent', () => {
       signal: own.signal,
       gameFolders,
       scripts: environment.scripts ?? null,
+      world: chosenWorld,
       onProgress: (p) => {
         if (controller === own) progress.value = p
       },
@@ -93,6 +99,7 @@ export const useModpackContentStore = defineStore('modpackContent', () => {
       const result = await loader.load()
       if (controller !== own) return
       pack.value = markRaw(result)
+      worlds.value = result.worlds
       phase.value = 'loaded'
     } catch (e) {
       if (controller !== own || e instanceof ModpackLoadAbortedError) return
@@ -104,8 +111,18 @@ export const useModpackContentStore = defineStore('modpackContent', () => {
   }
 
   watch(
-    () => [modpackStore.source, gameFolderStore.opened] as const,
-    ([source, gameFolders]) => void load(source, gameFolders),
+    () => [modpackStore.source, gameFolderStore.opened, world.value] as const,
+    ([source, gameFolders, chosenWorld], old) => {
+      // ほかの Modpack を選んだら、ワールドの選択を戻す（戻したことでもう一度呼ばれ、そこで読む）
+      if (old && old[0] !== source) {
+        worlds.value = []
+        if (chosenWorld !== null) {
+          world.value = null
+          return
+        }
+      }
+      void load(source, gameFolders, chosenWorld)
+    },
     { immediate: true },
   )
 
@@ -130,8 +147,10 @@ export const useModpackContentStore = defineStore('modpackContent', () => {
     phase,
     progress,
     message,
+    world,
+    worlds,
     displayName,
     /** 選んでいる Modpack を読み直す */
-    reload: () => load(modpackStore.source, gameFolderStore.opened),
+    reload: () => load(modpackStore.source, gameFolderStore.opened, world.value),
   }
 })

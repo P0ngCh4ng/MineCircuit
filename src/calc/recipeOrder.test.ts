@@ -2,11 +2,16 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessingRecipe, RecipeBook, RecipeOrderInfo } from '../io/modpack/recipes'
 import {
+  MIN_TREEIFY_CAPACITY,
+  compareResourceLocations,
   gameRecipeOrder,
   hashMapBucket,
   hashMapCapacity,
+  javaHashMapOrder,
   javaStringHash,
+  largestBucket,
   orderChoiceText,
+  recipeFileReadOrder,
   resourceLocationHash,
   unknownOrder,
 } from './recipeOrder'
@@ -99,8 +104,126 @@ describe('gameRecipeOrder', () => {
     )
     // 表の大きさ 16 では a:z と x:a が同じ入れ物（9）に入る
     const same = gameRecipeOrder(book(v118(10)), [recipe('x:a'), recipe('a:z')])
-    expect(same).toMatchObject({ known: false, reason: 'a:z と x:a が表の同じ入れ物に入り、その中の順が分からない' })
-    expect(orderChoiceText(same)).toBe('ID の名前順で最初の a:z を使った（ゲームが探す順が分からない：a:z と x:a が表の同じ入れ物に入り、その中の順が分からない）')
+    const sameReason = 'a:z と x:a が表の同じ入れ物に入り、その中の順が分からない（レシピのファイルの ID が分からない）'
+    expect(same).toMatchObject({ known: false, reason: sameReason })
+    expect(orderChoiceText(same)).toBe(`ID の名前順で最初の a:z を使った（ゲームが探す順が分からない：${sameReason}）`)
     expect(ids(unknownOrder([b, a], 'x'))).toEqual(['pack:milling/a', 'pack:milling/b'])
+  })
+})
+
+/** HashMap.hash の値 */
+const spread = (id: string) => {
+  const h = resourceLocationHash(id)
+  return (h ^ (h >>> 16)) | 0
+}
+/** `${prefix}${i}` のうち、spread & mask が value になる最初の n 個 */
+const colliding = (prefix: string, mask: number, value: number, n: number) => {
+  const out: string[] = []
+  for (let i = 0; out.length < n; i++) if ((spread(`${prefix}${i}`) & mask) === value) out.push(`${prefix}${i}`)
+  return out
+}
+const fillers = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${i}`)
+/** 全部を入れた表の並びの中で、keys が出てくる順 */
+const orderOf = (all: string[], keys: string[]) => {
+  const set = new Set(keys)
+  return javaHashMapOrder(all).filter((k) => set.has(k))
+}
+
+describe('Java の HashMap を作り直す（#334）', () => {
+  // 期待する並びは、同じキーを JDK 17 と JDK 21 の HashMap に入れて keySet() で並べたもの（どちらも同じ）
+  it('[TP-RECIPE-ORDER] 同じ入れ物の中は入れた順。表を大きくして分けても順は残る', () => {
+    const keys = colliding('t:k', 15, 3, 12)
+    expect(javaHashMapOrder(keys).map((k) => keys.indexOf(k))).toEqual([6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4, 5])
+    // 同じキーは1つ
+    expect(javaHashMapOrder(['a:x', 'a:x', 'b:y'])).toHaveLength(2)
+  })
+
+  it('[TP-RECIPE-ORDER] 9 つ以上集まった入れ物は木にし、表を大きくして分けると戻す', () => {
+    const tree = colliding('t:c', 255, 7, 14)
+    expect(orderOf([...fillers('f:filler/', 40), ...tree, ...fillers('g:more/', 400)], tree)).toEqual([
+      't:c2110', 't:c1384', 't:c1021', 't:c1142', 't:c1263', 't:c2231', 't:c2473',
+      't:c2594', 't:c2352', 't:c1780', 't:c2990', 't:c2077', 't:c2198', 't:c3044',
+    ])
+  })
+
+  it('[TP-RECIPE-ORDER] 同じハッシュのキーは、木の中で ResourceLocation の大小で並べる', () => {
+    const same = Array.from({ length: 16 }, (_, i) => `t:${[0, 1, 2, 3].map((b) => ['Aa', 'BB'][(i >> b) & 1]).join('')}`)
+    expect(new Set(same.map(resourceLocationHash)).size).toBe(1)
+    expect(orderOf([...fillers('f:filler/', 60), ...same, ...fillers('g:more/', 300)], same)).toEqual([
+      't:BBAaAaAa', 't:AaBBAaAa', 't:AaAaAaAa', 't:BBAaAaBB', 't:BBBBAaAa', 't:BBAaBBBB', 't:AaAaBBAa', 't:AaAaBBBB',
+      't:BBAaBBAa', 't:AaBBBBAa', 't:AaBBBBBB', 't:AaBBAaBB', 't:BBBBBBAa', 't:BBBBBBBB', 't:BBBBAaBB', 't:AaAaAaBB',
+    ])
+  })
+
+  it('[TP-RECIPE-ORDER] 木にした入れ物と、表を大きくして分ける入れ物が混ざる', () => {
+    const a = colliding('a:x', 63, 9, 10)
+    const b = colliding('b:y', 63, 9, 10)
+    const c = colliding('c:z', 1023, 9, 12)
+    const all = [...a, ...fillers('f:f', 30), ...b, ...fillers('g:g', 200), ...c, ...fillers('h:h', 2000)]
+    expect(orderOf(all, [...a, ...b, ...c])).toEqual([
+      'c:z37928', 'c:z185', 'c:z32239', 'a:x403', 'a:x425', 'b:y306', 'b:y328', 'c:z36718',
+      'c:z26908', 'c:z33207', 'b:y405', 'a:x106', 'b:y427', 'a:x128', 'b:y449', 'c:z35509',
+      'c:z36839', 'c:z33328', 'b:y504', 'a:x205', 'b:y526', 'a:x227', 'a:x249', 'b:y108',
+      'c:z37807', 'c:z32118', 'c:z33449', 'a:x304', 'a:x326', 'a:x348', 'b:y207', 'b:y229',
+    ])
+  })
+
+  it('ResourceLocation の大小は path、同じなら namespace。ファイルを読む順は <path>.json で比べる', () => {
+    expect(compareResourceLocations('b:a', 'a:b')).toBeLessThan(0)
+    expect(compareResourceLocations('b:a', 'a:a')).toBeGreaterThan(0)
+    expect(compareResourceLocations('stone', 'minecraft:stone')).toBe(0)
+    // `-` は `.` より小さいので、x-y.json が x.json より先
+    expect(recipeFileReadOrder(['a:x', 'a:x-y', 'b:a', 'a:x'])).toEqual(['b:a', 'a:x-y', 'a:x'])
+  })
+
+  it('1つの入れ物に入るキーのいちばん多い数', () => {
+    expect(largestBucket([], 16)).toBe(0)
+    expect(largestBucket(['t:a', ...colliding('t:k', 15, 3, 5)], 16)).toBe(5)
+  })
+})
+
+describe('gameRecipeOrder（同じ入れ物の中の順。#334）', () => {
+  it('[TP-RECIPE-ORDER] KubeJS がなく、レシピのファイルの ID が分かれば、同じ入れ物の中の順も決まる', () => {
+    // 表の大きさ 16 で a:z と x:a は同じ入れ物（9）。ファイルを読む順は recipes/a.json（x:a）が先
+    const info: RecipeOrderInfo = { minecraft: '1.18.2', kubejs: false, files: 2, ids: ['a:z', 'x:a'] }
+    const r = gameRecipeOrder(book(info), [recipe('a:z'), recipe('x:a')])
+    expect(r).toMatchObject({ known: true, reason: null })
+    expect(ids(r)).toEqual(['x:a', 'a:z'])
+    // 2回目は覚えた並びを使う
+    expect(ids(gameRecipeOrder(book(info), [recipe('a:z'), recipe('x:a')]))).toEqual(['x:a', 'a:z'])
+    // 木にした入れ物も決まる
+    const tree = colliding('t:c', 255, 7, 14)
+    const all = [...fillers('f:filler/', 40), ...tree, ...fillers('g:more/', 400)]
+    const big: RecipeOrderInfo = { minecraft: '1.21.1', kubejs: false, files: all.length, ids: all }
+    const expected = orderOf(recipeFileReadOrder(all), tree)
+    expect(ids(gameRecipeOrder(book(big), tree.map((id) => recipe(id))))).toEqual(expected)
+  })
+
+  it('[TP-RECIPE-ORDER] レシピのファイルの一覧にないレシピがあれば、順は分からない', () => {
+    const info: RecipeOrderInfo = { minecraft: '1.18.2', kubejs: false, files: 1, ids: ['a:z'] }
+    expect(gameRecipeOrder(book(info), [recipe('a:z'), recipe('x:a')])).toMatchObject({
+      known: false,
+      reason: 'x:a がレシピのファイルの一覧にない',
+    })
+  })
+
+  it('[TP-RECIPE-ORDER] KubeJS があれば、同じ入れ物の中の順は分からない（理由を付ける）', () => {
+    const two = [recipe('x:a'), recipe('a:z')]
+    const v121: RecipeOrderInfo = { minecraft: '1.21.1', kubejs: true, files: 2, ids: ['a:z', 'x:a'] }
+    expect(gameRecipeOrder(book(v121), two).reason).toBe(
+      'a:z と x:a が表の同じ入れ物に入り、その中の順が分からない（KubeJS は表を空にして、並列に集めたレシピを入れ直すので、入れた順が決まらない）',
+    )
+    const v118: RecipeOrderInfo = { minecraft: '1.18.2', kubejs: true, files: 2, ids: ['a:z', 'x:a'] }
+    expect(gameRecipeOrder(book(v118, two), two).reason).toBe(
+      'a:z と x:a が表の同じ入れ物に入り、その中の順が分からない（KubeJS は、すべてのレシピの表（読まない種類も入るので、数が分からない）の並びで入れ直すので、入れた順が分からない）',
+    )
+  })
+
+  it(`[TP-RECIPE-ORDER] 表が ${MIN_TREEIFY_CAPACITY} より小さく、1つの入れ物に 9 つ以上集まるなら、表の大きさが変わるので分からない`, () => {
+    const keys = colliding('t:k', 15, 3, 9)
+    const info: RecipeOrderInfo = { minecraft: '1.21.1', kubejs: true, files: keys.length, ids: keys }
+    expect(gameRecipeOrder(book(info), [recipe(keys[0]!), recipe(keys[1]!)]).reason).toBe(
+      '表の1つの入れ物に 9 つ以上集まり、入れた順で表の大きさが変わる',
+    )
   })
 })
