@@ -1,0 +1,74 @@
+// デプロイヤーが使うレシピ（docs/create-throughput.md の TP-DEPLOYER-RECIPE。#308）。
+// ベルト・デポの上のデプロイヤーは、下の物と手の物で、紙やすりで磨く・組み立て工程の段・手で使う・物を当てるの順にレシピを探す
+// （`DeployerBlockEntity.getRecipe`）。
+
+import type { CraftingIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
+import type { CreateVersion } from './createVersion'
+import type { SeqStep } from './sequencedAssembly'
+import { recipesOfKind } from './createRecipeTypes'
+import { ingredientAccepts, isManualOnly } from './machineRecipes'
+
+/** 紙やすり（`SandPaperItem`） */
+export const SANDPAPERS: readonly string[] = ['create:sand_paper', 'create:red_sand_paper']
+
+/** デプロイヤーが使うレシピの種類 */
+export type DeployerRecipeKind = 'deploying' | 'item_application' | 'sandpaper_polishing'
+
+/** デプロイヤーが使うレシピ */
+export interface DeployerPick {
+  readonly kind: DeployerRecipeKind
+  readonly recipe: ProcessingRecipe
+  /** 合うレシピが2つ以上あったときの仮定の文。なければ null */
+  readonly tie: string | null
+  /** 組み立て工程の段のレシピなら、その段（TP-SEQ-STEP） */
+  readonly step?: SeqStep
+}
+
+function accepts(ing: CraftingIngredient | undefined, item: string, book: RecipeBook): boolean {
+  return ing !== undefined && ingredientAccepts(ing, item, book)
+}
+
+/** 合うレシピのうち、ID の名前順で最初のもの */
+function first(kind: DeployerRecipeKind, matches: ProcessingRecipe[], item: string, held: string): DeployerPick | null {
+  const sorted = [...matches].sort((a, b) => (a.id < b.id ? -1 : 1))
+  const recipe = sorted[0]
+  if (!recipe) return null
+  const tie =
+    sorted.length > 1
+      ? `デプロイヤーの下の物 ${item} と手の物 ${held} に合うレシピが ${sorted.length} つあるので、ID の名前順で最初の ${recipe.id} を使った`
+      : null
+  return { kind, recipe, tie }
+}
+
+/**
+ * 下の物 item と手の物 held で、デプロイヤーが使うレシピ。なければ null。
+ * 手が紙やすりなら、紙やすりで磨くレシピ（`create:sandpaper_polishing`）を使う。0.5.1 は、合うものがなければほかを探さない。
+ * 次に組み立て工程の段（sequenced。sequencedAssembly.ts）、
+ * そのほかは `create:deploying`（材料の1つ目が下の物、2つ目が手の物）、なければ `create:item_application`。
+ * 6.0 は `_manual_only` のレシピを使わない（`CAN_BE_AUTOMATED`。0.5.1 は調べない。TP-RECIPE-MANUAL-ONLY）
+ */
+export function deployerRecipe(
+  item: string,
+  held: string,
+  book: RecipeBook,
+  version: CreateVersion,
+  sequenced: () => DeployerPick | null = () => null,
+): DeployerPick | null {
+  const usable = (r: ProcessingRecipe) => version === '0.5.1' || !isManualOnly(r)
+  if (SANDPAPERS.includes(held)) {
+    const polishing = recipesOfKind(book, 'sandpaper_polishing').filter((r) => usable(r) && accepts(r.ingredients?.[0], item, book))
+    const pick = first('sandpaper_polishing', polishing, item, held)
+    if (pick || version === '0.5.1') return pick
+  }
+  const seq = sequenced()
+  if (seq) return seq
+  for (const kind of ['deploying', 'item_application'] as const) {
+    const matches = recipesOfKind(book, kind).filter(
+      (r) => usable(r) && accepts(r.ingredients?.[0], item, book) && accepts(r.ingredients?.[1], held, book),
+    )
+    const pick = first(kind, matches, item, held)
+    if (pick) return pick
+  }
+  return null
+}
+

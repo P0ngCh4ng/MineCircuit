@@ -299,6 +299,72 @@ describe('runKubeJsScripts（1.19 からの書き方）', () => {
     expect(by('pack:d')).not.toHaveProperty('heat')
   })
 
+  it('[TP-SEQ-READ] 組み立て工程：段に書いたレシピは工程の中にだけ入り、.transitionalItem()・.loops() を付ける。できる物の確率は重み（#308）', () => {
+    const out = run({
+      'seq.js': `
+        ServerEvents.recipes(e => {
+          let inter = 'create:incomplete_pm'
+          e.recipes.createSequencedAssembly([
+            Item.of('create:precision_mechanism').withChance(120.0),
+            Item.of('create:golden_sheet').withChance(40.0),
+          ], 'create:golden_sheet', [
+            e.recipes.createDeploying(inter, [inter, 'create:cogwheel']).keepHeldItem(),
+            e.recipes.createPressing(inter, inter),
+            { type: 'create:cutting', ingredients: [{ item: inter }], results: [{ item: inter }] },
+          ]).transitionalItem(inter).loops(3).id('pack:pm')
+          e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', [e.recipes.create.milling('minecraft:c', 'minecraft:d')]).id('pack:bad')
+          e.recipes.create.sequenced_assembly(['minecraft:a'], 'minecraft:b', e.recipes.create.pressing('minecraft:c', 'minecraft:b')).transitionalItem('#c:x').loops(1.5).id('pack:one')
+          e.recipes.create.milling('minecraft:x', 'minecraft:y').transitionalItem('a:b').loops(2).id('pack:mill')
+        })`,
+    })
+    const by = (id: string) => out.recipes.find((r) => r.id === id)
+    expect(by('pack:pm')).toMatchObject({
+      type: 'create:sequenced_assembly',
+      items: ['create:golden_sheet'],
+      transitionalItem: 'create:incomplete_pm',
+      loops: 3,
+      results: [
+        { item: 'create:precision_mechanism', chance: 0.75 },
+        { item: 'create:golden_sheet', chance: 0.25 },
+      ],
+    })
+    expect(by('pack:pm')?.sequence?.map((s) => s.type)).toEqual(['create:deploying', 'create:pressing', 'create:cutting'])
+    expect(by('pack:pm')?.sequence?.[0]?.keepHeldItem).toBe(true)
+    // 段のレシピは、それだけでは足さない。段に使えない種類の段があれば、工程も足さない（その段も足さない）
+    expect(out.recipes.filter((r) => r.type === 'create:deploying' || r.type === 'create:pressing' || r.type === 'create:cutting')).toEqual([])
+    expect(by('pack:bad')).toBeUndefined()
+    expect(out.recipes.filter((r) => r.type === 'create:milling').map((r) => r.id)).toEqual(['create:milling/wheat', 'pack:mill'])
+    // 段が1つなら配列でなくてもよい。タグの途中の物・整数でない繰り返しは付けない
+    expect(by('pack:one')?.sequence).toHaveLength(1)
+    expect(by('pack:one')).not.toHaveProperty('transitionalItem')
+    expect(by('pack:one')).not.toHaveProperty('loops')
+    expect(by('pack:mill')).not.toHaveProperty('transitionalItem')
+    expect(by('pack:mill')).not.toHaveProperty('loops')
+    // できる物の確率は、ほかのレシピでは 1 で抑える
+    const chance = run({ 'c.js': `ServerEvents.recipes(e => { e.recipes.create.milling([Item.of('minecraft:a').withChance(5)], 'minecraft:b').id('pack:c') })` })
+    expect(chance.recipes.find((r) => r.id === 'pack:c')?.results).toEqual([{ item: 'minecraft:a', count: 1, chance: 1 }])
+  })
+
+  it('[TP-DEPLOYER-HELD] デプロイヤーのレシピの .keepHeldItem() で、手の物を減らさない（#308）', () => {
+    const out = run({
+      'deploy.js': `
+        ServerEvents.recipes(e => {
+          e.recipes.create.deploying('create:cogwheel', ['create:shaft', '#minecraft:planks']).keepHeldItem().id('pack:a')
+          e.recipes.createItemApplication('create:andesite_casing', ['create:andesite_alloy', 'minecraft:stripped_oak_log']).id('pack:b')
+          e.recipes.create.milling('minecraft:d', 'minecraft:sand').keepHeldItem().id('pack:c')
+        })`,
+    })
+    const by = (id: string) => out.recipes.find((r) => r.id === id)
+    expect(by('pack:a')).toMatchObject({
+      type: 'create:deploying',
+      keepHeldItem: true,
+      ingredients: [{ items: ['create:shaft'], tags: [] }, { items: [], tags: ['minecraft:planks'] }],
+    })
+    expect(by('pack:b')).toMatchObject({ type: 'create:item_application', results: [{ item: 'create:andesite_casing' }] })
+    expect(by('pack:b')).not.toHaveProperty('keepHeldItem')
+    expect(by('pack:c')).not.toHaveProperty('keepHeldItem')
+  })
+
   it('[TP-RECIPE-INGREDIENT-LIST][TP-RECIPE-STONECUTTING] 材料の並び（個数の分だけ並べる。配列はどれか1つ）、液体の材料の並び、できる液体。石切台のレシピ（#283）', () => {
     const out = run({
       'list.js': `

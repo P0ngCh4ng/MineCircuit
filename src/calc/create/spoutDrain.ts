@@ -15,6 +15,7 @@ import { DEFAULT_FLUIDS } from './createDefaults'
 import { clockwise, directionAxis } from './kineticBlocks'
 import { createVersionOf } from './createVersion'
 import { PipePressure, pipeFaces, pumpFront, totalSupply, transferPerTick, type PipeFace, type PipedSupply } from './pipePressure'
+import { BOTTLE_ITEMS, BOTTLE_TYPES, parsePotionFluidVariant, potionFluidVariant, potionItemVariant } from './itemVariant'
 
 /** スパウトが液体を入れる時間、ドレインが液体を抜く時間（tick。`FILLING_TIME`） */
 export const FILLING_TICKS = 20
@@ -46,6 +47,33 @@ interface TankContent {
    * 単位は保存したままの数：Forge は mB、Fabric は droplet（1 mB = 81）。レシピの量も同じ単位で書かれているので、そのまま比べる
    */
   readonly amount: number | null
+  /** 薬の液体（`create:potion`）なら、薬の区別（itemVariant.ts。TP-BREWING-FLUID。#308）。分からなければ持たない */
+  readonly variant?: string
+}
+
+/** 薬の液体の ID */
+export const POTION_FLUID = 'create:potion'
+
+/**
+ * 生データの薬の液体の区別（TP-BREWING-FLUID。#308）。0.5.1 は液体の NBT（Forge は `Tag`、Fabric は `Variant` の `tag`）の
+ * `Potion`・`Bottle`（`REGULAR` など。なければ `REGULAR`）、6.0 は `components` の `minecraft:potion_contents`（文字列か `potion`）と
+ * `create:potion_fluid_bottle_type`（なければ `regular`）。薬が書いていなければ undefined
+ */
+export function savedPotionVariant(c: NbtCompound | null): string | undefined {
+  const tag = nbtCompound(c, 'Tag') ?? nbtCompound(c, 'tag') ?? nbtCompound(nbtCompound(c, 'Variant'), 'tag')
+  const components = nbtCompound(c, 'components')
+  const contents = components?.value.get('minecraft:potion_contents')
+  const potion = nbtString(tag, 'Potion') ?? (contents?.type === 'string' ? contents.value : contents?.type === 'compound' ? nbtString(contents, 'potion') : null)
+  if (!potion || potion === 'minecraft:empty') return undefined
+  const raw = (nbtString(tag, 'Bottle') ?? nbtString(components, 'create:potion_fluid_bottle_type') ?? 'regular').toLowerCase()
+  const bottle = BOTTLE_TYPES.find((b) => b === raw) ?? 'regular'
+  return potionFluidVariant(potion, bottle)
+}
+
+/** 生データの液体の、区別を付けた形（薬の液体だけが区別を持つ） */
+function withVariant(fluid: string, c: NbtCompound): { variant?: string } {
+  const variant = fluid === POTION_FLUID ? savedPotionVariant(c) : undefined
+  return variant === undefined ? {} : { variant }
 }
 
 /**
@@ -83,9 +111,20 @@ function tankContent(be: RawNbt | null): TankContent | null {
   for (const c of tankContents(be)) {
     const name = savedFluidName(c)
     if (name === null || EMPTY_FLUIDS.has(name)) continue
-    return { fluid: stillFluid(name), amount: nbtNumber(c, 'Amount') ?? nbtNumber(c, 'amount') }
+    const fluid = stillFluid(name)
+    return { fluid, amount: nbtNumber(c, 'Amount') ?? nbtNumber(c, 'amount'), ...withVariant(fluid, c) }
   }
   return null
+}
+
+/** 管の口の先の、液体タンクなど Create の入れ物の液体の区別（TP-BREWING-FLUID）。なければ undefined */
+function fluidVariantAt(bp: Blueprint, pos: Vec3): string | undefined {
+  if (bp.get(pos)?.id.namespace !== 'create') return undefined
+  const be = bp.blockEntityAt(pos)
+  const own = tankContent(be)
+  if (own) return own.variant
+  const controller = nbtPos(be, 'Controller')
+  return controller ? tankContent(bp.blockEntityAt(controller))?.variant : undefined
 }
 
 /** 液体の量の単位（TP-PUMP-FLOW の 5）。Forge・6.0 は mB、Fabric は droplet（1 mB = 81） */
@@ -276,6 +315,10 @@ export interface SpoutFluid {
    * 回転数の分からないポンプがあるときは null
    */
   readonly supply: Readonly<Record<string, PipedSupply | null>>
+  /** candidates の液体ごとに、出どころの入れ物の生データにある区別（薬の液体。名前順。TP-BREWING-FLUID。#308） */
+  readonly variants: Readonly<Record<string, readonly string[]>>
+  /** 生データのタンクの液体の区別（from が 'tank' の薬の液体だけ。#308） */
+  readonly variant?: string
 }
 
 const REASON_ORDER: readonly BlockedReason[] = ['no-pump', 'stopped', 'reversed', 'too-far']
@@ -323,6 +366,8 @@ export function spoutFluid(
   const assumedPumps: Vec3[] = []
   // 液体ごとの、出どころの口（ポンプが吸う管の口）
   const sources = new Map<string, Map<string, PipeFace>>()
+  // 液体ごとの、出どころの区別（薬の液体）
+  const variants = new Map<string, Set<string>>()
   let offEdge = false
   // 位置と届き方ごとに、ポンプ（かスパウト）からの一番近い距離。近くなったときだけたどり直すので、設計図の大きさで終わる
   const best = new Map<string, number>([[`${key(pos)}|spout`, 0]])
@@ -384,6 +429,8 @@ export function spoutFluid(
       const list = sources.get(f) ?? new Map<string, PipeFace>()
       list.set(`${key(from)}|${dir}`, { pos: from, dir })
       sources.set(f, list)
+      const v = fluidVariantAt(bp, next)
+      if (v !== undefined) variants.set(f, (variants.get(f) ?? new Set<string>()).add(v))
     } else {
       dead.add(f)
       if (reach === 'spout') reasons.add('no-pump')
@@ -406,10 +453,11 @@ export function spoutFluid(
     pumpRange: range,
     sources: Object.fromEntries(candidates.map((f) => [f, faceList(f)])),
     supply: Object.fromEntries(candidates.map((f) => [f, totalSupply(faceList(f).map((s) => pressure.supplyTo(s, isDestination)))])),
+    variants: Object.fromEntries([...variants].map(([f, set]) => [f, [...set].sort()])),
   }
   const be = bp.blockEntityAt(pos)
   const own = tankContent(be)
-  if (own) return { fluid: own.fluid, from: 'tank', amount: own.amount, ...rest }
+  if (own) return { fluid: own.fluid, from: 'tank', amount: own.amount, ...rest, ...(own.variant !== undefined ? { variant: own.variant } : {}) }
   if (candidates.length > 0) return { fluid: candidates[0]!, from: 'pipe', amount: null, ...rest }
   return { fluid: null, from: be ? 'empty' : 'unknown', amount: null, ...rest }
 }
@@ -517,12 +565,27 @@ const FABRIC_BOTTLE_DROPLETS = 27000
  * レシピに量が書いていなければ null
  */
 export function drainedAmount(proc: FluidProcess, unit: FluidUnit): number | null {
-  if (proc.drained === 'bucket') return 1000 * perMb(unit)
+  if (proc.drained === 'bucket') return bucketAmount(unit)
   if (proc.drained === 'bottle') return unit === 'droplet' ? FABRIC_BOTTLE_DROPLETS : FORGE_BOTTLE_MB
   return proc.recipe.fluidResultAmount ?? null
 }
 
 /** 生データの `InputTanks` の液体（ベイスンの入れる側のタンク。TP-BASIN-FLUID）。名前順 */
+/** ベイスンの生データの入るタンク（`InputTanks`）の液体と、その区別（TP-BREWING-FLUID。#308） */
+export function inputTankFluidVariants(be: RawNbt | null): { readonly fluid: string; readonly variant?: string }[] {
+  const list = be?.value.get('InputTanks')
+  if (list?.type !== 'list') return []
+  const found: { fluid: string; variant?: string }[] = []
+  for (const t of list.value) {
+    const c = t.type === 'compound' ? nbtCompound(t, 'TankContent') : null
+    const name = savedFluidName(c)
+    if (!c || name === null || EMPTY_FLUIDS.has(name)) continue
+    const fluid = stillFluid(name)
+    found.push({ fluid, ...withVariant(fluid, c) })
+  }
+  return found
+}
+
 export function inputTankFluids(be: RawNbt | null): string[] {
   const list = be?.value.get('InputTanks')
   if (list?.type !== 'list') return []
@@ -573,6 +636,8 @@ export interface FluidProcess {
   readonly assumption: string | null
   /** ドレインが Create の決まりで抜く量：液体のバケツは 'bucket'、ポーションは 'bottle'。ほかは null（TP-ITEM-DRAIN-RATE） */
   readonly drained: 'bucket' | 'bottle' | null
+  /** できる物の区別（瓶に薬の液体を入れたときの薬。TP-BREWING-FLUID。#308） */
+  readonly resultVariant?: string
 }
 
 /** レシピの ID の名前順（まとめたレシピの ID は重ならない） */
@@ -646,6 +711,11 @@ export function canBeFilled(item: string, book: RecipeBook | null): boolean | nu
   return recipesOfKind(book, 'filling').some((r) => recipeAccepts(r, item, book))
 }
 
+/** 1 バケツの液体の量（単位は unit。1000 mB、Fabric は 81000 droplet） */
+export function bucketAmount(unit: FluidUnit): number {
+  return 1000 * perMb(unit)
+}
+
 /** スパウトが1回に入れる液体の量（レシピの液体の材料の amount）。分からなければ null（TP-JAM-SPOUT） */
 export function requiredFluidAmount(proc: FluidProcess): number | null {
   return proc.recipe.fluidAmount ?? null
@@ -673,8 +743,11 @@ const BOTTLE_FILLS: Readonly<Record<string, { readonly result: string; readonly 
   'create:tea': { result: 'create:builders_tea', rule: '瓶にお茶を入れる' },
 }
 
-/** スパウトで液体を入れた物（TP-SPOUT）。入れられなければ null */
-export function fillItem(item: string, fluid: string, book: RecipeBook | null): FluidProcess | null {
+/**
+ * スパウトで液体を入れた物（TP-SPOUT）。入れられなければ null。
+ * variant は液体の区別（薬の液体。TP-BREWING-FLUID）。ガラス瓶に薬の液体を入れると、瓶の種類の薬になる（`PotionFluidHandler.fillBottle`）
+ */
+export function fillItem(item: string, fluid: string, book: RecipeBook | null, variant?: string): FluidProcess | null {
   const f = stillFluid(fluid)
   const recipes = recipesOfKind(book, 'filling').filter((r) => recipeAccepts(r, item, book) && fluidAccepts(r, f, book))
   const fromRecipe = fromRecipes('filling', recipes, item, 'スパウト')
@@ -686,6 +759,13 @@ export function fillItem(item: string, fluid: string, book: RecipeBook | null): 
   }
   const bottle = item === 'minecraft:glass_bottle' && Object.hasOwn(BOTTLE_FILLS, f) ? BOTTLE_FILLS[f] : null
   if (bottle) return generic('filling', item, bottle.result, bottle.rule, null, null)
+  if (item === 'minecraft:glass_bottle' && f === POTION_FLUID) {
+    const potion = parsePotionFluidVariant(variant)
+    if (!potion) {
+      return generic('filling', item, BOTTLE_ITEMS.regular, '瓶に薬を入れる', '薬の液体の中身（薬と瓶の種類）が分からないので、飲む瓶のポーションになるとした', null)
+    }
+    return { ...generic('filling', item, BOTTLE_ITEMS[potion.bottle], '瓶に薬を入れる', null, null), resultVariant: potionItemVariant(potion.potion) }
+  }
   return null
 }
 

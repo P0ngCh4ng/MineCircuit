@@ -23,6 +23,7 @@ import {
   mixerMixingTicks,
   pressCycleTicks,
   recipeAccepts,
+  recipeChoice,
   sawTicks,
   staticThroughputValues,
   type KineticInput,
@@ -357,6 +358,16 @@ describe('輸送量・処理時間の分かれ道（#237）', () => {
     expect(text(kineticThroughputValues([0, 0, 0], 'create:millstone', turning(64), e), 'レシピ')).toContain('create:milling/bone')
     const none = env(bp, { pathItems: () => [] })
     expect(text(kineticThroughputValues([0, 0, 0], 'create:millstone', turning(64), none), 'レシピ')).toContain('create:milling/wheat')
+  })
+
+  it('[TP-SEQ-STEP] ソーに届く物が組み立て工程の途中の物だけなら、物の通り道で使った段のレシピの処理時間を使う（#308）', () => {
+    const bp = blueprintFixture().toBlueprint()
+    const step = recipeChoice('cutting', { id: 'x:pm_step_0', type: 'create:cutting', items: [], tags: [], duration: 400, results: [] }, 'x:incomplete')
+    const seq = env(bp, { pathItems: () => [], pathSteps: () => [step] })
+    expect(text(kineticThroughputValues([0, 0, 0], 'create:mechanical_saw', turning(64), seq), 'レシピ')).toContain('x:pm_step_0')
+    // 区別のない物も届けば、そちらで決める
+    const plain = env(bp, { pathItems: () => ['minecraft:oak_log'], pathSteps: () => [step] })
+    expect(text(kineticThroughputValues([0, 0, 0], 'create:mechanical_saw', turning(64), plain), 'レシピ')).not.toContain('x:pm_step_0')
   })
 
   it('[ST-MIN-SPEED] 回転数が必要回転数より小さければ動かない。関係しないブロックは何も出さない', () => {

@@ -53,6 +53,12 @@ export const DEFAULT_RECIPE_DURATION: Readonly<Record<CreateRecipeKind, number>>
   mechanical_crafting: 0,
   crafting_shaped: 0,
   crafting_shapeless: 0,
+  // デプロイヤーは1回の動作の時間で決まる（TP-DEPLOYER-TIME）
+  deploying: 0,
+  item_application: 0,
+  sandpaper_polishing: 0,
+  // 組み立て工程は機械ではない（段のレシピを、それぞれの機械が使う。TP-SEQ-STEP）
+  sequenced_assembly: 0,
   // 石切台のレシピはソーが使い、いつもソーの初期値（TP-SAW-STONECUTTING）
   stonecutting: 50,
 }
@@ -75,6 +81,10 @@ const USES_RECIPE_DURATION: Readonly<Record<CreateRecipeKind, boolean>> = {
   mechanical_crafting: false,
   crafting_shaped: false,
   crafting_shapeless: false,
+  deploying: false,
+  item_application: false,
+  sandpaper_polishing: false,
+  sequenced_assembly: false,
   stonecutting: false,
 }
 
@@ -96,6 +106,10 @@ export const RECIPE_MACHINE_NAMES: Readonly<Record<CreateRecipeKind, string>> = 
   mechanical_crafting: 'メカニカルクラフター',
   crafting_shaped: 'メカニカルクラフター',
   crafting_shapeless: 'メカニカルクラフター',
+  deploying: 'デプロイヤー',
+  item_application: 'デプロイヤー',
+  sandpaper_polishing: 'デプロイヤー',
+  sequenced_assembly: '組み立て工程',
   stonecutting: 'ソー',
 }
 
@@ -438,6 +452,8 @@ export interface ThroughputEnv {
    * 物の入口がなければ省略
    */
   readonly pathItems?: (pos: Vec3) => readonly string[]
+  /** 物の通り道でその位置の機械が使った、組み立て工程の段のレシピ（TP-SEQ-STEP。#308）。物の入口がなければ省略 */
+  readonly pathSteps?: (pos: Vec3) => readonly RecipeChoice[]
 }
 
 /** 回るブロックの回転（止まっている・過負荷なら 0） */
@@ -555,7 +571,9 @@ export function kineticThroughputValues(pos: Vec3, id: string, rotation: Kinetic
       return [stackItem(label, crushingTicks(rpm, recipe.duration.value, 1)!, crushingTicks(rpm, recipe.duration.value, STACK_SIZE)!, rotation.source, recipe), recipeItem(recipe)]
     }
     case 'mechanical_saw': {
-      const recipe = recipeFor('cutting', itemsFor([pos], () => findItemIds(be), env), pos, env)
+      // 届く物が組み立て工程の途中の物だけなら、使った段のレシピの処理時間（TP-SEQ-STEP）
+      const step = (env.pathItems?.(pos) ?? []).length === 0 ? env.pathSteps?.(pos)[0] : undefined
+      const recipe = step ?? recipeFor('cutting', itemsFor([pos], () => findItemIds(be), env), pos, env)
       return [stackItem(label, sawTicks(rpm, recipe.duration.value, 1)!, sawTicks(rpm, recipe.duration.value, STACK_SIZE)!, rotation.source, recipe), recipeItem(recipe)]
     }
     /* v8 ignore next -- KINETIC_THROUGHPUT_BLOCKS のブロックは、どれも上の case にある */

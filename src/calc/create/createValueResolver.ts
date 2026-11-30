@@ -97,6 +97,7 @@ export class CreateValueResolver {
       allowStonecuttingOnSaw: this.setting((c) => c.allowStonecuttingOnSaw, DEFAULT_LOGISTICS.allowStonecuttingOnSaw).value,
       allowShapedSquareInPress: this.setting((c) => c.allowShapedSquareInPress, DEFAULT_LOGISTICS.allowShapedSquareInPress).value,
       allowShapelessInMixer: this.setting((c) => c.allowShapelessInMixer, DEFAULT_LOGISTICS.allowShapelessInMixer).value,
+      allowBrewingInMixer: this.setting((c) => c.allowBrewingInMixer, DEFAULT_LOGISTICS.allowBrewingInMixer).value,
     }
   }
 

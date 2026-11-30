@@ -3,6 +3,8 @@
 // splashing・haunting は扇風機の処理（docs/create-throughput.md「扇風機」）。
 // filling・emptying はスパウトとアイテムドレイン、mechanical_crafting はメカニカルクラフター（#235）。
 // mixing・compacting（ベイスンのレシピ）は、熱の条件と液体の材料も読む（#283）。
+// deploying・item_application・sandpaper_polishing はデプロイヤー（#308。docs/create-throughput.md の TP-DEPLOYER-RECIPE）。
+// sequenced_assembly は組み立て工程。段のレシピも読む（#308。TP-SEQ-READ）。
 
 import { craftingJsonFromScript, snakeCase } from '../kubejsScripts/scriptRecipes'
 import {
@@ -13,6 +15,8 @@ import {
   toIngredientList,
   toIngredients,
   toResults,
+  toSingleId,
+  toWeightedResults,
 } from '../kubejsScripts/scriptValues'
 import {
   collectFluidIngredients,
@@ -23,10 +27,12 @@ import {
   readFluidIngredientList,
   readFluidResults,
   readIngredientList,
+  isObject,
   readResults,
   type HeatRequirement,
   type ProcessingRecipe,
   type RecipeFormat,
+  type RecipeResult,
   type RecipeScriptBuilder,
 } from './recipeFormat'
 
@@ -43,6 +49,10 @@ export type CreateRecipeType =
   | 'filling'
   | 'emptying'
   | 'mechanical_crafting'
+  | 'deploying'
+  | 'item_application'
+  | 'sandpaper_polishing'
+  | 'sequenced_assembly'
 export const CREATE_RECIPE_TYPES: readonly CreateRecipeType[] = [
   'milling',
   'crushing',
@@ -55,12 +65,73 @@ export const CREATE_RECIPE_TYPES: readonly CreateRecipeType[] = [
   'filling',
   'emptying',
   'mechanical_crafting',
+  'deploying',
+  'item_application',
+  'sandpaper_polishing',
+  'sequenced_assembly',
 ]
 
 /** 液体の材料を読む種類（スパウトと、ベイスンのレシピ） */
 const FLUID_INGREDIENT_TYPES: readonly string[] = ['filling', 'mixing', 'compacting']
 /** 熱の条件を読む種類（ベイスンのレシピ。TP-RECIPE-HEAT） */
 const HEAT_TYPES: readonly string[] = ['mixing', 'compacting']
+/** 手の物を減らさない設定を読む種類（デプロイヤーの、物を当てるレシピ。`ItemApplicationRecipe`） */
+const HELD_TYPES: readonly string[] = ['deploying', 'item_application']
+/** 組み立て工程の段に使える種類（`IAssemblyRecipe`。ほかの種類の段があれば、ゲームは組み立て工程を読まない） */
+const SEQ_STEP_TYPES: readonly string[] = ['deploying', 'pressing', 'cutting', 'filling']
+
+/** 組み立て工程のできる物の重み（`chance`）を、確率（重み ÷ 重みの合計）にする（`rollResult`） */
+function weightsToChances(results: RecipeResult[]): RecipeResult[] {
+  const total = results.reduce((s, r) => s + r.chance, 0)
+  return results.map((r) => ({ ...r, chance: total > 0 ? r.chance / total : 0 }))
+}
+
+/** 段のレシピの並び。どれかが段に使えない種類なら null */
+function stepList(steps: readonly (ProcessingRecipe | null)[]): ProcessingRecipe[] | null {
+  const list: ProcessingRecipe[] = []
+  for (const s of steps) {
+    if (!s || !SEQ_STEP_TYPES.some((t) => s.type === `create:${t}`)) return null
+    list.push(s)
+  }
+  return list.length > 0 ? list : null
+}
+
+/** 繰り返しの数。書いていない・読めなければ null */
+function loopsOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) ? value : null
+}
+
+/**
+ * 組み立て工程（TP-SEQ-READ）。材料は `ingredient`、途中の物は `transitionalItem`（1.21 は `transitional_item`）、
+ * 段は `sequence`（段 i のレシピの ID は `<ID>_step_<i>`）、できる物は `results`（`chance` は重み）、繰り返しは `loops`
+ */
+function readSequenced(id: string, data: Record<string, unknown>): ProcessingRecipe | null {
+  const transit = readResults([data.transitionalItem ?? data.transitional_item])[0]?.item
+  if (!transit || !Array.isArray(data.sequence)) return null
+  const sequence = stepList(
+    data.sequence.map((s, i) => {
+      const type = isObject(s) && typeof s.type === 'string' && s.type.startsWith('create:') ? s.type.slice('create:'.length) : null
+      return type && isObject(s) && SEQ_STEP_TYPES.includes(type) ? read(`${id}_step_${i}`, type, s) : null
+    }),
+  )
+  if (!sequence) return null
+  const items = new Set<string>()
+  const tags = new Set<string>()
+  collectIngredients(data.ingredient, items, tags)
+  const loops = loopsOf(data.loops)
+  return {
+    id,
+    type: 'create:sequenced_assembly',
+    items: [...items],
+    tags: [...tags],
+    duration: 0,
+    results: weightsToChances(readResults(data.results, true)),
+    ingredients: readIngredientList([data.ingredient]),
+    transitionalItem: transit,
+    sequence,
+    ...(loops !== null ? { loops } : {}),
+  }
+}
 
 /** 熱の条件の値（`heated`・`superheated`）。条件なし（`none`）・読めない値なら null */
 function heatOf(value: unknown): HeatRequirement | null {
@@ -80,6 +151,7 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
   if (type === 'mechanical_crafting') {
     return readCraftingRecipe(id, 'create:mechanical_crafting', data, { shapeless: false, readMirrorFlag: true })
   }
+  if (type === 'sequenced_assembly') return readSequenced(id, data)
   const items = new Set<string>()
   const tags = new Set<string>()
   collectIngredients(data.ingredients, items, tags)
@@ -94,6 +166,10 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
     results: readResults(data.results),
     // 材料の並び（TP-RECIPE-INGREDIENT-LIST。#283）
     ingredients: readIngredientList(data.ingredients),
+  }
+  if (HELD_TYPES.includes(type)) {
+    // 1.18 は keepHeldItem、1.21（Create 6.0）は keep_held_item（TP-DEPLOYER-HELD）
+    return (data.keepHeldItem ?? data.keep_held_item) === true ? { ...recipe, keepHeldItem: true } : recipe
   }
   if (type === 'emptying') {
     // ドレインが抜く液体の量（TP-ITEM-DRAIN-AMOUNT。#315）
@@ -150,10 +226,37 @@ function heatMethod(heat: (args: readonly unknown[]) => HeatRequirement | null) 
 const mechanicalCraftingBuilder: RecipeScriptBuilder = (ctx, [output, pattern, key]) =>
   read(ctx.nextId(), 'mechanical_crafting', craftingJsonFromScript('create:mechanical_crafting', false, output, pattern, key))
 
+/**
+ * `event.recipes.create.sequenced_assembly(できる物, 材料, [段のレシピ…])`（1.18 は `createSequencedAssembly`）。
+ * 途中の物は `.transitionalItem(…)`、繰り返しは `.loops(n)` で付ける（kubejs-create。TP-SEQ-READ）
+ */
+const sequencedBuilder: RecipeScriptBuilder = (ctx, [outputs, input, steps]) => {
+  const sequence = stepList((Array.isArray(steps) ? steps : [steps]).map((s) => ctx.nested(s)))
+  if (!sequence) return null
+  const { items, tags } = toIngredients(input)
+  return {
+    id: ctx.nextId(),
+    type: 'create:sequenced_assembly',
+    items,
+    tags,
+    duration: 0,
+    results: weightsToChances(toWeightedResults(outputs)),
+    ingredients: toIngredientList(input).slice(0, 1),
+    sequence,
+  }
+}
+
+/** 組み立て工程のレシピだけを変える呼び出し（`.transitionalItem(…)`・`.loops(n)`） */
+function sequencedMethod(change: (recipe: ProcessingRecipe, args: readonly unknown[]) => ProcessingRecipe) {
+  return (recipe: ProcessingRecipe, args: readonly unknown[]): ProcessingRecipe =>
+    recipe.type === 'create:sequenced_assembly' ? change(recipe, args) : recipe
+}
+
 /** `milling`・`mechanicalCrafting` → 関数。Create の種類でなければ null */
 function builder(name: string): RecipeScriptBuilder | null {
   const type = snakeCase(name)
   if (!(CREATE_RECIPE_TYPES as readonly string[]).includes(type)) return null
+  if (type === 'sequenced_assembly') return sequencedBuilder
   return type === 'mechanical_crafting' ? mechanicalCraftingBuilder : processingBuilder(type as CreateRecipeType)
 }
 
@@ -170,6 +273,17 @@ export const CREATE_RECIPES: RecipeFormat = {
       heated: heatMethod(() => 'heated'),
       superheated: heatMethod(() => 'superheated'),
       heatRequirement: heatMethod(([v]) => heatOf(typeof v === 'string' ? v.toLowerCase() : v)),
+      // `.keepHeldItem()`（デプロイヤーのレシピで、手の物を減らさない）
+      keepHeldItem: (recipe: ProcessingRecipe): ProcessingRecipe =>
+        HELD_TYPES.some((t) => recipe.type === `create:${t}`) ? { ...recipe, keepHeldItem: true } : recipe,
+      transitionalItem: sequencedMethod((recipe, [item]) => {
+        const id = toSingleId(item)
+        return id && !id.startsWith('#') ? { ...recipe, transitionalItem: id } : recipe
+      }),
+      loops: sequencedMethod((recipe, [n]) => {
+        const loops = loopsOf(n)
+        return loops !== null ? { ...recipe, loops } : recipe
+      }),
     },
   },
 }

@@ -105,6 +105,8 @@ export const DEFAULT_LOGISTICS = {
   allowShapedSquareInPress: true,
   /** `recipes.allowShapelessInMixer`（#283。TP-BASIN-CRAFTING） */
   allowShapelessInMixer: true,
+  /** `recipes.allowBrewingInMixer`（#308。TP-BREWING-MIX） */
+  allowBrewingInMixer: true,
 } as const
 
 /** 液体の設定の初期値（docs/create-throughput.md「設定ファイルの項目」。#284） */

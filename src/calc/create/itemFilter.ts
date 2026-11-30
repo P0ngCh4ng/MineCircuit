@@ -4,8 +4,8 @@
 
 import type { NbtCompound } from '../../domain/nbt'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
-import { testAttributeFilter } from './attributeFilter'
-import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
+import { testAttributeFilter, type AttributeFacts } from './attributeFilter'
+import { BUILTIN_CREATE_TAGS } from './createBlockTags'
 
 /** フィルターで物を通すか。unknown はフィルターで決まらなかったとき（通すとして仮定に載せる） */
 export interface FilterTest {
@@ -25,13 +25,13 @@ const MAX_DEPTH = 4
 
 /**
  * フィルターの物（アイテムスタック。なければ null）が item を通すか。
- * tags は属性フィルターの in_tag に使う Modpack のアイテムのタグ（なければ in_tag は決まらない）
+ * tags は属性フィルターの in_tag に使う Modpack のアイテムのタグ（なければ in_tag は決まらない）と、性質に使うレシピ（なければ性質は決まらない）
  */
-export function testFilter(filter: NbtCompound | null, item: string, tags: Pick<CreateTags, 'item'> = BUILTIN_CREATE_TAGS): FilterTest {
+export function testFilter(filter: NbtCompound | null, item: string, tags: AttributeFacts = BUILTIN_CREATE_TAGS): FilterTest {
   return test(filter, item, tags, 0)
 }
 
-function test(filter: NbtCompound | null, item: string, tags: Pick<CreateTags, 'item'>, depth: number): FilterTest {
+function test(filter: NbtCompound | null, item: string, tags: AttributeFacts, depth: number): FilterTest {
   if (!filter) return PASS
   const id = nbtString(filter, 'id')
   const count = nbtNumber(filter, 'Count') ?? nbtNumber(filter, 'count') ?? 1
@@ -54,7 +54,7 @@ function test(filter: NbtCompound | null, item: string, tags: Pick<CreateTags, '
   }
   if (id === ATTRIBUTE_FILTER) {
     const t = testAttributeFilter(filter, item, tags)
-    if (t) return t.unknown === null ? t : { pass: true, unknown: `属性フィルターの属性「${t.unknown}」は物の ID とタグでは決まらない` }
+    if (t) return t.unknown === null ? t : { pass: true, unknown: `属性フィルターの属性「${t.unknown}」は物の ID・タグ・レシピでは決まらない` }
     // 属性の一覧がなければ、ふつうの物と同じくそのものだけを通す
     return { pass: item === id, unknown: null }
   }

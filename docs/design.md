@@ -897,6 +897,49 @@ class CreateStressPlugin implements CalcPlugin {
 - `RecipeBook.tagOwners` は、タグを読んだ jar の Mod の ID（本体の jar を読めたら `minecraft`）。計算の側は、タグの namespace の Mod がここにあれば Modpack のタグだけで決め、なければ内蔵の表で補う（create-throughput.md の `TP-TAG-BLOCK`。#316）。
 - Worker の中のプラグインは、画面側の Modpack に `recipes` で問い合わせる（`config`・`list` と同じ形）。レシピとタグは大きい（Create Astral はブロックのタグだけで約 1.8 MB）ので、Worker は受け取った `RecipeBook` を Modpack ごとに覚え、同じ Modpack の計算では問い合わせない（#316）。画面側は Modpack のオブジェクトごとに番号（`PackInfo.packKey`）を振って `run` に付ける。Worker が覚えるのは最後の Modpack の1つだけで、番号が変われば捨てる。読めなかったとき（`error`）は覚えない。
 
+#### 物と液体の ID のほかの区別（variant。#308）
+
+計算の通り道の物と液体は ID で見るが、ゲームでは同じ ID でも中身（NBT・data component）で別の物になるものがある。組み立て工程の途中の物（何段目か）と、薬の液体（どの薬か）がそれにあたる。これを扱うため、ID のほかの区別を **任意で** 持たせる。区別のない物は今までどおり ID だけで扱い、結果も変わらない。
+
+```ts
+// calc/create/createItemPath.ts（Create の計算の中だけの形）
+interface Flow {
+  readonly item: string          // ID（いままでどおり）
+  readonly variant?: string      // ID のほかの区別。なければ区別なし
+  readonly rate: number
+  readonly source: Provenance
+}
+// 結果の型にも同じ variant? を足す：ItemArrival・ItemOutput（届く物・できる物・溜まる物）、AppliedRecipe（inputVariant?）
+```
+
+- **文字列の形は、Mod ごとの計算プラグインが決める。** Create の計算は次の形を使う（`calc/create/itemVariant.ts`）。
+  - 組み立て工程の途中の物：`seq:<レシピ ID>:<段>`（物の NBT の `SequencedAssembly` の `id`・`Step`。6.0 は data component の `create:sequenced_assembly`）。段は 0 始まりの、次に行う段の番号
+  - 薬の物（`minecraft:potion`・`splash_potion`・`lingering_potion`）：`potion:<薬の ID>`（瓶の種類は物の ID で分かる）
+  - 薬の液体（`create:potion`）：`potion:<薬の ID>:<瓶の種類>`（瓶の種類は `regular`・`splash`・`lingering`。0.5.1 は液体の NBT の `Potion`・`Bottle`、6.0 は `minecraft:potion_contents`・`create:potion_fluid_bottle_type`）
+- **足し合わせる所の鍵に variant を入れる。** 届く物・できる物・溜まる物を足す鍵と、輪になった通り道を見る鍵（`TP-PATH-LOOP`）を、`位置|物` から `位置|物|variant` にする。組み立て工程の物は、同じ機械を段ごとに何度も通る（輪になったベルト）ので、段が違えば別の物としてたどる。物の動き（`CalcItemMove`）は見た目だけなので、共通の形は変えない（ID だけで足す）。
+- **画面には variant をそのまま出さない。** プローブの文では、プラグインが名前を付ける（「create:incomplete_precision_mechanism（create:sequenced_assembly/precision_mechanism の組み立て 3 段まで済み）」「minecraft:potion（minecraft:swiftness）」）。
+- **生データから variant を読むのは、計算プラグインの中だけ**（設計のルール 3）。ベイスン・スパウト・液体タンクの生データのタンクの液体の NBT は `calc/create/spoutDrain.ts` が読む。
+- **液体の variant。** 液体の管をたどった結果（`SpoutFluid`）に、液体の ID ごとの variant の一覧（`variants`）と、タンクの液体の variant（`variant`）を足す。候補の液体（`candidates`）は ID のまま。区別のない液体は一覧に出ない。
+- 処理時間のプローブ（`createThroughput.ts`）は、レシピを決めるのに通り道の物の ID（`itemsAt`）を使う。区別のある物（組み立て工程の途中の物）は `itemsAt` に入れず、通り道で使った工程の段のレシピを `stepRecipesAt` で渡す（`ThroughputEnv.pathSteps`。いまはソーの処理時間だけが使う）。
+- 区別のある物が、区別を見ない機械（石臼など）に届いたときは、ゲームと同じく ID でレシピを探す（ゲームのレシピも NBT を見ない）。
+
+**レシピの読み込み（#308）。** `ProcessingRecipe` に、組み立て工程とデプロイヤーのための省略できる項目を足す。読む種類に `create:sequenced_assembly`・`create:deploying`・`create:item_application`・`create:sandpaper_polishing` を足したので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 14 にした。
+
+```ts
+interface ProcessingRecipe {
+  // …いまの項目
+  readonly transitionalItem?: string            // 組み立て工程の途中の物（1.18 は transitionalItem、1.21 は transitional_item）
+  readonly sequence?: ProcessingRecipe[]        // 組み立て工程の段のレシピ（書いてあるまま）。種類は deploying・pressing・cutting・filling
+  readonly loops?: number                       // 繰り返す回数。書いてあるときだけ（初期値は版で違うので、計算で決める）
+  readonly keepHeldItem?: boolean               // デプロイヤーの手の物を減らさない（1.18 は keepHeldItem、1.21 は keep_held_item）
+}
+```
+
+- 組み立て工程のできる物（`results`）の確率は、重み（ゲームは重みの合計で割って選ぶ。`rollResult`）を読み込みのときに合計で割り、確率にして持つ。KubeJS のスクリプトの `withChance` は、組み立て工程の重みのために 1 で抑えずに持ち、ほかのレシピのできる物にするときに 1 で抑える。
+- 段のレシピは書いてあるまま持つ。ゲームが読み込みでする「段の1つ目の材料を途中の物（最初の段は途中の物か工程の材料）に置き換える」と「段の ID を `<工程の ID>_step_<番号>` にする」は、計算（`calc/create/sequencedAssembly.ts`）でする。KubeJS のスクリプトでは `.transitionalItem(…)` を工程を作ったあとに付けるので、読み込みでは置き換えられない。
+- KubeJS のスクリプトで、ほかのレシピの中に書いたレシピ（組み立て工程の段の `event.recipes.create.deploying(…)`）は、作り物の KubeJS の `RecipeScriptContext.nested` で取り出し、それだけのレシピとしては足さない。
+- 醸造の組み合わせ（Minecraft の `PotionBrewing`）は、データのファイルにないので、Create の計算の中の表（`calc/create/potionBrewing.ts`）に事実として持つ。出典は README の「注記」。
+
 #### KubeJS のスクリプトを動かす（#145）
 
 KubeJS のスクリプトのレシピは、スクリプトを作り物の KubeJS の上で動かして集める。何を集め、どう当てはめるかは [create-throughput.md](create-throughput.md)「KubeJS のスクリプトのレシピ」。ここには動かし方と安全の決まりを書く。

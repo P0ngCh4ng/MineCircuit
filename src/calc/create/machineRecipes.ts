@@ -13,12 +13,15 @@ export interface RecipeSettings {
   readonly allowShapedSquareInPress: boolean
   /** ミキサーが、作業台の形のないレシピも使うか（TP-BASIN-CRAFTING） */
   readonly allowShapelessInMixer: boolean
+  /** ミキサーで醸造するか（TP-BREWING-MIX。#308） */
+  readonly allowBrewingInMixer: boolean
 }
 
 export const DEFAULT_RECIPE_SETTINGS: RecipeSettings = {
   allowStonecuttingOnSaw: DEFAULT_LOGISTICS.allowStonecuttingOnSaw,
   allowShapedSquareInPress: DEFAULT_LOGISTICS.allowShapedSquareInPress,
   allowShapelessInMixer: DEFAULT_LOGISTICS.allowShapelessInMixer,
+  allowBrewingInMixer: DEFAULT_LOGISTICS.allowBrewingInMixer,
 }
 
 /** 機械では使わないレシピか（ID の path が `_manual_only` で終わる。TP-RECIPE-MANUAL-ONLY） */
@@ -77,7 +80,8 @@ export function ingredientCount(recipe: ProcessingRecipe): number {
   return recipe.items.length + recipe.tags.length
 }
 
-function ingredientAccepts(ing: CraftingIngredient, item: string, book: RecipeBook | null): boolean {
+/** 材料1つに item が合うか（ID と、book.itemTags で平らにしたタグ） */
+export function ingredientAccepts(ing: CraftingIngredient, item: string, book: RecipeBook | null): boolean {
   return ing.items.includes(item) || ing.tags.some((t) => book?.itemTags[t]?.includes(item) ?? false)
 }
 

@@ -1,10 +1,72 @@
 // 属性フィルター（docs/create-throughput.md「フィルター（#253）」、TP-FILTER-ATTRIBUTE。#316）。
 // 属性の一覧と一覧の種類を、1.18.2（0.5.1）の tag と 1.21.1（6.0）の components から読み、物を通すかを決める。
-// 物の ID と Modpack のアイテムのタグで決まる属性（in_tag・added_by）だけを照らし、ほかは決まらないとする。
+// 物の ID と Modpack のアイテムのタグで決まる属性（in_tag・added_by）と、Modpack のレシピで決まる性質（洗える・焼けるなど。#308）だけを照らし、
+// ほかは決まらないとする。
 
 import type { NbtCompound } from '../../domain/nbt'
+import type { RecipeBook } from '../../io/modpack/recipes'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import type { CreateTags } from './createBlockTags'
+import { compostChance } from './composter'
+import { recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
+
+/** 属性を照らすのに使うもの：アイテムのタグ（in_tag）と、Modpack のレシピ（性質。なければその性質は決まらない） */
+export interface AttributeFacts extends Pick<CreateTags, 'item'> {
+  readonly recipes?: RecipeBook | null
+}
+
+/**
+ * レシピで決まる性質（0.5.1 の `StandardTraits` の名前 → 6.0 の ID と、そのレシピの種類）。
+ * 物を材料にするレシピがあれば合う（`testRecipe`、洗う・憑依は扇風機の `canProcess`）。堆肥は堆肥にできる物の表（`ComposterBlock`）
+ */
+const RECIPE_TRAITS: Readonly<Record<string, { readonly id: string; readonly kinds: readonly CreateRecipeKind[] | 'compost' }>> = {
+  WASHABLE: { id: 'create:washable', kinds: ['splashing'] },
+  HAUNTABLE: { id: 'create:hauntable', kinds: ['haunting'] },
+  CRUSHABLE: { id: 'create:crushable', kinds: ['crushing', 'milling'] },
+  SMELTABLE: { id: 'create:smeltable', kinds: ['smelting'] },
+  SMOKABLE: { id: 'create:smokable', kinds: ['smoking'] },
+  BLASTABLE: { id: 'create:blastable', kinds: ['blasting'] },
+  COMPOSTABLE: { id: 'create:compostable', kinds: 'compost' },
+}
+
+/** 0.5.1 の性質の名前（`StandardTraits` の順。readNBT はこの順に探す） */
+const STANDARD_TRAITS = [
+  'DUMMY',
+  'PLACEABLE',
+  'CONSUMABLE',
+  'FLUID_CONTAINER',
+  'ENCHANTED',
+  'MAX_ENCHANTED',
+  'RENAMED',
+  'DAMAGED',
+  'BADLY_DAMAGED',
+  'NOT_STACKABLE',
+  'EQUIPABLE',
+  'FURNACE_FUEL',
+  'WASHABLE',
+  'HAUNTABLE',
+  'CRUSHABLE',
+  'SMELTABLE',
+  'SMOKABLE',
+  'BLASTABLE',
+  'COMPOSTABLE',
+] as const
+
+/** レシピで決まる性質の照らし方。レシピで決まらない性質なら undefined */
+function traitTest(trait: string, facts: AttributeFacts): ((item: string) => boolean | null) | undefined {
+  const def = Object.hasOwn(RECIPE_TRAITS, trait) ? RECIPE_TRAITS[trait] : Object.values(RECIPE_TRAITS).find((t) => t.id === trait)
+  if (!def) return undefined
+  const kinds = def.kinds
+  if (kinds === 'compost') {
+    // 本体の表にない物は、Mod が堆肥にできる物を足しているかもしれないので、本体の物だけを決める
+    return (item) => (compostChance(item) !== null ? true : namespaceOf(item) === 'minecraft' ? false : null)
+  }
+  return (item) => {
+    const book = facts.recipes
+    if (!book) return null
+    return kinds.some((k) => recipesOfKind(book, k).some((r) => r.items.includes(item) || r.tags.some((t) => book.itemTags[t]?.includes(item) ?? false)))
+  }
+}
 
 /** 一覧の種類（AttributeFilterWhitelistMode。この順に 0・1・2） */
 type WhitelistMode = 'whitelist_disj' | 'whitelist_conj' | 'blacklist'
@@ -65,7 +127,7 @@ const tagName = (name: string): string => {
  * 属性フィルターの物（id は create:attribute_filter）が item を通すか。
  * 属性の一覧を持たないときは null（ふつうの物と同じく、そのものだけを通す）
  */
-export function testAttributeFilter(filter: NbtCompound, item: string, tags: Pick<CreateTags, 'item'>): AttributeTest | null {
+export function testAttributeFilter(filter: NbtCompound, item: string, tags: AttributeFacts): AttributeTest | null {
   const read = readAttributes(filter, tags)
   if (!read) return null
   const { mode, attributes } = read
@@ -86,10 +148,7 @@ export function testAttributeFilter(filter: NbtCompound, item: string, tags: Pic
   return { pass: mode !== 'whitelist_disj', unknown: null }
 }
 
-function readAttributes(
-  filter: NbtCompound,
-  tags: Pick<CreateTags, 'item'>,
-): { mode: WhitelistMode; attributes: Attribute[] } | null {
+function readAttributes(filter: NbtCompound, tags: AttributeFacts): { mode: WhitelistMode; attributes: Attribute[] } | null {
   const tag = nbtCompound(filter, 'tag')
   if (tag) {
     // 0.5.1：属性が1つもなければ、そのものだけを通す（AttributeFilterItemStack.test が super.test に戻る）
@@ -108,7 +167,7 @@ function readAttributes(
 }
 
 /** 0.5.1 の tag.MatchedAttributes */
-function legacyAttributes(tag: NbtCompound, tags: Pick<CreateTags, 'item'>): Attribute[] {
+function legacyAttributes(tag: NbtCompound, tags: AttributeFacts): Attribute[] {
   const list = tag.value.get('MatchedAttributes')
   if (list?.type !== 'list') return []
   const out: Attribute[] = []
@@ -127,6 +186,11 @@ function legacyAttributes(tag: NbtCompound, tags: Pick<CreateTags, 'item'>): Att
       const mod = nbtString(body, 'id') ?? ''
       // Registry.ITEM.getKey の namespace
       out.push({ name: `added_by（${mod}）`, inverted, test: (item) => namespaceOf(item) === mod })
+    } else if (key === 'standard_trait') {
+      // 性質は、書いてある名前のうち StandardTraits の順で最初のもの（readNBT）
+      const trait = STANDARD_TRAITS.find((t) => body?.value.has(t))
+      const test = trait ? traitTest(trait, tags) : undefined
+      out.push({ name: trait ? `standard_trait（${trait}）` : key, inverted, ...(test ? { test } : {}) })
     } else {
       out.push({ name: key, inverted })
     }
@@ -135,7 +199,7 @@ function legacyAttributes(tag: NbtCompound, tags: Pick<CreateTags, 'item'>): Att
 }
 
 /** 6.0 の create:attribute_filter_matched_attributes */
-function componentAttributes(components: NbtCompound, tags: Pick<CreateTags, 'item'>): Attribute[] {
+function componentAttributes(components: NbtCompound, tags: AttributeFacts): Attribute[] {
   const list = components.value.get('create:attribute_filter_matched_attributes')
   if (list?.type !== 'list') return []
   const out: Attribute[] = []
@@ -154,7 +218,8 @@ function componentAttributes(components: NbtCompound, tags: Pick<CreateTags, 'it
       // getCreatorModId：ふつうは ID の namespace。本体のエンチャントの本・ポーションなどは中身の Mod なので決まらない
       out.push({ name: `added_by（${value}）`, inverted, test: (item) => (CONTENT_CREATOR.has(item) ? null : namespaceOf(item) === value) })
     } else {
-      out.push({ name: type, inverted })
+      const test = traitTest(type, tags)
+      out.push({ name: type, inverted, ...(test ? { test } : {}) })
     }
   }
   return out

@@ -62,6 +62,21 @@ describe('ブロックの一覧', () => {
       'attribute_filter_matched_attributes',
       'in_tag',
       'added_by',
+      // デプロイヤーの紙やすり（deployerRecipes.ts。#308）
+      'sand_paper',
+      'red_sand_paper',
+      // ミキサーの醸造の合成のレシピの種類と、薬の液体（potionBrewing.ts・spoutDrain.ts。#308）
+      'mixing',
+      'potion',
+      'potion_fluid_bottle_type',
+      // 属性フィルターの性質（attributeFilter.ts。#308）
+      'washable',
+      'hauntable',
+      'crushable',
+      'smeltable',
+      'smokable',
+      'blastable',
+      'compostable',
     ])
     const missing = [...names].filter((n) => !notBlocks.has(n) && !ALL_BLOCK_IDS.has(`create:${n}`))
     expect(missing).toEqual([])
