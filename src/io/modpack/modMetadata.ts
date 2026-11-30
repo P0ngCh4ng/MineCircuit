@@ -11,7 +11,12 @@ export interface ModInfo {
   readonly version: string | null
   /** 入っていた jar のファイル名（jar の中の jar なら `外.jar!/中.jar`） */
   readonly jar: string
+  /** どのローダーの情報のファイルで読んだか（mods.toml は Forge、neoforge.mods.toml は NeoForge、fabric.mod.json は Fabric。#342） */
+  readonly loader?: ModLoader
 }
+
+/** Mod のローダー */
+export type ModLoader = 'forge' | 'neoforge' | 'fabric'
 
 /** Mod の情報が書いてあるファイルのパス（jar の中） */
 export const FORGE_MODS_TOML = 'META-INF/mods.toml'
@@ -94,8 +99,8 @@ export function manifestVersion(text: string): string | null {
   return m ? m[1] : null
 }
 
-/** mods.toml の Mod の一覧を ModInfo にする */
-export function modsFromToml(text: string, jar: string, manifest: string | null): ModInfo[] {
+/** mods.toml の Mod の一覧を ModInfo にする。loader は読んだファイル（mods.toml は forge、neoforge.mods.toml は neoforge） */
+export function modsFromToml(text: string, jar: string, manifest: string | null, loader: 'forge' | 'neoforge' = 'forge'): ModInfo[] {
   const jarVersion = manifest === null ? null : manifestVersion(manifest)
   const result: ModInfo[] = []
   for (const mod of parseModsToml(text)) {
@@ -104,7 +109,7 @@ export function modsFromToml(text: string, jar: string, manifest: string | null)
     if (version !== null && version.includes('${file.jarVersion}')) {
       version = jarVersion === null ? null : version.replace('${file.jarVersion}', jarVersion)
     }
-    result.push({ modId: mod.modId, name: mod.displayName ?? mod.modId, version, jar })
+    result.push({ modId: mod.modId, name: mod.displayName ?? mod.modId, version, jar, loader })
   }
   return result
 }
@@ -126,6 +131,7 @@ export function modsFromFabricJson(text: string, jar: string): ModInfo[] {
       name: typeof o.name === 'string' ? o.name : o.id,
       version: typeof o.version === 'string' ? o.version : null,
       jar,
+      loader: 'fabric',
     },
   ]
 }

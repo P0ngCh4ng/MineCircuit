@@ -7,6 +7,7 @@
 // sequenced_assembly は組み立て工程。段のレシピも読む（#308。TP-SEQ-READ）。
 
 import { craftingJsonFromScript, snakeCase } from '../kubejsScripts/scriptRecipes'
+import { scriptTicks, type ScriptTimeRules } from '../kubejsScripts/scriptTime'
 import { kubejsVersionLine } from '../kubejsScripts/scriptTypes'
 import {
   MAX_INGREDIENT_COPIES,
@@ -40,6 +41,7 @@ import {
   type RecipeResult,
   type RecipeScriptBuilder,
   type RecipeScriptContext,
+  type RecipeScriptMethod,
 } from './recipeFormat'
 
 /** Create の処理のレシピの種類（`create:` を外した名前） */
@@ -249,9 +251,18 @@ const SCRIPT_PROCESSING_TIME = 100
  */
 const ALWAYS_WRITTEN_TIME_TYPES: readonly string[] = ['crushing', 'cutting', 'milling']
 
-/** スクリプトで足したレシピの処理時間（`.processingTime(n)` を呼ばないとき。1.19.2 からは3つ目の引数も） */
+/** 時間の文字の読み方（TP-KJS-TIME。#342）。スキーマで作る版だけが文字を読む */
+function timeRules(rules: KubeJsCreateRules): ScriptTimeRules | null {
+  return rules === 'kubejs6' || rules === '2101' ? rules : null
+}
+
+/**
+ * スクリプトで足したレシピの処理時間（`.processingTime(n)` を呼ばないとき。1.19.2 からは3つ目の引数も）。
+ * 3つ目の引数は数か、時間の文字（TP-KJS-TIME。KubeJS 2101 で読めない文字は投げる）
+ */
 function scriptDuration(type: CreateRecipeType, rules: KubeJsCreateRules, time: unknown): number {
-  if (isSchemaRules(rules) && typeof time === 'number' && Number.isFinite(time) && time >= 0) return Math.floor(time)
+  const ticks = scriptTicks(time, timeRules(rules))
+  if (isSchemaRules(rules) && ticks !== null) return ticks
   return !isSchemaRules(rules) || ALWAYS_WRITTEN_TIME_TYPES.includes(type) ? SCRIPT_PROCESSING_TIME : 0
 }
 
@@ -265,10 +276,15 @@ function unwrapJsonIngredient(v: unknown): unknown[] {
 /**
  * スクリプトが JSON で足したレシピ（`event.custom(json)`。TP-KJS-RECIPE-CALLS）。kubejs-create 1902・2001 では、KubeJS 6 が
  * 書き足す値を足す：粉砕・ソー・石臼の処理時間 100（`alwaysWrite`。TP-KJS-PROCESSING-TIME）、ミキサー・圧縮の材料の個数の分け方
- * （`INGREDIENTS_UNWRAPPED`。TP-RECIPE-INGREDIENT-LIST）。ほかの版は JSON をそのまま読む
+ * （`INGREDIENTS_UNWRAPPED`。TP-RECIPE-INGREDIENT-LIST）。2101 は粉砕・ソー・石臼の処理時間 100（`always_write`。#342）。
+ * ほかの版（1802 も）は JSON をそのまま読む
  */
 function readScriptJson(ctx: RecipeScriptContext, id: string, type: string, data: Record<string, unknown>): ProcessingRecipe | null {
-  if (kubejsCreateRules(ctx) !== 'kubejs6') return read(id, type, data)
+  const rules = kubejsCreateRules(ctx)
+  if (rules === '2101' && ALWAYS_WRITTEN_TIME_TYPES.includes(type) && !('processing_time' in data) && !('processingTime' in data)) {
+    return read(id, type, { ...data, processing_time: SCRIPT_PROCESSING_TIME })
+  }
+  if (rules !== 'kubejs6') return read(id, type, data)
   let json = data
   if (ALWAYS_WRITTEN_TIME_TYPES.includes(type) && !('processingTime' in json)) json = { ...json, processingTime: SCRIPT_PROCESSING_TIME }
   if (UNWRAPPED_TYPES.includes(type) && Array.isArray(json.ingredients)) json = { ...json, ingredients: json.ingredients.flatMap(unwrapJsonIngredient) }
@@ -353,27 +369,83 @@ function processingBuilder(type: CreateRecipeType): RecipeScriptBuilder {
     const [outputs, inputs, time, heat, keepHeld] = args
     const rules = kubejsCreateRules(ctx)
     if (rules === 'kubejs6' && (args.length < 2 || args.length > (HELD_TYPES.includes(type) ? 5 : 4))) return null
-    const { items, tags } = toIngredients(inputs)
-    const base: ProcessingRecipe = {
-      id: ctx.nextId(),
-      type: `create:${type}`,
-      items,
-      tags,
-      duration: scriptDuration(type, rules, time),
-      results: scriptResults(rules, outputs),
-      // KubeJS 6 は、ミキサー・圧縮でなければ材料の個数を書き出さない（TP-RECIPE-INGREDIENT-LIST。#340）
-      ingredients: toIngredientList(inputs, rules !== 'kubejs6' || UNWRAPPED_TYPES.includes(type)),
-    }
-    const recipe = rules === 'kubejs6' ? withKubeJs6Args(base, type, heat, keepHeld) : base
-    // 液体を抜くレシピは、できる液体と量（`Fluid.of('create:honey', 250)`。TP-KJS-FLUIDS。#322）
-    if (type === 'emptying') return withEmptied(recipe, toFluidResults(outputs), toFluidResultAmount(outputs))
-    // スパウトとベイスンのレシピは液体の材料も持つ（`Fluid.of('minecraft:water', 250)`。#235・#283）
-    if (!FLUID_INGREDIENT_TYPES.includes(type)) return recipe
-    const withFluids = { ...recipe, ...toFluidIngredients(inputs), fluidIngredients: toFluidIngredientList(inputs) }
-    const fluidResults = HEAT_TYPES.includes(type) ? toFluidResults(outputs) : []
-    return fluidResults.length > 0 ? { ...withFluids, fluidResults } : withFluids
+    const base: ProcessingRecipe = { id: ctx.nextId(), type: `create:${type}`, items: [], tags: [], duration: scriptDuration(type, rules, time), results: [] }
+    const recipe = withScriptInputs(withScriptOutputs(base, type, rules, outputs), type, rules, inputs)
+    return rules === 'kubejs6' ? withKubeJs6Args(recipe, type, heat, keepHeld) : recipe
   }
 }
+
+/**
+ * 処理のレシピのできる物を、スクリプトの値にする（作るときの1つ目の引数と `.results(…)`。TP-KJS-SETTERS）。
+ * 液体を抜くレシピはできる液体と量（`Fluid.of('create:honey', 250)`。TP-KJS-FLUIDS。#322）、ベイスンのレシピはできる液体も
+ */
+function withScriptOutputs(recipe: ProcessingRecipe, type: CreateRecipeType, rules: KubeJsCreateRules, outputs: unknown): ProcessingRecipe {
+  const { fluidResults: _fluids, fluidResultAmount: _amount, ...rest } = recipe
+  const base = { ...rest, results: scriptResults(rules, outputs) }
+  if (type === 'emptying') return withEmptied(base, toFluidResults(outputs), toFluidResultAmount(outputs))
+  const fluidResults = HEAT_TYPES.includes(type) ? toFluidResults(outputs) : []
+  return fluidResults.length > 0 ? { ...base, fluidResults } : base
+}
+
+/**
+ * 処理のレシピの材料を、スクリプトの値にする（作るときの2つ目の引数と `.ingredients(…)`。TP-KJS-SETTERS）。
+ * KubeJS 6 は、ミキサー・圧縮でなければ材料の個数を書き出さない（TP-RECIPE-INGREDIENT-LIST。#340）。
+ * スパウトとベイスンのレシピは液体の材料も持つ（`Fluid.of('minecraft:water', 250)`。#235・#283）
+ */
+function withScriptInputs(recipe: ProcessingRecipe, type: CreateRecipeType, rules: KubeJsCreateRules, inputs: unknown): ProcessingRecipe {
+  const { fluids: _fluids, fluidTags: _tags, fluidIngredients: _list, fluidAmount: _amount, ...rest } = recipe
+  const base = { ...rest, ...toIngredients(inputs), ingredients: toIngredientList(inputs, rules !== 'kubejs6' || UNWRAPPED_TYPES.includes(type)) }
+  if (!FLUID_INGREDIENT_TYPES.includes(type)) return base
+  return { ...base, ...toFluidIngredients(inputs), fluidIngredients: toFluidIngredientList(inputs) }
+}
+
+/** 組み立て工程のできる物（作るときの1つ目の引数と `.results(…)`。重みを確率にする） */
+function sequencedResults(rules: KubeJsCreateRules, outputs: unknown): RecipeResult[] {
+  return weightsToChances(rules === '2101' ? processingOutputs(outputs) : toWeightedResults(rules === 'kubejs6' ? kubejs6Outputs(outputs) : outputs))
+}
+
+/** 組み立て工程の材料（作るときの2つ目の引数と `.ingredient(…)`。材料は1つ） */
+function withSequencedInput(recipe: ProcessingRecipe, input: unknown): ProcessingRecipe {
+  return { ...recipe, ...toIngredients(input), ingredients: toIngredientList(input).slice(0, 1) }
+}
+
+/** レシピの種類が Create の処理のレシピ（組み立て工程とメカニカルクラフターでないもの）なら、その名前 */
+function processingTypeOf(recipe: ProcessingRecipe): CreateRecipeType | null {
+  const type = recipe.type.slice('create:'.length)
+  return type !== 'sequenced_assembly' && type !== 'mechanical_crafting' ? (type as CreateRecipeType) : null
+}
+
+/**
+ * 値を丸ごと替える関数（`.results(…)`・`.ingredients(…)`・`.ingredient(…)`。TP-KJS-SETTERS。#342）。
+ * KubeJS 6・2101 では、Create の処理のレシピ・組み立て工程の値を引数と同じ読み方で替える。1802 の `ProcessingRecipeJS` には
+ * この関数がないので、Create のレシピで呼ぶと投げる。ほかの版と、ほかのレシピでは何もしない
+ */
+function setterMethod(
+  name: string,
+  change: (recipe: ProcessingRecipe, rules: KubeJsCreateRules, value: unknown) => ProcessingRecipe | null,
+): RecipeScriptMethod {
+  return (recipe, [value], ctx) => {
+    if (!recipe.type.startsWith('create:')) return recipe
+    const rules = kubejsCreateRules(ctx)
+    if (rules === '1802') throw new TypeError(`Minecraft 1.18 の kubejs-create のレシピには .${name}(…) がありません`)
+    return isSchemaRules(rules) ? (change(recipe, rules, value) ?? recipe) : recipe
+  }
+}
+
+const resultsSetter = setterMethod('results', (recipe, rules, value) => {
+  if (recipe.type === 'create:sequenced_assembly') return { ...recipe, results: sequencedResults(rules, value) }
+  const type = processingTypeOf(recipe)
+  return type ? withScriptOutputs(recipe, type, rules, value) : null
+})
+
+const ingredientsSetter = setterMethod('ingredients', (recipe, rules, value) => {
+  const type = processingTypeOf(recipe)
+  return type ? withScriptInputs(recipe, type, rules, value) : null
+})
+
+const ingredientSetter = setterMethod('ingredient', (recipe, _rules, value) =>
+  recipe.type === 'create:sequenced_assembly' ? withSequencedInput(recipe, value) : null,
+)
 
 /** 熱の条件を付ける呼び出し（`.heated()`・`.superheated()`・`.heatRequirement('heated')`）。ベイスンのレシピでなければ何もしない */
 function heatMethod(heat: (args: readonly unknown[]) => HeatRequirement | null) {
@@ -400,18 +472,19 @@ const sequencedBuilder: RecipeScriptBuilder = (ctx, args) => {
   const sequence =
     rules === '1802' ? legacySteps(ctx, values) : isSchemaRules(rules) ? schemaSteps(ctx, values) : stepList(values.map((s) => ctx.nested(s)))
   if (!sequence) return null
-  const { items, tags } = toIngredients(input)
-  const recipe: ProcessingRecipe = {
-    id: ctx.nextId(),
-    type: 'create:sequenced_assembly',
-    items,
-    tags,
-    duration: 0,
-    results: weightsToChances(rules === '2101' ? processingOutputs(outputs) : toWeightedResults(rules === 'kubejs6' ? kubejs6Outputs(outputs) : outputs)),
-    ingredients: toIngredientList(input).slice(0, 1),
-    sequence,
-    ...(rules === '1802' ? { transitionalItem: LEGACY_TRANSITIONAL_ITEM, loops: LEGACY_LOOPS } : {}),
-  }
+  const recipe = withSequencedInput(
+    {
+      id: ctx.nextId(),
+      type: 'create:sequenced_assembly',
+      items: [],
+      tags: [],
+      duration: 0,
+      results: sequencedResults(rules, outputs),
+      sequence,
+      ...(rules === '1802' ? { transitionalItem: LEGACY_TRANSITIONAL_ITEM, loops: LEGACY_LOOPS } : {}),
+    },
+    input,
+  )
   return isSchemaRules(rules) ? setLoops(setTransitionalItem(recipe, transit), loopCount) : recipe
 }
 
@@ -467,6 +540,9 @@ export const CREATE_RECIPES: RecipeFormat = {
         HELD_TYPES.some((t) => recipe.type === `create:${t}`) ? { ...recipe, keepHeldItem: true } : recipe,
       transitionalItem: sequencedMethod((recipe, [item]) => setTransitionalItem(recipe, item)),
       loops: sequencedMethod((recipe, [n]) => setLoops(recipe, n)),
+      results: resultsSetter,
+      ingredients: ingredientsSetter,
+      ingredient: ingredientSetter,
     },
   },
 }

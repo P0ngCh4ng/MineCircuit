@@ -2,6 +2,7 @@
 // Worker とやりとりするので、どれもただのデータだけにする。
 
 import type { ItemTagFiles } from '../itemTags'
+import type { ModLoader } from '../modMetadata'
 import type { ProcessingRecipe } from '../recipes'
 
 /** kubejs/server_scripts/ のスクリプト1つ */
@@ -55,16 +56,20 @@ export function isKubeJs6(version: string | null | undefined): boolean {
   return m[1] === '2001' || (m[1] === '1902' && Number(m[2]) >= 6)
 }
 
+/** Architectury の `FluidStack.bucketAmount()` を使う KubeJS（1802・6）の Minecraft の版 */
+const ARCHITECTURY_BUCKET_VERSIONS: readonly string[] = ['1.18.2', '1.19.2', '1.20.1']
+
 /**
- * KubeJS が量を書かない液体に使う 1 バケツの量（TP-KJS-FLUIDS。#334）。
- * - 1.18.2：Architectury の `FluidStack.bucketAmount()`。Fabric（Mod の ID `fabric`）は 81000 droplet。Forge は確かめていないので null
+ * KubeJS が量を書かない液体に使う 1 バケツの量（TP-KJS-FLUIDS。#334・#342）。loader は KubeJS の jar のローダー。
+ * - 1.18.2・1.19.2・1.20.1：Architectury の `FluidStack.bucketAmount()`。Forge・NeoForge は 1000 mB、Fabric は 81000 droplet
+ *   （`FluidStackHooksImpl.bucketAmount`。Architectury 4.12・6.6・9.2）。ローダーが分からなければ null
  * - 1.21.1：KubeJS 2101 の `FluidWrapper` は 1000 mB
  * - ほかの版：確かめていないので null
  */
-export function kubejsFluidBucket(minecraft: string | null, modIds: ReadonlySet<string>): number | null {
+export function kubejsFluidBucket(minecraft: string | null, loader: ModLoader | null): number | null {
   if (minecraft === '1.21.1') return 1000
-  if (minecraft === '1.18.2' && modIds.has('fabric')) return 81000
-  return null
+  if (minecraft === null || !ARCHITECTURY_BUCKET_VERSIONS.includes(minecraft) || loader === null) return null
+  return loader === 'fabric' ? 81000 : 1000
 }
 
 /** アプリで再現しなかった呼び出し1種類 */

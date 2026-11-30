@@ -17,7 +17,7 @@ describe('scanJar', () => {
       blockStates: { 'testmod:gear': { variants: { 'axis=x': { model: 'testmod:block/gear' } } } },
     })
     const s = scanJar('testmod-1.2.3.jar', bytes)
-    expect(s.mods).toEqual([{ modId: 'testmod', name: 'Test Mod', version: '1.2.3', jar: 'testmod-1.2.3.jar' }])
+    expect(s.mods).toEqual([{ modId: 'testmod', name: 'Test Mod', version: '1.2.3', jar: 'testmod-1.2.3.jar', loader: 'forge' }])
     expect(s.namespaces).toEqual(['testmod'])
     expect(s.lang.ja_jp).toEqual({ 'block.testmod.gear': 'テスト歯車', 'item.testmod.wrench': 'テストレンチ' })
     expect(s.lang.en_us).toEqual({ 'block.testmod.gear': 'Test Gear' })
@@ -27,9 +27,9 @@ describe('scanJar', () => {
 
   it('NeoForge と Fabric の Mod の情報を読む', () => {
     const neo = scanJar('neo.jar', fakeJar({ neoforgeMods: [{ modId: 'neomod', version: '2.0' }] }))
-    expect(neo.mods).toEqual([{ modId: 'neomod', name: 'neomod', version: '2.0', jar: 'neo.jar' }])
+    expect(neo.mods).toEqual([{ modId: 'neomod', name: 'neomod', version: '2.0', jar: 'neo.jar', loader: 'neoforge' }])
     const fabric = scanJar('fab.jar', fakeJar({ fabricMod: { modId: 'fabmod', displayName: 'Fab', version: '0.1' } }))
-    expect(fabric.mods).toEqual([{ modId: 'fabmod', name: 'Fab', version: '0.1', jar: 'fab.jar' }])
+    expect(fabric.mods).toEqual([{ modId: 'fabmod', name: 'Fab', version: '0.1', jar: 'fab.jar', loader: 'fabric' }])
   })
 
   it('namespace は assets/ の下のフォルダ名で決まり、modId と違ってよい', () => {

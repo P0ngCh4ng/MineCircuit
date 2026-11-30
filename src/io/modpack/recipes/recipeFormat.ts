@@ -54,6 +54,8 @@ export interface ProcessingRecipe {
   readonly sequence?: ProcessingRecipe[]
   /** 繰り返しの数（`loops`）。組み立て工程のレシピで、書いてあるものだけが持つ（書いていなければ版で決まる） */
   readonly loops?: number
+  /** レシピの JSON の `group`。空でない文字を書いてあるものだけが持つ（KubeJS の条件の group。TP-KJS-FILTERS。#342） */
+  readonly group?: string
 }
 
 /** 液体の材料1つ分。どれか1つが合えばよい */
@@ -210,6 +212,9 @@ export interface RecipeScriptContext {
 /** スクリプトのレシピの関数1つ。引数はスクリプトが渡したまま。作れなければ null */
 export type RecipeScriptBuilder = (ctx: RecipeScriptContext, args: readonly unknown[]) => ProcessingRecipe | null
 
+/** 作ったレシピの値に続けて呼ぶ関数1つ（`.heated()` など）。レシピを変えて返す。呼べない版なら投げる（TP-KJS-SETTERS） */
+export type RecipeScriptMethod = (recipe: ProcessingRecipe, args: readonly unknown[], ctx: RecipeScriptContext) => ProcessingRecipe
+
 /** 作り物の KubeJS で、ある Mod のレシピを作る関数（kubejsScripts/fakeKubeJs.ts が使う） */
 export interface RecipeScriptApi {
   /** `event.recipes.<namespace>.<name>(…)` の name（`mechanicalCrafting` のような書き方も）→ 関数。知らない名前は null */
@@ -224,7 +229,7 @@ export interface RecipeScriptApi {
    * 作ったレシピの値に続けて呼べる関数（`.heated()` など。#283）。名前 → レシピを変える関数。
    * そのレシピに関わらない呼び出しなら、レシピをそのまま返す
    */
-  readonly recipeMethods?: Readonly<Record<string, (recipe: ProcessingRecipe, args: readonly unknown[]) => ProcessingRecipe>>
+  readonly recipeMethods?: Readonly<Record<string, RecipeScriptMethod>>
   /**
    * スクリプトが JSON で足したレシピ（`event.custom(json)`・KubeJS 6 の引数が1つの JSON）を読む。type は types のどれか。
    * KubeJS が JSON に書き足す値（いつも書き出す初期値など。#340）を足してから読む。なければ read と同じ
