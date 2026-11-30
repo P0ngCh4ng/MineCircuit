@@ -210,4 +210,18 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createBeltConnector.ts#INT_ARRAY_POS_DATA_VERSION': [game([3837], ['TF-NBT-POS-FORM', 'PL-BELT-NBT'], 'Minecraft 1.20.5 のデータの版')],
   'createBeltConnector.ts#beltConnectionProblem': [math([2, 2, 2], '距離の2乗')],
   'createBeltConnector.ts#chainBetween': [app([1000], '止まらない輪を打ち切る数の上限')],
+  // 属性フィルター（attributeFilter.ts・vanillaItems.ts。#323）
+  'attributeFilter.ts#ITEM_TRAITS': [game([3, 4], ['TP-FILTER-ATTRIBUTE'], 'BADLY_DAMAGED の「Damage ÷ 最大の耐久 > 3/4」')],
+  'attributeFilter.ts#shulkerFill': [
+    game([255], ['TP-FILTER-ATTRIBUTE'], 'ContainerHelper.loadAllItems の枠の番号（getByte("Slot") & 255）'),
+    game([27, 27], ['TP-FILTER-ATTRIBUTE'], 'ShulkerLevels.canApply のシュルカーボックスの枠の数'),
+  ],
+  'vanillaItems.ts#MAX_DAMAGE': [
+    game(
+      [25, 32, 55, 59, 64, 65, 75, 77, 80, 91, 100, 105, 112, 131, 165, 195, 225, 238, 240, 250, 275, 336, 363, 384, 407, 429, 432, 465, 481, 495, 500, 528, 555, 592, 1561, 2031],
+      ['TP-FILTER-ATTRIBUTE'],
+      'Minecraft 1.18.2・1.21.1 の物の最大の耐久（利用者の jar で調べた値）',
+    ),
+  ],
+  'vanillaItems.ts#maxStackSize': [game([16, 64], ['TP-FILTER-ATTRIBUTE'], 'Minecraft の物の最大の数（1 のほかの値）')],
 }

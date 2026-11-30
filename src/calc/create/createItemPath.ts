@@ -79,7 +79,7 @@ import {
 import { crushingSetup } from './crushingWheel'
 import { FAN_PROCESSING_NAMES, findFanCurrents, type FanCell, type FanCurrents, type FanProcessingKind } from './fanCurrent'
 import { arcPath, blockCenter, ejectorPath, throwPath, type MotionPath } from './itemMotion'
-import { testFilter } from './itemFilter'
+import { testFilter, type FilterItem } from './itemFilter'
 import type { AttributeFacts } from './attributeFilter'
 import { axisDirections, clockwise, directionAxis } from './kineticBlocks'
 import { ITEM_INPUT_PORT_KIND, nextBeltSegment, weakerSource } from './kineticGraph'
@@ -1330,7 +1330,7 @@ class ItemTracer {
       return null
     }
     // フィルターに合わない手の物は、手から出されるので、手が空になる（TP-DEPLOYER-HELD）
-    if (held !== null && !this.filterPasses(nbtCompound(be, 'Filter'), held.id, mpos)) {
+    if (held !== null && !this.filterPasses(nbtCompound(be, 'Filter'), { id: held.id, stack: held.stack }, mpos)) {
       this.jam(mpos, `デプロイヤーの手の物 ${held.id} がフィルターに合わないので、手から出されて手が空になり、下の物はデプロイヤーの下で止まる`)
       return null
     }
@@ -1756,7 +1756,7 @@ class ItemTracer {
       refuse('ファンネルにレッドストーンの信号が入っていて動かないので、物はここで止まる')
       return
     }
-    if (!this.blockFilterPasses(pos, flow.item)) {
+    if (!this.blockFilterPasses(pos, filterItemOf(flow))) {
       refuse(`${flow.item} はファンネルのフィルターに合わないので、ファンネルは受け取らず、物はここで止まる`)
       return
     }
@@ -1901,12 +1901,12 @@ class ItemTracer {
   }
 
   /** pos のブロックの生データのフィルター（Filter）が item を通すか（TP-FILTER） */
-  private blockFilterPasses(pos: Vec3, item: string): boolean {
+  private blockFilterPasses(pos: Vec3, item: string | FilterItem): boolean {
     return this.filterPasses(nbtCompound(this.env.bp.blockEntityAt(pos), 'Filter'), item, pos)
   }
 
   /** フィルターが item を通すか。読めないフィルターは通すとして仮定に載せる */
-  private filterPasses(filter: NbtCompound | null, item: string, pos: Vec3): boolean {
+  private filterPasses(filter: NbtCompound | null, item: string | FilterItem, pos: Vec3): boolean {
     const t = testFilter(filter, item, this.filterFacts)
     if (t.unknown !== null) this.env.log.add(`${t.unknown}ので、物を通すとした`, pos)
     return t.pass
@@ -2051,7 +2051,7 @@ class ItemTracer {
         BELT_FUNNELS.has(s.id.toString()) &&
         s.properties.shape === 'pulling' &&
         s.properties.powered !== 'true' &&
-        this.blockFilterPasses(f, flow.item) &&
+        this.blockFilterPasses(f, filterItemOf(flow)) &&
         this.insertable(addVec3(f, directionVector(oppositeDirection(facing))))
       ) {
         dests.push({ to: addVec3(f, directionVector(oppositeDirection(facing))), face: null, via: f, from: f, carry: INSTANT })
@@ -2638,6 +2638,8 @@ interface HeldItem {
   readonly count: number
   /** 壊れない（1.18 は `tag.Unbreakable`、1.21 は `components` の `minecraft:unbreakable`）。減らない（TP-DEPLOYER-HELD） */
   readonly unbreakable: boolean
+  /** 保存されたアイテムスタック（属性フィルターが NBT を読む。TP-FILTER-ATTRIBUTE） */
+  readonly stack: NbtCompound
 }
 
 /**
@@ -2651,7 +2653,7 @@ function deployerHeldItem(be: NbtCompound | null): HeldItem | '' | null {
   const count = nbtNumber(held, 'Count') ?? nbtNumber(held, 'count') ?? 1
   if (!id || id === 'minecraft:air' || count <= 0) return ''
   const unbreakable = nbtBoolean(nbtCompound(held, 'tag'), 'Unbreakable') === true || nbtCompound(held, 'components')?.value.has('minecraft:unbreakable') === true
-  return { id, count, unbreakable }
+  return { id, count, unbreakable, stack: held }
 }
 
 /** 風のうち、処理する種類のある最初のもの。なければ null */
@@ -2679,6 +2681,11 @@ function sameItem(a: Variantable, b: Variantable): boolean {
 /** 物の鍵（ID と、区別があればその区別） */
 function flowKey(f: Variantable): string {
   return f.variant === undefined ? f.item : `${f.item}|${f.variant}`
+}
+
+/** フィルターで照らす物（区別のある物は、属性に関わる NBT を持たない物として照らす。TP-FILTER-ATTRIBUTE） */
+function filterItemOf(f: Variantable): FilterItem {
+  return { id: f.item, variant: f.variant }
 }
 
 /** 区別を写す（区別のない物は variant を持たせない） */

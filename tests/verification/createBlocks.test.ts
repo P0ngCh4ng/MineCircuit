@@ -77,6 +77,15 @@ describe('ブロックの一覧', () => {
       'smokable',
       'blastable',
       'compostable',
+      // 属性フィルターの属性の種類（attributeFilter.ts。#323）
+      'has_enchant',
+      'shulker_fill_level',
+      'has_color',
+      'has_fluid',
+      'has_name',
+      'book_author',
+      'book_copy',
+      'dummy',
     ])
     const missing = [...names].filter((n) => !notBlocks.has(n) && !ALL_BLOCK_IDS.has(`create:${n}`))
     expect(missing).toEqual([])

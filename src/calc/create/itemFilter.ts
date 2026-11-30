@@ -4,7 +4,7 @@
 
 import type { NbtCompound } from '../../domain/nbt'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
-import { testAttributeFilter, type AttributeFacts } from './attributeFilter'
+import { testAttributeFilter, type AttributeFacts, type FilterItem } from './attributeFilter'
 import { BUILTIN_CREATE_TAGS } from './createBlockTags'
 
 /** フィルターで物を通すか。unknown はフィルターで決まらなかったとき（通すとして仮定に載せる） */
@@ -23,15 +23,17 @@ const FILTER_BLACKLIST = 'create:filter_items_blacklist'
 /** 中のフィルターを読む深さの上限（フィルターの中のフィルター） */
 const MAX_DEPTH = 4
 
+export type { FilterItem } from './attributeFilter'
+
 /**
- * フィルターの物（アイテムスタック。なければ null）が item を通すか。
+ * フィルターの物（アイテムスタック。なければ null）が item を通すか。item は物の ID か、区別・保存された NBT を持つ物（FilterItem。#323）。
  * tags は属性フィルターの in_tag に使う Modpack のアイテムのタグ（なければ in_tag は決まらない）と、性質に使うレシピ（なければ性質は決まらない）
  */
-export function testFilter(filter: NbtCompound | null, item: string, tags: AttributeFacts = BUILTIN_CREATE_TAGS): FilterTest {
-  return test(filter, item, tags, 0)
+export function testFilter(filter: NbtCompound | null, item: string | FilterItem, tags: AttributeFacts = BUILTIN_CREATE_TAGS): FilterTest {
+  return test(filter, typeof item === 'string' ? { id: item } : item, tags, 0)
 }
 
-function test(filter: NbtCompound | null, item: string, tags: AttributeFacts, depth: number): FilterTest {
+function test(filter: NbtCompound | null, item: FilterItem, tags: AttributeFacts, depth: number): FilterTest {
   if (!filter) return PASS
   const id = nbtString(filter, 'id')
   const count = nbtNumber(filter, 'Count') ?? nbtNumber(filter, 'count') ?? 1
@@ -50,16 +52,16 @@ function test(filter: NbtCompound | null, item: string, tags: AttributeFacts, de
     // 中の物がないとき：6.0 は通さない一覧なら何でも通し、通す一覧なら何も通さない（ListFilterItemStack.test）。
     // 0.5.1 は create:filter そのものだけを通す（FilterItemStack.test に戻る）
     if (list.hasList) return { pass: list.blacklist, unknown: null }
-    return { pass: item === id, unknown: null }
+    return { pass: item.id === id, unknown: null }
   }
   if (id === ATTRIBUTE_FILTER) {
     const t = testAttributeFilter(filter, item, tags)
-    if (t) return t.unknown === null ? t : { pass: true, unknown: `属性フィルターの属性「${t.unknown}」は物の ID・タグ・レシピでは決まらない` }
+    if (t) return t.unknown === null ? t : { pass: true, unknown: `属性フィルターの属性「${t.unknown}」は物の ID・NBT・タグ・レシピでは決まらない` }
     // 属性の一覧がなければ、ふつうの物と同じくそのものだけを通す
-    return { pass: item === id, unknown: null }
+    return { pass: item.id === id, unknown: null }
   }
   if (id.endsWith('_filter') || id === LIST_FILTER) return { pass: true, unknown: `フィルター ${id} の中身は読めない` }
-  return { pass: item === id, unknown: null }
+  return { pass: item.id === id, unknown: null }
 }
 
 /**

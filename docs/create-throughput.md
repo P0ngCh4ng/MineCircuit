@@ -96,17 +96,56 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 一覧の種類：どれか1つに合えば通す（`WHITELIST_DISJ`）、全部に合えば通す（`WHITELIST_CONJ`）、どれかに合えば通さない（`BLACKLIST`）。属性ごとに「反対にする」（合う・合わないを入れ替える）印を持つ。属性が1つもなければ、どれか1つは何も通さず、ほかの2つは何でも通す（6.0。0.5.1 は下）。
 - 属性の照らし方：
   - `in_tag`：物がアイテムのタグに入るか。Modpack のアイテムのタグ（`TP-TAG-SOURCES`）で決める。Modpack がないとき、本体のタグ（`minecraft:`）で本体の jar を読めていないときは決まらない。
-  - `added_by`：物を足した Mod。0.5.1 は物の ID の namespace（`Registry.ITEM.getKey`）。6.0 は `getCreatorModId` で、ふつうは ID の namespace だが、本体のエンチャントの本・ポーション（投げる・残留も）・効能付きの矢は中身の Mod になるので決まらない。
+  - `added_by`：物を足した Mod。0.5.1 は物の ID の namespace（`Registry.ITEM.getKey`）。6.0 は `getCreatorModId`（NeoForge の `CommonHooks.getDefaultCreatorModId`）で、ふつうは ID の namespace だが、本体のエンチャントの本は中のエンチャントが1つならその namespace、ポーション（投げる・残留も）・効能付きの矢は薬の namespace になる。物の NBT が分からなければ決まらない（#323。下の「物の NBT」）。
   - レシピで決まる性質（#308）：洗える（0.5.1 の `standard_trait` の `WASHABLE`、6.0 の `create:washable`）・憑依できる（`HAUNTABLE`・`create:hauntable`）は、物を材料にする `create:splashing`・`create:haunting` のレシピがあるか（扇風機の `canProcess`）。砕ける（`CRUSHABLE`・`create:crushable`）は `create:crushing` か `create:milling`、焼ける（`SMELTABLE`・`create:smeltable`）は `minecraft:smelting`、燻せる（`SMOKABLE`・`create:smokable`）は `minecraft:smoking`、溶鉱炉で焼ける（`BLASTABLE`・`create:blastable`）は `minecraft:blasting` のレシピがあるか（`testRecipe`）。レシピは Modpack のもの（`TP-RECIPE-SOURCES`）で、材料は物の ID とタグで照らす。Modpack がなければ決まらない。
   - 堆肥にできる（`COMPOSTABLE`・`create:compostable`）は、本体の堆肥にできる物の表（`TP-COMPOSTER-CHANCE`）にあれば合う。本体の物（`minecraft:`）で表になければ合わない。Mod の物は、Mod が足しているかもしれないので決まらない。
   - 0.5.1 の `standard_trait` は、書いてある性質の名前のうち `StandardTraits` の順（`DUMMY`・`PLACEABLE`・`CONSUMABLE`・`FLUID_CONTAINER`・`ENCHANTED`・`MAX_ENCHANTED`・`RENAMED`・`DAMAGED`・`BADLY_DAMAGED`・`NOT_STACKABLE`・`EQUIPABLE`・`FURNACE_FUEL`・`WASHABLE`・`HAUNTABLE`・`CRUSHABLE`・`SMELTABLE`・`SMOKABLE`・`BLASTABLE`・`COMPOSTABLE`）で最初のものを使う（`readNBT`）。
-  - ほか（上のもの以外の性質（置ける・食べられる・燃料など）、`in_item_group`、`has_enchant`、`color`、`has_fluid`、`has_name`、`book_author`、`book_copy`、`shulker_level` など）は、物の NBT・Mod のコードが要るので決まらない。
+  - ほかの属性は下の表（#323）。
+- 物の NBT（#323）：属性の多くは物の NBT（1.18.2 は `tag`、1.21.1 は data component の `components`）で決まる。計算が物の NBT を知っているのは次の物だけ。
+  - 設計図に保存された物：デプロイヤーの手の物（生データの `HeldItem`。手の物がフィルターに合うか。`TP-DEPLOYER-HELD`）。保存された NBT をそのまま読む。
+  - 計算が作った、区別（variant）のある物：組み立て工程の途中の物と薬の物（docs/design.md「物と液体の ID のほかの区別」）。組み立て工程の段・薬の種類のほかに、属性に関わる NBT を持たない（`SequencedAssemblyRecipe.advance` は途中の物を新しく作り、スパウト・ミキサーは薬の種類だけを書く）。6.0 の `added_by` は、薬の物なら薬の namespace。
+  - ほかの物（物の入口の物、レシピでできた物）は、NBT が分からない。NBT で決まる属性は決まらないとして仮定に載せる。
+- 本体の物の性質（#323）：最大の数・最大の耐久・食べ物・ブロックを置く物（`BlockItem`）・装備の場所・燃料・染料の物（`DyeItem`）は、本体の物（`minecraft:`）なら物の ID で決まる。値は Minecraft 1.18.2・1.21.1 のもの（`calc/create/vanillaItems.ts`。出典は下）。両方の版にある物は、燃料と装備の場所のほかは同じ値。Mod の物は Mod のコードで決まるので、これらで決まる属性は決まらない。
+  - 1.21.1 では最大の数・最大の耐久・食べ物も data component だが、本体がそれを物ごとに書き換えることはない（コマンドで書いたときだけ）。NBT が分からない物は、物の ID の値とみなす。NBT が分かる物は、書き換えた値（`minecraft:max_stack_size`・`minecraft:max_damage`）があればそれを使う。
+  - 同じ考えで、本体の物の NBT のうち、本体が特定の物にしか付けないもの（署名された本の著者と写しの世代は `minecraft:written_book` だけ）は、ほかの本体の物には付いていないとみなす。
+- 属性の表（0.5.1 は `standard_trait` の名前か属性の名前、6.0 は `type`。「NBT」は NBT が分かる物の照らし方、「分からないとき」は NBT が分からない物の扱い）：
+
+| 属性（0.5.1 / 6.0） | 照らし方 | 分からないとき |
+| --- | --- | --- |
+| `DUMMY`（0.5.1 だけ） | 何にも合わない | 合わない |
+| `PLACEABLE` / `create:placeable` | ブロックを置く物（`BlockItem`）か | 本体の物は表で決まる。Mod の物は決まらない |
+| `CONSUMABLE` / `create:consumable` | 食べ物か（0.5.1 は `isEdible`、6.0 は `minecraft:food`） | 本体の物は表で決まる |
+| `FLUID_CONTAINER` / `create:fluid_container` | 液体の入れ物の口を持つか（Fabric の `FluidStorage.ITEM`、NeoForge の `FluidHandler.ITEM`） | いつも決まらない（Mod のコードが付ける） |
+| `ENCHANTED` / `create:enchanted` | NBT：`Enchantments`（6.0 は `minecraft:enchantments`）が空でない。エンチャントの本の `StoredEnchantments` は見ない（`isEnchanted`） | 決まらない |
+| `MAX_ENCHANTED` / `create:max_enchanted` | NBT：エンチャントのどれかが最大のレベル。0.5.1 はエンチャントの本なら `StoredEnchantments` を見る。エンチャントがなければ合わない。あれば、エンチャントの最大のレベルの表を持たないので決まらない | 決まらない |
+| `RENAMED` / `create:renamed` | NBT：`display.Name`（文字列）があるか。6.0 は `minecraft:custom_name` があるか | 決まらない |
+| `DAMAGED` / `create:damaged` | 耐久のある物（最大の耐久が 0 より大きく、`Unbreakable`（6.0 は `minecraft:unbreakable`）がない）で、NBT の `Damage`（6.0 は `minecraft:damage`）が 0 より大きいか。`Damage` がなければ 0 | 本体の物で耐久のないものは合わない。ほかは決まらない |
+| `BADLY_DAMAGED` / `create:badly_damaged` | `DAMAGED` で、`Damage` ÷ 最大の耐久 > 3/4 | `DAMAGED` と同じ |
+| `NOT_STACKABLE` / `create:not_stackable` | 最大の数が 1 か、耐久のある物で傷んでいる（`isStackable` の反対） | 本体の物は表で決まる（耐久のある本体の物は、どれも最大の数が 1） |
+| `EQUIPABLE` / `create:equipable` | 装備の場所が手でないか（0.5.1 は `LivingEntity.getEquipmentSlotForItem`、6.0 は `Equipable.get`）。盾は左手なので合わない。6.0 は絨毯（ラマ）と馬鎧（馬）も体なので合う | 本体の物は表で決まる |
+| `FURNACE_FUEL` / `create:furnace_fuel` | 燃料か。0.5.1 は `AbstractFurnaceBlockEntity.getFuel`、6.0 は NeoForge の data map（`neoforge:furnace_fuels`）。燃料の物と燃料のタグの物（`minecraft:non_flammable_wood` に入る物を除く）が合う | 燃料の物・タグの物なら合う。本体の物でどれでもなければ合わない（Mod が本体の物を燃料に足すことは考えない。堆肥と同じ）。Mod の物でタグに入らなければ決まらない。タグが分からなければ決まらない |
+| `WASHABLE` など | 上の「レシピで決まる性質」 | NBT によらない |
+| `in_tag`・`added_by` | 上 | `added_by` は上 |
+| `in_item_group` / `create:in_item_group` | クリエイティブのタブに入るか | いつも決まらない（タブの中身は Mod のコードが決める） |
+| `has_enchant` / `create:has_enchant` | NBT：物のエンチャント（エンチャントの本は `StoredEnchantments`、6.0 は `minecraft:stored_enchantments`）に、その ID があるか | 決まらない |
+| `shulker_level` / `create:shulker_fill_level` | 本体のシュルカーボックス（`shulker_box` と 16 色）か。NBT：中身の数で、空（`empty`）・途中（`partial`）・いっぱい（`full`）。0.5.1 は `BlockEntityTag`、6.0 は `minecraft:container`。`LootTable`（6.0 は `minecraft:container_loot`）があれば合わない。中身が 27 個（6.0 は一番大きい枠の番号 + 1 が 27）なら、どの枠も最大の数まで入っていればいっぱい。最大の数は表で、Mod の物なら決まらない | シュルカーボックスでない本体の物は合わない。ほかは決まらない |
+| `color` / `create:has_color` | 色の一覧に、その色があるか。下の「色」 | 本体の物は、花火のロケット（0.5.1 は花火の星も）でなければ決まる。Mod の物は決まらない（染料の物（`DyeItem`）か分からない） |
+| `has_fluid` / `create:has_fluid` | 0.5.1（Fabric 0.5.1-f）は、物の液体を読む処理が空なので、何にも合わない。6.0 は液体の入れ物の口の中身 | 0.5.1 は合わない。6.0 はいつも決まらない |
+| `has_name` / `create:has_name` | NBT：名前の文字が属性の名前と同じか。名前がなければ空の文字。0.5.1 は `display.Name` の JSON の文字（`text` と `extra`）。翻訳などの文字は決まらない。6.0 は `minecraft:custom_name` の文字をもう一度 JSON として読む（`ItemNameAttribute.extractCustomName`）ので、名前があれば決まらない | 決まらない |
+| `book_author` / `create:book_author` | NBT：著者が属性の名前と同じか。0.5.1 はどの物でも `author`、6.0 は `minecraft:written_book_content` の `author`。なければ空の文字 | 署名された本でない本体の物は空の文字とみなす。ほかは決まらない |
+| `book_copy` / `create:book_copy` | NBT：写しの世代が属性の世代と同じか。0.5.1 は署名された本（`WrittenBookItem`）で NBT があれば `generation`（なければ 0）、ほかは -1。6.0 は `minecraft:written_book_content` の `generation`（なければ 0）、なければ -1 | 署名された本でない本体の物は -1 とみなす。ほかは決まらない |
+| `astralsorcery_amulet`・`astralsorcery_constellation`・`astralsorcery_crystal`・`astralsorcery_perk_gem`（0.5.1 だけ） | NBT の `astralsorcery` の中（`amuletEnchantments` の `ench`・`type`、`constellation` か `constellationName`、`crystalProperties.attributes` の `property`、`attribute_modifiers` の `type`）。星座は、ID に `shifting_star_` を含む物なら、ID からそれを除いたもの | Astral Sorcery には 1.18.2 の版がないので、`astralsorcery` の NBT はないとみなして決める |
+
+- 色（`color`・`create:has_color`。`ColorAttribute.findMatchingDyeColors`）：
+  - 染料の物の色があれば、その色だけ。染料の物（本体の 16 色の `<色>_dye`）ならその色。でなければ、色の順（白・橙・赤紫・空・黄・黄緑・桃・灰・薄灰・青緑・紫・青・茶・緑・赤・黒）に、その色の染料のタグ（0.5.1 は `c:<色>_dyes`（Porting Lib の ForgeTags）、6.0 は `c:dyes/<色>`）に入る最初の色。6.0 は黒のタグを見ない（NeoForge の `DyeColor.getColor` が `BLACK.getId()` の手前までしか見ない）。
+  - 染料の物の色がなければ、花火のロケット（0.5.1 は `Fireworks.Explosions`、6.0 は `minecraft:fireworks`）と花火の星（0.5.1 だけ。`Explosion`）の爆発の色と、ID の名前（namespace を除く）が `<色>_` で始まる色。爆発の色があれば（色の値から染料の色を引く表を持たないので）決まらない。
+- 属性の値の読み方（上の「読み方」の続き）：0.5.1 は `has_enchant: { id }`、`shulker_level: { id }`（`empty`・`partial`・`full`。なければ何にも合わない）、`color: { id }`（色の番号。なければ紫、0〜15 の外なら白）、`has_fluid: { id }`、`has_name: { name }`、`book_author: { author }`、`book_copy: { generation }`（なければ 0）、Astral Sorcery は `{ enchName, enchType }`・`{ constellation }`・`{ property }`・`{ type }`。6.0 は `value` に、エンチャント・液体の ID、`empty`・`partial`・`full`、色の名前、名前、著者、世代（数）。
 - 決まらない属性があっても、ほかの属性で結果が決まれば（どれか1つで合う属性がある、全部で合わない属性がある、通さない一覧で合う属性がある）、その結果を使う。決まらなければ、通すとして仮定に載せる。
 - 読み方：
   - 1.18.2（0.5.1）：`tag.WhitelistMode`（0・1・2 の順に上の3つ）、`tag.MatchedAttributes` の各要素。要素は属性の名前の項目（`in_tag: { space, path }`、`added_by: { id }`、`standard_trait: { <性質>: 1b }` など）と `Inverted`。属性の名前は登録の順（`standard_trait`・`in_tag`・`in_item_group`・`added_by`・`has_enchant`・`shulker_level`・`color`・`has_fluid`・`has_name`・`book_author`・`book_copy`・Astral Sorcery の4つ）に探し、どれもなければその要素を飛ばす（`ItemAttribute.fromNBT`）。`tag` がない、または属性が1つもなければ、ふつうの物と同じく `create:attribute_filter` そのものだけを通す（`FilterItemStack.of`・`AttributeFilterItemStack.test` が `super.test` に戻る）。
   - 1.21.1（6.0）：`components` の `create:attribute_filter_whitelist_mode`（`whitelist_disj`・`whitelist_conj`・`blacklist`。なければ `whitelist_disj`）と `create:attribute_filter_matched_attributes` の各要素 `{ attribute: { type, value }, inverted }`（`type` は `create:in_tag`・`create:added_by` など、`value` はタグの名前・Mod の ID）。`components` がなければ、そのものだけを通す。`components` があれば、属性がなくても上の一覧の種類で決める（`FilterItemStack.of`）。
 - リストフィルターの中の属性フィルターも、同じ読み方をする。
-- 出典：0.5.1 は `content/logistics/filter/FilterItemStack.java`（`AttributeFilterItemStack`）・`ItemAttribute.java`（`StandardTraits`。Fabric 0.5.1-f で確かめた）・`kinetics/fan/processing/AllFanProcessingTypes.java`（`canProcess`）。6.0 は `content/logistics/filter/FilterItemStack.java`・`AttributeFilterWhitelistMode.java`、`content/logistics/item/filter/attribute/`（`ItemAttribute`・`AllItemAttributeTypes`（`testRecipe`・`singleton`）・`attributes/InTagAttribute`・`AddedByAttribute`）、`AllDataComponents.java`。
+- 出典：0.5.1 は `content/logistics/filter/FilterItemStack.java`（`AttributeFilterItemStack`）・`ItemAttribute.java`（`StandardTraits`。Fabric 0.5.1-f で確かめた）・`kinetics/fan/processing/AllFanProcessingTypes.java`（`canProcess`）。6.0 は `content/logistics/filter/FilterItemStack.java`・`AttributeFilterWhitelistMode.java`、`content/logistics/item/filter/attribute/`（`ItemAttribute`・`AllItemAttributeTypes`（`testRecipe`・`singleton`）・`attributes/InTagAttribute`・`AddedByAttribute`）、`AllDataComponents.java`。#323 の属性は、0.5.1 は `content/logistics/filter/attribute/`（`EnchantAttribute`・`ShulkerFillLevelAttribute`・`ColorAttribute`・`FluidContentsAttribute`・`ItemNameAttribute`・`BookAuthorAttribute`・`BookCopyAttribute`・`astralsorcery/`）と Porting Lib 1.2.1304（`TagUtil.getColorFromStack`）・ForgeTags 2.1（`DyeColorBixin`。染料のタグの名前）、6.0 は `attributes/` の同じ名前のクラスと NeoForge 21.1（`DyeColor.getColor`・`CommonHooks.getDefaultCreatorModId`・`data/neoforge/data_maps/item/furnace_fuels.json`）。本体の物の性質（`vanillaItems.ts`）は、利用者の PC にある Minecraft 1.18.2・1.21.1 の jar で、`Items` の各物の最大の数・最大の耐久・食べ物・`BlockItem` か・装備の場所（1.18.2 は `LivingEntity.getEquipmentSlotForItem`、1.21.1 は `Equipable.get`）・燃料（`AbstractFurnaceBlockEntity.getFuel`）を調べ、物の ID の表に書き直した（1.18.2 は 1100 個、1.21.1 は 1332 個。両方にある物で違ったのは、1.21.1 で絨毯・馬鎧が体の装備になったことと、燃料の柵・柵のゲートが物からタグになったことだけ）。
 
 ### シュート（`create:chute`, `create:smart_chute`）
 
