@@ -212,8 +212,11 @@ export interface RecipeScriptContext {
 /** スクリプトのレシピの関数1つ。引数はスクリプトが渡したまま。作れなければ null */
 export type RecipeScriptBuilder = (ctx: RecipeScriptContext, args: readonly unknown[]) => ProcessingRecipe | null
 
-/** 作ったレシピの値に続けて呼ぶ関数1つ（`.heated()` など）。レシピを変えて返す。呼べない版なら投げる（TP-KJS-SETTERS） */
-export type RecipeScriptMethod = (recipe: ProcessingRecipe, args: readonly unknown[], ctx: RecipeScriptContext) => ProcessingRecipe
+/**
+ * 作ったレシピの値に続けて呼ぶ関数1つ（`.heated()` など）。レシピを変えて返す。読めない値なら投げる（TP-KJS-SETTERS）。
+ * ゲームがレシピを読めなくなる値（使えない段の組み立て工程など）なら null（作り物の KubeJS はレシピを外す。#344）
+ */
+export type RecipeScriptMethod = (recipe: ProcessingRecipe, args: readonly unknown[], ctx: RecipeScriptContext) => ProcessingRecipe | null
 
 /** 作り物の KubeJS で、ある Mod のレシピを作る関数（kubejsScripts/fakeKubeJs.ts が使う） */
 export interface RecipeScriptApi {
@@ -223,13 +226,20 @@ export interface RecipeScriptApi {
   readonly prefixedNames?: boolean
   /** `event.<name>(…)`（KubeJS が本体のために持つ `event.smelting`・`event.shaped` など） */
   readonly eventMethods?: Readonly<Record<string, RecipeScriptBuilder>>
-  /** スクリプトに見せる大域（Mod の KubeJS の連携が足すもの。`CreateItem` など） */
-  readonly globals?: Readonly<Record<string, unknown>>
+  /** スクリプトに見せる大域（Mod の KubeJS の連携が足すもの。`CreateItem` など）。note は再現しなかった呼び出しを数える */
+  globals?(note: (name: string) => void): Readonly<Record<string, unknown>>
   /**
    * 作ったレシピの値に続けて呼べる関数（`.heated()` など。#283）。名前 → レシピを変える関数。
    * そのレシピに関わらない呼び出しなら、レシピをそのまま返す
    */
   readonly recipeMethods?: Readonly<Record<string, RecipeScriptMethod>>
+  /**
+   * その版のそのレシピに値の関数 name がないなら、エラーの文（作り物の KubeJS が投げる）。あれば・分からなければ null（TP-KJS-SETTERS。#344）。
+   * `processingTime` もここで聞く
+   */
+  methodError?(recipe: ProcessingRecipe, name: string, ctx: RecipeScriptContext): string | null
+  /** jar・kubejs/data のレシピ（`forEachRecipe` で渡したもの）に値の関数を当てはめる版か（TP-KJS-SETTERS。#344）。なければ当てはめない */
+  editsExisting?(recipe: ProcessingRecipe, ctx: RecipeScriptContext): boolean
   /**
    * スクリプトが JSON で足したレシピ（`event.custom(json)`・KubeJS 6 の引数が1つの JSON）を読む。type は types のどれか。
    * KubeJS が JSON に書き足す値（いつも書き出す初期値など。#340）を足してから読む。なければ read と同じ

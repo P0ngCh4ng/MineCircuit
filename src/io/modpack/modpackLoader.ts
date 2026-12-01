@@ -11,7 +11,7 @@ import type { AssetLocation } from '../assets/modpackAssetReader'
 import { isDirectoryEntry, type FileSource, type FileStat } from '../fileSource'
 import { isWantedJarEntry, scanJarContent, type JarContent, type JarSummary } from './jarScanner'
 import { readMachineAppearances } from './customMachinery'
-import { KUBEJS_STARTUP_DIR, readKubeJsStartup } from './kubejs'
+import { KUBEJS_STARTUP_DIR, readKubeJsStartup, type KubeJsStartup } from './kubejs'
 import {
   SAVES_DIR,
   findOpenLoaderPacks,
@@ -29,7 +29,7 @@ import {
 } from './dataPacks'
 import { KUBEJS_DATA_DIR, KUBEJS_SERVER_DIR, readKubeJsRecipes } from './kubejsRecipes'
 import { orderScripts, readServerScripts } from './kubejsScripts/scriptFiles'
-import { kubejsFluidBucket, type ScriptRunner, type ScriptRunOutput } from './kubejsScripts/scriptTypes'
+import { kubejsFluidBucket, registryKey, type ScriptRegistry, type ScriptRunner, type ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { emptyItemData } from './itemData'
 import { emptyRecipeFileIds } from './recipes'
 import { findLangPacks, hasNames, langPackFromSummary, readFolderLangPack, type LangPack, type LangPackLocation } from './langPacks'
@@ -162,6 +162,63 @@ export function modVersionsOf(summaries: readonly Pick<JarSummary, 'mods'>[]): R
   return out
 }
 
+/** 本体の液体（1.18.2 の `Fluids` で確かめた。TP-KJS-TAGS。#344） */
+const VANILLA_FLUIDS: readonly string[] = ['minecraft:empty', 'minecraft:water', 'minecraft:flowing_water', 'minecraft:lava', 'minecraft:flowing_lava']
+
+/** 登録の手がかりに使う jar の中身 */
+type RegistrySource = Pick<JarSummary, 'mods' | 'namespaces' | 'lang' | 'blockStates' | 'assets'>
+
+/** 翻訳のキー（`item.create.shaft`）の頭が prefix なら、登録の形の ID（`create:shaft`）。ほかは null */
+function langKeyId(key: string, prefix: string): string | null {
+  if (!key.startsWith(prefix)) return null
+  const rest = key.slice(prefix.length)
+  const dot = rest.indexOf('.')
+  return dot > 0 && dot < rest.length - 1 ? `${rest.slice(0, dot)}:${rest.slice(dot + 1)}` : null
+}
+
+/** アイテムのモデルのパス（`assets/create/models/item/shaft.json`）なら、登録の形の ID。ほかは null */
+function itemModelId(path: string): string | null {
+  const m = /^assets\/([^/]+)\/models\/item\/(.+)\.json$/.exec(path)
+  return m ? registryKey(`${m[1]}:${m[2]}`) : null
+}
+
+/**
+ * タグの `getObjectIds()` に使う、登録にある ID の手がかり（TP-KJS-TAGS。#344）。complete は、どの jar も読めたか（読めない jar があれば null）。
+ * vanilla は本体の jar（読めなければ null。本体の液体も登録にあるとは言えない）
+ */
+export function scriptRegistryOf(
+  summaries: readonly RegistrySource[],
+  vanilla: RegistrySource | null,
+  kubejs: Pick<KubeJsStartup, 'namespaces' | 'blocks'>,
+  complete: boolean,
+): ScriptRegistry | null {
+  if (!complete) return null
+  const namespaces = new Set(['minecraft', ...kubejs.namespaces])
+  const items = new Set<string>()
+  const blocks = new Set<string>()
+  const fluids = new Set<string>(vanilla ? VANILLA_FLUIDS : [])
+  for (const s of vanilla ? [vanilla, ...summaries] : summaries) {
+    for (const m of s.mods) namespaces.add(m.modId)
+    for (const n of s.namespaces) namespaces.add(n)
+    for (const table of Object.values(s.lang)) {
+      for (const key of Object.keys(table)) {
+        const item = langKeyId(key, 'item.')
+        if (item) items.add(item)
+        const fluid = langKeyId(key, 'fluid.')
+        if (fluid) fluids.add(fluid)
+      }
+    }
+    for (const path of s.assets) {
+      const item = itemModelId(path)
+      if (item) items.add(item)
+    }
+    for (const id of Object.keys(s.blockStates)) blocks.add(registryKey(id))
+  }
+  for (const b of kubejs.blocks) blocks.add(registryKey(b.id))
+  const sorted = (set: Set<string>) => [...set].sort()
+  return { namespaces: sorted(namespaces), items: sorted(items), blocks: sorted(blocks), fluids: sorted(fluids) }
+}
+
 /** Mod のローダー（その Mod の情報のファイルで決める）。Mod がない・分からなければ null（TP-KJS-FLUIDS。#342） */
 export function modLoaderOf(summaries: readonly Pick<JarSummary, 'mods'>[], modId: string): ModLoader | null {
   let loader: ModLoader | null = null
@@ -251,7 +308,8 @@ export class ModpackLoader {
     const dataPacks = await this.loadDataPacks(summaries, vanilla.result, problems)
 
     this.throwIfAborted()
-    const scripts = await this.runScripts(summaries, vanilla.result, kubejsRecipes, dataPacks, problems, () =>
+    const registry = scriptRegistryOf(summaries, vanilla.result.assets?.summary ?? null, kubejs, summaries.length === jars.length)
+    const scripts = await this.runScripts(summaries, vanilla.result, kubejsRecipes, dataPacks, registry, problems, () =>
       this.onProgress?.({ done: total - 1, total, fromCache, current: 'KubeJS のスクリプト' }),
     )
 
@@ -351,6 +409,7 @@ export class ModpackLoader {
     vanilla: VanillaLoadResult | null,
     kubejsRecipes: Parameters<typeof baseRecipeSources>[2],
     dataPacks: LoadedDataPacks,
+    registry: ScriptRegistry | null,
     problems: ModpackProblem[],
     onStart: () => void,
   ): Promise<ScriptRunOutput | null> {
@@ -371,6 +430,7 @@ export class ModpackLoader {
       modIds: [...modIds].sort(),
       fluidBucket: kubejsFluidBucket(vanilla?.status.version ?? null, modLoaderOf(summaries, 'kubejs')),
       modVersions: modVersionsOf(summaries),
+      registry,
     })
   }
 

@@ -170,10 +170,11 @@ function clampChance(value: unknown): number {
 }
 
 /**
- * 1.21.1 の kubejs-create のできる物（`create:processing_output`。TP-KJS-ITEMS）。確率は 0〜1 に抑え、
- * `{ output, chance }` の形も読む（`KubeCreateOutput.wrapProcessingOutput`）。液体は除く
+ * 1.21.1 の kubejs-create のできる物（`create:processing_output`。TP-KJS-ITEMS）。`{ output, chance }` の形も読み、確率は 0〜1 に抑える
+ * （`KubeCreateOutput.wrapProcessingOutput`）。`new CreateProcessingOutput(物, 確率)` は抑えない（#344）ので、処理のレシピ（cap）では
+ * 1 を超える確率を 1 にし（いつも出る）、組み立て工程では重みのまま残す。液体は除く
  */
-function processingOutputs(value: unknown): RecipeResult[] {
+function processingOutputs(value: unknown, cap: boolean): RecipeResult[] {
   const list = Array.isArray(value) ? value : [value]
   return toWeightedResults(
     list.map((v: unknown) => {
@@ -182,7 +183,9 @@ function processingOutputs(value: unknown): RecipeResult[] {
       const base = itemOf('output' in o ? o.output : o)
       return base.id === 'minecraft:air' ? v : new ScriptItem(base.id, base.count, clampChance(o.chance))
     }),
-  ).map((r) => ({ ...r, chance: Math.min(r.chance, 1) }))
+  )
+    .filter((r) => r.item !== 'minecraft:air')
+    .map((r) => (cap ? { ...r, chance: Math.min(r.chance, 1) } : r))
 }
 
 /**
@@ -235,6 +238,20 @@ function readSequenced(id: string, data: Record<string, unknown>): ProcessingRec
 /** 熱の条件の値（`heated`・`superheated`）。条件なし（`none`）・読めない値なら null */
 function heatOf(value: unknown): HeatRequirement | null {
   return value === 'heated' || value === 'superheated' ? value : null
+}
+
+/**
+ * スクリプトで書いた熱の条件（`.heatRequirement(熱)`・KubeJS 6 の4つ目の引数。TP-KJS-SETTERS。#344）。
+ * 1802 は書いた文字をそのまま JSON に書き、Create は一字一句合うものだけを読む。KubeJS 6 は大文字・小文字によらず
+ * `none`・`heated`・`superheated` のどれでもなければ投げる。2101 と版の分からないときは小文字にして読む
+ */
+function scriptHeat(value: unknown, rules: KubeJsCreateRules): HeatRequirement | null {
+  if (rules === '1802') return heatOf(value)
+  const text = typeof value === 'string' ? value.toLowerCase() : value
+  if (rules === 'kubejs6' && text !== 'none' && heatOf(text) === null) {
+    throw new Error(`熱の条件「${String(value)}」を読めません（none・heated・superheated のどれかを書く）`)
+  }
+  return heatOf(text)
 }
 
 /** 熱の条件を付けたレシピ。条件がなければ heat を外す */
@@ -346,16 +363,17 @@ function withEmptied(recipe: ProcessingRecipe, fluids: string[], amount: number 
 
 /** スクリプトの処理のレシピのできる物（版ごとの確率の読み方。TP-KJS-ITEMS） */
 function scriptResults(rules: KubeJsCreateRules, outputs: unknown): RecipeResult[] {
-  if (rules === '2101') return processingOutputs(outputs)
+  if (rules === '2101') return processingOutputs(outputs, true)
   return toResults(rules === 'kubejs6' ? kubejs6Outputs(outputs) : outputs)
 }
 
 /**
  * KubeJS 6 の処理のレシピの4つ目・5つ目の引数（`heatRequirement`・`keepHeldItem`。TP-KJS-PROCESSING-TIME。#340）。
- * 熱の条件はベイスンのレシピ、手の物を減らさないかはデプロイヤーのレシピだけが持つ
+ * 熱の条件はベイスンのレシピ、手の物を減らさないかはデプロイヤーのレシピだけが使う。読めない熱の条件は、どの種類でも投げる（#344）
  */
 function withKubeJs6Args(recipe: ProcessingRecipe, type: CreateRecipeType, heat: unknown, keepHeld: unknown): ProcessingRecipe {
-  const heated = HEAT_TYPES.includes(type) && heat !== undefined ? withHeat(recipe, heatOf(typeof heat === 'string' ? heat.toLowerCase() : heat)) : recipe
+  const value = heat === undefined || heat === null ? undefined : scriptHeat(heat, 'kubejs6')
+  const heated = HEAT_TYPES.includes(type) && value !== undefined ? withHeat(recipe, value) : recipe
   return HELD_TYPES.includes(type) && keepHeld === true ? { ...heated, keepHeldItem: true } : heated
 }
 
@@ -401,7 +419,7 @@ function withScriptInputs(recipe: ProcessingRecipe, type: CreateRecipeType, rule
 
 /** 組み立て工程のできる物（作るときの1つ目の引数と `.results(…)`。重みを確率にする） */
 function sequencedResults(rules: KubeJsCreateRules, outputs: unknown): RecipeResult[] {
-  return weightsToChances(rules === '2101' ? processingOutputs(outputs) : toWeightedResults(rules === 'kubejs6' ? kubejs6Outputs(outputs) : outputs))
+  return weightsToChances(rules === '2101' ? processingOutputs(outputs, false) : toWeightedResults(rules === 'kubejs6' ? kubejs6Outputs(outputs) : outputs))
 }
 
 /** 組み立て工程の材料（作るときの2つ目の引数と `.ingredient(…)`。材料は1つ） */
@@ -417,40 +435,91 @@ function processingTypeOf(recipe: ProcessingRecipe): CreateRecipeType | null {
 
 /**
  * 値を丸ごと替える関数（`.results(…)`・`.ingredients(…)`・`.ingredient(…)`。TP-KJS-SETTERS。#342）。
- * KubeJS 6・2101 では、Create の処理のレシピ・組み立て工程の値を引数と同じ読み方で替える。1802 の `ProcessingRecipeJS` には
- * この関数がないので、Create のレシピで呼ぶと投げる。ほかの版と、ほかのレシピでは何もしない
+ * KubeJS 6・2101 では、Create の処理のレシピ・組み立て工程の値を引数と同じ読み方で替える（使えない組み合わせは methodError が投げる）。
+ * ほかの版と、ほかのレシピでは何もしない
  */
-function setterMethod(
-  name: string,
-  change: (recipe: ProcessingRecipe, rules: KubeJsCreateRules, value: unknown) => ProcessingRecipe | null,
-): RecipeScriptMethod {
+function setterMethod(change: (recipe: ProcessingRecipe, rules: KubeJsCreateRules, value: unknown) => ProcessingRecipe | null): RecipeScriptMethod {
   return (recipe, [value], ctx) => {
     if (!recipe.type.startsWith('create:')) return recipe
     const rules = kubejsCreateRules(ctx)
-    if (rules === '1802') throw new TypeError(`Minecraft 1.18 の kubejs-create のレシピには .${name}(…) がありません`)
     return isSchemaRules(rules) ? (change(recipe, rules, value) ?? recipe) : recipe
   }
 }
 
-const resultsSetter = setterMethod('results', (recipe, rules, value) => {
+const resultsSetter = setterMethod((recipe, rules, value) => {
   if (recipe.type === 'create:sequenced_assembly') return { ...recipe, results: sequencedResults(rules, value) }
   const type = processingTypeOf(recipe)
   return type ? withScriptOutputs(recipe, type, rules, value) : null
 })
 
-const ingredientsSetter = setterMethod('ingredients', (recipe, rules, value) => {
+const ingredientsSetter = setterMethod((recipe, rules, value) => {
   const type = processingTypeOf(recipe)
   return type ? withScriptInputs(recipe, type, rules, value) : null
 })
 
-const ingredientSetter = setterMethod('ingredient', (recipe, _rules, value) =>
-  recipe.type === 'create:sequenced_assembly' ? withSequencedInput(recipe, value) : null,
-)
+const ingredientSetter = setterMethod((recipe, _rules, value) => (recipe.type === 'create:sequenced_assembly' ? withSequencedInput(recipe, value) : null))
 
-/** 熱の条件を付ける呼び出し（`.heated()`・`.superheated()`・`.heatRequirement('heated')`）。ベイスンのレシピでなければ何もしない */
-function heatMethod(heat: (args: readonly unknown[]) => HeatRequirement | null) {
-  return (recipe: ProcessingRecipe, args: readonly unknown[]): ProcessingRecipe =>
-    HEAT_TYPES.some((t) => recipe.type === `create:${t}`) ? withHeat(recipe, heat(args)) : recipe
+/**
+ * `.sequence([段…])`（KubeJS 6・2101 の組み立て工程。TP-KJS-SETTERS。#344）。段は3つ目の引数と同じに読む（schemaSteps）。
+ * 使えない種類の段があれば、Create が読めないのでレシピをなくす（null）。版の分からないときと、ほかのレシピでは何もしない
+ */
+const sequenceSetter: RecipeScriptMethod = (recipe, [steps], ctx) => {
+  if (recipe.type !== 'create:sequenced_assembly' || !isSchemaRules(kubejsCreateRules(ctx))) return recipe
+  const sequence = schemaSteps(ctx, Array.isArray(steps) ? steps : [steps])
+  return sequence ? { ...recipe, sequence } : null
+}
+
+/** 熱の条件を付ける呼び出し（`.heated()`・`.superheated()`・`.heatRequirement('heated')`）。熱を使うのはベイスンのレシピだけ */
+function heatMethod(heat: (args: readonly unknown[], rules: KubeJsCreateRules) => HeatRequirement | null): RecipeScriptMethod {
+  return (recipe, args, ctx) => {
+    if (!recipe.type.startsWith('create:')) return recipe
+    const value = heat(args, kubejsCreateRules(ctx))
+    return HEAT_TYPES.some((t) => recipe.type === `create:${t}`) ? withHeat(recipe, value) : recipe
+  }
+}
+
+/**
+ * `.keepHeldItem()`（デプロイヤーのレシピで、手の物を減らさない）。1802 の `keepHeldItem(false)` は減らすに戻す
+ * （`ItemApplicationRecipeJS.keepHeldItem(boolean)`）。KubeJS 6・2101 の引数は確かめていないので、いつも減らさない
+ */
+const keepHeldItemMethod: RecipeScriptMethod = (recipe, args, ctx) => {
+  if (!HELD_TYPES.some((t) => recipe.type === `create:${t}`)) return recipe
+  if (kubejsCreateRules(ctx) === '1802' && args.length > 0 && !args[0]) {
+    const { keepHeldItem: _old, ...rest } = recipe
+    return rest
+  }
+  return { ...recipe, keepHeldItem: true }
+}
+
+/** 処理のレシピの値の関数（1802 の `ProcessingRecipeJS`） */
+const PROCESSING_METHODS_1802: readonly string[] = ['processingTime', 'heatRequirement', 'heated', 'superheated']
+/** 組み立て工程の値の関数（1802 の `SequencedAssemblyRecipeJS`） */
+const SEQUENCED_METHODS_1802: readonly string[] = ['transitionalItem', 'loops']
+/** KubeJS 6・2101 の処理のレシピの値の関数（スキーマの値と `heated`・`superheated`） */
+const PROCESSING_METHODS_SCHEMA: readonly string[] = [...PROCESSING_METHODS_1802, 'results', 'ingredients']
+/** KubeJS 6・2101 の組み立て工程の値の関数 */
+const SEQUENCED_METHODS_SCHEMA: readonly string[] = ['results', 'ingredient', 'sequence', 'transitionalItem', 'loops']
+/** 版ごとにあるかを調べる値の関数の名前（ほかの名前は何もしない） */
+const CHECKED_METHODS: ReadonlySet<string> = new Set([...PROCESSING_METHODS_SCHEMA, ...SEQUENCED_METHODS_SCHEMA, 'keepHeldItem'])
+
+/** その版のそのレシピにある値の関数（TP-KJS-SETTERS の表） */
+function availableMethods(recipe: ProcessingRecipe, rules: '1802' | 'kubejs6' | '2101'): readonly string[] {
+  if (recipe.type === 'create:mechanical_crafting') return []
+  if (recipe.type === 'create:sequenced_assembly') return rules === '1802' ? SEQUENCED_METHODS_1802 : SEQUENCED_METHODS_SCHEMA
+  const base = rules === '1802' ? PROCESSING_METHODS_1802 : PROCESSING_METHODS_SCHEMA
+  return HELD_TYPES.some((t) => recipe.type === `create:${t}`) ? [...base, 'keepHeldItem'] : base
+}
+
+/**
+ * Create のレシピに値の関数 name がないときのエラーの文（TP-KJS-SETTERS。#344）。kubejs-create の版が分かるときだけ調べる。
+ * ほかの Mod のレシピ・表にない名前は null
+ */
+function methodError(recipe: ProcessingRecipe, name: string, ctx: RecipeScriptContext): string | null {
+  if (!recipe.type.startsWith('create:') || !CHECKED_METHODS.has(name)) return null
+  const rules = kubejsCreateRules(ctx)
+  if (rules === 'unconfirmed' || availableMethods(recipe, rules).includes(name)) return null
+  const line = rules === '1802' ? '1.18.2' : rules === 'kubejs6' ? '1.19.2・1.20.1' : '1.21.1'
+  return `${line} の kubejs-create の ${recipe.type} のレシピには .${name}(…) がありません`
 }
 
 /** `event.recipes.create.mechanical_crafting(出る物, パターン, キー)`。レシピ JSON にして読む（#235） */
@@ -506,6 +575,33 @@ function sequencedMethod(change: (recipe: ProcessingRecipe, args: readonly unkno
     recipe.type === 'create:sequenced_assembly' ? change(recipe, args) : recipe
 }
 
+/** `CreateItem.of(物, 確率)`（1.21 の kubejs-create。確率は 0〜1 に抑え、書かなければ 1。`KubeCreateOutput.of`。TP-KJS-ITEMS） */
+function createItemOf(id: unknown, chance?: unknown): ScriptItem {
+  const base = itemOf(id)
+  return new ScriptItem(base.id, base.count, clampChance(chance))
+}
+
+/**
+ * 大域 `CreateProcessingOutput`（1.21 の kubejs-create が Create の `ProcessingOutput` のクラスを見せる。TP-KJS-ITEMS。#344）。
+ * `.of(物, 確率)` は `CreateItem.of` と同じ。`new CreateProcessingOutput(物, 確率)` は確率を抑えない（0 以下は 0）。`.EMPTY` は空の物。
+ * ほかの作り方（引数が2つでない）は、Rhino がどの作り方を選ぶか分からないので、数えて空の物にする
+ */
+function createProcessingOutput(note: (name: string) => void): unknown {
+  const statics: Record<string, unknown> = { of: createItemOf, EMPTY: new ScriptItem('minecraft:air') }
+  return new Proxy(function CreateProcessingOutput() {}, {
+    get: (target, key, receiver) => (typeof key === 'string' && Object.hasOwn(statics, key) ? statics[key] : Reflect.get(target, key, receiver)),
+    construct: (_target, args: unknown[]) => {
+      if (args.length !== 2) {
+        note(`new CreateProcessingOutput（引数 ${args.length} 個）`)
+        return new ScriptItem('minecraft:air')
+      }
+      const base = itemOf(args[0])
+      const chance = Number(args[1])
+      return new ScriptItem(base.id, base.count, Number.isFinite(chance) ? Math.max(chance, 0) : 0)
+    },
+  })
+}
+
 /** `milling`・`mechanicalCrafting` → 関数。Create の種類でなければ null */
 function builder(name: string): RecipeScriptBuilder | null {
   const type = snakeCase(name)
@@ -522,27 +618,25 @@ export const CREATE_RECIPES: RecipeFormat = {
     builder,
     prefixedNames: true,
     readJson: readScriptJson,
-    // 1.21 の kubejs-create の確率付きの物。確率は 0〜1 に抑える（`KubeCreateOutput.of`。TP-KJS-ITEMS）
-    globals: {
-      CreateItem: {
-        of: (id: unknown, chance?: unknown) => {
-          const base = itemOf(id)
-          return new ScriptItem(base.id, base.count, clampChance(chance))
-        },
-      },
-    },
+    // 1.21 の kubejs-create の確率付きの物（TP-KJS-ITEMS）
+    globals: (note) => ({
+      CreateItem: { of: createItemOf },
+      CreateProcessingOutput: createProcessingOutput(note),
+    }),
     recipeMethods: {
       heated: heatMethod(() => 'heated'),
       superheated: heatMethod(() => 'superheated'),
-      heatRequirement: heatMethod(([v]) => heatOf(typeof v === 'string' ? v.toLowerCase() : v)),
-      // `.keepHeldItem()`（デプロイヤーのレシピで、手の物を減らさない）
-      keepHeldItem: (recipe: ProcessingRecipe): ProcessingRecipe =>
-        HELD_TYPES.some((t) => recipe.type === `create:${t}`) ? { ...recipe, keepHeldItem: true } : recipe,
+      heatRequirement: heatMethod(([v], rules) => scriptHeat(v, rules)),
+      keepHeldItem: keepHeldItemMethod,
       transitionalItem: sequencedMethod((recipe, [item]) => setTransitionalItem(recipe, item)),
       loops: sequencedMethod((recipe, [n]) => setLoops(recipe, n)),
       results: resultsSetter,
       ingredients: ingredientsSetter,
       ingredient: ingredientSetter,
+      sequence: sequenceSetter,
     },
+    methodError,
+    // jar・kubejs/data の Create のレシピも、版が分かれば値の関数で変える（TP-KJS-SETTERS。#344）
+    editsExisting: (recipe, ctx) => recipe.type.startsWith('create:') && kubejsCreateRules(ctx) !== 'unconfirmed',
   },
 }

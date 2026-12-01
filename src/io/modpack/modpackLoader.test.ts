@@ -13,6 +13,7 @@ import {
   ModpackLoadAbortedError,
   ModpackLoader,
   modVersionsOf,
+  scriptRegistryOf,
   type JarScanner,
   type ModpackLoadProgress,
 } from './modpackLoader'
@@ -396,6 +397,34 @@ describe('modVersionsOf（#338）', () => {
         },
       ]),
     ).toEqual({ kubejs: '2101.7.2-build.381', kubejs_create: '2101.3.1' })
+  })
+})
+
+describe('scriptRegistryOf（#344）', () => {
+  const jar = {
+    mods: [{ modId: 'create', name: 'Create', version: null, jar: 'mods/create.jar' }],
+    namespaces: ['create', 'flywheel'],
+    lang: {
+      ja_jp: { 'item.create.shaft_item': '軸', 'fluid.create.honey': 'はちみつ', 'block.create.shaft': '軸', 'item.bad': 'x', 'item.create.': 'x' },
+      en_us: { 'item.create.sub.part': 'Part' },
+    },
+    blockStates: { 'create:shaft': {}, 'create:a/b': {} },
+    assets: ['assets/create/models/item/wrench.json', 'assets/create/models/block/shaft.json', 'assets/create/models/item/x/y.json'],
+  }
+  const vanilla = { mods: [], namespaces: ['minecraft'], lang: { ja_jp: {}, en_us: { 'item.minecraft.stick': 'Stick' } }, blockStates: { 'minecraft:stone': {} }, assets: [] }
+  const kubejs = { namespaces: ['astral'], blocks: [{ id: 'astral:coil', textures: {} as never, model: null }] }
+
+  it('[TP-KJS-TAGS] 翻訳のキー・アイテムのモデル・ブロックの状態の定義・KubeJS のブロックと、本体の液体から、登録にある ID を集める', () => {
+    expect(scriptRegistryOf([jar], vanilla, kubejs, true)).toEqual({
+      namespaces: ['astral', 'create', 'flywheel', 'minecraft'],
+      items: ['create:shaft_item', 'create:sub.part', 'create:wrench', 'create:x.y', 'minecraft:stick'],
+      blocks: ['astral:coil', 'create:a.b', 'create:shaft', 'minecraft:stone'],
+      fluids: ['create:honey', 'minecraft:empty', 'minecraft:flowing_lava', 'minecraft:flowing_water', 'minecraft:lava', 'minecraft:water'],
+    })
+    // 本体の jar を読めなければ、本体の液体も入れない
+    expect(scriptRegistryOf([jar], null, kubejs, true)?.fluids).toEqual(['create:honey'])
+    // 読めない jar があれば null
+    expect(scriptRegistryOf([jar], vanilla, kubejs, false)).toBeNull()
   })
 })
 
