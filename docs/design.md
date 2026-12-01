@@ -977,7 +977,7 @@ KubeJS のスクリプトのレシピは、スクリプトを作り物の KubeJS
 | io | `io/modpack/kubejsScripts/scriptFiles.ts` | `server_scripts/` の `.js` を読み、先頭のコメントを読んで動かす順に並べる |
 | io | `io/modpack/kubejsScripts/scriptTypes.ts` | Worker とやりとりする形。渡すもの（`ScriptRunInput`：スクリプト・レシピ・タグ・Mod の一覧と、jar に書いた Mod の版 `modVersions`、量を書かない液体の量 `fluidBucket`（Minecraft の版と、KubeJS の jar のローダーで決める。`kubejsFluidBucket`。#342）、タグの `getObjectIds` に使う登録の手がかり `registry`（`ScriptRegistry`：Modpack の namespace と、翻訳・アイテムのモデル・ブロックの状態の定義から分かるアイテム・ブロック・液体の ID。`modpackLoader.ts` の `scriptRegistryOf` が作り、読めない jar があれば null。#344））と結果（`ScriptRunOutput`：当てはめたあとのレシピ・タグと、まとめの `ScriptRunSummary`） |
 | io | `io/modpack/kubejsScripts/fakeKubeJs.ts`・`scriptValues.ts`・`scriptTime.ts` | 作り物の KubeJS。呼ばれた操作を、その場でレシピとタグに当てはめる。物の書き方をレシピのデータに直す。処理時間の文字（`'10s'`）を版ごとの読み方で tick にする（#342） |
-| io | `io/modpack/kubejsScripts/scriptFilters.ts`・`scriptRegex.ts` | レシピの条件を版ごとに読む（値の形・知らない項目・2101 の関数の条件）。`/…/旗` を版ごとに読み、Java の正規表現を同じ意味の JavaScript の正規表現に直す（直せなければ null。#344） |
+| io | `io/modpack/kubejsScripts/scriptFilters.ts`・`scriptRegex.ts` | レシピの条件を版ごとに読む（値の形・知らない項目・関数の条件・`customFilter` の値。関数の条件の返した値は Rhino と同じに真偽だけを受け付ける。#346）。`/…/旗` を版ごとに読み、Java の正規表現を同じ意味の JavaScript の正規表現に直す（直せなければ null。#344） |
 | io | `io/modpack/kubejsScripts/runScripts.ts`・`svalNames.ts` | sval の大域を削り、ファイルを順に動かしてからイベントを呼ぶ |
 | io | `io/modpack/modpackLoader.ts`・`modpack.ts` | jar・kubejs/data・Minecraft 本体を読んだあと、`ScriptRunner`（外から渡す関数）でスクリプトを動かし、失敗していなければその結果で `RecipeBook` を作る |
 | workers | `workers/kubejsScripts.worker.ts`・`kubejsScriptsClient.ts`・`kubejsScriptsHarden.ts`・`kubejsScriptsProtocol.ts` | `ScriptRunner` の Worker の実装。大域を削り、時間の上限で止める |

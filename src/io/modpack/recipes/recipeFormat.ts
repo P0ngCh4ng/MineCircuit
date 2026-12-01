@@ -207,6 +207,8 @@ export interface RecipeScriptContext {
    * スクリプトが作ったレシピの値なら、足したレシピから外して返す。レシピの JSON なら読む。読めなければ null
    */
   nested(value: unknown): ProcessingRecipe | null
+  /** 再現しなかったものを数えて仮定に載せる（2101 の熱の値の `null` など。#346）。省略は数えない */
+  note?(name: string): void
 }
 
 /** スクリプトのレシピの関数1つ。引数はスクリプトが渡したまま。作れなければ null */

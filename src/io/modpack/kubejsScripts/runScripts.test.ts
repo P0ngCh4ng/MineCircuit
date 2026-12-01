@@ -1298,13 +1298,17 @@ describe('runKubeJsScripts の条件の形・関数の条件・値の関数・�
     expect(ids(del(`{ id: 'create:milling/wheat', exact: true }`, KJS_1802))).toEqual(['create:crushing/iron_ore', 'pack:milling/sugar'])
   })
 
-  it('[TP-KJS-FILTERS] 関数の条件：1802 はすべて、KubeJS 6 は何も消さずに数える、2101 は ctx.recipe() で調べる', () => {
-    expect(ids(del(`r => false`, KJS_1802))).toEqual([])
-    for (const modVersions of [KJS_2001, {}]) {
-      const out = del(`ctx => true`, modVersions)
-      expect(ids(out)).toEqual(ALL)
-      expect(out.summary.unsupported).toEqual([{ name: 'レシピの条件 関数', count: 1 }])
+  it('[TP-KJS-FILTERS] 関数の条件：1802・KubeJS 6 はすべて、版の分からないときは数える、2101 は ctx.recipe() で調べる', () => {
+    // 1802・KubeJS 6 は型の作り方（RecipeFilter.of）が先に読み、オブジェクトでないのですべてに合う（#346）
+    for (const modVersions of [KJS_1802, KJS_2001]) {
+      const out = del(`r => false`, modVersions)
+      expect(ids(out)).toEqual([])
+      expect(out.summary.unsupported).toEqual([])
+      expect(ids(del(`{ not: r => false }`, modVersions))).toEqual(ALL)
     }
+    const unknown = del(`ctx => true`, {})
+    expect(ids(unknown)).toEqual(ALL)
+    expect(unknown.summary.unsupported).toEqual([{ name: 'レシピの条件 関数', count: 1 }])
     expect(ids(del(`ctx => ctx.recipe().getMod() == 'pack'`, KJS_2101))).toEqual(['create:milling/wheat', 'create:crushing/iron_ore'])
     expect(ids(del(`ctx => ctx.recipe().getGroup() === 'flour' || ctx.recipe().getPath() === 'crushing/iron_ore'`, KJS_2101))).toEqual(['pack:milling/sugar'])
     expect(ids(del(`{ not: ctx => ctx.recipe().getType() == 'create:crushing' }`, KJS_2101))).toEqual(['create:crushing/iron_ore'])
@@ -1320,6 +1324,47 @@ describe('runKubeJsScripts の条件の形・関数の条件・値の関数・�
     const bad = run({ 'f.js': `ServerEvents.recipes(e => { e.remove(ctx => { throw new Error('x') }); e.remove('*') })` }, { recipes, modVersions: KJS_2101 })
     expect(ids(bad)).toEqual(ALL)
     expect(bad.summary.errors).toEqual([{ path: 'f.js', message: 'x' }])
+  })
+
+  it('[TP-KJS-FILTERS] 2101 の関数の条件は、真偽でない値を返すとエラーで、イベントの残りを飛ばす（#346）', () => {
+    for (const body of [`ctx => 1`, `ctx => ctx.recipe().getMod()`, `ctx => {}`, `ctx => null`, `ctx => ({})`]) {
+      const out = run({ 'f.js': `ServerEvents.recipes(e => { e.remove(${body}); e.remove('*') })` }, { recipes, modVersions: KJS_2101 })
+      expect(ids(out)).toEqual(ALL)
+      expect(out.summary.errors).toHaveLength(1)
+      expect(out.summary.errors[0].message).toContain('Cannot convert to boolean')
+    }
+    expect(ids(del(`ctx => ctx.recipe().getMod() === 'pack'`, KJS_2101))).toEqual(['create:milling/wheat', 'create:crushing/iron_ore'])
+  })
+
+  it('[TP-KJS-FILTERS] customFilter（1802・KubeJS 6）の条件はすべてに合う。KubeJS 6 は関数かオブジェクトだけを受け付ける（#346）', () => {
+    for (const modVersions of [KJS_1802, KJS_2001]) {
+      expect(ids(del(`e.customFilter(r => false)`, modVersions))).toEqual([])
+      expect(ids(del(`e.customFilter({ id: 'create:milling/wheat' })`, modVersions))).toEqual([])
+      expect(ids(del(`{ not: e.customFilter(r => true) }`, modVersions))).toEqual(ALL)
+      expect(ids(del(`[e.customFilter(r => false)]`, modVersions))).toEqual([])
+    }
+    // 1802 は何でも条件にする
+    expect(ids(del(`e.customFilter('create:milling/wheat')`, KJS_1802))).toEqual([])
+    for (const value of [`'create:milling/wheat'`, `null`, `Item.of('minecraft:a')`, `['x']`]) {
+      const out = run({ 'f.js': `ServerEvents.recipes(e => { e.remove(e.customFilter(${value})); e.remove('*') })` }, { recipes, modVersions: KJS_2001 })
+      expect(ids(out)).toEqual(ALL)
+      expect(out.summary.errors).toHaveLength(1)
+    }
+    // 版の分からないときは数えるだけ
+    const unknown = del(`e.customFilter(r => false)`, {})
+    expect(ids(unknown)).toEqual(ALL)
+    expect(unknown.summary.unsupported.map((u) => u.name)).toContain('レシピのイベントの customFilter')
+  })
+
+  it('[TP-KJS-FILTERS] id・type・mod・group の値の配列は、どの版も何にも合わない。input・output の配列はどれかの物（#346）', () => {
+    for (const modVersions of [KJS_1802, KJS_2001, KJS_2101, {}]) {
+      expect(ids(del(`{ id: ['create:milling/wheat', 'pack:milling/sugar'] }`, modVersions))).toEqual(ALL)
+      expect(ids(del(`{ id: ['create:milling/wheat'] }`, modVersions))).toEqual(ALL)
+      expect(ids(del(`{ type: ['create:milling'] }`, modVersions))).toEqual(ALL)
+      expect(ids(del(`{ mod: ['pack'] }`, modVersions))).toEqual(ALL)
+      expect(ids(del(`{ group: ['flour'] }`, modVersions))).toEqual(ALL)
+      expect(ids(del(`{ output: ['minecraft:iron_nugget', 'create:wheat_flour'] }`, modVersions))).toEqual(['create:crushing/iron_ore'])
+    }
   })
 
   it('[TP-KJS-FILTERS] 正規表現：Java の書き方を直す。2101 は旗でない文字で止まり、直せないものは数える', () => {
@@ -1378,7 +1423,28 @@ describe('runKubeJsScripts の条件の形・関数の条件・値の関数・�
     expect(heatOf(`'None'`, KJS_2001)).toBe('none')
     expect(heatOf(`'hot'`, KJS_2001)).toBe('error')
     expect(heatOf(`'SuperHeated'`, KJS_2101)).toBe('superheated')
-    expect(heatOf(`'hot'`, KJS_2101)).toBe('none')
+    // 2101 は Rhino が HeatCondition に変える：ほかの文字・番号と引数なしはエラー、数は番号（#346）
+    expect(heatOf(`'hot'`, KJS_2101)).toBe('error')
+    expect(heatOf(``, KJS_2101)).toBe('error')
+    expect(heatOf(`undefined`, KJS_2101)).toBe('error')
+    expect(heatOf(`1`, KJS_2101)).toBe('heated')
+    expect(heatOf(`2.9`, KJS_2101)).toBe('superheated')
+    expect(heatOf(`0`, KJS_2101)).toBe('none')
+    expect(heatOf(`-0.5`, KJS_2101)).toBe('none')
+    expect(heatOf(`NaN`, KJS_2101)).toBe('none')
+    expect(heatOf(`3`, KJS_2101)).toBe('error')
+    expect(heatOf(`-1`, KJS_2101)).toBe('error')
+    expect(heatOf(`Infinity`, KJS_2101)).toBe('error')
+    // null・空の文字・ほかの値は熱なしにして数える
+    for (const value of [`null`, `''`, `true`]) {
+      const out = run({ 's.js': `ServerEvents.recipes(e => { e.recipes.create.mixing('minecraft:a', 'minecraft:b').heated().heatRequirement(${value}).id('pack:mix') })` }, { modVersions: KJS_2101 })
+      expect(out.summary.errors).toEqual([])
+      expect(byId(out, 'pack:mix')).not.toHaveProperty('heat')
+      expect(out.summary.unsupported.map((u) => u.name)[0]).toMatch(/^熱の条件 /)
+    }
+    // 版の分からないときは小文字にして読み、読めなければ熱なし
+    expect(heatOf(`'Heated'`, { kubejs_create: '9999.1.0' })).toBe('heated')
+    expect(heatOf(`'hot'`, { kubejs_create: '9999.1.0' })).toBe('none')
     // KubeJS 6 の4つ目の引数も同じ（熱を使わない種類でもエラー）
     const arg = run({ 's.js': `ServerEvents.recipes(e => { e.recipes.create.milling('minecraft:a', 'minecraft:b', 100, 'hot') })` }, { modVersions: KJS_2001 })
     expect(arg.summary.errors).toHaveLength(1)
@@ -1455,7 +1521,7 @@ describe('runKubeJsScripts の条件の形・関数の条件・値の関数・�
           e.recipes.create.milling([new CreateProcessingOutput('minecraft:a', 2), CreateProcessingOutput.of('minecraft:b', 0.5), new CreateProcessingOutput('minecraft:c', -1)], 'minecraft:x').id('pack:mill')
           e.recipes.create.sequenced_assembly([new CreateProcessingOutput('minecraft:a', 3), CreateProcessingOutput.of('minecraft:b', 3)], 'minecraft:x', [e.recipes.create.pressing('minecraft:t', 'minecraft:t')]).id('pack:seq')
           global.empty = CreateProcessingOutput.EMPTY.getId()
-          e.recipes.create.milling([new CreateProcessingOutput('minecraft:a')], 'minecraft:x').id('pack:one')
+          e.recipes.create.milling([new CreateProcessingOutput('minecraft:d', '0.25'), CreateItem.of('minecraft:e', '0.5'), CreateItem.of('minecraft:f')], 'minecraft:x').id('pack:str')
         })`,
       },
       { modVersions: KJS_2101 },
@@ -1467,8 +1533,47 @@ describe('runKubeJsScripts の条件の形・関数の条件・値の関数・�
       { item: 'minecraft:c', count: 1, chance: 0 },
     ])
     expect(byId(out, 'pack:seq')?.results.map((r) => r.chance)).toEqual([0.75, 0.25])
-    expect(byId(out, 'pack:one')?.results).toEqual([])
-    expect(out.summary.unsupported).toEqual([{ name: 'new CreateProcessingOutput（引数 1 個）', count: 1 }])
+    // 確率の文字は Rhino が数に直す（#346）
+    expect(byId(out, 'pack:str')?.results.map((r) => r.chance)).toEqual([0.25, 0.5, 1])
+  })
+
+  it('[TP-KJS-ITEMS] new CreateProcessingOutput の引数が2つでないとき・数の引数に真偽や null を渡したときはエラー（#346）', () => {
+    for (const call of [
+      `new CreateProcessingOutput('minecraft:a')`,
+      `new CreateProcessingOutput('minecraft:a', 2, 0.5)`,
+      `new CreateProcessingOutput('minecraft:a', 2, {}, 0.5)`,
+      `new CreateProcessingOutput('minecraft:a', true)`,
+      `new CreateProcessingOutput('minecraft:a', null)`,
+      `CreateItem.of('minecraft:a', undefined)`,
+      `CreateProcessingOutput.of('minecraft:a', false)`,
+    ]) {
+      const out = run({ 's.js': `ServerEvents.recipes(e => { e.recipes.create.milling([${call}], 'minecraft:x').id('pack:one'); e.recipes.create.milling('minecraft:a', 'minecraft:b').id('pack:after') })` }, { modVersions: KJS_2101 })
+      expect(out.summary.errors).toHaveLength(1)
+      expect(byId(out, 'pack:one')).toBeUndefined()
+      expect(byId(out, 'pack:after')).toBeUndefined()
+    }
+  })
+
+  it('[TP-KJS-ITEMS] .withChance・.withCount・Item.of の数は Rhino と同じに変える（#346）', () => {
+    const out = run(
+      {
+        's.js': `ServerEvents.recipes(e => {
+          e.recipes.create.milling([Item.of('minecraft:a').withChance('0.25'), Item.of('minecraft:b').withCount('3'), Item.of('minecraft:c', 2.7)], 'minecraft:x').id('pack:ok')
+        })`,
+      },
+      { modVersions: KJS_2001 },
+    )
+    expect(out.summary.errors).toEqual([])
+    expect(byId(out, 'pack:ok')?.results).toEqual([
+      { item: 'minecraft:a', count: 1, chance: 0.25 },
+      { item: 'minecraft:b', count: 3, chance: 1 },
+      { item: 'minecraft:c', count: 2, chance: 1 },
+    ])
+    for (const call of [`Item.of('minecraft:a').withChance()`, `Item.of('minecraft:a').withChance(null)`, `Item.of('minecraft:a').withChance(true)`, `Item.of('minecraft:a', NaN)`, `Item.of('minecraft:a', Infinity)`, `Item.of('minecraft:a').withCount('x')`]) {
+      const bad = run({ 's.js': `ServerEvents.recipes(e => { e.recipes.create.milling([${call}], 'minecraft:x').id('pack:bad') })` }, { modVersions: KJS_2001 })
+      expect(bad.summary.errors).toHaveLength(1)
+      expect(byId(bad, 'pack:bad')).toBeUndefined()
+    }
   })
 
   it('[TP-KJS-TAGS] getObjectIds は namespace のない ID を除き、登録にあるか分からない ID は残して数える', () => {

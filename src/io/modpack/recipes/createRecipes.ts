@@ -14,6 +14,7 @@ import {
   ScriptFluid,
   ScriptItem,
   itemOf,
+  rhinoDouble,
   toFluidIngredientList,
   toFluidIngredients,
   toFluidResultAmount,
@@ -243,15 +244,42 @@ function heatOf(value: unknown): HeatRequirement | null {
 /**
  * スクリプトで書いた熱の条件（`.heatRequirement(熱)`・KubeJS 6 の4つ目の引数。TP-KJS-SETTERS。#344）。
  * 1802 は書いた文字をそのまま JSON に書き、Create は一字一句合うものだけを読む。KubeJS 6 は大文字・小文字によらず
- * `none`・`heated`・`superheated` のどれでもなければ投げる。2101 と版の分からないときは小文字にして読む
+ * `none`・`heated`・`superheated` のどれでもなければ投げる。2101 は Rhino の変え方（heat2101）。版の分からないときは小文字にして読む
  */
-function scriptHeat(value: unknown, rules: KubeJsCreateRules): HeatRequirement | null {
+function scriptHeat(value: unknown, rules: KubeJsCreateRules, note?: (name: string) => void): HeatRequirement | null {
   if (rules === '1802') return heatOf(value)
+  if (rules === '2101') return heat2101(value, note)
   const text = typeof value === 'string' ? value.toLowerCase() : value
   if (rules === 'kubejs6' && text !== 'none' && heatOf(text) === null) {
     throw new Error(`熱の条件「${String(value)}」を読めません（none・heated・superheated のどれかを書く）`)
   }
   return heatOf(text)
+}
+
+/** Create 6.0 の `HeatCondition` の並び（番号で書いたときの順） */
+const HEAT_CONDITIONS = ['none', 'heated', 'superheated'] as const
+
+/**
+ * 2101 の熱の条件（TP-KJS-SETTERS。#346）。Rhino が値を `HeatCondition` に変える（`EnumTypeInfo.wrap`）：
+ * 文字は大文字・小文字によらず名前、数は並びの番号（0 の方へ切り捨て）。ほかの文字・番号と `undefined` は投げる。
+ * `null`・空の文字・ほかの値は、書き出しでどうなるか確かめていないので、数えて熱なしにする
+ */
+function heat2101(value: unknown, note?: (name: string) => void): HeatRequirement | null {
+  const valid = HEAT_CONDITIONS.map((h) => `'${h}'`).join(', ')
+  if (value === undefined) throw new Error('熱の条件を書いていません（Minecraft 1.21 の KubeJS ではエラーになります）')
+  if (typeof value === 'string' && value !== '') {
+    const found = HEAT_CONDITIONS.find((h) => h === value.toLowerCase())
+    if (!found) throw new Error(`熱の条件「${value}」を読めません（${valid} のどれかを書く）`)
+    return heatOf(found)
+  }
+  if (typeof value === 'number') {
+    // Java の Number.intValue（0 の方へ切り捨て。NaN は 0、無限大は int の端）
+    const index = Number.isNaN(value) ? 0 : Math.trunc(value)
+    if (!(index >= 0 && index < HEAT_CONDITIONS.length)) throw new Error(`熱の条件の番号 ${value} を読めません（0〜${HEAT_CONDITIONS.length - 1}）`)
+    return heatOf(HEAT_CONDITIONS[index])
+  }
+  note?.(`熱の条件 ${value === null ? 'null' : value === '' ? '空の文字' : typeof value}`)
+  return null
 }
 
 /** 熱の条件を付けたレシピ。条件がなければ heat を外す */
@@ -470,10 +498,10 @@ const sequenceSetter: RecipeScriptMethod = (recipe, [steps], ctx) => {
 }
 
 /** 熱の条件を付ける呼び出し（`.heated()`・`.superheated()`・`.heatRequirement('heated')`）。熱を使うのはベイスンのレシピだけ */
-function heatMethod(heat: (args: readonly unknown[], rules: KubeJsCreateRules) => HeatRequirement | null): RecipeScriptMethod {
+function heatMethod(heat: (args: readonly unknown[], rules: KubeJsCreateRules, ctx: RecipeScriptContext) => HeatRequirement | null): RecipeScriptMethod {
   return (recipe, args, ctx) => {
     if (!recipe.type.startsWith('create:')) return recipe
-    const value = heat(args, kubejsCreateRules(ctx))
+    const value = heat(args, kubejsCreateRules(ctx), ctx)
     return HEAT_TYPES.some((t) => recipe.type === `create:${t}`) ? withHeat(recipe, value) : recipe
   }
 }
@@ -575,28 +603,32 @@ function sequencedMethod(change: (recipe: ProcessingRecipe, args: readonly unkno
     recipe.type === 'create:sequenced_assembly' ? change(recipe, args) : recipe
 }
 
-/** `CreateItem.of(物, 確率)`（1.21 の kubejs-create。確率は 0〜1 に抑え、書かなければ 1。`KubeCreateOutput.of`。TP-KJS-ITEMS） */
-function createItemOf(id: unknown, chance?: unknown): ScriptItem {
-  const base = itemOf(id)
-  return new ScriptItem(base.id, base.count, clampChance(chance))
+/**
+ * `CreateItem.of(物, 確率)`（1.21 の kubejs-create。確率は 0〜1 に抑え、書かなければ 1。`KubeCreateOutput.of`。TP-KJS-ITEMS）。
+ * 確率は Rhino が `double` に変える（文字は数に直し、真偽・`null`・`undefined` はエラー。#346）
+ */
+function createItemOf(...args: unknown[]): ScriptItem {
+  const base = itemOf(args[0])
+  return new ScriptItem(base.id, base.count, args.length < 2 ? 1 : clampChance(rhinoDouble(args.slice(1), 'CreateItem.of')))
 }
 
 /**
  * 大域 `CreateProcessingOutput`（1.21 の kubejs-create が Create の `ProcessingOutput` のクラスを見せる。TP-KJS-ITEMS。#344）。
- * `.of(物, 確率)` は `CreateItem.of` と同じ。`new CreateProcessingOutput(物, 確率)` は確率を抑えない（0 以下は 0）。`.EMPTY` は空の物。
- * ほかの作り方（引数が2つでない）は、Rhino がどの作り方を選ぶか分からないので、数えて空の物にする
+ * `.of(物, 確率)` は `CreateItem.of` と同じ。`new CreateProcessingOutput(物, 確率)` は確率を抑えない（0 以下・NaN は 0）。`.EMPTY` は空の物。
+ * 引数が2つでないときは投げる：3つ・4つの作り方は `Item` と `ResourceLocation` の2つずつで、KubeJS がどちらにも何でも変えるので、
+ * Rhino が選べずにエラーにする（`NativeJavaMethod.findFunction` の `msg.constructor.ambiguous`）。ほかの数は合う作り方がない（#346）
  */
-function createProcessingOutput(note: (name: string) => void): unknown {
+function createProcessingOutput(): unknown {
   const statics: Record<string, unknown> = { of: createItemOf, EMPTY: new ScriptItem('minecraft:air') }
   return new Proxy(function CreateProcessingOutput() {}, {
     get: (target, key, receiver) => (typeof key === 'string' && Object.hasOwn(statics, key) ? statics[key] : Reflect.get(target, key, receiver)),
     construct: (_target, args: unknown[]) => {
-      if (args.length !== 2) {
-        note(`new CreateProcessingOutput（引数 ${args.length} 個）`)
-        return new ScriptItem('minecraft:air')
+      if (args.length === 3 || args.length === 4) {
+        throw new Error(`new CreateProcessingOutput の引数 ${args.length} 個の作り方は、Minecraft 1.21 の KubeJS では選べずにエラーになります（物と確率の2つで書く）`)
       }
+      if (args.length !== 2) throw new Error(`new CreateProcessingOutput に合う作り方がありません（引数 ${args.length} 個。物と確率の2つで書く）`)
       const base = itemOf(args[0])
-      const chance = Number(args[1])
+      const chance = rhinoDouble(args.slice(1), 'new CreateProcessingOutput')
       return new ScriptItem(base.id, base.count, Number.isFinite(chance) ? Math.max(chance, 0) : 0)
     },
   })
@@ -619,14 +651,14 @@ export const CREATE_RECIPES: RecipeFormat = {
     prefixedNames: true,
     readJson: readScriptJson,
     // 1.21 の kubejs-create の確率付きの物（TP-KJS-ITEMS）
-    globals: (note) => ({
+    globals: () => ({
       CreateItem: { of: createItemOf },
-      CreateProcessingOutput: createProcessingOutput(note),
+      CreateProcessingOutput: createProcessingOutput(),
     }),
     recipeMethods: {
       heated: heatMethod(() => 'heated'),
       superheated: heatMethod(() => 'superheated'),
-      heatRequirement: heatMethod(([v], rules) => scriptHeat(v, rules)),
+      heatRequirement: heatMethod(([v], rules, ctx) => scriptHeat(v, rules, (name) => ctx.note?.(name))),
       keepHeldItem: keepHeldItemMethod,
       transitionalItem: sequencedMethod((recipe, [item]) => setTransitionalItem(recipe, item)),
       loops: sequencedMethod((recipe, [n]) => setLoops(recipe, n)),

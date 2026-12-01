@@ -32,13 +32,14 @@ export class ScriptItem {
     })
   }
 
-  withChance(chance: unknown): ScriptItem {
+  withChance(...args: unknown[]): ScriptItem {
     if (this.noChance) throw new Error(KUBEJS_2101_NO_CHANCE)
-    return new ScriptItem(this.id, this.count, typeof chance === 'number' && Number.isFinite(chance) ? Math.max(chance, 0) : 1)
+    const chance = rhinoDouble(args, '.withChance')
+    return new ScriptItem(this.id, this.count, Number.isFinite(chance) ? Math.max(chance, 0) : 1)
   }
 
-  withCount(count: unknown): ScriptItem {
-    return new ScriptItem(this.id, positiveInt(count) ?? 1, this.chance, this.noChance)
+  withCount(...args: unknown[]): ScriptItem {
+    return new ScriptItem(this.id, positiveInt(rhinoInt(args, '.withCount')) ?? 1, this.chance, this.noChance)
   }
 
   /** 1.18 の KubeJS の別名 */
@@ -96,6 +97,32 @@ export class ScriptFluid {
 /** 液体の量。正の有限の数でなければ null */
 export function fluidAmountOf(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null
+}
+
+/**
+ * Rhino が数の引数（`double`・`float`）に変える値（TP-KJS-ITEMS。#346。`NativeJavaObject.coerceTypeImpl`・`getConversionWeight`、
+ * 2101 は `Context.internalJsToJava`）。引数の1つ目を、数ならそのまま、文字やオブジェクトは数に直す（読めなければ NaN）。
+ * 書かない・真偽・`null`・`undefined` は、合う関数がなくエラー
+ */
+export function rhinoDouble(args: readonly unknown[], call: string): number {
+  const v = args[0]
+  if (args.length === 0 || v === undefined || v === null || typeof v === 'boolean') {
+    throw new Error(`${call}(…) に数でない値（${args.length === 0 ? '引数なし' : String(v)}）を渡しました。KubeJS では合う関数がなくエラーになります`)
+  }
+  if (typeof v === 'number') return v
+  try {
+    return Number(v)
+  } catch {
+    return Number.NaN
+  }
+}
+
+/** Rhino が `int` の引数に変える値（#346。`toInteger`）。0 の方へ切り捨て。NaN・無限大・int に入らない数はエラー */
+export function rhinoInt(args: readonly unknown[], call: string): number {
+  const d = rhinoDouble(args, call)
+  const n = Math.trunc(d)
+  if (!Number.isFinite(n) || n < -2147483648 || n > 2147483647) throw new Error(`${call}(…) の数 ${String(args[0])} を整数にできません（KubeJS ではエラーになります）`)
+  return n
 }
 
 function positiveInt(v: unknown): number | null {

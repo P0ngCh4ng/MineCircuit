@@ -15,7 +15,7 @@ import {
   type RecipeScriptContext,
   type RecipeScriptMethod,
 } from '../recipes'
-import { recipeFilter, type FilterEnv, type RecipeMatch } from './scriptFilters'
+import { CustomRecipeFilter, isMapLike, recipeFilter, type FilterEnv, type RecipeMatch } from './scriptFilters'
 import { isKubeJs6, kubejsVersionLine, registryKey, type ScriptError, type ScriptRunInput, type UnsupportedCall } from './scriptTypes'
 import { snakeCase } from './scriptRecipes'
 import { scriptTicks, type ScriptTimeRules } from './scriptTime'
@@ -535,6 +535,7 @@ export class FakeKubeJs {
       take: (v: unknown) => this.take(v),
       legacy: this.legacyEvent,
       modVersion: (modId: string) => this.modVersion(modId),
+      note: (name: string) => this.note(name),
     }
   }
 
@@ -656,6 +657,8 @@ export class FakeKubeJs {
         return match ? this.targets().filter(match).length : 0
       },
     }
+    // `event.customFilter(値)`（1802・KubeJS 6）。返す Java の条件は、条件に渡すとすべてに合う（TP-KJS-FILTERS。#346）
+    if (this.kubejs1802 || this.kubejs6) methods.customFilter = (v: unknown) => this.customFilter(v)
     for (const name of OTHER_RECIPE_METHODS) methods[name] = () => NOOP
     // `event.smelting(…)`・`event.shaped(…)` など、KubeJS が本体のために持つ関数（読み方の表）
     for (const f of RECIPE_FORMATS) for (const [name, b] of Object.entries(f.script?.eventMethods ?? {})) methods[name] = this.scriptFunction(b)
@@ -717,6 +720,17 @@ export class FakeKubeJs {
     return view
   }
 
+  /**
+   * `event.customFilter(値)`（1802・KubeJS 6。#346）。1802 は `RecipeFilter.of` がどの値も条件にする。KubeJS 6 は Rhino が値を
+   * `Predicate` に変えるので、関数とオブジェクトだけを受け付ける（ほかはエラー。`null` は `filter::test` でエラー）
+   */
+  private customFilter(value: unknown): CustomRecipeFilter {
+    if (this.kubejs6 && typeof value !== 'function' && !isMapLike(value)) {
+      throw new Error(`customFilter に関数かオブジェクトでない値（${value === null ? 'null' : typeof value}）を渡しました。Minecraft 1.19.2・1.20.1 の KubeJS ではエラーになります`)
+    }
+    return new CustomRecipeFilter()
+  }
+
   /** 2101 の関数の条件に渡す `ctx`（`RecipeMatchContext`）。`recipe()` だけを再現する */
   private matchContext(r: ProcessingRecipe): unknown {
     return new Proxy(Object.create(null) as Record<string, unknown>, {
@@ -752,6 +766,7 @@ export class FakeKubeJs {
   private filterEnv(): FilterEnv {
     return {
       rules: this.kubejs1802 ? '1802' : this.kubejs2101 ? '2101' : 'kubejs6',
+      versionKnown: this.kubejs1802 || this.kubejs6 || this.kubejs2101,
       note: (name) => this.note(name),
       item: (x) => this.filterItem(x),
       // その物（タグならタグの物のどれか）を受け付ける材料がある（1802 の `anyStackMatches`、KubeJS 6 の `isInput`、2101 の `IngredientComponent.matches`。#340・#342）
