@@ -14,6 +14,8 @@ export type FilterRules = RegexRules
 /** 条件を読むのに、作り物の KubeJS から借りるもの */
 export interface FilterEnv {
   readonly rules: FilterRules
+  /** KubeJS の版が分かっているか。分からないとき（rules は 'kubejs6'）は、関数の条件を再現しない（#346） */
+  readonly versionKnown: boolean
   /** 再現しなかったものを数える */
   note(name: string): void
   /** `input`・`output` の物（ID か `#` 付きのタグ）。2101 は物にならなければ投げる */
@@ -32,9 +34,30 @@ const NEVER: RecipeMatch = () => false
 /** 2101 で、知っている項目が1つもないオブジェクトを条件にしたときのエラー（`RecipeFilter.wrap`） */
 export const UNKNOWN_FILTER_2101 = 'Unable to parse recipe filter'
 
-/** オブジェクトとして読む値か（物・液体・配列・正規表現・関数でないもの） */
-function isMapLike(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof ScriptItem) && !(v instanceof ScriptFluid) && !(v instanceof RegExp)
+/** 2101 の関数の条件が真偽でない値を返したときのエラー（Rhino の `boolean` への変換。#346） */
+export const NOT_BOOLEAN_2101 = 'Cannot convert to boolean'
+
+/**
+ * `event.customFilter(…)` が返す条件（1802・KubeJS 6。#346）。Java の条件なので、条件の引数に渡すと KubeJS の型の作り方
+ * （`RecipeFilter.of`）がオブジェクトでない値として読み、すべてのレシピに合う
+ */
+export class CustomRecipeFilter {
+  toString(): string {
+    return 'RecipeFilter'
+  }
+}
+
+/** オブジェクトとして読む値か（物・液体・配列・正規表現・関数・Java の条件でないもの） */
+export function isMapLike(v: unknown): v is Record<string, unknown> {
+  return (
+    typeof v === 'object' &&
+    v !== null &&
+    !Array.isArray(v) &&
+    !(v instanceof ScriptItem) &&
+    !(v instanceof ScriptFluid) &&
+    !(v instanceof RegExp) &&
+    !(v instanceof CustomRecipeFilter)
+  )
 }
 
 /**
@@ -50,13 +73,21 @@ export function recipeFilter(value: unknown, env: FilterEnv): RecipeMatch | null
     return idFilter(value, env)
   }
   if (typeof value === 'function') {
-    if (env.rules === '1802') return ALWAYS
-    if (env.rules === 'kubejs6') {
+    // 1802・KubeJS 6 は型の作り方（`RecipeFilter.of`）が先に読み、オブジェクトでないのですべて（#346）
+    if (env.rules !== '2101') {
+      if (env.versionKnown) return ALWAYS
       env.note('レシピの条件 関数')
       return null
     }
     const fn = value as (ctx: unknown) => unknown
-    return (r) => Boolean(fn(env.matchContext(r)))
+    return (r) => {
+      const result = fn(env.matchContext(r))
+      // Rhino は返した値を boolean に変える。真偽でなければ変えられずにエラー（InterfaceAdapter.invoke の Context.jsToJava）
+      if (typeof result !== 'boolean') {
+        throw new Error(`レシピの条件の関数が真偽でない値（${describe(result)}）を返しました。Minecraft 1.21 の KubeJS では true か false を返します（${NOT_BOOLEAN_2101}）`)
+      }
+      return result
+    }
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return env.rules === '1802' ? ALWAYS : NEVER
@@ -107,6 +138,8 @@ function filterPart(key: string, v: unknown, obj: Record<string, unknown>, env: 
     if (list.some((p) => p === null)) return null
     return (r) => list.some((p) => p!(r))
   }
+  // id・type・mod・group は値を文字にしてから読むので、配列（`[a, b]`）はどの版も何にも合わない（#346）
+  const scalar = (f: (x: unknown) => RecipeMatch | null): RecipeMatch | null => (Array.isArray(v) ? NEVER : f(v))
   switch (key) {
     case 'or':
       return recipeFilter(v, env)
@@ -115,14 +148,14 @@ function filterPart(key: string, v: unknown, obj: Record<string, unknown>, env: 
       return inner ? (r) => !inner(r) : null
     }
     case 'id':
-      return any((x) => (typeof x === 'string' || x instanceof RegExp ? idFilter(x, env) : null))
+      return scalar((x) => (typeof x === 'string' || x instanceof RegExp ? idFilter(x, env) : null))
     case 'mod':
-      return any((x) => (typeof x === 'string' ? (r) => r.id.split(':')[0] === x : null))
+      return scalar((x) => (typeof x === 'string' ? (r) => r.id.split(':')[0] === x : null))
     // レシピの JSON の group（書いていなければ空の文字。`GroupFilter`。#342）
     case 'group':
-      return any((x) => (typeof x === 'string' ? (r) => (r.group ?? '') === x : null))
+      return scalar((x) => (typeof x === 'string' ? (r) => (r.group ?? '') === x : null))
     case 'type':
-      return any((x) => {
+      return scalar((x) => {
         if (x instanceof RegExp) {
           const plain = new RegExp(x.source, x.flags.replace(/[gy]/g, ''))
           return (r) => plain.test(r.type)
@@ -162,4 +195,10 @@ function idFilter(x: string | RegExp, env: FilterEnv): RecipeMatch | null {
   if (re !== undefined) return (r) => re.test(r.id)
   const id = withNamespace(x as string)
   return (r) => r.id === id
+}
+
+/** エラーの文に書く値 */
+function describe(v: unknown): string {
+  if (typeof v === 'object' && v !== null) return Array.isArray(v) ? '配列' : 'オブジェクト'
+  return typeof v === 'string' ? `'${v}'` : String(v)
 }
