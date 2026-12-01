@@ -354,7 +354,7 @@ interface ProcessingRecipe {
 
 - **共通の口。** `Modpack.recipeBook()` と `CalcModpack.recipeBook?()` は `RecipeBook` を返す。型にも名前にも Mod は出てこない。
 - **計算の側。** Create の計算は、自分の使う種類（Create の11種と、扇風機の料理3種、メカニカルクラフターの作業台2種）を `calc/create/createRecipeTypes.ts` にまとめ、種類の ID で `RecipeBook` から選ぶ。種類の短い名前（`milling`）は Create の計算の中だけで使う。
-- **作り物の KubeJS。** `event.recipes.<namespace>.<種類>(…)` は、表からその namespace の `script` を引いて呼ぶ。`event.recipes.<namespace><種類>(…)`（1.18 の `createMilling` の形）も同じ表から引く。`event.smelting`・`event.shaped` など KubeJS が本体のために持つ関数は Minecraft の表から引く。条件の `type` に namespace がなければ、`minecraft:` を探し、なければ表の順にほかの Mod を探す（いままでどおり `milling` は Create の種類に合う）。
+- **作り物の KubeJS。** `event.recipes.<namespace>.<種類>(…)` は、表からその namespace の `script` を引いて呼ぶ。`event.recipes.<namespace><種類>(…)`（1.18 の `createMilling` の形）も同じ表から引く。`event.smelting`・`event.shaped` など KubeJS が本体のために持つ関数は Minecraft の表から引く。条件の `type` に namespace がなければ `minecraft:` だけを補う（KubeJS と同じ。#340・#342）。作ったレシピ・`forEachRecipe` で渡したレシピの値の関数（`.heated()` など）は表の `script.recipeMethods` から引き、呼ぶ前に表の `script.methodError(レシピ, 関数の名前, ctx)` に、その版のそのレシピにその関数があるかを聞く（なければ文を返し、作り物はエラーを投げる。#344）。値の関数は null を返してよく、そのときレシピはゲームが読めないものとして外す（使えない段の組み立て工程など）。
 - **2つ目の Mod を足すとき。** `io/modpack/recipes/<mod>Recipes.ts` を作って表に足し、計算プラグインの中で種類の ID で選ぶ。共通の層には手を入れない。共通の形で足りない値（電力など）が出たら、そのときに `ProcessingRecipe` に省略できる項目として足す。
 - レシピの `type` を短い名前から種類の ID に変えたので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 9 にした。
 
@@ -975,8 +975,9 @@ KubeJS のスクリプトのレシピは、スクリプトを作り物の KubeJS
 | 層 | ファイル | 中身 |
 | --- | --- | --- |
 | io | `io/modpack/kubejsScripts/scriptFiles.ts` | `server_scripts/` の `.js` を読み、先頭のコメントを読んで動かす順に並べる |
-| io | `io/modpack/kubejsScripts/scriptTypes.ts` | Worker とやりとりする形。渡すもの（`ScriptRunInput`：スクリプト・レシピ・タグ・Mod の一覧と、jar に書いた Mod の版 `modVersions`、量を書かない液体の量 `fluidBucket`（Minecraft の版と、KubeJS の jar のローダーで決める。`kubejsFluidBucket`。#342））と結果（`ScriptRunOutput`：当てはめたあとのレシピ・タグと、まとめの `ScriptRunSummary`） |
+| io | `io/modpack/kubejsScripts/scriptTypes.ts` | Worker とやりとりする形。渡すもの（`ScriptRunInput`：スクリプト・レシピ・タグ・Mod の一覧と、jar に書いた Mod の版 `modVersions`、量を書かない液体の量 `fluidBucket`（Minecraft の版と、KubeJS の jar のローダーで決める。`kubejsFluidBucket`。#342）、タグの `getObjectIds` に使う登録の手がかり `registry`（`ScriptRegistry`：Modpack の namespace と、翻訳・アイテムのモデル・ブロックの状態の定義から分かるアイテム・ブロック・液体の ID。`modpackLoader.ts` の `scriptRegistryOf` が作り、読めない jar があれば null。#344））と結果（`ScriptRunOutput`：当てはめたあとのレシピ・タグと、まとめの `ScriptRunSummary`） |
 | io | `io/modpack/kubejsScripts/fakeKubeJs.ts`・`scriptValues.ts`・`scriptTime.ts` | 作り物の KubeJS。呼ばれた操作を、その場でレシピとタグに当てはめる。物の書き方をレシピのデータに直す。処理時間の文字（`'10s'`）を版ごとの読み方で tick にする（#342） |
+| io | `io/modpack/kubejsScripts/scriptFilters.ts`・`scriptRegex.ts` | レシピの条件を版ごとに読む（値の形・知らない項目・2101 の関数の条件）。`/…/旗` を版ごとに読み、Java の正規表現を同じ意味の JavaScript の正規表現に直す（直せなければ null。#344） |
 | io | `io/modpack/kubejsScripts/runScripts.ts`・`svalNames.ts` | sval の大域を削り、ファイルを順に動かしてからイベントを呼ぶ |
 | io | `io/modpack/modpackLoader.ts`・`modpack.ts` | jar・kubejs/data・Minecraft 本体を読んだあと、`ScriptRunner`（外から渡す関数）でスクリプトを動かし、失敗していなければその結果で `RecipeBook` を作る |
 | workers | `workers/kubejsScripts.worker.ts`・`kubejsScriptsClient.ts`・`kubejsScriptsHarden.ts`・`kubejsScriptsProtocol.ts` | `ScriptRunner` の Worker の実装。大域を削り、時間の上限で止める |

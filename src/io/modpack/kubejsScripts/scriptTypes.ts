@@ -36,6 +36,30 @@ export interface ScriptRunInput {
    * KubeJS と、Mod の KubeJS の連携（kubejs-create など）の版ごとの決まりを選ぶのに使う（TP-KJS-CREATE-VERSION。#338）。省略は空と同じ
    */
   readonly modVersions?: Readonly<Record<string, string>>
+  /**
+   * タグの `getObjectIds()` に使う、登録にある ID の手がかり（TP-KJS-TAGS。#344）。読めない jar があるときと省略は null
+   * （どの ID も除かずに、分からないものとして数える）
+   */
+  readonly registry?: ScriptRegistry | null
+}
+
+/**
+ * Modpack から分かる、登録にある ID（TP-KJS-TAGS。#344）。ID の path の `/` は `.` にしてある（翻訳のキーと同じ形。registryKey）
+ * - namespaces：Mod の ID、jar の `assets/` の namespace、KubeJS の startup のスクリプトの namespace、`minecraft`
+ * - items：翻訳のキー `item.<ns>.<path>` とアイテムのモデル `assets/<ns>/models/item/<path>.json` から
+ * - blocks：ブロックの状態の定義と、KubeJS の startup のスクリプトのブロックから
+ * - fluids：翻訳のキー `fluid.<ns>.<path>` と、本体の jar を読めたときの本体の液体から
+ */
+export interface ScriptRegistry {
+  readonly namespaces: readonly string[]
+  readonly items: readonly string[]
+  readonly blocks: readonly string[]
+  readonly fluids: readonly string[]
+}
+
+/** 登録の手がかりと比べる形（`ns:a/b` → `ns:a.b`） */
+export function registryKey(id: string): string {
+  return id.replace(/\//g, '.')
 }
 
 /**
