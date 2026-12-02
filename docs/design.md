@@ -160,7 +160,7 @@ class TauriFileSink implements FileSink { /* @tauri-apps/plugin-dialog の save 
 | 登録の保存 | IndexedDB にハンドルを保存。許可が切れたら出し直す | IndexedDB にパスを保存。次回も許可なしで読む |
 | 設計図を開く | `<input type="file">` とドラッグ&ドロップ | ファイルを選ぶ画面は Tauri のダイアログ（`pickTauriBlueprintFile`）。ドラッグ&ドロップは同じ |
 | 保存 | `BrowserFileSink`（保存先を選ぶ画面。なければダウンロード） | `TauriFileSink`（保存先を選ぶ画面で選んだパスに書く） |
-| 表示名の保存 | IndexedDB | 同じ（WebView2 の IndexedDB） |
+| 表示名の保存 | IndexedDB | 同じ（Windows は WebView2、macOS は WKWebView の IndexedDB） |
 
 - **どちらで動いているかの判定は view の1か所だけ**（`view/platform/`）で行い、そこで実装を選んでストアに渡す。io・edit・analysis・calc は、どちらで動いているかを知らない。実装を選ぶ関数は `view/platform/fileAccess.ts`（`createBlueprintSink`、`loadDesktopModpackFolders`、`pickDesktopBlueprintFile`、画面の注意書きの `fileHandlingNotice`）。io/tauri/ はここから動的 import で読む。
 - **`TauriFileSource` などは `src/io/tauri/` に置く。** Tauri の API（`@tauri-apps/*`）を import してよいのは、`src/io/tauri/` と `view/platform/` だけにする。ブラウザ版のビルドにも入るが、動的 import で読み、ブラウザでは呼ばない。Lint の決まりに足す。
@@ -170,6 +170,8 @@ class TauriFileSink implements FileSink { /* @tauri-apps/plugin-dialog の save 
 - **jar の読み方**：`FileSource` の任意の `readRange?(path, start, end)` と `stat` の両方があれば、zip の末尾（ファイルの一覧）と必要な項目だけを読む（`io/modpack/partialZip.ts`。下の「Modpack / ModpackLoader」）。`TauriFileSource`（open + seek + read）、`BrowserFileSource` と `<input webkitdirectory>` のファイル（どちらも `File.slice`）が持つ。どちらでも結果は丸ごと読んだときと同じ。
 - **Rust 側**（`src-tauri/`）には、Tauri の起動と、公式プラグイン（fs、dialog、persisted-scope）の登録と、許可（capabilities）の設定だけを書く。独自のコマンドは作らない。処理を Rust に書くと、ブラウザ版と動きがずれ、Vitest でテストできなくなるため。
 - **許可しない操作**：ネットワーク、シェル、自動更新。CSP でも外部への通信を止める。
+- **OS**：Windows と macOS の両方でビルドできる（#348）。バンドルの対象（`tauri.conf.json` の `bundle.targets`）は `"all"` にして、動かしている OS のものを作る（Windows は .msi と .exe、macOS は .app と .dmg）。Windows 用は CI（`desktop.yml`）で作り、macOS 用は CI では作らずに Mac の手元でビルドする。Rust 側と TypeScript 側に OS ごとの分岐はない（パスの区切りは `io/tauri/tauriFileSource.ts` の `joinPath` が元のパスから決める）。
+- **キーの名前**：キー操作は Mac の ⌘ を Ctrl と同じに扱う（`view/tools/keymap.ts`）。画面の文言のキーの名前は、Mac（ブラウザ版も含む）では Mac の名前で出す（Ctrl → ⌘、Alt → ⌥）。どの OS かを調べるのは `view/platform/keyLabels.ts` だけにし、文言はそこの `keyLabel()`・`withMacKeys()` を通す。
 
 許可の一覧（`src-tauri/capabilities/default.json`。メインウィンドウだけ）:
 

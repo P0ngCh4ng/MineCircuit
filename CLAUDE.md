@@ -1,6 +1,6 @@
 # MineCircuit 開発ガイド
 
-工業Mod（Createなど）の設計図を、ゲームの外で確認・編集・計算するアプリ。サーバーは持たない。同じコードから、ブラウザで動く静的サイトと、Tauri で包んだデスクトップアプリ（Windows）の2つを作る。
+工業Mod（Createなど）の設計図を、ゲームの外で確認・編集・計算するアプリ。サーバーは持たない。同じコードから、ブラウザで動く静的サイトと、Tauri で包んだデスクトップアプリ（Windows と macOS）の2つを作る。
 
 実装を始める前に、関係する書類を読むこと。
 
@@ -58,16 +58,16 @@ node scripts/extractBlockIds.mjs <Create の jar> create tests/verification/bloc
 node scripts/extractCreateSource.mjs <Create のソースの src/main/java> tests/verification/blocks/<名前>.json "<リポジトリ> <コミット>"
 ```
 
-デスクトップ版（Tauri）のコマンド。動かすには Rust（rustup。版は `src-tauri/rust-toolchain.toml` で固定）と Visual Studio の C++ ビルドツール（「C++ によるデスクトップ開発」）が要る。ブラウザ版の作業には要らない。
+デスクトップ版（Tauri）のコマンド。動かすには Rust（rustup。版は `src-tauri/rust-toolchain.toml` で固定）と、Windows では Visual Studio の C++ ビルドツール（「C++ によるデスクトップ開発」）、macOS では Xcode のコマンドラインツール（`xcode-select --install`）が要る。ブラウザ版の作業には要らない。
 
 ```
 npm run tauri:dev    # デスクトップ版を開発モードで開く（Vite の開発サーバーを起動し、ウィンドウで表示）
-npm run tauri:build  # Windows 用のインストーラーを作る（.msi と .exe。出力は src-tauri/target/release/bundle/）
+npm run tauri:build  # 動かしている OS 用のインストーラーを作る（Windows は .msi と .exe、macOS は .app と .dmg。出力は src-tauri/target/release/bundle/）
 ```
 
 - Rust の依存は `src-tauri/Cargo.toml` で `=` で固定し、`src-tauri/Cargo.lock` をコミットする。
 - 許可する操作は `src-tauri/capabilities/default.json`、CSP は `src-tauri/tauri.conf.json` に書く。許可を足すときは、先に確認を取ること（下の「データと権利のルール」）。
-- CI（`.github/workflows/desktop.yml`）は、`src-tauri/` か package の変更を含むプルリクエストで Windows 用のビルドを確かめる。`v*` のタグを push すると、インストーラーを作って下書きのリリースに置く。タグの前に `package.json` の `version` を上げる（アプリの版はここから取る）。
+- CI（`.github/workflows/desktop.yml`）は、`src-tauri/` か package の変更を含むプルリクエストで Windows 用のビルドを確かめる。`v*` のタグを push すると、インストーラーを作って下書きのリリースに置く。macOS 用は CI では作らない。Mac の手元で `npm run tauri:build` を実行し、できた .dmg を同じリリースに手で置く（#348）。タグの前に `package.json` の `version` を上げる（アプリの版はここから取る）。
 
 ## フォルダ構成
 
