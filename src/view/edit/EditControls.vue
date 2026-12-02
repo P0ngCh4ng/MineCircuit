@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 // 上のバー2段目の「編集」。元に戻す・やり直す（書き出しは1段目の設計図のグループ。#151）
+import { withMacKeys } from '../platform/keyLabels'
 import { computed } from 'vue'
 import { useDocumentSession } from '../document/documentSession'
 
@@ -7,10 +8,10 @@ const session = useDocumentSession()
 const { canUndo, canRedo, nextUndoLabel, nextRedoLabel } = session
 
 const undoTitle = computed(() =>
-  nextUndoLabel.value ? `元に戻す：${nextUndoLabel.value}（Ctrl+Z）` : '元に戻す操作はありません（Ctrl+Z）',
+  withMacKeys(nextUndoLabel.value ? `元に戻す：${nextUndoLabel.value}（Ctrl+Z）` : '元に戻す操作はありません（Ctrl+Z）'),
 )
 const redoTitle = computed(() =>
-  nextRedoLabel.value ? `やり直す：${nextRedoLabel.value}（Ctrl+Y）` : 'やり直す操作はありません（Ctrl+Y）',
+  withMacKeys(nextRedoLabel.value ? `やり直す：${nextRedoLabel.value}（Ctrl+Y）` : 'やり直す操作はありません（Ctrl+Y）'),
 )
 </script>
 

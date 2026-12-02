@@ -2,6 +2,7 @@
 // docs/ui.md「コピー・切り取り・貼り付け」。中身は edit/regionClip.ts の切り抜きと操作を作り、DocumentSession に渡す。
 // 貼り付けの見本を出している間は、ToolController に差し込んだ ToolOverride がマウスを受け取る。
 
+import { withMacKeys } from '../platform/keyLabels'
 import { onBeforeUnmount, watch } from 'vue'
 import type { Blueprint } from '../../domain/blueprint'
 import type { QuarterTurns } from '../../domain/blockTransform'
@@ -34,10 +35,10 @@ export interface ClipboardActions {
 
 /** 状態表示に出す知らせ */
 export const CLIPBOARD_MESSAGES = {
-  copied: (count: number) => `範囲をコピーしました（${count} 個）。Ctrl+V で貼ります`,
+  copied: (count: number) => withMacKeys(`範囲をコピーしました（${count} 個）。Ctrl+V で貼ります`),
   emptyCopy: '範囲の中にブロックがありません',
-  noClip: '貼るものがありません。範囲を選んで Ctrl+C でコピーしてください',
-  pasting: '貼る所をクリックしてください。R で回す、Ctrl+クリックで上書き、Esc でやめる',
+  noClip: withMacKeys('貼るものがありません。範囲を選んで Ctrl+C でコピーしてください'),
+  pasting: withMacKeys('貼る所をクリックしてください。R で回す、Ctrl+クリックで上書き、Esc でやめる'),
 } as const
 
 // 見本の最小の角。置くときと同じく、3D はクリックした面の隣、2D は今の段のマス

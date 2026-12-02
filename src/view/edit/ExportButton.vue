@@ -3,6 +3,7 @@
 // 生データのないブロックや足りない Mod があれば、先に知らせて確かめてから書き出す。
 // 保存先を選ぶ画面は利用者の操作の中でしか開けないので、書き出しはクリックの処理から直接始める。
 // 保存先はブラウザ版とデスクトップ版で違う（view/platform/fileAccess.ts の createBlueprintSink）。
+import { withMacKeys } from '../platform/keyLabels'
 import { computed, ref } from 'vue'
 import type { FileSink } from '../../io/fileSink'
 import { exportBlueprint } from '../../io/writers/exportBlueprint'
@@ -78,7 +79,7 @@ async function run(): Promise<void> {
     type="button"
     data-action="export"
     :disabled="disabled"
-    :title="session.current.value ? '設計図を .nbt で書き出します（Ctrl+S）' : '設計図を開くと書き出せます（Ctrl+S）'"
+    :title="withMacKeys(session.current.value ? '設計図を .nbt で書き出します（Ctrl+S）' : '設計図を開くと書き出せます（Ctrl+S）')"
     @click="onClick"
   >
     {{ exporting ? '書き出しています…' : '書き出し（.nbt）' }}

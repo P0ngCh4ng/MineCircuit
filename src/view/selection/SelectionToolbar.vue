@@ -2,6 +2,7 @@
 // 範囲のツールバー（#160）。docs/ui.md「範囲のツールバー」。
 // 2つ以上のブロックが入る範囲を選んでいるとき、選んだ範囲の近くに浮かべる。2D表示と3D表示の両方がこの部品を置く。
 // 範囲の操作（消す・塗る・置き換え・回す・反転・コピー・切り取り・複製・貼り付け・中身に合わせる・上下すべての段・全体を選ぶ）のボタンと、置き換えのフォームを持つ。
+import { withMacKeys } from '../platform/keyLabels'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isSingleCell, type Box } from '../../domain/box'
 import { useDocumentSession } from '../document/documentSession'
@@ -149,21 +150,21 @@ function replace(): void {
         置き換え…
       </button>
       <span class="sep" aria-hidden="true"></span>
-      <button type="button" data-action="rotate-right" title="上から見て右回りに 90°（R。Ctrl+R で上書き）" @click="actions.rotate(1, false)">
+      <button type="button" data-action="rotate-right" :title="withMacKeys('上から見て右回りに 90°（R。Ctrl+R で上書き）')" @click="actions.rotate(1, false)">
         右に回す
       </button>
       <button type="button" data-action="rotate-left" title="上から見て左回りに 90°（Shift+R）" @click="actions.rotate(3, false)">左に回す</button>
       <button type="button" data-action="mirror-x" title="x の向きを逆にする（東と西を入れ替える）" @click="actions.mirror('x')">x 軸で反転</button>
       <button type="button" data-action="mirror-z" title="z の向きを逆にする（北と南を入れ替える）" @click="actions.mirror('z')">z 軸で反転</button>
       <span class="sep" aria-hidden="true"></span>
-      <button type="button" data-action="copy" title="Ctrl+C" @click="clipboard.copy()">コピー</button>
-      <button type="button" data-action="cut" title="Ctrl+X" @click="clipboard.cut()">切り取り</button>
-      <button type="button" data-action="duplicate" title="Ctrl+D" @click="clipboard.duplicate()">複製</button>
+      <button type="button" data-action="copy" :title="withMacKeys('Ctrl+C')" @click="clipboard.copy()">コピー</button>
+      <button type="button" data-action="cut" :title="withMacKeys('Ctrl+X')" @click="clipboard.cut()">切り取り</button>
+      <button type="button" data-action="duplicate" :title="withMacKeys('Ctrl+D')" @click="clipboard.duplicate()">複製</button>
       <button
         type="button"
         data-action="paste"
         :disabled="!paste.clip"
-        :title="paste.clip ? 'Ctrl+V' : 'コピーか切り取りをすると貼り付けられます（Ctrl+V）'"
+        :title="withMacKeys(paste.clip ? 'Ctrl+V' : 'コピーか切り取りをすると貼り付けられます（Ctrl+V）')"
         @click="clipboard.paste()"
       >
         貼り付け
@@ -187,7 +188,7 @@ function replace(): void {
       >
         上下すべての段
       </button>
-      <button type="button" data-action="select-all" title="設計図全体を選ぶ（Ctrl+A）" @click="actions.selectAll()">全体を選ぶ</button>
+      <button type="button" data-action="select-all" :title="withMacKeys('設計図全体を選ぶ（Ctrl+A）')" @click="actions.selectAll()">全体を選ぶ</button>
     </div>
 
     <fieldset v-if="replaceOpen" class="replace" data-testid="replace-form">
