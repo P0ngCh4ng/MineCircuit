@@ -3,6 +3,7 @@
 // - 操作：元に戻す・やり直す・回す・縦にする。出し入れと並べ替えができる
 // - 保存：localStorage に JSON で。ブロック状態は `create:shaft[axis=y]` の形の文字で持つ
 
+import { withMacKeys } from '../platform/keyLabels'
 import type { BlockState } from '../../domain/blockState'
 import { parseBlockStateInput } from './brushInput'
 
@@ -27,8 +28,8 @@ export interface QuickActionInfo {
 
 /** 入れられる操作。並びは初期の並び */
 export const QUICK_ACTIONS: readonly QuickActionInfo[] = [
-  { id: 'undo', label: '元に戻す', title: '元に戻す（Ctrl+Z）' },
-  { id: 'redo', label: 'やり直す', title: 'やり直す（Ctrl+Y）' },
+  { id: 'undo', label: '元に戻す', title: withMacKeys('元に戻す（Ctrl+Z）') },
+  { id: 'redo', label: 'やり直す', title: withMacKeys('やり直す（Ctrl+Y）') },
   { id: 'rotate', label: '回す', title: '水平に回す。範囲なら右回りに 90°（R）' },
   { id: 'rotateVertical', label: '縦にする', title: '縦にする。範囲なら左回りに 90°（Shift+R）' },
 ]

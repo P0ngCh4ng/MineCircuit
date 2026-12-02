@@ -55,7 +55,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["msi", "nsis"],
+    "targets": "all",
     "publisher": "P0ngCh4ng",
     "copyright": "Copyright (c) 2026 P0ngCh4ng. MIT License.",
     "category": "Utility",

@@ -180,7 +180,7 @@ flowchart TB
 5. Modpackのjarと設定の読み込み、足りないModの検出、ブロック状態の定義を使った向きの選択
 6. Createの応力計算。回転のつながりを追う部分が一番大変。ネットのハイライトとプローブもここで使えるようになる
 7. 2つ目の計算プラグイン。候補はCreate Crafts & Additionsの電力
-8. デスクトップ版：Tauriで包み、Windows用のインストーラーを作る。ファイルの読み書きをPCのファイルに直接つなぐ
+8. デスクトップ版：Tauriで包み、Windows用のインストーラーを作る（macOS用は手元のMacでビルドする。#348）。ファイルの読み書きをPCのファイルに直接つなぐ
 
 2〜5で最初の版になる。
 
@@ -191,7 +191,7 @@ flowchart TB
 | 形 | 動く場所 | 配り方 |
 | --- | --- | --- |
 | ブラウザ版 | ChromeとEdge（FirefoxとSafariは一部の機能が制限される） | 静的サイト。サーバーは使わない |
-| デスクトップ版 | Windows（WebView2）。macOSとLinuxは後で | Tauri 2で包んだインストーラー（.msi / .exe）。GitHubのリリースに置く |
+| デスクトップ版 | Windows（WebView2）とmacOS（WKWebView）。Linuxは後で | Tauri 2で包んだインストーラー（Windowsは .msi / .exe、macOSは .dmg）。GitHubのリリースに置く。Windows用はCIで作る。macOS用はCIでは作らず、Macの手元でビルドしてリリースに置く（#348） |
 
 - 画面: Vue 3
 - 3D表示: Three.js
@@ -216,7 +216,7 @@ flowchart TB
 デスクトップ版で使わないもの
 
 - 自動更新、ネットワーク通信、シェルの実行。どれも外部とのやり取りやPCの操作になるので、入れるときは先に確認を取る
-- 署名：最初の版はコード署名をしない。Windowsの警告（SmartScreen）が出ることをREADMEに書く
+- 署名：最初の版はコード署名をしない。Windowsの警告（SmartScreen）と、macOSで初めて開くときの止め（Gatekeeper）が出ることと、その開き方をREADMEに書く
 
 ## 技術メモ
 

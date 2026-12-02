@@ -78,6 +78,8 @@ export function resolveKeyAction(e: KeyInput): KeyAction | null {
   if (ctrl && !e.altKey) {
     if (key === 'z' && !e.shiftKey) return { type: 'undo' }
     if (key === 'y' && !e.shiftKey) return { type: 'redo' }
+    // Mac のアプリでよく使う Cmd+Shift+Z もやり直しにする（#348）
+    if (key === 'z' && e.shiftKey) return { type: 'redo' }
     if (key === 'a' && !e.shiftKey) return { type: 'selectAll' }
     if (key === 'c' && !e.shiftKey) return { type: 'copySelection' }
     if (key === 'x' && !e.shiftKey) return { type: 'cutSelection' }
@@ -92,7 +94,9 @@ export function resolveKeyAction(e: KeyInput): KeyAction | null {
   switch (key) {
     case 'r':
       return { type: 'rotateBrush', vertical: e.shiftKey, overwrite: false }
+    // Mac のキーボードの delete キーは Backspace を送る（#348）
     case 'delete':
+    case 'backspace':
       return { type: 'deleteSelection' }
     case 'escape':
       return { type: 'clearSelection' }

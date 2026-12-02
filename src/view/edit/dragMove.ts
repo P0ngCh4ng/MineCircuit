@@ -1,6 +1,7 @@
 // 範囲をマウスでつかんで動かす・写すときの計算（#199、docs/ui.md「動かす」）。
 // Vue にも Three.js にも依存しないので、そのままテストできる。画面の口は useDragMove.ts。
 
+import { withMacKeys } from '../platform/keyLabels'
 import { boxContains, type Box } from '../../domain/box'
 import type { Blueprint } from '../../domain/blueprint'
 import { translation } from '../../domain/blockTransform'
@@ -47,9 +48,9 @@ export function offsetLabel(d: Vec3): string {
 /** 状態表示に出す知らせ */
 export const DRAG_MOVE_MESSAGES = {
   moving: (d: Vec3, copy: boolean) =>
-    `${copy ? '写す先' : '動かす先'} ${offsetLabel(d)}。${copy ? '' : 'Alt を押して離すと写す、'}Ctrl を押して離すと上書き`,
+    withMacKeys(`${copy ? '写す先' : '動かす先'} ${offsetLabel(d)}。${copy ? '' : 'Alt を押して離すと写す、'}Ctrl を押して離すと上書き`),
   blocked: (count: number, copy: boolean) =>
-    `${copy ? '写す先' : '動かす先'}にブロックがあります（${count} 個）。Ctrl を押して離すと上書きします`,
+    withMacKeys(`${copy ? '写す先' : '動かす先'}にブロックがあります（${count} 個）。Ctrl を押して離すと上書きします`),
 } as const
 
 /** レイと水平な面（高さ y）の交わる点の [x, z]。交わらない（面と平行・後ろ向き）なら null */

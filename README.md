@@ -1,6 +1,6 @@
 # MineCircuit
 
-工業Mod（Createなど）の設計図を、ゲームの外で確認・編集・計算するアプリ。ブラウザ版と、Windows用のデスクトップ版（予定）がある。
+工業Mod（Createなど）の設計図を、ゲームの外で確認・編集・計算するアプリ。ブラウザ版と、デスクトップ版（Windows・macOS）がある。
 
 - 設計図を3Dと2Dで表示し、1段ずつ中身を確認する
 - ブロック数と寸法を数え、2点間の距離を測る
@@ -10,9 +10,16 @@
 
 ファイルは利用者のPCの中（ブラウザ版はブラウザ内）だけで処理し、外部に送信しない。デスクトップ版も通信しない。
 
-デスクトップ版のインストーラーはコード署名をしていないため、Windowsが警告を出すことがある。
+デスクトップ版のインストーラーはコード署名をしていないため、初めて開くときに OS が止めることがある。
 
-デスクトップ版は [GitHub のリリース](https://github.com/P0ngCh4ng/MineCircuit/releases) に置く（Windows 用の .msi と .exe）。自分でビルドするときは、Rust（rustup）と Visual Studio の C++ ビルドツールを入れて `npm install` のあと `npm run tauri:build` を実行する。
+- Windows：「Windows によって PC が保護されました」と出たら、「詳細情報」から「実行」を選ぶ。
+- macOS：「開発元を確認できない」などと出て開けないときは、Finder でアプリを Control キーを押しながらクリックし、「開く」を選ぶ。それでも開けないときは、「システム設定」の「プライバシーとセキュリティ」の下にある「このまま開く」を選ぶ。
+
+デスクトップ版は [GitHub のリリース](https://github.com/P0ngCh4ng/MineCircuit/releases) に置く（Windows 用の .msi と .exe、macOS 用の .dmg）。自分でビルドするときは、次を入れて `npm install` のあと `npm run tauri:build` を実行する。できたものは `src-tauri/target/release/bundle/` に入る。
+
+- 共通：Node.js と Rust（[rustup](https://rustup.rs/)。版は `src-tauri/rust-toolchain.toml` で決まる）
+- Windows：Visual Studio の C++ ビルドツール（「C++ によるデスクトップ開発」）。.msi と .exe ができる
+- macOS：Xcode のコマンドラインツール（ターミナルで `xcode-select --install`）。.app と .dmg ができる。macOS 用は Mac でしかビルドできない
 
 ![MineCircuit の画面](docs/images/ui-edit-3d.png)
 

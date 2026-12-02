@@ -1,6 +1,7 @@
 // 選択範囲の一括操作を、画面（キー操作と右パネル）から呼ぶ口（#130）。
 // docs/ui.md「範囲の選択と一括操作」。中身は edit/regionEdit.ts の操作を作り、DocumentSession に渡す。
 
+import { withMacKeys } from '../platform/keyLabels'
 import type { BlockState } from '../../domain/blockState'
 import type { Box } from '../../domain/box'
 import type { Blueprint } from '../../domain/blueprint'
@@ -37,7 +38,7 @@ export interface RegionActions {
 /** 状態表示に出す知らせ */
 export const REGION_MESSAGES = {
   noBlueprint: '設計図を開いてください',
-  noSelection: '範囲を選んでください（選択ツールで Shift+クリック、2D でドラッグ、Ctrl+A で全体）',
+  noSelection: withMacKeys('範囲を選んでください（選択ツールで Shift+クリック、2D でドラッグ、Ctrl+A で全体）'),
   noBrush: '置くブロックを選んでください（左パネルの棚か、スポイト）',
   nothingToErase: '範囲の中にブロックがありません',
   noEmptyCell: '範囲の中に空きマスがありません',

@@ -26,10 +26,15 @@ describe('resolveKeyAction', () => {
     expect(resolveKeyAction(k('z', { ctrlKey: true }))).toEqual({ type: 'undo' })
     expect(resolveKeyAction(k('y', { ctrlKey: true }))).toEqual({ type: 'redo' })
     expect(resolveKeyAction(k('z', { metaKey: true }))).toEqual({ type: 'undo' })
+    // Mac でよく使う Cmd+Shift+Z もやり直す
+    expect(resolveKeyAction(k('Z', { metaKey: true, shiftKey: true }))).toEqual({ type: 'redo' })
+    expect(resolveKeyAction(k('z', { ctrlKey: true, shiftKey: true }))).toEqual({ type: 'redo' })
   })
 
   it('そのほかのキー', () => {
     expect(resolveKeyAction(k('Delete'))).toEqual({ type: 'deleteSelection' })
+    // Mac の delete キーは Backspace を送る
+    expect(resolveKeyAction(k('Backspace'))).toEqual({ type: 'deleteSelection' })
     expect(resolveKeyAction(k('g'))).toEqual({ type: 'toggleGrid' })
     expect(resolveKeyAction(k('PageUp'))).toEqual({ type: 'layerUp' })
     expect(resolveKeyAction(k('PageDown'))).toEqual({ type: 'layerDown' })
