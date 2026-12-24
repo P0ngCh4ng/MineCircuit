@@ -1,0 +1,32 @@
+name: Trial
+
+# 試すためのデプロイ。ブラウザ版を Cloudflare（Workers の静的ファイル）に置く。
+# - 手で動かすときだけ動く（Actions の画面の「Run workflow」）。push では動かない
+# - 開ける人は Cloudflare Access で絞る。Access を有効にする前に動かさない（docs/spec.md「試すためのデプロイ」）
+# - 要るシークレット：CLOUDFLARE_API_TOKEN（Workers Scripts の編集）、CLOUDFLARE_ACCOUNT_ID
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_TRIAL: '1'
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.172.1'
+          command: deploy

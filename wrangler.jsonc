@@ -1,0 +1,11 @@
+// 試すためのデプロイ（Cloudflare Workers の静的ファイル）。.github/workflows/trial.yml から使う。
+// 開ける人は Cloudflare Access で絞る（docs/spec.md「試すためのデプロイ」）。
+{
+  "name": "minecircuit-trial",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  },
+  "workers_dev": true,
+  "preview_urls": false
+}

@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { blueprintFixture } from '../../../tests/fixtures/blueprintFixture'
 import { noopCalcPlugin } from '../../../tests/fixtures/noopCalcPlugin'
 import { InlineCalcBackend } from '../../calc/calcScheduler'
@@ -19,6 +19,16 @@ function setup() {
 }
 
 describe('StatusBar（下の状態表示）', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('試すためのデプロイのビルド（VITE_TRIAL=1）だけ、試験版と出す', () => {
+    expect(setup().wrapper.find('[data-status="trial"]').exists()).toBe(false)
+    vi.stubEnv('VITE_TRIAL', '1')
+    expect(setup().wrapper.find('[data-status="trial"]').text()).toContain('試験版')
+  })
+
   it('設計図を開いている間は、問題の件数を重さごとに出す（0 件でも出す。#159）', async () => {
     const { calc, wrapper } = setup()
     expect(wrapper.find('[data-status="issues"]').exists()).toBe(false)
