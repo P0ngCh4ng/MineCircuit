@@ -21,6 +21,8 @@ const hover = computed(() => formatPos(tools.hoverTarget?.pos ?? null))
 const selected = computed(() => formatPos(tools.selectedPos))
 /** ブラウザ版とデスクトップ版で違う */
 const notice = fileHandlingNotice()
+/** 試すためのデプロイ（.github/workflows/trial.yml）のビルドだけ。VITE_TRIAL=1 で作る */
+const trial = import.meta.env.VITE_TRIAL === '1'
 </script>
 
 <template>
@@ -40,6 +42,7 @@ const notice = fileHandlingNotice()
     </span>
     <span v-if="brush.message" data-status="message" role="status">{{ brush.message }}</span>
     <span class="spacer"></span>
+    <span v-if="trial" class="trial" data-status="trial">試験版です。計算はまだゲームで確かめ終えていません。</span>
     <span class="notice">
       {{ notice }}非公式ツールです。Mojang Studios・Microsoft および各 Mod の作者とは関係ありません。
     </span>
@@ -47,6 +50,9 @@ const notice = fileHandlingNotice()
 </template>
 
 <style scoped>
+.trial {
+  font-weight: bold;
+}
 .status-bar {
   display: flex;
   flex-wrap: wrap;

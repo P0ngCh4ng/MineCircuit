@@ -1,0 +1,7 @@
+# Cloudflare の静的ファイルで付けるヘッダー（試すためのデプロイ）。ほかの置き場所では使われない。
+# CSP はデスクトップ版（src-tauri/tauri.conf.json）と同じ考え方。外部への通信を許さない
+/*
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' blob: data:; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
