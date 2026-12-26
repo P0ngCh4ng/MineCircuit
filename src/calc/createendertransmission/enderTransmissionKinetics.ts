@@ -44,10 +44,17 @@ export function enderKineticBlock(state: BlockState, be: RawNbt | null) {
   }
 }
 
+/** 物・液体の送信機なら、中身を共有する組（AD-ET-ITEM・AD-ET-FLUID） */
+export function enderSharedStorage(state: BlockState, be: RawNbt | null) {
+  if (state.id.path === 'item_transmitter') return { kind: 'item', key: transmitterKey(be) } as const
+  if (state.id.path === 'fluid_transmitter') return { kind: 'fluid', key: transmitterKey(be) } as const
+  return null
+}
+
 /** 設計図の外の送信機のことは分からないので、仮定に載せる（AD-ET-OUTSIDE） */
 export const ENDER_OUTSIDE_NOTE = '送信機は、設計図の中の同じチャンネル・同じ合言葉のものとだけつながるとした。ワールドのほかの所に同じ組の送信機があれば、そこともつながる'
 
 export const ENDER_TRANSMISSION_KINETICS = {
   namespace: 'createendertransmission',
-  load: async () => ({ notes: [ENDER_OUTSIDE_NOTE] as readonly string[], block: enderKineticBlock }),
+  load: async () => ({ notes: [ENDER_OUTSIDE_NOTE] as readonly string[], block: enderKineticBlock, sharedStorage: enderSharedStorage }),
 }

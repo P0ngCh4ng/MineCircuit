@@ -8,6 +8,7 @@ import { directionAxis, isDirection, type Direction } from '../../domain/directi
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import { transformVanillaState } from '../../edit/stateTransform'
+import type { ProcessingRecipe } from '../../io/modpack/recipes'
 import type { CalcMode, CalcModpack } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber } from '../nbtValues'
 import { resolved, type Resolved } from '../provenance'
@@ -68,6 +69,23 @@ function mountStress(be: RawNbt | null): { impact: Resolved<number>; notes: read
   return { impact: resolved(0, 'assumed'), notes: ['砲台に大砲が載っているが、大砲の重さが生データにないので、応力を 0 とみなした'] }
 }
 
+/** レシピに処理時間がないときの、ふたの1回の tick（AD-BC-MELTING） */
+const DEFAULT_MELTING_TICKS = 20
+const NO_NOTES: readonly string[] = []
+
+/** ベイスンの真上の、金属を溶かすふた（AD-BC-MELTING）。回転は要らない */
+export function cbcItemMachine(state: BlockState) {
+  if (state.id.path !== 'basin_foundry_lid') return null
+  return {
+    name: '溶かすふた',
+    recipeType: `${CBC_NAMESPACE}:melting`,
+    place: 'basin',
+    kinetic: false,
+    cycleTicks: (recipe: ProcessingRecipe): number => recipe.duration || DEFAULT_MELTING_TICKS,
+    notes: NO_NOTES,
+  } as const
+}
+
 export function cbcKineticTable(bp: Blueprint, impacts: ReadonlyMap<string, number> | null, configPath: string | null) {
   const impactOf = (path: string): Resolved<number> => {
     const set = impacts?.get(path)
@@ -76,6 +94,7 @@ export function cbcKineticTable(bp: Blueprint, impacts: ReadonlyMap<string, numb
   }
   return {
     notes: (impacts ? [] : [`${CBC_SERVER_CONFIG} がないので、Create Big Cannons の内蔵の初期値を使った`]) as readonly string[],
+    itemMachine: cbcItemMachine,
     block(state: BlockState, be: RawNbt | null, _mode: CalcMode, pos: Vec3) {
       const { path } = state.id
       if (path === 'yaw_controller') {

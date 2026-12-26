@@ -29,6 +29,8 @@ export type CaValueName =
   | 'alternatorMaxOutput'
   | 'alternatorEfficiency'
   | 'rollingMillStress'
+  | 'rollingMillDuration'
+  | 'teslaRecipeRate'
   | 'smallConnectorMaxInput'
   | 'smallConnectorMaxOutput'
   | 'smallConnectorWireLength'
@@ -50,6 +52,9 @@ const ENTRIES: Readonly<Record<CaValueName, { readonly keys: readonly string[]; 
   alternatorMaxOutput: { keys: ['alternator.generator_max_output'], defaults: { '1.7': 5000, 'fabric-1.18': 5000 } },
   alternatorEfficiency: { keys: ['alternator.generator_efficiency'], defaults: { '1.7': 0.75, 'fabric-1.18': 0.75 } },
   rollingMillStress: { keys: ['rolling_mill.rolling_mill_stress'], defaults: { '1.7': 8, 'fabric-1.18': 16 } },
+  // 次の2つは Fabric 1.18.2 版の機械だけが使う（1.7.2 の値は確かめていない。AD-CA-ROLLING・AD-CA-CHARGING）
+  rollingMillDuration: { keys: ['rolling_mill.rolling_mill_processing_duration'], defaults: { '1.7': 100, 'fabric-1.18': 100 } },
+  teslaRecipeRate: { keys: ['tesla_coil.tesla_coil_recipe_charge_rate'], defaults: { '1.7': 2000, 'fabric-1.18': 2000 } },
   smallConnectorMaxInput: {
     keys: ['wires.small_connector_max_input', 'wires.connector_max_input'],
     defaults: { '1.7': 1000, 'fabric-1.18': 5000 },

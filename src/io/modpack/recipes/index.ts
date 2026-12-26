@@ -1,6 +1,7 @@
 // レシピの読み方の表（docs/design.md「レシピ（Mod ごとの読み方）」）。
 // Mod のレシピを足すときは、<mod>Recipes.ts を作って RECIPE_FORMATS に足す。ほかの共通の部分には手を入れない。
 
+import { BIG_CANNONS_RECIPES, CREATE_ADDITION_RECIPES, ESTROGEN_RECIPES } from './createAddonRecipes'
 import { CREATE_RECIPES } from './createRecipes'
 import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
@@ -9,7 +10,14 @@ import { isObject, type ProcessingRecipe, type RecipeFormat, type RecipeScriptCo
 export * from './recipeFormat'
 
 /** 読むレシピの Mod ごとの読み方。namespace が重ならないようにする */
-export const RECIPE_FORMATS: readonly RecipeFormat[] = [MINECRAFT_RECIPES, CREATE_RECIPES, CUSTOM_MACHINERY_RECIPES]
+export const RECIPE_FORMATS: readonly RecipeFormat[] = [
+  MINECRAFT_RECIPES,
+  CREATE_RECIPES,
+  CUSTOM_MACHINERY_RECIPES,
+  CREATE_ADDITION_RECIPES,
+  ESTROGEN_RECIPES,
+  BIG_CANNONS_RECIPES,
+]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))
 

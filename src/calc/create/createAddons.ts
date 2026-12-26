@@ -8,6 +8,7 @@ import type { Blueprint } from '../../domain/blueprint'
 import type { Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
+import type { ProcessingRecipe } from '../../io/modpack/recipes'
 import type { CalcMode, CalcModpack } from '../calcPlugin'
 import type { Resolved } from '../provenance'
 
@@ -31,6 +32,44 @@ export interface CreateAddonKineticBlock {
   readonly remoteKey?: string
 }
 
+/** 中身を共有する入れ物の種類 */
+export type SharedStorageKind = 'item' | 'fluid'
+
+/** 物を処理するアドオンの機械1つ分（#364） */
+export interface CreateAddonItemMachine {
+  /** 機械の名前（「圧延機」。プローブ・仮定・律速の文に使う） */
+  readonly name: string
+  /** 使うレシピの種類の ID */
+  readonly recipeType: string
+  /**
+   * どこの物を処理するか。'self' は自分に入った物（ベルトから入り、落ちた物も拾う）、'above' は2段下のベルト・デポの上の物、
+   * 'basin' は真下のベイスンの物（熱・液体・フィルターの条件はベイスンと同じ）
+   */
+  readonly place: 'self' | 'above' | 'basin'
+  /** 回転が要るか。false なら回転数によらず動く */
+  readonly kinetic: boolean
+  /** 1回にかかる tick。rpm は 0 でない（kinetic が false なら 0） */
+  cycleTicks(recipe: ProcessingRecipe, rpm: number): number
+  /** 'self' の機械が、できた物を隣のベルトなどへ出す向き。省略は出さない */
+  ejectTo?(rpm: number): Direction
+  /** 使うときに仮定に載せること */
+  readonly notes: readonly string[]
+}
+
+/** 液体を処理するアドオンの機械1つ分（#364） */
+export interface CreateAddonFluidMachine {
+  readonly name: string
+  readonly recipeType: string
+  /** 使う液体のある所。'below' は真下の液体タンク、'self' は自分のタンク */
+  readonly from: 'below' | 'self'
+  /** できた液体を真上の液体タンクに入れるか */
+  readonly fillsAbove: boolean
+  /** 動いていなければ、その理由の文。動いていれば null。rpm は回るブロックでなければ 0 */
+  stopped(rpm: number): string | null
+  /** 1 tick に使う量とできる量（レシピと同じ単位）。レシピから決まらなければ null */
+  perTick(recipe: ProcessingRecipe): { readonly used: number; readonly made: number } | null
+}
+
 /** Modpack を読んだあとの表 */
 export interface CreateAddonKineticTable {
   /** 表を作るときに仮定したこと（設定ファイルがないので内蔵の初期値を使った、など） */
@@ -42,6 +81,14 @@ export interface CreateAddonKineticTable {
    * 何度も true を返し続けないこと（Crafts & Additions は止めるモーターが増えたときだけ true。止めたものは戻さない）
    */
   settle?(rpmAt: (pos: Vec3) => number | null, mode: CalcMode): boolean
+  /** 物・液体の通り道の計算で、Create のどのブロックと同じに扱うか（#364。Copycats+ の管）。省略・null は同じに扱わない */
+  asCreate?(state: BlockState): BlockState | null
+  /** 離れていても中身を共有する入れ物なら、種類と、同じなら共有する文字列（#364。Ender Transmission の送信機） */
+  sharedStorage?(state: BlockState, be: RawNbt | null): { readonly kind: SharedStorageKind; readonly key: string } | null
+  /** 物を処理する機械なら、その規則（#364） */
+  itemMachine?(state: BlockState): CreateAddonItemMachine | null
+  /** 液体を処理する機械なら、その規則（#364） */
+  fluidMachine?(state: BlockState, be: RawNbt | null): CreateAddonFluidMachine | null
 }
 
 /** アドオン1つ分 */

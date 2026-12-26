@@ -29,6 +29,7 @@ import {
   machineCapacityPerMinute,
   machineCycleTicks,
   RECIPE_MACHINE_NAMES,
+  perMinuteOf,
   recipeAccepts,
   recipeChoice,
   sawPassPerMinute,
@@ -88,6 +89,9 @@ import { resultFilterItem, resultItemNbt, type KnownItemNbt } from './itemNbt'
 import type { AttributeFacts } from './attributeFilter'
 import { axisDirections, clockwise, directionAxis } from './kineticBlocks'
 import { ITEM_INPUT_PORT_KIND, nextBeltSegment, weakerSource } from './kineticGraph'
+import { addonRecipes, chooseAddonRecipe } from './addonRecipes'
+import { addonView } from './addonView'
+import type { CreateAddonItemMachine } from './createAddons'
 import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
@@ -148,7 +152,8 @@ export interface ItemOutput {
 
 /** 機械で使ったレシピ */
 export interface AppliedRecipe {
-  readonly type: CreateRecipeKind
+  /** レシピの種類（アドオンの機械は、種類の ID） */
+  readonly type: string
   /** 材料（届いた物） */
   readonly input: string
   /** 材料の ID のほかの区別（#308） */
@@ -174,8 +179,10 @@ export interface ItemPathRecord {
   readonly notes: string[]
   /** 機械が1分に処理できる数。機械でなければ null */
   capacityPerMinute: number | null
-  /** 処理する機械の種類（律速の機械の名前に使う）。機械でなければ null */
-  machine: CreateRecipeKind | null
+  /** 処理する機械が使ったレシピの種類（アドオンの機械は、種類の ID）。機械でなければ null */
+  machine: string | null
+  /** 処理する機械の名前（律速の機械の名前に使う）。機械でなければ空 */
+  machineName: string
   /** 処理できる数の出どころ（レシピの処理時間の出どころ）。機械でなければ null */
   capacitySource: Provenance | null
   /** レシピで処理した数（個/秒）の合計。処理できる数で頭打ちにするのに使う */
@@ -388,7 +395,7 @@ function lineFlow(records: readonly ItemPathRecord[], inputRate: number, jams: n
     if (bottleneck && utilization <= bottleneck.utilization * (1 + 1e-9)) continue
     bottleneck = {
       pos: [r.pos[0], r.pos[1], r.pos[2]],
-      machine: RECIPE_MACHINE_NAMES[r.machine],
+      machine: r.machineName,
       arrivingPerMinute: arriving,
       capacityPerMinute: r.capacityPerMinute,
       utilization,
@@ -589,6 +596,8 @@ class ItemTracer {
 
   private receive(pos: Vec3, state: BlockState, flow: Flow, from: Vec3 | null, face: Direction | null, carry: Carry): void {
     const id = state.id.toString()
+    const machine = addonView(this.env.bp)?.itemMachineAt(pos)
+    if (machine?.place === 'self') return this.addonMachine(pos, machine, flow, from, carry)
     switch (id) {
       case 'create:belt':
         return this.belt(pos, state, flow, from, carry)
@@ -1248,6 +1257,7 @@ class ItemTracer {
     const rec = this.record(pos)
     // 1分に 60 個（20 tick に1個）まで。管で送る液体が足りなければ、その数まで（律速の機械に入る。#305）
     rec.machine = proc.type
+    rec.machineName = RECIPE_MACHINE_NAMES[proc.type]
     const limited = limit !== null && limit.perMinute < FLUID_PROCESS_PER_MINUTE
     if (limited) this.reportLimit(pos, limit)
     rec.capacityPerMinute = limited ? limit.perMinute : FLUID_PROCESS_PER_MINUTE
@@ -1358,6 +1368,8 @@ class ItemTracer {
     const m = this.env.bp.get(mpos)
     const id = m?.id.toString()
     if (id === 'create:spout') return this.spout(mpos, base, flow, baseFrom)
+    const addon = addonView(this.env.bp)?.itemMachineAt(mpos)
+    if (addon?.place === 'above') return this.addonAbove(mpos, addon, base, flow, baseFrom)
     const isPress = id === 'create:mechanical_press'
     const isDeployer = id === 'create:deployer' && m?.properties.facing === 'down'
     if (!isPress && !isDeployer) return 'pass'
@@ -1705,6 +1717,7 @@ class ItemTracer {
       this.hold(pos, from, flow, sawPassTicks(rpm))
       const rec = this.record(pos)
       rec.machine = 'cutting'
+      rec.machineName = RECIPE_MACHINE_NAMES.cutting
       rec.capacityPerMinute = sawPassPerMinute(rpm, this.env.bulkCutting === true)
       rec.capacitySource = 'builtin'
       return [flow]
@@ -1716,9 +1729,44 @@ class ItemTracer {
     return outs
   }
 
-  /** ベイスン。2段上がミキサーなら mixing、プレスなら compacting */
+  /** 自分に入った物を処理するアドオンの機械（AD-CA-ROLLING）。できた物は、出す向きのベルトなどへ。受け取らなければ、中に残って取り出される */
+  private addonMachine(pos: Vec3, machine: CreateAddonItemMachine, flow: Flow, from: Vec3 | null, carry: Carry): void {
+    this.arrive(pos, flow, from, carry)
+    const rpm = this.rpm(pos)
+    if (machine.kinetic && rpm === 0) {
+      this.stop(pos, '止まっているので、物はここで止まる')
+      return
+    }
+    const outs = this.process(pos, machine, flow, machine.name, rpm, { pos, from })
+    const dir = machine.ejectTo?.(rpm)
+    for (const out of outs ?? []) {
+      const target = dir && addVec3(pos, directionVector(dir))
+      if (target && directBeltInput(this.env.bp, target, dir, this.env.rpmAt) === 'accept') {
+        this.handOff(pos, target, out, oppositeDirection(dir), null, INSTANT, 'belt')
+      } else this.emit(pos, out, { chuteBelow: true, multiSlot: true })
+    }
+  }
+
+  /** ベルト・デポの2段上のアドオンの機械（AD-CA-CHARGING）。レシピのない物は、変わらずに通る */
+  private addonAbove(mpos: Vec3, machine: CreateAddonItemMachine, base: Vec3, flow: Flow, baseFrom: Vec3 | null): Flow[] | null | 'pass' {
+    this.recordArrival(mpos, flow, base)
+    const book = this.env.recipes
+    if (book && addonRecipes(book, machine.recipeType, flow.item).length === 0) {
+      this.note(mpos, `${flow.item} を使うレシピがないので、物は変わらずに通る`)
+      return 'pass'
+    }
+    return this.process(mpos, machine, flow, machine.name, this.rpm(mpos), { pos: base, from: baseFrom })
+  }
+
+  /** ベイスン。2段上がミキサーなら mixing、プレスなら compacting。真上にアドオンのふたがあれば、そのレシピ（AD-BC-MELTING） */
   private basin(pos: Vec3, state: BlockState, flow: Flow, from: Vec3 | null, carry: Carry): void {
     this.arrive(pos, flow, from, carry)
+    const lpos = addVec3(pos, [0, 1, 0])
+    const lid = addonView(this.env.bp)?.itemMachineAt(lpos)
+    if (lid?.place === 'basin') {
+      for (const out of this.process(pos, lid, flow, lid.name, this.rpm(lpos), { pos, from }, this.basinGate(pos)) ?? []) this.basinOutput(pos, state, out)
+      return
+    }
     const mpos = addVec3(pos, [0, 2, 0])
     const mid = this.env.bp.get(mpos)?.id.toString()
     const type: CreateRecipeKind | null =
@@ -2002,8 +2050,10 @@ class ItemTracer {
     return rpm < 0 !== (axis === 'x') ? negative : positive
   }
 
-  /** pos と1つの入れ物になる位置（pos を含む）。ラージチェスト（TP-BLOCK-DOUBLE-CHEST）とつながった金庫（TP-BLOCK-VAULT） */
+  /** pos と1つの入れ物になる位置（pos を含む）。ラージチェスト（TP-BLOCK-DOUBLE-CHEST）とつながった金庫（TP-BLOCK-VAULT）、中身を共有する入れ物（AD-ET-ITEM） */
   private inventoryParts(pos: Vec3): readonly Vec3[] {
+    const shared = addonView(this.env.bp)?.sharedParts(pos, 'item')
+    if (shared) return shared
     const partner = this.chestPartner(pos)
     return partner ? [pos, partner] : this.vaultGroup(pos)
   }
@@ -2086,7 +2136,8 @@ class ItemTracer {
    * 真下のシュート（TP-CHUTE-PULL）で先へ。入れ物でなければ受け取らない
    */
   private inventory(pos: Vec3, state: BlockState, id: string, flow: Flow, from: Vec3 | null, carry: Carry): void {
-    if (!isInventory(state, this.env.bp.blockEntityAt(pos) !== null)) {
+    // 中身を共有する入れ物（AD-ET-ITEM）は、アプリで置いて生データがなくても入れ物
+    if (!addonView(this.env.bp)?.sharedParts(pos, 'item') && !isInventory(state, this.env.bp.blockEntityAt(pos) !== null)) {
       this.refuse(pos, `${id} は入れ物でないので、物を受け取らない`)
       return
     }
@@ -2097,6 +2148,8 @@ class ItemTracer {
   /** pos のブロックに、ファンネルが後ろから物を入れられるか（入れ物の口を持つか。TP-BLOCK-INVENTORY） */
   private insertable(pos: Vec3): boolean {
     const state = this.env.bp.get(pos)
+    const addon = addonView(this.env.bp)
+    if (addon?.sharedParts(pos, 'item') || addon?.itemMachineAt(pos)?.place === 'self') return true
     return state !== null && hasItemStorage(state, this.env.bp.blockEntityAt(pos) !== null)
   }
 
@@ -2270,7 +2323,7 @@ class ItemTracer {
       // 次を出さないので、真下が落ちた物を拾わなければ、1個出したところで止まる（TP-RECEIVE-DROP）
       const below = addVec3(n, [0, -1, 0])
       const b = bp.get(below)
-      if (b && !picksUpDropped(b)) {
+      if (b && !this.picksUp(below, b)) {
         this.note(n, `真下の ${b.id.toString()} は落ちた物を拾わないので、取り出すファンネルは1個出したところで止まる`)
         continue
       }
@@ -2382,7 +2435,7 @@ class ItemTracer {
       const b = bp.get(below)
       if (b) {
         this.env.log.add(`出す先（${posText(target)}）が空気なので、物は下の ${posText(below)} に落ちるとした`, src)
-        if (!picksUpDropped(b)) {
+        if (!this.picksUp(below, b)) {
           // 落ちた物を拾わないブロックの上には、物が残る（TP-RECEIVE-DROP）
           this.stop(src, `${b.id.toString()}（${posText(below)}）は落ちた物を拾わないので、物はその上に残る`)
           return
@@ -2413,7 +2466,7 @@ class ItemTracer {
     if (input === 'launch') {
       // イジェクターは DirectBeltInput に面を問わずに入れる。なければ物として落とし、拾うブロックだけが受け取る（TP-RECEIVE-LAUNCH）
       if (directBeltInput(this.env.bp, target, 'down', this.env.rpmAt) !== null) return inside
-      if (picksUpDropped(state)) return face
+      if (this.picksUp(target, state)) return face
       this.stop(src, `${id}（${posText(target)}）はイジェクターから受け取らないので、物はその上に落ちて残る`)
       return undefined
     }
@@ -2421,7 +2474,7 @@ class ItemTracer {
     if (entry === 'accept') return inside
     if (entry === null && input === 'throw') {
       // ソー・粉砕ホイールは、DirectBeltInput がなければ物として放り出す。拾うブロックだけが受け取る（TP-RECEIVE-THROW）
-      if (picksUpDropped(state)) return face
+      if (this.picksUp(target, state)) return face
       this.stop(src, `${id}（${posText(target)}）は放り出された物を拾わないので、物はその上か手前に落ちる（落ちた物の行き先はたどらない）`, true)
       return undefined
     }
@@ -2435,6 +2488,11 @@ class ItemTracer {
     }
     this.stop(src, `${id}（${posText(target)}）はベルトから物を受け取らないので、物はここで止まるか前に放り出される（放り出された物の行き先はたどらない）`, true)
     return undefined
+  }
+
+  /** pos のブロックが、上から落ちてきた物を拾うか（TP-RECEIVE-DROP。自分に入った物を処理するアドオンの機械も拾う） */
+  private picksUp(pos: Vec3, state: BlockState): boolean {
+    return picksUpDropped(state) || addonView(this.env.bp)?.itemMachineAt(pos)?.place === 'self'
   }
 
   /** move の向きに進んできた物を、ベルトから pos のブロックに入れられるか（TP-RECEIVE-BELT） */
@@ -2451,7 +2509,7 @@ class ItemTracer {
    */
   private process(
     pos: Vec3,
-    type: CreateRecipeKind,
+    type: CreateRecipeKind | CreateAddonItemMachine,
     flow: Flow,
     machine: string,
     rpm: number,
@@ -2461,16 +2519,21 @@ class ItemTracer {
     step?: SeqStep,
   ): Flow[] | null {
     const book = this.env.recipes
-    const choice = picked ?? chooseRecipe(type, [flow.item], book, gate ? (r) => gate.reject(r) === null : undefined, this.settings)
+    const addon = typeof type === 'string' ? null : type
+    const usable = gate ? (r: ProcessingRecipe) => gate.reject(r) === null : () => true
+    const choice = picked ?? (typeof type === 'string' ? chooseRecipe(type, [flow.item], book, usable, this.settings) : chooseAddonRecipe(type, flow.item, book, usable))
     const rec = this.record(pos)
     if (book?.scriptsChangeRecipes) {
       this.env.log.add('KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない')
     }
     const recipe = choice.recipe
-    rec.machine = type
+    const kind = typeof type === 'string' ? type : type.recipeType
+    rec.machine = kind
+    rec.machineName = typeof type === 'string' ? RECIPE_MACHINE_NAMES[type] : type.name
     if (!recipe) {
       // 材料に合うレシピはあるのに、どれも条件に合わない（#283）。条件があるのはベイスンだけなので、材料の多い順（TP-BASIN-ORDER）
-      const blocked = gate ? machineRecipes(book, type, this.settings).filter((r) => recipeAccepts(r, flow.item, book)).sort(byIngredientCount)[0] : undefined
+      const all = typeof type === 'string' ? machineRecipes(book, type, this.settings).filter((r) => recipeAccepts(r, flow.item, book)) : addonRecipes(book, type.recipeType, flow.item)
+      const blocked = gate ? all.sort(byIngredientCount)[0] : undefined
       if (gate && blocked) {
         this.stop(pos, gate.reject(blocked)!)
         return null
@@ -2488,6 +2551,7 @@ class ItemTracer {
       return null
     }
     if (choice.assumption) this.env.log.add(choice.assumption, pos)
+    for (const n of addon?.notes ?? []) this.env.log.add(n, pos)
     gate?.accepted(recipe)
     // デプロイヤーのレシピの2つ目の材料は手の物で、合うことを確かめてある（TP-DEPLOYER-RECIPE）
     const deployer = machine === 'deployer'
@@ -2497,7 +2561,8 @@ class ItemTracer {
     // 届いた物が k 個の材料に合うなら、k 個で1回（TP-BASIN-COUNT）。処理できる数（届く物の個数）も k 倍
     const uses = deployer ? 1 : ingredientUses(recipe, flow.item, book)
     if (uses > 1) this.note(pos, `レシピ ${recipe.id} は ${flow.item} を ${uses} 個使うので、届く ${uses} 個ごとに1回処理する`)
-    const machineCycles = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
+    const addonTicks = addon?.cycleTicks(recipe, rpm)
+    const machineCycles = addonTicks !== undefined ? perMinuteOf(addonTicks) : machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
     // 行き先として使う量は、送る量で抑えない数で記録する（TP-PUMP-DEMAND の 3）
     gate?.draw(recipe, flow.rate, (Number(machineCycles) * uses) / 60, uses)
     // ベイスンは、管で送る液体の量でも抑える（TP-BASIN-FLUID-RATE）
@@ -2517,7 +2582,7 @@ class ItemTracer {
     rec.processedRate += processed
     if (processed <= EPSILON) return null
     // 物の流れの表示で、処理する1回分だけ止まる
-    this.hold(holdAt.pos, holdAt.from, flow, machineCycleTicks(machine, rpm, choice.duration.value))
+    this.hold(holdAt.pos, holdAt.from, flow, addonTicks ?? machineCycleTicks(machine, rpm, choice.duration.value))
     // 同じ物が2つの結果に出るレシピ（小麦 → 小麦粉 と 小麦粉（25%））は、まとめて1つの流れにする
     const outs: ItemOutput[] = []
     for (const r of recipe.results) addOutput(outs, { item: r.item, ...stepVariant(step), ...nbtOf(r), rate: (processed / uses) * r.count * r.chance, source })
@@ -2526,7 +2591,7 @@ class ItemTracer {
     if (existing) {
       for (const o of outs) addOutput(existing.outputs, o)
     } else {
-      rec.recipes.push({ type, ...inputOf(flow), ...assemblyOf(step), choice, outputs: outs.map((o) => ({ ...o })) })
+      rec.recipes.push({ type: kind, ...inputOf(flow), ...assemblyOf(step), choice, outputs: outs.map((o) => ({ ...o })) })
     }
     if (outs.length === 0) {
       // 液体だけができるレシピは、液体をベイスンの出口のタンクに入れる（TP-BASIN-FLUID-RESULT）
@@ -2672,7 +2737,7 @@ class ItemTracer {
     const key = posKey(pos)
     let r = this.records.get(key)
     if (!r) {
-      r = { pos: [pos[0], pos[1], pos[2]], arrivals: [], recipes: [], sinks: [], noRecipe: [], recipesUnknown: false, notes: [], capacityPerMinute: null, machine: null, capacitySource: null, processedRate: 0 }
+      r = { pos: [pos[0], pos[1], pos[2]], arrivals: [], recipes: [], sinks: [], noRecipe: [], recipesUnknown: false, notes: [], capacityPerMinute: null, machine: null, machineName: '', capacitySource: null, processedRate: 0 }
       this.records.set(key, r)
     }
     return r

@@ -1,8 +1,9 @@
 // Copycats+ の回るブロック（docs/create-addons.md「Copycats+」）。Create に渡すアドオンの表と同じ形（docs/design.md「アドオンの表」）。
 // 形は Create のシャフト・歯車と同じで、応力は使わない。見た目だけが違う。
 
-import type { BlockState } from '../../domain/blockState'
+import { BlockState } from '../../domain/blockState'
 import type { Direction } from '../../domain/direction'
+import { ResourceLocation } from '../../domain/resourceLocation'
 import { resolved } from '../provenance'
 
 const SHAFT_FACES: Readonly<Record<string, readonly Direction[]>> = {
@@ -34,7 +35,19 @@ export function copycatsKineticBlock(state: BlockState) {
   } as const
 }
 
+/** 管の名前 → 同じに扱う Create の管（AD-CC-PIPE） */
+const PIPES: ReadonlyMap<string, ResourceLocation> = new Map([
+  ['copycat_fluid_pipe', ResourceLocation.parse('create:fluid_pipe')],
+  ['copycat_glass_fluid_pipe', ResourceLocation.parse('create:glass_fluid_pipe')],
+])
+
+/** 液体の通り道で、Create のどのブロックと同じか（AD-CC-PIPE）。管でなければ null */
+export function copycatsAsCreate(state: BlockState): BlockState | null {
+  const id = PIPES.get(state.id.path)
+  return id ? new BlockState(id, state.properties) : null
+}
+
 export const COPYCATS_KINETICS = {
   namespace: 'copycats',
-  load: async () => ({ notes: [] as readonly string[], block: copycatsKineticBlock }),
+  load: async () => ({ notes: [] as readonly string[], block: copycatsKineticBlock, asCreate: copycatsAsCreate }),
 }

@@ -11,6 +11,7 @@ import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
+import { isFueledBurner } from './blazeBurner'
 import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 import type { ContraptionMovementKey } from './createConfig'
 import {
@@ -64,7 +65,7 @@ type FuelNote = 'empty' | 'keep' | 'cake' | null
 function heatOf(state: BlockState | null, be: RawNbt | null, tags: CreateTags): { heat: Heat; fuel: FuelNote } {
   if (!state) return { heat: 0, fuel: null }
   const id = state.id.toString()
-  if (id === 'create:blaze_burner') {
+  if (id === 'create:blaze_burner' || isFueledBurner(state, be)) {
     // クリエイティブのケーキを入れたバーナーは、燃料が切れない
     const creative = nbtBoolean(be, 'isCreative') === true
     switch (state.properties.blaze) {
