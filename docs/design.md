@@ -359,6 +359,7 @@ interface ProcessingRecipe {
 - **作り物の KubeJS。** `event.recipes.<namespace>.<種類>(…)` は、表からその namespace の `script` を引いて呼ぶ。`event.recipes.<namespace><種類>(…)`（1.18 の `createMilling` の形）も同じ表から引く。`event.smelting`・`event.shaped` など KubeJS が本体のために持つ関数は Minecraft の表から引く。条件の `type` に namespace がなければ `minecraft:` だけを補う（KubeJS と同じ。#340・#342）。作ったレシピ・`forEachRecipe` で渡したレシピの値の関数（`.heated()` など）は表の `script.recipeMethods` から引き、呼ぶ前に表の `script.methodError(レシピ, 関数の名前, ctx)` に、その版のそのレシピにその関数があるかを聞く（なければ文を返し、作り物はエラーを投げる。#344）。値の関数は null を返してよく、そのときレシピはゲームが読めないものとして外す（使えない段の組み立て工程など）。
 - **2つ目の Mod を足すとき。** `io/modpack/recipes/<mod>Recipes.ts` を作って表に足し、計算プラグインの中で種類の ID で選ぶ。共通の層には手を入れない。共通の形で足りない値（電力など）が出たら、そのときに `ProcessingRecipe` に省略できる項目として足す。
 - レシピの `type` を短い名前から種類の ID に変えたので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 9 にした。
+- Custom Machinery の機械のレシピ（`ProcessingRecipe.machine`。条件を書いてあるまま持ち、意味は計算の側で決める。custom-machinery.md。#363）を足したので、20 にした。
 
 ## analysis：集計と検索
 
@@ -871,7 +872,7 @@ interface ConnectToolDef {
 
 **プラグインの順番と、前の結果（#276）。** プラグインは登録した順（`BUILTIN_PLUGINS` の並び）に1つずつ走り、後のプラグインには、それより前に走ったプラグインの結果が `CalcContext.earlier` で渡る。失敗したプラグインと、`supports` が false で走らなかったプラグインの結果は入らない。結果の読み方は共通の型（`CalcRotation` など）だけにし、どの Mod のプラグインの結果かは見ない（`pluginId` で選ばない）。たとえば電力の計算は、どのプラグインのものでも `rotations` の中の発電機の位置の回転数を使う。値の出どころは、前の結果を使ったことが分かるように仮定に載せる。前の結果を受け取ったプラグインが、前のプラグインに結果を返すこと（2つの計算を行き来して釣り合わせること）はしない。
 
-**アドオンの表（#276）。** 別の Mod の上に作られた Mod（アドオン）のブロックを、元の Mod の計算に入れたいことがある（Crafts & Additions の電気モーターは Create の回転の動力源）。元の Mod の場所が、受け付ける表の形（Create は `CreateKineticAddon`：namespace と、ブロック状態・生データ・見方・位置から回転軸・軸の口・応力・動力源を返す関数。表は `settle` も持てる：回転の結果を受け取り、答えを変えたら true を返すと、Create は回転を計算し直す。Crafts & Additions は、電気が足りないモーターを止めるのに使う。#286。ほかに、歯車の大きさ・動くのに要る回転数・離れていてもつながる相手（`remoteKey`）を持てる。#362）を決め、プラグインを作る関数の引数で受け取る（`createStressPlugin(addons)`）。アドオンの Mod の場所は同じ形の表を自分で書き（元の Mod の場所は import しない。TypeScript の型は形が同じなら合う）、登録の場所（`calc/builtinPlugins.ts`）が2つをつなぐ。範囲を回す・反転するときの規則が共通のものと違えば、`transformState` も持つ。今あるアドオンは、Crafts & Additions（createaddition-power.md）と、Copycats+・Create Ender Transmission・Estrogen・Create Big Cannons（create-addons.md）。こうすると、Mod の場所どうしは互いに import しない。設定ファイルの読み方のように Mod によらない部品（TOML の一部を読む `calc/tomlSubset.ts`、ワールドごとの設定ファイルを探す `calc/serverConfig.ts`）は共通の calc に置く。
+**アドオンの表（#276）。** 別の Mod の上に作られた Mod（アドオン）のブロックを、元の Mod の計算に入れたいことがある（Crafts & Additions の電気モーターは Create の回転の動力源）。元の Mod の場所が、受け付ける表の形（Create は `CreateKineticAddon`：namespace と、ブロック状態・生データ・見方・位置から回転軸・軸の口・応力・動力源を返す関数。表は `settle` も持てる：回転の結果を受け取り、答えを変えたら true を返すと、Create は回転を計算し直す。Crafts & Additions は、電気が足りないモーターを止めるのに使う。#286。ほかに、歯車の大きさ・動くのに要る回転数・離れていてもつながる相手（`remoteKey`）を持てる。#362）を決め、プラグインを作る関数の引数で受け取る（`createStressPlugin(addons)`）。アドオンの Mod の場所は同じ形の表を自分で書き（元の Mod の場所は import しない。TypeScript の型は形が同じなら合う）、登録の場所（`calc/builtinPlugins.ts`）が2つをつなぐ。範囲を回す・反転するときの規則が共通のものと違えば、`transformState` も持つ。今あるアドオンは、Crafts & Additions（createaddition-power.md）と、Copycats+・Create Ender Transmission・Estrogen・Create Big Cannons（create-addons.md）、Custom Machinery（custom-machinery.md。レシピを読んで応力を決めるので、応力を使うレシピは `settle` で選ぶ。#363）。こうすると、Mod の場所どうしは互いに import しない。設定ファイルの読み方のように Mod によらない部品（TOML の一部を読む `calc/tomlSubset.ts`、ワールドごとの設定ファイルを探す `calc/serverConfig.ts`）は共通の calc に置く。
 
 **画面から変えられる設定。** 形（`BlockSettings`・`BlockSettingField`）と、入力の確かめ方・値の出どころ（`parseSettingInput`・`settingValue`）は共通（`calc/blockSettings.ts`）。どのブロックに何があるかだけを、プラグインが `blockSettings` で答える。
 
@@ -976,7 +977,7 @@ KubeJS のスクリプトのレシピは、スクリプトを作り物の KubeJS
 
 | 層 | ファイル | 中身 |
 | --- | --- | --- |
-| io | `io/modpack/kubejsScripts/scriptFiles.ts` | `server_scripts/` の `.js` を読み、先頭のコメントを読んで動かす順に並べる |
+| io | `io/modpack/kubejsScripts/scriptFiles.ts` | `server_scripts/` の `.js` と、`startup_scripts/` のうち `global` を使う `.js`（#363）を読み、先頭のコメントを読んで動かす順に並べる |
 | io | `io/modpack/kubejsScripts/scriptTypes.ts` | Worker とやりとりする形。渡すもの（`ScriptRunInput`：スクリプト・レシピ・タグ・Mod の一覧と、jar に書いた Mod の版 `modVersions`、量を書かない液体の量 `fluidBucket`（Minecraft の版と、KubeJS の jar のローダーで決める。`kubejsFluidBucket`。#342）、タグの `getObjectIds` に使う登録の手がかり `registry`（`ScriptRegistry`：Modpack の namespace と、翻訳・アイテムのモデル・ブロックの状態の定義から分かるアイテム・ブロック・液体の ID。`modpackLoader.ts` の `scriptRegistryOf` が作り、読めない jar があれば null。#344））と結果（`ScriptRunOutput`：当てはめたあとのレシピ・タグと、まとめの `ScriptRunSummary`） |
 | io | `io/modpack/kubejsScripts/fakeKubeJs.ts`・`scriptValues.ts`・`scriptTime.ts` | 作り物の KubeJS。呼ばれた操作を、その場でレシピとタグに当てはめる。物の書き方をレシピのデータに直す。処理時間の文字（`'10s'`）を版ごとの読み方で tick にする（#342） |
 | io | `io/modpack/kubejsScripts/scriptFilters.ts`・`scriptRegex.ts` | レシピの条件を版ごとに読む（値の形・知らない項目・関数の条件・`customFilter` の値。関数の条件の返した値は Rhino と同じに真偽だけを受け付ける。#346）。`/…/旗` を版ごとに読み、Java の正規表現を同じ意味の JavaScript の正規表現に直す（直せなければ null。#344） |

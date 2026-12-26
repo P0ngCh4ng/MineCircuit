@@ -552,6 +552,28 @@ describe('runKubeJsScripts（安全）', () => {
     return seen
   }
 
+  it('[TP-KJS-STARTUP] startup_scripts/ の global を先に入れる。イベントと数えた呼び出しは残さず、変数は分ける（#363）', () => {
+    const out = run(
+      {
+        'a.js': `
+          const { mB } = global.fluids
+          onEvent('recipes', (event) => {
+            event.recipes.createMilling(Item.of('minecraft:dirt', mB), typeof hidden === 'undefined' ? 'x:hidden' : 'x:a').processingTime(global.time)
+          })
+        `,
+      },
+      {
+        startupFiles: [
+          { path: 'fluids.js', text: `const hidden = 1; global.fluids = Object.freeze({ mB: 2 }); global.time = 40; java('x.Y'); NotKnown.call()` },
+          { path: 'broken.js', text: `onEvent('recipes', (event) => { event.recipes.createMilling('x:y', 'x:z') }); onEvent('item.tags', () => {}); throw new Error('だめ')` },
+        ],
+      },
+    )
+    expect(out.summary).toMatchObject({ files: 1, added: 1, errors: [{ path: 'startup_scripts/broken.js', message: 'だめ' }] })
+    expect(out.summary.unsupported.some((u) => u.name.includes('NotKnown') || u.name.includes('java'))).toBe(false)
+    expect(byId(out, 'kubejs:script/a/1')).toMatchObject({ duration: 40, results: [{ item: 'minecraft:dirt', count: 2, chance: 1 }] })
+  })
+
   it('[TP-KJS-GLOBALS] ホストの大域（fetch・process・eval・Function など）は見えない', () => {
     const seen = probe(`
       t('fetch', () => typeof fetch)

@@ -28,6 +28,10 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 | Copycats+・Ender Transmission・Estrogen | 窓口がない。コードの初期値。設定ファイルでは変わらない |
 | Big Cannons | 窓口がある。ワールドの `createbigcannons-server.toml` |
 
+## 回らないアドオン
+
+`AD-NONE` Create の表にない `create` で始まる namespace のブロックは、計算に入れていないことを仮定に載せる。ただし、回るブロックがないと確かめた `createdeco`（Create Deco）と `createastral`（Create Astral が KubeJS で足すブロック）は載せない。
+
 ## 離れたつながり
 
 `AD-REMOTE` アドオンの表が同じ文字列（`remoteKey`）を答えた同じ namespace のブロックは、離れていても同じ回転数・同じ向きでつながる。設計図の中のものだけをつなぐ。

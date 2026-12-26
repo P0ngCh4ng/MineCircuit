@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { strToU8 } from 'fflate'
 import { MemoryFileSource } from '../../memoryFileSource'
-import { orderScripts, readScriptHeader, readServerScripts } from './scriptFiles'
+import { orderScripts, readScriptFolder, readScriptHeader, usesGlobal } from './scriptFiles'
 
 describe('readScriptHeader', () => {
   it('[TP-KJS-ORDER] 先頭の // の行から priority・ignored・requires を読み、コードの行で終わる', () => {
@@ -35,18 +35,23 @@ describe('orderScripts', () => {
   })
 })
 
-describe('readServerScripts', () => {
+describe('readScriptFolder', () => {
   it('下のフォルダも含めて .js だけを読む。フォルダがなければ空', async () => {
     const source = new MemoryFileSource([
       ['kubejs/server_scripts/a.js', strToU8('// a')],
       ['kubejs/server_scripts/recipes/create/milling.js', strToU8('// m')],
       ['kubejs/server_scripts/readme.txt', strToU8('x')],
     ])
-    const read = await readServerScripts(source, 'kubejs/server_scripts')
+    const read = await readScriptFolder(source, 'kubejs/server_scripts')
     expect(read.files.map((f) => [f.path, f.text])).toEqual([
       ['a.js', '// a'],
       ['recipes/create/milling.js', '// m'],
     ])
-    expect(await readServerScripts(new MemoryFileSource([]), 'kubejs/server_scripts')).toEqual({ files: [], problems: [] })
+    expect(await readScriptFolder(new MemoryFileSource([]), 'kubejs/server_scripts')).toEqual({ files: [], problems: [] })
   })
+})
+
+it('[TP-KJS-STARTUP] global という名前を使うファイルだけを見分ける', () => {
+  expect(usesGlobal({ path: 'a.js', text: 'global.mB = 81' })).toBe(true)
+  expect(usesGlobal({ path: 'b.js', text: "event.create('x:globalized')" })).toBe(false)
 })

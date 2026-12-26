@@ -95,6 +95,7 @@ describe('readRecipe', () => {
       'create:item_application',
       'create:sandpaper_polishing',
       'create:sequenced_assembly',
+      'custommachinery:custom_machine',
     ])
   })
 

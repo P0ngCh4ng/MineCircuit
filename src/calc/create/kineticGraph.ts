@@ -932,6 +932,9 @@ function redstoneNote(path: string, state: BlockState, be: RawNbt | null): strin
   return `${block.name}に信号が入っている（保存した状態）ので、${block.effect}とした。${REDSTONE_OUTSIDE}`
 }
 
+/** `create` で始まるが、回るブロックがないと確かめた namespace（AD-NONE。docs/create-addons.md） */
+const NOT_KINETIC: ReadonlySet<string> = new Set(['createdeco', 'createastral'])
+
 /** 設計図のブロック1つからノードを作る。回転に関わらなければ null */
 function makeNode(
   pos: Vec3,
@@ -953,7 +956,7 @@ function makeNode(
     const table = addons.get(ns)
     if (table) return addonNode(pos, state, be, table, mode, log, mediumSpeed)
     // 表のない Create の追加 Mod（create_enchantment_industry など）は自分の設定で値を持つ。対象外
-    if (ns.startsWith('create')) log.add(`${state.id.toString()} は Create の追加 Mod のブロックなので、計算に入れていない`, pos)
+    if (ns.startsWith('create') && !NOT_KINETIC.has(ns)) log.add(`${state.id.toString()} は Create の追加 Mod のブロックなので、計算に入れていない`, pos)
     return null
   }
   const shape = kineticShape(path, state)

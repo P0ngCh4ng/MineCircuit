@@ -16,6 +16,11 @@ export interface KubeJsScriptFile {
 export interface ScriptRunInput {
   /** 動かす順に並べたスクリプト（scriptFiles.ts の orderScripts） */
   readonly files: readonly KubeJsScriptFile[]
+  /**
+   * `global` に書く kubejs/startup_scripts/ のスクリプト（動かす順）。server_scripts/ より先に動かし、`global` に入れた値だけを使う
+   * （TP-KJS-STARTUP。#363）。省略は空と同じ
+   */
+  readonly startupFiles?: readonly KubeJsScriptFile[]
   /** jar と kubejs/data のレシピ（スクリプトが消す・置き換える相手） */
   readonly recipes: readonly ProcessingRecipe[]
   /** jar と kubejs/data のアイテムのタグ（入れ子はたどっていないもの） */

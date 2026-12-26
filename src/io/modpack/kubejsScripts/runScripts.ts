@@ -6,7 +6,7 @@
 import Sval from 'sval'
 import { FakeKubeJs, NOOP } from './fakeKubeJs'
 import { isSvalInternalName } from './svalNames'
-import type { ScriptRunInput, ScriptRunOutput } from './scriptTypes'
+import type { KubeJsScriptFile, ScriptRunInput, ScriptRunOutput } from './scriptTypes'
 
 /** スクリプトに見せる JavaScript の組み込み。`Function`・`eval`・`Proxy`・`Reflect` とホストの物（fetch など）は入れない */
 const ALLOWED_BUILTINS = new Set([
@@ -126,18 +126,26 @@ function message(e: unknown): string {
 /** スクリプトを動かしてレシピとタグを集める（docs/create-throughput.md「KubeJS のスクリプトのレシピ」） */
 export function runKubeJsScripts(input: ScriptRunInput): ScriptRunOutput {
   const fake = new FakeKubeJs(input)
-  const interpreter = createInterpreter(fake.globals(), (name) => {
-    fake.note(`大域の ${name}`)
-    return NOOP
-  })
-  for (const file of input.files) {
-    fake.setCurrentPath(file.path)
-    try {
-      interpreter.run(file.text)
-    } catch (e) {
-      fake.errors.push({ path: file.path, message: message(e) })
+  // startup_scripts/ と server_scripts/ は、変数を分けて動かす（ゲームと同じ）。`global` だけを共有する
+  const runFiles = (files: readonly KubeJsScriptFile[], folder: string): void => {
+    const interpreter = createInterpreter(fake.globals(), (name) => {
+      fake.note(`大域の ${name}`)
+      return NOOP
+    })
+    for (const file of files) {
+      fake.setCurrentPath(file.path)
+      try {
+        interpreter.run(file.text)
+      } catch (e) {
+        fake.errors.push({ path: `${folder}${file.path}`, message: message(e) })
+      }
     }
   }
+  if (input.startupFiles && input.startupFiles.length > 0) {
+    runFiles(input.startupFiles, 'startup_scripts/')
+    fake.endStartup()
+  }
+  runFiles(input.files, '')
   fake.fireEvents()
   return {
     recipes: [...fake.recipes.values()],

@@ -451,6 +451,19 @@ describe('ModpackLoader（KubeJS のスクリプトを動かす。#145）', () =
     `),
   }
 
+  it('[TP-KJS-STARTUP] startup_scripts/ の global に入れた値を、レシピのスクリプトで使う（#363）', async () => {
+    const { inlineScriptRunner } = await import('./kubejsScripts/runScripts')
+    const source = new MemoryFileSource([
+      ['mods/create.jar', createJar()],
+      ['kubejs/startup_scripts/units.js', strToU8('global.time = 30')],
+      ['kubejs/startup_scripts/blocks.js', strToU8('throw new Error("動かさない")')],
+      ['kubejs/server_scripts/r.js', strToU8("onEvent('recipes', (e) => { e.recipes.createMilling('x:a', 'x:b').processingTime(global.time) })")],
+    ])
+    const book = await (await new ModpackLoader(source, { scripts: inlineScriptRunner }).load()).recipeBook()
+    expect(book.recipes.find((r) => r.id === 'kubejs:script/r/1')?.duration).toBe(30)
+    expect(book.scripts?.errors).toEqual([])
+  })
+
   it('ScriptRunner を渡すと、スクリプトで足す・消す・タグを変えたレシピの本を作る', async () => {
     const { inlineScriptRunner } = await import('./kubejsScripts/runScripts')
     const source = new MemoryFileSource([['mods/create.jar', createJar()], ...Object.entries(scripts)])

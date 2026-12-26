@@ -876,6 +876,11 @@ describe('KineticGraph：書類の規則ごとの確かめ（#237）', () => {
     expect(r.graph.nodes).toHaveLength(0)
     expect(r.log.list().map((a) => a.message)).toEqual(['createaddition:electric_motor は Create の追加 Mod のブロックなので、計算に入れていない'])
   })
+
+  it('[AD-NONE] 回るブロックがないと確かめた namespace は、仮定にも載せない（#363）', () => {
+    const bp = blueprintFixture().place([0, 0, 0], 'createastral:copper_heating_coil').place([1, 0, 0], 'createdeco:brass_mesh_fence').toBlueprint()
+    expect(evaluate(bp).log.list()).toEqual([])
+  })
 })
 
 describe('KineticGraph：規則の分かれ道（#237）', () => {
