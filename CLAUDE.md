@@ -58,6 +58,12 @@ node scripts/extractBlockIds.mjs <Create の jar> create tests/verification/bloc
 node scripts/extractCreateSource.mjs <Create のソースの src/main/java> tests/verification/blocks/<名前>.json "<リポジトリ> <コミット>"
 ```
 
+配布物に入るライブラリのライセンスの一覧（`src/view/licenses/thirdPartyLicenses.txt`。アプリの「ライセンス」で出す）は、npm か Rust の依存を変えたら作り直す。古いままだとテストが失敗する。Rust の `cargo` が要る。
+
+```
+node scripts/collectLicenses.mjs
+```
+
 デスクトップ版（Tauri）のコマンド。動かすには Rust（rustup。版は `src-tauri/rust-toolchain.toml` で固定）と、Windows では Visual Studio の C++ ビルドツール（「C++ によるデスクトップ開発」）、macOS では Xcode のコマンドラインツール（`xcode-select --install`）が要る。ブラウザ版の作業には要らない。
 
 ```

@@ -41,6 +41,8 @@ NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR 
 
 - Minecraft および各Modのテクスチャ・モデル・翻訳ファイルなどは、このリポジトリにもアプリにも含めません。アプリは、利用者のPCにあるファイルをその場で読み込むだけで、外部に送信しません。
 - Minecraft は Mojang Synergies AB の商標です。各Modの名前・データの権利は、それぞれの作者に帰属します。
+- Modpack を読み込んだ画面には、Minecraft や各Modの絵が写ります。画面の画像や動画を公開するときは、Minecraft と各Modの規約に従ってください。
+- 使っているライブラリと、規則を読み取ったMod（MIT License のもの）のライセンスの表示は、アプリの下の「ライセンス」から読めます。中身は [src/view/licenses/thirdPartyLicenses.txt](src/view/licenses/thirdPartyLicenses.txt) と同じです。
 - 計算に使う各Modの初期値などをアプリに含める場合は、出典とライセンスをこのファイルに記載します。
   - Create の応力の初期値・回転数・ベルトの長さの上限・ボイラーと風車の段階・動力源が動く条件（大きな水車の周り、ボイラーの水、蒸気エンジンの軸、ガントリーの台車、風車の組み立てと一緒に動かせる数 2048、動かせるかの設定 `movableObsidian`・`movableSpawners`・`amethystMovement` の初期値、Create の jar の `create:non_movable` のタグのブロック、流体タンクの組の幅 3・高さ 32、水車の上で水が広がらない向き。#279）（[docs/create-stress.md](docs/create-stress.md)、`src/calc/create/createDefaults.ts`・`createBeltConnector.ts`・`kineticGraph.ts`・`createRunning.ts`・`waterWheel.ts`）：[Create](https://github.com/Creators-of-Create/Create)（Copyright (c) The Create Team / The Creators of Create）と [Create Fabric](https://github.com/Fabricators-of-Create/create)（Copyright (c) 2019 simibubi）のソースコードから読み取った数値。#279 の動力源の規則は Create Fabric 0.5.1-f（`730774c`）のソースでも確かめた。置き換えられるブロック（大きな水車の周り）と雪の扱いが変わる DataVersion 3463 は、Minecraft 1.18 の Material の決まりと Minecraft Wiki の「Data version」による。どちらもコードは MIT License。Create のアセット（`src/main/resources/assets/`）は All Rights Reserved で、このアプリには含めません。
   - 液体の広がりと流れの向き（[docs/create-stress.md](docs/create-stress.md)「水車の水の流れ」、`src/calc/fluidFlow.ts`）：Minecraft 本体の液体の決まり（水は1マスごとに量が1減り、4マス先まで下へ落ちる所を探す。溶岩は2減り、2マス先まで。流れの向きの求め方）。ゲームの動きとして知られている決まりを、このアプリの言葉で書き直したもの。Minecraft のコードやデータは含めません。

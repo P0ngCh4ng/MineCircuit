@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// 下の状態表示。マウス位置、選択中のブロック、計算の問題の件数（#159）、注意書き
+// 下の状態表示。マウス位置、選択中のブロック、計算の問題の件数（#159）、注意書き、ライセンス
 import { computed } from 'vue'
 import { ISSUE_SEVERITIES } from '../../calc/calcPlugin'
 import type { Vec3 } from '../../domain/vec3'
 import { SEVERITY_LABELS } from '../calc/severityLabels'
+import LicensesButton from '../licenses/LicensesButton.vue'
 import { fileHandlingNotice } from '../platform/fileAccess'
 import { useBrushStore } from '../stores/brushStore'
 import { useCalcStore } from '../stores/calcStore'
@@ -46,6 +47,7 @@ const trial = import.meta.env.VITE_TRIAL === '1'
     <span class="notice">
       {{ notice }}非公式ツールです。Mojang Studios・Microsoft および各 Mod の作者とは関係ありません。
     </span>
+    <LicensesButton />
   </footer>
 </template>
 
