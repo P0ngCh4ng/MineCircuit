@@ -56,6 +56,20 @@ export interface ProcessingRecipe {
   readonly loops?: number
   /** レシピの JSON の `group`。空でない文字を書いてあるものだけが持つ（KubeJS の条件の group。TP-KJS-FILTERS。#342） */
   readonly group?: string
+  /** 機械を名指しするレシピ（Custom Machinery の `custom_machine`）だけが持つ。条件は書いてあるまま（#363。CM-RECIPE） */
+  readonly machine?: MachineRecipe
+}
+
+/** 機械を名指しするレシピの中身。条件の意味は計算の側で決める（設計のルール 3） */
+export interface MachineRecipe {
+  /** 機械の ID（`createastral:distillery`） */
+  readonly id: string
+  /** 探す順。大きいものから。書いていなければ 0 */
+  readonly priority: number
+  /** 条件の並び（JSON の1つずつ。`type` はどれも namespace 付き） */
+  readonly requirements: readonly Readonly<Record<string, unknown>>[]
+  /** スクリプトの `.jei()` のあと。このあとに書いた条件は画面に出すだけで、レシピの条件に入らない */
+  readonly displayOnly?: boolean
 }
 
 /** 液体の材料1つ分。どれか1つが合えばよい */

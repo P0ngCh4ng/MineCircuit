@@ -75,8 +75,8 @@ export function orderScripts(
   return { files: kept.map((k) => k.file), skipped }
 }
 
-/** kubejs/server_scripts/ の下の `.js` を読む。フォルダがなければ空 */
-export async function readServerScripts(
+/** kubejs/server_scripts/（または startup_scripts/）の下の `.js` を読む。フォルダがなければ空 */
+export async function readScriptFolder(
   source: FileSource,
   dir: string,
 ): Promise<{ files: KubeJsScriptFile[]; problems: string[] }> {
@@ -107,4 +107,12 @@ export async function readServerScripts(
   }
   await visit(dir, 1)
   return { files, problems }
+}
+
+/**
+ * `global` に書くスクリプトか（TP-KJS-STARTUP）。startup_scripts/ の多くはブロックやアイテムの登録で、
+ * レシピには関わらないので、`global` を使うものだけを動かす
+ */
+export function usesGlobal(file: KubeJsScriptFile): boolean {
+  return /\bglobal\b/.test(file.text)
 }

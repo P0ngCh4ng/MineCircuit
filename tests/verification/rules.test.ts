@@ -5,16 +5,17 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CA_RULES } from './createAdditionRules'
 import { ADDON_RULES } from './createAddonRules'
+import { CUSTOM_MACHINERY_RULES } from './customMachineryRules'
 import { RULES as CREATE_RULES } from './rules'
 
-/** Create の一覧、Crafts & Additions の一覧（#286）、ほかのアドオンの一覧（#362） */
-const RULES = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES }
+/** Create の一覧、Crafts & Additions の一覧（#286）、ほかのアドオンの一覧（#362）、Custom Machinery の一覧（#363） */
+const RULES = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES }
 
 const ROOT = process.cwd()
-/** 書類では `ST-…`・`TP-…`・`TF-…`・`PL-…`・`CA-…`・`AD-…` の形で規則を書く */
-const DOC_ID = /`((?:ST|TP|TF|PL|CA|AD)-[A-Z0-9]+(?:-[A-Z0-9]+)*)`/g
-/** テストの名前では [ST-…] の形で書く。表で回すテストは、行のデータに 'ST-…' の形で書いて名前に入れる（TP-・TF-・PL-・CA-・AD- も同じ） */
-const TEST_ID = /(?:\[|')((?:ST|TP|TF|PL|CA|AD)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\]|')/g
+/** 書類では `ST-…`・`TP-…`・`TF-…`・`PL-…`・`CA-…`・`AD-…`・`CM-…` の形で規則を書く */
+const DOC_ID = /`((?:ST|TP|TF|PL|CA|AD|CM)-[A-Z0-9]+(?:-[A-Z0-9]+)*)`/g
+/** テストの名前では [ST-…] の形で書く。表で回すテストは、行のデータに 'ST-…' の形で書いて名前に入れる（TP-・TF-・PL-・CA-・AD-・CM- も同じ） */
+const TEST_ID = /(?:\[|')((?:ST|TP|TF|PL|CA|AD|CM)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\]|')/g
 
 function testFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -56,8 +57,8 @@ describe('規則の一覧', () => {
     expect([...inTests.keys()].filter((id) => RULES[id] && !RULES[id].stages.includes('B')).sort(), 'テストがあるのに B がない').toEqual([])
   })
 
-  it('アドオンの規則（CA・AD）は、ソースを読んでいないので A を持たず、B を持つ（#286・#362）', () => {
-    expect(Object.entries({ ...CA_RULES, ...ADDON_RULES }).filter(([, r]) => r.stages.join() !== 'B').map(([id]) => id)).toEqual([])
+  it('アドオンの規則（CA・AD・CM）は、ソースを読んでいないので A を持たず、B を持つ（#286・#362）', () => {
+    expect(Object.entries({ ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES }).filter(([, r]) => r.stages.join() !== 'B').map(([id]) => id)).toEqual([])
   })
 
   it('どの規則にも出典がある', () => {

@@ -242,6 +242,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-KJS-FOR-EACH': tpApp('このアプリの作り物の KubeJS（forEachRecipe・findRecipes）'),
   'TP-KJS-TAGS': tpApp('このアプリの作り物の KubeJS（タグのイベント）。getObjectIds の入れ子は KubeJS 1802 の TagWrapper、1902.6.2・2001.6.5 の TagEventJS.gatherIdsFor、2101.7.2 の TagKubeEvent.gatherIdsFor（#342）'),
   'TP-KJS-GLOBALS': tpApp('このアプリの作り物の KubeJS（大域）'),
+  'TP-KJS-STARTUP': tpApp('このアプリの作り物の KubeJS（startup_scripts/ の global）'),
   'TP-KJS-ERRORS': tpApp('このアプリの作り物の KubeJS（エラーの扱い）'),
   'TP-KJS-TIMEOUT': tpApp('このアプリの作り物の KubeJS（時間の上限）'),
   'TP-KJS-ASSUMPTION': tpApp('このアプリの作り物の KubeJS（仮定）'),

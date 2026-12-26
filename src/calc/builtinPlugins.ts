@@ -8,17 +8,21 @@ import { createStressPlugin } from './create/createStressPlugin'
 import { CREATE_ADDITION_KINETICS } from './createaddition/createAdditionKinetics'
 import { createAdditionPowerPlugin } from './createaddition/createAdditionPowerPlugin'
 import { BIG_CANNONS_KINETICS } from './createbigcannons/bigCannonsKinetics'
+import { customMachineryPlugin } from './custommachinery/customMachineryPlugin'
+import { CUSTOM_MACHINERY_KINETICS } from './custommachinery/machineKinetics'
 import { ENDER_TRANSMISSION_KINETICS } from './createendertransmission/enderTransmissionKinetics'
 import { ESTROGEN_KINETICS } from './estrogen/estrogenKinetics'
 import { PluginRegistry } from './pluginRegistry'
 
 /**
  * 内蔵のプラグイン。並んだ順に走り、後のものは前の結果を使える（docs/design.md「プラグインの順番と、前の結果」）。
- * Crafts & Additions の電力は、発電機の回転数に Create の応力の結果を使うので、その後に置く
+ * Crafts & Additions の電力は、発電機の回転数に Create の応力の結果を使うので、その後に置く。
+ * Custom Machinery の機械も、応力を使うレシピに回転数が要るので後に置く（#363）
  */
 export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
-  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS]),
+  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS]),
   createAdditionPowerPlugin,
+  customMachineryPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {

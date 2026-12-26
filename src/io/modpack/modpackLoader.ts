@@ -28,7 +28,7 @@ import {
   type LoadedDataPacks,
 } from './dataPacks'
 import { KUBEJS_DATA_DIR, KUBEJS_SERVER_DIR, readKubeJsRecipes } from './kubejsRecipes'
-import { orderScripts, readServerScripts } from './kubejsScripts/scriptFiles'
+import { orderScripts, readScriptFolder, usesGlobal } from './kubejsScripts/scriptFiles'
 import { kubejsFluidBucket, registryKey, type ScriptRegistry, type ScriptRunner, type ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { emptyItemData } from './itemData'
 import { emptyRecipeFileIds } from './recipes'
@@ -107,7 +107,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 19
+export const JAR_SUMMARY_FORMAT = 20
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -414,15 +414,18 @@ export class ModpackLoader {
     onStart: () => void,
   ): Promise<ScriptRunOutput | null> {
     if (!this.scripts) return null
-    const read = await readServerScripts(this.source, KUBEJS_SERVER_DIR)
+    const read = await readScriptFolder(this.source, KUBEJS_SERVER_DIR)
     for (const message of read.problems) problems.push({ jar: KUBEJS_SERVER_DIR, message })
     if (read.files.length === 0) return null
     const modIds = new Set(['minecraft', ...summaries.flatMap((s) => s.mods.map((m) => m.modId))])
     const ordered = orderScripts(read.files, modIds)
+    // 読めなかったファイルは、登録を集めるとき（readKubeJsStartup）に知らせている
+    const startup = orderScripts((await readScriptFolder(this.source, KUBEJS_STARTUP_DIR)).files.filter(usesGlobal), modIds)
     const base = baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks)
     onStart()
     return this.scripts({
       files: ordered.files,
+      startupFiles: startup.files,
       recipes: base.recipes,
       itemTags: base.itemTags,
       blockTags: base.blockTags,

@@ -217,6 +217,16 @@ export class FakeKubeJs {
       .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1))
   }
 
+  /**
+   * startup_scripts/ を動かし終えた（TP-KJS-STARTUP）。残すのは `global` に入れた値だけで、
+   * 登録したイベントと、数えた呼び出しは捨てる（レシピとタグには関わらない）
+   */
+  endStartup(): void {
+    this.recipeHandlers.length = 0
+    this.tagHandlers.length = 0
+    this.unsupported.clear()
+  }
+
   setCurrentPath(path: string): void {
     this.currentPath = path
   }

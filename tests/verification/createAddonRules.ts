@@ -16,6 +16,7 @@ function app(source: string): Rule {
 }
 
 export const ADDON_RULES: Readonly<Record<string, Rule>> = {
+  'AD-NONE': app('Create Deco 1.3.3 の jar と、Create Astral の startup_scripts に、回るブロックがないことを確かめた'),
   'AD-REMOTE': app('設計図の中の、同じ remoteKey のブロックをつなぐ'),
   'AD-SUPPORTS': app('アドオンのブロックだけの設計図も計算する'),
   'AD-CC-SHAFT': jar('Copycats+ の CopycatShaftBlock（Create の ShaftBlock を継ぐ）、setNoImpact'),
