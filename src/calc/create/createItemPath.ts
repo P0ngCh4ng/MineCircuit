@@ -2256,11 +2256,14 @@ class ItemTracer {
     const dests: Destination[] = []
     const bp = this.env.bp
     if (opts.chuteBelow) {
-      const below = addVec3(pos, [0, -1, 0])
-      const s = bp.get(below)
-      // スマートシュートが受け取らないなら、取り出さずに溜まる（TP-BLOCK-SMART-CHUTE）
-      if (s && (s.id.toString() === 'create:chute' || this.smartChuteAccepts(below, s, flow))) {
-        dests.push({ to: below, face: 'up', via: null, from: pos, carry: INSTANT })
+      // つながった入れ物（ラージチェスト・金庫・中身を共有する送信機）は、どの部分の下のシュートも取り出す
+      for (const part of this.inventoryParts(pos)) {
+        const below = addVec3(part, [0, -1, 0])
+        const s = bp.get(below)
+        // スマートシュートが受け取らないなら、取り出さずに溜まる（TP-BLOCK-SMART-CHUTE）
+        if (s && (s.id.toString() === 'create:chute' || this.smartChuteAccepts(below, s, flow))) {
+          dests.push({ to: below, face: 'up', via: null, from: part, carry: INSTANT })
+        }
       }
     }
     if (opts.beltFunnelAbove) {
