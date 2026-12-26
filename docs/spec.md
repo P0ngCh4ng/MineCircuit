@@ -207,7 +207,7 @@ Create だけで最初の公開をする（2026-12-03 に決めた。マイル�
 | 試験版と分かる | 下の状態表示に「試験版です」と出す（`VITE_TRIAL=1` でビルドしたときだけ） |
 | 検索に載せない | `X-Robots-Tag: noindex` と `robots.txt`。README からはリンクしない |
 
-置き方：Actions の `Trial`（`.github/workflows/trial.yml`）を手で動かす。シークレットの `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` が要る。
+置き方：Actions の `Trial`（`.github/workflows/trial.yml`）を手で動かす。シークレットの `API_TOKEN` と `ACCOUNT_ID` が要る。
 
 ### 次の候補
 
