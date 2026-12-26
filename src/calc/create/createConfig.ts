@@ -2,6 +2,7 @@
 // TOML の読み方は共通の calc/tomlSubset.ts。
 
 import type { CalcModpack } from '../calcPlugin'
+import { findServerConfig } from '../serverConfig'
 import { parseTomlSubset } from '../tomlSubset'
 
 /** 仕掛けで動かせるかを決める設定の名前（CKinetics の spawnerMovement・amethystMovement・obsidianMovement） */
@@ -125,40 +126,8 @@ export interface CreateConfigLookup {
   readonly candidates: readonly string[]
 }
 
-/**
- * Modpack から create-server.toml を探す。
- * 1. saves/<ワールド>/serverconfig/create-server.toml（複数あれば名前順で先頭）
- * 2. defaultconfigs/create-server.toml
- * ゲームが実際に使うのはワールドの設定ファイル（足りない項目を初期値で補ったもの）なので、そちらを先に使う。
- * defaultconfigs/ は新しいワールドに写されるもとで、古い形のまま残っていることがある（docs/create-stress.md「Create Astral の設定」）。
- * Modpack がない、またはファイルがなければ config は null。
- */
+/** Modpack から create-server.toml を探す（探す順は calc/serverConfig.ts）。Modpack がない、またはファイルがなければ config は null */
 export async function loadCreateConfig(pack: CalcModpack | null): Promise<CreateConfigLookup> {
-  if (!pack) return { config: null, candidates: [] }
-  const found: { path: string; text: string }[] = []
-  for (const world of await listDirs(pack, 'saves/')) {
-    const path = `saves/${world}serverconfig/${CREATE_SERVER_CONFIG}`
-    const t = await pack.config(path)
-    if (t !== null) found.push({ path, text: t })
-  }
-  if (found.length > 0) {
-    return { config: readCreateServerConfig(found[0].text, found[0].path), candidates: found.map((f) => f.path) }
-  }
-
-  const defaults = `defaultconfigs/${CREATE_SERVER_CONFIG}`
-  const text = await pack.config(defaults)
-  if (text !== null) return { config: readCreateServerConfig(text, defaults), candidates: [defaults] }
-  return { config: null, candidates: [] }
-}
-
-async function listDirs(pack: CalcModpack, dir: string): Promise<string[]> {
-  if (!pack.list) return []
-  let entries: string[]
-  try {
-    entries = await pack.list(dir)
-  } catch {
-    // saves/ がない Modpack（サーバー用など）もある
-    return []
-  }
-  return entries.filter((e) => e.endsWith('/')).sort()
+  const { file, candidates } = await findServerConfig(pack, CREATE_SERVER_CONFIG)
+  return { config: file && readCreateServerConfig(file.text, file.path), candidates }
 }

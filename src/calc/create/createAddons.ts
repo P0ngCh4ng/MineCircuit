@@ -3,6 +3,7 @@
 // アドオンの Mod の場所は、この形と同じ表を自分で書く（この場所は import しない）。登録の場所（calc/builtinPlugins.ts）がつなぐ。
 
 import type { BlockState } from '../../domain/blockState'
+import type { BlockTransform } from '../../domain/blockTransform'
 import type { Blueprint } from '../../domain/blueprint'
 import type { Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
@@ -22,6 +23,12 @@ export interface CreateAddonKineticBlock {
   readonly source: { readonly speed: Resolved<number>; readonly capacity: Resolved<number> } | null
   /** このブロックについて仮定に載せること */
   readonly notes: readonly string[]
+  /** 歯車なら、その大きさ（#362）。Create の歯車・大歯車とかみ合う。省略は歯車ではない */
+  readonly cog?: 'small' | 'large'
+  /** 動くのに要る回転数（#362）。'medium' は Create の設定の中速（mediumSpeed）。省略はどの回転数でも動く */
+  readonly minSpeed?: number | 'medium'
+  /** 離れていても、同じ namespace の同じ文字列のブロックと、同じ回転数でつながる（#362。Ender Transmission の送信機）。省略はつながらない */
+  readonly remoteKey?: string
 }
 
 /** Modpack を読んだあとの表 */
@@ -43,6 +50,13 @@ export interface CreateKineticAddon {
   readonly namespace: string
   /** Modpack（なければ null）と設計図から表を作る。設定ファイルを読むので非同期。設計図は版（DataVersion）を見るのに使う */
   load(pack: CalcModpack | null, bp: Blueprint): Promise<CreateAddonKineticTable>
+  /** 範囲を回す・反転するときの、このアドオンだけの規則（#362）。共通の規則（facing・axis）でよいなら持たない */
+  transformState?(state: BlockState, t: BlockTransform): BlockState
+}
+
+/** アドオンのブロック状態を、範囲の回転・反転に合わせて変える。アドオンの規則がなければ null（共通の規則で変える） */
+export function transformAddonState(addons: readonly CreateKineticAddon[], state: BlockState, t: BlockTransform): BlockState | null {
+  return addons.find((a) => a.namespace === state.id.namespace)?.transformState?.(state, t) ?? null
 }
 
 /** 計算1回分の、namespace ごとの表 */

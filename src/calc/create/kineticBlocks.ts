@@ -2,15 +2,12 @@
 // 「面の係数」）。ブロック状態だけから決める。nbt を使う値（動力源の回転数など）は kineticGraph.ts で読む。
 
 import type { BlockState } from '../../domain/blockState'
-import { isDirection, oppositeDirection, type Direction } from '../../domain/direction'
+import { directionAxis, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 
 export type Axis = 'x' | 'y' | 'z'
 export type CogKind = 'none' | 'small' | 'large'
 
-/** 向きの軸 */
-export function directionAxis(d: Direction): Axis {
-  return d === 'east' || d === 'west' ? 'x' : d === 'up' || d === 'down' ? 'y' : 'z'
-}
+export { directionAxis }
 
 /** 向きが軸の正の向き（east / up / south）なら true */
 export function isPositive(d: Direction): boolean {

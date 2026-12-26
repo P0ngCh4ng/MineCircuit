@@ -19,7 +19,7 @@ import type {
   SpeedLevel,
 } from '../calcPlugin'
 import { resolved, type Provenance } from '../provenance'
-import { loadAddonTables, settleAddons, type CreateKineticAddon } from './createAddons'
+import { loadAddonTables, settleAddons, transformAddonState, type CreateKineticAddon } from './createAddons'
 import { loadCreateConfig } from './createConfig'
 import { MAX_BOILER_LEVEL } from './createDefaults'
 import { BoilerWaterFlow } from './createRunning'
@@ -76,7 +76,8 @@ export function createStressPlugin(addons: readonly CreateKineticAddon[] = []): 
         itemParams: [{ key: 'item', label: 'アイテム' }],
       },
     ],
-    supports: (bp: Blueprint, _pack: CalcModpack | null) => bp.namespaces.has('create'),
+    supports: (bp: Blueprint, _pack: CalcModpack | null) => 
+      bp.namespaces.has('create') || addons.some((a) => bp.namespaces.has(a.namespace)),
     run: (bp: Blueprint, ctx: CalcContext) => runCreateStress(bp, ctx, addons),
     orientForPlacement,
     placementProblem,
@@ -85,7 +86,7 @@ export function createStressPlugin(addons: readonly CreateKineticAddon[] = []): 
     blockSettings: createBlockSettings,
     connectTools: [CREATE_BELT_TOOL],
     basicBlocks: CREATE_BASIC_BLOCKS,
-    transformState: transformCreateState,
+    transformState: (state, t) => transformCreateState(state, t) ?? transformAddonState(addons, state, t),
     transformBlockEntity: transformCreateBlockEntity,
   }
 }

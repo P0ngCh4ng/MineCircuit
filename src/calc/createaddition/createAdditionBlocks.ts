@@ -2,7 +2,7 @@
 // 回るブロック（モーター・発電機・圧延機）は、Create のアドオンの表と同じ形で Create の計算に渡す（createAdditionKinetics.ts）。
 
 import { BlockState } from '../../domain/blockState'
-import { isDirection, oppositeDirection, type Direction } from '../../domain/direction'
+import { directionAxis, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import { nbt, type RawNbt } from '../../domain/nbt'
 import type { BlockSettingField, BlockSettings } from '../blockSettings'
 import type { CalcMode } from '../calcPlugin'
@@ -16,10 +16,6 @@ export const CA_NAMESPACE = 'createaddition'
 export const DEFAULT_MOTOR_SPEED = 32
 
 export type Axis = 'x' | 'y' | 'z'
-
-export function directionAxis(d: Direction): Axis {
-  return d === 'east' || d === 'west' ? 'x' : d === 'up' || d === 'down' ? 'y' : 'z'
-}
 
 /** 向きが軸の負の向き（down・north・west）なら true */
 function isNegative(d: Direction): boolean {
