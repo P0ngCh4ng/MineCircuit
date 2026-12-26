@@ -3,7 +3,8 @@
 // Esc か外側のクリックで閉じる。中身は既定のスロット、ボタンは actions のスロットに入れる。
 import { nextTick, onMounted, ref } from 'vue'
 
-defineProps<{ title: string }>()
+// wide：長い文を読むための広い画面
+defineProps<{ title: string; wide?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const box = ref<HTMLElement | null>(null)
@@ -25,7 +26,7 @@ function onKeydown(e: KeyboardEvent): void {
 
 <template>
   <div class="backdrop" @mousedown.self="emit('close')">
-    <div ref="box" class="dialog" role="dialog" aria-modal="true" :aria-label="title" @keydown="onKeydown">
+    <div ref="box" class="dialog" :class="{ wide }" role="dialog" aria-modal="true" :aria-label="title" @keydown="onKeydown">
       <h2 class="title">{{ title }}</h2>
       <slot />
       <div class="actions">
@@ -59,6 +60,10 @@ function onKeydown(e: KeyboardEvent): void {
   border-radius: 8px;
   background: Canvas;
   box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+}
+
+.dialog.wide {
+  width: min(860px, 100%);
 }
 
 .title {
