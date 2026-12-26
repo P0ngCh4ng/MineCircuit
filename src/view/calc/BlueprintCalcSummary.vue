@@ -61,12 +61,13 @@ const plugins = computed(() =>
 
 .kv {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   gap: 2px 10px;
   margin: 0;
 }
 
 .kv dt {
+  overflow-wrap: anywhere;
   opacity: 0.7;
 }
 

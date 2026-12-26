@@ -328,9 +328,11 @@ h4 {
 
 .summary {
   display: grid;
-  grid-template-columns: auto 1fr;
+  /* 長い ID や長い文は折り返す。列の幅は、欄からはみ出さない範囲にする */
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   gap: 2px 8px;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .summary dd {
@@ -384,7 +386,8 @@ ul {
   font: inherit;
   padding: 0 2px;
   cursor: pointer;
-  white-space: nowrap;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .pos {
