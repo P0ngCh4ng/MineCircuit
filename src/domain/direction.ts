@@ -38,6 +38,11 @@ export function oppositeDirection(dir: Direction): Direction {
   return OPPOSITES[dir]
 }
 
+/** 向きの軸 */
+export function directionAxis(d: Direction): 'x' | 'y' | 'z' {
+  return d === 'east' || d === 'west' ? 'x' : d === 'up' || d === 'down' ? 'y' : 'z'
+}
+
 /** 文字列が Direction の値なら true。properties の facing などを読むときに使う */
 export function isDirection(s: string): s is Direction {
   return Object.hasOwn(VECTORS, s)

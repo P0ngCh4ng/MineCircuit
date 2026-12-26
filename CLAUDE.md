@@ -11,6 +11,7 @@
 | [docs/ui.md](docs/ui.md) | 画面構成。配置、ツール、キー操作 |
 | [docs/create-stress.md](docs/create-stress.md) | Createの応力計算の規則と数値。回転のつながり、速度比、初期値、計算の手順 |
 | [docs/create-throughput.md](docs/create-throughput.md) | Createの輸送量と処理時間の規則。ベルト・アーム・ファンネル・機械、レシピの読み方 |
+| [docs/create-addons.md](docs/create-addons.md) | Create のアドオン（Copycats+・Ender Transmission・Estrogen・Big Cannons）の計算の規則と数値 |
 | [docs/verification.md](docs/verification.md) | 計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
 | [docs/create-verification.md](docs/create-verification.md) | Create の計算の確かめ方。対象の版、一覧の置き場所、試験台、今の状態 |
 | [prototype/index.html](prototype/index.html) | UIプロトタイプ。1ファイルの参考実装 |

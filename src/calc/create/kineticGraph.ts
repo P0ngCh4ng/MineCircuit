@@ -94,11 +94,13 @@ export interface KineticNode {
   readonly source: KineticSource | null
   /** 必要回転数。なければ 0 */
   readonly minSpeed: number
+  /** 離れていてもつながるアドオンのブロックの、つながる相手を決める文字列（AD-REMOTE）。なければ null */
+  readonly remoteKey: string | null
   /** 仮の入出力のノードなら、その id */
   readonly portId: string | null
 }
 
-export type KineticEdgeKind = 'shaft' | 'cog' | 'large-small' | 'large-large' | 'chain' | 'belt' | 'chain-conveyor' | 'gantry'
+export type KineticEdgeKind = 'shaft' | 'cog' | 'large-small' | 'large-large' | 'chain' | 'belt' | 'chain-conveyor' | 'gantry' | 'remote'
 
 export interface KineticEdge {
   readonly a: number
@@ -342,6 +344,16 @@ export class KineticGraph {
         if (back.some((r) => r[0] === -rel[0] && r[1] === -rel[1] && r[2] === -rel[2])) addEdge(a, b, 1, 'chain-conveyor')
         else log.add(CHAIN_CONVEYOR_ONE_SIDED, nodes[a].pos)
       }
+    }
+
+    // アドオンの離れた送信機：同じ相手の文字列のブロックは、どれも r = 1 でつながる（AD-REMOTE）
+    const remotes = new Map<string, number>()
+    for (let a = 0; a < realCount; a++) {
+      const key = nodes[a].remoteKey
+      if (key === null) continue
+      const first = remotes.get(key)
+      if (first === undefined) remotes.set(key, a)
+      else addEdge(first, a, 1, 'remote')
     }
 
     // 仮の入出力：付けたブロックと r = 1 でつながるノードを足す（面には付けない。#195）
@@ -939,7 +951,7 @@ function makeNode(
   if (ns !== 'create') {
     // アドオンの表があれば、その表で回るブロックを作る（#276）。表が答えないブロックは回らない
     const table = addons.get(ns)
-    if (table) return addonNode(pos, state, be, table, mode, log)
+    if (table) return addonNode(pos, state, be, table, mode, log, mediumSpeed)
     // 表のない Create の追加 Mod（create_enchantment_industry など）は自分の設定で値を持つ。対象外
     if (ns.startsWith('create')) log.add(`${state.id.toString()} は Create の追加 Mod のブロックなので、計算に入れていない`, pos)
     return null
@@ -966,6 +978,7 @@ function makeNode(
     fixedStress: null,
     source: makeSource(path, state, be, negativeFacing, values, log, pos, running, issues, shape.axis, wheel),
     minSpeed: path === 'mechanical_mixer' || path === 'display_board' ? mediumSpeed : 0,
+    remoteKey: null,
     portId: null,
   }
 }
@@ -992,23 +1005,33 @@ function gantryCarriageSupported(bp: Blueprint, pos: Vec3, state: BlockState, lo
   return false
 }
 
-/** アドオンの表のブロックからノードを作る（#276）。歯車・面の係数は持たない */
-function addonNode(pos: Vec3, state: BlockState, be: RawNbt | null, table: CreateAddonKineticTable, mode: CalcMode, log: AssumptionLog): KineticNode | null {
+/** アドオンの表のブロックからノードを作る（#276・#362）。面の係数・チェーンは持たない */
+function addonNode(
+  pos: Vec3,
+  state: BlockState,
+  be: RawNbt | null,
+  table: CreateAddonKineticTable,
+  mode: CalcMode,
+  log: AssumptionLog,
+  mediumSpeed: number,
+): KineticNode | null {
   const block = table.block(state, be, mode, pos)
   if (!block) return null
   for (const note of block.notes) log.add(note, pos)
-  const shape: KineticShape = { axis: block.axis, shaftFaces: block.shaftFaces, cog: 'none', faceFactors: null, chain: null }
+  const cog = block.cog ?? 'none'
+  const shape: KineticShape = { axis: block.axis, shaftFaces: block.shaftFaces, cog, faceFactors: null, chain: null }
   return {
     pos,
     id: state.id.toString(),
     axis: block.axis,
     shaftFaces: block.shaftFaces,
-    cog: 'none',
+    cog,
     shape,
     impact: block.impact,
     fixedStress: null,
     source: block.source,
-    minSpeed: 0,
+    minSpeed: block.minSpeed === 'medium' ? mediumSpeed : (block.minSpeed ?? 0),
+    remoteKey: block.remoteKey === undefined ? null : `${state.id.namespace}|${block.remoteKey}`,
     portId: null,
   }
 }
@@ -1123,6 +1146,7 @@ function makePortNode(port: VirtualPort, node: KineticNode, log: AssumptionLog):
     cog: 'none' as const,
     shape,
     minSpeed: 0,
+    remoteKey: null,
     portId: port.id,
   }
   if (port.kind === 'rotation-source') {
