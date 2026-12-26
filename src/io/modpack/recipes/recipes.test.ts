@@ -96,6 +96,11 @@ describe('readRecipe', () => {
       'create:sandpaper_polishing',
       'create:sequenced_assembly',
       'custommachinery:custom_machine',
+      'createaddition:rolling',
+      'createaddition:charging',
+      'createaddition:liquid_burning',
+      'estrogen:centrifuging',
+      'createbigcannons:melting',
     ])
   })
 

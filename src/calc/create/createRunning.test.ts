@@ -186,6 +186,17 @@ describe('動かしたとき：ボイラー', () => {
     expect(r.notes()).toContain('タンクの組の一部が設計図の外にあるので、中にある分だけをボイラーの大きさに数えた')
   })
 
+  it('[AD-CA-BURNER] 燃料を生データに持つアドオンのバーナーも、ボイラーを熱する。燃料を持たないブロックは熱しない', () => {
+    const rpm = (be?: RawNbt) => {
+      const f = blueprintFixture({ size: [6, 6, 4] })
+      boiler(f, { heater: null }).place([1, 0, 1], 'createaddition:liquid_blaze_burner', { blaze: 'kindled', facing: 'south' }, be)
+      const shaft = engine(f, [1, 1, 1], 'east', 'y')
+      return evaluate(f.toBlueprint()).speed(shaft)
+    }
+    expect(rpm(nbt.compound({ fuelLevel: nbt.int(1), burnTimeRemaining: nbt.int(100) }))).toBe(64)
+    expect(rpm()).toBe(0)
+  })
+
   it('[ST-RUN-BOILER-HEAT] 熱の量。燃料のないバーナーは燃料ありとみなす。弱い熱は強い熱がないときだけ', () => {
     const run = (heater: BoilerOptions['heater'], width = 1) => {
       const f = blueprintFixture({ size: [6, 6, 4] })

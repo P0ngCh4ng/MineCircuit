@@ -15,7 +15,8 @@ import { recipeAccepts, type RecipeChoice } from './createThroughput'
 import { DEFAULT_FLUIDS } from './createDefaults'
 import { clockwise, directionAxis } from './kineticBlocks'
 import { createVersionOf } from './createVersion'
-import { PipePressure, pipeFaces, pumpFront, type MachineDemand, type PipeFace, type PipeNote, type PipePressureOptions, type PipedSupply } from './pipePressure'
+import { addonView, type PlacedFluidMachine } from './addonView'
+import { PipePressure, pipeFaces, pumpFront, tankGroup, type MachineDemand, type PipeFace, type PipeNote, type PipePressureOptions, type PipedSupply } from './pipePressure'
 import { SMART_FLUID_PIPE, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
 import type { CreateTags } from './createBlockTags'
 import { BOTTLE_ITEMS, BOTTLE_TYPES, parsePotionFluidVariant, potionFluidVariant, potionItemVariant } from './itemVariant'
@@ -271,6 +272,117 @@ function hosePulleyFluid(bp: Blueprint, pos: Vec3, s: BlockState, entered: Direc
   return null
 }
 
+/** アドオンの入れ物の中の、ほかの所の流れで決まる液体。perTick は入る量（mB/tick。分からなければ Infinity） */
+interface LinkedFluid {
+  /** 入れ物の組の名前。同じ組から2つの口で吸っても、入る量は1回だけ数える */
+  readonly key: string
+  readonly fluid: string
+  readonly perTick: number
+  readonly variant?: string
+}
+
+/** 入れ物の組 parts に、回っているポンプが管で送る液体。2種類以上なら名前順で最初のもの（入れ物は1種類しか持てない） */
+function pipedInto(
+  bp: Blueprint,
+  parts: readonly Vec3[],
+  name: string,
+  speed: KineticSpeed | undefined,
+  ranges: FluidRanges,
+  extra: PipeExtras,
+): LinkedFluid | null {
+  // 調べている途中の組にまた来たら、輪になっている
+  if (extra.tracing?.has(name)) return null
+  const inside = new Set(parts.map(key))
+  const inner: PipeExtras = { ...extra, tracing: new Set([...(extra.tracing ?? []), name]) }
+  const flows = parts.map((p) => spoutFluid(bp, p, speed, DIRECTIONS, ranges, (q) => inside.has(key(q)), inner))
+  const fluid = flows.flatMap((f) => f.candidates).sort()[0]
+  if (fluid === undefined) return null
+  let perTick = 0
+  let variant: string | undefined
+  for (const f of flows) {
+    if (!f.candidates.includes(fluid)) continue
+    perTick += f.supply[fluid]?.perTick ?? Infinity
+    variant ??= f.variants[fluid]?.[0]
+  }
+  return { key: name, fluid, perTick, ...(variant !== undefined ? { variant } : {}) }
+}
+
+/**
+ * 管の口の先 pos の、中身がほかの所の流れで決まる液体（#364）。
+ * - 中身を共有する入れ物（Ender Transmission の液体の送信機）：同じ組のどれかに、ポンプが送る液体（AD-ET-FLUID）
+ * - 液体の機械（Estrogen の遠心分離機）の真上の液体タンク：動いている機械が作る液体（AD-ES-FLUID）
+ */
+function linkedFluid(bp: Blueprint, pos: Vec3, speed: KineticSpeed | undefined, ranges: FluidRanges, extra: PipeExtras): LinkedFluid | null {
+  const view = addonView(bp)
+  if (!view) return null
+  const shared = view.sharedParts(pos, 'fluid')
+  if (shared) return pipedInto(bp, shared, `shared|${key(shared[0]!)}`, speed, ranges, extra)
+  if (bp.get(pos)?.id.toString() !== 'create:fluid_tank') return null
+  const group = new Set(tankGroup(bp, pos).map(key))
+  for (const m of view.fluidMachines) {
+    if (!m.machine.fillsAbove || !group.has(key(addVec3(m.pos, [0, 1, 0])))) continue
+    const made = fluidMachineFlow(bp, m, speed, ranges, extra)
+    if (made.fluid !== null && made.madePerTick > 0) return { key: `machine|${key(m.pos)}`, fluid: made.fluid, perTick: made.madePerTick }
+  }
+  return null
+}
+
+/** 液体の機械の動き */
+export interface FluidMachineFlow {
+  /** 動かない理由。動いていれば null */
+  readonly stopped: string | null
+  readonly recipe: ProcessingRecipe | null
+  /** 使う液体。分からなければ null */
+  readonly input: string | null
+  /** できる液体。なければ null */
+  readonly fluid: string | null
+  /** 1 tick に使う量・できる量（mB） */
+  readonly usedPerTick: number
+  readonly madePerTick: number
+  /** 仮定に載せる文（合うレシピが2つ以上あったとき）。なければ null */
+  readonly assumption: string | null
+}
+
+const IDLE = { assumption: null, recipe: null, input: null, fluid: null, usedPerTick: 0, madePerTick: 0 } as const
+
+/**
+ * アドオンの液体の機械が、使う液体・できる液体と量（AD-ES-FLUID・AD-CA-BURNING）。使う液体は、真下のタンクか自分のタンクの、
+ * 生データの液体か、ポンプが管で送る液体。入る量が使う量より少なければ、入る量に合わせる
+ */
+export function fluidMachineFlow(
+  bp: Blueprint,
+  { pos, machine }: PlacedFluidMachine,
+  speed: KineticSpeed | undefined,
+  ranges: FluidRanges,
+  extra: PipeExtras,
+): FluidMachineFlow {
+  const stop = (stopped: string): FluidMachineFlow => ({ ...IDLE, stopped })
+  const reason = machine.stopped(speed?.(pos) ?? 0)
+  if (reason !== null) return stop(reason)
+  const at = machine.from === 'below' ? addVec3(pos, [0, -1, 0]) : pos
+  const isTank = bp.get(at)?.id.toString() === 'create:fluid_tank'
+  if (machine.from === 'below' && !isTank) return stop('真下に液体タンクがないので動かない')
+  if (machine.fillsAbove && bp.get(addVec3(pos, [0, 1, 0]))?.id.toString() !== 'create:fluid_tank') return stop('真上に液体タンクがないので動かない')
+  const parts = isTank ? tankGroup(bp, at) : [at]
+  const saved = parts.map((p) => tankFluid(bp.blockEntityAt(p))).find((f) => f !== null) ?? null
+  const piped = pipedInto(bp, parts, `input|${key(pos)}`, speed, ranges, extra)
+  const input = saved ?? piped?.fluid ?? null
+  if (input === null) return stop(`${machine.from === 'below' ? '真下のタンク' : 'タンク'}に液体が入らないので動かない`)
+  const book = extra.book ?? null
+  if (!book) return { ...IDLE, input, stopped: 'Modpack を読んでいないので、レシピが分からない' }
+  const order = gameRecipeOrder(book, book.recipes.filter((r) => r.type === machine.recipeType && fluidAccepts(r, input, book)))
+  const recipe = order.recipes[0]
+  const amounts = recipe && machine.perTick(recipe)
+  if (!recipe || !amounts) return { ...IDLE, input, stopped: `${input} を使うレシピがないので動かない` }
+  const unit = fluidUnitOf(bp, bp.blockEntityAt(at))
+  const used = toMb(amounts.used, unit)
+  // 生データに液体が入っていて管で送られないなら、入れ続けるとする
+  const rate = piped && piped.fluid === input ? Math.min(1, piped.perTick / used) : 1
+  const count = order.recipes.length
+  const assumption = count > 1 ? `${machine.name}の液体 ${input} に合うレシピが ${count} つあるので、${orderChoiceText(order)}` : null
+  return { stopped: null, assumption, recipe, input, fluid: recipe.fluidResults?.[0] ?? null, usedPerTick: used * rate, madePerTick: toMb(amounts.made, unit) * rate }
+}
+
 /** 管をたどる途中の、液体の届き方。'spout' はまだポンプを通っていない、'pumped' は回っているポンプで送られる、'dead' は送られない */
 type Reach = 'spout' | 'pumped' | 'dead'
 
@@ -326,6 +438,8 @@ export interface PipeExtras {
   readonly tags?: CreateTags
   readonly placeSources?: boolean
   readonly demand?: MachineDemand
+  /** いま中身を調べているアドオンの入れ物・機械（輪になったつながりをたどり続けないため。#364） */
+  readonly tracing?: ReadonlySet<string>
 }
 
 /** PipePressure の決め方（なければ初期値） */
@@ -389,6 +503,11 @@ export function spoutFluid(
   const sources = new Map<string, Map<string, PipeFace>>()
   // 液体ごとの、出どころの区別（薬の液体）
   const variants = new Map<string, Set<string>>()
+  // アドオンの入れ物・機械（中身がほかの所の流れで決まるもの）から来る液体ごとの、入る量の合計（AD-ET-FLUID・AD-ES-FLUID）
+  const linkedRates = new Map<string, number>()
+  const linkedFluids = new Map<string, string>()
+  /** それだけから来る液体か（ふつうの入れ物からも来るなら、入る量で抑えない） */
+  const ownFluids = new Set<string>()
   let offEdge = false
   // 決まらないスマートな液体の管のフィルター（位置ごとに1つ）
   const unknownFilters = new Map<string, { readonly pos: Vec3; readonly text: string }>()
@@ -449,9 +568,11 @@ export function spoutFluid(
       reasons.add('too-far')
       return push(next, dir, faces, 'dead', d, via)
     }
-    const f = fluidAt(bp, next, dir, ranges.hosePulleyRange)
+    const own = fluidAt(bp, next, dir, ranges.hosePulleyRange)
+    const linked = own === null ? linkedFluid(bp, next, speed, ranges, extra) : null
+    const f = own ?? linked?.fluid ?? null
     if (!f) return
-    const v = fluidVariantAt(bp, next)
+    const v = linked ? linked.variant : fluidVariantAt(bp, next)
     if (reach === 'pumped') {
       // 間のスマートな液体の管のフィルターに合わない液体は届かない
       const tests = smart.map((pipe) => ({ pipe, t: filterTest(pipe, f, v) }))
@@ -462,6 +583,9 @@ export function spoutFluid(
       }
       for (const x of tests) if (x.t.unknown !== null) unknownFilters.set(key(x.pipe), { pos: x.pipe, text: x.t.unknown })
       found.add(f)
+      if (linked) linkedRates.set(linked.key, linked.perTick)
+      if (linked) linkedFluids.set(linked.key, f)
+      else ownFluids.add(f)
       // 出どころの口（ポンプが吸う管の口）。口ごとに別々に取り出す（TP-PUMP-FLOW）
       const list = sources.get(f) ?? new Map<string, PipeFace>()
       list.set(`${key(from)}|${dir}`, { pos: from, dir })
@@ -483,7 +607,10 @@ export function spoutFluid(
   // 行き先を数えるときも、液体を通さないスマートな液体の管の先は数えない（TP-SMART-FLUID-PIPE の計算の 2）
   const supplyOf = (f: string): PipedSupply | null => {
     const v = [...(variants.get(f) ?? [])][0]
-    return pressure.supplyFrom(faceList(f), isDestination, (pipe) => filterTest(pipe, f, v).pass, f)
+    const supply = pressure.supplyFrom(faceList(f), isDestination, (pipe) => filterTest(pipe, f, v).pass, f)
+    // 出どころの入れ物に入る量より多くは送れない
+    const inflow = [...linkedRates].filter(([k]) => linkedFluids.get(k) === f).reduce((sum, [, rate]) => sum + rate, 0)
+    return supply && !ownFluids.has(f) && inflow < supply.perTick ? { ...supply, perTick: inflow } : supply
   }
   const rest = {
     candidates,

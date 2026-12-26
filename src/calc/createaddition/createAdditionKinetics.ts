@@ -10,6 +10,7 @@ import type { Vec3 } from '../../domain/vec3'
 import { AssumptionLog } from '../assumptionLog'
 import type { CalcMode, CalcModpack } from '../calcPlugin'
 import { CA_NAMESPACE, caKineticBlock } from './createAdditionBlocks'
+import { caFluidMachine, caItemMachine } from './createAdditionMachines'
 import { loadCaValues, type CaValues } from './createAdditionValues'
 import { evaluatePower, motorTurns, posKey, type RpmLookup } from './powerNetwork'
 
@@ -46,6 +47,8 @@ export function caKineticTable(bp: Blueprint, values: CaValues) {
       }
       return changed
     },
+    itemMachine: (state: BlockState) => caItemMachine(state, values),
+    fluidMachine: (state: BlockState) => caFluidMachine(state, values),
   }
 }
 

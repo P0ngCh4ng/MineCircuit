@@ -9,6 +9,7 @@ import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direc
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import { nbtBoolean, nbtPos } from '../nbtValues'
+import { addonView } from './addonView'
 import { letsMachineThrough } from './collision'
 import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 import { createVersionOf, type CreateVersion } from './createVersion'
@@ -382,6 +383,28 @@ function basinUse(bp: Blueprint, pos: Vec3): MachineUse {
   return id === 'create:mechanical_mixer' || id === 'create:mechanical_press' ? 'items' : 'none'
 }
 
+/** 液体タンクの組（生データの `Controller` が同じ、隣り合う同じタンク。TP-PUMP-SHARE の 4） */
+export function tankGroup(bp: Blueprint, pos: Vec3): Vec3[] {
+  const id = bp.get(pos)!.id.toString()
+  const controller = (p: Vec3): string | null => {
+    const be = bp.blockEntityAt(p)
+    const c = nbtPos(be, 'Controller')
+    return c ? key(c) : be ? key(p) : null
+  }
+  const mine = controller(pos)
+  const members: Vec3[] = [pos]
+  const seen = new Set([key(pos)])
+  for (let i = 0; i < members.length; i++) {
+    for (const d of DIRECTIONS) {
+      const p = addVec3(members[i]!, directionVector(d))
+      if (seen.has(key(p)) || bp.get(p)?.id.toString() !== id || controller(p) !== mine) continue
+      seen.add(key(p))
+      members.push(p)
+    }
+  }
+  return members
+}
+
 /**
  * 液体の管の圧力と送る量（TP-PUMP-PRESSURE・TP-PUMP-FLOW・TP-PUMP-SHARE）。speed はポンプの回転数（分からなければ null）。
  * range はポンプが圧力を届ける距離（`mechanicalPumpRange`）
@@ -509,32 +532,13 @@ export class PipePressure {
     return { faces: [...found.values()], opens: [...opens.values()], outside }
   }
 
-  /** 液体タンクの組（生データの `Controller` が同じ、隣り合う同じタンク。TP-PUMP-SHARE の 4） */
-  private tankGroup(pos: Vec3): Vec3[] {
-    const id = this.bp.get(pos)!.id.toString()
-    const controller = (p: Vec3): string | null => {
-      const be = this.bp.blockEntityAt(p)
-      const c = nbtPos(be, 'Controller')
-      return c ? key(c) : be ? key(p) : null
-    }
-    const mine = controller(pos)
-    const members: Vec3[] = [pos]
-    const seen = new Set([key(pos)])
-    for (let i = 0; i < members.length; i++) {
-      for (const d of DIRECTIONS) {
-        const p = addVec3(members[i]!, directionVector(d))
-        if (seen.has(key(p)) || this.bp.get(p)?.id.toString() !== id || controller(p) !== mine) continue
-        seen.add(key(p))
-        members.push(p)
-      }
-    }
-    return members
-  }
-
   /** 行き先のブロックの組の名前（液体タンクは組の一番小さい位置。ほかはブロックの位置）と、組のブロック */
-  private group(pos: Vec3): { key: string; members: Vec3[] } {
+  private group(pos: Vec3): { key: string; members: readonly Vec3[] } {
+    // 中身を共有する入れ物は、離れていても1つの組（AD-ET-FLUID）
+    const shared = addonView(this.bp)?.sharedParts(pos, 'fluid')
+    if (shared) return { key: key(shared[0]!), members: shared }
     if (this.bp.get(pos)!.id.toString() !== 'create:fluid_tank') return { key: key(pos), members: [pos] }
-    const members = this.tankGroup(pos)
+    const members = tankGroup(this.bp, pos)
     return { key: members.map(key).sort()[0]!, members }
   }
 
@@ -575,7 +579,7 @@ export class PipePressure {
       case 'create:item_drain':
         break
       default:
-        return ASSUMED
+        if (!addonView(this.bp)?.sharedParts(pos, 'fluid')) return ASSUMED
     }
     const g = this.group(pos)
     // ボイラーの組は、水を全部受け取り、ほかの液体は受け取らない（TP-PUMP-BOILER-SINK）
@@ -599,7 +603,8 @@ export class PipePressure {
       perTick += out.perTick
       if (out.assumed) assumed = true
     }
-    const cap = { perTick, assumed }
+    // 中身を共有する入れ物を設計図の中で誰も吸わないなら、設計図の外で受け取るとみなす（AD-ET-FLUID）
+    const cap = perTick === 0 && addonView(this.bp)?.sharedParts(pos, 'fluid') ? ASSUMED : { perTick, assumed }
     memo.set(g.key, cap)
     return cap
   }

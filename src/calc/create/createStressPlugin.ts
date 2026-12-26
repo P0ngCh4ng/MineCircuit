@@ -19,6 +19,7 @@ import type {
   SpeedLevel,
 } from '../calcPlugin'
 import { resolved, type Provenance } from '../provenance'
+import { AddonBlueprint } from './addonView'
 import { loadAddonTables, settleAddons, transformAddonState, type CreateKineticAddon } from './createAddons'
 import { loadCreateConfig } from './createConfig'
 import { MAX_BOILER_LEVEL } from './createDefaults'
@@ -30,7 +31,8 @@ import { createTags } from './createBlockTags'
 import { completeCreateState } from './createDefaultStates'
 import { orientForPlacement, placementHelper, placementProblem, tunnelProblem } from './createPlacement'
 import { transformCreateBlockEntity, transformCreateState } from './createTransform'
-import { kineticThroughputValues, staticThroughputValues, type ThroughputEnv } from './createThroughput'
+import { fluidMachineFlow, type FluidRanges, type PipeExtras } from './spoutDrain'
+import { kineticThroughputValues, staticThroughputValues, TICKS_PER_SECOND, type ThroughputEnv } from './createThroughput'
 import { CreateValueResolver } from './createValueResolver'
 import { flowLinks, withItemPathLinks } from './flowLinks'
 import { bottleneckValue, itemPathValues, lineSummary, traceItemPaths, type ItemPathRecord, type LineFlow } from './createItemPath'
@@ -106,6 +108,8 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   const values = new CreateValueResolver(lookup.config)
   const addonTables = await loadAddonTables(addons, bp, ctx.pack)
   for (const table of addonTables.values()) for (const note of table.notes) log.add(note)
+  // 物・液体の通り道と熱は、アドオンのブロックの見方を付けた設計図で計算する（#364）
+  const view = new AddonBlueprint(bp, addonTables)
   const mode = ctx.mode ?? 'saved'
   const maxRotationSpeed = values.maxRotationSpeed()
   const disableStress = values.disableStress()
@@ -115,7 +119,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   const recipes = await loadRecipes(ctx, log)
   const tags = createTags(recipes)
   const solve = () => {
-    const g = KineticGraph.build(bp, ctx.ports, values, log, mode, addonTables, boilerWater, tags)
+    const g = KineticGraph.build(view, ctx.ports, values, log, mode, addonTables, boilerWater, tags)
     return { graph: g, evaluation: g.evaluate({ maxRotationSpeed: maxRotationSpeed.value, disableStress: disableStress.value }) }
   }
   let { graph, evaluation } = solve()
@@ -140,7 +144,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   const path = traceItemPaths(
     ctx.ports.filter((p) => p.kind === ITEM_INPUT_PORT_KIND),
     {
-      bp,
+      bp: view,
       recipes,
       log,
       rpmAt,
@@ -153,7 +157,13 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   )
   const env: ThroughputEnv = { bp, values, recipes, log, pathItems: (pos) => path.itemsAt(pos), pathSteps: (pos) => path.stepRecipesAt(pos) }
   const flow = flowLinks(bp, graph, rpmAt)
-  const allProbes = withBottleneck(withItemPath([...probes(graph, evaluation, env), ...staticProbes(bp, env)], path.records), path.line)
+  const fluidEnv = {
+    log,
+    ranges: { pumpRange: values.pumpRange().value, hosePulleyRange: values.hosePulleyRange().value },
+    extra: { book: recipes, tags, placeSources: values.pipesPlaceFluidSources().value },
+  }
+  const machines = withFluidMachines([...probes(graph, evaluation, env), ...staticProbes(bp, env)], view, rpmAt, fluidEnv)
+  const allProbes = withBottleneck(withItemPath(machines, path.records), path.line)
 
   return {
     // 生産ラインの行は、ネットワークの行の前（まとめのすぐ後）に出す
@@ -198,6 +208,28 @@ function withItemPath(list: CalcProbe[], records: readonly ItemPathRecord[]): Ca
     const probe = result[i]!
     const labels = new Set(values.map((v) => v.label))
     result[i] = { ...probe, values: [...probe.values.filter((v) => !labels.has(v.label)), ...values] }
+  }
+  return result
+}
+
+/** アドオンの液体の機械のプローブに、使う液体とできる液体の量を足す（AD-ES-FLUID・AD-CA-BURNING） */
+function withFluidMachines(
+  list: CalcProbe[],
+  view: AddonBlueprint,
+  rpmAt: (pos: Vec3) => number | null,
+  env: { readonly ranges: FluidRanges; readonly extra: PipeExtras; readonly log: AssumptionLog },
+): CalcProbe[] {
+  const result = [...list]
+  for (const m of view.fluidMachines) {
+    const flow = fluidMachineFlow(view, m, rpmAt, env.ranges, env.extra)
+    if (flow.assumption) env.log.add(flow.assumption, m.pos)
+    const rate = (perTick: number): string => `${formatNumber(perTick * TICKS_PER_SECOND)} mB/秒`
+    const made = flow.fluid !== null ? ` → ${flow.fluid} ${rate(flow.madePerTick)}` : ''
+    const text = flow.stopped ?? `${flow.input} ${rate(flow.usedPerTick)}${made}`
+    const value: CalcSummaryItem = { label: '液体の処理', value: resolved(text, flow.recipe ? 'modpack' : 'virtual') }
+    const i = result.findIndex((p) => p.pos.join() === m.pos.join())
+    if (i < 0) result.push({ pos: [m.pos[0], m.pos[1], m.pos[2]], values: [value] })
+    else result[i] = { ...result[i]!, values: [...result[i]!.values, value] }
   }
   return result
 }

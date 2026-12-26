@@ -58,6 +58,8 @@ export interface ProcessingRecipe {
   readonly group?: string
   /** 機械を名指しするレシピ（Custom Machinery の `custom_machine`）だけが持つ。条件は書いてあるまま（#363。CM-RECIPE） */
   readonly machine?: MachineRecipe
+  /** 1回に使う電気（Crafts & Additions の `charging` の `energy`）。その種類だけが持つ（#364。AD-CA-CHARGING） */
+  readonly energy?: number
 }
 
 /** 機械を名指しするレシピの中身。条件の意味は計算の側で決める（設計のルール 3） */

@@ -679,7 +679,7 @@ function seconds(ticks: number): string {
 }
 
 /** 1回が ticks のとき、1分の回数 */
-function perMinuteOf(ticks: number): number {
+export function perMinuteOf(ticks: number): number {
   return (60 * TICKS_PER_SECOND) / ticks
 }
 

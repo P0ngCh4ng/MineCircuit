@@ -6,6 +6,7 @@ import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
 import { isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import { addVec3, type Vec3 } from '../../domain/vec3'
+import { addonView } from './addonView'
 import { axisDirections, directionAxis } from './kineticBlocks'
 
 /** ベルトから直接入れられるか。null はそのブロックに DirectBeltInput がない（TP-RECEIVE-BELT） */
@@ -32,7 +33,7 @@ export function directBeltInput(bp: Blueprint, pos: Vec3, move: Direction, rpmAt
   const state = bp.get(pos)
   if (!state) return null
   const id = state.id.toString()
-  if (ALWAYS_BELT_INPUT.has(id)) return 'accept'
+  if (ALWAYS_BELT_INPUT.has(id) || addonView(bp)?.itemMachineAt(pos)?.place === 'self') return 'accept'
   if (id === 'create:belt') return beltAccepts(state, pos, move, rpmAt) ? 'accept' : 'refuse'
   if (CHUTES.has(id)) return chuteOpen(bp, pos, state) ? 'accept' : 'refuse'
   if (id === 'create:crushing_wheel_controller') {

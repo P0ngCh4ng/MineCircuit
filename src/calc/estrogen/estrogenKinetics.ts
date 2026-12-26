@@ -2,6 +2,7 @@
 
 import type { BlockState } from '../../domain/blockState'
 import type { Direction } from '../../domain/direction'
+import type { ProcessingRecipe } from '../../io/modpack/recipes'
 import { resolved } from '../provenance'
 
 /** 遠心分離機の応力（SU/RPM。AD-ES-CENTRIFUGE） */
@@ -25,7 +26,21 @@ export function estrogenKineticBlock(state: BlockState) {
   } as const
 }
 
+/** 液体の機械の規則（AD-ES-FLUID）。真下のタンクの液体を、毎 tick、レシピ1回分ずつ真上のタンクの液体に変える */
+export function estrogenFluidMachine(state: BlockState) {
+  if (state.id.path !== 'centrifuge') return null
+  return {
+    name: '遠心分離機',
+    recipeType: 'estrogen:centrifuging',
+    from: 'below',
+    fillsAbove: true,
+    stopped: (rpm: number) => (Math.abs(rpm) === CENTRIFUGE_SPEED ? null : `${CENTRIFUGE_SPEED} RPM で回っていないので動かない`),
+    perTick: ({ fluidAmount, fluidResultAmount }: ProcessingRecipe) =>
+      fluidAmount !== undefined && fluidResultAmount !== undefined ? { used: fluidAmount, made: fluidResultAmount } : null,
+  } as const
+}
+
 export const ESTROGEN_KINETICS = {
   namespace: 'estrogen',
-  load: async () => ({ notes: [] as readonly string[], block: estrogenKineticBlock }),
+  load: async () => ({ notes: [] as readonly string[], block: estrogenKineticBlock, fluidMachine: estrogenFluidMachine }),
 }

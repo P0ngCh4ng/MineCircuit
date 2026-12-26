@@ -1,8 +1,8 @@
 # Create のアドオンの計算の仕様
 
-作成日: 2026-12-26 / Issue: #362 / 設計: [design.md](design.md)「Mod ごとのものを足す口」「アドオンの表」
+作成日: 2026-12-26 / Issue: #362・#364 / 設計: [design.md](design.md)「Mod ごとのものを足す口」「アドオンの表」
 
-Create の上に作られた Mod（アドオン）のうち、Create Astral に入っているものの規則をまとめる。Crafts & Additions は [createaddition-power.md](createaddition-power.md)。コードは写さず、規則だけを書く。
+Create の上に作られた Mod（アドオン）のうち、Create Astral に入っているものの規則をまとめる。Crafts & Additions の電気と回転は [createaddition-power.md](createaddition-power.md)、物・液体・熱はこの書類の「Crafts & Additions の機械」。コードは写さず、規則だけを書く。
 
 ## 対象のバージョンと出典
 
@@ -14,8 +14,9 @@ Create の上に作られた Mod（アドオン）のうち、Create Astral に�
 | Create Ender Transmission | `createendertransmission` | 2.0.6 | MIT |
 | Create: Estrogen | `estrogen` | 4.1.0 | LGPL-3.0 |
 | Create Big Cannons | `createbigcannons` | 5.5.1 | MIT（コード）、CC BY-NC-SA（素材） |
+| Create Crafts & Additions | `createaddition` | 20230704a | MIT |
 
-Create Astral の Mod を全部調べた（Create の回転のクラスを継ぐブロックを探した）。回るブロックを足しているのは、この4つと Crafts & Additions・Custom Machinery Create だけ。Steam 'n' Rails・Create Deco・Create: Interiors・CC:C Bridge に回るブロックはない。
+Create Astral の Mod を全部調べた（Create の回転のクラスを継ぐブロックを探した）。回るブロックを足しているのは、この4つと Crafts & Additions・Custom Machinery Create だけ。Steam 'n' Rails・Create Deco・Create: Interiors・CC:C Bridge に回るブロックはない。Create Deco 1.3.3 には、液体の管や物を運ぶブロックもない。
 
 **規則 ID。** `AD-` で始まる ID を付ける。一覧は `tests/verification/createAddonRules.ts`。どの規則もソースとの照合（A）はなく、固定のテスト（B）だけ。
 
@@ -44,6 +45,7 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 
 - `AD-CC-SHAFT` `copycat_shaft`：Create のシャフトと同じ。軸は `axis`、軸の口は両端。応力は 0。
 - `AD-CC-COG` `copycat_cogwheel`・`copycat_large_cogwheel`：Create の歯車・大歯車と同じ。軸は `axis`、軸の口は両端。応力は 0。Create の歯車ともかみ合う。
+- `AD-CC-PIPE` `copycat_fluid_pipe` は Create の液体の管（`fluid_pipe`）、`copycat_glass_fluid_pipe` はガラスの管（`glass_fluid_pipe`）と同じに液体を通す。つながる面のプロパティも同じ。
 
 ## Create Ender Transmission
 
@@ -51,12 +53,15 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 - `AD-ET-CHANNEL` 同じワールドの、チャンネル（`channel`、0〜9）と合言葉（`password`）が両方とも同じ送信機は、どれも同じ回転数でつながる。値は生データの `ForgeData` の中にある。ないときは、チャンネル 0・合言葉なし。
 - `AD-ET-OUTSIDE` 設計図の外の送信機は分からない。設計図の中だけでつながるとし、仮定に載せる。
 - `AD-ET-LOADER` `chunk_loader`：軸は y、軸の口は下だけ。応力は 16 SU/RPM。中速（Create の設定の `mediumSpeed`）以上で動く。
-- `item_transmitter`・`fluid_transmitter` は回らない。
+- `item_transmitter`・`fluid_transmitter` は回らない。物・液体の入れ物で、`AD-ET-CHANNEL` と同じ組（チャンネルと合言葉）のものは、離れていても中身を共有する。物と液体は別の組。どの面からも出し入れできる。
+- `AD-ET-ITEM` 物の送信機に入った物は、同じ組のどの送信機に付いたファンネルなどからも取り出せる。取り出す所が2つ以上あれば、ほかの入れ物と同じく等しく分ける。中身はブロックの生データになく、ワールドに保存されるので、始めの中身は分からない。
+- `AD-ET-FLUID` 液体の送信機から吸える液体は、同じ組の送信機にポンプが送る液体。量は、入る量の合計までに抑える（同じ組から吸う口が2つ以上あるときの分け方は計算しない）。2種類以上を送るなら、名前順で最初のものとする（1つの入れ物は1種類しか持てない）。送る側から見ると、送信機は、同じ組の送信機から吸われる分だけ受け取る。設計図の中で誰も吸わなければ、設計図の外で受け取るとして、受け取り続けるとみなす。
 
 ## Estrogen
 
 - `AD-ES-CENTRIFUGE` `centrifuge`：軸は y の小さい歯車。軸の口はない（シャフトは上下につながらない）。応力は 8 SU/RPM。
 - `AD-ES-SPEED` 回転数がちょうど 256 RPM（向きはどちらでもよい）のときだけ動く。コードに書いてある値で、設定では変わらない。`estrogen-server.toml` の `centrifugeSpeedRequired` は、ゲームの画面に出す必要な速さの段階だけを変える。
+- `AD-ES-FLUID` 動いている間、毎 tick、真下の液体タンクの液体をレシピ（`estrogen:centrifuging`）1回分ずつ、真上の液体タンクの液体に変える。上と下のどちらかに液体タンクがなければ動かない。使う液体は、真下のタンク（つながったタンクを含む）の生データの液体か、ポンプが管で送る液体。入る量が使う量より少なければ、できる量も同じ割合で減る。真上のタンクから吸うポンプには、できた液体が、できる量まで届く。プローブに、1秒に使う量とできる量を出す。合うレシピが2つ以上あれば、ゲームはどれも動かすが、計算では最初の1つだけを使う。
 
 ## Create Big Cannons
 
@@ -77,3 +82,25 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 - `AD-BC-MOUNT` 砲台（`cannon_mount`）：軸は水平で、`facing` に垂直。軸の口は両側。大砲を組み立てていなければ、応力は 0。組み立てていれば（`Running`）大砲の重さで、生データの `Network` の `AddedStress` を使う。なければ 0 とみなし、仮定に載せる。
 - `AD-BC-YAW` 旋回の台（`yaw_controller`）：軸は y、軸の口は下だけ。応力は、真上の砲台と同じ。
 - `AD-BC-TRANSFORM` 範囲を 90° か 270° 回すと、`axis_along_first` が入れ替わる。反転と 180° では変わらない。`facing` は共通の規則で変わる。
+- `AD-BC-MELTING` 溶かすふた（`basin_foundry_lid`）は、真下のベイスンの物を、溶かすレシピ（`createbigcannons:melting`）で液体に変える。回転は要らない。1回の時間はレシピの `processingTime`（なければ 20 tick）。熱・液体・フィルターの条件はベイスンと同じ（create-throughput.md の `TP-BASIN-HEAT`・`TP-BASIN-FLUID`・`TP-BASIN-FILTER`）。ふたがあれば、2段上のミキサー・プレスは見ない。できた液体は、ほかのベイスンのレシピと同じく、先をたどらない（`TP-BASIN-FLUID-RESULT`）。物が空のところに届いてから始めるまでの待ち（20 tick まで）は数えない。
+
+## Crafts & Additions の機械
+
+電気と回転の規則は [createaddition-power.md](createaddition-power.md)。ここには、物・液体・熱の規則を書く。
+
+- `AD-CA-VERSION` ここの規則は Fabric 1.18.2 版だけで確かめた。1.21.1 の版（`CA-PROFILE` が 1.7.2）では、これらの機械を物・液体の計算に入れない。
+- `AD-CA-ROLLING` 圧延機（`rolling_mill`）は、入った物を圧延のレシピ（`createaddition:rolling`）で1個ずつ変える。1回の時間は、設定の `rolling_mill.rolling_mill_processing_duration`（初期値 100 tick）÷ `|回転数| ÷ 16`（切り捨て。1〜512）を切り上げた tick。どの面からも入り、ベルト・シュートなどから直接入れられ、落ちた物も拾う。できた物は、ベルトから入れられるブロックが次の向きにあれば、そこへ出す。なければ中に残り、ファンネルなどで取り出す。
+
+  | 向き（`facing`）の軸 | 回転数が 0 以上 | 回転数が負 |
+  | --- | --- | --- |
+  | x | 南 | 北 |
+  | z | 西 | 東 |
+
+- `AD-CA-CHARGING` テスラコイル（`tesla_coil`）は、2段下のベルト・デポの物を、充電のレシピ（`createaddition:charging`）で1個ずつ変える。時間は、レシピの `energy` ÷ 設定の `tesla_coil.tesla_coil_recipe_charge_rate`（初期値 2000 E/t）を切り上げた tick。レシピのない物は通す。要る電気は足りているとして、仮定に載せる。
+- `AD-CA-BURNER` 液体のバーナー（`liquid_blaze_burner`）の熱の強さは、保存した `blaze` と、生データの `fuelLevel`・`burnTimeRemaining`・`isCreative` で決まる。決め方は、Create のブレイズバーナーと同じ（create-throughput.md の `TP-BURNER-HEAT`）。ベイスンとボイラーの両方を熱する。扇風機の触媒になるかは確かめていないので、ならないとする。
+- `AD-CA-BURNING` 液体のバーナーは、残りの時間が少なくなると、タンクの液体を 100 mB 使い、レシピ（`createaddition:liquid_burning`）の `burnTime` ÷ 10 の tick だけ燃える時間を足す。レシピの `superheated` が true なら強く熱する。プローブに、1秒に使う量を出す。保存したときに燃えていなければ、管で液体が届いても、熱は保存したまま（燃え始めるとはみなさない）。
+- 設定の `connector_ignore_face_check` は、接続を置くときに付ける面を確かめるかどうかだけを変える。計算には関係しない。
+
+## レシピ
+
+`createaddition:rolling`・`createaddition:charging`・`createaddition:liquid_burning`・`estrogen:centrifuging`・`createbigcannons:melting` を読む。KubeJS のスクリプトからは `event.custom(JSON)` で足したものを読む。合うレシピが2つ以上あれば、ゲームがレシピを探す順（create-throughput.md の `TP-RECIPE-ORDER`）で最初のものを使い、仮定に載せる。圧延を組み立て工程の段に使うレシピは読まない（Create Astral では使っていない）。

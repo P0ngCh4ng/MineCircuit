@@ -36,7 +36,11 @@ export interface BurnerHeat {
  * - 燃料があるか、生データがなければ保存した `blaze` を使い、燃料を入れ続けるとみなす
  */
 export function burnerHeat(state: BlockState | null, blockEntity: RawNbt | null): BurnerHeat | null {
-  if (state?.id.toString() !== 'create:blaze_burner') return null
+  return state?.id.toString() === 'create:blaze_burner' ? fueledHeat(state, blockEntity) : null
+}
+
+/** 燃料を生データに持つバーナー（ブレイズバーナーと、同じ形で燃料を持つアドオンのもの）の熱の強さ（TP-BURNER-HEAT・AD-CA-BURNER） */
+function fueledHeat(state: BlockState, blockEntity: RawNbt | null): BurnerHeat {
   const saved = state.properties.blaze
   // ゲームは blaze を必ず残す。読めなければ、置いたばかりのバーナーと同じ熱なし
   const level: HeatLevel = isHeatLevel(saved) ? saved : 'none'
@@ -53,6 +57,14 @@ export function burnerHeat(state: BlockState | null, blockEntity: RawNbt | null)
 }
 
 /**
+ * ブレイズバーナーと同じ形で燃料を持つアドオンのバーナーか（熱の強さ `blaze` と、生データの `fuelLevel`。AD-CA-BURNER）。
+ * Crafts & Additions の液体のバーナーは、燃料の種類・残りの時間の持ち方が Create のブレイズバーナーと同じ
+ */
+export function isFueledBurner(state: BlockState, blockEntity: RawNbt | null): boolean {
+  return isHeatLevel(state.properties.blaze) && nbtNumber(blockEntity, 'fuelLevel') !== null
+}
+
+/**
  * ベイスンの真下のブロックの熱の強さ（TP-BASIN-HEAT。BasinBlockEntity.getHeatLevelOf）。ブレイズバーナーは TP-BURNER-HEAT。
  * ほかに熱の強さ（`blaze`）を持つブロックはその値。持たなければ、弱い熱を出すブロック（タグ `create:passive_boiler_heaters`。TP-TAG-BLOCK）は
  * `smouldering`、ほかは熱なし
@@ -62,7 +74,7 @@ export function heatBelow(state: BlockState | null, blockEntity: RawNbt | null, 
   if (burner) return burner
   if (!state) return { level: 'none', fuelAssumed: false }
   const saved = state.properties.blaze
-  if (isHeatLevel(saved)) return { level: saved, fuelAssumed: false }
+  if (isHeatLevel(saved)) return isFueledBurner(state, blockEntity) ? fueledHeat(state, blockEntity) : { level: saved, fuelAssumed: false }
   const id = state.id.toString()
   if (!tags.block('create:passive_boiler_heaters', id)) return { level: 'none', fuelAssumed: false }
   // 火の消えた焚き火は熱なし（BlockHelper.isNotUnheated）
