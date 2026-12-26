@@ -8,6 +8,7 @@ import { basename, join } from 'node:path'
 import { describe, it } from 'vitest'
 import type { CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
+import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { TEST_RIGS, type TestRig } from '../fixtures/create/testRigs'
 import { NodeFileSource } from './nodeFileSource'
@@ -44,7 +45,7 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
   it('.nbt と手順を書き出す', { timeout: 600_000 }, async () => {
     mkdirSync(OUT, { recursive: true })
     let pack: CalcModpack | null = null
-    if (MODPACK_DIR) pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR)).load()
+    if (MODPACK_DIR) pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load()
     const sections = [
       `# ゲームで測る試験台（${MODPACK_DIR ? basename(MODPACK_DIR.replace(/[\\/]+$/, '')) : 'Modpack なし'}）`,
       '',

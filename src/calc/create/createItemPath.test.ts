@@ -1345,6 +1345,13 @@ describe('ラージチェスト・フィルター・真鍮のトンネル・ベ�
     // 向きか type が合わなければ別の入れ物
     expect(sinkOf(trace(half({ facing: 'west', type: 'single' }), [port([1, 1, 0], 'minecraft:stone')]).result, '1,1,0', 'minecraft:stone')).toBe(1)
     expect(sinkOf(trace(half({ facing: 'east', type: 'right' }), [port([1, 1, 0], 'minecraft:stone')]).result, '1,1,0', 'minecraft:stone')).toBe(1)
+    // もう片方の半分の真下のシュートも取り出す（TP-CHUTE-PULL）
+    const chute = blueprintFixture({ size: [1, 3, 2] })
+      .place([0, 2, 1], 'minecraft:chest', { facing: 'west', type: 'left', waterlogged: 'false' }, chest)
+      .place([0, 2, 0], 'minecraft:chest', { facing: 'west', type: 'right', waterlogged: 'false' }, chest)
+      .place([0, 1, 1], 'create:chute', { facing: 'down', shape: 'normal' })
+      .place([0, 0, 1], 'create:depot')
+    expect(sinkOf(trace(chute, [port([0, 2, 0], 'minecraft:stone')]).result, '0,0,1', 'minecraft:stone')).toBe(1)
     // 取り出すファンネルの付いた半分に入れても同じ
     expect(sinkOf(trace(half({ facing: 'west', type: 'right' }), [port([1, 1, 1], 'minecraft:stone')]).result, '1,0,2', 'minecraft:stone')).toBe(1)
   })

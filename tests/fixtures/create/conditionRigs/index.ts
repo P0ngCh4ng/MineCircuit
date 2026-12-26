@@ -1,6 +1,7 @@
-// ゲームの条件（#279〜#286）を MineCircuit で確かめる試験台。どれも Create Astral 向け。
+// ゲームの条件（#279〜#286、アドオンの #364）を MineCircuit で確かめる試験台。どれも Create Astral 向け。
 import { BROKEN_LINK_RIGS } from './brokenLinks'
 import { CREATE_ADDITION_RIGS } from './createAddition'
+import { CREATE_ADDON_RIGS } from './createAddons'
 import { ITEM_RECEIVE_RIGS } from './itemReceive'
 import { JAM_FLUID_RIGS } from './jamsFluids'
 import { KINETIC_REDSTONE_RIGS } from './kineticRedstone'
@@ -14,4 +15,5 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...JAM_FLUID_RIGS,
   ...BROKEN_LINK_RIGS,
   ...CREATE_ADDITION_RIGS,
+  ...CREATE_ADDON_RIGS,
 ]
