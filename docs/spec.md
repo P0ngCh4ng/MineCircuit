@@ -197,17 +197,17 @@ Create だけで最初の公開をする（2026-12-03 に決めた。マイル�
 
 ### 試すためのデプロイ
 
-ブラウザ版を、決めた人だけが開ける場所に置いて試す（2026-12-25 に決めた）。誰でも開ける場所（GitHub Pages など）には、まだ置かない。
+ブラウザ版を、決めた人だけが開ける場所に置いて試す（2026-12-25 に決めた。入り方は 2026-12-27 に決め直した）。誰でも開ける場所（GitHub Pages など）には、まだ置かない。
 
 | 要件 | どう満たすか |
 | --- | --- |
-| 開けるのは許可した人だけ | Cloudflare Workers の静的ファイルに置き、Cloudflare Access の「All traffic」とメールアドレスの規則で守る。Access を有効にしてから、初めて置く |
+| 開けるのは許可した人だけ | Cloudflare Workers の静的ファイルの前に、入口（`trial/gate.ts`）を置く。招待したメールアドレスの許可リストにあるアドレスを入れた人だけが開ける。本人確認（メールの番号など）はしない。リストは Worker の secret（`ALLOWED_EMAILS`）に置き、リポジトリには書かない。鍵（`GATE_SECRET`）を変えると、全員が入り直しになる |
 | 外部へ通信しない | ビルドしたファイルに、外部を読む処理がないことを確かめた。CSP（`public/_headers`）で、自分以外への通信を止める |
 | Mod や Minecraft のファイルを含まない | ビルドしたファイルは、アプリのコードと CSS だけ（2026-12-25 に一覧で確かめた） |
 | 試験版と分かる | 下の状態表示に「試験版です」と出す（`VITE_TRIAL=1` でビルドしたときだけ） |
 | 検索に載せない | `X-Robots-Tag: noindex` と `robots.txt`。README からはリンクしない |
 
-置き方：Actions の `Trial`（`.github/workflows/trial.yml`）を手で動かす。シークレットの `API_TOKEN` と `ACCOUNT_ID` が要る。
+置き方：Actions の `Trial`（`.github/workflows/trial.yml`）を手で動かす。シークレットの `API_TOKEN` と `ACCOUNT_ID` が要る。Worker の secret の `ALLOWED_EMAILS` と `GATE_SECRET` がないと、誰も入れない。
 
 ### 次の候補
 
