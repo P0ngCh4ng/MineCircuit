@@ -61,7 +61,7 @@ describe('状態ごとの試験台', () => {
 
     it(`${c.catalog.name}：物の試験台は、モーターの向きや回転数がぶつからず、確かめる状態のブロックを含む`, { timeout: 120_000 }, async () => {
       const wrong: string[] = []
-      for (const r of c.itemRigs) {
+      for (const r of [...c.itemRigs, ...c.nbtRigs, ...c.fanRigs]) {
         const bp = r.build().toBlueprint()
         const result = await calc(bp, r.ports)
         if (result.issues.some((i) => /壊れ|衝突|逆向き/.test(i.message)) || (result.rotations ?? []).some((x) => x.rpm === 0)) wrong.push(r.id)
@@ -103,7 +103,7 @@ describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
       mkdirSync(dir, { recursive: true })
       const pack: CalcModpack | null = MODPACK_DIR ? await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load() : null
       const expected: unknown[] = []
-      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...[...c.itemRigs, ...c.fluidRigs, ...c.nbtRigs].map((x) => ({ ...x, actions: undefined, mode: undefined }))]) {
+      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...[...c.itemRigs, ...c.fluidRigs, ...c.nbtRigs, ...c.fanRigs].map((x) => ({ ...x, actions: undefined, mode: undefined }))]) {
         const fx = r.build()
         const bp = fx.toBlueprint()
         const result = await calc(bp, r.ports, pack, r.mode)

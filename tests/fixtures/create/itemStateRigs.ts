@@ -10,6 +10,7 @@ import { ResourceLocation } from '../../../src/domain/resourceLocation'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import type { VirtualPort } from '../../../src/calc/virtualPort'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
+import { fanLayouts } from './fanStateRigs'
 import { fluidLayouts } from './fluidStateRigs'
 import { cells, chest, depot, hopper, items, join, LAYOUTS, RPM, SIZE, transformLayout, type Cell, type Layout, type LayoutDef } from './itemLayouts'
 import { itemInput, motor, W } from './rigHelpers'
@@ -367,4 +368,17 @@ export function filterAmountRigs(dataVersion: number): ItemStateRig[] {
       touch: [null],
     }
   })
+}
+
+/** 扇風機の風で加工する試験台 */
+export function fanStateRigs(dataVersion: number): ItemStateRig[] {
+  const only = (item: string): RawNbt => nbt.compound({ Filter: stack(item, dataVersion), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) })
+  return fanLayouts(only).map((l) => ({
+    id: `fan-${l.name}`,
+    states: l.states,
+    title: `扇風機：${l.name}`,
+    build: () => toFixture(l.layout, '', dataVersion)!,
+    ports: l.layout.items.map((p, n) => ({ ...itemInput(at(p.pos), p.item, 1), id: `input-${n}` })),
+    touch: l.layout.items.map(() => l.touch),
+  }))
 }

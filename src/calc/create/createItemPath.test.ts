@@ -1218,6 +1218,37 @@ describe('物の通り道の分かれ道（#237）', () => {
     expect(sinkOf(result, '0,0,0', 'minecraft:stone')).toBe(1)
   })
 
+  it('[TP-HOPPER-COVERED] 真上がふさがれたホッパー：1.21.1 では落ちた物を拾わず、1.18.2 では拾う', () => {
+    const run = (above: string | null, dataVersion: number) => {
+      const fx = belt(blueprintFixture({ size: [4, 4, 1], dataVersion }), 0, 0, [0, 1, 2], 'east').place([3, 0, 0], 'minecraft:hopper', { facing: 'down', enabled: 'true' })
+      if (above) fx.place([3, 1, 0], above)
+      return trace(fx, [port([0, 0, 0], 'minecraft:stone')], speeds3(-24))
+    }
+    for (const above of ['create:encased_fan', 'minecraft:glass']) {
+      const covered = run(above, 3955).result
+      expect(at(covered, '3,0,0')).toBeUndefined()
+      expect(at(covered, '2,0,0')?.notes.join()).toContain('ふさいでいる')
+      expect(sinkOf(run(above, 2975).result, '3,0,0', 'minecraft:stone')).toBe(1)
+    }
+    for (const above of [null, 'minecraft:rail', 'create:chute']) {
+      const { result, log } = run(above, 3955)
+      expect(sinkOf(result, '3,0,0', 'minecraft:stone')).toBe(1)
+      expect(messages(log).join()).not.toContain('ふさがない形とした')
+    }
+    // 形の分からないブロックは仮定にする
+    for (const above of ['minecraft:enchanting_table', 'create:mechanical_saw', 'example:block']) {
+      const { result, log } = run(above, 3955)
+      expect(sinkOf(result, '3,0,0', 'minecraft:stone')).toBe(1)
+      expect(messages(log).join()).toContain(`真上の ${above} は、ホッパーをふさがない形とした`)
+    }
+    // 真上がファンネルなら、ふさがない
+    const drop = blueprintFixture({ dataVersion: 3955 })
+      .place([0, 1, 0], 'minecraft:chest', chest)
+      .place([1, 1, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' })
+      .place([1, 0, 0], 'minecraft:hopper', { facing: 'down', enabled: 'true' })
+    expect(sinkOf(trace(drop, [port([0, 1, 0], 'minecraft:stone')]).result, '1,0,0', 'minecraft:stone')).toBe(1)
+  })
+
   it('[TP-HOPPER] 2.5 個/秒までなら注記を出さない。先が空気なら、ただの入れ物', () => {
     const fx = blueprintFixture().place([0, 1, 0], 'minecraft:hopper', { facing: 'down', enabled: 'true' })
     const { result } = trace(fx, [port([0, 1, 0], 'minecraft:stone', 2)])
