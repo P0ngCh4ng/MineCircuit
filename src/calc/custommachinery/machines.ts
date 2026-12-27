@@ -23,6 +23,9 @@ export const CM_NAMESPACE = 'custommachinery'
 /** 機械のブロック。どの機械かは生データの `machineID` で決まる */
 export const MACHINE_BLOCK = 'custommachinery:custom_machine_block'
 
+/** 機械を Create の回転につなぐ Mod（Custom Machinery Create）の ID */
+export const KINETIC_MOD = 'custommachinerycreate'
+
 /** 回転のつながる機械の設定（Custom Machinery Create の `contraption`） */
 export interface MachineContraption {
   /** 止まっているときの消費（SU/RPM） */
@@ -81,8 +84,17 @@ function record(value: unknown): Readonly<Record<string, unknown>> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
-/** 機械の定義の JSON を読む（CM-DEFINITION・CM-STRESS-SIDES）。読めなければ null */
-export function readMachineDefinition(text: string): MachineDefinition | null {
+/** 回転のつながる設定を書いていない機械。どの面もつながる */
+const DEFAULT_CONTRAPTION: MachineContraption = {
+  baseImpact: 0,
+  sides: Object.fromEntries(RELATIVE_SIDES.map((s) => [s, true])) as Record<RelativeSide, boolean>,
+}
+
+/**
+ * 機械の定義の JSON を読む（CM-DEFINITION・CM-STRESS-SIDES）。読めなければ null。
+ * kinetic は、回転のつながる機械を足す Mod（Custom Machinery Create）が入っているか。入っていれば、設定を書いていない機械もつながる
+ */
+export function readMachineDefinition(text: string, kinetic: boolean): MachineDefinition | null {
   let json: Readonly<Record<string, unknown>> | null
   try {
     json = record(parseLenientJson(text))
@@ -91,8 +103,8 @@ export function readMachineDefinition(text: string): MachineDefinition | null {
   }
   if (!json) return null
   const components = Array.isArray(json.components) ? json.components.map(record) : []
-  const found = components.find((c) => c?.type === 'custommachinery:contraption' || c?.type === 'custommachinerycreate:contraption')
-  if (!found) return { contraption: null }
+  const found = components.find((c) => c?.type === 'custommachinery:contraption' || c?.type === 'contraption')
+  if (!kinetic || !found) return { contraption: kinetic ? DEFAULT_CONTRAPTION : null }
   const config = record(found.config)
   const mode = (side: string): boolean | null => {
     const value = config?.[side]
@@ -122,13 +134,13 @@ export function shaftFaces(contraption: MachineContraption, facing: Direction): 
 }
 
 /** 機械の定義のファイル（CM-DEFINITION）。`kubejs/data/` と、フォルダの `datapacks/`。後のものを使う */
-async function loadDefinition(pack: CalcModpack, id: string, dataPacks: readonly string[]): Promise<MachineDefinition | null> {
+async function loadDefinition(pack: CalcModpack, id: string, dataPacks: readonly string[], kinetic: boolean): Promise<MachineDefinition | null> {
   const colon = id.indexOf(':')
   const file = `data/${id.slice(0, colon)}/machines/${id.slice(colon + 1)}.json`
   let found: MachineDefinition | null = null
   for (const root of ['kubejs/', ...dataPacks.map((d) => `datapacks/${d}`)]) {
     const text = await pack.config(`${root}${file}`)
-    if (text !== null) found = readMachineDefinition(text) ?? found
+    if (text !== null) found = readMachineDefinition(text, kinetic) ?? found
   }
   return found
 }
@@ -150,12 +162,23 @@ async function loadBook(pack: CalcModpack | null): Promise<RecipeBook | null> {
   }
 }
 
+/**
+ * `#` 付きのタグを読めない版（1.18.2 の Custom Machinery）でのレシピ（CM-INGREDIENT）。
+ * 周りの形に使うとレシピごと読まず（null）、ブロックの条件のフィルターに使うとその項目だけを飛ばす
+ */
+function withoutHashTags(r: MachineRecipeSpec): MachineRecipeSpec | null {
+  if (r.structures.some((s) => Object.values(s.keys).some((k) => k.startsWith('#')))) return null
+  return { ...r, blocks: r.blocks.map((b) => ({ ...b, filter: b.filter.filter((f) => !f.startsWith('#')) })) }
+}
+
 /** 機械の ID → レシピ。優先度の大きい順（CM-RECIPE-ORDER）。同じなら本の並び */
 function recipesByMachine(book: RecipeBook | null): Map<string, MachineRecipeSpec[]> {
   const list = (book?.recipes ?? []).filter((r): r is ProcessingRecipe & { machine: NonNullable<ProcessingRecipe['machine']> } => r.machine !== undefined)
   const out = new Map<string, MachineRecipeSpec[]>()
   for (const r of [...list].sort((a, b) => b.machine.priority - a.machine.priority)) {
-    out.set(r.machine.id, [...(out.get(r.machine.id) ?? []), readMachineRecipe(r)!])
+    const spec = readMachineRecipe(r)!
+    const usable = book?.order?.minecraft === '1.18.2' ? withoutHashTags(spec) : spec
+    if (usable) out.set(r.machine.id, [...(out.get(r.machine.id) ?? []), usable])
   }
   return out
 }
@@ -183,8 +206,9 @@ export async function loadMachines(bp: Blueprint, pack: CalcModpack | null): Pro
   const definitions = new Map<string, MachineDefinition | null>()
   if (pack) {
     const dataPacks = await listDataPacks(pack)
+    const kinetic = pack.modIds?.().includes(KINETIC_MOD) ?? false
     for (const { id } of found) {
-      if (id !== null && !definitions.has(id)) definitions.set(id, await loadDefinition(pack, id, dataPacks))
+      if (id !== null && !definitions.has(id)) definitions.set(id, await loadDefinition(pack, id, dataPacks, kinetic))
     }
   }
   const machines = found.map((m) => ({
@@ -202,13 +226,15 @@ export async function loadMachines(bp: Blueprint, pack: CalcModpack | null): Pro
     parsed.set(text, known)
     return known
   }
+  // 上下にも向くブロックと機械のブロックは、形と一緒に回らない（CM-STRUCTURE）
+  const turnsFacing = (id: string) => id !== MACHINE_BLOCK && !(pack?.facesVertically?.(id) ?? false)
   const checks = new Map<string, MachineCheck>()
   return {
     machines,
     book,
     check(machine) {
       const key = KEY(machine.pos)
-      const known = checks.get(key) ?? checkMachine(machine, { bp, pos: machine.pos, facing: machine.facing, parse })
+      const known = checks.get(key) ?? checkMachine(machine, { bp, pos: machine.pos, facing: machine.facing, parse, turnsFacing })
       checks.set(key, known)
       return known
     },
@@ -245,7 +271,12 @@ function checkMachine(machine: Machine, around: MachineSurroundings): MachineChe
   return { usable, closest: usable.length > 0 ? null : closest }
 }
 
-/** 応力の条件を、今の回転数で満たすか（CM-STRESS-IN）。要る回転数は整数に切り捨てる */
+/** 動き続けるのに足りる回転数か（CM-STRESS-IN）。始めるとき（speedReached）と違い、要る回転数を切り捨てない */
+export function speedKept(requires: MachineStress | null, rpm: number | null): boolean {
+  return requires === null || Math.abs(rpm ?? 0) >= requires.speed
+}
+
+/** レシピを始められる回転数か（CM-STRESS-IN）。要る回転数は整数に切り捨てる */
 export function speedReached(requires: MachineStress | null, rpm: number | null): boolean {
   return requires === null || Math.abs(rpm ?? 0) >= Math.trunc(requires.speed)
 }

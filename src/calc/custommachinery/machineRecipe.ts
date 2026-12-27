@@ -50,7 +50,7 @@ export interface MachineRecipeSpec {
   readonly blocks: readonly MachineBlockCheck[]
   /** 応力を使う条件（requireSU） */
   readonly requires: MachineStress | null
-  /** 応力を作る（produceSU） */
+  /** 応力を作る（produceSU）。後に応力を使う条件があれば null */
   readonly produces: MachineStress | null
   /** 確かめない条件の名前 */
   readonly others: readonly string[]
@@ -116,8 +116,8 @@ function readBlockCheck(r: Requirement): MachineBlockCheck | null {
   if ((pos.length !== 6 && pos.length !== 3) || pos.some(Number.isNaN)) return null
   // 3つの数は、1マスだけ
   const [x1, y1, z1, x2, y2, z2] = (pos.length === 3 ? [...pos, ...pos] : pos) as [number, number, number, number, number, number]
-  const comparator = COMPARATORS[String(r.comparator ?? '>=').toUpperCase()]
-  if (!comparator) return null
+  // 読めない比べ方は、省略と同じ
+  const comparator = COMPARATORS[String(r.comparator).toUpperCase()] ?? '>='
   return {
     min: [Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2)],
     max: [Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2)],
@@ -166,10 +166,11 @@ export function readMachineRecipe(recipe: ProcessingRecipe): MachineRecipeSpec |
       ;(isOutput(r) ? outputs : inputs).push(flow)
       continue
     }
-    if (type === 'custommachinerycreate:contraption') {
+    if (type === 'custommachinery:contraption') {
       const stress = { speed: num(r.speed, 0), stress: num(r.stress, 0) }
-      if (isOutput(r)) produces = stress
-      else requires = stress
+      // 使う条件と作る条件が両方あれば、後に書いたものだけが回転に効く。使う条件の回転数は、どちらでも要る
+      produces = isOutput(r) ? stress : null
+      requires = isOutput(r) ? requires : stress
       continue
     }
     const structure = type === 'custommachinery:structure' ? readStructure(r) : null

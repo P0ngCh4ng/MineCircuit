@@ -57,6 +57,18 @@ describe('Modpack', () => {
     expect(pack.namespaces).toEqual(['x', 'y'])
   })
 
+  it('[CM-STRUCTURE] 上下にも向くブロックを、ブロック状態の定義の facing から見分ける。定義がなければ false', () => {
+    const blockStates = {
+      'x:six': { variants: { 'facing=north': { model: 'm' }, 'facing=up': { model: 'm' } } },
+      'x:later': { variants: { 'extended=true,facing=down': { model: 'm' } } },
+      'x:parts': { multipart: [{ when: { facing: 'north|up' }, apply: { model: 'm' } }] },
+      'x:four': { variants: { 'facing=north': { model: 'm:up' }, 'facing=south': { model: 'm:down' } } },
+      'x:other': { variants: { 'horizontal_facing=up': { model: 'm' }, 'up=true': { model: 'm' } } },
+    }
+    const pack = new Modpack([summary('a.jar', { blockStates })], null)
+    expect(['x:six', 'x:later', 'x:parts', 'x:four', 'x:other', 'x:none'].map((id) => pack.facesVertically(id))).toEqual([true, true, true, false, false, false])
+  })
+
   it('jar の中の問題を problems に入れる。source がなければ config は null', async () => {
     const pack = new Modpack([summary('a.jar', { problems: ['p1'] })], null, [{ jar: 'z.jar', message: 'm' }])
     expect(pack.problems).toEqual([

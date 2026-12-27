@@ -44,6 +44,8 @@ export function createCalcWorkerHost(registry: PluginRegistry, post: (message: F
   /** Worker の中の Modpack の代理。設定ファイルは画面側に問い合わせる */
   function packProxy(info: PackInfo, requestId: number): CalcModpack {
     const namespaces = new Set(info.namespaces)
+    const mods = info.mods
+    const vertical = info.verticalFacing && new Set(info.verticalFacing)
     return {
       // 設計図に出てくる namespace についてだけ答える。それ以外は false
       hasNamespace: (ns) => namespaces.has(ns),
@@ -60,6 +62,8 @@ export function createCalcWorkerHost(registry: PluginRegistry, post: (message: F
           post({ type: 'list', requestId, callId, path })
         }),
       recipeBook: () => recipesOf(info, requestId),
+      ...(mods ? { modIds: () => mods } : {}),
+      ...(vertical ? { facesVertically: (id) => vertical.has(id) } : {}),
     }
   }
 

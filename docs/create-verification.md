@@ -123,7 +123,7 @@ Create の全部のブロックは、jar の `assets/create/blockstates/` に1�
 - 扇風機の風：物を押し流す動きと、シュートにつないだ扇風機。
 - 液体の管の 7 状態：つながりが2つより少ない管。ゲームがまっすぐな形に直すので残らない。
 - 液体タンクの `shape`・`top`・`bottom`・`light_level` は見た目だけで、計算は読まない。信号だけのブロック（レッドストーンリンク・ニキシー管など）は、計算が信号をたどらないので比べる値がない。どちらも上の表に入れない。
-- アドオンの回らないブロックと、Custom Machinery：状態ごとの試験台がなく、上の表にも入れていない。
+- アドオンの回らないブロック：状態ごとの試験台がなく、上の表にも入れていない。Custom Machinery は下の「Custom Machinery の機械をゲームと比べる」。
 - 生データの項目（フィルター、トンネルの分け方など）の値の全部。真鍮のファンネルのフィルターの数（`filterAmountRigs`。5 個）だけは試験台がある。
 
 書き出し方（.nbt、`expected.json`、試験台がない状態の `missing.json` を、版ごとのフォルダに置く）：
@@ -230,6 +230,37 @@ node scripts/gameCheck/cannon.mjs "<サーバーのフォルダ>" "<書き出す
 - キャノンは `powered_shaft`（回っている蒸気エンジンの軸）を置かない。対応するアイテムがないため。そこは空きのまま残り、手でシャフトを置く。設計図の側がふつうの `shaft` なら置かれ、エンジンが `powered_shaft` に変える。どちらの版でも同じ。
 - キャノンが組み直したベルトは、`facing`・`part`・`slope` の上りと下りが元と逆になることがある。A と B で同じように変わる。
 - タンクの窓は、印刷すると元と変わる。A と B で同じように変わる。
+
+### Custom Machinery の機械をゲームと比べる
+
+機械の規則（`CM-…`）を、自作の機械で比べる。機械の定義・レシピ・KubeJS のスクリプトは `tests/fixtures/custommachinery/machineRigs.ts` で作る（Modpack のものは写さない）。試験台ごとに別の機械を使うので、レシピは混ざらない。ゲームからは、機械が動かしているレシピの ID と、周りの軸の回転数・応力を読む。
+
+```
+MINECIRCUIT_MACHINES_OUT="<書き出すフォルダ>" MINECIRCUIT_MODPACK="<サーバーのフォルダ>" npx vitest run tests/verification/machineRigsExport.test.ts
+node scripts/gameCheck/run.mjs "<サーバーのフォルダ>" "<書き出すフォルダ>" "<報告の .json>"
+```
+
+`run.mjs` は、書き出したフォルダの `kubejs/` をサーバーに写してから起動し、終わったら消す。
+
+2026-12-27 の結果（Create Astral のサーバー。Custom Machinery 0.8.9・Custom Machinery Create 1.0.2・KubeJS 1802.5.5）：
+
+| 種類 | 試験台 | 違い |
+| --- | --- | --- |
+| 周りの形とブロックの書き方（4向き） | 137 | 0 |
+| ブロックの数の条件 | 74 | 0 |
+| レシピの読み方・優先度・KubeJS | 33 | 0 |
+| 軸の口（4向き × 6面） | 105 | 0 |
+| 応力を使う・作る | 50 | 0 |
+| 物・液体・電気の条件（JSON と KubeJS） | 30 | 0 |
+
+- 最初の比較では違いが 85 個あった。直した誤りは custom-machinery.md の規則に反映した。主なものは次のとおり。
+  - 定義に `contraption` がない機械も、どの面でも回転を伝える。計算では回らないとしていた。
+  - JSON の応力の条件の種類は `custommachinery:contraption`。計算は `custommachinerycreate:contraption` を待っていて、JSON で書いた応力のレシピを読めなかった。
+  - 樽やモーターのように上下にも向くブロックの `facing` は、形と一緒に回らない。
+  - 応力を使わないレシピが先に動く機械で、応力を使うレシピの応力を数えていた。
+- 逆向きの動力源がぶつかる 3 個は、置く順で結果が変わるので比べていない。
+- 定義の置き場所は `kubejs/data/` だけを比べた。`datapacks/` と、両方にあるときにどちらを使うかは比べていない。
+- 回数と量（`CM-TIME`）は比べていない。画面には「ゲームで未確認」と出す。
 
 ### 置き方をゲームと比べる
 

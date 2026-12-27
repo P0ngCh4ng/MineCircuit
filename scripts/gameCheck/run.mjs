@@ -5,11 +5,12 @@
 // - サーバーのフォルダ：setup.mjs が用意したもの。リポジトリの外に置く。
 //   eula.txt は利用者が自分で同意して置く。このスクリプトは書かない。
 // - 試験台のフォルダ：tests/verification/createTestRigsExport.test.ts が書き出したもの（.nbt と expected.json）。
+//   中に kubejs/ があれば、サーバーに写してから起動する（Custom Machinery の機械の定義とレシピ）。
 // - 用意から比較まで続けて行うのは check.mjs。
 // - 環境変数 SETTLE_SECONDS で置いてから読むまでの秒数を変えられる。ゲームの中の秒数（20 tick で1秒）で数える。
 //   GAME_PORT でサーバーのポートを変えられる。2つのサーバーを同時に動かすときに要る。
 import { spawn } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { compareItems, compareRig, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
@@ -56,6 +57,10 @@ const structures = join(pack, 'data', 'rigs', modern ? 'structure' : 'structures
 mkdirSync(structures, { recursive: true })
 writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: modern ? 48 : 9, description: 'MineCircuit' } }))
 for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(structures, `${r.id}.nbt`))
+// 試験台が使う機械の定義・レシピ・スクリプト（machineRigsExport.test.ts が書き出す）。前の回のものは残さない
+const scripts = join(server, 'kubejs')
+rmSync(scripts, { recursive: true, force: true })
+if (existsSync(join(rigsDir, 'kubejs'))) cpSync(join(rigsDir, 'kubejs'), scripts, { recursive: true })
 writeFileSync(
   join(server, 'server.properties'),
   [
@@ -181,7 +186,7 @@ try {
     const r = placements[i].rig
     const o = rigOrigin(i)
     const from = log.length
-    for (const b of r.blocks) {
+    for (const b of r.machine ? [...r.blocks, r.machine] : r.blocks) {
       const at = b.pos.map((v, k) => v + o[k]).join(' ')
       send(`execute if block ${at} ${b.id} run data get block ${at}`)
       // 蒸気エンジンにつながった軸は、別のブロックに変わる
@@ -299,4 +304,6 @@ try {
   if (child.exitCode === null) send('stop')
   await exited
   clearTimeout(killer)
+  // 残すと、次に書き出すときに、計算がこのレシピを読む
+  rmSync(scripts, { recursive: true, force: true })
 }
