@@ -6,7 +6,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { CalcMode, CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
+import { createBuiltinRegistry } from '../../src/calc/builtinPlugins'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
+import { runPlugins } from '../../src/calc/pluginRegistry'
 import type { VirtualPort } from '../../src/calc/virtualPort'
 import type { Blueprint } from '../../src/domain/blueprint'
 import type { Vec3 } from '../../src/domain/vec3'
@@ -14,6 +16,7 @@ import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScript
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { expectedBlocks } from './expectedBlocks'
 import { NodeFileSource } from './nodeFileSource'
+import { addonCoverage } from './addonCoverage'
 import { STATE_COVERAGE, type StateCoverage } from './stateCoverage'
 
 const OUT = process.env.MINECIRCUIT_STATES_OUT ?? ''
@@ -29,6 +32,13 @@ const CONTAINERS = new Set(['minecraft:chest', 'minecraft:barrel', 'minecraft:ho
 
 const calc = (bp: Blueprint, ports: readonly VirtualPort[] = [], pack: CalcModpack | null = null, mode: CalcMode = 'saved') =>
   runCreateStress(bp, { pack, ports: [...ports], mode })
+
+/** アプリと同じ組（アドオンの表つき）で計算する */
+async function calcWithAddons(bp: Blueprint, pack: CalcModpack | null = null): Promise<CalcResult> {
+  const [create] = await runPlugins(createBuiltinRegistry(), bp, pack, [], 'saved')
+  if (create?.status !== 'ok') throw new Error('Create の計算に失敗した')
+  return create.result
+}
 
 /** 物を入れる位置と、入れ物ごとに届くと計算した物 */
 function itemRun(bp: Blueprint, result: CalcResult, ports: readonly VirtualPort[], touch: readonly (Vec3 | null)[]) {
@@ -83,6 +93,25 @@ describe('状態ごとの試験台', () => {
     })
   }
 
+  it('アドオンの回るブロックのすべての状態に、試験台か、ない理由がある。どの試験台でも、確かめるブロックが計算の上で回る', { timeout: 120_000 }, async () => {
+    for (const c of STATE_COVERAGE) {
+      const addons = await addonCoverage(c.catalog.name)
+      expect([...addons.missing].filter(([, reason]) => reason === '')).toEqual([])
+      expect(new Set(addons.rigs.map((r) => r.id)).size).toBe(addons.rigs.length)
+      const still: string[] = []
+      for (const r of addons.rigs) {
+        const bp = r.build().toBlueprint()
+        const turning = new Set(((await calcWithAddons(bp)).rotations ?? []).filter((x) => x.rpm !== 0).map((x) => bp.get(x.pos)!.key))
+        if (!r.states.every((s) => turning.has(s))) still.push(r.id)
+      }
+      expect(still).toEqual([])
+      const doc = readFileSync(join(process.cwd(), 'docs', 'create-verification.md'), 'utf8').split('\n')
+      const { length } = addons.states
+      const cells = [length, length - addons.missing.size, addons.missing.size, addons.rigs.length]
+      expect(doc.find((l) => l.startsWith(`| ${c.catalog.name} のアドオン |`))).toBe(`| ${c.catalog.name} のアドオン | ${cells.join(' | ')} |`)
+    }
+  })
+
   it('液体を通すブロックのすべての状態に、試験台か、ない理由がある', () => {
     for (const c of STATE_COVERAGE) {
       expect([...c.fluidMissing].filter(([, reason]) => reason === '')).toEqual([])
@@ -103,10 +132,11 @@ describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
       mkdirSync(dir, { recursive: true })
       const pack: CalcModpack | null = MODPACK_DIR ? await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load() : null
       const expected: unknown[] = []
-      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...[...c.itemRigs, ...c.fluidRigs, ...c.nbtRigs, ...c.fanRigs].map((x) => ({ ...x, actions: undefined, mode: undefined }))]) {
+      const addons = (await addonCoverage(c.catalog.name)).rigs.map((x) => ({ ...x, ports: [], touch: [], addon: true }))
+      for (const r of [...addons, ...c.rigs.map((x) => ({ ...x, ports: [], touch: [], addon: false })), ...[...c.itemRigs, ...c.fluidRigs, ...c.nbtRigs, ...c.fanRigs].map((x) => ({ ...x, actions: undefined, mode: undefined, addon: false }))]) {
         const fx = r.build()
         const bp = fx.toBlueprint()
-        const result = await calc(bp, r.ports, pack, r.mode)
+        const result = r.addon ? await calcWithAddons(bp, pack) : await calc(bp, r.ports, pack, r.mode)
         writeFileSync(join(dir, `${r.id}.nbt`), await fx.toNbtBytes())
         expected.push({
           id: r.id,
@@ -122,7 +152,7 @@ describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
         })
       }
       writeFileSync(join(dir, 'expected.json'), JSON.stringify(expected, null, 1), 'utf8')
-      const missing = [...c.missing, ...c.itemMissing].map(([state, reason]) => ({ state, reason }))
+      const missing = [...c.missing, ...c.itemMissing, ...c.fluidMissing].map(([state, reason]) => ({ state, reason }))
       writeFileSync(join(dir, 'missing.json'), JSON.stringify(missing, null, 1), 'utf8')
     })
   }

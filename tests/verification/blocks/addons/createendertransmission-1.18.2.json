@@ -1,0 +1,31 @@
+{
+  "source": "wtW8g4TG-createendertransmission-2.0.6-1.18.2-fabric.jar",
+  "namespace": "createendertransmission",
+  "blocks": {
+    "createendertransmission:chunk_loader": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createendertransmission:energy_transmitter": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createendertransmission:fluid_transmitter": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createendertransmission:item_transmitter": {
+      "kind": "variants",
+      "properties": {}
+    }
+  }
+}

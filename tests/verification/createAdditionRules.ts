@@ -29,7 +29,7 @@ export const CA_RULES: Readonly<Record<string, Rule>> = {
   'CA-PROFILE': app('設計図の DataVersion で版を選ぶ'),
   'CA-KIN-MOTOR': jar('電気モーターのブロックの回転軸・軸の口と、設定の max_stress', BD),
   'CA-KIN-ALTERNATOR': jar('発電機のブロックの回転軸・軸の口と、設定の max_stress', BD),
-  'CA-KIN-ROLLING-MILL': jar('圧延機のブロックの回転軸・軸の口と、設定の rolling_mill_stress'),
+  'CA-KIN-ROLLING-MILL': jar('圧延機のブロックの回転軸・軸の口と、設定の rolling_mill_stress', BD),
   'CA-MOTOR-SPEED': jar(`${MOTOR}.addBehaviours（ScrollValue の初期値）、Create の GeneratingKineticBlockEntity.convertToDirection`),
   'CA-MOTOR-ACTIVE': jar(`${MOTOR}.tick（active・powered）`),
   'CA-MOTOR-FEED': app(`${MOTOR}.tick（2 × 消費を超えないと回し始めない）から、電気の入口と出どころのないモーターを回さないとした`),
