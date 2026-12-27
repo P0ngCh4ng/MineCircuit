@@ -17,7 +17,8 @@ const CHANCES: readonly (readonly [number, string])[] = [
   [1, 'cake pumpkin_pie'],
 ]
 
-const COMPOSTABLES: ReadonlyMap<string, number> = new Map(
+/** 堆肥にできる物 → 確率 */
+export const COMPOSTABLES: ReadonlyMap<string, number> = new Map(
   CHANCES.flatMap(([chance, names]) => names.split(' ').map((n) => [`minecraft:${n}`, chance] as const)),
 )
 

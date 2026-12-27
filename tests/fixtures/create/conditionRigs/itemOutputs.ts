@@ -138,7 +138,7 @@ const tunnelData = (extra: Record<string, NbtTag>): RawNbt =>
     ...extra,
   })
 
-const filterAt = (side: number, item: string): RawNbt =>
+export const filterAt = (side: number, item: string): RawNbt =>
   tunnelData({ Filters: nbt.list('compound', [nbt.compound({ Side: nbt.int(side), Filter: nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) }) })]) })
 
 const ARM_BELTS: readonly { readonly z: number; readonly label: string; readonly stuck: boolean }[] = [
