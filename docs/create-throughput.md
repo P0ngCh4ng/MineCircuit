@@ -324,6 +324,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | --- | --- |
 | Minecraft 本体の jar の `data/minecraft/recipes/`（1.21 は `recipe/`） | 扇風機に使う料理のレシピ（かまど・溶鉱炉・燻製器）と、メカニカルクラフターに使う作業台のレシピ（#235）。同じ ID なら Mod の jar を優先 |
 | Mod の jar の `data/<namespace>/recipes/`（1.21 は `recipe/`） | Mod が持つレシピ |
+| Create 6 が起動のときに作るもの | 木を切るレシピと、コンクリートパウダーを洗うレシピ（下の `TP-RECIPE-RUNTIME`。#376）。jar にはない |
 | Modpack の `kubejs/data/<namespace>/recipes/` | KubeJS のデータパックで足したレシピ。同じ ID なら jar より優先 |
 | 選んだワールドの `saves/<ワールド>/datapacks/`、データパックを足す Mod のフォルダ | データパック（下の `TP-RECIPE-DATAPACKS`。#334）。同じ ID なら jar より優先。kubejs/data/ との順は版で決まる |
 | Modpack の `kubejs/server_scripts/` | KubeJS のスクリプト。作り物の KubeJS の上で動かし、レシピを足す・消す・置き換える操作を集めて、上の2つに当てはめる（下の「KubeJS のスクリプトのレシピ」。#145） |
@@ -345,6 +346,18 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 読む種類を足したときは、保存してある Modpack の読み込みの結果を読み直す（保存の鍵の版を上げる）。
 - 条件付きのレシピ（`conditions`、`fabric:load_conditions`）の条件は見ない。
 - KubeJS のスクリプト（`kubejs/server_scripts/`）で足した・変えたレシピは、スクリプトを動かして集める（下の「KubeJS のスクリプトのレシピ」）。手元の Create Astral は、Create の処理のレシピのほとんどをスクリプトで足している（2026-10-29 に確認。石臼 約 49・粉砕 約 77・ソー 約 49・ミキサー 約 361・プレス 約 14・圧縮 約 97。`kubejs/data/` のレシピ JSON は 52 個だけ）。
+
+`TP-RECIPE-RUNTIME` Create 6 が起動のときに作るレシピ（#376）。Create 6 は、登録にあるアイテムの名前からレシピを作り、データパックとして足す（`RuntimeDataGenerator`）。jar にはないので、同じ規則で作る。Create 0.5.1 にはない。できる物が登録になければ作らない。
+
+- 木を切る（`create:cutting`、50 tick）。木の名前は、終わりが `_log`・`_wood`・`_stem`・`_hyphae`・`_block`・`wood` のもの。
+  - 樹皮を剥いだもの（`stripped_oak_log`、`oak_log_stripped`）がある木：原木 → 剥いだ原木 1個、剥いだ原木 → 板材 6個（終わりが `_block` なら 3個）。原木から直接は板材にならない。
+  - 剥いだものがない木：原木をタグ `create:runtime_generated/compat/<namespace>/<木の名前>` に入れ、このタグ → 板材（個数は同じ）。
+  - 板材 → 階段 1・ハーフブロック 2・フェンス 1・フェンスゲート 1・ドア 1・トラップドア 1・感圧板 1・ボタン 1・看板 1。
+  - 板材の名前が違うもの：`ars_nouveau:blue_archwood` は `archwood`、`deeperdarker:blooming` は `bloom`。Botania の階段とハーフブロックは `<木>_planks_stairs`・`<木>_planks_slab`。
+- コンクリートパウダーを洗う（`create:splashing`）と、コンクリート 1個。ゲームはブロックのクラスで選ぶ。クラスはファイルから分からないので、`minecraft:<色>_concrete_powder` だけを作る。Mod のコンクリートパウダーのものは作らない。
+- 登録にあるかは、翻訳のキー・アイテムのモデル・ブロックの状態の定義で見る（`TP-KJS-TAGS` と同じ手がかり）。
+- ID は `create:cutting/runtime_generated/compat/<namespace>/<材料>_to_<できる物>`。レシピのファイルの数（`TP-RECIPE-ORDER`）にも入れる。KubeJS のスクリプトは、これにも当てはまる。
+- Create 6.0.10 と Crafts & Additions だけのサーバーで、ゲームのログの数（157）と、作った数が同じだった。ソーで原木が剥いだ原木になることも、試験台 8 個でゲームと同じだった（2026-12-27）。板材から先とコンクリートは、ゲームで動かして比べていない。
 
 `TP-RECIPE-DATAPACKS` データパック（#334）。読むのは利用者が選んだ Modpack のフォルダの中だけ。
 
@@ -1363,6 +1376,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | ベイスンの同じ材料の数のレシピの順（`TP-BASIN-ORDER`） | `getRecipes()` の `HashSet`（決まらない） | `RecipeTrie`（決まらない） |
 | 組み立て工程の段に書いたスクリプトのレシピ（`TP-KJS-SEQ`） | kubejs-create の版（1802・1902・2001）に合わせる（#340） | 1.21.1 の kubejs-create に合わせる |
 | スクリプトのレシピの処理時間の初期値（`TP-KJS-PROCESSING-TIME`） | 1.18.2 は 100。1.19.2・1.20.1 は粉砕・ソー・石臼は 100、ほかは 0 | 粉砕・ソー・石臼は 100、ほかは 0 |
+| 起動のときに作るレシピ（`TP-RECIPE-RUNTIME`） | ない | 木を切る、コンクリートパウダーを洗う |
 | データパックを足す Mod（`TP-RECIPE-DATAPACKS`） | 調べていない（読まない） | OpenLoader 21.1.5 のフォルダを読む |
 | kubejs/data/ とデータパックの順（`TP-RECIPE-DATAPACKS`） | kubejs/data/ がいちばん上 | 最後の zip のパックのすぐ上 |
 | 量を書かない液体（`TP-KJS-FLUIDS`） | Forge は 1000、Fabric は 81000（1.19.2・1.20.1 も同じ） | 1000 |
@@ -1380,6 +1394,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - チェーンコンベアとパッケージ（Create 6.0 だけにある）。
 - 液体の出どころが尽きること。行き先のうち、使う量の決まらないもの（ポータブル液体インターフェース・ほかの Mod のブロック・ホースプーリー。受け取り続けるとする。`TP-PUMP-SHARE` の c の 7・8）。
 - 暑い次元（ネザー）で、開いた口の水が消え続けること（暑い次元でないとする。`TP-PUMP-OPEN-SINK`）。
+- Mod が足したコンクリートパウダーを洗うレシピ（`TP-RECIPE-RUNTIME`）。
 - 選んでいないワールドのデータパックと、OpenLoader（1.21.1 のもの）のほかのデータパックを足す Mod のレシピ（`TP-RECIPE-DATAPACKS`）。
 - KubeJS のスクリプトのうち、上の「KubeJS のスクリプトのレシピ」の表にない呼び出しで作るレシピ（`forEachRecipe` でほかの種類から作るもの、Java のクラスを使うものなど）。
 - 動く仕掛け（Contraption）のドリルやハーベスター。
