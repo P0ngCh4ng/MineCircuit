@@ -11,7 +11,7 @@ import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidIngredient, ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
 import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
 import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientUses, machineRecipes, type RecipeSettings } from './machineRecipes'
-import { letsMachineThrough } from './collision'
+import { isFullCube, letsMachineThrough } from './collision'
 import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
 import { createTags, type CreateTags } from './createBlockTags'
 import { pathNumber } from './createUnverified'
@@ -422,6 +422,9 @@ export function lineSummary(line: LineFlow): CalcSummaryItem {
     pos: [b.pos[0], b.pos[1], b.pos[2]],
   })
 }
+
+/** 1.20.5 の DataVersion。1.18.2 のホッパーはふさがれても拾い、1.21.1 は拾わない。間のどの版で変わったかは調べていない */
+const COVERED_HOPPER_DATA_VERSION = 3837
 
 /** デポの枠の数（置いた物の1つと、できた物の8つ） */
 const DEPOT_SLOTS = 9
@@ -2543,7 +2546,11 @@ class ItemTracer {
       return undefined
     }
     // ベルトが前に放り出した物を、ホッパーが吸い込む（TP-RECEIVE-BELT。ゲームで確かめた）
-    if (id === 'minecraft:hopper') return face
+    if (id === 'minecraft:hopper') {
+      if (this.hopperTakesDrops(target)) return face
+      this.stop(src, `真上のブロックがホッパー（${posText(target)}）をふさいでいるので、ホッパーは放り出された物を拾わない`)
+      return undefined
+    }
     if (entry === 'refuse') {
       this.stop(src, `${id}（${posText(target)}）はこの向きからは受け取らないので、物はここで止まる`)
       return undefined
@@ -2554,7 +2561,20 @@ class ItemTracer {
 
   /** pos のブロックが、上から落ちてきた物を拾うか（TP-RECEIVE-DROP。自分に入った物を処理するアドオンの機械も拾う） */
   private picksUp(pos: Vec3, state: BlockState): boolean {
+    if (state.id.toString() === 'minecraft:hopper') return this.hopperTakesDrops(pos)
     return picksUpDropped(state) || addonView(this.env.bp)?.itemMachineAt(pos)?.place === 'self'
+  }
+
+  /**
+   * ホッパー pos が、上に落ちた物を拾うか（TP-HOPPER-COVERED）。1.21.1 では、真上が1ブロック全部の形なら拾わない。
+   * 形の分からないブロックは、ふさがないとして仮定に載せる
+   */
+  private hopperTakesDrops(pos: Vec3): boolean {
+    if (this.env.bp.dataVersion < COVERED_HOPPER_DATA_VERSION) return true
+    const above = this.env.bp.get(addVec3(pos, [0, 1, 0]))
+    const full = isFullCube(above)
+    if (full === null) this.env.log.add(`真上の ${above!.id.toString()} は、ホッパーをふさがない形とした。1ブロック全部の形なら、ホッパーは落ちた物を拾わない`, pos)
+    return full !== true
   }
 
   // ---- レシピ ----

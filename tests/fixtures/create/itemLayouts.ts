@@ -64,7 +64,7 @@ function belt(z = 4): Cell[] {
   if (plan === null || typeof plan === 'string') throw new Error(`ベルトを掛けられません：${plan}`)
   return plan.segments.map((s) => ({ pos: s.pos, state: s.after.state!, ...(s.after.blockEntity ? { nbt: s.after.blockEntity } : {}) }))
 }
-const BELT = belt()
+export const BELT = belt()
 const BELT_2 = belt(5)
 
 /** ケースを付けたベルト（トンネルを載せる。TP-TUNNEL-CASING） */

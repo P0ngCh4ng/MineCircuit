@@ -211,7 +211,9 @@ try {
           }
           if (d.touch) {
             const [tx, ty, tz] = d.touch
-            send(`summon minecraft:item ${x + tx} ${y + ty - 0.125} ${z + tz} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},NoGravity:1b,Motion:[0.0,0.0,0.0]}`)
+            // デポとベルトは、落ちて触れた物だけを受け取る。ファンネルは口に触れた物を取り込むので、点に浮かせる
+            const falls = d.id === 'create:depot' || d.id === 'create:belt'
+            send(`summon minecraft:item ${x + tx} ${y + ty - (falls ? 0 : 0.125)} ${z + tz} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},NoGravity:${falls ? 0 : 1}b,Motion:[0.0,0.0,0.0]}`)
             continue
           }
           send(`summon minecraft:item ${x + 0.5} ${y + 1.2} ${z + 0.5} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},Motion:[0.0,0.0,0.0]}`)
