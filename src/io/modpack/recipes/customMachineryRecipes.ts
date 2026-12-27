@@ -7,6 +7,8 @@ import { isObject, type MachineRecipe, type ProcessingRecipe, type RecipeFormat,
 
 const NAMESPACE = 'custommachinery'
 const TYPE = 'custom_machine'
+/** 応力の条件（Custom Machinery Create）。Mod の ID ではなく Custom Machinery の namespace で登録される */
+const CONTRAPTION = `${NAMESPACE}:contraption`
 
 type Requirement = Readonly<Record<string, unknown>>
 
@@ -17,6 +19,18 @@ function requirementType(value: string): string {
 
 function isMode(r: Requirement, mode: 'input' | 'output'): boolean {
   return typeof r.mode === 'string' && r.mode.toLowerCase() === mode
+}
+
+/** 応力の条件の回転数か応力が負の数か */
+function negativeStress(r: Requirement): boolean {
+  return r.type === CONTRAPTION && [r.speed, r.stress].some((v) => typeof v === 'number' && v < 0)
+}
+
+/** 周りの形に機械（m）がないか、書き方のない文字があるか。形として読めないものは false */
+function isBrokenStructure(r: Requirement): boolean {
+  if (r.type !== `${NAMESPACE}:structure` || !Array.isArray(r.pattern) || !isObject(r.keys)) return false
+  const letters = new Set((r.pattern.flat() as unknown[]).flatMap((row) => (typeof row === 'string' ? [...row] : [])))
+  return !letters.has('m') || [...letters].some((c) => c !== ' ' && c !== 'm' && !Object.hasOwn(r.keys as object, c))
 }
 
 function positive(value: unknown): number | null {
@@ -62,9 +76,13 @@ function read(id: string, _type: string, data: Record<string, unknown>): Process
   const list = Array.isArray(data.requirements) ? data.requirements : []
   const requirements: Requirement[] = []
   for (const r of list) {
-    // 読めない条件が1つでもあれば、ゲームはレシピを読まない
-    if (!isObject(r) || typeof r.type !== 'string') return null
-    requirements.push({ ...r, type: requirementType(r.type) })
+    // 種類を読めない条件は、ゲームがその条件だけを飛ばす
+    if (!isObject(r) || typeof r.type !== 'string') continue
+    const requirement: Requirement = { ...r, type: requirementType(r.type) }
+    if (negativeStress(requirement)) continue
+    // 機械（m）のない形と、書き方のない文字がある形は、レシピごと読まない
+    if (isBrokenStructure(requirement)) return null
+    requirements.push(requirement)
   }
   const priority = typeof data.priority === 'number' ? Math.trunc(data.priority) : 0
   return withRequirements({ id, duration: Math.trunc(data.time) }, { id: withNamespace(data.machine), priority, requirements })
@@ -127,24 +145,31 @@ function energyRequirement(type: 'energy' | 'energy_per_tick', mode: 'input' | '
 
 /** Custom Machinery Create の `.requireSU(回転数, 応力)`・`.produceSU(…)`。応力は 1 RPM あたり。書かなければ 0 */
 function stressRequirement(mode: 'input' | 'output') {
-  return adds(([speed, stress]) =>
-    typeof speed === 'number' ? { type: 'custommachinerycreate:contraption', mode, speed, stress: typeof stress === 'number' ? stress : 0 } : null,
-  )
+  return adds(([speed, stress]) => {
+    if (typeof speed !== 'number') return null
+    const requirement = { type: CONTRAPTION, mode, speed, stress: typeof stress === 'number' ? stress : 0 }
+    return negativeStress(requirement) ? null : requirement
+  })
 }
 
 function structureRequirement(destroy: boolean) {
   return adds(([pattern, keys]) => {
     const plain = { pattern: toPlainJson(pattern), keys: toPlainJson(keys) }
     if (!Array.isArray(plain.pattern) || !isObject(plain.keys)) return null
-    return { type: cm('structure'), ...plain, ...(destroy ? { destroy: true } : {}) }
+    const requirement = { type: cm('structure'), ...plain, ...(destroy ? { destroy: true } : {}) }
+    return isBrokenStructure(requirement) ? null : requirement
   })
 }
+
+/** requireBlock の比べ方。ほかの文字はゲームが投げる */
+const COMPARATOR = /^(?:>>|>=|==|<=|<<|greater|greater_or_equals|equals|lesser_or_equals|lesser)$/i
 
 /** `requireBlock(フィルター, 許すか, x1, y1, z1, x2, y2, z2, 個数?, 比べ方?)` */
 const requireBlock = adds(([filter, whitelist, ...rest]) => {
   const pos = rest.slice(0, 6)
   if (!Array.isArray(filter) || pos.length < 6 || !pos.every((v) => typeof v === 'number')) return null
   const [amount, comparator] = rest.slice(6)
+  if (typeof comparator === 'string' && !COMPARATOR.test(comparator)) return null
   return {
     type: cm('block'),
     mode: 'input',

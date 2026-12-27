@@ -60,6 +60,7 @@ describe('ModpackLoader', () => {
       ['gears', 'Gears', '1.0', 'a-gears.jar'],
       ['pipes', 'Pipes', '2.0', 'b-pipes.jar'],
     ])
+    expect(pack.modIds()).toEqual(['gears', 'pipes'])
     expect(pack.jarCount).toBe(2)
     expect(pack.namespaces).toEqual(['gears', 'pipes'])
     expect(pack.hasNamespace('gears')).toBe(true)

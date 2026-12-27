@@ -15,6 +15,10 @@ export interface PackInfo {
    * 省略なら覚えない
    */
   readonly packKey?: number
+  /** Modpack の Mod の ID。省略なら分からない */
+  readonly mods?: readonly string[]
+  /** 設計図にあるブロックのうち、上下にも向くもの。省略なら分からない */
+  readonly verticalFacing?: readonly string[]
 }
 
 /** 画面 → Worker */

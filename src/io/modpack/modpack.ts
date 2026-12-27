@@ -350,6 +350,16 @@ export class Modpack {
     return this.blockStates.get(`${id.namespace}:${id.path}`) ?? null
   }
 
+  /** 入っている Mod の ID */
+  modIds(): string[] {
+    return this.mods.map((m) => m.modId)
+  }
+
+  /** そのブロックが上下にも向くか（ブロック状態の定義の `facing` に up・down がある）。定義がなければ false */
+  facesVertically(id: string): boolean {
+    return /"facing":"[^"]*\b(?:up|down)\b|[",]facing=(?:up|down)\b/.test(JSON.stringify(this.blockStates.get(id) ?? null))
+  }
+
   /**
    * ブロック状態の定義があるブロックの ID（`namespace:path`、名前順）。置けるブロックの一覧に使う（#71）。
    * Minecraft 本体のブロックは、本体の jar を読めたときだけ含む。

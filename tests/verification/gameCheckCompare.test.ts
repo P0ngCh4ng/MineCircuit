@@ -59,6 +59,18 @@ describe('ゲームの値との比較', () => {
     expect(compare(net(32, 128), game(null, null))).toMatchObject({ compared: 2, differ: [] })
   })
 
+  it('Custom Machinery の機械が動かしているレシピを読み、計算と比べる。動いていなければ null', () => {
+    const tag = (status: string) => `{componentManager: {}, craftingManager: {recipe: "test:a", recipeTotalTime: 20}, machineID: "test:m", status: "${status}"}`
+    const got = parseBlockData([line('0, 1, 0', tag('running')), line('1, 1, 0', tag('idle'))], [0, 0, 0])
+    expect([got.get('0,1,0')?.recipe, got.get('1,1,0')?.recipe]).toEqual(['test:a', null])
+    const compare = (pos: number[], recipe: string | null) => compareRig({ ...rig([]), machine: { pos, id: 'test:m', recipe } }, got)
+    expect(compare([0, 1, 0], 'test:a')).toMatchObject({ compared: 1, differ: [] })
+    expect(compare([1, 1, 0], null).differ).toEqual([])
+    expect(compare([0, 1, 0], null).differ).toHaveLength(1)
+    expect(compare([1, 1, 0], 'test:a').differ).toHaveLength(1)
+    expect(compare([2, 1, 0], null).differ).toHaveLength(1)
+  })
+
   it('壊れると計算した試験台は、壊れたかだけを比べる', () => {
     const r = { ...rig([{ rpm: 0 }]), breaks: true }
     expect(compareRig(r, new Map()).differ).toEqual([])

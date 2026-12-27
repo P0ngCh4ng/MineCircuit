@@ -10,13 +10,13 @@ import { runPlugins } from '../pluginRegistry'
 import { runCustomMachinery } from './customMachineryPlugin'
 import { readMachineRecipe } from './machineRecipe'
 import { matchesIngredient, nbtIncludes, parseIngredient, turnOffset } from './machineStructure'
-import { MACHINE_BLOCK, readMachineDefinition, relativeSide, shaftFaces } from './machines'
+import { MACHINE_BLOCK, readMachineDefinition, relativeSide, shaftFaces, speedKept, speedReached } from './machines'
 
 type Req = Record<string, unknown>
 const item = (id: string, over: Req = {}): Req => ({ type: 'custommachinery:item', mode: 'input', item: id, ...over })
 const makes = (id: string, over: Req = {}): Req => item(id, { mode: 'output', ...over })
 const structure = (pattern: string[][], keys: Record<string, unknown>): Req => ({ type: 'custommachinery:structure', pattern, keys })
-const stress = (mode: string, speed: number, su: number): Req => ({ type: 'custommachinerycreate:contraption', mode, speed, stress: su })
+const stress = (mode: string, speed: number, su: number): Req => ({ type: 'custommachinery:contraption', mode, speed, stress: su })
 
 function recipe(id: string, requirements: Req[], over: { time?: number; priority?: number; machine?: string } = {}): ProcessingRecipe {
   return {
@@ -34,12 +34,22 @@ interface PackOptions {
   files?: Record<string, string>
   dirs?: Record<string, string[]>
   blockTags?: Record<string, string[]>
+  minecraft?: string
+  mods?: string[]
+  vertical?: string[]
 }
 
-function pack(recipes: ProcessingRecipe[], { files = {}, dirs = {}, blockTags }: PackOptions = {}): CalcModpack {
+function pack(recipes: ProcessingRecipe[], { files = {}, dirs = {}, blockTags, minecraft, mods = ['custommachinerycreate'], vertical = [] }: PackOptions = {}): CalcModpack {
   const all: Record<string, string> = { 'kubejs/data/x/machines/still.json': '{}', ...files }
-  const book: RecipeBook = { recipes, scriptsChangeRecipes: false, itemTags: {}, ...(blockTags ? { blockTags } : {}) }
-  return { hasNamespace: () => true, config: async (p) => all[p] ?? null, list: async (d) => dirs[d] ?? [], recipeBook: async () => book }
+  const book: RecipeBook = { recipes, scriptsChangeRecipes: false, itemTags: {}, ...(blockTags ? { blockTags } : {}), ...(minecraft ? { order: { minecraft, kubejs: false, files: null } } : {}) }
+  return {
+    hasNamespace: () => true,
+    config: async (p) => all[p] ?? null,
+    list: async (d) => dirs[d] ?? [],
+    recipeBook: async () => book,
+    modIds: () => mods,
+    facesVertically: (id) => vertical.includes(id),
+  }
 }
 
 const machineNbt = (id = 'x:still', more: Record<string, ReturnType<typeof nbt.string>> = {}) => nbt.compound({ machineID: nbt.string(id), ...more })
@@ -92,6 +102,16 @@ describe('機械の結果（#363）', () => {
     expect(values(await run(around(), noList))['レシピ']).toContain('x:oil 81,000 mB')
   })
 
+  it('Mod の一覧とブロックの向きを教えない Modpack でも動く。上下に向くブロックはないものとする', async () => {
+    const { modIds: _m, facesVertically: _f, ...rest } = pack([recipe('x:a', [structure([['m'], ['a']], { a: 'x:pipe[facing=north]' })])])
+    expect(values(await run(around(), rest))['状態']).toBeDefined()
+  })
+
+  it('[CM-STRESS-IN] 回転数が分からなければ 0 とみなす。続けるときは要る回転数を切り捨てない', () => {
+    const need = { speed: 16.5, stress: 1 }
+    expect([speedReached(need, null), speedKept(need, null), speedReached(need, -16), speedKept(need, -16), speedKept(need, 17), speedKept(null, null)]).toEqual([false, false, true, false, true, true])
+  })
+
   it('[CM-RECIPE-ORDER] 優先度の大きい順に並べる。材料とできる物が同じものは1つにし、多ければ件数だけを出す', async () => {
     const many = Array.from({ length: 7 }, (_, i) => recipe(`x:${i}`, [makes(`x:p${i}`)], { priority: i }))
     const r = await run(around(), pack([...many, recipe('x:same', [makes('x:p6')], { priority: -1 })]))
@@ -113,7 +133,6 @@ describe('機械の結果（#363）', () => {
           { type: 'custommachinery:block', action: 'break' },
           { type: 'custommachinery:block', action: 'check', pos: [1, 2] },
           { type: 'custommachinery:block', action: 'check', pos: [0, 0, 'x'] },
-          { type: 'custommachinery:block', action: 'check', pos: [0, 0, 0], comparator: '?' },
           { type: 'custommachinery:block', action: 'check' },
           { type: 'custommachinery:structure', pattern: 'm', keys: {} },
           { type: 'custommachinery:structure', pattern: [['m']] },
@@ -168,6 +187,28 @@ describe('周りの形（#363）', () => {
     const r = await run(around([[a, 'x:a'], [[2, 1, 2], 'x:b'], [furnace, `minecraft:furnace[facing=${turned}]`]], facing), pack([shape]))
     expect(r.issues).toEqual([])
     expect(values(r)['状態']).toBe('材料があれば動く')
+  })
+
+  it('[CM-STRUCTURE] 上下にも向くブロックと機械のブロックの向きは、形と一緒に回らない', async () => {
+    const ok = async (text: string, placed: string, vertical: string[] = []) => {
+      const p = pack([recipe('x:a', [structure([['ma']], { a: `${text}[facing=north]` })])], { vertical })
+      return (await run(around([[[2, 2, 3], `${text}[facing=${placed}]`]], 'west'), p)).issues.length === 0
+    }
+    expect(await ok('x:barrel', 'east')).toBe(true)
+    expect(await ok('x:barrel', 'north', ['x:barrel'])).toBe(true)
+    expect(await ok('x:barrel', 'east', ['x:barrel'])).toBe(false)
+    expect(await ok(MACHINE_BLOCK, 'north')).toBe(true)
+  })
+
+  it('[CM-INGREDIENT] 1.18.2 では、# 付きのタグを形に使うとレシピを読まず、ブロックの条件に使うとその項目を飛ばす', async () => {
+    const blockTags = { 'c:casing': ['x:a'] }
+    const at = around([[[3, 2, 2], 'x:a']])
+    const shape = [recipe('x:a', [structure([['ma']], { a: '#c:casing' })])]
+    expect(values(await run(at, pack(shape, { blockTags })))['状態']).toBe('材料があれば動く')
+    expect(values(await run(at, pack(shape, { blockTags, minecraft: '1.18.2' })))['状態']).toBe('レシピが見つからない')
+    const count = [recipe('x:a', [{ type: 'custommachinery:block', action: 'check', pos: [1, 0, 0], filter: ['#c:casing', 'x:b'], whitelist: true }])]
+    expect((await run(at, pack(count, { blockTags }))).issues).toEqual([])
+    expect((await run(at, pack(count, { blockTags, minecraft: '1.18.2' }))).issues).toHaveLength(1)
   })
 
   it('[CM-STRUCTURE] 形と違えば動かない。一番近いレシピの違う所を、位置と一緒に出す', async () => {
@@ -265,6 +306,11 @@ describe('ブロックの条件（#363）', () => {
     expect((await run(bp, pack([check({ comparator, amount })]))).issues.length === 0).toBe(ok)
   })
 
+  it('[CM-BLOCK] 読めない比べ方は、省略と同じ（以上）', async () => {
+    expect((await run(bp, pack([check({ comparator: '?', amount: 2 })]))).issues).toEqual([])
+    expect((await run(bp, pack([check({ comparator: '?', amount: 3 })]))).issues).toHaveLength(1)
+  })
+
   it('[CM-BLOCK] 省略は 1 個以上。位置が3つの数なら1マス。whitelist が false なら合わないものを数える。範囲は機械の向きに合わせて回る', async () => {
     expect((await run(bp, pack([check({})]))).issues).toEqual([])
     expect((await run(bp, pack([check({ pos: [1, 0, 0] })]))).issues).toEqual([])
@@ -292,16 +338,20 @@ describe('応力（#363）', () => {
       .place([0, 1, 0], MACHINE_BLOCK, { facing: 'north' }, be)
       .toBlueprint()
 
-  it('[CM-STRESS-IN] 要る回転数（整数に切り捨て）に届くレシピで動き、その応力を使う', async () => {
+  it('[CM-STRESS-IN] 要る回転数（始めるときは整数に切り捨て）に届くレシピで動き、その応力を使う', async () => {
     const p = pack([recipe('x:fast', [stress('input', 128, 16), makes('x:b')], { priority: 1 }), recipe('x:slow', [stress('input', 64.9, 8), makes('x:a')])], { files: contraption({ stress_impact: 2 }) })
     const slow = await rotate(driven(64), p)
     expect(slow.text).toContain('使用 512 SU')
     expect(slow.create.assumptions.map((a) => a.message)).toContain('x:still は、レシピの材料があって動いているとみなした')
-    expect(values(slow.machines)['レシピ']).toBe('応力 8 SU/RPM（64.9 RPM 以上） → x:a 1 個。1 回 1 秒（毎秒：できる量 x:a 1 個）')
+    // 64 RPM では始まるが、続けるのに足りないので進まない
+    expect(messages(slow.machines)).toEqual(['x:still の回転数が足りないので動きません（今は 64 RPM。64.9 RPM 以上が必要）'])
+    const kept = await rotate(driven(65), p)
+    expect(kept.text).toContain('使用 520 SU')
+    expect(values(kept.machines)['レシピ']).toBe('応力 8 SU/RPM（64.9 RPM 以上） → x:a 1 個。1 回 1 秒（毎秒：できる量 x:a 1 個）')
     expect((await rotate(driven(-128), p)).text).toContain('使用 2,048 SU')
     const idle = await rotate(driven(32), p)
     expect(idle.text).toContain('使用 64 SU')
-    expect(messages(idle.machines)).toEqual(['x:still の回転数が足りないので動きません（今は 32 RPM。64 RPM 以上が必要）'])
+    expect(messages(idle.machines)).toEqual(['x:still の回転数が足りないので動きません（今は 32 RPM。64.9 RPM 以上が必要）'])
     expect(values(idle.machines)['状態']).toBe('回転数が足りないので動かない')
   })
 
@@ -321,6 +371,22 @@ describe('応力（#363）', () => {
     expect(values(r.machines)['レシピ 2']).toContain('回転 16 RPM・128 SU・x:c 1 個')
   })
 
+  it('[CM-RECIPE-ORDER][CM-STRESS-IN] 先に試す、応力を使わないレシピが動けば、止まっているときの応力のまま', async () => {
+    const plain = (priority: number) => recipe('x:plain', [], { priority })
+    const uses = recipe('x:su', [stress('input', 16, 8)], { priority: 1 })
+    const files = contraption({ stress_impact: 2 })
+    expect((await rotate(driven(64), pack([plain(2), uses], { files }))).text).toContain('使用 128 SU')
+    expect((await rotate(driven(64), pack([plain(0), uses], { files }))).text).toContain('使用 512 SU')
+    // 回転が足りなければ、次のレシピへ進む
+    expect((await rotate(driven(8), pack([plain(0), uses], { files }))).text).toContain('使用 16 SU')
+  })
+
+  it('[CM-STRESS-OUT] 使う条件と作る条件が両方あれば、後に書いたものだけが回転に効く', () => {
+    const both = (...r: Req[]) => readMachineRecipe(recipe('x:a', r))!
+    expect(both(stress('input', 16, 8), stress('output', 32, 64))).toMatchObject({ requires: { speed: 16 }, produces: { speed: 32 } })
+    expect(both(stress('output', 32, 64), stress('input', 16, 8))).toMatchObject({ requires: { speed: 16 }, produces: null })
+  })
+
   it('[CM-SAVED] 保存した状態では、status が running の機械だけを動かす', async () => {
     const p = pack([recipe('x:a', [stress('input', 16, 8)])], { files: contraption() })
     expect((await rotate(driven(64), p, 'saved')).text).toContain('使用 0 SU')
@@ -328,12 +394,16 @@ describe('応力（#363）', () => {
   })
 
   it('[CM-STRESS-SIDES] 軸の口と止まっているときの応力は、定義の contraption で決まる', async () => {
-    const read = (c: unknown) => readMachineDefinition(JSON.stringify({ components: [c] }))?.contraption
-    expect(readMachineDefinition('[]')).toBeNull()
-    expect(readMachineDefinition('{}')).toEqual({ contraption: null })
-    expect(read(1)).toBeNull()
+    const read = (c: unknown, kinetic = true) => readMachineDefinition(JSON.stringify({ components: [c] }), kinetic)?.contraption
+    expect(readMachineDefinition('[]', true)).toBeNull()
+    // 回転につなぐ Mod がなければ回らない。あれば、書いていない機械もどの面でもつながる
+    expect(readMachineDefinition('{}', false)).toEqual({ contraption: null })
+    expect(read({ type: 'contraption', stress_impact: 4 }, false)).toBeNull()
+    expect(shaftFaces(readMachineDefinition('{}', true)!.contraption!, 'north')).toHaveLength(6)
+    expect(read({ type: 'custommachinerycreate:contraption', stress_impact: 4 })!.baseImpact).toBe(0)
+    expect(read({ type: 'contraption', stress_impact: 4 })!.baseImpact).toBe(4)
     expect(shaftFaces(read({ type: 'custommachinery:contraption' })!, 'north')).toHaveLength(6)
-    const some = read({ type: 'custommachinerycreate:contraption', stress_impact: 4, config: { default: 'NONE', top: 'both', left: 'input' } })!
+    const some = read({ type: 'custommachinery:contraption', stress_impact: 4, config: { default: 'NONE', top: 'both', left: 'input' } })!
     expect(some.baseImpact).toBe(4)
     expect(shaftFaces(some, 'north').sort()).toEqual(['east', 'up'])
     expect(relativeSide('north', 'down')).toBe('bottom')
@@ -341,9 +411,10 @@ describe('応力（#363）', () => {
     expect(relativeSide('north', 'south')).toBe('back')
     expect(relativeSide('north', 'west')).toBe('right')
     expect(relativeSide('north', 'east')).toBe('left')
-    // contraption のない機械は回らない
-    const r = await rotate(driven(64), pack([recipe('x:a', [stress('input', 16, 8)])]))
-    expect(r.rpm['0,1,0']).toBeUndefined()
+    // contraption のない機械も、Mod があれば回る
+    const plain = [recipe('x:a', [stress('input', 16, 8)])]
+    expect((await rotate(driven(64), pack(plain))).text).toContain('使用 512 SU')
+    expect((await rotate(driven(64), pack(plain, { mods: [] }))).rpm['0,1,0']).toBeUndefined()
   })
 })
 

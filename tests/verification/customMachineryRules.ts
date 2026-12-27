@@ -1,13 +1,16 @@
 // Custom Machinery の機械の規則の一覧（docs/custom-machinery.md。#363）。rules.ts と同じ形で、rules.test.ts が一緒に調べる。
 // ソースは読んでいない。jar のクラスファイル（javap）から読んだものは、そのクラス名を出典に書く。
 
-import type { Rule } from './rules'
+import type { Rule, Stage } from './rules'
 
 const DOC = 'custom-machinery.md'
 
-/** jar のクラスファイルから読んだ規則。固定のテスト（B）だけ */
-function jar(source: string): Rule {
-  return { doc: DOC, source: `jar のクラスファイル（ソース未確認）：${source}`, stages: ['B'] }
+/** 固定のテストに加え、画面なしのサーバーで自作の機械と比べた（docs/create-verification.md「Custom Machinery の機械をゲームと比べる」） */
+const BD: readonly Stage[] = ['B', 'D']
+
+/** jar のクラスファイルから読んだ規則 */
+function jar(source: string, stages: readonly Stage[] = BD): Rule {
+  return { doc: DOC, source: `jar のクラスファイル（ソース未確認）：${source}`, stages }
 }
 
 /** Mod にない、このアプリが決めた規則 */
@@ -22,7 +25,7 @@ export const CUSTOM_MACHINERY_RULES: Readonly<Record<string, Rule>> = {
   'CM-KUBEJS': jar('CustomMachineRecipeBuilderJS・ContraptionRequirementJS'),
   'CM-RECIPE-ORDER': jar('MachineRecipeFinder・Comparators'),
   'CM-OTHER': app('確かめない条件'),
-  'CM-TIME': jar('MachineProcessor.tick'),
+  'CM-TIME': jar('MachineProcessor.tick', ['B']),
   'CM-FLUID-UNIT': app('Fabric の液体の単位（81 droplet = 1 mB）と、ローダーの見分け方'),
   'CM-STRUCTURE': jar('StructureRequirement・BlockStructure.getBlocks（回し方）'),
   'CM-INGREDIENT': jar('IIngredient の BLOCK の CODEC・PartialBlockState'),

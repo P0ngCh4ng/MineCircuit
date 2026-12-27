@@ -8,7 +8,7 @@ import type { CalcContext, CalcIssue, CalcModpack, CalcPlugin, CalcProbe, CalcRe
 import { resolved } from '../provenance'
 import { markUnverified } from '../unverified'
 import type { MachineFlow, MachineRecipeSpec } from './machineRecipe'
-import { CM_NAMESPACE, loadMachines, speedReached, type Machine, type RecipeProblem } from './machines'
+import { CM_NAMESPACE, loadMachines, speedKept, type Machine, type RecipeProblem } from './machines'
 
 export const CUSTOM_MACHINERY_PLUGIN_ID = 'custommachinery'
 
@@ -140,9 +140,9 @@ interface MachineReport {
 function report(machine: Machine, check: ReturnType<Awaited<ReturnType<typeof loadMachines>>['check']>, rpm: number | null): MachineReport {
   if (machine.recipes.length === 0) return { state: 'レシピが見つからない', works: false, recipes: [], issue: null }
   if (check.closest) return { state: '周りの条件が合わないので動かない', works: false, recipes: [], issue: structureIssue(machine, check.closest) }
-  const reached = check.usable.filter((r) => speedReached(r.requires, rpm))
+  const reached = check.usable.filter((r) => speedKept(r.requires, rpm))
   if (reached.length > 0) return { state: '材料があれば動く', works: true, recipes: distinct(reached), issue: null }
-  const needed = Math.min(...check.usable.map((r) => Math.trunc(r.requires!.speed)))
+  const needed = Math.min(...check.usable.map((r) => r.requires!.speed))
   const message = `${machine.id} の回転数が足りないので動きません（今は ${number(Math.abs(rpm ?? 0))} RPM。${number(needed)} RPM 以上が必要）`
   return { state: '回転数が足りないので動かない', works: false, recipes: distinct(check.usable), issue: { pos: machine.pos, severity: 'warning', message } }
 }
