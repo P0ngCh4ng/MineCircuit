@@ -286,6 +286,15 @@ class Modpack {
 - **日本語の名前。** 本体の jar の翻訳は `en_us.json` だけで、ほかの言語はランチャーが資産としてダウンロードし、ハッシュの名前で置く。ゲームのフォルダの `assets/indexes/<id>.json`（id は上の表。版の情報がなければ `<版>.json`・`<1.xx>.json` を試す）の `objects["minecraft/lang/ja_jp.json"].hash` から、`assets/objects/<ハッシュの先頭2文字>/<ハッシュ>` を読む。中身はハッシュで決まるので、ハッシュを鍵にして名前だけを IndexedDB に保存する。ランチャーは索引にある資産（全言語の翻訳を含む）をまとめてダウンロードするので、日本語を選んだことがなくても多くはある。なければ英語の名前だけになり、画面にそう書く。1.12 以前の `.lang` 形式の翻訳は読まない。
 - 画面（`view/VanillaAssetsStatus.vue`、`view/stores/gameFolders.ts`）は、見つけた版と場所、日本語の名前を読めたか、選んだフォルダの一覧を出す。選んだフォルダが変わると、Modpack を読み直す。
 
+#### Mod ローダーの jar
+
+共通のタグ（`c:ingots/iron`・`forge:ingots/iron`）に本体の物を入れているのは、NeoForge・Forge の jar。mods/ にはなく、ゲームのフォルダの `libraries/` にある（`io/modpack/loaderJar.ts`）。読まないと、このタグを材料にするレシピ（Create の鉄のインゴットのプレスなど）が、本体の物に当たらない（#376）。
+
+- 場所：`libraries/net/neoforged/neoforge/<版>/neoforge-<版>-universal.jar`、`libraries/net/minecraftforge/forge/<Minecraft の版>-<版>/forge-<同じ>-universal.jar`。
+- 探す順は本体の jar と同じ。版は `minecraftinstance.json` の `baseModLoader.name`、なければ、Minecraft の版に合う中でいちばん新しいもの。
+- 使うのはレシピとタグだけ。優先度は本体の jar の次に低い。Mod の一覧・namespace・翻訳・資産には足さない。NeoForge の data map は内蔵の表を使う（docs/create-throughput.md「物のデータ」）。
+- 見つからなくてもエラーにはしない。Fabric の共通のタグは Fabric API の jar（mods/）にあるので、探さない。
+
 #### jar の外の翻訳
 
 Modpack によっては、jar の外で Mod の翻訳を足している。`ModpackLoader` は jar のあとに次の場所も読み、`assets/<namespace>/lang/` の `ja_jp.json` と `en_us.json`（大文字小文字は問わない）から名前のキーだけを取り出す（`io/modpack/langPacks.ts`）。

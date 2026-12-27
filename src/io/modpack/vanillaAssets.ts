@@ -63,6 +63,8 @@ export type VanillaStatus =
 export interface VanillaLoadResult {
   readonly status: VanillaStatus
   readonly assets: VanillaAssets | null
+  /** NeoForge・Forge の jar を読んだ結果（loaderJar.ts）。使うのはレシピとタグだけ。見つからなければ省略 */
+  readonly loader?: JarSummary
 }
 
 /** 版の名前の形（`1.20.1`、`1.21`） */
@@ -81,7 +83,8 @@ export async function fileExists(source: FileSource, path: string): Promise<bool
   }
 }
 
-async function listOrEmpty(source: FileSource, dir: string): Promise<string[]> {
+/** フォルダの一覧。フォルダがなければ空 */
+export async function listOrEmpty(source: FileSource, dir: string): Promise<string[]> {
   try {
     return await source.list(dir)
   } catch (e) {
@@ -127,6 +130,12 @@ export async function readInstanceVersion(source: FileSource): Promise<string | 
     if (v) return v
   }
   return null
+}
+
+/** CurseForge の `minecraftinstance.json` にある、ローダーの名前（`neoforge-21.1.172`）。なければ null */
+export async function instanceLoaderName(source: FileSource): Promise<string | null> {
+  const name = field(field(await readJson(source, 'minecraftinstance.json'), 'baseModLoader'), 'name')
+  return typeof name === 'string' ? name : null
 }
 
 /**

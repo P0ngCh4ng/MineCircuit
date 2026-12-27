@@ -53,18 +53,21 @@ export function itemsIn(tag) {
 
 /**
  * 物を落とした回を比べる。itemsAt(pos) は、その位置の入れ物に一度でも入った物。
+ * 計算が2種類以上の物を挙げた入れ物に、その一部だけが届いたときは、違いと分けて partial に出す
+ * （確率で決まるできる物は、数個落としただけでは全部は出ない。合ったとも違うとも言えない）。
  * 落とした物がどこにも入らなかった回は、「届かない」と計算が合ったように見えるので、比べずに分けて出す
  */
 export function compareItems(expected, run, itemsAt) {
-  const result = { id: expected.id, compared: 0, differ: [], notInserted: [] }
+  const result = { id: expected.id, compared: 0, differ: [], partial: [], notInserted: [] }
   const missed = run.drops.filter((d) => itemsAt(d.pos).length === 0)
   result.notInserted = missed.map((d) => `${d.item}（${d.pos.join(', ')}）`)
   if (missed.length === run.drops.length && run.containers.every((c) => itemsAt(c.pos).length === 0)) return result
   for (const c of run.containers) {
-    const got = itemsAt(c.pos)
+    const got = [...itemsAt(c.pos)].sort()
     result.compared++
     if (got.join() !== c.items.join()) {
-      result.differ.push(`${c.id}（${c.pos.join(', ')}）：ゲームで届いた物は ${got.join('、') || 'なし'}、計算は ${c.items.join('、') || 'なし'}`)
+      const partial = got.length > 0 && got.every((id) => c.items.includes(id))
+      result[partial ? 'partial' : 'differ'].push(`${c.id}（${c.pos.join(', ')}）：ゲームで届いた物は ${got.join('、') || 'なし'}、計算は ${c.items.join('、') || 'なし'}`)
     }
   }
   return result

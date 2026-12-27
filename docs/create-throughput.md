@@ -412,7 +412,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | ブロック | `data/<ns>/tags/blocks/`（`tags/block/`） | 計算の規則のうち、Create がブロックのタグで決めるもの（下の `TP-TAG-BLOCK`） |
 | 液体 | `data/<ns>/tags/fluids/`（`tags/fluid/`） | レシピの液体の材料（`TP-SPOUT` の液体のタグ）、扇風機の処理の種類（`TP-FAN-CATALYST`） |
 
-- 読む順：Minecraft 本体の jar → Mod の jar（名前順。jar の中の jar の分は、外の jar のあと）→ データパックと `kubejs/data/`（`TP-RECIPE-DATAPACKS` の順）→ KubeJS のスクリプトのタグのイベント（`TP-KJS-TAGS`）。同じタグのファイルは、後のものが値を足す。`replace: true` のファイルは、それより前の中身を捨てる。
+- 読む順：Minecraft 本体の jar → NeoForge・Forge の jar（共通のタグ `c:ingots/iron`・`forge:ingots/iron` の本体の物がここにある。design.md「Mod ローダーの jar」。#376）→ Mod の jar（名前順。jar の中の jar の分は、外の jar のあと）→ データパックと `kubejs/data/`（`TP-RECIPE-DATAPACKS` の順）→ KubeJS のスクリプトのタグのイベント（`TP-KJS-TAGS`）。同じタグのファイルは、後のものが値を足す。`replace: true` のファイルは、それより前の中身を捨てる。
 - 値は ID か入れ子のタグ（`#minecraft:fences`）。`{ "id": …, "required": false }` の形は ID だけを読む（その ID がなくても、ほかの値は使う）。入れ子は最後にたどって平らにする。知らないタグを指す値と、輪になった先は飛ばす。
 - ワールドのデータパックは、画面で選んだワールドのものだけ読む（`TP-RECIPE-DATAPACKS`）。
 - Create Astral（2026-11-30）で、ブロックのタグは 892、値は平らにして 64577 個あった。KubeJS のスクリプトは `onEvent("tags.blocks", …)` で `minecraft:needs_iron_tool` からダイヤモンドの鉱石を外している（計算には使わないタグ）。
