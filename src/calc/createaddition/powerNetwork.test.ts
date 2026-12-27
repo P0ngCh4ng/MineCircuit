@@ -44,7 +44,7 @@ function withAccumulator(stored: number | null): BlueprintFixture {
   motor(fx, [5, 0, 0])
   const bottom = { top: 'false', bottom: 'true' }
   if (stored === null) fx.place([3, 0, 0], 'createaddition:modular_accumulator', bottom)
-  else fx.place([3, 0, 0], 'createaddition:modular_accumulator', bottom, nbt.compound({ EnergyContent: nbt.int(stored) }))
+  else fx.place([3, 0, 0], 'createaddition:modular_accumulator', bottom, nbt.compound({ EnergyContent: nbt.compound({ energy: nbt.int(stored) }) }))
   fx.place([3, 1, 0], 'createaddition:modular_accumulator', { top: 'true', bottom: 'false' })
   return connector(fx, [3, 0, 1], 'pull', [wire([2, 1, -1])], 'connector', 'north')
 }
@@ -80,14 +80,14 @@ describe('電力のネットワーク', () => {
   })
 
   it('[CA-ALT-IDLE] 回っていない発電機は警告', () => {
-    expect(evaluate(line(), 0).messages).toContain('warning:発電機が回っていないので、電気を作りません。')
-    expect(evaluate(line(), null).messages).toContain('warning:発電機が回っていないので、電気を作りません。')
+    expect(evaluate(line(), 0).messages).toContain('warning:発電機が回っていないか、回転数が足りないので、電気を作りません。')
+    expect(evaluate(line(), null).messages).toContain('warning:発電機が回っていないか、回転数が足りないので、電気を作りません。')
   })
 
   it('[CA-NET-SHORTAGE] 足りないときは、蓄電池がなければエラー', () => {
     const r = evaluate(line(), 16)
     expect(r.networks[0]).toMatchObject({ supply: 22, demand: 60 })
-    expect(r.messages).toContain('error:電力 1：電気が足りません（作る 22 FE/t、使う 60 FE/t）。ゲームではモーターが止まります。')
+    expect(r.messages).toContain('error:電力 1：電気が足りません（作る 22 FE/t、使う 60 FE/t）。ゲームではモーターが、回ったり止まったりを繰り返します。')
     expect(r.issues.find((i) => i.severity === undefined)?.positions).toEqual([[5, 0, 0]])
   })
 
@@ -96,18 +96,18 @@ describe('電力のネットワーク', () => {
     expect(r.networks).toHaveLength(1)
     expect(r.networks[0]).toMatchObject({ storageCapacity: 4_000_000, storageStored: 2_000_000 })
     // 不足 38 FE/t。2,000,000 / 38 / 20 / 60 ≒ 43.9 分。上の段は EnergyContent がないので空
-    expect(r.messages).toContain('warning:電力 1：作る量より 38 FE/t 多く使います。蓄電池の今の蓄え（2,000,000 FE）でおよそ 43.9 分もち、そのあとモーターが止まります。')
+    expect(r.messages).toContain('warning:電力 1：作る量より 38 FE/t 多く使います。蓄電池の今の蓄え（2,000,000 FE）でおよそ 43.9 分もち、そのあと電気が足りなくなります。')
     expect(r.log).toContain('隣り合う蓄電池は、1つに積んだものとみなした（生データの Controller は見ていない）')
     expect(r.log).toContain('蓄電池の生データに EnergyContent がないので、空とみなした')
     // 1 分より短ければ秒で出す。1000 / 38 / 20 ≒ 1.3 秒
-    expect(evaluate(withAccumulator(1000), 16).messages).toContain('warning:電力 1：作る量より 38 FE/t 多く使います。蓄電池の今の蓄え（1,000 FE）でおよそ 1 秒もち、そのあとモーターが止まります。')
+    expect(evaluate(withAccumulator(1000), 16).messages).toContain('warning:電力 1：作る量より 38 FE/t 多く使います。蓄電池の今の蓄え（1,000 FE）でおよそ 1 秒もち、そのあと電気が足りなくなります。')
   })
 
   it('[CA-NET-SHORTAGE] [CA-STORED] 蓄電池が空なら、容量があってもエラー', () => {
     for (const stored of [0, null]) {
       const r = evaluate(withAccumulator(stored), 16)
       expect(r.networks[0]).toMatchObject({ storageCapacity: 4_000_000, storageStored: 0, hasSource: true })
-      expect(r.messages).toContain('error:電力 1：電気が足りません（作る 22 FE/t、使う 60 FE/t）。ゲームではモーターが止まります。')
+      expect(r.messages).toContain('error:電力 1：電気が足りません（作る 22 FE/t、使う 60 FE/t）。ゲームではモーターが、回ったり止まったりを繰り返します。')
     }
   })
 

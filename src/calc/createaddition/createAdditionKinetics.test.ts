@@ -74,13 +74,28 @@ describe('Crafts & Additions のアドオンの表', () => {
     // クリエイティブモーター 16 RPM：発電機 1 は 22 FE/t でモーター 1（60 FE/t）に足りない
     const { create, power } = await run(cascade(16), 'running')
     expect([rpmOf(create, '5,0,0'), rpmOf(create, '7,0,0'), rpmOf(create, '12,0,0')].map((v) => v ?? 0)).toEqual([0, 0, 0])
-    expect(stateOf(power, '5,0,0')).toBe('止まる（電気が足りない）')
+    expect(stateOf(power, '5,0,0')).toBe('回り続けない（電気が足りない）')
     // モーター 1 が止まったので発電機 2 も止まり、モーター 2 も足りなくなる
-    expect(stateOf(power, '11,0,0')).toBe('止まる（電気が足りない）')
+    expect(stateOf(power, '11,0,0')).toBe('回り続けない（電気が足りない）')
     expect(power.issues.filter((i) => i.severity === undefined).map((i) => i.message)).toEqual([
-      '電力 1：電気が足りません（作る 22 FE/t、使う 60 FE/t）。ゲームではモーターが止まります。',
+      '電力 1：電気が足りません（作る 22 FE/t、使う 60 FE/t）。ゲームではモーターが、回ったり止まったりを繰り返します。',
       '電力 2：電気が足りません（作る 0 FE/t、使う 8 FE/t）。ゲームではモーターが止まります。',
     ])
+  })
+
+  it('[CA-ALT-MIN-SPEED] Fabric 1.18.2 版の発電機は、30 RPM より遅いと電気を作らない。1.7.2 版は遅くても作る', async () => {
+    const at = async (dataVersion: number, rpm: number) => {
+      const fx = blueprintFixture().dataVersion(dataVersion).place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, nbt.compound({ ScrollValue: nbt.int(rpm) }))
+      fx.place([1, 0, 0], 'createaddition:alternator', { facing: 'west' })
+      const { create, power } = await run(fx, 'running')
+      const values = power.probes?.find((p) => p.pos.join() === '1,0,0')?.values ?? []
+      const value = (label: string) => values.find((v) => v.label === label)?.value.value
+      return { rpm: value('回転数'), output: value('作る量'), slow: create.issues.some((i) => i.message.startsWith('回転数が足りません')) }
+    }
+    // 画面なしのサーバーで測った境目（#376）
+    expect(await at(2975, 29)).toEqual({ rpm: '29 RPM', output: '0 FE/t', slow: true })
+    expect(await at(2975, 30)).toEqual({ rpm: '30 RPM', output: '42 FE/t', slow: false })
+    expect(await at(3955, 16)).toEqual({ rpm: '16 RPM', output: '22 FE/t', slow: false })
   })
 
   it('[CA-MOTOR-SETTLE] 足りていれば止めない。保存された状態では、足りなくても回したまま', async () => {

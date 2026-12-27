@@ -493,10 +493,15 @@ export class KineticGraph {
     }
 
     // 6. 7. まとまりの倍率 x を決める（速度コントローラーは向きを決めてから、依存の順に）
-    const powered = groups.map(
-      (members, g) => !broken[g] && members.some((m) => (this.nodes[m].source?.speed.value ?? 0) !== 0 && k[m] !== 0),
-    )
-    const links = this.orientControllers(groups.length, group, powered)
+    const own = groups.map((members, g) => {
+      if (broken[g]) return 0
+      const xs = members.map((m) => {
+        const speed = this.nodes[m].source?.speed.value ?? 0
+        return speed === 0 || k[m] === 0 ? 0 : speed / k[m]
+      })
+      return xs.reduce((best, x) => (Math.abs(x) > Math.abs(best) ? x : best), 0)
+    })
+    const links = this.orientControllers(group, k, own)
     const incoming: OrientedLink[][] = groups.map(() => [])
     const outgoing: number[][] = groups.map(() => [])
     for (const o of links) {
@@ -696,12 +701,30 @@ export class KineticGraph {
   /**
    * 速度コントローラーのリンクの向きを決める（ST-STEP-CONTROLLER-REVERSE）。
    * 動力源を持つまとまりからリンクをたどり、大歯車の側からたどったものだけを逆向きにする。
+   * 両側に動力源があるときは、速さで決める（ST-STEP-CONTROLLER-BOTH）。
+   * own は、まとまりの中の動力源だけで決まる倍率（動力源がなければ 0）。
    */
-  private orientControllers(count: number, group: readonly number[], powered: readonly boolean[]): OrientedLink[] {
-    const reverse = new Array<boolean>(this.controllers.length).fill(false)
-    const reached = [...powered]
+  private orientControllers(group: readonly number[], k: readonly number[], own: readonly number[]): OrientedLink[] {
+    const reverse = this.controllers.map((link) => {
+      const target = link.target.value
+      const input = own[group[link.controller]] * k[link.controller]
+      const output = own[group[link.cog]] * k[link.cog]
+      if (group[link.controller] === group[link.cog] || input === 0 || output === 0 || target === 0) return false
+      const sameDirection = Math.sign(input) === Math.sign(target) && Math.sign(output) === Math.sign(target)
+      if (sameDirection && Math.abs(input) < Math.abs(target) && Math.abs(output) > Math.abs(target)) return true
+      if (!sameDirection || (Math.abs(input) <= Math.abs(target) && Math.abs(output) <= Math.abs(target) && input !== output)) {
+        this.log.add(
+          '速度コントローラーの両側に動力源がある。ゲームでは、置く順によって回転数が変わり、ブロックが壊れることもある。コントローラーの側を先に回したものとして計算した',
+          this.nodes[link.controller].pos,
+        )
+      }
+      return false
+    })
+    const reached = own.map((x) => x !== 0)
     const queue: number[] = []
-    for (let g = 0; g < count; g++) if (reached[g]) queue.push(g)
+    reached.forEach((r, g) => {
+      if (r) queue.push(g)
+    })
     while (queue.length > 0) {
       const g = queue.shift() as number
       this.controllers.forEach((link, i) => {

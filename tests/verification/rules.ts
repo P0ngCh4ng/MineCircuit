@@ -16,6 +16,8 @@ const STRESS = 'create-stress.md'
 const AB: readonly Stage[] = ['A', 'B']
 /** 実在の設計図で、ゲームが保存した回転数と計算が合った（docs/create-verification.md「実在の設計図で確かめる（C）」） */
 const ABC: readonly Stage[] = ['A', 'B', 'C']
+/** 画面なしのサーバーで、ゲームの値と計算が合った（docs/create-verification.md「画面なしのサーバーで比べる」） */
+const ABD: readonly Stage[] = ['A', 'B', 'D']
 
 function stress(source: string, stages: readonly Stage[] = AB): Rule {
   return { doc: STRESS, source, stages }
@@ -137,7 +139,8 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'ST-STEP-RATIOS': stress('content/kinetics/RotationPropagator.java の propagateNewSource（向き・速度の衝突で壊す）', ABC),
   'ST-STEP-SPEED': stress('content/kinetics/RotationPropagator.java の propagateNewSource（速いほうが押し切る）'),
   'ST-STEP-CONTROLLER': stress('content/kinetics/speedController/SpeedControllerBlockEntity.java の getConveyedSpeed', ABC),
-  'ST-STEP-CONTROLLER-REVERSE': stress('content/kinetics/speedController/SpeedControllerBlockEntity.java の getConveyedSpeed・getDesiredOutputSpeed（targetingController）'),
+  'ST-STEP-CONTROLLER-REVERSE': stress('content/kinetics/speedController/SpeedControllerBlockEntity.java の getConveyedSpeed・getDesiredOutputSpeed（targetingController）', ABD),
+  'ST-STEP-CONTROLLER-BOTH': stress('content/kinetics/RotationPropagator.java の propagateNewSource（速いほうが押し切る）、content/kinetics/speedController/SpeedControllerBlockEntity.java の getConveyedSpeed', ABD),
   'ST-STEP-MAX-SPEED': stress('content/kinetics/RotationPropagator.java（maxRotationSpeed を超えると壊す）'),
   'ST-STEP-NETWORKS': stress('content/kinetics/KineticNetwork.java（速度コントローラーの先も同じネットワーク）'),
   'ST-STEP-STRESS': stress('content/kinetics/KineticNetwork.java の calculateStress'),

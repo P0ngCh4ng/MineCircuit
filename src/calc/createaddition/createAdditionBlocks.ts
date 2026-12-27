@@ -52,6 +52,8 @@ export interface CaKineticBlock {
   readonly impact: Resolved<number>
   readonly source: { readonly speed: Resolved<number>; readonly capacity: Resolved<number> } | null
   readonly notes: readonly string[]
+  /** 動くのに要る回転数。'medium' は Create の設定の中速。省略はどの回転数でも動く */
+  readonly minSpeed?: 'medium'
 }
 
 /** 1 RPM あたりの応力（max_stress / 256）。モーターの供給と発電機の消費 */
@@ -80,8 +82,10 @@ export function caKineticBlock(state: BlockState, be: RawNbt | null, mode: CalcM
       return { axis, shaftFaces: [facing], impact: resolved(0, 'builtin'), source: { speed, capacity: stressPerRpm(values) }, notes: note ? [note] : [] }
     }
     case 'alternator':
-      // CA-KIN-ALTERNATOR。Fabric 1.18.2 版は facing の面だけ
-      return { axis, shaftFaces: values.profile === '1.7' ? both : [facing], impact: stressPerRpm(values), source: null, notes: [] }
+      // CA-KIN-ALTERNATOR・CA-ALT-MIN-SPEED。Fabric 1.18.2 版は facing の面だけで、Create の中速より遅いと電気を作らない
+      return values.profile === '1.7'
+        ? { axis, shaftFaces: both, impact: stressPerRpm(values), source: null, notes: [] }
+        : { axis, shaftFaces: [facing], impact: stressPerRpm(values), source: null, notes: [], minSpeed: 'medium' }
     case 'rolling_mill':
       // CA-KIN-ROLLING-MILL
       return { axis, shaftFaces: both, impact: values.get('rollingMillStress'), source: null, notes: [] }

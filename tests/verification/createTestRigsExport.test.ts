@@ -53,8 +53,10 @@ interface ExpectedRig {
   readonly palette: readonly string[]
   /** ゲームでブロックが壊れると計算が出したか */
   readonly breaks: boolean
-  /** 動力源の向きがぶつかり、置く順で結果が変わると計算が出したか */
+  /** 動力源どうしがぶつかり、置く順で結果が変わると計算が出したか */
   readonly orderDependent: boolean
+  /** 電気が足りず、モーターが回ったり止まったりを繰り返すと計算が出したか */
+  readonly intermittent: boolean
   readonly blocks: readonly { pos: Vec3; id: string; rpm: number; overloaded: boolean }[]
   /** 物を落として比べる回。同じ位置に2種類の物を入れる試験台は、先の物が後の物をふさがないように回を分ける */
   readonly itemRuns: readonly ItemRun[]
@@ -110,7 +112,8 @@ function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult, runs: Item
     title: rig.title,
     size: bp.size,
     palette: paletteOf(bp),
-    orderDependent: result.issues.some((i) => i.message.includes('置く順によって')),
+    orderDependent: [...result.issues, ...result.assumptions].some((i) => i.message.includes('置く順によって')),
+    intermittent: result.issues.some((i) => i.message.includes('回ったり止まったりを繰り返します')),
     breaks: result.issues.some((i) => /ゲームではブロックが壊れます|は壊れます/.test(i.message)),
     blocks: (result.rotations ?? []).map((r) => ({ pos: r.pos, id: String(bp.get(r.pos)?.id), rpm: r.rpm, overloaded: r.overloaded })),
     itemRuns: runs,

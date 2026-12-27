@@ -130,6 +130,8 @@ export interface CalcRotation {
   readonly level: SpeedLevel
   /** 過負荷で止まっている */
   readonly overloaded: boolean
+  /** 回っているが、ブロックが動くのに要る回転数に足りない。足りていれば省略 */
+  readonly tooSlow?: true
 }
 
 /**
