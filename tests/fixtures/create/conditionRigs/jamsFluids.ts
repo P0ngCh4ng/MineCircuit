@@ -112,7 +112,7 @@ export function fluidSource(fx: BlueprintFixture, [x, y, z]: Vec3, fluid: 'minec
  * デポ (1,0,z) の2段上のスパウト (1,2,z) と、東のポンプ (2,2,z)。pumpFacing はポンプが押す向き。
  * turning なら、ポンプの上の小歯車 (2,3,z) と、東を向いたモーター (1,3,z) で回す（ポンプは小歯車としてかみ合う）
  */
-function spoutWithPump(fx: BlueprintFixture, z: number, pumpFacing: 'west' | 'east', turning: boolean): BlueprintFixture {
+export function spoutWithPump(fx: BlueprintFixture, z: number, pumpFacing: 'west' | 'east', turning: boolean): BlueprintFixture {
   fx.place([1, 0, z], 'create:depot', W)
     .place([1, 2, z], 'create:spout', {}, emptySpout())
     .place([2, 2, z], 'create:mechanical_pump', { facing: pumpFacing, ...W })
