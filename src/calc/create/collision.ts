@@ -128,8 +128,8 @@ export function letsMachineThrough(state: BlockState | null): boolean {
   const { path } = state.id
   const p = state.properties
   if (path.endsWith('_fence_gate')) return p.open === 'true'
-  if (path === 'big_dripleaf') return p.tilt === 'full'
-  if (path === 'pitcher_crop') return p.half === 'upper' && p.age !== '0'
+  if (id === 'minecraft:big_dripleaf') return p.tilt === 'full'
+  if (id === 'minecraft:pitcher_crop') return p.half === 'upper' && p.age !== '0'
   if (path.endsWith('_wall')) return p.up === 'false' && [p.north, p.east, p.south, p.west].every((side) => side === 'none')
   // 植木鉢と、壁につるした看板は、名前の終わりが同じでも当たり判定がある
   if (path.startsWith('potted_') || path.endsWith('_wall_hanging_sign')) return false
