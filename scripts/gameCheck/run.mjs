@@ -243,19 +243,22 @@ try {
       if (n < DROPS) {
         for (const d of active) {
           const [x, y, z] = d.pos.map((v, k) => v + rigOrigin(d.i)[k])
+          const count = d.count ?? 1
+          // 数を決めて落とす試験台は、1回だけ落とす。続けて落とすと、前の回の残りと混ざって別のレシピがそろう
+          if (d.count && n > 0) continue
           if (INVENTORIES.has(d.id)) {
             // 落ちてきた物を拾わない入れ物には、中に直に入れる
-            send(`item replace block ${x} ${y} ${z} container.${n} with ${d.item}`)
+            send(`item replace block ${x} ${y} ${z} container.${n} with ${d.item} ${count}`)
             continue
           }
           if (d.touch) {
             const [tx, ty, tz] = d.touch
             // デポとベルトは、落ちて触れた物だけを受け取る。ファンネルは口に触れた物を取り込むので、点に浮かせる
             const falls = d.id === 'create:depot' || d.id === 'create:belt'
-            send(`summon minecraft:item ${x + tx} ${y + ty - (falls ? 0 : 0.125)} ${z + tz} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},NoGravity:${falls ? 0 : 1}b,Motion:[0.0,0.0,0.0]}`)
+            send(`summon minecraft:item ${x + tx} ${y + ty - (falls ? 0 : 0.125)} ${z + tz} {Item:{id:"${d.item}",${modern ? `count:${count}` : `Count:${count}b`}},NoGravity:${falls ? 0 : 1}b,Motion:[0.0,0.0,0.0]}`)
             continue
           }
-          send(`summon minecraft:item ${x + 0.5} ${y + 1.2} ${z + 0.5} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},Motion:[0.0,0.0,0.0]}`)
+          send(`summon minecraft:item ${x + 0.5} ${y + 1.2} ${z + 0.5} {Item:{id:"${d.item}",${modern ? `count:${count}` : `Count:${count}b`}},Motion:[0.0,0.0,0.0]}`)
         }
         await flush()
       }

@@ -64,7 +64,7 @@ interface ExpectedRig {
 }
 
 interface ItemRun {
-  readonly drops: readonly { pos: Vec3; item: string }[]
+  readonly drops: readonly { pos: Vec3; item: string; count?: number }[]
   /**
    * 入れ物のブロックと、そこに届くと計算した物。
    * dropped があるのは、物を入れて、その場で処理する入れ物（デポ・ベイスン）。items は処理してできる物で、入れた物（dropped）を含まない
@@ -120,7 +120,7 @@ async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): 
         containers.push({ pos: [...pos], id, items: [...new Set(items)].sort() })
       })
     }
-    runs.push({ drops: ports.map((p) => ({ pos: p.pos, item: p.items!.item! })), containers })
+    runs.push({ drops: ports.map((p) => ({ pos: p.pos, item: p.items!.item!, ...(rig.dropCount ? { count: rig.dropCount } : {}) })), containers })
   }
   return runs
 }

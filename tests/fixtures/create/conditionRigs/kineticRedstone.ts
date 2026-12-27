@@ -6,7 +6,7 @@ import type { CalcResult } from '../../../../src/calc/calcPlugin'
 import { nbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
-import { expectAssumption, expectRpm, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
+import { expectAssumption, expectRpm, handInventory, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
 
 const OUTSIDE = '信号の源が設計図の外なら、置いた所では変わる'
 
@@ -106,6 +106,7 @@ function deployerRig(): BlueprintFixture {
         Mode: nbt.string('USE'),
         Powered: nbt.byte(1),
         HeldItem: nbt.compound({ id: nbt.string('create:andesite_alloy'), Count: nbt.byte(1) }),
+        Inventory: handInventory('create:andesite_alloy'),
       }),
     )
   return lever(fx, [0, 3, 1], true)
