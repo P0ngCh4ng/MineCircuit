@@ -93,8 +93,8 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'ST-LINK-BELT': stress('content/kinetics/belt/BeltBlockEntity.java の propagateRotationTo、BeltBlock.nextSegmentPosition',ABCD),
   'ST-LINK-BELT-CHAIN': stress('content/kinetics/belt/BeltBlock.java の initBelt・getBeltChain・onRemove、BeltBlockEntity.java の tick・clearKineticInformation、kinetics/base/KineticBlock.java の updateIndirectNeighbourShapes', ABD),
   'ST-LINK-CHAIN-CONVEYOR': stress('content/kinetics/chainConveyor/ChainConveyorBlockEntity.java の propagateRotationTo・connections（6.0 のみ）', ABCD),
-  'ST-LINK-CHAIN-CONVEYOR-MUTUAL': stress('content/kinetics/chainConveyor/ChainConveyorBlockEntity.java の removeInvalidConnections・tick（6.0 のみ）'),
-  'ST-CONTRAPTION-ASSEMBLY': stress('content/contraptions/Contraption.java の removeBlocksFromWorld'),
+  'ST-LINK-CHAIN-CONVEYOR-MUTUAL': stress('content/kinetics/chainConveyor/ChainConveyorBlockEntity.java の removeInvalidConnections・tick（6.0 のみ）', ABD),
+  'ST-CONTRAPTION-ASSEMBLY': stress('content/contraptions/Contraption.java の removeBlocksFromWorld', ABD),
   'ST-LINK-GANTRY': stress('content/kinetics/gantry/GantryShaftBlockEntity.java・content/contraptions/gantry/GantryCarriageBlockEntity.java の propagateRotationTo', ABD),
   'ST-LINK-GANTRY-SUPPORT': stress('content/contraptions/gantry/GantryCarriageBlock.java の canSurvive・neighborChanged（0.5.1-f と 6.0 で確かめた）', ABD),
   // 面の係数
@@ -186,6 +186,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-BREWING-MIX': tp('kinetics/mixer/MechanicalMixerBlockEntity.java の getMatchingRecipes（allowBrewingInMixer）、fluids/potion/PotionMixingRecipes.java の createRecipes（熱する・1 バケツ）、組み合わせは Minecraft の PotionBrewing', ABD),
   'TP-BREWING-MODDED': tp(
     'fluids/potion/PotionMixingRecipes.java の createRecipes（POTION_MIXES と、0.5.1 は porting_lib の BrewingRecipeRegistry、6.0 は NeoForge の BrewingRecipe）。Create Astral の jar（Naturalist・Hephaestus・Yttr・MoreJS）のクラスファイルを読んだ。読めないことを仮定に載せるのはこのアプリの決めごと',
+    ABD,
   ),
   'TP-BREWING-FLUID': tp('fluids/potion/PotionFluid.java・PotionFluidHandler.java（getFluidFromPotion・fillBottle・itemFromBottleType）、生データの液体の NBT（0.5.1 は Potion・Bottle、6.0 は components）', ABD),
   'TP-DEPLOYER-HELD': tp('kinetics/deployer/BeltDeployerCallbacks.java の activate（shouldKeepHeldItem・Unbreakable）、ItemApplicationRecipe.java（keepHeldItem・keep_held_item）、DeployerBlockEntity.java の tick（filtering.test）', ABD),
@@ -418,7 +419,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TF-NBT-ARM': stress('content/kinetics/mechanicalArm/ArmBlockEntity.java の transform', ABD),
   'TF-NBT-DISPLAY-LINK': stress('content/redstone/displayLink/DisplayLinkBlockEntity.java の transform（6.0）', ABD),
   'TF-NBT-CRAFTER': stress('content/kinetics/crafter/MechanicalCrafterBlockEntity.java の transform（6.0）', ABD),
-  'TF-NBT-CHAIN-CONVEYOR': stress('content/kinetics/chainConveyor/ChainConveyorBlockEntity.java の transform（6.0）'),
+  'TF-NBT-CHAIN-CONVEYOR': stress('content/kinetics/chainConveyor/ChainConveyorBlockEntity.java の transform（6.0）', ABD),
   'TF-NBT-BELT-CONTROLLER': stress('content/kinetics/belt/item/BeltConnectorItem.java の createBelts（スキーマティキャノンがベルトを組み直す）', ABD),
   'TF-NBT-CONTROLLER': stress('content/fluids/tank/FluidTankBlockEntity.java・content/logistics/vault/ItemVaultBlockEntity.java（置くときにコントローラーを決め直す）', ABD),
   'TF-NBT-SOURCE': stress('content/kinetics/base/KineticBlockEntity.java（Source は置いたあとに決め直す）', ABD),
