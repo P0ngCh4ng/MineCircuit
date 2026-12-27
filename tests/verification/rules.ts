@@ -181,14 +181,14 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-DEPLOYER-TIME': tp('kinetics/deployer/DeployerBlockEntity.java'),
   'TP-DEPLOYER-RECIPE': tp('kinetics/deployer/DeployerBlockEntity.java の getRecipe、DeployerRecipeSearchEvent.java の addRecipe、BeltDeployerCallbacks.java の onItemReceived（PASS）', ABD),
   'TP-SEQ-READ': tp('processing/sequenced/SequencedAssemblyRecipeSerializer.java の readFromJson、SequencedRecipe.java の fromJson、SequencedAssemblyRecipe.java のコンストラクタ（loops = 5。6.0 は CODEC の loops = 1）'),
-  'TP-SEQ-STEP': tp('processing/sequenced/SequencedAssemblyRecipe.java の getRecipe・appliesTo・getNextRecipe・getStep、SawBlockEntity.java の getRecipes、MechanicalPressBlockEntity.java の getRecipe、FillingBySpout.java、DeployerBlockEntity.java の getRecipe'),
+  'TP-SEQ-STEP': tp('processing/sequenced/SequencedAssemblyRecipe.java の getRecipe・appliesTo・getNextRecipe・getStep、SawBlockEntity.java の getRecipes、MechanicalPressBlockEntity.java の getRecipe、FillingBySpout.java、DeployerBlockEntity.java の getRecipe', ABD),
   'TP-SEQ-RESULT': tp('processing/sequenced/SequencedAssemblyRecipe.java の advance・rollResult'),
   'TP-BREWING-MIX': tp('kinetics/mixer/MechanicalMixerBlockEntity.java の getMatchingRecipes（allowBrewingInMixer）、fluids/potion/PotionMixingRecipes.java の createRecipes（熱する・1 バケツ）、組み合わせは Minecraft の PotionBrewing'),
   'TP-BREWING-MODDED': tp(
     'fluids/potion/PotionMixingRecipes.java の createRecipes（POTION_MIXES と、0.5.1 は porting_lib の BrewingRecipeRegistry、6.0 は NeoForge の BrewingRecipe）。Create Astral の jar（Naturalist・Hephaestus・Yttr・MoreJS）のクラスファイルを読んだ。読めないことを仮定に載せるのはこのアプリの決めごと',
   ),
   'TP-BREWING-FLUID': tp('fluids/potion/PotionFluid.java・PotionFluidHandler.java（getFluidFromPotion・fillBottle・itemFromBottleType）、生データの液体の NBT（0.5.1 は Potion・Bottle、6.0 は components）'),
-  'TP-DEPLOYER-HELD': tp('kinetics/deployer/BeltDeployerCallbacks.java の activate（shouldKeepHeldItem・Unbreakable）、ItemApplicationRecipe.java（keepHeldItem・keep_held_item）、DeployerBlockEntity.java の tick（filtering.test）'),
+  'TP-DEPLOYER-HELD': tp('kinetics/deployer/BeltDeployerCallbacks.java の activate（shouldKeepHeldItem・Unbreakable）、ItemApplicationRecipe.java（keepHeldItem・keep_held_item）、DeployerBlockEntity.java の tick（filtering.test）', ABD),
   // レシピの読む場所
   'TP-RECIPE-SOURCES': tp('Minecraft のデータパックの読み込み（data/<ns>/recipes/、1.21 は recipe/）と KubeJS の kubejs/data/'),
   'TP-RECIPE-RUNTIME': tp(
@@ -264,7 +264,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-PATH-INPUT': tpApp('このアプリの仮の入出力（物の入口、#127・#195）'),
   'TP-PATH-LOOP': tpApp('このアプリのたどり方（輪）'),
   'TP-PATH-RECIPE': tpApp('このアプリのたどり方（個数 × 確率）'),
-  'TP-PATH-NO-RECIPE': tpApp('このアプリのたどり方（レシピのない物）'),
+  'TP-PATH-NO-RECIPE': tp('kinetics/press/BeltPressingCallbacks.java の onItemReceived（PASS）。ほかの機械で止めるのは、このアプリのたどり方', ABD),
   'TP-PATH-SPLIT': tpApp('このアプリのたどり方（等しく分ける）'),
   'TP-PATH-MERGE': tpApp('このアプリのたどり方（同じ物をまとめる）'),
   'TP-PATH-MULTI-INGREDIENT': tpApp('このアプリの仮定（材料が2つ以上のレシピ。材料の数え方は TP-BASIN-COUNT）'),
@@ -310,7 +310,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-BLOCK-INVENTORY': tpApp('このアプリの仮定（表のブロックとブロックエンティティのあるブロックは入れ物）'),
   'TP-BLOCK-VAULT': tp('logistics/vault/ItemVaultBlockEntity.java（中身を controller に持つ）・ItemVaultBlock.java（HORIZONTAL_AXIS）（Fabric 0.5.1-f（730774c）で確かめた）', ABD),
   'TP-VAULT-SAVED': tp('logistics/vault/ItemVaultBlockEntity.java の read・write（Controller・LastKnownPos・Size・Length）・initCapability・tick（onPositionChanged）（6.0 と Fabric 0.5.1-f（730774c）で確かめた）'),
-  'TP-VAULT-FORM': tp('api/connectivity/ConnectivityHandler.java の formMulti・tryToFormNewMulti・tryToFormNewMultiOfWidth・splitMultiAndInvalidate・makeCreationQueue、logistics/vault/ItemVaultBlockEntity.java の getMaxWidth・getMaxLength（6.0 と Fabric 0.5.1-f（730774c）で確かめた。動き出す順はこのアプリの仮定）'),
+  'TP-VAULT-FORM': tp('api/connectivity/ConnectivityHandler.java の formMulti・tryToFormNewMulti・tryToFormNewMultiOfWidth・splitMultiAndInvalidate・makeCreationQueue、logistics/vault/ItemVaultBlockEntity.java の getMaxWidth・getMaxLength（6.0 と Fabric 0.5.1-f（730774c）で確かめた。動き出す順はこのアプリの仮定）', ABD),
   'TP-BLOCK-COMPOSTER': tp('Fabric API 1.6.4 の fabric-transfer-api-v1 の ComposterWrapper（上は入れる、下は骨粉、横は入れ物なし）、kinetics/mechanicalArm/ArmInteractionPoint.java の getHandler（Direction.UP）（Fabric 0.5.1-f（730774c）で確かめた）', ABD),
   'TP-COMPOSTER-CHANCE': tp('Minecraft の ComposterBlock.bootStrap（1.18.2・1.21.1 の jar で確かめた）、Fabric API 1.6.4 の ComposterWrapper.TopStorage.insert・onFinalCommit、Minecraft の ComposterBlock.addItem（6.0 の機械アーム。kinetics/mechanicalArm/AllArmInteractionPointTypes.java の ComposterPoint.insert）'),
   'TP-COMPOSTER-OUTPUT': tp('Fabric API 1.6.4 の ComposterWrapper.get・BottomStorage・onFinalCommit（20 tick の scheduleTick）、kinetics/mechanicalArm/AllArmInteractionPointTypes.java の ComposterPoint.extract（6.0）、logistics/chute/ChuteBlockEntity.java の grabCapability', ABD),
@@ -382,7 +382,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-CRAFTER': tp('kinetics/crafter/MechanicalCrafterBlockEntity.java の Phase・getCountDownSpeed・tryInsert・eject', ABD),
   'TP-CRAFTER-GRID': tp('kinetics/crafter/RecipeGridHandler.java・ConnectedInputHandler.java・MechanicalCrafterBlock.getTargetDirection', ABD),
   'TP-CRAFTER-SIGNAL': tp('kinetics/crafter/MechanicalCrafterBlockEntity.java の tick（wasPoweredBefore）・checkCompletedRecipe、RecipeGridHandler.getAllCraftersOfChainIf（poweredStart）'),
-  'TP-CRAFTER-RECIPE': tp('kinetics/crafter/RecipeGridHandler.tryToApplyRecipe・MechanicalCraftingRecipe.java・MechanicalCraftingInput.java'),
+  'TP-CRAFTER-RECIPE': tp('kinetics/crafter/RecipeGridHandler.tryToApplyRecipe・MechanicalCraftingRecipe.java・MechanicalCraftingInput.java', ABD),
   // 律速
   'TP-BOTTLENECK-USAGE': tpApp('このアプリの計算（使用率、#168）'),
   'TP-BOTTLENECK-CHOOSE': tpApp('このアプリの計算（律速の選び方）'),

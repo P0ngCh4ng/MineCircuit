@@ -238,8 +238,8 @@ node scripts/gameCheck/check.mjs <create-astral か atm10> "<作業用のフォ�
 
 | 環境 | 比べた試験台 | 回転の違い | 物を比べた入れ物 | 物の違い | 時間 |
 | --- | --- | --- | --- | --- | --- |
-| Create Astral（Create 0.5.1-f とアドオン5つ） | 87 | 1 個の試験台 | 111 | 1 | 142 秒 |
-| ATM10（Create 6.0.10 と Crafts & Additions 1.7.2） | 83 | 1 個の試験台 | 109 | 1 | 109 秒 |
+| Create Astral（Create 0.5.1-f とアドオン5つ） | 91 | 1 個の試験台 | 159 | 1 | 143 秒 |
+| ATM10（Create 6.0.10 と Crafts & Additions 1.7.2） | 87 | 1 個の試験台 | 157 | 1 | 108 秒 |
 
 違いの中身（直した物も残す）：
 
@@ -252,6 +252,8 @@ node scripts/gameCheck/check.mjs <create-astral か atm10> "<作業用のフォ�
 | `receive-1-belt-end`：ベルトの方を向いた水平のファンネルには、ゲームでは物が入らない。計算は「入る」だった | 直した（`TP-RECEIVE-BELT`）。比べ直して、一致した |
 | `ca-3-network-short`・`ca-3b-network-enough`・`ca-4-network-short-accumulator`：電気モーターの一部で、回るか止まるかが違った（どれが違うかは版で変わる） | 原因は3つあり、どれも直した。①Create Astral の版の発電機は、30 RPM より遅いと電気を作らない（`CA-ALT-MIN-SPEED`）。試験台は、どちらの版でも作る回転数に変えた。②蓄電池の蓄えは `EnergyContent` の中の `energy` に入っている。計算は違う形で読んでいたので、ゲームが保存した設計図の蓄電池を空とみなしていた。③電気が足りないモーターは、止まったままではなく、回ったり止まったりを繰り返す。文を直し、`ca-3` は1回の読み取りでは比べないことにした。`ca-3b` と `ca-4` は比べ直して、一致した。蓄電池のある Create Astral の版だけの動きは、[createaddition-power.md](createaddition-power.md)「まだ扱わないもの」 |
 | `start-4-basin-conditions`：銅と亜鉛を入れたベイスンで、ゲームは真鍮のインゴット、計算はローズゴールドのインゴット（Create Astral にも ATM10 にも入れていない Mod のレシピ） | 直した。①相手の Mod がないレシピを使わない（`TP-RECIPE-CONDITIONS`）。②2種類以上の物が届くベイスンは、届く物だけでそろうレシピを先に選ぶ（`TP-BASIN-SUPPLIED`）。比べ直して、一致した |
+| `recipe-7-track`：プレスの下を通るレシピのない物は、ゲームでは止まらない。計算は「止まる」だった | 直した（`TP-PATH-NO-RECIPE`）。比べ直して、一致した |
+| `recipe-9-crafter-mechanical`：クラフターの真下にホッパーを置くと、ゲームではクラフターの材料を吸う。計算は「吸わない」 | 直していない。試験台は、真下にホッパーを置かない形にした |
 | `container-5-sturdy-sheet`：ATM10 のゲームでは丈夫な板ができる。計算は途中の物で終わる | 比べ方を直した。試験台は 1.18.2 の形で書くので、ATM10 の期待値も Create 0.5.1 の規則で計算していた。サーバーの Create の版に合わせて計算するようにした（`TP-VERSION`）。ATM10 の試験台を全部比べ直し、新しい違いは出なかった |
 | `redstone-7-deployer-powered`：違いは出ていなかったが、ゲームのデプロイヤーの手が空だった | 試験台を直した。サーバーは手の物を `HeldItem` でなく `Inventory` から戻す。信号のない列（`recipe-5-deployer`）を足し、同じ手の物で処理することも確かめた |
 | `recipe-1-basin-crafting`：ブレイズパウダーを取り合うレシピが2つあると、ゲームは材料の多いファイヤーチャージだけを作る。計算はマグマクリームも作るとしていた | 直した（`TP-BASIN-SUPPLIED`）。前のレシピが使った残りだけを、次のレシピに回す。比べ直して、一致した |
