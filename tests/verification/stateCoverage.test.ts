@@ -5,7 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
+import type { CalcMode, CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
 import type { VirtualPort } from '../../src/calc/virtualPort'
 import type { Blueprint } from '../../src/domain/blueprint'
@@ -27,8 +27,8 @@ function row(c: StateCoverage): string {
 /** ゲームの生データから中身を読める入れ物 */
 const CONTAINERS = new Set(['minecraft:chest', 'minecraft:barrel', 'minecraft:hopper', 'create:depot', 'create:item_vault'])
 
-const calc = (bp: Blueprint, ports: readonly VirtualPort[] = [], pack: CalcModpack | null = null) =>
-  runCreateStress(bp, { pack, ports: [...ports], mode: 'saved' })
+const calc = (bp: Blueprint, ports: readonly VirtualPort[] = [], pack: CalcModpack | null = null, mode: CalcMode = 'saved') =>
+  runCreateStress(bp, { pack, ports: [...ports], mode })
 
 /** 物を入れる位置と、入れ物ごとに届くと計算した物 */
 function itemRun(bp: Blueprint, result: CalcResult, ports: readonly VirtualPort[], touch: readonly (Vec3 | null)[]) {
@@ -75,7 +75,7 @@ describe('状態ごとの試験台', () => {
       const still: string[] = []
       for (const r of c.rigs) {
         const bp = r.build().toBlueprint()
-        const result = await calc(bp)
+        const result = await calc(bp, [], null, r.mode)
         const turning = new Set((result.rotations ?? []).filter((x) => x.rpm !== 0).map((x) => bp.get(x.pos)!.key))
         if (!r.states.every((s) => turning.has(s))) still.push(r.id)
       }
@@ -96,13 +96,14 @@ describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
       mkdirSync(dir, { recursive: true })
       const pack: CalcModpack | null = MODPACK_DIR ? await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load() : null
       const expected: unknown[] = []
-      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...c.itemRigs]) {
+      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...c.itemRigs.map((x) => ({ ...x, actions: undefined, mode: undefined }))]) {
         const fx = r.build()
         const bp = fx.toBlueprint()
-        const result = await calc(bp, r.ports, pack)
+        const result = await calc(bp, r.ports, pack, r.mode)
         writeFileSync(join(dir, `${r.id}.nbt`), await fx.toNbtBytes())
         expected.push({
           id: r.id,
+          ...(r.actions ? { actions: r.actions } : {}),
           title: r.title,
           states: r.states,
           statePositions: r.states.map((key) => fx.sortedBlocks().find((b) => b.state.key === key)!.pos),

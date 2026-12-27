@@ -2,11 +2,13 @@
 // ブロックの一覧（tests/verification/blocks/）から、状態1つずつに小さな設計図を作る。手で並べないので、状態の抜けが出ない。
 import { planBeltConnection } from '../../../src/calc/create/createBeltConnector'
 import { axisDirections, AXES, isPositive, kineticShape, type Axis, type KineticShape } from '../../../src/calc/create/kineticBlocks'
+import type { CalcMode } from '../../../src/calc/calcPlugin'
 import { BlockState } from '../../../src/domain/blockState'
 import { DIRECTIONS, directionAxis, directionVector, isDirection, oppositeDirection, type Direction } from '../../../src/domain/direction'
 import { nbt } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
+import { ownStateRigs, type RigAction } from './ownStateRigs'
 import { motor, W } from './rigHelpers'
 
 export interface StateRig {
@@ -16,6 +18,10 @@ export interface StateRig {
   readonly states: readonly string[]
   readonly title: string
   readonly build: () => BlueprintFixture
+  /** 置いたあとに順に行うこと。.nbt には入らない */
+  readonly actions?: readonly RigAction[]
+  /** 計算の見方。なければ保存された状態 */
+  readonly mode?: CalcMode
 }
 
 const RPM = 16
@@ -30,12 +36,7 @@ const OWN_SOURCE: ReadonlySet<string> = new Set(['creative_motor'])
 
 /** 1つのブロックのまわりに軸を並べるだけでは比べられないブロック → 理由。専用の置き方を作ったら消す */
 export const NEEDS_OWN_LAYOUT: Readonly<Record<string, string>> = {
-  hand_crank: '人が回す操作が要る',
-  water_wheel: '水を流す置き方が要る',
-  large_water_wheel: '3×3 の大きさがあり、水を流す置き方が要る',
-  windmill_bearing: '帆を付けて組み立てる操作が要る',
   powered_shaft: '蒸気エンジンにつないだときだけこのブロックになる',
-  gantry_carriage: 'ガントリーのシャフトに付けたときだけ回る',
 }
 
 /** 前の面に置いたブロックを壊すか、取り込むブロック（ドリル・ベアリング） → その面。ここには軸を置かない */
@@ -50,7 +51,7 @@ function takenFace(state: BlockState): Direction | null {
 export function ownLayoutReason(state: BlockState): string | null {
   const path = state.id.path
   if (path === 'sequenced_gearshift' && state.properties.state !== '0') return '命令を実行している途中だけの状態。実行中に読む仕組みが要る'
-  return path.endsWith('valve_handle') ? NEEDS_OWN_LAYOUT.hand_crank! : (NEEDS_OWN_LAYOUT[path] ?? null)
+  return NEEDS_OWN_LAYOUT[path] ?? null
 }
 
 const slug = (key: string): string => key.replace(/^create:/, '').replace(/[^a-z0-9_]+/g, '-').replace(/-+$/, '')
@@ -145,6 +146,8 @@ export function kineticStateRigs(state: BlockState, dataVersion: number): StateR
     title: `${state.key}：${how}`,
     build,
   })
+  const own = ownStateRigs(state, dataVersion)
+  if (own.length > 0) return own.map((r) => ({ ...make(r.suffix, r.how, r.build), ...(r.actions ? { actions: r.actions } : {}), ...(r.mode ? { mode: r.mode } : {}) }))
   if (OWN_SOURCE.has(path)) return [make('self', '自分で回る', () => shaftRig(state, shape, null, dataVersion))]
   const rigs = shape.shaftFaces.map((d) => make(d, `${d} の面から回す`, () => shaftRig(state, shape, d, dataVersion)))
   if (shape.cog !== 'none') rigs.push(make('cog', '歯車から回す', () => cogRig(state, shape, dataVersion)))

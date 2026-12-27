@@ -6,7 +6,7 @@
 //   eula.txt は利用者が自分で同意して置く。このスクリプトは書かない。
 // - 試験台のフォルダ：tests/verification/createTestRigsExport.test.ts が書き出したもの（.nbt と expected.json）。
 // - 用意から比較まで続けて行うのは check.mjs。
-// - 環境変数 SETTLE_SECONDS で置いてから読むまでの秒数を変えられる（1000 個を超える試験台では 30）。
+// - 環境変数 SETTLE_SECONDS で置いてから読むまでの秒数を変えられる。ゲームの中の秒数（20 tick で1秒）で数える。
 //   GAME_PORT でサーバーのポートを変えられる。2つのサーバーを同時に動かすときに要る。
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -22,8 +22,8 @@ if (!serverArg || !rigsArg || !reportArg) {
 }
 const server = resolve(serverArg)
 const rigsDir = resolve(rigsArg)
-const settleMs = Number(process.env.SETTLE_SECONDS ?? 10) * 1000
-const TIMEOUT_MS = 300_000
+const settleSeconds = Number(process.env.SETTLE_SECONDS ?? 10)
+const TIMEOUT_MS = 540_000
 const WORLD = 'minecircuit-check'
 
 if (!existsSync(join(server, 'eula.txt'))) {
@@ -103,6 +103,43 @@ async function flush() {
   send(`say ${mark}`)
   await p
 }
+/** ワールドが始まってから進んだ tick 数 */
+async function gameTime() {
+  const from = log.length
+  send('time query gametime')
+  await flush()
+  const time = /The time is (\d+)/.exec(log.slice(from).join('\n'))?.[1]
+  if (!time) throw new Error('ゲームの時刻を読めませんでした')
+  return Number(time)
+}
+/** ゲームの中で seconds 秒たつまで待つ。試験台が多いとサーバーが何十秒も遅れるので、実際の時間では数えない */
+async function settle(seconds) {
+  const until = (await gameTime()) + seconds * 20
+  while ((await gameTime()) < until) await sleep(500)
+}
+/**
+ * 試験台を置くチャンクが全部動き始めるまで待つ。命令で置けても、チャンクが動いていなければモーターも回らず 0 RPM と読める。
+ * 砂は、チャンクが動いているときだけ落ちるので、落ちたかで見分ける
+ */
+async function waitForChunks() {
+  let sand = [
+    ...new Set(
+      placements.flatMap(({ rig: r }, i) => {
+        const [x, y, z] = rigOrigin(i)
+        return [0, r.size[0] - 1].flatMap((dx) => [0, r.size[2] - 1].map((dz) => `${x + dx} ${y - 5} ${z + dz}`))
+      }),
+    ),
+  ]
+  for (const pos of sand) send(`setblock ${pos} minecraft:sand`)
+  while (sand.length > 0) {
+    await sleep(1000)
+    const from = log.length
+    sand.forEach((pos, k) => send(`execute if block ${pos} minecraft:sand run say minecircuit-sand-${k}-`))
+    await flush()
+    const left = new Set(log.slice(from).flatMap((l) => /minecircuit-sand-(\d+)-/.exec(l)?.[1] ?? []))
+    sand = sand.filter((_, k) => left.has(String(k)))
+  }
+}
 
 try {
   await waitLine((l) => /Done \([\d.,]+s\)!/.test(l))
@@ -113,7 +150,9 @@ try {
     send(`forceload add ${x - 1} ${z - 1} ${x + r.size[0]} ${z + r.size[2]}`)
   })
   await flush()
-  await sleep(1000)
+  const waitStarted = Date.now()
+  await waitForChunks()
+  console.log(`チャンクが動き始めるまで ${Math.round((Date.now() - waitStarted) / 1000)} 秒`)
   placements.forEach(({ rig: r }, i) => {
     const [x, y, z] = rigOrigin(i)
     // ストラクチャーブロックで読み込む。試験台の2段下に置き、すぐ横の赤石で動かす
@@ -121,14 +160,25 @@ try {
     send(`setblock ${x + 1} ${y - 2} ${z} minecraft:redstone_block`)
   })
   await flush()
-  await sleep(1000)
+  await settle(1)
   for (const [i, { rig: r }] of placements.entries()) for (const command of prepareCommands(r.id, rigOrigin(i), modern)) send(command)
   await flush()
-  await sleep(settleMs)
+  await settle(settleSeconds)
+  // 置いただけでは動かない試験台の操作（ハンドルを回す・風車を組み立てる）。何番目の操作かをそろえて、全部の試験台で同時に行う
+  for (let n = 0; rigs.some((r) => r.actions?.[n]); n++) {
+    let wait = 0
+    placements.forEach(({ rig: r }, i) => {
+      const a = r.actions?.[n]
+      if (!a) return
+      send(`setblock ${a.pos.map((v, k) => v + rigOrigin(i)[k]).join(' ')} ${a.block}`)
+      wait = Math.max(wait, a.wait)
+    })
+    await flush()
+    await settle(wait)
+  }
 
-  const results = []
-  for (const [i, { rig: r, first }] of placements.entries()) {
-    if (!first) continue
+  const readRig = async (i) => {
+    const r = placements[i].rig
     const o = rigOrigin(i)
     const from = log.length
     for (const b of r.blocks) {
@@ -145,8 +195,19 @@ try {
     await flush()
     const lines = log.slice(from)
     const held = new Set((r.states ?? []).filter((_, k) => lines.some((l) => l.includes(`minecircuit-state-${i}-${k}-`))))
-    results.push({ ...compareRig(r, parseBlockData(lines, o)), states: r.states ?? [], lost: lostStates(r.states ?? [], held) })
+    return { ...compareRig(r, parseBlockData(lines, o)), states: r.states ?? [], lost: lostStates(r.states ?? [], held) }
   }
+  const firsts = placements.flatMap((p, i) => (p.first ? [i] : []))
+  const measured = new Map()
+  for (const i of firsts) measured.set(i, await readRig(i))
+  // 数が多いと、終わりの方に置いた試験台は動き始めるのが遅れる。違ったものだけ、待ってから読み直す（合わせて4回まで）
+  for (let n = 0; n < 3; n++) {
+    const late = firsts.filter((i) => measured.get(i).differ.length + measured.get(i).lost.length > 0)
+    if (late.length === 0) break
+    await sleep(5000)
+    for (const i of late) measured.set(i, await readRig(i))
+  }
+  const results = firsts.map((i) => measured.get(i))
 
   // 物を落とし、入れ物に届いたかを見る。途中の入れ物は空に戻ることがあるので、1秒ごとに読んで合わせる
   const at = (i, pos) => pos.map((v, k) => v + rigOrigin(i)[k]).join(' ')
