@@ -1,7 +1,7 @@
 // scripts/gameCheck/compare.mjs（ゲームの値と期待値の比べ方）のテスト。サーバーは使わない。
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
-import { compareItems, compareRig, itemsIn, madeFluidsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
+import { compareItems, compareMotors, compareRig, itemsIn, madeFluidsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
 import { prepareCommands } from '../../scripts/gameCheck/prepare.mjs'
 
@@ -20,6 +20,14 @@ describe('ゲームの値との比較', () => {
     const at = rigs.map((_, i) => origin(i) as number[])
     expect(new Set(at.map(String)).size).toBe(60)
     expect(at[1]![0]! - at[0]![0]!).toBeGreaterThanOrEqual(36)
+  })
+
+  it('電気モーターが回っていた tick の数を、計算の答えと比べる。電気を分け合う組は、どれかが止まればよい', () => {
+    const motor = (turned: number, want: string, group?: number) => ({ pos: [turned, 0, 0], turned, want, group })
+    expect(compareMotors([motor(400, 'on'), motor(0, 'off'), motor(9, 'cycle')], 400)).toEqual([])
+    expect(compareMotors([motor(399, 'on'), motor(1, 'off'), motor(400, 'cycle')], 400)).toHaveLength(3)
+    expect(compareMotors([motor(400, 'short', 0), motor(0, 'short', 0)], 400)).toEqual([])
+    expect(compareMotors([motor(400, 'short', 0), motor(0, 'short', 1)], 400)).toHaveLength(1)
   })
 
   it('ゲームで変わった状態を見つける', () => {

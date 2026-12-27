@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { blueprintFixture, type BlueprintFixture } from '../../../tests/fixtures/blueprintFixture'
+import { electricRigs, LIMITED_CONFIG } from '../../../tests/fixtures/createaddition/electricRigs'
 import { BlockVolume } from '../../domain/blockVolume'
 import { Blueprint } from '../../domain/blueprint'
 import { nbt, type NbtCompound, type RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import { AssumptionLog } from '../assumptionLog'
 import type { CalcMode } from '../calcPlugin'
+import { parseTomlSubset } from '../tomlSubset'
 import { CaValues } from './createAdditionValues'
-import { evaluatePower, wireNodes, type RpmLookup } from './powerNetwork'
+import { accumulatorGroups, evaluatePower, wireNodes, type RpmLookup } from './powerNetwork'
 
 const V17 = new CaValues('1.7', null, null)
 
@@ -97,8 +99,9 @@ describe('電力のネットワーク', () => {
     expect(r.networks[0]).toMatchObject({ storageCapacity: 4_000_000, storageStored: 2_000_000 })
     // 不足 38 FE/t。2,000,000 / 38 / 20 / 60 ≒ 43.9 分。上の段は EnergyContent がないので空
     expect(r.messages).toContain('warning:電力 1：作る量より 38 FE/t 多く使います。蓄電池の今の蓄え（2,000,000 FE）でおよそ 43.9 分もち、そのあと電気が足りなくなります。')
-    expect(r.log).toContain('隣り合う蓄電池は、1つに積んだものとみなした（生データの Controller は見ていない）')
-    expect(r.log).toContain('蓄電池の生データに EnergyContent がないので、空とみなした')
+    expect(r.log).toContain('並んだ蓄電池は、ゲームが置いたときに作る組にまとめた（生データの Controller は見ていない）')
+    expect(r.log).not.toContain('蓄電池の生データに EnergyContent がないので、空とみなした')
+    expect(evaluate(withAccumulator(null), 16).log).toContain('蓄電池の生データに EnergyContent がないので、空とみなした')
     // 1 分より短ければ秒で出す。1000 / 38 / 20 ≒ 1.3 秒
     expect(evaluate(withAccumulator(1000), 16).messages).toContain('warning:電力 1：作る量より 38 FE/t 多く使います。蓄電池の今の蓄え（1,000 FE）でおよそ 1 秒もち、そのあと電気が足りなくなります。')
   })
@@ -146,14 +149,18 @@ describe('電力のネットワーク', () => {
       ['wires.small_connector_max_output', 40],
     ])
     const r = evaluate(line(), 64, { values: new CaValues('1.7', toml, 'config/createaddition-common.toml') })
-    expect(r.networks[0]).toMatchObject({ supply: 50, demand: 40 })
+    // 1.7.2 の発電機は、接続が取り込む分とは別に自分からも出すので、入力は上限の2倍まで通る
+    expect(r.networks[0]).toMatchObject({ supply: 90, demand: 60 })
     expect(r.messages).toEqual([
-      'warning:接続の入力の上限（50 FE/t）より多く作っています。上限までしか電線に入りません。',
       'warning:電気モーターの使う量（60 FE/t）が、接続の出力の上限（40 FE/t）を超えています。',
+      'error:電力 1：接続の上限か、電気を出し入れする向きのために、電気が足りません（届く 40 FE/t、使う 60 FE/t）。ゲームではモーターが、回ったり止まったりを繰り返します。',
     ])
+    expect(evaluate(line(), 128, { values: new CaValues('1.7', toml, null) }).messages[0]).toBe('warning:接続の入力の上限（100 FE/t）より多く作っています。上限までしか電線に入りません。')
+    // Fabric 版は、取り込んだ電気を出力の上限までしか電線へ渡さない
+    expect(evaluate(line(), 64, { values: new CaValues('fabric-1.18', toml, null) }).networks[0]).toMatchObject({ supply: 40 })
   })
 
-  it('[CA-CONNECTOR-SIDE] 接続は facing の隣とだけやりとりする。やりとりしない接続、接続どうし、向きの読めない接続は数えない', () => {
+  it('[CA-CONNECTOR-SIDE] 接続は facing の隣とやりとりする。1.7.2 の取り込む接続は、ほかを向いていても隣の発電機から受け取る', () => {
     const fx = blueprintFixture().dataVersion(3955).place([1, 0, 0], 'createaddition:alternator', { facing: 'east' })
     connector(fx, [1, 1, 0], 'pull', [], 'connector', 'up')
     connector(fx, [2, 0, 0], 'none', [], 'connector', 'west')
@@ -161,10 +168,19 @@ describe('電力のネットワーク', () => {
     connector(fx, [1, 2, 0], 'pull', [], 'connector', 'down')
     fx.place([1, 0, 1], 'createaddition:connector', { facing: 'sideways', mode: 'pull' })
     const r = evaluate(fx)
-    // 発電機は、どの接続ともつながらない（facing=up の接続の隣は [1,2,0] の接続、[1,2,0] の隣は [1,1,0] の接続）
-    const alternator = r.networkAt.get('1,0,0')!
-    expect(r.networks[alternator - 1].devices.map((i) => r.devices[i].pos)).toEqual([[1, 0, 0]])
-    expect(r.networks).toHaveLength(6)
+    // none の接続と、取り込む接続どうしは、つながらない
+    const around = (e: ReturnType<typeof evaluate>) => e.networks[e.networkAt.get('1,0,0')! - 1].devices.map((i) => e.devices[i].pos.join())
+    expect(around(r)).toEqual(['0,0,0', '1,0,0', '1,0,1', '1,1,0'])
+    expect(r.networks).toHaveLength(3)
+    // Fabric 版は、向いている隣だけ
+    const fabric = evaluate(fx, 64, { values: new CaValues('fabric-1.18', null, null) })
+    expect(around(fabric)).toEqual(['1,0,0'])
+    expect(fabric.networks).toHaveLength(6)
+  })
+
+  it('[CA-CONNECTOR-MODE] モーターに付いた取り込む接続は、何もしない', () => {
+    const fx = connector(motor(blueprintFixture().dataVersion(3955), [0, 0, 0]), [0, 1, 0], 'pull')
+    expect(evaluate(fx).devices.find((d) => d.kind === 'motor')?.motorState).toBe('no-input')
   })
 
   it('[CA-WIRE-NODES] 範囲の外・接続のない位置を指す電線は警告にして、読めない項目は飛ばす', () => {
@@ -183,7 +199,7 @@ describe('電力のネットワーク', () => {
     expect(wireNodes(nbt.compound({ nodes: nbt.int(1) }))).toEqual([])
     expect(wireNodes(null)).toEqual([])
     expect(wireNodes(nbt.compound({ nodes: nbt.list('compound', [nbt.compound({ x: nbt.int(1), y: nbt.int(0), z: nbt.int(0) })]) }))).toEqual([
-      { offset: [1, 0, 0], type: 0 },
+      { offset: [1, 0, 0], type: 0, id: 0, other: 0 },
     ])
   })
 
@@ -202,7 +218,7 @@ describe('電力のネットワーク', () => {
     expect(r.messages).toEqual([
       'error:電線が長すぎます（17 ブロック。上限 16）。ゲームではこの電線を張れません。',
       'error:大きい接続どうしは、銅の電線ではつなげません。金かエレクトラムの電線にしてください。',
-      'warning:電線の先（3, 3, 0）の接続に、この電線が書かれていません。電気が届くかが分からないので、計算に入れていません。',
+      'warning:電線の先（3, 3, 0）の接続に、この電線が書かれていません。ゲームでは電気が通らないので、計算に入れていません。',
     ])
     expect(r.wires).toBe(3)
     expect(r.networkAt.get('0,3,0')).not.toBe(r.networkAt.get('3,3,0'))
@@ -237,7 +253,7 @@ describe('電力のネットワーク', () => {
     expect(r.log).toContain('createaddition:tesla_coil の使う量は分からないので、受け取れる上限（1,000 FE/t）まで使うとみなした')
     expect(r.log).toContain('createaddition:tesla_coil の使う量は分からないので、受け取れる上限（5,000 FE/t）まで使うとみなした')
     expect(r.messages).toEqual([
-      'warning:電線の先（1, 1, 0）の接続に、この電線が書かれていません。電気が届くかが分からないので、計算に入れていません。',
+      'warning:電線の先（1, 1, 0）の接続に、この電線が書かれていません。ゲームでは電気が通らないので、計算に入れていません。',
       'warning:電力 1：使う量の分からないブロックが上限（5,000 FE/t）まで使うと、電気が足りません（作る 90 FE/t、使う最大 5,060 FE/t）。',
     ])
     // 動かしたときも、上限で足りないだけならモーターは止めない
@@ -270,6 +286,55 @@ describe('電力のネットワーク', () => {
     const shortage = r.issues.find((i) => i.severity === undefined)
     expect(shortage?.message).toBe('電力 1：電気が足りません（作る 0 FE/t、使う 1 FE/t）。ゲームではモーターが止まります。')
     expect(shortage?.positions).toHaveLength(1)
+  })
+
+  // ゲームと比べた試験台（tests/verification/electricRigsExport.test.ts）から、規則ごとに代表を選んだもの
+  it.each([
+    // 接続の passive は Fabric 版だけで働く。発電機・電源が押し込んだ分は取り込むが、蓄電池からは取り込まない
+    ['mode-creative-passive-passive', 'on', 'no-input'],
+    ['mode-stored-passive-push', 'no-source', 'no-source'],
+    ['mode-stored-pull-passive', 'on', 'no-input'],
+    ['mode-creative-none-push', 'no-source', 'no-source'],
+    // 向かい合わせの接続どうし
+    ['facing-push-pull', 'on', 'on'],
+    ['facing-passive-passive', 'on', 'no-source'],
+    ['facing-pull-push', 'no-source', 'no-source'],
+    // 片方だけが向いている接続どうし。1.7.2 だけ通る。引き出す側へは、網の接続 1 つにつき 10 FE/t まで
+    ['one-way-push-pull-left', 'no-source', 'on'],
+    ['one-way-draw-2-10', 'no-source', 'on'],
+    ['one-way-draw-2-13', 'no-source', 'short'],
+    ['one-way-draw-3-15', 'no-source', 'on'],
+    ['beside-alternator-pull-east', 'no-source', 'on'],
+    // 電線：Fabric 版は片方だけに書かれていても通す。1.7.2 は口の番号まで合わせる
+    ['wire-only-source', 'on', 'no-source'],
+    ['wire-other-index', 'on', 'no-source'],
+    // 蓄電池：上下の隣へ自分から出す。組は正方形で、高さ 5 まで
+    ['accumulator-beside-up-false-true', 'on', 'on'],
+    ['accumulator-beside-east-true-true', 'no-input', 'no-input'],
+    ['stack-2x1x1', 'no-source', 'no-source'],
+    ['stack-2x3x2', 'on', 'on'],
+    ['stack-3x1x2', 'no-source', 'no-source'],
+    ['stack-1x6', 'on', 'on'],
+    // 接続を1つ挟むと2倍まで通る（1.7.2）。Fabric 版は入力も出力の上限で頭打ち
+    ['limit-out-double-26', 'short', 'on'],
+    ['limit-in-creative-19', 'short', 'on'],
+    ['limit-in-stored-26', 'short', 'on'],
+  ] as const)('[CA-FLOW] [CA-CONNECTOR-PAIR] [CA-CONNECTOR-MODE] [CA-ACC-OUTPUT] [CA-ACC-FORM] 試験台 %s：Fabric 版は %s、1.7.2 は %s', (id, fabric, modern) => {
+    for (const [version, want] of [['fabric-1.18', fabric], ['1.7', modern]] as const) {
+      const rig = electricRigs(version).find((r) => r.id === `el-${id}`)!
+      const values = new CaValues(version, rig.limited ? parseTomlSubset(LIMITED_CONFIG) : null, null)
+      const r = evaluate(rig.fixture, 128, { values, mode: 'running' })
+      expect(r.devices.filter((d) => d.kind === 'motor').map((d) => d.motorState), version).toContain(want)
+    }
+  })
+
+  it('[CA-ACC-FORM] 組は、下の段の角から、入る数が一番多い幅で作る', () => {
+    const box = (x: number, y: number, z: number): Vec3[] =>
+      Array.from({ length: x * y * z }, (_, i) => [i % x, Math.floor(i / (x * z)), Math.floor(i / x) % z])
+    const sizes = (p: readonly Vec3[]) => accumulatorGroups(p, 3, 5).map((g) => g.length)
+    expect(sizes(box(1, 6, 1))).toEqual([5, 1])
+    expect(sizes(box(4, 1, 4))).toEqual([9, 1, 1, 1, 1, 1, 1, 1])
+    expect(sizes(box(2, 2, 2).filter((p) => p.join() !== '1,1,0'))).toEqual([4, 1, 1, 1])
   })
 
   it('リージョンが重なる位置は、先のリージョンのブロックだけを使う', () => {

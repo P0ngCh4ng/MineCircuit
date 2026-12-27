@@ -171,3 +171,24 @@ export function compareRig(expected, measured) {
   }
   return { id: expected.id, title: expected.title, compared, differ }
 }
+
+const MOTOR_TEXT = { on: '回り続ける', off: '止まったまま', cycle: '回ったり止まったり' }
+
+/**
+ * 試験台1つの電気モーターを、ticks のうち turned だけ回っていた数から比べる。違いの文の一覧を返す。
+ * want が short のモーターは、電気を分け合って足りないもの。どれが先に受け取るかは決まっていないので、
+ * 同じ group の中に、回り続けないものが1つはあることを見る
+ */
+export function compareMotors(motors, ticks) {
+  const got = (m) => (m.turned === 0 ? 'off' : m.turned >= ticks ? 'on' : 'cycle')
+  const at = (m) => `電気モーター（${m.pos.join(', ')}）`
+  const differ = motors.flatMap((m) =>
+    m.want === 'short' || got(m) === m.want ? [] : [`${at(m)}：ゲームは${MOTOR_TEXT[got(m)]}（${ticks} tick のうち ${m.turned}）、計算は${MOTOR_TEXT[m.want]}`],
+  )
+  const groups = new Map()
+  for (const m of motors) if (m.want === 'short') groups.set(m.group, [...(groups.get(m.group) ?? []), m])
+  for (const group of groups.values()) {
+    if (group.every((m) => got(m) === 'on')) differ.push(`${group.map(at).join('・')}：ゲームは全部が回り続ける、計算は電気が足りない`)
+  }
+  return differ
+}
