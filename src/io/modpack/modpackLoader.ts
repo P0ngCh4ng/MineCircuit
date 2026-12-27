@@ -33,6 +33,7 @@ import { kubejsFluidBucket, registryKey, type ScriptRegistry, type ScriptRunner,
 import { emptyItemData } from './itemData'
 import { emptyRecipeFileIds } from './recipes'
 import { findLangPacks, hasNames, langPackFromSummary, readFolderLangPack, type LangPack, type LangPackLocation } from './langPacks'
+import { findLoaderJar, packLoader } from './loaderJar'
 import { baseRecipeSources, Modpack, type ModpackProblem } from './modpack'
 import type { ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
@@ -303,13 +304,14 @@ export class ModpackLoader {
     this.onProgress?.({ done: total - 1, total, fromCache, current: 'Minecraft 本体' })
     const vanilla = await this.loadVanilla(summaries, problems)
     if (vanilla.cached) fromCache++
+    const base = await this.withLoaderJar(vanilla.result, summaries, problems)
 
     this.throwIfAborted()
-    const dataPacks = await this.loadDataPacks(summaries, vanilla.result, problems)
+    const dataPacks = await this.loadDataPacks(summaries, base, problems)
 
     this.throwIfAborted()
-    const registry = scriptRegistryOf(summaries, vanilla.result.assets?.summary ?? null, kubejs, summaries.length === jars.length)
-    const scripts = await this.runScripts(summaries, vanilla.result, kubejsRecipes, dataPacks, registry, problems, () =>
+    const registry = scriptRegistryOf(summaries, base.assets?.summary ?? null, kubejs, summaries.length === jars.length)
+    const scripts = await this.runScripts(summaries, base, kubejsRecipes, dataPacks, registry, problems, () =>
       this.onProgress?.({ done: total - 1, total, fromCache, current: 'KubeJS のスクリプト' }),
     )
 
@@ -321,7 +323,7 @@ export class ModpackLoader {
       problems,
       langPacks,
       assetPacks,
-      vanilla.result,
+      base,
       kubejs,
       machines.machines,
       kubejsRecipes,
@@ -490,6 +492,32 @@ export class ModpackLoader {
       }
     }
     return { result: { status: { kind: 'missing', version }, assets: null }, cached: false }
+  }
+
+  /**
+   * NeoForge・Forge の jar を、本体の jar と同じ順（Modpack のフォルダ → 選んだゲームのフォルダ）に探して足す。
+   * 見つからなくてもエラーにはしない（共通のタグの本体の物が欠けるだけ）
+   */
+  private async withLoaderJar(
+    vanilla: VanillaLoadResult,
+    summaries: readonly JarSummary[],
+    problems: ModpackProblem[],
+  ): Promise<VanillaLoadResult> {
+    const loader = packLoader(summaries.flatMap((s) => s.mods))
+    const minecraft = vanilla.status.version
+    if (!loader || !minecraft) return vanilla
+    for (const source of [this.source, ...this.gameFolders.map((f) => f.source)]) {
+      this.throwIfAborted()
+      const path = await findLoaderJar(source, this.source, loader, minecraft)
+      if (!path) continue
+      try {
+        const { summary } = await this.loadArchive(path, `loader|${path}`, false, source)
+        return { ...vanilla, loader: summary }
+      } catch (e) {
+        problems.push({ jar: path, message: `Mod ローダーの jar を読めませんでした（${errorText(e)}）` })
+      }
+    }
+    return vanilla
   }
 
   /**

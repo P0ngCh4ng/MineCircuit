@@ -1,0 +1,54 @@
+// NeoForge・Forge の jar を探す（docs/design.md「Mod ローダーの jar」）。
+// 共通のタグ（`c:ingots/iron`・`forge:ingots/iron`）の本体の物は、ローダーの jar の data/ に書いてある。
+// この jar は mods/ になく、ランチャーのゲームのフォルダの libraries/ にある（置き場所はどのランチャーも同じ）。
+// Fabric の共通のタグは Fabric API の jar（mods/）にあるので、探さない。
+
+import type { FileSource } from '../fileSource'
+import type { ModInfo, ModLoader } from './modMetadata'
+import { fileExists, instanceLoaderName, listOrEmpty } from './vanillaAssets'
+
+/** 版の名前を、数の並びとして比べる（`21.1.9` < `21.1.172`） */
+function compareVersions(a: string, b: string): number {
+  return a.localeCompare(b, 'en', { numeric: true })
+}
+
+/** NeoForge の版の頭（Minecraft 1.21.1 → `21.1.`、1.21 → `21.0.`） */
+function neoForgePrefix(minecraft: string): string {
+  const [, minor, patch = '0'] = minecraft.split('.')
+  return `${minor}.${patch}.`
+}
+
+/** ローダーの jar の置き場所（libraries/ の下）と、その版のフォルダの頭 */
+function layout(loader: ModLoader, minecraft: string): { dir: string; name: string; prefix: string } | null {
+  if (loader === 'neoforge') return { dir: 'libraries/net/neoforged/neoforge', name: 'neoforge', prefix: neoForgePrefix(minecraft) }
+  if (loader === 'forge') return { dir: 'libraries/net/minecraftforge/forge', name: 'forge', prefix: `${minecraft}-` }
+  return null
+}
+
+/** Modpack のローダー。どれか1つの jar が NeoForge の Mod なら NeoForge、Forge の Mod なら Forge。ほかは null */
+export function packLoader(mods: readonly Pick<ModInfo, 'loader'>[]): ModLoader | null {
+  return (['neoforge', 'forge'] as const).find((loader) => mods.some((m) => m.loader === loader)) ?? null
+}
+
+/**
+ * フォルダ folder から、Minecraft の版 minecraft のローダーの jar を探す。なければ null。
+ * 版は、Modpack のランチャーの情報（pack の minecraftinstance.json）にあればその版、なければ、ある中でいちばん新しい版
+ */
+export async function findLoaderJar(folder: FileSource, pack: FileSource, loader: ModLoader, minecraft: string): Promise<string | null> {
+  const at = layout(loader, minecraft)
+  if (!at) return null
+  const path = (version: string) => `${at.dir}/${version}/${at.name}-${version}-universal.jar`
+  const named = await instanceLoaderName(pack)
+  if (named?.startsWith(`${at.name}-`)) {
+    const version = named.slice(at.name.length + 1)
+    const exact = path(loader === 'forge' ? `${at.prefix}${version}` : version)
+    if (await fileExists(folder, exact)) return exact
+  }
+  const versions = (await listOrEmpty(folder, at.dir))
+    .filter((n) => n.endsWith('/') && n.startsWith(at.prefix))
+    .map((n) => n.slice(0, -1))
+    .sort(compareVersions)
+    .reverse()
+  for (const version of versions) if (await fileExists(folder, path(version))) return path(version)
+  return null
+}

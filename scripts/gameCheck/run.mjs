@@ -156,6 +156,14 @@ try {
       if (!seen.has(pos)) seen.set(pos, new Set())
       for (const id of itemsIn(tag)) seen.get(pos).add(id)
     }
+    // デポは1種類の物しか持てない。2種類以上が届くはずのデポは、先に届いた物が後の物をふさがないように、読むたびに空にする
+    for (const [i, { run }] of placements.entries()) {
+      for (const c of run?.containers ?? []) {
+        const at1 = at(i, c.pos)
+        if (c.id !== 'create:depot' || c.items.length < 2 || run.drops.some((d) => d.pos.join() === c.pos.join())) continue
+        if (seen.get(at1.replaceAll(' ', ','))?.size) send(`data remove block ${at1} HeldItem`)
+      }
+    }
   }
   const compareAll = () =>
     placements.flatMap(({ rig: r, run }, i) =>
@@ -187,7 +195,7 @@ try {
       await sleep(500)
     }
     const compared = compareAll()
-    const wrong = new Set(compared.flatMap((r) => (r.result.differ.length > 0 ? [r.i] : [])))
+    const wrong = new Set(compared.flatMap((r) => (r.result.differ.length + r.result.partial.length > 0 ? [r.i] : [])))
     active = drops.filter((d) => wrong.has(d.i))
   }
   const items = compareAll().map((r) => r.result)
@@ -204,6 +212,9 @@ try {
   const itemDiffs = items.flatMap((r) => r.differ.map((d) => `${r.id} ${d}`))
   console.log(`物を落とした回 ${items.length} 回、入れ物 ${items.reduce((n, r) => n + r.compared, 0)} 個を比べた。違い ${itemDiffs.length} 個`)
   for (const d of itemDiffs) console.log(`- ${d}`)
+  const partial = items.flatMap((r) => r.partial.map((d) => `${r.id} ${d}`))
+  console.log(`計算が挙げた物の一部だけが届いた入れ物 ${partial.length} 個（確率で決まる物か、比べ方の都合。合ったとは数えない）`)
+  for (const d of partial) console.log(`- ${d}`)
   for (const r of items) for (const d of r.notInserted) console.log(`- ${r.id} ${d}：物を入れられなかったので比べていない`)
   console.log(`比べていない試験台 ${skipped.length} 個`)
   for (const k of skipped) console.log(`- ${k.id}：${k.reason}`)
