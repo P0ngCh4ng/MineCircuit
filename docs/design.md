@@ -830,6 +830,7 @@ interface CalcRotation {
   rpm: number          // 符号付き。正は軸の正の向きから見て反時計回り（右手の法則）。過負荷なら止まる前の値。Mod の回転数の符号がこれと違えば、プラグインが直して入れる
   level: 'stopped' | 'slow' | 'medium' | 'fast'   // 速さの段階。境目はプラグインが決める（Create の決め方は create-stress.md「結果の形」）
   overloaded: boolean  // 過負荷で止まっている
+  tooSlow?: true       // 回っているが、ブロックが動くのに要る回転数に足りない
 }
 
 class PluginRegistry {

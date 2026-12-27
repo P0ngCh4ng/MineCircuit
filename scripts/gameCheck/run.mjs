@@ -6,12 +6,13 @@
 //   eula.txt は利用者が自分で同意して置く。このスクリプトは書かない。
 // - 試験台のフォルダ：tests/verification/createTestRigsExport.test.ts が書き出したもの（.nbt と expected.json）。
 // - 用意から比較まで続けて行うのは check.mjs。
-// - 環境変数 SETTLE_SECONDS で置いてから読むまでの秒数を変えられる。
+// - 環境変数 SETTLE_SECONDS で置いてから読むまでの秒数を変えられる（1000 個を超える試験台では 30）。
+//   GAME_PORT でサーバーのポートを変えられる。2つのサーバーを同時に動かすときに要る。
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { compareItems, compareRig, itemsIn, parseBlockData, rawBlockData, rigOrigin, skipReason } from './compare.mjs'
+import { compareItems, compareRig, itemsIn, lostStates, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -41,8 +42,10 @@ const placements = rigs.flatMap((r) => {
   const runs = r.itemRuns.filter((x) => x.containers.length > 0)
   return runs.length === 0 ? [{ rig: r, run: null, first: true }] : runs.map((run, k) => ({ rig: r, run, first: k === 0 }))
 })
+const rigOrigin = rigGrid(placements.map((p) => p.rig))
 /** 1か所に落とす数と、落としたあとに中身を読む回数（1秒ごと） */
 const DROPS = 3
+const INVENTORIES = new Set(['minecraft:chest', 'minecraft:barrel'])
 const POLLS = 12
 
 // ワールドは毎回作り直す（前の回の結果を残さない）。何もない平らなワールドで、生き物も天気も動かさない
@@ -64,6 +67,7 @@ writeFileSync(
     'spawn-npcs=false',
     'online-mode=false',
     'server-ip=127.0.0.1',
+    `server-port=${process.env.GAME_PORT ?? 25565}`,
     'max-tick-time=-1',
     'view-distance=2',
     'simulation-distance=2',
@@ -127,8 +131,15 @@ try {
       const at = b.pos.map((v, k) => v + o[k]).join(' ')
       send(`execute if block ${at} ${b.id} run data get block ${at}`)
     }
+    // 確かめる状態が決まっている試験台（tests/verification/stateCoverage.test.ts）は、状態が変わっていないかも見る
+    for (const [k, state] of (r.states ?? []).entries()) {
+      const p = r.statePositions[k]
+      send(`execute if block ${p.map((v, n) => v + o[n]).join(' ')} ${state} run say minecircuit-state-${i}-${k}-`)
+    }
     await flush()
-    results.push(compareRig(r, parseBlockData(log.slice(from), o)))
+    const lines = log.slice(from)
+    const held = new Set((r.states ?? []).filter((_, k) => lines.some((l) => l.includes(`minecircuit-state-${i}-${k}-`))))
+    results.push({ ...compareRig(r, parseBlockData(lines, o)), states: r.states ?? [], lost: lostStates(r.states ?? [], held) })
   }
 
   // 物を落とし、入れ物に届いたかを見る。途中の入れ物は空に戻ることがあるので、1秒ごとに読んで合わせる
@@ -146,21 +157,40 @@ try {
       for (const id of itemsIn(tag)) seen.get(pos).add(id)
     }
   }
-  for (let n = 0; n < DROPS + POLLS; n++) {
-    if (n < DROPS) {
-      for (const d of drops) {
-        const [x, y, z] = d.pos.map((v, k) => v + rigOrigin(d.i)[k])
-        send(`summon minecraft:item ${x + 0.5} ${y + 1.2} ${z + 0.5} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},Motion:[0.0,0.0,0.0]}`)
+  const compareAll = () =>
+    placements.flatMap(({ rig: r, run }, i) =>
+      run ? [{ i, result: compareItems(r, run, (pos) => [...(seen.get(at(i, pos).replaceAll(' ', ',')) ?? [])]) }] : [],
+    )
+  // 落とした物の乗り方は毎回少し違い、まれに届かない。違った試験台だけ、もう2回まで落とし直す
+  let active = drops
+  for (let round = 0; round < 3; round++) {
+    for (let n = 0; active.length > 0 && n < DROPS + POLLS; n++) {
+      if (n < DROPS) {
+        for (const d of active) {
+          const [x, y, z] = d.pos.map((v, k) => v + rigOrigin(d.i)[k])
+          if (INVENTORIES.has(d.id)) {
+            // 落ちてきた物を拾わない入れ物には、中に直に入れる
+            send(`item replace block ${x} ${y} ${z} container.${n} with ${d.item}`)
+            continue
+          }
+          if (d.touch) {
+            const [tx, ty, tz] = d.touch
+            send(`summon minecraft:item ${x + tx} ${y + ty - 0.125} ${z + tz} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},NoGravity:1b,Motion:[0.0,0.0,0.0]}`)
+            continue
+          }
+          send(`summon minecraft:item ${x + 0.5} ${y + 1.2} ${z + 0.5} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},Motion:[0.0,0.0,0.0]}`)
+        }
+        await flush()
       }
-      await flush()
+      await sleep(500)
+      await readItems()
+      await sleep(500)
     }
-    await sleep(500)
-    await readItems()
-    await sleep(500)
+    const compared = compareAll()
+    const wrong = new Set(compared.flatMap((r) => (r.result.differ.length > 0 ? [r.i] : [])))
+    active = drops.filter((d) => wrong.has(d.i))
   }
-  const items = placements.flatMap(({ rig: r, run }, i) =>
-    run ? [compareItems(r, run, (pos) => [...(seen.get(at(i, pos).replaceAll(' ', ',')) ?? [])])] : [],
-  )
+  const items = compareAll().map((r) => r.result)
   const report = { startSeconds: (ready - started) / 1000, totalSeconds: (Date.now() - started) / 1000, rigs: results, items, skipped }
   writeFileSync(resolve(reportArg), JSON.stringify(report, null, 2))
   const blocks = results.reduce((n, r) => n + r.compared, 0)
@@ -168,6 +198,9 @@ try {
   console.log(`${setup.title}（Minecraft ${setup.minecraft}）`)
   console.log(`試験台 ${results.length} 個を比べた（値 ${blocks} 個）。違い ${diffs.length} 個。${report.totalSeconds.toFixed(0)} 秒`)
   for (const d of diffs) console.log(`- ${d}`)
+  const lost = results.flatMap((r) => r.lost.map((s) => `${r.id} ${s}`))
+  if (results.some((r) => r.states.length > 0)) console.log(`状態が変わったので、比べたことにならない試験台 ${lost.length} 個`)
+  for (const s of lost) console.log(`- ${s}`)
   const itemDiffs = items.flatMap((r) => r.differ.map((d) => `${r.id} ${d}`))
   console.log(`物を落とした回 ${items.length} 回、入れ物 ${items.reduce((n, r) => n + r.compared, 0)} 個を比べた。違い ${itemDiffs.length} 個`)
   for (const d of itemDiffs) console.log(`- ${d}`)

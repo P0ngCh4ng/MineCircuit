@@ -30,15 +30,18 @@ export function createAdditionPowerPlugin(): CalcPlugin {
   }
 }
 
-/** 先に走ったプラグインの回転（位置 → 符号付きの回転数。過負荷なら 0）。回転を出したプラグインがなければ null */
-export function earlierRotations(earlier: readonly EarlierResult[] | undefined): RpmLookup | null {
+/**
+ * 先に走ったプラグインの回転（位置 → 符号付きの回転数。過負荷なら 0）。回転を出したプラグインがなければ null。
+ * working なら、動くのに要る回転数に足りないブロックも 0 にする（CA-ALT-MIN-SPEED）
+ */
+export function earlierRotations(earlier: readonly EarlierResult[] | undefined, working = false): RpmLookup | null {
   const withRotations = (earlier ?? []).filter((e) => e.result.rotations !== undefined)
   if (withRotations.length === 0) return null
   const rpm = new Map<string, number>()
   for (const e of withRotations) {
     for (const r of e.result.rotations!) {
       const key = posKey(r.pos)
-      if (!rpm.has(key)) rpm.set(key, r.overloaded ? 0 : r.rpm)
+      if (!rpm.has(key)) rpm.set(key, r.overloaded || (working && r.tooSlow) ? 0 : r.rpm)
     }
   }
   return (pos) => rpm.get(posKey(pos)) ?? null
@@ -51,14 +54,14 @@ export async function runCreateAdditionPower(bp: Blueprint, ctx: CalcContext): P
   const rotations = earlierRotations(ctx.earlier)
   if (!rotations) log.add('回転の計算の結果がないので、発電機は回っていないとみなした')
   else log.add('発電機の回転数は、回転の計算の結果を使った')
-  const rpmAt: RpmLookup = rotations ?? (() => null)
+  const rpmAt: RpmLookup = earlierRotations(ctx.earlier, true) ?? (() => null)
   const evaluation = evaluatePower(bp, values, ctx.mode ?? 'saved', rpmAt, log)
   const source: Provenance = values.get('feAtMaxRpm').source
   return {
     summary: summarize(evaluation, source),
     issues: [...evaluation.issues],
     assumptions: log.list(),
-    probes: probes(evaluation, source, rotations !== null),
+    probes: probes(evaluation, source, rotations),
   }
 }
 
@@ -76,7 +79,7 @@ const MOTOR_STATE: Readonly<Record<MotorState, string>> = {
   off: '止まっている',
   'no-input': '止まっている（電気が来ていない）',
   'no-source': '止まっている（電気の出どころがない）',
-  short: '止まる（電気が足りない）',
+  short: '回り続けない（電気が足りない）',
 }
 
 function summarize(e: PowerEvaluation, source: Provenance): CalcSummaryItem[] {
@@ -99,11 +102,11 @@ function summarize(e: PowerEvaluation, source: Provenance): CalcSummaryItem[] {
   return items
 }
 
-function deviceValues(d: PowerDevice, source: Provenance, hasRotations: boolean): CalcSummaryItem[] {
+function deviceValues(d: PowerDevice, source: Provenance, rotations: RpmLookup | null): CalcSummaryItem[] {
   switch (d.kind) {
     case 'alternator':
       return [
-        { label: '回転数', value: resolved(`${d.rpm} RPM`, hasRotations ? 'blueprint' : 'assumed', '回転の計算の結果') },
+        { label: '回転数', value: resolved(`${Math.trunc(Math.abs(rotations?.(d.pos) ?? 0))} RPM`, rotations ? 'blueprint' : 'assumed', '回転の計算の結果') },
         { label: '作る量', value: resolved(feText(d.output), source) },
       ]
     case 'motor':
@@ -135,12 +138,12 @@ function deviceValues(d: PowerDevice, source: Provenance, hasRotations: boolean)
   }
 }
 
-function probes(e: PowerEvaluation, source: Provenance, hasRotations: boolean): CalcProbe[] {
+function probes(e: PowerEvaluation, source: Provenance, rotations: RpmLookup | null): CalcProbe[] {
   return e.devices.flatMap((d) => {
     // どこにもつながらない、使う量の分からないブロックはネットワークにしない
     const network = e.networkAt.get(posKey(d.pos))
     if (network === undefined) return []
-    return [{ pos: d.pos, network, values: [{ label: 'ネットワーク', value: resolved(`電力 ${network}`, 'blueprint') }, ...deviceValues(d, source, hasRotations)] }]
+    return [{ pos: d.pos, network, values: [{ label: 'ネットワーク', value: resolved(`電力 ${network}`, 'blueprint') }, ...deviceValues(d, source, rotations)] }]
   })
 }
 

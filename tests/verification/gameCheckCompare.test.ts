@@ -1,7 +1,7 @@
 // scripts/gameCheck/compare.mjs（ゲームの値と期待値の比べ方）のテスト。サーバーは使わない。
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
-import { compareItems, compareRig, itemsIn, parseBlockData, rawBlockData, rigOrigin, skipReason } from '../../scripts/gameCheck/compare.mjs'
+import { compareItems, compareRig, itemsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
 
 const line = (pos: string, tag: string) => `[12:00:00] [Server thread/INFO]: ${pos} has the following block data: ${tag}`
 const rig = (blocks: { rpm: number; overloaded?: boolean }[]) => ({
@@ -13,8 +13,15 @@ const rig = (blocks: { rpm: number; overloaded?: boolean }[]) => ({
 
 describe('ゲームの値との比較', () => {
   it('試験台どうしは離れた位置に置く', () => {
-    const at = Array.from({ length: 60 }, (_, i) => String(rigOrigin(i)))
-    expect(new Set(at).size).toBe(60)
+    const rigs = Array.from({ length: 60 }, () => ({ size: [20, 5, 9] }))
+    const origin = rigGrid(rigs)
+    const at = rigs.map((_, i) => origin(i) as number[])
+    expect(new Set(at.map(String)).size).toBe(60)
+    expect(at[1]![0]! - at[0]![0]!).toBeGreaterThanOrEqual(36)
+  })
+
+  it('ゲームで変わった状態を見つける', () => {
+    expect(lostStates(['a:b[x=1]', 'a:b[x=2]'], new Set(['a:b[x=1]']))).toEqual(['a:b[x=2]'])
   })
 
   it('回転数と過負荷を読む。Speed がなければ 0', () => {
@@ -66,5 +73,14 @@ describe('ゲームの値との比較', () => {
     expect(compareItems({ id: 'r' }, run, at({ '0,1,0': ['a:b'], '2,1,0': ['a:b'] }))).toMatchObject({ compared: 1, differ: [] })
     expect(compareItems({ id: 'r' }, run, at({ '0,1,0': ['a:b'] })).differ).toHaveLength(1)
     expect(compareItems({ id: 'r' }, run, at({}))).toMatchObject({ compared: 0, notInserted: ['a:b（0, 1, 0）'] })
+  })
+
+  it('届いた物の順は問わない。すぐ先へ出す入れ物は、余分な物だけを違いとする', () => {
+    const at = (got: string[]) => (pos: number[]) => (pos[0] === 0 ? ['a:b'] : got)
+    const run = (passes?: true) => ({ drops: [{ pos: [0, 1, 0], item: 'a:b' }], containers: [{ pos: [2, 1, 0], id: 'x:c', items: ['a:b', 'a:c'], ...(passes ? { passes } : {}) }] })
+    expect(compareItems({ id: 'r' }, run(), at(['a:c', 'a:b'])).differ).toEqual([])
+    expect(compareItems({ id: 'r' }, run(), at(['a:b'])).differ).toHaveLength(1)
+    expect(compareItems({ id: 'r' }, run(true), at([])).differ).toEqual([])
+    expect(compareItems({ id: 'r' }, run(true), at(['a:d'])).differ).toHaveLength(1)
   })
 })

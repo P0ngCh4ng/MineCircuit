@@ -191,6 +191,49 @@ describe('KineticGraph：docs/create-stress.md の例', () => {
     expect(c.ev.issues).toEqual([])
   })
 
+  it('[ST-STEP-CONTROLLER-BOTH] 両側に動力源があるとき。出力側だけが設定値より速ければ、入力側が設定値で回る', () => {
+    const build = (input: number, target: number, output: number) =>
+      evaluate(
+        blueprintFixture()
+          .place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, scroll(input))
+          .place([1, 0, 0], 'create:shaft', { axis: 'x' })
+          .place([2, 0, 0], 'create:rotation_speed_controller', { axis: 'x' }, scroll(target))
+          .place([2, 1, 0], 'create:large_cogwheel', { axis: 'z' })
+          .place([2, 1, 1], 'create:creative_motor', { facing: 'north' }, scroll(-output)) // 北向きは符号が逆
+          .toBlueprint(),
+      )
+    const speeds = (r: ReturnType<typeof build>) => [r.speed([1, 0, 0]), r.speed([2, 1, 0])]
+    const assumed = (r: ReturnType<typeof build>) => r.log.list().some((a) => a.message.includes('両側に動力源がある'))
+
+    // 画面なしのサーバーで、モーターを置く順を両方試して同じになった組（#376）
+    for (const [input, output, expected] of [
+      [16, 128, [64, 128]],
+      [100, 128, [100, 128]],
+      [100, 64, [100, 64]],
+      [100, 32, [100, 64]],
+    ] as const) {
+      const r = build(input, 64, output)
+      expect(speeds(r)).toEqual(expected)
+      expect(assumed(r)).toBe(false)
+    }
+    // 両側とも設定値で回る
+    expect(assumed(build(64, 64, 64))).toBe(false)
+    // 置く順で変わった組は、コントローラーの側を先に回した結果にして、仮定に載せる
+    for (const [input, output, expected] of [
+      [16, 64, [16, 64]],
+      [16, 32, [16, 64]],
+      [-16, 32, [-16, 64]],
+      [-16, 128, [-16, 128]],
+    ] as const) {
+      const r = build(input, 64, output)
+      expect(speeds(r)).toEqual(expected)
+      expect(assumed(r)).toBe(true)
+    }
+    expect(assumed(build(100, 64, -32))).toBe(true)
+    // 設定値が 0 なら、どちらへも伝わらない
+    expect(speeds(build(16, 0, 32))).toEqual([16, 32])
+  })
+
   it('[ST-SOURCE-CREATIVE-MOTOR][ST-STEP-SPEED][ST-CAPACITY-GENERATED] 例3：向きの衝突。ScrollValue を -16 にすると衝突しない', () => {
     const build = (right: number) =>
       blueprintFixture()

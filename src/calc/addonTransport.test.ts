@@ -402,4 +402,15 @@ describe('Create Big Cannons の溶かすふた（#364）', () => {
     expect(at(quick.result, '0,1,0')?.capacityPerMinute).toBe(60)
     expect(sinks(quick.result)).toEqual({ '0,1,0 x:out': 0.1 })
   })
+
+  it('[AD-BC-MELTING][TP-TAKE-FIRST] ふたの付いたベイスンからも、溶かす前の物が取り出される', async () => {
+    const fx = blueprintFixture({ size: [2, 3, 1] })
+      .place([0, 0, 0], 'create:blaze_burner', { blaze: 'kindled', facing: 'north', waterlogged: 'false' })
+      .place([0, 1, 0], 'create:basin', { facing: 'down' })
+      .place([0, 2, 0], 'createbigcannons:basin_foundry_lid')
+      .place([1, 1, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' })
+      .place([1, 0, 0], 'create:depot')
+    const { result } = await trace(fx, [port([0, 1, 0], 'x:ingot')], {}, book(melt()))
+    expect(sinks(result)).toEqual({ '1,0,0 x:ingot': 0.1 })
+  })
 })
