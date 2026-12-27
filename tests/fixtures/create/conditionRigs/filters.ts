@@ -1,0 +1,139 @@
+// 試験台：フィルター（#376）。画面なしのサーバーで比べる。規則は docs/create-throughput.md の `TP-FILTER`・`TP-FILTER-ATTRIBUTE`。
+// フィルターの物の中身は、1.18.2 では `tag`、1.21.1 では `components` に書く。
+
+import { nbt, type NbtTag, type RawNbt } from '../../../../src/domain/nbt'
+import type { Vec3 } from '../../../../src/domain/vec3'
+import type { BlueprintFixture } from '../../blueprintFixture'
+import { itemInput, rig, RIG_DATA_VERSION, type TestRig, W } from '../rigHelpers'
+import { barrel, hopper } from './containers'
+
+/** フィルターの物を、版（modern は 1.21.1）に合わせて作る */
+type Filter = (modern: boolean) => RawNbt
+
+/** 数は、1.18.2 が `Count`、1.21.1 が `count` */
+const stack = (id: string, modern: boolean, data?: RawNbt): RawNbt =>
+  nbt.compound({ id: nbt.string(id), ...(modern ? { count: nbt.int(1) } : { Count: nbt.byte(1) }), ...(data ? { [modern ? 'components' : 'tag']: data } : {}) })
+
+const plain = (id: string): Filter => (modern) => stack(id, modern)
+
+/** リストフィルター。中の物は、ID かフィルターそのもの */
+function listFilter(inside: readonly (string | Filter)[], blacklist = false): Filter {
+  return (modern) => {
+    const stacks = inside.map((s) => (typeof s === 'string' ? stack(s, modern) : s(modern)))
+    const black = nbt.byte(blacklist ? 1 : 0)
+    if (modern) {
+      const slots = stacks.map((s, i) => nbt.compound({ slot: nbt.int(i), item: s }))
+      return stack('create:filter', modern, nbt.compound({ 'create:filter_items': nbt.list('compound', slots), 'create:filter_items_blacklist': black }))
+    }
+    const slots = stacks.map((s, i) => nbt.compound([...s.value, ['Slot', nbt.int(i)]]))
+    return stack('create:filter', modern, nbt.compound({ Items: nbt.compound({ Size: nbt.int(18), Items: nbt.list('compound', slots) }), Blacklist: black, RespectNBT: nbt.byte(0) }))
+  }
+}
+
+interface Attribute {
+  readonly old: Record<string, NbtTag>
+  readonly type: string
+  readonly value: NbtTag
+  readonly inverted?: boolean
+}
+
+const trait = (name: string): Attribute => ({ old: { standard_trait: nbt.compound({ [name]: nbt.byte(1) }) }, type: name.toLowerCase(), value: nbt.compound({}) })
+const inTag = (space: string, path: string): Attribute => ({ old: { in_tag: nbt.compound({ space: nbt.string(space), path: nbt.string(path) }) }, type: 'in_tag', value: nbt.string(`${space}:${path}`) })
+const addedBy = (id: string): Attribute => ({ old: { added_by: nbt.compound({ id: nbt.string(id) }) }, type: 'added_by', value: nbt.string(id) })
+const color = (id: number, name: string): Attribute => ({ old: { color: nbt.compound({ id: nbt.int(id) }) }, type: 'has_color', value: nbt.string(name) })
+const not = (a: Attribute): Attribute => ({ ...a, inverted: true })
+
+const MODES = ['whitelist_disj', 'whitelist_conj', 'blacklist'] as const
+
+function attributeFilter(mode: (typeof MODES)[number], attributes: readonly Attribute[]): Filter {
+  const flag = (a: Attribute) => nbt.byte(a.inverted ? 1 : 0)
+  return (modern) => {
+    if (!modern) {
+      const matched = attributes.map((a) => nbt.compound({ ...a.old, Inverted: flag(a) }))
+      return stack('create:attribute_filter', modern, nbt.compound({ WhitelistMode: nbt.int(MODES.indexOf(mode)), MatchedAttributes: nbt.list('compound', matched) }))
+    }
+    const matched = attributes.map((a) => nbt.compound({ attribute: nbt.compound({ type: nbt.string(`create:${a.type}`), value: a.value }), inverted: flag(a) }))
+    return stack(
+      'create:attribute_filter',
+      modern,
+      nbt.compound({ 'create:attribute_filter_whitelist_mode': nbt.string(mode), 'create:attribute_filter_matched_attributes': nbt.list('compound', matched) }),
+    )
+  }
+}
+
+interface FilterColumn {
+  readonly label: string
+  readonly filter: Filter
+  /** 流す物。通る物と、通らない物（空のリストの1つ目は、版で違う） */
+  readonly items: readonly [string, string]
+}
+
+const COBBLE = 'minecraft:cobblestone'
+const DIRT = 'minecraft:dirt'
+const PLANKS = 'minecraft:oak_planks'
+const ALLOY = 'create:andesite_alloy'
+
+const LISTS: readonly FilterColumn[] = [
+  { label: 'ふつうの物', filter: plain(DIRT), items: [DIRT, COBBLE] },
+  { label: 'リスト', filter: listFilter([DIRT, PLANKS]), items: [PLANKS, COBBLE] },
+  { label: 'リスト（通さない一覧）', filter: listFilter([DIRT, PLANKS], true), items: [COBBLE, PLANKS] },
+  { label: '中がリスト', filter: listFilter([listFilter([DIRT, PLANKS], true)]), items: [COBBLE, PLANKS] },
+  { label: '中が属性フィルター', filter: listFilter([attributeFilter('whitelist_disj', [inTag('minecraft', 'planks')])]), items: [PLANKS, COBBLE] },
+  { label: '中を設定していないリスト', filter: plain('create:filter'), items: ['create:filter', COBBLE] },
+  // 0.5.1 はフィルターそのものだけを通し、6.0 は何も通さない
+  { label: '空のリスト', filter: listFilter([]), items: ['create:filter', COBBLE] },
+]
+
+const single = (label: string, a: Attribute, items: readonly [string, string]): FilterColumn => ({ label, filter: attributeFilter('whitelist_disj', [a]), items })
+
+const ATTRIBUTES: readonly FilterColumn[] = [
+  single('タグ', inTag('minecraft', 'planks'), [PLANKS, COBBLE]),
+  single('Mod', addedBy('create'), [ALLOY, COBBLE]),
+  single('反対にしたタグ', not(inTag('minecraft', 'planks')), [COBBLE, PLANKS]),
+  { label: '全部に合う', filter: attributeFilter('whitelist_conj', [inTag('minecraft', 'planks'), not(addedBy('create'))]), items: [PLANKS, COBBLE] },
+  { label: '通さない一覧', filter: attributeFilter('blacklist', [inTag('minecraft', 'planks'), addedBy('create')]), items: [COBBLE, ALLOY] },
+  single('洗える', trait('WASHABLE'), ['minecraft:gravel', PLANKS]),
+  single('憑依できる', trait('HAUNTABLE'), ['minecraft:sand', PLANKS]),
+  single('砕ける', trait('CRUSHABLE'), ['minecraft:gravel', 'minecraft:stick']),
+  single('焼ける', trait('SMELTABLE'), ['minecraft:raw_iron', DIRT]),
+  single('燻せる', trait('SMOKABLE'), ['minecraft:beef', 'minecraft:raw_iron']),
+  single('溶鉱炉で焼ける', trait('BLASTABLE'), ['minecraft:raw_iron', 'minecraft:beef']),
+  single('堆肥にできる', trait('COMPOSTABLE'), ['minecraft:wheat_seeds', COBBLE]),
+  single('置ける', trait('PLACEABLE'), [COBBLE, 'minecraft:stick']),
+  single('食べられる', trait('CONSUMABLE'), ['minecraft:beef', COBBLE]),
+  single('重ねられない', trait('NOT_STACKABLE'), ['minecraft:iron_sword', COBBLE]),
+  single('装備できる', trait('EQUIPABLE'), ['minecraft:iron_helmet', 'minecraft:iron_sword']),
+  single('燃料', trait('FURNACE_FUEL'), ['minecraft:coal', COBBLE]),
+  single('色', color(14, 'red'), ['minecraft:red_wool', 'minecraft:blue_wool']),
+]
+
+const at = (i: number): number => 1 + i * 2
+
+/** ホッパー → 樽 (1,2,z) → フィルターを付けたスマートシュート → 樽 (1,0,z)。通らない物は上の樽に残る */
+function filterRig(columns: readonly FilterColumn[], modern: boolean): BlueprintFixture {
+  const fx = rig().size([3, 4, columns.length * 2 + 1])
+  columns.forEach(({ filter }, i) => {
+    const z = at(i)
+    barrel(barrel(hopper(fx, [1, 3, z]), [1, 2, z]), [1, 0, z]).place([1, 1, z], 'create:smart_chute', { powered: 'false', ...W }, nbt.compound({ id: nbt.string('create:smart_chute'), Filter: filter(modern), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) }))
+  })
+  return fx
+}
+
+function filterTestRig(id: string, title: string, rules: readonly string[], columns: readonly FilterColumn[]): TestRig {
+  return {
+    id,
+    issue: 376,
+    title,
+    rules,
+    build: (dataVersion = RIG_DATA_VERSION) => filterRig(columns, dataVersion > RIG_DATA_VERSION),
+    ports: columns.flatMap(({ items }, i) => items.map((item, j) => ({ ...itemInput([1, 3, at(i)], item, 0.1), id: `in-${i}-${j}` }))),
+    steps: columns.map(({ label, items }, i) => `${i + 1}列目（${label}）：上のホッパーに ${items[0]} を入れると下の樽に届き、${items[1]} を入れると上の樽に残るかを見る`),
+    watch: columns.map(({ label }, i) => ({ pos: [1, 2, at(i)] as Vec3, label })),
+    check: () => [],
+  }
+}
+
+export const FILTER_RIGS: readonly TestRig[] = [
+  filterTestRig('filter-1-lists', 'リストフィルターで、通る物と通らない物', ['TP-FILTER'], LISTS),
+  filterTestRig('filter-2-attributes', '属性フィルターで、通る物と通らない物', ['TP-FILTER-ATTRIBUTE'], ATTRIBUTES),
+]

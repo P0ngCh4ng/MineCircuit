@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { blueprintFixture, type BlueprintFixture } from '../../../tests/fixtures/blueprintFixture'
-import { nbt, type NbtCompound, type RawNbt } from '../../domain/nbt'
+import { nbt, type NbtCompound, type NbtTag, type RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
 import { AssumptionLog } from '../assumptionLog'
@@ -350,6 +350,31 @@ describe('物の通り道', () => {
     expect(sinkOf(side, '3,0,1', 'minecraft:stone')).toBe(1)
     expect(sinkOf(side, '3,0,2', 'minecraft:stone')).toBe(1)
     expect(sinkOf(side, '1,0,0', 'minecraft:stone')).toBe(1)
+  })
+
+  it('[TP-BRASS-TUNNEL] 「近い方」「そろえる」の真鍮のトンネルは、自分の横、自分の先、つながったトンネルの順に、最初の出口へ全部出す', () => {
+    const speeds = { '0,0,1': -24, '1,0,1': -24, '2,0,1': -24, '0,0,2': -24, '1,0,2': -24, '2,0,2': -24 }
+    const run = (mode: number, side: boolean, sides?: number[]) => {
+      const f = blueprintFixture({ size: [4, 2, 3] })
+      belt(f, 0, 1, [0, 1, 2], 'east')
+      belt(f, 0, 2, [0, 1, 2], 'east')
+      f.place([3, 0, 1], 'create:depot').place([3, 0, 2], 'create:depot')
+      if (side) f.place([1, 0, 0], 'create:depot')
+      const extra: Record<string, NbtTag> = sides ? { Sides: nbt.list('int', sides.map((d) => nbt.int(d))) } : {}
+      f.place([1, 1, 2], 'create:brass_tunnel').place([1, 1, 1], 'create:brass_tunnel', nbt.compound({ ScrollValue: nbt.int(mode), ...extra }))
+      const { result, log } = trace(f, [port([0, 0, 1], 'minecraft:stone')], speeds)
+      const out = ['1,0,0', '3,0,1', '3,0,2'].filter((p) => (at(result, p)?.arrivals.length ?? 0) > 0)
+      return { out, log: messages(log) }
+    }
+    for (const mode of [4, 6]) {
+      expect(run(mode, true).out).toEqual(['1,0,0'])
+      expect(run(mode, false).out).toEqual(['3,0,1'])
+      // 先の口がなければ、つながったトンネルの先へ
+      expect(run(mode, false, [4]).out).toEqual(['3,0,2'])
+    }
+    const waits = '「そろえる」の真鍮のトンネルは、つながったトンネルの全部に物がそろうまで待つ。計算では、いつもそろうとした'
+    expect(run(6, true).log).toContain(waits)
+    expect(run(4, true).log).not.toContain(waits)
   })
 
   it('[TP-ANDESITE-TUNNEL] 安山岩のトンネル：1個ずつ流れるとして、横へは分けずに素通りし、横に口があれば仮定に載せる（#233）', () => {
