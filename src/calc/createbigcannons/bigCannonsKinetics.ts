@@ -115,9 +115,9 @@ export function cbcKineticTable(bp: Blueprint, impacts: ReadonlyMap<string, numb
       // AD-BC-SCREW：ねじ式の砲尾は、向いた面だけに軸の口がある
       if (path.endsWith('_screw_breech')) return { axis: directionAxis(facing), shaftFaces: [facing], impact, source: null, notes: none }
       const axis = alongAxis(facing, state.properties.axis_along_first === 'true')
-      // AD-BC-DRILL：穴を開けているドリルは、材料の重さの分が足される（生データの AddedStress）
-      const added = path === 'cannon_drill' ? (nbtNumber(be, 'AddedStress') ?? 0) : 0
-      return { axis, shaftFaces: FACES[axis], impact: added > 0 ? resolved(impact.value + added, 'blueprint') : impact, source: null, notes: none }
+      // AD-BC-DRILL：穴を開けているドリルは、材料の分が足される。生データの Network の AddedStress が、足したあとの値
+      const saved = path === 'cannon_drill' ? (nbtNumber(nbtCompound(be, 'Network'), 'AddedStress') ?? 0) : 0
+      return { axis, shaftFaces: FACES[axis], impact: saved > impact.value ? resolved(saved, 'blueprint') : impact, source: null, notes: none }
     },
   }
 }

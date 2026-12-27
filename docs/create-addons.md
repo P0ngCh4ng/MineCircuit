@@ -18,7 +18,7 @@ Create の上に作られた Mod（アドオン）のうち、Create Astral に�
 
 Create Astral の Mod を全部調べた（Create の回転のクラスを継ぐブロックを探した）。回るブロックを足しているのは、この4つと Crafts & Additions・Custom Machinery Create だけ。Steam 'n' Rails・Create Deco・Create: Interiors・CC:C Bridge に回るブロックはない。Create Deco 1.3.3 には、液体の管や物を運ぶブロックもない。
 
-**規則 ID。** `AD-` で始まる ID を付ける。一覧は `tests/verification/createAddonRules.ts`。どの規則もソースとの照合（A）はなく、固定のテスト（B）だけ。
+**規則 ID。** `AD-` で始まる ID を付ける。一覧は `tests/verification/createAddonRules.ts`。どの規則もソースとの照合（A）はない。固定のテスト（B）があり、動くか止まるかを変える規則は、`AD-BC-DRILL` のほかをゲームの値とも比べた（D。create-verification.md「アドオンの規則をゲームと比べる」）。
 
 ## 応力の値の出どころ
 
@@ -52,7 +52,7 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 - `AD-ET-ENERGY` `energy_transmitter`：軸は `facing` の軸、軸の口は両側。応力は 8 SU/RPM。
 - `AD-ET-CHANNEL` 同じワールドの、チャンネル（`channel`、0〜9）と合言葉（`password`）が両方とも同じ送信機は、どれも同じ回転数でつながる。値は生データの `ForgeData` の中にある。ないときは、チャンネル 0・合言葉なし。
 - `AD-ET-OUTSIDE` 設計図の外の送信機は分からない。設計図の中だけでつながるとし、仮定に載せる。
-- `AD-ET-LOADER` `chunk_loader`：軸は y、軸の口は下だけ。応力は 16 SU/RPM。中速（Create の設定の `mediumSpeed`）以上で動く。
+- `AD-ET-LOADER` `chunk_loader`：軸は y、軸の口は下だけ。応力は 16 SU/RPM。要る速さの段階はない。読み込むチャンクの範囲は回転数で変わる（アプリは出さない）。ゲームで測った範囲は、127 RPM まで自分のチャンクだけ、128 と 255 RPM で 3×3、256 RPM で 5×5。
 - `item_transmitter`・`fluid_transmitter` は回らない。物・液体の入れ物で、`AD-ET-CHANNEL` と同じ組（チャンネルと合言葉）のものは、離れていても中身を共有する。物と液体は別の組。どの面からも出し入れできる。
 - `AD-ET-ITEM` 物の送信機に入った物は、同じ組のどの送信機に付いたファンネルなどからも取り出せる。取り出す所が2つ以上あれば、ほかの入れ物と同じく等しく分ける。中身はブロックの生データになく、ワールドに保存されるので、始めの中身は分からない。
 - `AD-ET-FLUID` 液体の送信機から吸える液体は、同じ組の送信機にポンプが送る液体。量は、入る量の合計までに抑える（同じ組から吸う口が2つ以上あるときの分け方は計算しない）。2種類以上を送るなら、名前順で最初のものとする（1つの入れ物は1種類しか持てない）。送る側から見ると、送信機は、同じ組の送信機から吸われる分だけ受け取る。設計図の中で誰も吸わなければ、設計図の外で受け取るとして、受け取り続けるとみなす。
@@ -61,7 +61,7 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 
 - `AD-ES-CENTRIFUGE` `centrifuge`：軸は y の小さい歯車。軸の口はない（シャフトは上下につながらない）。応力は 8 SU/RPM。
 - `AD-ES-SPEED` 回転数がちょうど 256 RPM（向きはどちらでもよい）のときだけ動く。コードに書いてある値で、設定では変わらない。`estrogen-server.toml` の `centrifugeSpeedRequired` は、ゲームの画面に出す必要な速さの段階だけを変える。
-- `AD-ES-FLUID` 動いている間、毎 tick、真下の液体タンクの液体をレシピ（`estrogen:centrifuging`）1回分ずつ、真上の液体タンクの液体に変える。上と下のどちらかに液体タンクがなければ動かない。使う液体は、真下のタンク（つながったタンクを含む）の生データの液体か、ポンプが管で送る液体。入る量が使う量より少なければ、できる量も同じ割合で減る。真上のタンクから吸うポンプには、できた液体が、できる量まで届く。プローブに、1秒に使う量とできる量を出す。合うレシピが2つ以上あれば、ゲームはどれも動かすが、計算では最初の1つだけを使う。
+- `AD-ES-FLUID` 動いている間、毎 tick、真下の液体タンクの液体をレシピ（`estrogen:centrifuging`）1回分ずつ、真上の液体タンクの液体に変える。上と下のどちらかに液体タンクがなければ動かない。真下はクリエイティブ流体タンクでもよい。タンクのほかの液体の入れ物は扱わない。ゲームは、使う量とできる量が違うレシピでは動かないので、計算でも動かないとする。使う液体は、真下のタンク（つながったタンクを含む）の生データの液体か、ポンプが管で送る液体。入る量が使う量より少なければ、できる量も同じ割合で減る。真上のタンクから吸うポンプには、できた液体が、できる量まで届く。プローブに、1秒に使う量とできる量を出す。合うレシピが2つ以上あれば、ゲームはどれも動かすが、計算では最初の1つだけを使う。
 
 ## Create Big Cannons
 
@@ -78,8 +78,8 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 
 - `AD-BC-AXIS` 装填機・ドリル・組み立て機・スライド式の砲尾（`*_sliding_breech`）：軸は `facing` と `axis_along_first` で決まる（Create のデプロイヤーと同じ）。軸の口は両側。
 - `AD-BC-SCREW` ねじ式の砲尾（`*_screw_breech`）：軸は `facing` の軸。軸の口は `facing` の面だけ。
-- `AD-BC-DRILL` ドリルは、穴を開けている間だけ、材料の分の応力が足される。生データの `AddedStress` を足す。
-- `AD-BC-MOUNT` 砲台（`cannon_mount`）：軸は水平で、`facing` に垂直。軸の口は両側。大砲を組み立てていなければ、応力は 0。組み立てていれば（`Running`）大砲の重さで、生データの `Network` の `AddedStress` を使う。なければ 0 とみなし、仮定に載せる。
+- `AD-BC-DRILL` ドリルは、穴を開けている間だけ、材料の分の応力が足される。生データの `Network` の `AddedStress`（足したあとの値）が初期値より大きければ、それを使う。穴を開けている間の値は、ゲームと比べていない。
+- `AD-BC-MOUNT` 砲台（`cannon_mount`）：軸は水平で、`facing` に垂直。軸の口は両側。大砲を組み立てていなければ、応力は 0。組み立てていれば（`Running`）大砲の重さで、生データの `Network` の `AddedStress` を使う。なければ 0 とみなし、仮定に載せる。ゲームでも、組み立てただけでは 0 のままで、ネットワークを作り直したときに重さが入る（動力源を置き直すなど）。
 - `AD-BC-YAW` 旋回の台（`yaw_controller`）：軸は y、軸の口は下だけ。応力は、真上の砲台と同じ。
 - `AD-BC-TRANSFORM` 範囲を 90° か 270° 回すと、`axis_along_first` が入れ替わる。反転と 180° では変わらない。`facing` は共通の規則で変わる。
 - `AD-BC-MELTING` 溶かすふた（`basin_foundry_lid`）は、真下のベイスンの物を、溶かすレシピ（`createbigcannons:melting`）で液体に変える。回転は要らない。1回の時間はレシピの `processingTime`（なければ 20 tick）。熱・液体・フィルターの条件はベイスンと同じ（create-throughput.md の `TP-BASIN-HEAT`・`TP-BASIN-FLUID`・`TP-BASIN-FILTER`）。ふたがあれば、2段上のミキサー・プレスは見ない。できた液体は、ほかのベイスンのレシピと同じく、先をたどらない（`TP-BASIN-FLUID-RESULT`）。物が空のところに届いてから始めるまでの待ち（20 tick まで）は数えない。
@@ -96,9 +96,10 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
   | x | 南 | 北 |
   | z | 西 | 東 |
 
-- `AD-CA-CHARGING` テスラコイル（`tesla_coil`）は、2段下のベルト・デポの物を、充電のレシピ（`createaddition:charging`）で1個ずつ変える。時間は、レシピの `energy` ÷ 設定の `tesla_coil.tesla_coil_recipe_charge_rate`（初期値 2000 E/t）を切り上げた tick。レシピのない物は通す。要る電気は足りているとして、仮定に載せる。
-- `AD-CA-BURNER` 液体のバーナー（`liquid_blaze_burner`）の熱の強さは、保存した `blaze` と、生データの `fuelLevel`・`burnTimeRemaining`・`isCreative` で決まる。決め方は、Create のブレイズバーナーと同じ（create-throughput.md の `TP-BURNER-HEAT`）。ベイスンとボイラーの両方を熱する。扇風機の触媒になるかは確かめていないので、ならないとする。
-- `AD-CA-BURNING` 液体のバーナーは、残りの時間が少なくなると、タンクの液体を 100 mB 使い、レシピ（`createaddition:liquid_burning`）の `burnTime` ÷ 10 の tick だけ燃える時間を足す。レシピの `superheated` が true なら強く熱する。プローブに、1秒に使う量を出す。保存したときに燃えていなければ、管で液体が届いても、熱は保存したまま（燃え始めるとはみなさない）。
+- `AD-CA-CHARGING` テスラコイル（`tesla_coil`）は、2段下のベルト・デポの物を、充電のレシピ（`createaddition:charging`）で1個ずつ変える。時間は、レシピの `energy` ÷ 設定の `tesla_coil.tesla_coil_recipe_charge_rate`（初期値 2000 E/t）を切り上げた tick。レシピのない物は通す。動くのは `facing=up` のときだけで、ほかの向きでは物は変わらずに通る。要る電気は足りているとして、仮定に載せる。
+- `AD-CA-BURNER` 液体のバーナー（`liquid_blaze_burner`）の熱の強さは、保存した `blaze` と、生データの `fuelLevel`・`burnTimeRemaining`・`isCreative` で決まる。タンクに燃やせる液体があるか、管で入るときは、`AD-CA-BURNING` の熱を使う。決め方は、Create のブレイズバーナーと同じ（create-throughput.md の `TP-BURNER-HEAT`）。ベイスンとボイラーの両方を熱する。扇風機の触媒になるかは確かめていないので、ならないとする。
+- `AD-CA-BURNING` 液体のバーナーは、残りの時間が少なくなると、タンクの液体を 100 mB 使い、レシピ（`createaddition:liquid_burning`）の `burnTime` ÷ 10 の tick だけ燃える時間を足す。レシピの `superheated` が true なら強く熱する。プローブに、1秒に使う量を出す。燃やせる液体があるか、管で届くなら、保存した熱によらず、その液体の熱になる。ベイスンもボイラーも同じ。液体は入り続けるとみなし、仮定に載せる。
+- `AD-CA-TRANSFORM` 範囲を回す・反転すると、サーボモーター（`servo_motor`。1.21.1 の版だけ）の `roll`（0〜3）も変わる。`facing` が上下なら、90° ごとに 1 つ増える。横向きなら、南北の向きから 90° 回すたびに逆の値（4 − `roll`）になり、東西の向きからは変わらない。反転は、上下向きなら x の反転で 2 − `roll`、z の反転で 4 − `roll`。横向きなら、向きの軸と違う軸の反転だけ 4 − `roll` になる。どれも 4 で割った余り。反転してから回す。ほかのブロックは共通の規則で変わる。
 - 設定の `connector_ignore_face_check` は、接続を置くときに付ける面を確かめるかどうかだけを変える。計算には関係しない。
 
 ## レシピ

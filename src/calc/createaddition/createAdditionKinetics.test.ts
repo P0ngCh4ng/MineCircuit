@@ -5,7 +5,7 @@ import type { Vec3 } from '../../domain/vec3'
 import { createBuiltinRegistry } from '../builtinPlugins'
 import type { CalcMode, CalcResult } from '../calcPlugin'
 import { runPlugins } from '../pluginRegistry'
-import { CREATE_ADDITION_KINETICS, caKineticTable } from './createAdditionKinetics'
+import { CREATE_ADDITION_KINETICS, caKineticTable, transformCaState } from './createAdditionKinetics'
 import { CaValues } from './createAdditionValues'
 
 const CONNECTOR = { rotation: 'none', variant: 'default' }
@@ -115,5 +115,34 @@ describe('Crafts & Additions のアドオンの表', () => {
     expect(table.settle(() => 16, 'running')).toBe(false)
     const motor = state('createaddition:electric_motor', { facing: 'east', powered: 'false' })
     expect(table.block(motor, nbt.compound({ ScrollValue: nbt.int(32) }), 'running', [5, 0, 0])?.source?.speed.value).toBe(0)
+  })
+})
+
+describe('回転・反転', () => {
+  const servo = (facing: string, roll: number) => state('createaddition:servo_motor', { facing, roll: String(roll) })
+  const turned = (facing: string, roll: number, mirror: 'none' | 'x' | 'z', quarterTurns: 0 | 1 | 2 | 3) => {
+    const p = transformCaState(servo(facing, roll), { translate: [0, 0, 0], pivot: [0, 0, 0], mirror, quarterTurns }).properties
+    return `${p.facing} ${p.roll}`
+  }
+
+  it('[AD-CA-TRANSFORM] サーボモーターの roll は、向きに合わせて変わる', () => {
+    // 画面なしのサーバー（ATM10）で、全部の状態を 11 通りに回して比べた値
+    expect(turned('down', 0, 'none', 1)).toBe('down 1')
+    expect(turned('up', 3, 'none', 2)).toBe('up 1')
+    expect(turned('north', 1, 'none', 1)).toBe('east 3')
+    expect(turned('east', 1, 'none', 1)).toBe('south 1')
+    expect(turned('east', 1, 'none', 2)).toBe('west 3')
+    expect(turned('west', 1, 'none', 3)).toBe('south 3')
+    expect(turned('down', 0, 'x', 0)).toBe('down 2')
+    expect(turned('up', 1, 'z', 0)).toBe('up 3')
+    expect(turned('north', 1, 'x', 0)).toBe('north 3')
+    expect(turned('east', 1, 'x', 0)).toBe('west 1')
+    expect(turned('south', 1, 'z', 2)).toBe('south 3')
+  })
+
+  it('[AD-CA-TRANSFORM] roll のないブロックは、共通の規則だけで変わる', () => {
+    const next = (id: string, props: Record<string, string>) => transformCaState(state(id, props), { translate: [0, 0, 0], pivot: [0, 0, 0], mirror: 'none', quarterTurns: 1 }).properties
+    expect(next('createaddition:electric_motor', { facing: 'north' })).toEqual({ facing: 'east' })
+    expect(next('createaddition:electrum_block', {})).toEqual({})
   })
 })

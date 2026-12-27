@@ -6,7 +6,7 @@ import type { Vec3 } from '../domain/vec3'
 import { readRecipe, type ProcessingRecipe, type RecipeBook } from '../io/modpack/recipes'
 import { AssumptionLog } from './assumptionLog'
 import { createBuiltinRegistry } from './builtinPlugins'
-import type { CalcModpack, CalcResult } from './calcPlugin'
+import type { CalcMode, CalcModpack, CalcResult } from './calcPlugin'
 import { COPYCATS_KINETICS } from './copycats/copycatsKinetics'
 import { AddonBlueprint } from './create/addonView'
 import { heatBelow } from './create/blazeBurner'
@@ -50,9 +50,9 @@ async function trace(
 const at = (r: ItemPathResult, pos: string) => r.records.find((x) => x.pos.join(',') === pos)
 const sinks = (r: ItemPathResult) => Object.fromEntries(r.records.flatMap((x) => x.sinks.map((s) => [`${x.pos.join(',')} ${s.item}`, Number(s.rate.toFixed(4))])))
 
-async function run(fx: BlueprintFixture, recipes: RecipeBook | null): Promise<CalcResult> {
+async function run(fx: BlueprintFixture, recipes: RecipeBook | null, mode: CalcMode = 'saved'): Promise<CalcResult> {
   const pack: CalcModpack | null = recipes && { hasNamespace: () => true, config: async () => null, list: async () => [], recipeBook: async () => recipes }
-  const [create] = await runPlugins(createBuiltinRegistry(), fx.toBlueprint(), pack, [])
+  const [create] = await runPlugins(createBuiltinRegistry(), fx.toBlueprint(), pack, [], mode)
   if (create?.status !== 'ok') throw new Error('計算できない')
   return create.result
 }
@@ -265,7 +265,7 @@ describe('Crafts & Additions の機械（#364）', () => {
       recipe('x:charge', { type: 'createaddition:charging', input: { item: 'x:pin', count: 1 }, result: { item: 'x:charged', count: 1 }, energy })
     const fx = blueprintFixture({ size: [1, 3, 1] })
       .place([0, 0, 0], 'create:depot')
-      .place([0, 2, 0], 'createaddition:tesla_coil', { facing: 'down', powered: 'false' })
+      .place([0, 2, 0], 'createaddition:tesla_coil', { facing: 'up', powered: 'false' })
     const { result, notes } = await trace(fx, [port([0, 0, 0], 'x:pin')], {}, book(charging(5000)))
     expect(sinks(result)).toEqual({ '0,0,0 x:charged': 0.1 })
     // 5000 ÷ 2000 を切り上げて 3 tick
@@ -274,6 +274,11 @@ describe('Crafts & Additions の機械（#364）', () => {
     expect(at((await trace(fx, [port([0, 0, 0], 'x:pin')], {}, book({ ...charging(), energy: undefined }))).result, '0,2,0')?.capacityPerMinute).toBe(1200)
     expect(sinks((await trace(fx, [port([0, 0, 0], 'x:other')], {}, book(charging(1)))).result)).toEqual({ '0,0,0 x:other': 0.1 })
     expect((await trace(fx, [port([0, 0, 0], 'x:pin')], {}, null)).notes).toContain('テスラコイルのレシピが分からない')
+    // 上向きでなければ、物は変わらない
+    const side = fx.place([0, 2, 0], 'createaddition:tesla_coil', { facing: 'down', powered: 'false' })
+    const passed = await trace(side, [port([0, 0, 0], 'x:pin')], {}, book(charging(5000)))
+    expect(sinks(passed.result)).toEqual({ '0,0,0 x:pin': 0.1 })
+    expect(at(passed.result, '0,2,0')?.notes.join()).toContain('facing=up')
   })
 
   it('[AD-CA-VERSION] 1.21.1 の版の機械は計算に入れない', async () => {
@@ -319,11 +324,54 @@ describe('Crafts & Additions の機械（#364）', () => {
   })
 })
 
+describe('液体のバーナーの熱（#237）', () => {
+  const burning = (superheated: boolean) =>
+    recipe('x:lava', { type: 'createaddition:liquid_burning', input: { fluid: 'minecraft:lava', amount: 81000 }, burnTime: 6000, superheated })
+  const BURNER = { facing: 'east', blaze: 'smouldering', waterlogged: 'false' }
+
+  it('[AD-CA-BURNING] 保存した熱によらず、燃やす液体の熱でベイスンを熱する', async () => {
+    const go = async (fuel: NbtCompound, superheated: boolean, needs: string) => {
+      const fx = blueprintFixture({ size: [1, 4, 1] })
+        .place([0, 0, 0], 'createaddition:liquid_blaze_burner', BURNER, fuel)
+        .place([0, 1, 0], 'create:basin', { facing: 'down' })
+        .place([0, 3, 0], 'create:mechanical_mixer')
+      const mixing = recipe('x:mix', { type: 'create:mixing', ingredients: [{ item: 'x:in' }], results: [{ item: 'x:out' }], heatRequirement: needs })
+      return sinks((await trace(fx, [port([0, 1, 0], 'x:in')], { '0,3,0': 64 }, book(burning(superheated), mixing))).result)
+    }
+    expect(await go(tank('minecraft:lava'), false, 'heated')).toEqual({ '0,1,0 x:out': 0.1 })
+    expect(await go(tank('minecraft:lava'), true, 'superheated')).toEqual({ '0,1,0 x:out': 0.1 })
+    // 熱が足りなければ、物はベイスンで止まる
+    expect(await go(tank('minecraft:lava'), false, 'superheated')).toEqual({})
+    expect(await go(EMPTY_TANK, false, 'heated')).toEqual({})
+  })
+
+  it('[AD-CA-BURNING] ボイラーも熱する。強く熱する液体なら段階が 2 になる', async () => {
+    /** 高さ 8 のタンクと、東西の蒸気エンジン2つ。管は北へ、設計図の外へ続く */
+    const boiler = async (superheated: boolean, fuel = tank('minecraft:lava')) => {
+      const fx = blueprintFixture({ size: [7, 9, 2] }).place([3, 0, 1], 'createaddition:liquid_blaze_burner', BURNER, fuel)
+      for (let y = 1; y <= 8; y++) fx.place([3, y, 1], 'create:fluid_tank', {}, y === 1 ? nbt.compound({ Size: nbt.int(1), Height: nbt.int(8) }) : undefined)
+      fx.place([3, 8, 0], 'create:fluid_pipe', pipe('north', 'south'))
+      for (const [facing, d] of [['east', 1], ['west', -1]] as const) {
+        fx.place([3 + d, 2, 1], 'create:steam_engine', { facing, face: 'wall', waterlogged: 'false' })
+        fx.place([3 + 3 * d, 2, 1], 'create:powered_shaft', { axis: 'z', waterlogged: 'false' })
+      }
+      const r = await run(fx, book(burning(superheated)), 'running')
+      return { supply: r.summary.map((s) => `${s.label} ${s.value.value}`).join('、'), notes: r.assumptions.map((a) => a.message) }
+    }
+    const NOTE = '液体のバーナーの液体は、入り続けるとみなした（切れると熱が弱くなる）'
+    const [weak, strong, none] = [await boiler(false), await boiler(true), await boiler(false, EMPTY_TANK)]
+    expect([weak, strong, none].map((b) => b.notes.includes(NOTE))).toEqual([true, true, false])
+    expect(weak.supply).toContain('供給 8,192 SU')
+    expect(strong.supply).toContain('供給 16,384 SU')
+    expect(none.supply).toContain('供給 0 SU')
+  })
+})
+
 describe('Estrogen の遠心分離機（#364）', () => {
   const gas = recipe('x:gas', {
     type: 'estrogen:centrifuging',
     ingredients: [{ fluid: 'minecraft:lava', amount: 810 }],
-    results: [{ fluid: 'x:gas', amount: 81 }],
+    results: [{ fluid: 'x:gas', amount: 810 }],
   })
   const speed = (rpms: Record<string, number>) => (p: Vec3) => rpms[p.join(',')] ?? null
   /** 真下のタンク (1,0,0)、遠心分離機 (1,1,0)、真上のタンク (1,2,0)、そこから東のスパウトへ吸うポンプ */
@@ -339,11 +387,11 @@ describe('Estrogen の遠心分離機（#364）', () => {
     const extra = { book: book(gas) }
     const go = async (fx: BlueprintFixture, rpms: Record<string, number>, more: object = extra) =>
       spoutFluid(await view(fx), [3, 2, 0], speed(rpms), undefined, undefined, undefined, more).supply['x:gas']?.perTick
-    // 1 tick に 10 mB を 1 mB に変える
-    expect(await go(rig(), { '1,1,0': -256, '2,2,0': 128 })).toBe(1)
+    // 1 tick に 10 mB を 10 mB に変える
+    expect(await go(rig(), { '1,1,0': -256, '2,2,0': 128 })).toBe(10)
     // 真上のタンクと関係のない機械は見ない
     const other = rig().place([0, 0, 0], 'createaddition:liquid_blaze_burner', { facing: 'east', blaze: 'none' })
-    expect(await go(other, { '1,1,0': -256, '2,2,0': 128 })).toBe(1)
+    expect(await go(other, { '1,1,0': -256, '2,2,0': 128 })).toBe(10)
     expect(await go(rig(), { '1,1,0': 128, '2,2,0': 128 })).toBeUndefined()
     // 真下のタンクへ 1 tick に 4 mB しか入らなければ、できる量も 4/10 になる
     const fed = rig(EMPTY_TANK).place([0, 0, 0], 'create:mechanical_pump', pump('east'))
@@ -356,7 +404,7 @@ describe('Estrogen の遠心分離機（#364）', () => {
       .place([3, 2, 0], 'create:mechanical_pump', pump('east'))
       .place([4, 2, 0], 'create:spout')
     const sf = spoutFluid(await view(source), [4, 2, 0], speed({ '1,0,0': 8, '2,1,0': 256, '3,2,0': 128 }), undefined, undefined, undefined, extra)
-    expect(sf.supply['x:gas']?.perTick).toBeCloseTo(0.4)
+    expect(sf.supply['x:gas']?.perTick).toBeCloseTo(4)
     // 何も入らなければ、できる液体もない
     expect(await go(fed, { '0,0,0': 8, '1,1,0': 256, '2,2,0': 128 })).toBeUndefined()
   })
@@ -364,7 +412,11 @@ describe('Estrogen の遠心分離機（#364）', () => {
   it('[AD-ES-FLUID] 使う液体・できる液体の量を出す。動かなければ理由を出す', async () => {
     const motor = nbt.compound({ ScrollValue: nbt.int(256) })
     const spin = (fx: BlueprintFixture) => fx.place([0, 0, 0], 'create:creative_motor', { facing: 'up' }, motor).place([0, 1, 0], 'create:cogwheel', { axis: 'y' })
-    expect(probe(await run(spin(rig()), book(gas)), '1,1,0')).toBe('minecraft:lava 200 mB/秒 → x:gas 20 mB/秒')
+    expect(probe(await run(spin(rig()), book(gas)), '1,1,0')).toBe('minecraft:lava 200 mB/秒 → x:gas 200 mB/秒')
+    // クリエイティブ流体タンクの液体も使う
+    const creative = rig().place([1, 0, 0], 'create:creative_fluid_tank', {}, tank('minecraft:lava'))
+    expect(probe(await run(spin(creative), book(gas)), '1,1,0')).toBe('minecraft:lava 200 mB/秒 → x:gas 200 mB/秒')
+    expect(probe(await run(spin(rig()), book({ ...gas, fluidResultAmount: 81 })), '1,1,0')).toBe('レシピ x:gas は使う量とできる量が違うので、ゲームでは動かない')
     expect(probe(await run(rig(), book(gas)), '1,1,0')).toBe('256 RPM で回っていないので動かない')
     expect(probe(await run(spin(rig(EMPTY_TANK)), book(gas)), '1,1,0')).toBe('真下のタンクに液体が入らないので動かない')
     const lone = (tankAt: Vec3) => spin(blueprintFixture({ size: [2, 3, 1] }).place([1, 1, 0], 'estrogen:centrifuge').place(tankAt, 'create:fluid_tank', {}, tank('minecraft:lava')))

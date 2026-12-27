@@ -54,6 +54,8 @@ export interface CreateAddonItemMachine {
   ejectTo?(rpm: number): Direction
   /** 使うときに仮定に載せること */
   readonly notes: readonly string[]
+  /** 'above' の機械が、置き方のために動かないなら、その理由の文（物は変わらずに通る）。省略は動く */
+  readonly stopped?: string
 }
 
 /** 液体を処理するアドオンの機械1つ分（#364） */
@@ -68,6 +70,10 @@ export interface CreateAddonFluidMachine {
   stopped(rpm: number): string | null
   /** 1 tick に使う量とできる量（レシピと同じ単位）。レシピから決まらなければ null */
   perTick(recipe: ProcessingRecipe): { readonly used: number; readonly made: number } | null
+  /** 液体があっても、このレシピでは動かないなら、その理由の文。省略はどのレシピでも動く */
+  rejects?(recipe: ProcessingRecipe): string | null
+  /** 液体を燃やして真上のベイスン・ボイラーを熱する機械なら、レシピで決まる熱の強さ（#237） */
+  heat?(recipe: ProcessingRecipe): 'kindled' | 'seething'
 }
 
 /** Modpack を読んだあとの表 */

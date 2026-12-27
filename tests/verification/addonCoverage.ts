@@ -16,7 +16,7 @@ import { stateCombinations, type CatalogBlock } from './createBlockCatalog'
 const ADDONS: readonly CreateKineticAddon[] = [COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CREATE_ADDITION_KINETICS]
 
 /** Create の版の名前 → いっしょに比べるアドオンの一覧と DataVersion */
-const FILES: Readonly<Record<string, { readonly dataVersion: number; readonly files: readonly string[] }>> = {
+export const ADDON_FILES: Readonly<Record<string, { readonly dataVersion: number; readonly files: readonly string[] }>> = {
   'create-0.5.1-fabric': {
     dataVersion: 2975,
     files: ['copycats-1.18.2', 'createendertransmission-1.18.2', 'estrogen-1.18.2', 'createbigcannons-1.18.2', 'createaddition-1.18.2'],
@@ -39,7 +39,7 @@ export interface AddonCoverage {
 }
 
 export async function addonCoverage(createCatalog: string): Promise<AddonCoverage> {
-  const { dataVersion, files } = FILES[createCatalog]!
+  const { dataVersion, files } = ADDON_FILES[createCatalog]!
   const states: BlockState[] = []
   const rigs: StateRig[] = []
   const missing = new Map<string, string>()

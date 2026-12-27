@@ -3,13 +3,16 @@
 // 電気 → 回転の順に決める（docs/createaddition-power.md「計算の手順」）：電気の来ないモーターは回さず（CA-MOTOR-FEED）、
 // 動かしたときは、回転の結果で電気が足りないネットワークのモーターを止める（CA-MOTOR-SETTLE）。
 
-import type { BlockState } from '../../domain/blockState'
+import { BlockState } from '../../domain/blockState'
+import type { BlockTransform } from '../../domain/blockTransform'
 import type { Blueprint } from '../../domain/blueprint'
+import { directionAxis } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
+import { transformVanillaState } from '../../edit/stateTransform'
 import { AssumptionLog } from '../assumptionLog'
 import type { CalcMode, CalcModpack } from '../calcPlugin'
-import { CA_NAMESPACE, caKineticBlock } from './createAdditionBlocks'
+import { CA_NAMESPACE, caFacing, caKineticBlock } from './createAdditionBlocks'
 import { caFluidMachine, caItemMachine } from './createAdditionMachines'
 import { loadCaValues, type CaValues } from './createAdditionValues'
 import { evaluatePower, motorTurns, posKey, type RpmLookup } from './powerNetwork'
@@ -52,10 +55,38 @@ export function caKineticTable(bp: Blueprint, values: CaValues) {
   }
 }
 
+/**
+ * 範囲を回す・反転するとき（AD-CA-TRANSFORM）。サーボモーターの `roll`（0〜3）は、上下向きなら 90° ごとに1つ進み、
+ * 横向きなら向きの組み合わせで逆回りになる。ほかのブロックは共通の規則だけ
+ */
+export function transformCaState(state: BlockState, t: BlockTransform): BlockState {
+  const next = transformVanillaState(state, t)
+  const facing = caFacing(state)
+  const saved = Number(state.properties.roll)
+  if (!facing || !Number.isInteger(saved)) return next
+  const upright = facing === 'up' || facing === 'down'
+  let axis = directionAxis(facing)
+  let roll = saved
+  // 先に反転し、次に回す
+  if (t.mirror !== 'none') {
+    if (upright) roll = (t.mirror === 'x' ? 2 : 0) - roll
+    else if (axis !== t.mirror) roll = -roll
+  }
+  for (let i = 0; i < t.quarterTurns; i++) {
+    if (upright) roll += 1
+    else {
+      if (axis === 'z') roll = -roll
+      axis = axis === 'z' ? 'x' : 'z'
+    }
+  }
+  return new BlockState(next.id, { ...next.properties, roll: String((roll + 8) % 4) })
+}
+
 export const CREATE_ADDITION_KINETICS = {
   namespace: CA_NAMESPACE,
   async load(pack: CalcModpack | null, bp: Blueprint) {
     const { values } = await loadCaValues(pack, bp)
     return caKineticTable(bp, values)
   },
+  transformState: transformCaState,
 }

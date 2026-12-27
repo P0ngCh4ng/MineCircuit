@@ -1,7 +1,7 @@
 // scripts/gameCheck/compare.mjs（ゲームの値と期待値の比べ方）のテスト。サーバーは使わない。
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
-import { compareItems, compareMotors, compareRig, itemsIn, madeFluidsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
+import { compareItems, compareLoaded, compareMotors, compareRig, itemsIn, madeFluidsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
 import { prepareCommands } from '../../scripts/gameCheck/prepare.mjs'
 
@@ -129,6 +129,14 @@ describe('ゲームの値との比較', () => {
     expect(compareItems({ id: 'r' }, run(), at([])).differ).toHaveLength(1)
     expect(compareItems({ id: 'r' }, run(true), at([])).differ).toEqual([])
     expect(compareItems({ id: 'r' }, run(true), at(['a:d'])).differ).toHaveLength(1)
+  })
+
+  it('チャンクローダーが読み込むチャンクを、ローダーのチャンクからの範囲で比べる', () => {
+    const marked = (x: number, z: number) => `[12:00:00] [Server thread/INFO]: Chunk at [${x}, ${z}] in minecraft:overworld is marked for force loading`
+    const around = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => marked(5 + x, -3 + z)))
+    expect(compareLoaded({ pos: [1, 1, 1], radius: 1 }, [5, -3], around)).toEqual([])
+    expect(compareLoaded({ pos: [1, 1, 1], radius: 0 }, [5, -3], [...around.slice(4, 5), 'ほかの行'])).toEqual([])
+    expect(compareLoaded({ pos: [1, 1, 1], radius: 2 }, [5, -3], around)).toHaveLength(1)
   })
 
   it('物の並び順は見ない。計算が挙げた物の一部だけが届いたときは、違いと分ける', () => {

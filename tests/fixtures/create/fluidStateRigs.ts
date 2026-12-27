@@ -52,9 +52,12 @@ function throughRig(s: BlockState, c: Vec3, entry: Direction, exit: Direction, f
   // 閉じた面へ送る試験台では、先の管が確かめるブロックにつながらない。水が届かないことを比べる
   for (const d of faces) if (d !== entry && d !== exit) cells.push({ pos: go(c, d), state: block('create:fluid_tank', { bottom: 'true', shape: 'window', top: 'true' }) })
   // スパウトは下の面から受け取らない。先の管を横へ曲げてからつなぐ
-  const bend = go(c, exit)
   const sides = (['east', 'west', 'south', 'north'] as const).filter((d) => directionAxis(d) !== directionAxis(exit) && d !== entry)
   const side = sides.find((d) => directionAxis(d) !== directionAxis(entry)) ?? sides[0]!
+  // 上へ送るとき、横の口の液体タンクがデポの真上に来る。先の管を2つ伸ばして、タンクより上で受け取る
+  const rise = exit === 'up' && faces.includes(side) ? 3 : 1
+  const bend = go(c, exit, rise)
+  for (let i = 1; i < rise; i++) cells.push({ pos: go(c, exit, i), state: pipe(oppositeDirection(exit), exit) })
   const spout = go(bend, side)
   const base = go(spout, 'down', 2)
   const out = go(base, side)

@@ -11,7 +11,7 @@ import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
-import { isFueledBurner } from './blazeBurner'
+import { isFueledBurner, type FedHeat } from './blazeBurner'
 import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 import type { ContraptionMovementKey } from './createConfig'
 import {
@@ -57,14 +57,16 @@ function tankId(state: BlockState | null): string | null {
 type Heat = number | 'passive'
 
 /** 燃料について仮定したこと（ST-RUN-BOILER-HEAT）。empty は燃料のないバーナー、keep は今の燃料が続くとみなしたもの */
-type FuelNote = 'empty' | 'keep' | 'cake' | null
+type FuelNote = 'empty' | 'keep' | 'cake' | 'liquid' | null
 
 /**
  * ボイラーの真下のブロックの熱（ST-RUN-BOILER-HEAT）。ブレイズバーナーは、燃料について仮定したことを返す。
  * ほかはタグ create:passive_boiler_heaters で決める（BoilerHeaters。火の消えたもの（BlockHelper.isNotUnheated）は除く）
  */
-function heatOf(state: BlockState | null, be: RawNbt | null, tags: CreateTags): { heat: Heat; fuel: FuelNote } {
+function heatOf(state: BlockState | null, be: RawNbt | null, tags: CreateTags, liquid: FedHeat | null): { heat: Heat; fuel: FuelNote } {
   if (!state) return { heat: 0, fuel: null }
+  // 液体を燃やすバーナーは、燃やす液体の熱になる（AD-CA-BURNING）
+  if (liquid !== null) return { heat: liquid === 'seething' ? 2 : 1, fuel: 'liquid' }
   const id = state.id.toString()
   if (id === 'create:blaze_burner' || isFueledBurner(state, be)) {
     // クリエイティブのケーキを入れたバーナーは、燃料が切れない
@@ -89,6 +91,7 @@ function heatOf(state: BlockState | null, be: RawNbt | null, tags: CreateTags): 
 const FUEL_NOTES: Readonly<Record<Exclude<FuelNote, null>, string>> = {
   empty: '燃料のないブレイズバーナーは、燃料を入れたとみなした',
   keep: 'ブレイズバーナーの燃料は、入れ続けるとみなした（切れると熱が弱くなる）',
+  liquid: '液体のバーナーの液体は、入り続けるとみなした（切れると熱が弱くなる）',
   cake: 'ブレイズバーナーのブレイズケーキは、入れ続けるとみなした（切れると熱が 1 に下がる）',
 }
 
@@ -188,6 +191,8 @@ export class BoilerWaterFlow {
   readonly levels = new Map<string, number>()
   /** この計算で仮定に載せる文（計算し直すと変わるので、最後の計算の分だけを載せる） */
   notes: { readonly message: string; readonly pos: Vec3 }[] = []
+  /** 液体を燃やすバーナーの熱（AD-CA-BURNING）を、ポンプの回転数から決める。アドオンの見方を渡さない計算では null */
+  liquidHeats: ((speed: PumpSpeed) => ReadonlyMap<string, FedHeat>) | null = null
 
   constructor(
     /** ポンプが圧力を届ける距離（`mechanicalPumpRange`） */
@@ -339,6 +344,7 @@ export function runningSteamEngines(
   tags: CreateTags = BUILTIN_CREATE_TAGS,
 ): Map<string, RunningEngine> {
   const byShaft = new Map<string, { shaft: Vec3; engines: RunningEngine[] }>()
+  const liquid = flow.liquidHeats?.(flow.speed ?? (() => null)) ?? new Map<string, FedHeat>()
   flow.levels.clear()
   flow.notes = []
   for (const group of tankGroups(bp, log)) {
@@ -349,7 +355,7 @@ export function runningSteamEngines(
     for (let dx = 0; dx < group.width; dx++) {
       for (let dz = 0; dz < group.width; dz++) {
         const below: Vec3 = [group.min[0] + dx, group.min[1] - 1, group.min[2] + dz]
-        const h = heatOf(bp.get(below), bp.blockEntityAt(below), tags)
+        const h = heatOf(bp.get(below), bp.blockEntityAt(below), tags, liquid.get(key(below)) ?? null)
         if (h.heat === 'passive') passive = true
         else active += h.heat
         if (h.fuel) fuel.add(h.fuel)
