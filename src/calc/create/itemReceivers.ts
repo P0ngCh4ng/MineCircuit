@@ -45,19 +45,11 @@ export function directBeltInput(bp: Blueprint, pos: Vec3, move: Direction, rpmAt
   return null
 }
 
-/**
- * ベルトの端の先の、ベルトの方を向いた水平の入れるファンネルか。Create のソースでは DirectBeltInput が断るように読めるが、
- * ゲームで確かめるまでは入るとする（TP-RECEIVE-BELT）
- */
-export function isBackFacingFunnel(state: BlockState, move: Direction): boolean {
-  return FUNNELS.has(state.id.toString()) && state.properties.extracting !== 'true' && state.properties.facing === oppositeDirection(move)
-}
-
 /** ベルトの端の先 pos のブロックが、move の向きに進んできた物を受け取るか（矢印を出すか。TP-RECEIVE-BELT） */
 export function beltEndTakes(bp: Blueprint, pos: Vec3, move: Direction, rpmAt: (p: Vec3) => number | null): boolean {
   const state = bp.get(pos)
   if (!state) return false
-  return directBeltInput(bp, pos, move, rpmAt) === 'accept' || isBackFacingFunnel(state, move)
+  return directBeltInput(bp, pos, move, rpmAt) === 'accept' || state.id.toString() === 'minecraft:hopper'
 }
 
 /** ベルトが move の向きに進んできた物を受け取るか。止まっている・縦横のベルト・正面からぶつかる向きは受け取らない */

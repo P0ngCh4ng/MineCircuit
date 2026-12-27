@@ -77,6 +77,7 @@ const NEEDS_ACTION = [
 export function skipReason(rig, mods) {
   const missing = [...new Set(rig.blocks.map((b) => b.id.split(':')[0]))].filter((n) => !mods.has(n))
   if (missing.length > 0) return `サーバーにない Mod：${missing.join('、')}`
+  if (rig.orderDependent) return '動力源の向きがぶつかり、置く順で結果が変わる'
   return NEEDS_ACTION.find(([id]) => id.test(rig.id))?.[1] ?? null
 }
 

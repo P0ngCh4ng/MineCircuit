@@ -47,6 +47,9 @@ describe('flowLinks（#207）', () => {
     // チェストはベルトから受け取らないので、端の先へはつながない
     const chest = await runCreateStress(beltLine(-32, 'minecraft:chest'), { pack: null, ports: [] })
     expect(text(chest.links, 'item')).toEqual(['0,0,1>1,0,1', '1,0,1>2,0,1'])
+    // ホッパーは放り出された物を吸い込むので、つなぐ
+    const hopper = await runCreateStress(beltLine(-32, 'minecraft:hopper'), { pack: null, ports: [] })
+    expect(text(hopper.links, 'item')).toEqual(['0,0,1>1,0,1', '1,0,1>2,0,1', '2,0,1>3,0,1'])
     // 向きの分からないベルトにも渡さない
     const stopped = await runCreateStress(beltLine(-32, 'create:belt'), { pack: null, ports: [] })
     expect(text(stopped.links, 'item')).toEqual(['0,0,1>1,0,1', '1,0,1>2,0,1'])

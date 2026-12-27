@@ -923,13 +923,13 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
     r.moves.find((m) => m.from.join(',') === from && m.to.join(',') === to && (item === undefined || m.item === item))
 
   it('[TP-MOTION-FUNNEL-INSERT][TP-MOTION-INSTANT] 物の動き：入れるファンネルは、口の前の物を後ろの入れ物へ時間 0 で入れる', () => {
-    const fx = belt(blueprintFixture(), 0, 0, [0, 1, 2], 'east')
-      .place([3, 0, 0], 'create:andesite_funnel', { facing: 'west', extracting: 'false', powered: 'false' })
-      .place([4, 0, 0], 'minecraft:chest', chest)
-    const { result } = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': -48, '1,0,0': -48, '2,0,0': -48 })
-    expect(moveOf(result, '2,0,0', '3,0,0')?.seconds).toBe(0.5)
-    expect(moveOf(result, '3,0,0', '4,0,0')).toMatchObject({ seconds: 0, hold: 0 })
-    expect(sinkOf(result, '4,0,0', 'minecraft:stone')).toBe(1)
+    const fx = belt(blueprintFixture(), 1, 0, [0, 1, 2], 'east')
+      .place([3, 1, 0], 'create:andesite_funnel', { facing: 'up', extracting: 'false', powered: 'false' })
+      .place([3, 0, 0], 'minecraft:chest', chest)
+    const { result } = trace(fx, [port([0, 1, 0], 'minecraft:stone')], { '0,1,0': -48, '1,1,0': -48, '2,1,0': -48 })
+    expect(moveOf(result, '2,1,0', '3,1,0')?.seconds).toBe(0.5)
+    expect(moveOf(result, '3,1,0', '3,0,0')).toMatchObject({ seconds: 0, hold: 0 })
+    expect(sinkOf(result, '3,0,0', 'minecraft:stone')).toBe(1)
   })
 
   it('[TP-MOTION-BELT-FUNNEL] 物の動き：ベルトのファンネルは、下の区間から後ろの入れ物へ時間 0 で取り込み、ベルトの先へは進まない', () => {

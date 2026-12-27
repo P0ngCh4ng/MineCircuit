@@ -51,6 +51,8 @@ interface ExpectedRig {
   readonly size: Vec3
   /** ゲームでブロックが壊れると計算が出したか */
   readonly breaks: boolean
+  /** 動力源の向きがぶつかり、置く順で結果が変わると計算が出したか */
+  readonly orderDependent: boolean
   readonly blocks: readonly { pos: Vec3; id: string; rpm: number; overloaded: boolean }[]
   /** 物を落として比べる回。同じ位置に2種類の物を入れる試験台は、先の物が後の物をふさがないように回を分ける */
   readonly itemRuns: readonly ItemRun[]
@@ -99,6 +101,7 @@ function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult, runs: Item
     id: rig.id,
     title: rig.title,
     size: bp.size,
+    orderDependent: result.issues.some((i) => i.message.includes('置く順によって')),
     breaks: result.issues.some((i) => /ゲームではブロックが壊れます|は壊れます/.test(i.message)),
     blocks: (result.rotations ?? []).map((r) => ({ pos: r.pos, id: String(bp.get(r.pos)?.id), rpm: r.rpm, overloaded: r.overloaded })),
     itemRuns: runs,

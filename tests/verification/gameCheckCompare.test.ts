@@ -50,6 +50,7 @@ describe('ゲームの値との比較', () => {
     expect(skipReason(rig([{ rpm: 0 }]), mods)).toBeNull()
     expect(skipReason(rig([{ rpm: 0 }]), new Set(['minecraft']))).toContain('create')
     expect(skipReason({ ...rig([{ rpm: 0 }]), id: 'power-5-windmill-working' }, mods)).toContain('組み立て')
+    expect(skipReason({ ...rig([{ rpm: 0 }]), orderDependent: true }, mods)).toContain('置く順')
   })
 
   it('入れ物の中の物を読む。ブロック自身の id と空の物は入れない', () => {

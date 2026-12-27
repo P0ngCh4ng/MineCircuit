@@ -69,14 +69,20 @@ function beltInto(id: string, props: Record<string, string> = {}, more: (fx: Blu
 }
 
 describe('ベルトの端から渡す（#280）', () => {
-  it('[TP-RECEIVE-BELT] ベルトの端の先が DirectBeltInput を持たない（チェスト・ホッパー・金庫）なら渡さず、端で止めて仮定に載せる', () => {
-    for (const id of ['minecraft:chest', 'minecraft:hopper', 'create:item_vault']) {
+  it('[TP-RECEIVE-BELT] ベルトの端の先が DirectBeltInput を持たない（チェスト・金庫）なら渡さず、端で止めて仮定に載せる', () => {
+    for (const id of ['minecraft:chest', 'create:item_vault']) {
       const { result, log } = beltInto(id)
       expect(at(result, '2,1,1'), id).toBeUndefined()
       const message = `${id}（(2, 1, 1)）はベルトから物を受け取らないので、物はここで止まるか前に放り出される（放り出された物の行き先はたどらない）`
       expect(at(result, '1,1,1')?.notes).toContain(message)
       expect(log).toContain(message)
     }
+  })
+
+  it('[TP-RECEIVE-BELT] ベルトの端の先のホッパーは、放り出された物を吸い込む', () => {
+    const { result, log } = beltInto('minecraft:hopper', { facing: 'down', enabled: 'true' })
+    expect(sinkOf(result, '2,1,1')).toBe(1)
+    expect(log).toEqual([])
   })
 
   it('[TP-RECEIVE-BELT] デポ・イジェクター・石臼・ベイスン・ソー・ドレインは、どの向きからでも受け取る', () => {
@@ -99,18 +105,15 @@ describe('ベルトの端から渡す（#280）', () => {
     expect(rateOf(beltInto('create:belt', belt('south'), (f) => f, { '2,1,1': 24 }).result, '2,1,1')).toBe(1)
   })
 
-  it('[TP-RECEIVE-BELT] ファンネル：上向きの入れるファンネルには入る。ベルトの方を向いた水平のファンネルは、入るとして仮定に載せる。ほかの向き・取り出すファンネル・ベルトのファンネルには入らない', () => {
+  it('[TP-RECEIVE-BELT] ファンネル：上向きの入れるファンネルには入る。水平のファンネル（ベルトの方を向いたものも）・取り出すファンネル・ベルトのファンネルには入らない', () => {
     const behind = (f: BlueprintFixture) => f.place([2, 1, 2], 'create:depot').place([3, 1, 1], 'create:depot').place([2, 0, 1], 'create:depot')
     const funnel = (facing: string, extracting = 'false') => ({ facing, extracting, powered: 'false' })
     // 上向き：後ろ（下）のデポへ
     const up = beltInto('create:andesite_funnel', funnel('up'), behind)
     expect(rateOf(up.result, '2,1,1')).toBe(1)
     expect(up.log).toEqual([])
-    // ベルトの方（西）を向いた水平のファンネル：後ろ（東）のデポへ。仮定に載せる
-    const back = beltInto('create:brass_funnel', funnel('west'), behind)
-    expect(rateOf(back.result, '3,1,1')).toBe(1)
-    expect(back.log).toContain('ベルトから水平のファンネルの口へは、物が入るとした（Create のソースでは入らないように読めるが、ゲームで確かめていない）')
     for (const [id, props] of [
+      ['create:brass_funnel', funnel('west')],
       ['create:brass_funnel', funnel('north')],
       ['create:brass_funnel', funnel('west', 'true')],
       ['create:andesite_belt_funnel', { facing: 'west', shape: 'retracted', powered: 'false' }],
