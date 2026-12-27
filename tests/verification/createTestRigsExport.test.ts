@@ -1,13 +1,15 @@
 // 試験台（tests/fixtures/create/testRigs.ts）を .nbt に書き出し、手順と期待値の表を作る（docs/create-verification.md「ゲームで測る（D）」）。
 // 環境変数を渡したときだけ動く。書き出し先はリポジトリの外にする。
 //
-//   MINECIRCUIT_RIGS_OUT  書き出すフォルダ。.nbt と「手順.md」を置く
+//   MINECIRCUIT_RIGS_OUT  書き出すフォルダ。.nbt と「手順.md」、ゲームと比べるための expected.json を置く
 //   MINECIRCUIT_MODPACK   Modpack のフォルダ（任意）。渡すと、期待値をその Modpack の設定とレシピで計算する
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { describe, it } from 'vitest'
 import type { CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
+import type { Blueprint } from '../../src/domain/blueprint'
+import type { Vec3 } from '../../src/domain/vec3'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { TEST_RIGS, type TestRig } from '../fixtures/create/testRigs'
@@ -41,6 +43,23 @@ function section(rig: TestRig, result: CalcResult): string {
   ].join('\n')
 }
 
+/** scripts/gameCheck/run.mjs がゲームの値と比べる期待値 */
+interface ExpectedRig {
+  readonly id: string
+  readonly title: string
+  readonly size: Vec3
+  readonly blocks: readonly { pos: Vec3; id: string; rpm: number; overloaded: boolean }[]
+}
+
+function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult): ExpectedRig {
+  return {
+    id: rig.id,
+    title: rig.title,
+    size: bp.size,
+    blocks: (result.rotations ?? []).map((r) => ({ pos: r.pos, id: String(bp.get(r.pos)?.id), rpm: r.rpm, overloaded: r.overloaded })),
+  }
+}
+
 describe.skipIf(!OUT)('試験台の書き出し', () => {
   it('.nbt と手順を書き出す', { timeout: 600_000 }, async () => {
     mkdirSync(OUT, { recursive: true })
@@ -54,12 +73,15 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
       '測った値を「ゲームで測った値」の列に書く。',
       '',
     ]
+    const expected: ExpectedRig[] = []
     for (const rig of TEST_RIGS) {
       const fx = rig.build()
       writeFileSync(join(OUT, `${rig.id}.nbt`), await fx.toNbtBytes())
       const result = await (rig.calc ?? runCreateStress)(fx.toBlueprint(), { pack, ports: [...(rig.ports ?? [])], mode: 'saved' })
       sections.push(section(rig, result))
+      expected.push(expectedRig(rig, fx.toBlueprint(), result))
     }
     writeFileSync(join(OUT, '手順.md'), sections.join('\n'), 'utf8')
+    writeFileSync(join(OUT, 'expected.json'), JSON.stringify(expected, null, 1), 'utf8')
   })
 })
