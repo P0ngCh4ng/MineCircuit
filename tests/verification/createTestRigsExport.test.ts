@@ -3,8 +3,10 @@
 //
 //   MINECIRCUIT_RIGS_OUT  書き出すフォルダ。.nbt と「手順.md」、ゲームと比べるための expected.json を置く
 //   MINECIRCUIT_MODPACK   Modpack のフォルダ（任意）。渡すと、期待値をその Modpack の設定とレシピで計算する
+//   MINECIRCUIT_RIG_CONFIG  試験台の設定（rigConfig.ts）で計算し、サーバーに置く設定ファイルも書く（任意）。
+//                         world はワールドの設定ファイル、pack は Modpack の設定ファイル
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { describe, it } from 'vitest'
 import type { CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
@@ -17,6 +19,7 @@ import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScript
 import type { Modpack } from '../../src/io/modpack/modpack'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { RIG_DATA_VERSION, TEST_RIGS, type TestRig } from '../fixtures/create/testRigs'
+import { rigConfigFiles, type RigConfigPlace } from '../fixtures/create/rigConfig'
 import { rigPackFiles, RIG_PACK } from '../fixtures/create/rigRecipes'
 import { expectedBlocks, type ExpectedBlock } from './expectedBlocks'
 import { madeInPlace } from './madeInPlace'
@@ -24,6 +27,7 @@ import { NodeFileSource } from './nodeFileSource'
 import { PACK_WORLD, withSaves, writeDataPack } from './testDataPack'
 
 const OUT = process.env.MINECIRCUIT_RIGS_OUT ?? ''
+const RIG_CONFIG = process.env.MINECIRCUIT_RIG_CONFIG as RigConfigPlace | undefined
 const DATA_VERSION_1_21_1 = 3955
 const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
 
@@ -162,7 +166,12 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
     mkdirSync(OUT, { recursive: true })
     let pack: Modpack | null = null
     writeDataPack(OUT, RIG_PACK, rigPackFiles())
-    const source = withSaves(new NodeFileSource(MODPACK_DIR), new NodeFileSource(OUT))
+    const configs = RIG_CONFIG ? rigConfigFiles(RIG_CONFIG, PACK_WORLD) : {}
+    for (const [path, text] of Object.entries(configs)) {
+      mkdirSync(dirname(join(OUT, path)), { recursive: true })
+      writeFileSync(join(OUT, path), text)
+    }
+    const source = withSaves(new NodeFileSource(MODPACK_DIR), new NodeFileSource(OUT), Object.keys(configs))
     if (MODPACK_DIR) pack = await new ModpackLoader(source, { scripts: inlineScriptRunner, world: PACK_WORLD }).load()
     const sections = [
       `# ゲームで測る試験台（${MODPACK_DIR ? basename(MODPACK_DIR.replace(/[\\/]+$/, '')) : 'Modpack なし'}）`,

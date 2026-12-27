@@ -573,6 +573,18 @@ export class KineticGraph {
     }
     const theoretical = k.map((kn, i) => factor[group[i]] * kn)
     const ownFactor = this.ownSpeedFactors(groups, root, adjacency)
+    // 切っているクラッチは、回転が入ってくる側のまとまりに入る（ST-FACE-CLUTCH）
+    const side = [...group]
+    const cutSpeeds = [...this.cutNeighbors(theoretical)].map(([i, from]) => {
+      const speed = theoretical[from] * faceFactor(this.nodes[from].shape, oppositeDirection(this.nodes[i].shape.cutFace!))
+      return { i, from, speed }
+    })
+    for (const { i, from, speed } of cutSpeeds) {
+      if (speed === 0) continue
+      theoretical[i] = speed
+      ownFactor[i] = 1
+      side[i] = group[from]
+    }
 
     // 8. 速度の上限
     for (let i = 0; i < n; i++) {
@@ -598,7 +610,7 @@ export class KineticGraph {
     const networkOf = new Map<number, number>()
     const networkNodes: number[][] = []
     for (let i = 0; i < n; i++) {
-      const root = find(group[i])
+      const root = find(side[i])
       let net = networkOf.get(root)
       if (net === undefined) {
         net = networkNodes.length
@@ -648,18 +660,16 @@ export class KineticGraph {
       }
     })
 
-    const cut = this.cutNeighbors(theoretical)
-    const nodes: NodeResult[] = this.nodes.map(({ shape }, i) => {
-      const from = cut.get(i)
-      const net = networks[nodeNetwork[from ?? i]]
-      const own = from === undefined ? theoretical[i] * ownFactor[i] : theoretical[from] * faceFactor(this.nodes[from].shape, oppositeDirection(shape.cutFace!))
+    const nodes: NodeResult[] = this.nodes.map((_, i) => {
+      const net = networks[nodeNetwork[i]]
+      const own = theoretical[i] * ownFactor[i]
       const speed = net.overloaded ? 0 : own
       return {
         speed,
         theoreticalSpeed: own,
         stress: stressOf(i),
         network: nodeNetwork[i],
-        speedSource: factorSource[group[from ?? i]],
+        speedSource: factorSource[side[i]],
       }
     })
 
@@ -1017,7 +1027,8 @@ function makeNode(
     shaftFaces: shape.shaftFaces,
     cog: shape.cog,
     shape,
-    impact: values.impact(path),
+    // 蒸気エンジンが回す軸は、ゲームでは powered_shaft に変わる（ST-RUN-STEAM-SHAFT）
+    impact: values.impact(running?.engines.has(posKey(pos)) ? 'powered_shaft' : path),
     fixedStress: null,
     source: makeSource(path, state, be, negativeFacing, values, log, pos, running, issues, shape.axis, wheel),
     minSpeed: path === 'mechanical_mixer' || path === 'display_board' ? mediumSpeed : 0,

@@ -55,8 +55,12 @@ Create には「個体の設定値の初期値」を変える設定がない。�
 `ST-CONFIG-SEARCH` `CreateConfig.load(pack)` が探す順番：
 
 1. `saves/*/serverconfig/create-server.toml`（ゲームが実際に使うもの。複数あれば名前順で先頭を使い、仮定に載せる）
-2. `defaultconfigs/create-server.toml`（ワールドがまだないとき）
-3. なければ `null`（内蔵の初期値を使う）
+2. `config/create-server.toml`（NeoForge 21.1）
+3. `defaultconfigs/create-server.toml`（ワールドがまだないとき）
+4. なければ `null`（内蔵の初期値を使う）
+
+- NeoForge 21.1（ATM10）は、サーバー設定を、全部のワールドで共通の `config/` に作る。ワールドの `serverconfig/` にファイルがあれば、そちらを使う（FML 4.0.46 の `ConfigTracker.resolveBasePath`。ゲームで確かめた）。以前のアプリは `config/` を見ず、内蔵の初期値を使っていた。
+- 1.18.2 の Fabric は `config/create-server.toml` を作らず、あっても使わない。アプリは、この場所にファイルがあればローダーを問わずに使う。
 
 `ST-CONFIG-FALLBACK` 設定ファイルの表にないブロックは、内蔵の初期値を使う（ゲームも足りない項目を初期値で補う）。初期値も分からないブロックだけ 0。
 
@@ -352,7 +356,7 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 
 `ST-FACE-CLUTCH`
 
-`powered=false` なら両面とも 1。`powered=true` なら2つの面の間を切る（つながりなし）。クラッチ自身は応力 0 なので、どちらの側に属してもほかのブロックの結果は変わらない。計算では軸の正の側につなぐ。クラッチ自身の回転数は、ゲームでは回転が入ってきた側と同じになる。正の側が止まっていて、負の側の隣が回っていれば、その隣の回転数にする（#376）。
+`powered=false` なら両面とも 1。`powered=true` なら2つの面の間を切る（つながりなし）。計算では軸の正の側につなぐ。クラッチ自身は、ゲームでは回転が入ってきた側と同じ回転数になり、同じネットワークに入る。正の側が止まっていて、負の側の隣が回っていれば、その隣の回転数とネットワークにする（#376）。クラッチ自身の応力は、初期値は 0 だが、設定で変えられる（Create Astral は 0.1）。
 
 ### シーケンスギアシフト（`sequenced_gearshift`）
 
@@ -478,7 +482,7 @@ Create はギアボックスなどの比を「どの面から回転が来たか�
 | n ≤ 段階 | 1 |
 | それ以外 | `段階 / n` |
 
-`ST-RUN-STEAM-SHAFT` エンジンが回す軸は、エンジンから付いている向きに2つ先のブロック（`SteamEngineBlock.getShaftPos`）。`powered_shaft` のほか、アプリで置いた `shaft` もエンジンの軸とみなす（ゲームでは置くと `powered_shaft` に変わる）。そこに軸がなければ、エンジンは何も回さない。軸の `axis` がエンジンの付いている向きの軸と同じときも、エンジンは軸を回さない（`SteamEngineBlock.isShaftValid`）。そのときは問題に「蒸気エンジンの軸の向きが違います」と出す。
+`ST-RUN-STEAM-SHAFT` エンジンが回す軸は、エンジンから付いている向きに2つ先のブロック（`SteamEngineBlock.getShaftPos`）。`powered_shaft` のほか、アプリで置いた `shaft` もエンジンの軸とみなす（ゲームでは置くと `powered_shaft` に変わる。応力も `powered_shaft` の値を使う）。そこに軸がなければ、エンジンは何も回さない。軸の `axis` がエンジンの付いている向きの軸と同じときも、エンジンは軸を回さない（`SteamEngineBlock.isShaftValid`）。そのときは問題に「蒸気エンジンの軸の向きが違います」と出す。
 
 `ST-RUN-STEAM-DIRECTION` 向き = a × b × c（`SteamEngineBlockEntity.tick`）。
 

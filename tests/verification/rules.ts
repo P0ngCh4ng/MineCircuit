@@ -46,9 +46,9 @@ const KINETIC_BLOCK = 'content/kinetics/**/*Block.java の getRotationAxis・has
 
 export const RULES: Readonly<Record<string, Rule>> = {
   // 値の出どころ
-  'ST-CONFIG-SEARCH': stress('infrastructure/config/AllConfigs.java（SERVER の設定）。場所は Create Astral の実物で確かめた'),
-  'ST-CONFIG-FALLBACK': stress('foundation/config/ConfigBase（足りない項目を初期値で補う）。Create Astral の実物で確かめた'),
-  'ST-CONFIG-TOML': stress('infrastructure/config/CKinetics.java・CStress.java。見出しは Create Astral の実物で確かめた'),
+  'ST-CONFIG-SEARCH': stress('infrastructure/config/AllConfigs.java（SERVER の設定）。場所は Create Astral の実物で確かめた', ABD),
+  'ST-CONFIG-FALLBACK': stress('foundation/config/ConfigBase（足りない項目を初期値で補う）。Create Astral の実物で確かめた', ABD),
+  'ST-CONFIG-TOML': stress('infrastructure/config/CKinetics.java・CStress.java。見出しは Create Astral の実物で確かめた', ABD),
   'ST-IMPACT': stress('AllBlocks.java の setImpact・setNoImpact、foundation/data/BuilderTransformers.java', ABD),
   'ST-MIN-SPEED': stress('IRotate.getMinimumRequiredSpeedLevel を上書きするブロック（MixerBlock・DisplayBoardBlock）', ABD),
   'ST-CAPACITY': stress('AllBlocks.java の setCapacity', ABD),
@@ -164,7 +164,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   // ---- 物の通り道・輸送量（create-throughput.md）。パスは Create の content/ から ----
   // 設定
   'TP-VERSION': tpApp('このアプリの決め方（DataVersion で 0.5.1 と 6.0 を分ける）'),
-  'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing・bulkCutting・allowStonecuttingOnSaw・allowShapedSquareInPress・allowShapelessInMixer。Fabric 0.5.1-f の 730774c で確かめた）・CFluids.java（mechanicalPumpRange・hosePulleyRange・pipesPlaceFluidSourceBlocks）。Create Astral の実物で確かめた'),
+  'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing・bulkCutting・allowStonecuttingOnSaw・allowShapedSquareInPress・allowShapelessInMixer。Fabric 0.5.1-f の 730774c で確かめた）・CFluids.java（mechanicalPumpRange・hosePulleyRange・pipesPlaceFluidSourceBlocks）。Create Astral の実物で確かめた', ABD),
   // 輸送
   'TP-BELT-RATE': tp('kinetics/belt/BeltBlockEntity.java の getBeltMovementSpeed、belt/transport/BeltInventory.java（間隔）'),
   'TP-ARM-RATE': tp('kinetics/mechanicalArm/ArmBlockEntity.java の chasedPointProgress、ArmInteractionPoint.java の extract'),

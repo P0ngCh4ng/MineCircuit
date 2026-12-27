@@ -367,8 +367,26 @@ describe('KineticGraph：つながりの規則', () => {
       expect(line(block, props, (fx) => fx.place([2, 0, 0], 'create:creative_motor', { facing: 'west' }, scroll(16))), block).toBe(-16)
       // 軸の口がこちらを向いていない隣からは回らない
       expect(line(block, props, (fx) => fx.place([0, 0, 0], 'create:creative_motor', { facing: 'west' }, scroll(16))), block).toBe(0)
+      // 切った側の隣も止まっている
+      expect(line(block, props, (fx) => fx.place([0, 0, 0], 'create:shaft', { axis: 'x' })), block).toBe(0)
       expect(line(block, props, () => {}), block).toBe(0)
     }
+  })
+
+  it('[ST-FACE-CLUTCH] 切れているクラッチは、入ってきた側のネットワークに入り、自身の応力もそこで数える', () => {
+    const config = readCreateServerConfig(['[kinetics.stressValues.v2.impact]', 'clutch = 2.0', 'shaft = 1.0'].join('\n'), 'create-server.toml')
+    const bp = blueprintFixture()
+      .place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, scroll(16))
+      .place([1, 0, 0], 'create:clutch', { axis: 'x', powered: 'true' })
+      .place([2, 0, 0], 'create:shaft', { axis: 'x' })
+      .toBlueprint()
+    const r = evaluate(bp, [], config)
+    expect(r.network([1, 0, 0])).toBe(r.network([0, 0, 0]))
+    expect(r.network([0, 0, 0]).stress).toBe(2 * 16)
+    expect(r.network([2, 0, 0])).toMatchObject({ stress: 0, capacity: 0 })
+    // 止まっていると出すのは、先の軸だけ
+    expect(r.issuesAt([1, 0, 0])).toEqual([])
+    expect(r.issuesAt([2, 0, 0])).toEqual(['動力源につながっていません。回りません。（ブロック 1 個）'])
   })
 
   it('[ST-REDSTONE-SAVED] 保存した信号の状態で切る・逆にする・比を変える・台車を回すときと、状態がないときは仮定に載せる', () => {

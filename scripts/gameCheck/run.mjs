@@ -71,6 +71,12 @@ if (existsSync(join(rigsDir, 'kubejs'))) cpSync(join(rigsDir, 'kubejs'), scripts
 // 試験台が使う設定。Mod は、足りない項目を初期値で補う。終わったら消して、次の回を初期値に戻す
 const configs = existsSync(join(rigsDir, 'config')) ? readdirSync(join(rigsDir, 'config')) : []
 for (const name of configs) copyFileSync(join(rigsDir, 'config', name), join(server, 'config', name))
+// ワールドの設定ファイルと、新しいワールドに写される設定ファイル（createTestRigsExport.test.ts の MINECIRCUIT_RIG_CONFIG）
+const worldConfigs = join(rigsDir, 'saves', 'check', 'serverconfig')
+if (existsSync(worldConfigs)) cpSync(worldConfigs, join(server, WORLD, 'serverconfig'), { recursive: true })
+const defaults = existsSync(join(rigsDir, 'defaultconfigs')) ? readdirSync(join(rigsDir, 'defaultconfigs')) : []
+mkdirSync(join(server, 'defaultconfigs'), { recursive: true })
+for (const name of defaults) copyFileSync(join(rigsDir, 'defaultconfigs', name), join(server, 'defaultconfigs', name))
 // 電気モーターは、回ったり止まったりを繰り返すことがある。毎 tick 回っているかを数える関数を、データパックに置く
 const motors = placements.flatMap((p, i) => (p.first ? (p.rig.motors ?? []).map((m) => ({ ...m, i, at: m.pos.map((v, k) => v + rigOrigin(i)[k]).join(' ') })) : []))
 if (motors.length > 0) {
@@ -365,4 +371,5 @@ try {
   // 残すと、次に書き出すときに、計算がこのレシピを読む
   rmSync(scripts, { recursive: true, force: true })
   for (const name of configs) rmSync(join(server, 'config', name), { force: true })
+  for (const name of defaults) rmSync(join(server, 'defaultconfigs', name), { force: true })
 }
