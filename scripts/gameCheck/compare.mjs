@@ -43,6 +43,34 @@ export function rawBlockData(lines) {
   return out
 }
 
+/** 生データの中の、key の並び（[ から対になる ] まで）。なければ空文字 */
+function listOf(tag, key) {
+  const start = tag.indexOf(`${key}: [`)
+  if (start < 0) return ''
+  let depth = 0
+  for (let i = start + key.length + 2; i < tag.length; i++) {
+    if (tag[i] === '[') depth++
+    else if (tag[i] === ']' && --depth === 0) return tag.slice(start, i + 1)
+  }
+  return ''
+}
+
+/**
+ * ベイスンの出口のタンクの液体（'液体 minecraft:lava'。薬は '液体 create:potion minecraft:awkward regular'）。
+ * 物と同じ並びに入れて比べる。1.18.2 の Fabric は Variant に fluid と tag、1.21.1 は Fluid に id と components を書く
+ */
+export function madeFluidsIn(tag) {
+  const tanks = listOf(tag, 'OutputTanks').split('TankContent: ').slice(1)
+  const fluids = tanks.flatMap((t) => {
+    const id = /Variant: \{fluid: "([^"]+)"/.exec(t)?.[1] ?? /[{ ]id: "([^"]+)"/.exec(t)?.[1]
+    if (!id || id === 'minecraft:empty') return []
+    const potion = /[Pp]otion: "([^"]+)"/.exec(t)?.[1]
+    const bottle = /(?:Bottle|"create:potion_fluid_bottle_type"): "([^"]+)"/.exec(t)?.[1]
+    return [['液体', id, potion, bottle?.toLowerCase()].filter(Boolean).join(' ')]
+  })
+  return [...new Set(fluids)].sort()
+}
+
 /** 生データの中にある物の ID（個数が 1 以上のもの）。1.21 は count と書き、順も違う。ブロック自身の id は個数を持たないので入らない */
 export function itemsIn(tag) {
   // ベイスンなどのフィルターに入れた物は、中身ではない

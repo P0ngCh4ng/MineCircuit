@@ -1873,6 +1873,7 @@ class ItemTracer {
     const arrived = this.basinArrivals.get(posKey(pos)) ?? new Map<string, number>()
     this.basinArrivals.set(posKey(pos), arrived.set(flow.item, (arrived.get(flow.item) ?? 0) + flow.rate))
     const gate = this.basinGate(pos)
+    const book = this.env.recipes
     const supplied = this.suppliedRecipes(pos, type, flow, gate)
     if (supplied?.shares) {
       const names = supplied.shares.filter((s) => !s.used.has(flow.item) && recipeAccepts(s.recipe, flow.item, this.env.recipes))
@@ -1888,6 +1889,12 @@ class ItemTracer {
         // 条件に合うレシピを渡すので、null にはならない
         for (const out of this.process(pos, type, { ...flow, rate }, machine, rpm, { pos, from }, gate, choice, undefined, true)!) this.basinOutput(pos, state, out)
       }
+      return
+    }
+    // 届いた物だけで材料がそろうレシピ（TP-BASIN-SUPPLIED）。なければ醸造、それもなければ、ほかの材料があるものとして選ぶ
+    const alone = chooseRecipe(type, [flow.item], book, (r) => gate.reject(r) === null && ingredientsSupplied(r, [flow.item], book), this.settings)
+    if (alone.recipe) {
+      for (const out of this.process(pos, type, flow, machine, rpm, { pos, from }, gate, alone, undefined, true) ?? []) this.basinOutput(pos, state, out)
       return
     }
     const brew = type === 'mixing' ? this.brewing(pos, flow, gate) : null
@@ -1924,20 +1931,21 @@ class ItemTracer {
   }
 
   /**
-   * ミキサーの醸造（TP-BREWING-MIX）。ふつうのミキサーのレシピで使えるものがなく、ベイスンの液体と物が醸造の組み合わせに合えば、
+   * ミキサーの醸造（TP-BREWING-MIX）。届いた物だけでそろうふつうのレシピがなく、ベイスンの液体と物が醸造の組み合わせに合えば、
    * その組み合わせのレシピ。熱などの条件に合わなければ、物を止めて 'stopped'。醸造しなければ null
    */
   private brewing(pos: Vec3, flow: Flow, gate: RecipeGate): RecipeChoice | 'stopped' | null {
     if (!this.settings.allowBrewingInMixer) return null
     const bp = this.env.bp
     const book = this.env.recipes
-    if (chooseRecipe('mixing', [flow.item], book, (r) => gate.reject(r) === null, this.settings).recipe) return null
+    // 届いた物だけではそろわないが、条件には合うふつうのレシピ。醸造できなければ、これを使う
+    const normal = chooseRecipe('mixing', [flow.item], book, (r) => gate.reject(r) === null, this.settings).recipe
     const version = createVersionOf(bp)
     const fluids = this.basinFluids(pos)
     // 2つ以上の液体で醸造できれば、ミキサーが探す順（PotionMixingRecipes の並び）で最初のもの
     const mix = brewingMixOf(fluids, flow.item, version)
     if (!mix) {
-      if (fluids.some(isBrewingFluid)) {
+      if (!normal && fluids.some(isBrewingFluid)) {
         this.env.log.add(
           `ベイスンの液体と ${flow.item} は Minecraft の醸造の組み合わせに合わないので、醸造しないとした（ほかの Mod や KubeJS の startup スクリプトが足した組み合わせは読めない）`,
           pos,
@@ -1963,6 +1971,7 @@ class ItemTracer {
     }
     const rejected = gate.reject(recipe)
     if (rejected !== null) {
+      if (normal) return null
       this.stop(pos, rejected)
       return 'stopped'
     }

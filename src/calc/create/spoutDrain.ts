@@ -212,6 +212,10 @@ function pipeOpenFaces(bp: Blueprint, state: BlockState, pos: Vec3, speed: Kinet
   return pipeFaces(state)
 }
 
+/** 満杯の蜂の巣の `honey_level` と、満杯の水の大釜の `level` */
+const FULL_HONEY = '5'
+const FULL_CAULDRON = '3'
+
 /** 管の口の先のブロックにある液体（TP-SPOUT-FLUID の出どころ）。entered はそのブロックに入る向き。なければ null */
 function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction, hosePulleyRange: number, speed: KineticSpeed | undefined): string | null {
   const s = bp.get(pos)
@@ -220,7 +224,9 @@ function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction, hosePulleyRange: 
   if (id === 'create:hose_pulley') return hosePulleyFluid(bp, pos, s, entered, hosePulleyRange, speed?.(pos) ?? null)
   const own = worldFluid(s)
   if (own) return own
-  if (id === 'minecraft:water_cauldron') return 'minecraft:water'
+  // 満杯の蜂の巣はハチミツを出す。水の入った大釜は、6.0 では満杯のときだけ吸える（VanillaFluidTargets.drainBlock）
+  if (s.properties.honey_level === FULL_HONEY) return 'create:honey'
+  if (id === 'minecraft:water_cauldron') return createVersionOf(bp) === '0.5.1' || s.properties.level === FULL_CAULDRON ? 'minecraft:water' : null
   if (id === 'minecraft:lava_cauldron') return 'minecraft:lava'
   if (id === 'minecraft:cauldron') return dripstoneFluid(bp, pos)
   if (s.id.namespace === 'create') {
