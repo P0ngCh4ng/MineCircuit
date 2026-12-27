@@ -94,7 +94,7 @@ function eastBelt(fx: BlueprintFixture, y: number, z: number, fromX: number, toX
 }
 
 /** 水の水源 pos を、下・東・北・南のガラスで囲む（水が流れ出ないように） */
-function waterSource(fx: BlueprintFixture, [x, y, z]: Vec3): BlueprintFixture {
+export function waterSource(fx: BlueprintFixture, [x, y, z]: Vec3): BlueprintFixture {
   return fx
     .place([x, y, z], 'minecraft:water', { level: '0' })
     .place([x, y - 1, z], 'minecraft:glass', {})

@@ -3,7 +3,7 @@ import type { CalcContext, CalcResult } from '../../../src/calc/calcPlugin'
 import { CREATE_STRESS_PLUGIN_ID, ITEM_INPUT_PORT_KIND } from '../../../src/calc/create/kineticGraph'
 import type { VirtualPort } from '../../../src/calc/virtualPort'
 import type { Blueprint } from '../../../src/domain/blueprint'
-import { nbt, type RawNbt } from '../../../src/domain/nbt'
+import { nbt, type NbtList, type RawNbt } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 
@@ -23,6 +23,8 @@ export interface TestRig {
   readonly build: () => BlueprintFixture
   /** 計算で使う仮の入出力（.nbt には入らない）。物の入口など */
   readonly ports?: readonly VirtualPort[]
+  /** 画面なしのサーバーで、物の入口に一度に落とす数。なければ 1。2×2 のレシピのように、1個では足りない試験台だけ */
+  readonly dropCount?: number
   /** ゲームですること */
   readonly steps: readonly string[]
   /** MineCircuit で開いたときに見ること（アプリの表示の確かめ）。なければ期待値の表だけ */
@@ -84,4 +86,9 @@ export function expectAssumption(r: CalcResult, text: string): string[] {
 
 export function itemInput(pos: Vec3, item: string, rate: number): VirtualPort {
   return { id: `input-${item}`, pos, pluginId: CREATE_STRESS_PLUGIN_ID, kind: ITEM_INPUT_PORT_KIND, params: { rate }, items: { item } }
+}
+
+/** デプロイヤーの手に item を1個持たせる `Inventory`。サーバーは `HeldItem` でなく、この持ち物の1つ目から手の物を戻す（DeployerBlockEntity.initHandler） */
+export function handInventory(item: string): NbtList {
+  return nbt.list('compound', [nbt.compound({ Slot: nbt.byte(0), id: nbt.string(item), Count: nbt.byte(1) })])
 }

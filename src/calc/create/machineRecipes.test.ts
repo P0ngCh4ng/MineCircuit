@@ -17,8 +17,8 @@ import {
   ingredientCount,
   ingredientsSupplied,
   ingredientUses,
-  limitingItems,
   machineRecipes,
+  shareBasinItems,
   type RecipeSettings,
 } from './machineRecipes'
 import { matchCrafting } from './mechanicalCrafter'
@@ -338,10 +338,25 @@ describe('ベイスンに2種類以上の物が届くとき（#376）', () => {
     const one = none(processing('a:one', 'mixing', [ing(COPPER)], 'b'))
     expect(ingredientsSupplied(one, [ZINC, COPPER], null)).toBe(true)
     expect(ingredientsSupplied(one, [ZINC], null)).toBe(false)
-    const rates = new Map([[COPPER, 3], [ZINC, 2]])
-    expect(limitingItems(brass, rates, null)).toEqual([ZINC])
-    expect(limitingItems(shaped('a:1', [[ing(COPPER), null], [ing(COPPER), ing(ZINC)]], 'b'), rates, null)).toEqual([COPPER])
-    expect(limitingItems(one, rates, null)).toEqual([COPPER, ZINC])
+    const shares = (r: ProcessingRecipe) => shareBasinItems([r], new Map([[COPPER, 3], [ZINC, 2]]), null).map((s) => [...s.used])
+    expect(shares(brass)).toEqual([[[ZINC, 2]]])
+    expect(shares(shaped('a:1', [[ing(COPPER), null], [ing(COPPER), ing(ZINC)]], 'b'))).toEqual([[[COPPER, 3]]])
+    expect(shares(one)).toEqual([[[COPPER, 3]]])
+  })
+
+  it('[TP-BASIN-SUPPLIED][TP-BASIN-ORDER] 同じ材料を使うレシピが2つあれば、材料の多いレシピが先に使い、残りを次のレシピが使う', () => {
+    const [A, B, C] = ['minecraft:blaze_powder', 'minecraft:coal', 'minecraft:slime_ball'] as const
+    const charge = processing('a:z_charge', 'mixing', [ing(A), ing(B), ing('minecraft:gunpowder')], 'minecraft:fire_charge')
+    const cream = processing('a:a_cream', 'mixing', [ing(A), ing(C)], 'minecraft:magma_cream')
+    const drop = (rate: number) => mix([port([0, 1, 0], A, rate), ...[B, C, 'minecraft:gunpowder'].map((i) => port([0, 1, 0], i, 0.1))], cream, charge)
+    // 取り合う材料が余らなければ、1つ目だけ
+    const short = drop(0.1)
+    expect(sinkOf(short.result, '0,1,0', 'minecraft:fire_charge')).toBeCloseTo(0.1)
+    expect(sinkOf(short.result, '0,1,0', 'minecraft:magma_cream') ?? 0).toBe(0)
+    // 余った分は2つ目
+    const more = drop(0.15)
+    expect(sinkOf(more.result, '0,1,0', 'minecraft:fire_charge')).toBeCloseTo(0.1)
+    expect(sinkOf(more.result, '0,1,0', 'minecraft:magma_cream')).toBeCloseTo(0.05)
   })
 })
 
