@@ -186,7 +186,7 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
     const dataVersion = create?.startsWith('6.') ? DATA_VERSION_1_21_1 : RIG_DATA_VERSION
     const expected: ExpectedRig[] = []
     for (const rig of TEST_RIGS) {
-      const fx = rig.build()
+      const fx = rig.build(dataVersion)
       writeFileSync(join(OUT, `${rig.id}.nbt`), await fx.toNbtBytes())
       const bp = fx.dataVersion(dataVersion).toBlueprint()
       const result = await (rig.calc ?? runCreateStress)(bp, { pack, ports: [...(rig.ports ?? [])], mode: 'saved' })

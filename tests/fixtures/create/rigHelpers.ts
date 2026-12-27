@@ -20,7 +20,8 @@ export interface TestRig {
   readonly title: string
   /** 確かめる規則 ID */
   readonly rules: readonly string[]
-  readonly build: () => BlueprintFixture
+  /** dataVersion は比べるゲームの DataVersion（なければ 1.18.2）。版で保存の形が違う生データを書き分けるときだけ使う */
+  readonly build: (dataVersion?: number) => BlueprintFixture
   /** 計算で使う仮の入出力（.nbt には入らない）。物の入口など */
   readonly ports?: readonly VirtualPort[]
   /** 画面なしのサーバーで、物の入口に一度に落とす数。なければ 1。2×2 のレシピのように、1個では足りない試験台だけ */

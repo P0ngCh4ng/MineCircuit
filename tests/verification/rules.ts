@@ -169,7 +169,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-BELT-RATE': tp('kinetics/belt/BeltBlockEntity.java の getBeltMovementSpeed、belt/transport/BeltInventory.java（間隔）'),
   'TP-ARM-RATE': tp('kinetics/mechanicalArm/ArmBlockEntity.java の chasedPointProgress、ArmInteractionPoint.java の extract'),
   'TP-FUNNEL-RATE': tp('logistics/funnel/FunnelBlockEntity.java の getAmountToExtract・extractionCooldown、FilteringBehaviour の FilterAmount'),
-  'TP-FILTER': tp('logistics/filter/FilterItemStack.java の ListFilterItemStack.test・shouldRespectNBT、FilterItem.testDirect（6.0 と Fabric 0.5.1-f（730774c）で確かめた。中の物のない一覧は版で違う）'),
+  'TP-FILTER': tp('logistics/filter/FilterItemStack.java の ListFilterItemStack.test・shouldRespectNBT、FilterItem.testDirect（6.0 と Fabric 0.5.1-f（730774c）で確かめた。中の物のない一覧は版で違う）', ABD),
   'TP-FILTER-ATTRIBUTE': tp('0.5.1 は logistics/filter/FilterItemStack.java の AttributeFilterItemStack・ItemAttribute.java（Fabric 0.5.1-f（730774c）で確かめた）。6.0 は FilterItemStack.java・AttributeFilterWhitelistMode.java・item/filter/attribute/（InTagAttribute・AddedByAttribute・AllItemAttributeTypes）・AllDataComponents.java'),
   'TP-CHUTE-RATE': tp('logistics/chute/ChuteBlockEntity.java の getItemMotion'),
   // 機械の処理時間
@@ -350,7 +350,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-EJECTOR': tp('logistics/depot/EjectorBlockEntity.java の getWindUpSpeed・tick、EntityLauncher.java', ABD),
   'TP-EJECTOR-POWERED': tp('logistics/depot/EjectorBlockEntity.java の ejectIfTriggered・initialize・updateSignal（Powered）', ABD),
   'TP-ANDESITE-TUNNEL': tp('kinetics/belt/transport/BeltTunnelInteractionHandler.java の flapTunnelsAndCheckIfStuck', ABD),
-  'TP-BRASS-TUNNEL': tp('logistics/tunnel/BrassTunnelBlockEntity.java の SelectionMode・distributionProgress・hasDistributionBehaviour・addValidOutputsOf'),
+  'TP-BRASS-TUNNEL': tp('logistics/tunnel/BrassTunnelBlockEntity.java の SelectionMode・distributionProgress・hasDistributionBehaviour・addValidOutputsOf', ABD),
   'TP-BRASS-TUNNEL-EXIT': tp('logistics/tunnel/BrassTunnelBlockEntity.java の addValidOutputsOf・insertIntoTunnel（6.0 と Fabric 0.5.1-f（730774c）で確かめた）', ABD),
   'TP-BRASS-TUNNEL-FILTER': tp('kinetics/belt/transport/BeltTunnelInteractionHandler.java の stuckAtTunnel、BrassTunnelBlockEntity.java の canInsert・testFlapFilter', ABD),
   'TP-HOPPER-COVERED': tp('Minecraft 1.21.1 の HopperBlockEntity の suckInItems（isCollisionShapeFullBlock と DOES_NOT_BLOCK_HOPPERS）。1.18.2（拾う）と 1.21.1（拾わない）のサーバーで、ベルトの端のホッパーの真上に扇風機を置いて確かめた（2026-12-27）', ['A', 'B', 'D']),
