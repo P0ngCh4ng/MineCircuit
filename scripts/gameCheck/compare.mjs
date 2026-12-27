@@ -22,6 +22,41 @@ export function parseBlockData(lines, origin) {
   return out
 }
 
+/** `data get block` の出力から、ワールドの位置 'x,y,z' → 生データの文 を作る */
+export function rawBlockData(lines) {
+  const out = new Map()
+  for (const line of lines) {
+    const m = /(-?\d+), (-?\d+), (-?\d+) has the following block data: (.*)$/.exec(line)
+    if (m) out.set(`${m[1]},${m[2]},${m[3]}`, m[4])
+  }
+  return out
+}
+
+/** 生データの中にある物の ID（個数が 1 以上のもの）。ブロック自身の id は Count を持たないので入らない */
+export function itemsIn(tag) {
+  const ids = [...tag.matchAll(/id: "([^"]+)", (?:tag: \{.*?\}, )?Count: (\d+)b/g)].filter((m) => Number(m[2]) > 0 && m[1] !== 'minecraft:air')
+  return [...new Set(ids.map((m) => m[1]))].sort()
+}
+
+/**
+ * 物を落とした回を比べる。itemsAt(pos) は、その位置の入れ物に一度でも入った物。
+ * 落とした物がどこにも入らなかった回は、「届かない」と計算が合ったように見えるので、比べずに分けて出す
+ */
+export function compareItems(expected, run, itemsAt) {
+  const result = { id: expected.id, compared: 0, differ: [], notInserted: [] }
+  const missed = run.drops.filter((d) => itemsAt(d.pos).length === 0)
+  result.notInserted = missed.map((d) => `${d.item}（${d.pos.join(', ')}）`)
+  if (missed.length === run.drops.length && run.containers.every((c) => itemsAt(c.pos).length === 0)) return result
+  for (const c of run.containers) {
+    const got = itemsAt(c.pos)
+    result.compared++
+    if (got.join() !== c.items.join()) {
+      result.differ.push(`${c.id}（${c.pos.join(', ')}）：ゲームで届いた物は ${got.join('、') || 'なし'}、計算は ${c.items.join('、') || 'なし'}`)
+    }
+  }
+  return result
+}
+
 /** ネットワークの応力が容量を超えているか（ゲームが止める条件） */
 function overloadedOf(tag) {
   const net = /Network: \{([^}]*)\}/.exec(tag)?.[1] ?? ''

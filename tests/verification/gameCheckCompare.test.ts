@@ -1,7 +1,7 @@
 // scripts/gameCheck/compare.mjs（ゲームの値と期待値の比べ方）のテスト。サーバーは使わない。
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
-import { compareRig, parseBlockData, rigOrigin, skipReason } from '../../scripts/gameCheck/compare.mjs'
+import { compareItems, compareRig, itemsIn, parseBlockData, rawBlockData, rigOrigin, skipReason } from '../../scripts/gameCheck/compare.mjs'
 
 const line = (pos: string, tag: string) => `[12:00:00] [Server thread/INFO]: ${pos} has the following block data: ${tag}`
 const rig = (blocks: { rpm: number; overloaded?: boolean }[]) => ({
@@ -50,5 +50,18 @@ describe('ゲームの値との比較', () => {
     expect(skipReason(rig([{ rpm: 0 }]), mods)).toBeNull()
     expect(skipReason(rig([{ rpm: 0 }]), new Set(['minecraft']))).toContain('create')
     expect(skipReason({ ...rig([{ rpm: 0 }]), id: 'power-5-windmill-working' }, mods)).toContain('組み立て')
+  })
+
+  it('入れ物の中の物を読む。ブロック自身の id と空の物は入れない', () => {
+    const raw = rawBlockData([line('1, 2, 3', '{id: "create:depot", HeldItem: {Item: {id: "minecraft:stone", Count: 2b}}, Items: [{id: "minecraft:air", Count: 1b}]}')])
+    expect(itemsIn(raw.get('1,2,3'))).toEqual(['minecraft:stone'])
+  })
+
+  it('届いた物を比べる。どこにも入らなかった回は比べない', () => {
+    const run = { drops: [{ pos: [0, 1, 0], item: 'a:b' }], containers: [{ pos: [2, 1, 0], id: 'minecraft:chest', items: ['a:b'] }] }
+    const at = (m: Record<string, string[]>) => (pos: number[]) => m[pos.join()] ?? []
+    expect(compareItems({ id: 'r' }, run, at({ '0,1,0': ['a:b'], '2,1,0': ['a:b'] }))).toMatchObject({ compared: 1, differ: [] })
+    expect(compareItems({ id: 'r' }, run, at({ '0,1,0': ['a:b'] })).differ).toHaveLength(1)
+    expect(compareItems({ id: 'r' }, run, at({}))).toMatchObject({ compared: 0, notInserted: ['a:b（0, 1, 0）'] })
   })
 })

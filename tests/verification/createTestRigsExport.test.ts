@@ -8,6 +8,7 @@ import { basename, join } from 'node:path'
 import { describe, it } from 'vitest'
 import type { CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
+import type { VirtualPort } from '../../src/calc/virtualPort'
 import type { Blueprint } from '../../src/domain/blueprint'
 import type { Vec3 } from '../../src/domain/vec3'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
@@ -51,15 +52,56 @@ interface ExpectedRig {
   /** ゲームでブロックが壊れると計算が出したか */
   readonly breaks: boolean
   readonly blocks: readonly { pos: Vec3; id: string; rpm: number; overloaded: boolean }[]
+  /** 物を落として比べる回。同じ位置に2種類の物を入れる試験台は、先の物が後の物をふさがないように回を分ける */
+  readonly itemRuns: readonly ItemRun[]
 }
 
-function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult): ExpectedRig {
+interface ItemRun {
+  readonly drops: readonly { pos: Vec3; item: string }[]
+  /** 物を入れる位置を除いた、入れ物のブロックと、そこに届くと計算した物 */
+  readonly containers: readonly { pos: Vec3; id: string; items: readonly string[] }[]
+}
+
+/** ゲームの生データから中身を読める入れ物 */
+const CONTAINERS = new Set(['minecraft:chest', 'minecraft:barrel', 'minecraft:hopper', 'create:depot', 'create:item_vault'])
+
+/** 物の入口を、同じ位置に1種類だけになるように回に分ける */
+function splitPorts(ports: readonly VirtualPort[]): VirtualPort[][] {
+  const runs: VirtualPort[][] = []
+  for (const p of ports) {
+    const at = runs.find((r) => r.every((q) => q.pos.join() !== p.pos.join()))
+    if (at) at.push(p)
+    else runs.push([p])
+  }
+  return runs
+}
+
+async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): Promise<ItemRun[]> {
+  const runs: ItemRun[] = []
+  for (const ports of splitPorts(rig.ports?.filter((p) => p.items?.item) ?? [])) {
+    const result = await (rig.calc ?? runCreateStress)(bp, { pack, ports, mode: 'saved' })
+    const containers: { pos: Vec3; id: string; items: string[] }[] = []
+    for (let y = 0; y < bp.size[1]; y++) {
+      bp.forEachInLayer(y, (pos, state) => {
+        const at = pos.join()
+        if (!CONTAINERS.has(String(state.id)) || ports.some((p) => p.pos.join() === at)) return
+        const items = (result.itemMoves ?? []).filter((m) => m.to.join() === at && m.from.join() !== at).map((m) => m.item)
+        containers.push({ pos: [...pos], id: String(state.id), items: [...new Set(items)].sort() })
+      })
+    }
+    runs.push({ drops: ports.map((p) => ({ pos: p.pos, item: p.items!.item! })), containers })
+  }
+  return runs
+}
+
+function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult, runs: ItemRun[]): ExpectedRig {
   return {
     id: rig.id,
     title: rig.title,
     size: bp.size,
     breaks: result.issues.some((i) => /ゲームではブロックが壊れます|は壊れます/.test(i.message)),
     blocks: (result.rotations ?? []).map((r) => ({ pos: r.pos, id: String(bp.get(r.pos)?.id), rpm: r.rpm, overloaded: r.overloaded })),
+    itemRuns: runs,
   }
 }
 
@@ -82,7 +124,7 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
       writeFileSync(join(OUT, `${rig.id}.nbt`), await fx.toNbtBytes())
       const result = await (rig.calc ?? runCreateStress)(fx.toBlueprint(), { pack, ports: [...(rig.ports ?? [])], mode: 'saved' })
       sections.push(section(rig, result))
-      expected.push(expectedRig(rig, fx.toBlueprint(), result))
+      expected.push(expectedRig(rig, fx.toBlueprint(), result, await itemRuns(rig, fx.toBlueprint(), pack)))
     }
     writeFileSync(join(OUT, '手順.md'), sections.join('\n'), 'utf8')
     writeFileSync(join(OUT, 'expected.json'), JSON.stringify(expected, null, 1), 'utf8')
