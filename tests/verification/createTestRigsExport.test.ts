@@ -14,6 +14,7 @@ import type { Vec3 } from '../../src/domain/vec3'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { TEST_RIGS, type TestRig } from '../fixtures/create/testRigs'
+import { expectedBlocks, type ExpectedBlock } from './expectedBlocks'
 import { NodeFileSource } from './nodeFileSource'
 
 const OUT = process.env.MINECIRCUIT_RIGS_OUT ?? ''
@@ -57,7 +58,7 @@ interface ExpectedRig {
   readonly orderDependent: boolean
   /** 電気が足りず、モーターが回ったり止まったりを繰り返すと計算が出したか */
   readonly intermittent: boolean
-  readonly blocks: readonly { pos: Vec3; id: string; rpm: number; overloaded: boolean }[]
+  readonly blocks: readonly ExpectedBlock[]
   /** 物を落として比べる回。同じ位置に2種類の物を入れる試験台は、先の物が後の物をふさがないように回を分ける */
   readonly itemRuns: readonly ItemRun[]
 }
@@ -115,7 +116,7 @@ function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult, runs: Item
     orderDependent: [...result.issues, ...result.assumptions].some((i) => i.message.includes('置く順によって')),
     intermittent: result.issues.some((i) => i.message.includes('回ったり止まったりを繰り返します')),
     breaks: result.issues.some((i) => /ゲームではブロックが壊れます|は壊れます/.test(i.message)),
-    blocks: (result.rotations ?? []).map((r) => ({ pos: r.pos, id: String(bp.get(r.pos)?.id), rpm: r.rpm, overloaded: r.overloaded })),
+    blocks: expectedBlocks(bp, result),
     itemRuns: runs,
   }
 }
