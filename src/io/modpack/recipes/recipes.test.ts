@@ -367,6 +367,17 @@ describe('readRecipe', () => {
     expect(r?.tags).toEqual(['forge:ingots/iron'])
   })
 
+  it('[TP-RECIPE-INGREDIENTS] NeoForge のブロックのタグの材料は、アイテムのタグと区別する。液体の fluids と、薬の種類を読む（#376）', () => {
+    const mud = { type: 'create:mixing', ingredients: [{ type: 'neoforge:block_tag', tag: 'minecraft:convertable_to_mud' }, { type: 'neoforge:single', amount: 250, fluid: 'minecraft:water' }], results: [{ id: 'minecraft:mud' }] }
+    expect(readRecipe('create:mixing/mud_by_mixing', mud)).toMatchObject({ items: [], tags: ['block_tag/minecraft:convertable_to_mud'], fluids: ['minecraft:water'] })
+    const potion = (ingredient: Record<string, unknown>) => readRecipe('create:filling/glowstone', { type: 'create:filling', ingredients: [{ item: 'create:cinder_flour' }, { amount: 25, ...ingredient }], results: [{ id: 'minecraft:glowstone_dust' }] })?.fluidIngredients
+    expect(potion({ type: 'neoforge:components', fluids: 'create:potion', components: { 'minecraft:potion_contents': { potion: 'minecraft:night_vision' } } })).toEqual([
+      { fluids: ['create:potion'], fluidTags: [], nbt: { key: 'components', snbt: expect.stringContaining('minecraft:night_vision') as string } },
+    ])
+    expect(potion({ fluid: 'create:potion', nbt: { Potion: 'minecraft:night_vision', Bottle: 'REGULAR' } })?.[0]?.nbt?.key).toBe('tag')
+    expect(potion({ type: 'neoforge:components', fluids: ['create:tea', '#c:honey'] })).toEqual([{ fluids: ['create:tea'], fluidTags: ['c:honey'] }])
+  })
+
   it('[TP-RECIPE-INGREDIENTS] item と tag を両方持つ材料は両方を集める。液体と、文字列でない値は見ない', () => {
     const r = readRecipe('a:3', {
       type: 'create:mixing',

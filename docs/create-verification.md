@@ -459,6 +459,33 @@ node scripts/gameCheck/packData.mjs <サーバーのフォルダ> <書き出し�
 | ない ID が必須のタグ：ゲームは中身ごと捨てる。アプリは残りの物を入れたままにする | 分かっている違い。アプリは登録にある ID の一覧を持たない |
 | `createaddition:compat/ae2/charged_certus_quartz`：ゲームは、AE2 がないので読めずに飛ばす。アプリは残す | 分かっている違い。材料が手に入らないので、計算には出てこない |
 
+### スクリプトのレシピをゲームと比べる
+
+アプリが読んだ Create のレシピの中身を、サーバーが読んだものと1つずつ比べる（#376）。材料・できる物・確率・処理時間・熱・液体の量・組み立て工程の段を比べる。試すスクリプト（`tests/fixtures/kubejsScripts.ts`）とデータパック（`tests/fixtures/dataPacks.ts`）も一緒に読ませる。サーバーには KubeJS・kubejs-create・OpenLoader を入れておく（`servers.json`）。
+
+```
+MINECIRCUIT_SCRIPT_RECIPES_OUT=<書き出し> MINECIRCUIT_MODPACK=<サーバーのフォルダ> npx vitest run tests/verification/scriptRecipesExport.test.ts
+node scripts/gameCheck/recipeContents.mjs <サーバーのフォルダ> <書き出し> <報告の .json>
+```
+
+- ゲームの中身は、`scripts/gameCheck/recipeDump.js` を KubeJS のスクリプトとして動かし、ログに書かせる。
+- `create:` の種類だけを比べる。メカニカルクラフターのレシピは比べていない。
+- 材料に当てはまる物がないレシピは動かないので、ゲームになくても違いに数えない。
+
+2026-12-27 の結果（直したあと）：Create Astral は 404 個、ATM10 は 650 個を比べ、違いは 0 個。
+
+| 違い | 分かったこと |
+| --- | --- |
+| 1.18.2 の Fabric で、材料の `Fluid.of(…)` が空の液体になる | 直した（`TP-KJS-FLUIDS`） |
+| 1.21.1 で、文字のタグが液体として読まれる | 直した（`TP-KJS-FLUID-FIRST`） |
+| 1.21.1 で、数の上限を超えるレシピが読まれない | 直した（`TP-KJS-LIMITS`） |
+| 薬の液体とブロックのタグの材料を、アプリが読んでいなかった | 直した（`TP-RECIPE-INGREDIENTS`・`TP-SPOUT`）。薬は、試験台 `fluid-12-potion-recipe` でも比べた |
+| KubeJS があると、相手の物がない条件付きのレシピがアプリに残る | 直した（`TP-RECIPE-CONDITIONS`） |
+| 1.18.2 の OpenLoader のデータパックを、アプリが読んでいなかった | 直した（`TP-RECIPE-DATAPACKS`） |
+| 1.18.2 で段のない組み立て工程は、段のないレシピとしてゲームに残る。アプリは足さない | 分かっている違い。使える段がないので、計算には出てこない |
+
+1.21.1 で熱の条件に `null` か空の文字を渡すと、サーバーは起動の途中で止まる。試すスクリプトには入れていない。
+
 ### 試験台だけのレシピ
 
 Mod のレシピでは条件をそろえにくいものは、試験台だけのレシピ（`tests/fixtures/create/rigRecipes.ts`）をデータパックで足して比べる。レシピとタグは、1.18.2 と 1.21.1 の両方のフォルダに置く。書き出しは `saves/check/datapacks/` に置き、`run.mjs` がサーバーのワールドに写す。アプリも同じデータパックを読む。

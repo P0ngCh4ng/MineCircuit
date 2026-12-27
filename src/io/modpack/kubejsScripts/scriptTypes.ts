@@ -36,6 +36,8 @@ export interface ScriptRunInput {
    * 分からない版なら null（量が分からないとする）。省略は null と同じ
    */
   readonly fluidBucket?: number | null
+  /** KubeJS の jar のローダー（`Platform.isFabric()` の答えと、Fabric の kubejs-create 1802 の液体の材料。TP-KJS-FLUIDS。#376）。省略は null */
+  readonly loader?: ModLoader | null
   /**
    * Modpack の Mod の版（Mod の ID → jar に書いた版。`kubejs` → `2101.7.2-build.381`）。版の分からない Mod は入れない。
    * KubeJS と、Mod の KubeJS の連携（kubejs-create など）の版ごとの決まりを選ぶのに使う（TP-KJS-CREATE-VERSION。#338）。省略は空と同じ

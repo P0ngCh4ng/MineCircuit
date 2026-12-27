@@ -99,7 +99,7 @@ export async function readDataFolder(source: FileSource, root: string): Promise<
 
 /** データパックの置き場所 */
 export interface DataPackLocation {
-  /** ゲームでのパックの ID（`file/<名前>`）。OpenLoader は `openloader/<Modpack のフォルダからのパス>`（ゲームでは絶対パス） */
+  /** ゲームでのパックの ID（`file/<名前>`）。OpenLoader は `openloader/<Modpack のフォルダからのパス>`（ゲームでは絶対パス）、1.18.2 では `data/<名前>` */
   readonly id: string
   /** Modpack のフォルダからのパス */
   readonly path: string
@@ -143,36 +143,92 @@ export async function findWorldDataPacks(source: FileSource, world: string): Pro
   return out
 }
 
-/** OpenLoader が探すフォルダ（OpenLoader 21.1.5 の `OpenLoaderRepositorySource`。この順に探す） */
-export const OPENLOADER_DIRS: readonly string[] = ['datapacks', 'config/openloader/packs']
-
 /** OpenLoader が中に入らないフォルダの名前（`INVALID_FOLDERS`） */
 const OPENLOADER_SKIPPED = new Set(['data', 'assets'])
 
+/** OpenLoader の設定のうち、データパックに使うもの */
+interface OpenLoaderOptions {
+  readonly enabled: boolean
+  /** `datapacks/` も見るか（1.21.1） */
+  readonly datapacksDir: boolean
+  /** 追加の場所（書いてあるまま） */
+  readonly additional: readonly string[]
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** 設定を読む。ファイルがない・読めないときは、OpenLoader と同じく初期値を使う */
+async function readOpenLoaderOptions(source: FileSource, nested: boolean): Promise<OpenLoaderOptions> {
+  let data: unknown = null
+  try {
+    data = parseLenientJson(new TextDecoder().decode(await source.read(nested ? 'config/openloader/options.json' : 'config/openloader/advanced_options.json')))
+  } catch {
+    // 初期値を使う
+  }
+  const root = isRecord(data) ? data : {}
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
+  if (!nested) {
+    const packs = isRecord(root.dataPacks) ? root.dataPacks : {}
+    return { enabled: packs.enabled !== false, datapacksDir: false, additional: strings(packs.additionalFolders) }
+  }
+  const value = (key: string) => (isRecord(root[key]) ? root[key].value : undefined)
+  return { enabled: value('load_data_packs') !== false, datapacksDir: value('load_datapacks_dir') !== false, additional: strings(value('additional_locations')) }
+}
+
+/** ゲームのフォルダからのパス（`/` 区切り）。外の場所（絶対パス・`..`）なら null */
+function insidePath(path: string): string | null {
+  const parts = path.replaceAll('\\', '/').split('/').filter((p) => p !== '' && p !== '.')
+  return /^([a-z]:|[\\/])/i.test(path) || parts.includes('..') || parts.length === 0 ? null : parts.join('/')
+}
+
+/** 見つけた OpenLoader のデータパックと、読まなかった場所 */
+export interface OpenLoaderPacks {
+  readonly packs: DataPackLocation[]
+  readonly skipped: string[]
+}
+
 /**
- * OpenLoader のデータパック（#334）。探すフォルダの中を、パックでないフォルダはたどって探す。
- * パックは `.zip`・`.jar`（大文字小文字は見ない）のファイルと、`pack.mcmeta` のあるフォルダ。
- * フォルダのパックは data/ があるものだけ（zip は開いてから、pack.mcmeta と data/ を調べる）
+ * OpenLoader のデータパック（#334・#376）。パックは `.zip`・`.jar`（大文字小文字は見ない）のファイルと、`pack.mcmeta` のあるフォルダ。
+ * - 1.21.1（21.1.5）：`datapacks/`、`config/openloader/packs/`、設定の追加の場所を探す。パックでないフォルダは中へたどる。
+ *   フォルダのパックは data/ があるものだけ（zip は開いてから、pack.mcmeta と data/ を調べる）
+ * - 1.18.2（12.0.1）：`config/openloader/data/` と、設定の追加のフォルダの、すぐ下だけを見る。data/ は調べない。ID は `data/<名前>`
  */
-export async function findOpenLoaderPacks(source: FileSource): Promise<DataPackLocation[]> {
-  const out: DataPackLocation[] = []
+export async function findOpenLoaderPacks(source: FileSource, minecraft: string | null): Promise<OpenLoaderPacks> {
+  const nested = minecraft !== '1.18.2'
+  const options = await readOpenLoaderOptions(source, nested)
+  if (!options.enabled) return { packs: [], skipped: [] }
+  const found = new Map<string, DataPackLocation>()
+  const skipped: string[] = []
+  const add = (path: string, zip: boolean) => {
+    const id = nested ? `openloader/${path}` : `data/${path.slice(path.lastIndexOf('/') + 1)}`
+    found.set(id, { id, path, zip, origin: 'openloader' })
+  }
+  const isZip = (name: string) => /\.(zip|jar)$/i.test(name)
   const visit = async (path: string, entries: string[], depth: number): Promise<void> => {
-    if (entries.includes('pack.mcmeta')) {
-      if (entries.includes('data/')) out.push({ id: `openloader/${path}`, path, zip: false, origin: 'openloader' })
+    if (entries.includes('pack.mcmeta') && (nested || depth > 0)) {
+      if (!nested || entries.includes('data/')) add(path, false)
       return
     }
+    if (depth >= (nested ? MAX_DEPTH + 1 : 1)) return
     for (const name of entries) {
       if (isDirectoryEntry(name)) {
         const folder = name.slice(0, -1)
-        if (OPENLOADER_SKIPPED.has(folder) || depth >= MAX_DEPTH) continue
+        if (nested && OPENLOADER_SKIPPED.has(folder)) continue
         await visit(`${path}/${folder}`, await listOrEmpty(source, `${path}/${folder}`), depth + 1)
-      } else if (/\.(zip|jar)$/i.test(name)) {
-        out.push({ id: `openloader/${path}/${name}`, path: `${path}/${name}`, zip: true, origin: 'openloader' })
-      }
+      } else if (isZip(name)) add(`${path}/${name}`, true)
     }
   }
-  for (const dir of OPENLOADER_DIRS) await visit(dir, await listOrEmpty(source, dir), 0)
-  return out
+  const dirs = nested ? [...(options.datapacksDir ? ['datapacks'] : []), 'config/openloader/packs'] : ['config/openloader/data']
+  for (const location of options.additional) {
+    const path = insidePath(location)
+    if (path === null) skipped.push(`OpenLoader の追加の場所「${location}」（Modpack のフォルダの外）`)
+    else if (nested && isZip(path)) {
+      const slash = path.lastIndexOf('/')
+      if ((await listOrEmpty(source, path.slice(0, Math.max(slash, 0)))).includes(path.slice(slash + 1))) add(path, true)
+    } else dirs.push(path)
+  }
+  for (const dir of dirs) await visit(dir, await listOrEmpty(source, dir), 0)
+  return { packs: [...found.values()], skipped }
 }
 
 /** level.dat の `Data.DataPacks`（使うパックの並び、使わないパック） */
@@ -208,7 +264,7 @@ export async function readLevelDataPacks(source: FileSource, world: string): Pro
 
 /** level.dat のパックの ID が、見つけたパックか（OpenLoader の ID は絶対パスなので、後ろが Modpack のフォルダからのパスと合うか） */
 function sameId(levelId: string, pack: DataPackLocation): boolean {
-  if (pack.origin === 'world') return levelId === pack.id
+  if (pack.origin === 'world' || !pack.id.startsWith('openloader/')) return levelId === pack.id
   if (!levelId.startsWith('openloader/')) return false
   const path = levelId.replaceAll('\\', '/')
   return path.endsWith(`/${pack.path}`)
@@ -221,7 +277,7 @@ const FABRIC_PACKS = new Set(['Fabric Mods', 'fabric'])
  * 見つけたパックを、ゲームが重ねる順（優先度の低い順）に並べる（`MinecraftServer.configurePackRepository`）。
  * level.dat の使うパックの並びのあとに、どちらにも書いていない新しいパックを足す（ワールドのもの → OpenLoader のもの。それぞれ ID の順）。
  * belowMods は、Mod の jar より優先度の低いパックの数（前から数える）。Fabric は、Mod の jar をまとめたパックも並びに入れるので、
- * それより前のパックは jar より下になる。並びになければ（新しいワールド）、Fabric は最後に入れる。
+ * それより前のパックは jar より下になる。並びになければ（新しいワールド）、ワールドのパックの後、OpenLoader のパックの前に入れる。
  * 使わないパックに書いてあるものは除く（OpenLoader のパックは外せないので除かない）。level がなければ、どれも新しいパックとする
  */
 export function orderDataPacks(
@@ -242,6 +298,8 @@ export function orderDataPacks(
   }
   const byId = (a: DataPackLocation, b: DataPackLocation) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   for (const origin of ['world', 'openloader'] as const) {
+    // Fabric は、並びにない Mod の jar のパックを、ワールドのパックの後、OpenLoader のパックの前に入れる
+    if (fabric && origin === 'openloader') belowMods ??= packs.length
     for (const pack of found.filter((p) => p.origin === origin && !taken.has(p)).sort(byId)) {
       if (origin === 'world' && level?.disabled.some((id) => sameId(id, pack))) {
         skipped.push(`${pack.id}（level.dat で使わないパック）`)
@@ -250,7 +308,7 @@ export function orderDataPacks(
       packs.push(pack)
     }
   }
-  return { packs, skipped, belowMods: belowMods ?? (fabric ? packs.length : 0) }
+  return { packs, skipped, belowMods: belowMods ?? 0 }
 }
 
 /**
@@ -266,13 +324,13 @@ export function kubejsDataIndex(packs: readonly { readonly zip: boolean }[], min
   return packs.length
 }
 
-/** OpenLoader のフォルダを読むか。読まなければ理由（調べたのは NeoForge 1.21.1 の OpenLoader 21.1.5） */
+/** OpenLoader のフォルダを読むか。読まなければ理由（調べたのは NeoForge 1.21.1 の OpenLoader 21.1.5 と、Fabric 1.18.2 の 12.0.1） */
 export function openLoaderSupport(mods: readonly ModInfo[], minecraft: string | null): { read: boolean; note: string | null } {
   const mod = mods.find((m) => m.modId === 'openloader')
   if (!mod) return { read: false, note: null }
-  if (minecraft === '1.21.1') return { read: true, note: null }
+  if (minecraft === '1.21.1' || (minecraft === '1.18.2' && mod.loader === 'fabric')) return { read: true, note: null }
   const version = mod.version ? ` ${mod.version}` : ''
-  return { read: false, note: `OpenLoader${version}（Minecraft ${minecraft ?? 'の版が分からない'}）のフォルダは読まない（調べたのは 1.21.1 のもの）` }
+  return { read: false, note: `OpenLoader${version}（Minecraft ${minecraft ?? 'の版が分からない'}）のフォルダは読まない（調べたのは 1.21.1 と、Fabric の 1.18.2 のもの）` }
 }
 
 /** 読んだデータパック1つ */
@@ -296,6 +354,8 @@ export interface LoadedDataPacks {
   readonly packs: readonly LoadedDataPack[]
   /** kubejs/data/ を入れる場所（packs の何番目の前か） */
   readonly kubejsIndex: number
+  /** ゲームが使うデータパックに、読めていないものがあるか（使わないパックだけなら false） */
+  readonly unread?: boolean
   /** Mod の jar より優先度の低いパックの数（packs の前から。Fabric だけ） */
   readonly belowMods: number
   /** 読まなかったパックとその理由 */

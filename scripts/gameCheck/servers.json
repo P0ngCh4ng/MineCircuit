@@ -15,7 +15,9 @@
       "create-big-cannons": "5.5.1",
       "custom-machinery": "1.18.2-0.8.9",
       "custom-machinery-create": "1.18.2-1.0.2",
-      "kubejs": "1802.5.5-build.569+fabric"
+      "kubejs": "1802.5.5-build.569+fabric",
+      "kubejs-create": "1802.2.4-build.23+fabric",
+      "open-loader": "12.0.1"
     }
   },
   "atm10": {
@@ -26,7 +28,10 @@
     "java": 21,
     "mods": {
       "create": "6.0.10+mc1.21.1",
-      "createaddition": "neoforge-1.21.1-1.7.2"
+      "createaddition": "neoforge-1.21.1-1.7.2",
+      "kubejs": "2101.7.2-build.381",
+      "kubejs-create": "2101.3.1-build.18",
+      "open-loader": "21.1.5"
     }
   }
 }

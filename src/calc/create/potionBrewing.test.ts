@@ -131,6 +131,33 @@ describe('薬の液体の生データ', () => {
     expect(fillItem('minecraft:stone', 'create:potion', null, 'potion:minecraft:swiftness:splash')).toBeNull()
   })
 
+  it('[TP-SPOUT] 薬の種類を書いた create:filling のレシピは、その薬の液体だけに合う。種類が分からなければ合うとする（#376）', () => {
+    const recipe = (name: string, potion: string, nbtOf: (p: string) => { key: 'tag' | 'components'; snbt: string }): ProcessingRecipe => ({
+      id: `create:filling/${name}`,
+      type: 'create:filling',
+      items: ['create:cinder_flour'],
+      tags: [],
+      duration: 0,
+      results: [{ item: `minecraft:${name}`, count: 1, chance: 1 }],
+      fluids: ['create:potion'],
+      fluidTags: [],
+      fluidIngredients: [{ fluids: ['create:potion'], fluidTags: [], nbt: nbtOf(potion) }],
+    })
+    const old = (p: string) => ({ key: 'tag' as const, snbt: `{Potion:"${p}",Bottle:"REGULAR"}` })
+    const now = (p: string) => ({ key: 'components' as const, snbt: `{"minecraft:potion_contents":{potion:"${p}"},"create:potion_fluid_bottle_type":"regular"}` })
+    for (const nbtOf of [old, now]) {
+      const recipes = [recipe('glowstone_dust', 'minecraft:night_vision', nbtOf), recipe('gunpowder', 'minecraft:harming', nbtOf)]
+      const made = (variant?: string) => fillItem('create:cinder_flour', 'create:potion', { recipes, scriptsChangeRecipes: false, itemTags: {} }, variant)?.recipe.results[0]?.item
+      expect(made('potion:minecraft:harming:regular')).toBe('minecraft:gunpowder')
+      expect(made('potion:minecraft:night_vision:regular')).toBe('minecraft:glowstone_dust')
+      expect(made('potion:minecraft:swiftness:regular')).toBeUndefined()
+      expect(made()).toBeDefined()
+    }
+    // 薬の種類として読めない生データは、見ない
+    const odd = [recipe('gunpowder', 'x', () => ({ key: 'tag', snbt: '{}' })), recipe('gunpowder', 'x', () => ({ key: 'tag', snbt: 'x' }))]
+    for (const r of odd) expect(fillItem('create:cinder_flour', 'create:potion', { recipes: [r], scriptsChangeRecipes: false, itemTags: {} }, 'potion:minecraft:harming:regular')).not.toBeNull()
+  })
+
   it('[TP-BREWING-FLUID] 管で送る薬の液体の区別が2つ以上なら、名前順で最初のものとして仮定に載せる', () => {
     const pipe = (open: string[]) => {
       const props: Record<string, string> = { waterlogged: 'false' }

@@ -103,6 +103,14 @@ const FLUIDS: readonly Omit<Line, 'z' | 'place'>[] = [
   { label: 'ガラス瓶に溶岩', item: 'minecraft:glass_bottle', source: tank('minecraft:lava') },
 ]
 
+/** 薬の種類で、できる物が違うレシピ（create:filling/glowstone・gunpowder・redstone） */
+const POTIONS: readonly Omit<Line, 'z' | 'place'>[] = [
+  { label: '暗視の薬', item: 'create:cinder_flour', source: tank('create:potion', 'minecraft:night_vision') },
+  { label: '負傷の薬', item: 'create:cinder_flour', source: tank('create:potion', 'minecraft:harming') },
+  { label: '力の薬', item: 'create:cinder_flour', source: tank('create:potion', 'minecraft:strength') },
+  { label: 'レシピのない俊敏の薬', item: 'create:cinder_flour', source: tank('create:potion', 'minecraft:swiftness') },
+]
+
 /** 3ブロックおきの列にし、間を液体の管にする */
 const inRows = (lines: readonly Omit<Line, 'z' | 'place'>[]): Line[] => lines.map((l, i) => ({ ...l, z: 1 + i * 3, place: pipe }))
 
@@ -138,4 +146,5 @@ export const SPOUT_LINE_RIGS: readonly TestRig[] = [
   lineRig('fluid-6-spout-items', 'スパウト：バケツとガラス瓶に入れ、入れられない物と、間がふさがった物には入れない', ['TP-SPOUT', 'TP-SPOUT-BUCKET', 'TP-NO-COLLISION'], FILLS, '1列目は溶岩入りバケツ、2列目は水入り瓶になり、ほかは変わらないかを見る'),
   lineRig('fluid-7-open-end', '管の口：水浸しのブロック・大釜・蜂の巣から吸う。口に向いた面が固ければ吸わない', ['TP-PUMP-OPEN-END', 'TP-SPOUT-FLUID'], inRows(OPEN_ENDS), '2列目と4列目は、水入りバケツにならないかを見る'),
   lineRig('fluid-8-spout-fluids', 'スパウト：ハチミツ・チョコレート・お茶・薬を、バケツと瓶に入れる', ['TP-SPOUT-BUCKET', 'TP-SPOUT', 'TP-BREWING-FLUID'], inRows(FLUIDS), '最後の列のほかは、液体の入ったバケツか瓶になるかを見る'),
+  lineRig('fluid-12-potion-recipe', 'スパウト：薬の種類で、使うレシピが変わる', ['TP-SPOUT'], inRows(POTIONS), 'グロウストーンダスト・火薬・レッドストーンになり、最後の列は変わらないかを見る'),
 ]

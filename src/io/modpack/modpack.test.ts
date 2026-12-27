@@ -240,6 +240,12 @@ describe('Modpack のブロックのタグ（#310）', () => {
     fluidTags: { 'minecraft:water': { replace: false, values: ['pack:brine'] } },
   }
 
+  it('[TP-RECIPE-INGREDIENTS] ブロックのタグの材料は、同じ ID のアイテムのタグとして引ける（#376）', async () => {
+    const mud = { ...recipe('create:mixing/mud', 10), tags: ['block_tag/minecraft:mud', 'block_tag/minecraft:none'] }
+    const pack = new Modpack([summary('a.jar', { recipes: [mud], blockTags: { 'minecraft:mud': { replace: false, values: ['minecraft:dirt'] } } })], null)
+    expect((await pack.recipeBook()).itemTags).toMatchObject({ 'block_tag/minecraft:mud': ['minecraft:dirt'], 'block_tag/minecraft:none': [] })
+  })
+
   it('[TP-TAG-SOURCES] Minecraft 本体 → jar の順 → kubejs/data/ の順にまとめ、入れ子のタグを平らにする。kubejs/data の液体のタグも入る', async () => {
     const book = await new Modpack(jars, null, [], [], [], vanillaResult, null, {}, kubejs).recipeBook()
     expect(book.blockTags?.['create:fan_transparent']).toEqual([

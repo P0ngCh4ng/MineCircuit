@@ -7,6 +7,7 @@ import { DIRECTIONS, directionVector, isDirection, oppositeDirection, type Direc
 import type { NbtCompound, RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
+import { parseSnbtCompound } from '../../io/nbt/snbt'
 import { recipeTypeId, recipesOfKind, type CreateRecipeKind } from './createRecipeTypes'
 import { nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
 import { resolved } from '../provenance'
@@ -988,12 +989,24 @@ const BOTTLE_FILLS: Readonly<Record<string, { readonly result: string; readonly 
 }
 
 /**
+ * 薬の液体の種類を書いたレシピ（Create のグロウストーンダスト・火薬・レッドストーンのレシピ）に、液体の種類が合うか（TP-SPOUT。#376）。
+ * 液体の種類が分からないときと、レシピに薬の種類を書いていないときは、合うとする
+ */
+function potionAccepts(recipe: ProcessingRecipe, variant: string | undefined): boolean {
+  const nbt = recipe.fluidIngredients?.[0]?.nbt
+  if (!nbt || variant === undefined) return true
+  const data = parseSnbtCompound(nbt.snbt)
+  const wanted = data ? savedPotionVariant({ type: 'compound', value: new Map([[nbt.key, data]]) }) : undefined
+  return wanted === undefined || wanted === variant
+}
+
+/**
  * スパウトで液体を入れた物（TP-SPOUT）。入れられなければ null。
  * variant は液体の区別（薬の液体。TP-BREWING-FLUID）。ガラス瓶に薬の液体を入れると、瓶の種類の薬になる（`PotionFluidHandler.fillBottle`）
  */
 export function fillItem(item: string, fluid: string, book: RecipeBook | null, variant?: string): FluidProcess | null {
   const f = stillFluid(fluid)
-  const recipes = recipesOfKind(book, 'filling').filter((r) => recipeAccepts(r, item, book) && fluidAccepts(r, f, book))
+  const recipes = recipesOfKind(book, 'filling').filter((r) => recipeAccepts(r, item, book) && fluidAccepts(r, f, book) && potionAccepts(r, variant))
   const fromRecipe = fromRecipes('filling', recipes, item, 'スパウト', book)
   if (fromRecipe) return fromRecipe
   if (item === 'minecraft:bucket') {

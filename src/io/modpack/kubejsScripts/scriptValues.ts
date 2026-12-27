@@ -88,6 +88,11 @@ export class ScriptFluid {
     return this
   }
 
+  /** `.toJson()`（1802 の `FluidStackJS.toJson`） */
+  toJson(): unknown {
+    return toPlainJson(this)
+  }
+
   /** `.withAmount(量)`（1.18・1.20 の FluidStackJS） */
   withAmount(amount: unknown): ScriptFluid {
     return new ScriptFluid(this.id, fluidAmountOf(amount))
@@ -251,6 +256,57 @@ function fluidOf(v: unknown): FluidIngredient | null {
 export function toFluidIngredientList(value: unknown): FluidIngredient[] {
   const list = Array.isArray(value) ? value : [value]
   return list.flatMap((v) => fluidOf(v) ?? [])
+}
+
+/** 値の中（配列・オブジェクトの中も）に `Fluid.of(…)` の値があるか */
+export function containsScriptFluid(value: unknown, depth = 0): boolean {
+  if (value instanceof ScriptFluid) return true
+  if (depth > 32 || value instanceof ScriptItem) return false
+  if (Array.isArray(value)) return value.some((v) => containsScriptFluid(v, depth + 1))
+  return isObject(value) && Object.values(value).some((v) => containsScriptFluid(v, depth + 1))
+}
+
+/** 量を書かない液体の、1 バケツ（KubeJS 2101） */
+const BUCKET_2101 = 1000
+
+/**
+ * kubejs-create 2101 の処理のレシピの値（材料・できる物）を読む前の形にする（TP-KJS-FLUID-FIRST。#376）。値の型は
+ * `either<液体, 物>` で、KubeJS は液体を先に試す。文字の `#タグ`・`@Mod`・`/正規表現/` と、スクリプトの正規表現は、いつも液体になる。
+ * ID は、登録にある液体なら液体（量は `"250x …"` の数。書かなければ 1 バケツ）。`Ingredient.of(…)`・`{ tag }`・配列の中の配列は物のまま
+ */
+export function fluidsFirst(value: unknown, isFluid: (id: string) => boolean): unknown {
+  if (Array.isArray(value)) return value.map((v: unknown) => fluidFirst(v, isFluid))
+  return fluidFirst(value, isFluid)
+}
+
+function fluidFirst(v: unknown, isFluid: (id: string) => boolean): unknown {
+  if (v instanceof RegExp) return { fluidTag: String(v), amount: BUCKET_2101 }
+  if (typeof v !== 'string') return v
+  const m = /^(?:(\d+)\s*x\s+)?(.+)$/i.exec(v.trim())
+  if (!m) return v
+  const amount = m[1] ? Number.parseInt(m[1], 10) : BUCKET_2101
+  if (/^[#@/]/.test(m[2])) return { fluidTag: m[2].replace(/^#/, ''), amount }
+  const id = withNamespace(m[2])
+  return isFluid(id) ? new ScriptFluid(id, amount) : v
+}
+
+/**
+ * kubejs-create 2101 が読めず、レシピを作らない値か（TP-KJS-FLUID-FIRST。#376）。液体のオブジェクト（`{ fluid, amount }`・`{ id, amount }`・
+ * `{ tag, amount }`）は、液体としても物としても読めない。液体は `Fluid.of(…)` か文字で書く
+ */
+export function unreadable2101(value: unknown): boolean {
+  return (Array.isArray(value) ? value : [value]).some(
+    (v: unknown) => isObject(v) && !(v instanceof ScriptFluid) && !(v instanceof ScriptItem) && !(v instanceof RegExp) && ('fluid' in v || 'fluidTag' in v || 'amount' in v),
+  )
+}
+
+/** 液体の材料の1つ目の量（スパウト・ベイスンのレシピの使う量）。書いていなければ null */
+export function toFluidIngredientAmount(value: unknown): number | null {
+  for (const v of Array.isArray(value) ? value : [value]) {
+    if (v instanceof ScriptFluid) return v.amount
+    if (fluidOf(v)) return isObject(v) ? fluidAmountOf(v.amount) : null
+  }
+  return null
 }
 
 /** できる液体の1つの値（`Fluid.of(…)`・`{ fluid, amount }`・1.21 の `{ id, amount }`）の ID と量。液体でなければ null（TP-KJS-FLUIDS） */

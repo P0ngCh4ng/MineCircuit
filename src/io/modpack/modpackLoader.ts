@@ -108,7 +108,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 24
+export const JAR_SUMMARY_FORMAT = 25
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -347,15 +347,27 @@ export class ModpackLoader {
     const minecraft = vanilla?.status.version ?? null
     const worlds = await listWorlds(this.source)
     const skipped: string[] = []
+    let unread = false
     const world = this.world !== null && worlds.includes(this.world) ? this.world : null
-    if (this.world !== null && world === null) skipped.push(`ワールド「${this.world}」が saves/ にない`)
+    if (this.world !== null && world === null) {
+      skipped.push(`ワールド「${this.world}」が saves/ にない`)
+      unread = true
+    }
     const found = world ? await findWorldDataPacks(this.source, world) : []
     const openLoader = openLoaderSupport(
       summaries.flatMap((s) => s.mods),
       minecraft,
     )
-    if (openLoader.read) found.push(...(await findOpenLoaderPacks(this.source)))
-    if (openLoader.note) skipped.push(openLoader.note)
+    if (openLoader.read) {
+      const packs = await findOpenLoaderPacks(this.source, minecraft)
+      found.push(...packs.packs)
+      skipped.push(...packs.skipped)
+      unread ||= packs.skipped.length > 0
+    }
+    if (openLoader.note) {
+      skipped.push(openLoader.note)
+      unread = true
+    }
     let level: LevelDataPacks | null = null
     if (world) {
       try {
@@ -379,10 +391,11 @@ export class ModpackLoader {
         }
       } catch (e) {
         if (e instanceof ModpackLoadAbortedError) throw e
+        unread = true
         problems.push({ jar: location.path, message: `データパックを読めませんでした（${errorText(e)}）` })
       }
     }
-    return { worlds, world, packs, kubejsIndex: kubejsDataIndex(packs, minecraft), belowMods, skipped }
+    return { worlds, world, packs, kubejsIndex: kubejsDataIndex(packs, minecraft), belowMods, skipped, unread }
   }
 
   /** データパック1つを読む。データパックとして使われないものなら理由 */
@@ -396,7 +409,7 @@ export class ModpackLoader {
     const { summary } = await this.loadArchive(path, `datapack|${path}`)
     const files = summary.packFiles
     if (!files?.meta) return 'pack.mcmeta がない'
-    if (location.origin === 'openloader' && !files.data) return 'data/ がない'
+    if (location.id.startsWith('openloader/') && !files.data) return 'data/ がない'
     const { recipes, itemTags, blockTags, fluidTags, dataFolders } = summary
     return {
       id,
@@ -441,6 +454,7 @@ export class ModpackLoader {
       fluidTags: base.fluidTags,
       modIds: [...modIds].sort(),
       fluidBucket: kubejsFluidBucket(vanilla?.status.version ?? null, modLoaderOf(summaries, 'kubejs')),
+      loader: modLoaderOf(summaries, 'kubejs'),
       modVersions: modVersionsOf(summaries),
       registry,
     })

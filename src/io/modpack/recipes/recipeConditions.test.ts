@@ -1,8 +1,11 @@
+import { strToU8 } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { fakeJar } from '../../../../tests/fixtures/fakeJar'
 import { MemoryFileSource } from '../../memoryFileSource'
 import type { ModLoader } from '../modMetadata'
 import { ModpackLoader } from '../modpackLoader'
+import { fakeClientJar } from '../../../../tests/fixtures/fakeGameFolder'
+import { inlineScriptRunner } from '../kubejsScripts/runScripts'
 import { registeredRecipe, readRecipe, type ConditionContext, type ProcessingRecipe } from './index'
 
 const context = (over: Partial<ConditionContext> = {}): ConditionContext => ({
@@ -97,5 +100,24 @@ describe('レシピの条件（#376）', () => {
     const ids = async (files: [string, Uint8Array][]) => (await (await new ModpackLoader(new MemoryFileSource(files)).load()).recipeBook()).recipes.map((r) => r.id).sort()
     expect(await ids([['mods/a.jar', jar]])).toEqual(['a:own', 'a:provided'])
     expect(await ids([['mods/a.jar', jar], ['mods/broken.jar', new Uint8Array([1, 2, 3])]])).toEqual(['a:absent', 'a:own', 'a:provided'])
+  })
+
+  it('[TP-RECIPE-CONDITIONS] KubeJS のスクリプトを動かしたときは、スクリプトのあとのタグで条件を調べる。読めないデータパックがあれば決めない（#376）', async () => {
+    const jar = fakeJar({
+      files: {
+        'fabric.mod.json': JSON.stringify({ id: 'kubejs', version: '1802.5.5-build.569' }),
+        'data/a/recipes/x.json': JSON.stringify({ type: 'create:milling', ingredients: [{ item: 'minecraft:dirt' }], results: [{ item: 'minecraft:sand' }], 'fabric:load_conditions': [{ condition: 'fabric:item_tags_populated', values: ['a:t'] }] }),
+        'data/a/tags/items/t.json': JSON.stringify({ values: [] }),
+      },
+    })
+    const ids = async (script: string, more: [string, Uint8Array][] = []) => {
+      const source = new MemoryFileSource([['versions/1.18.2/1.18.2.jar', fakeClientJar()], ['mods/a.jar', jar], ['kubejs/server_scripts/s.js', strToU8(script)], ...more])
+      const pack = await new ModpackLoader(source, { scripts: inlineScriptRunner }).load()
+      return (await pack.recipeBook()).recipes.map((r) => r.id)
+    }
+    expect(await ids('')).toEqual([])
+    expect(await ids(`onEvent('item.tags', e => { e.add('a:t', 'minecraft:stone') })`)).toEqual(['a:x'])
+    const openLoader = fakeJar({ files: { 'fabric.mod.json': JSON.stringify({ id: 'openloader', version: '12.0.1' }) } })
+    expect(await ids('', [['mods/o.jar', openLoader], ['config/openloader/data/bad.zip', new Uint8Array([1, 2])]])).toEqual(['a:x'])
   })
 })
