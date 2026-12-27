@@ -21,14 +21,14 @@ const BELT = ResourceLocation.parse(BELT_ID)
 
 /**
  * ベルトの区間を敷くときに置き換えられるブロック（Minecraft 1.18 の Material.isReplaceable が true のもの。
- * 1.20 の canBeReplaced も同じ顔ぶれ）。空きマスもここに入る
+ * 1.20 の canBeReplaced も同じ顔ぶれ）。空きマスもここに入る。
+ * ライト（`minecraft:light`）は置き換えられるが、壊せないブロック（硬さ −1）なので、ゲームはベルトを敷くのをやめる
  */
 const REPLACEABLE = new Set([
   'minecraft:air',
   'minecraft:cave_air',
   'minecraft:void_air',
   'minecraft:structure_void',
-  'minecraft:light',
   'minecraft:water',
   'minecraft:lava',
   'minecraft:bubble_column',
@@ -100,6 +100,9 @@ function passable(state: BlockState | null, axis: Axis): boolean {
   return REPLACEABLE.has(state.id.toString())
 }
 
+/** いつも水の源を含むブロック。状態に waterlogged を持たない */
+const WATER_SOURCES = new Set(['minecraft:bubble_column', 'minecraft:seagrass', 'minecraft:tall_seagrass'])
+
 /** 水の源があるマスか。そこに置く区間は waterlogged=true（`PL-BELT-WATER`） */
 function hasWaterSource(state: BlockState | null): boolean {
   if (!state) return false
@@ -109,7 +112,7 @@ function hasWaterSource(state: BlockState | null): boolean {
     const level = state.properties['level'] ?? '0'
     return level === '0'
   }
-  if (id === 'minecraft:bubble_column') return true
+  if (WATER_SOURCES.has(id)) return true
   return state.properties['waterlogged'] === 'true'
 }
 
