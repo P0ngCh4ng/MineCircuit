@@ -3,13 +3,16 @@
 // C&A のソースはまだ読んでいないので、ソースとの照合（A）はない。jar のクラスファイル（javap）から読んだものは、そのクラス名を出典に書く。
 // クラス名は 1.7.2 の名前（Fabric 版は …TileEntity）。書類（docs/createaddition-power.md）に書いたものだけを書く。
 
-import type { Rule } from './rules'
+import type { Rule, Stage } from './rules'
 
 const DOC = 'createaddition-power.md'
 
-/** jar のクラスファイルから読んだ規則。固定のテスト（B）だけ */
-function jar(source: string): Rule {
-  return { doc: DOC, source: `jar のクラスファイル（ソース未確認）：${source}`, stages: ['B'] }
+/** 画面なしのサーバーで、ゲームの値と計算が合った（docs/create-verification.md「画面なしのサーバーで比べる」） */
+const BD: readonly Stage[] = ['B', 'D']
+
+/** jar のクラスファイルから読んだ規則。省略は固定のテスト（B）だけ */
+function jar(source: string, stages: readonly Stage[] = ['B']): Rule {
+  return { doc: DOC, source: `jar のクラスファイル（ソース未確認）：${source}`, stages }
 }
 
 /** C&A にない、このアプリが決めた規則 */
@@ -31,7 +34,8 @@ export const CA_RULES: Readonly<Record<string, Rule>> = {
   'CA-MOTOR-ACTIVE': jar(`${MOTOR}.tick（active・powered）`),
   'CA-MOTOR-FEED': app(`${MOTOR}.tick（2 × 消費を超えないと回し始めない）から、電気の入口と出どころのないモーターを回さないとした`),
   'CA-MOTOR-SETTLE': app('動かしたとき、足りないネットワークのモーターを止めて回転を計算し直す'),
-  'CA-ALT-OUTPUT': jar(`${ALTERNATOR}.getEnergyProductionRate`),
+  'CA-ALT-OUTPUT': jar(`${ALTERNATOR}.getEnergyProductionRate`, BD),
+  'CA-ALT-MIN-SPEED': jar('Fabric 版の AlternatorBlock.getMinimumRequiredSpeedLevel（MEDIUM）と AlternatorTileEntity.tick（isSpeedRequirementFulfilled）', BD),
   'CA-MOTOR-USE': jar(`${MOTOR}.getEnergyConsumptionRate`),
   'CA-LIGHT-USE': jar('設定の small_light_connector_consumption'),
   'CA-CREATIVE': jar('クリエイティブの電源のブロック'),

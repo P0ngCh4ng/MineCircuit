@@ -8,7 +8,7 @@ import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue, CalcMode } from '../calcPlugin'
-import { nbtNumber } from '../nbtValues'
+import { nbtCompound, nbtNumber } from '../nbtValues'
 import { CA_NAMESPACE, caFacing, motorActive, motorSetSpeed } from './createAdditionBlocks'
 import type { CaValues } from './createAdditionValues'
 
@@ -89,6 +89,11 @@ export function motorTurns(d: PowerDevice): boolean {
 /** 回転数の引き方。位置の回転数（符号付き）。分からなければ null */
 export type RpmLookup = (pos: Vec3) => number | null
 
+/** 蓄電池の蓄え（CA-STORED）。ゲームは `EnergyContent: {energy: 数}` と保存する。なければ null */
+function storedEnergy(be: RawNbt | null): number | null {
+  return nbtNumber(nbtCompound(be, 'EnergyContent'), 'energy')
+}
+
 /** C&A のブロックから、ネットワークに入るものを作る。入らなければ null */
 function makeDevice(
   pos: Vec3,
@@ -108,7 +113,7 @@ function makeDevice(
       const rpm = Math.trunc(Math.abs(raw ?? 0))
       const output = Math.floor((values.value('feAtMaxRpm') * rpm) / 256 * values.value('alternatorEfficiency'))
       // CA-ALT-IDLE
-      if (rpm === 0) issues.push({ pos, severity: 'warning', message: '発電機が回っていないので、電気を作りません。' })
+      if (rpm === 0) issues.push({ pos, severity: 'warning', message: '発電機が回っていないか、回転数が足りないので、電気を作りません。' })
       return { ...base, kind: 'alternator', rpm, output }
     }
     case 'electric_motor': {
@@ -125,7 +130,7 @@ function makeDevice(
     case 'modular_accumulator':
     case 'accumulator':
       // CA-STORED。EnergyContent がなければ空とみなす（仮定に載せるのは、電気を出せる蓄電池だけ。下のネットワークで）
-      return { ...base, kind: 'accumulator', capacity: values.value('accumulatorCapacity'), stored: nbtNumber(be, 'EnergyContent') ?? 0 }
+      return { ...base, kind: 'accumulator', capacity: values.value('accumulatorCapacity'), stored: storedEnergy(be) ?? 0 }
     case 'connector':
     case 'large_connector':
     case 'small_light_connector': {
@@ -365,7 +370,7 @@ export function evaluatePower(bp: Blueprint, values: CaValues, mode: CalcMode, r
       }
       if (d.kind === 'accumulator' && accumulatorOut) {
         // CA-STORED
-        if (nbtNumber(bp.blockEntityAt(d.pos), 'EnergyContent') === null) log.add('蓄電池の生データに EnergyContent がないので、空とみなした', d.pos)
+        if (storedEnergy(bp.blockEntityAt(d.pos)) === null) log.add('蓄電池の生データに EnergyContent がないので、空とみなした', d.pos)
         storageCapacity += d.capacity
         storageStored += d.stored
       }
@@ -423,7 +428,7 @@ export function evaluatePower(bp: Blueprint, values: CaValues, mode: CalcMode, r
         pos: positions[0],
         positions,
         severity: 'warning',
-        message: `電力 ${net.index}：作る量より ${formatFe(deficit)} FE/t 多く使います。蓄電池の今の蓄え（${formatFe(net.storageStored)} FE）でおよそ ${durationText(net.storageStored / deficit / 20)}もち、そのあとモーターが止まります。`,
+        message: `電力 ${net.index}：作る量より ${formatFe(deficit)} FE/t 多く使います。蓄電池の今の蓄え（${formatFe(net.storageStored)} FE）でおよそ ${durationText(net.storageStored / deficit / 20)}もち、そのあと電気が足りなくなります。`,
       })
       continue
     }
@@ -431,7 +436,7 @@ export function evaluatePower(bp: Blueprint, values: CaValues, mode: CalcMode, r
     issues.push({
       pos: positions[0],
       positions,
-      message: `電力 ${net.index}：電気が足りません（作る ${formatFe(net.supply)} FE/t、使う ${formatFe(net.demand)} FE/t）。ゲームではモーターが止まります。`,
+      message: `電力 ${net.index}：電気が足りません（作る ${formatFe(net.supply)} FE/t、使う ${formatFe(net.demand)} FE/t）。${net.supply > 0 ? 'ゲームではモーターが、回ったり止まったりを繰り返します。' : 'ゲームではモーターが止まります。'}`,
     })
     if (mode === 'running') for (const i of motorIndexes) devices[i] = { ...devices[i], motorState: 'short' }
   }

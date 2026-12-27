@@ -90,7 +90,8 @@ const NEEDS_ACTION = [
 export function skipReason(rig, known) {
   const missing = [...new Set(rig.palette ?? rig.blocks.map((b) => b.id))].filter((id) => !id.startsWith('minecraft:') && !known.has(id))
   if (missing.length > 0) return `サーバーにないブロック：${missing.join('、')}`
-  if (rig.orderDependent) return '動力源の向きがぶつかり、置く順で結果が変わる'
+  if (rig.orderDependent) return '動力源どうしがぶつかり、置く順で結果が変わる'
+  if (rig.intermittent) return '電気が足りないモーターが、回ったり止まったりを繰り返すので、1回の読み取りでは比べられない'
   return NEEDS_ACTION.find(([id]) => id.test(rig.id))?.[1] ?? null
 }
 

@@ -383,7 +383,7 @@ function rotations(graph: KineticGraph, ev: KineticEvaluation, values: CreateVal
     const rpm = overloaded ? r.theoreticalSpeed : r.speed
     const speed = Math.abs(rpm)
     const level: SpeedLevel = speed === 0 ? 'stopped' : speed >= fast ? 'fast' : speed >= medium ? 'medium' : 'slow'
-    result.push({ pos: [node.pos[0], node.pos[1], node.pos[2]], axis: node.axis, rpm, level, overloaded })
+    result.push({ pos: [node.pos[0], node.pos[1], node.pos[2]], axis: node.axis, rpm, level, overloaded, ...(speed > 0 && speed < node.minSpeed ? { tooSlow: true } : {}) })
   })
   return result
 }

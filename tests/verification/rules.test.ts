@@ -56,7 +56,7 @@ describe('規則の一覧', () => {
   })
 
   it('アドオンの規則（CA・AD・CM）は、ソースを読んでいないので A を持たず、B を持つ（#286・#362）', () => {
-    expect(Object.entries({ ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES }).filter(([, r]) => r.stages.join() !== 'B').map(([id]) => id)).toEqual([])
+    expect(Object.entries({ ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES }).filter(([, r]) => !['B', 'B,D'].includes(r.stages.join())).map(([id]) => id)).toEqual([])
   })
 
   it('どの規則にも出典がある', () => {

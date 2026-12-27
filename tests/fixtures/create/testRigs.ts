@@ -221,20 +221,20 @@ const STRESS_RIGS: readonly TestRig[] = [
   {
     id: 'stress-7-controller-faster-output',
     issue: 110,
-    title: '未確認事項：速度コントローラーの出力側に、より速い動力源があるとき',
-    rules: ['ST-STEP-CONTROLLER'],
+    title: '速度コントローラーの出力側に、設定値より速い動力源があるとき',
+    rules: ['ST-STEP-CONTROLLER', 'ST-STEP-CONTROLLER-BOTH'],
     // 北を向いたモーターは回転数の符号が逆になるので、−128 にすると粉砕ホイールと同じ向きに 128 で回そうとする
     build: () => example2().place([3, 2, 3], 'create:creative_motor', { facing: 'north' }, motor(-128)),
     steps: [
       '速度コントローラーの目標が 64、南のモーターが −128 になっているかを見る',
-      'ブロックが壊れるか、どの回転数で回るかを見る',
+      '入力側（応力計）が設定値の 64、出力側（粉砕ホイール）が 128 で回るかを見る',
       ...STRESS_STEPS,
     ],
     watch: [
       { pos: [3, 2, 2], label: '粉砕ホイール' },
       { pos: [2, 1, 1], label: '応力計' },
     ],
-    check: (r) => (hasIssue(r, '向きがぶつかって') ? ['向きの衝突になる（速さだけが違う形になっていない）'] : []),
+    check: (r) => [...expectRpm(r, [2, 1, 1], 64), ...expectRpm(r, [3, 2, 2], 128)],
   },
   {
     id: 'stress-8-controller-reverse',
