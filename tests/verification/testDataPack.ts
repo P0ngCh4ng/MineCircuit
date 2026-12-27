@@ -1,0 +1,29 @@
+// 確かめるためだけのデータパックを、書き出し先のフォルダに置き、アプリに読ませる。サーバーのフォルダには書かない。
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import type { FileSource } from '../../src/io/fileSource'
+
+/** データパックを置くワールドの名前 */
+export const PACK_WORLD = 'check'
+
+/** out/saves/check/datapacks/<name>/ にデータパックを書く。前の回のものは消す。返すのは datapacks のフォルダ */
+export function writeDataPack(out: string, name: string, files: Readonly<Record<string, unknown>>): string {
+  const datapacks = join(out, 'saves', PACK_WORLD, 'datapacks')
+  rmSync(join(out, 'saves'), { recursive: true, force: true })
+  for (const [path, json] of Object.entries(files)) {
+    const file = join(datapacks, name, path)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, JSON.stringify(json))
+  }
+  return datapacks
+}
+
+/** saves/ だけを、書き出し先のフォルダから読む（サーバーのフォルダに saves/ はない） */
+export function withSaves(base: FileSource, saves: FileSource): FileSource {
+  const of = (path: string) => (path === 'saves' || path.startsWith('saves/') ? saves : base)
+  return {
+    list: async (dir) => (dir === '' ? [...(await base.list(dir)), 'saves/'] : of(dir).list(dir)),
+    read: (path) => of(path).read(path),
+    stat: async (path) => (await of(path).stat?.(path)) ?? null,
+  }
+}

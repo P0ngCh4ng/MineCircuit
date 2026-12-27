@@ -108,7 +108,7 @@ export const PROCESSING_RIGS: readonly TestRig[] = [
     id: 'start-4-basin-conditions',
     issue: 376,
     title: 'ベイスン：熱とフィルターの条件を満たす列だけ、真鍮のインゴットを混ぜる',
-    rules: ['TP-BASIN-HEAT', 'TP-BURNER-HEAT', 'TP-BASIN-FILTER', 'TP-BASIN-SUPPLIED', 'TP-RECIPE-CONDITIONS'],
+    rules: ['TP-BASIN-HEAT', 'TP-BURNER-HEAT', 'TP-BASIN-FILTER', 'TP-BASIN-SUPPLIED', 'TP-RECIPE-CONDITIONS', 'TP-RECIPE-HEAT'],
     build: basinRig,
     ports: BASIN_COLUMNS.flatMap(({ z }) => [input(`copper-${z}`, [1, 1, z], 'minecraft:copper_ingot'), input(`zinc-${z}`, [1, 1, z], 'create:zinc_ingot')]),
     steps: [
@@ -127,7 +127,7 @@ export const PROCESSING_RIGS: readonly TestRig[] = [
     id: 'start-5-fan-heat',
     issue: 376,
     title: '扇風機：燃えているバーナーの風は焼き、燃料のないバーナーの風は燻すだけ',
-    rules: ['TP-FAN-CATALYST', 'TP-BURNER-HEAT', 'TP-FAN-RECIPE'],
+    rules: ['TP-FAN-CATALYST', 'TP-BURNER-HEAT', 'TP-FAN-RECIPE', 'TP-RECIPE-TYPES', 'TP-TAG-BLOCK'],
     build: fanRig,
     ports: FAN_COLUMNS.map(({ z, item }) => input(`fan-${z}`, [3, 1, z], item)),
     steps: [

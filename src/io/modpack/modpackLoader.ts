@@ -108,7 +108,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 22
+export const JAR_SUMMARY_FORMAT = 23
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -364,21 +364,25 @@ export class ModpackLoader {
         problems.push({ jar: `${SAVES_DIR}/${world}/level.dat`, message: `データパックの並びを読めませんでした（${errorText(e)}）` })
       }
     }
-    const ordered = orderDataPacks(found, level)
+    const ordered = orderDataPacks(found, level, summaries.some((s) => s.mods.length > 0) && packLoader(summaries.flatMap((s) => s.mods)) === null)
     skipped.push(...ordered.skipped)
     const packs: LoadedDataPack[] = []
-    for (const location of ordered.packs) {
+    let belowMods = 0
+    for (const [i, location] of ordered.packs.entries()) {
       this.throwIfAborted()
       try {
         const pack = await this.loadDataPack(location)
         if (typeof pack === 'string') skipped.push(`${location.id}（${pack}）`)
-        else packs.push(pack)
+        else {
+          packs.push(pack)
+          if (i < ordered.belowMods) belowMods++
+        }
       } catch (e) {
         if (e instanceof ModpackLoadAbortedError) throw e
         problems.push({ jar: location.path, message: `データパックを読めませんでした（${errorText(e)}）` })
       }
     }
-    return { worlds, world, packs, kubejsIndex: kubejsDataIndex(packs, minecraft), skipped }
+    return { worlds, world, packs, kubejsIndex: kubejsDataIndex(packs, minecraft), belowMods, skipped }
   }
 
   /** データパック1つを読む。データパックとして使われないものなら理由 */

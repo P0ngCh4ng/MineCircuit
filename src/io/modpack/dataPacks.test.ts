@@ -97,6 +97,7 @@ describe('データパックの順', () => {
     expect(orderDataPacks(found, level)).toEqual({
       packs: [at('file/c'), at('openloader/datapacks/z', 'openloader'), at('file/a'), at('openloader/datapacks/y', 'openloader')],
       skipped: ['file/b（level.dat で使わないパック）'],
+      belowMods: 0,
     })
     // level.dat がなければ、どれも新しいパック
     expect(orderDataPacks(found, null).packs.map((p) => p.id)).toEqual([
@@ -109,6 +110,34 @@ describe('データパックの順', () => {
     // OpenLoader のパックは使わないパックに書いてあっても外さない。ほかのパックの ID には合わない
     const ol = at('openloader/datapacks/y', 'openloader')
     expect(orderDataPacks([ol], { enabled: ['file/datapacks/y'], disabled: ['openloader/x/datapacks/y'] }).packs).toEqual([ol])
+  })
+
+  it('[TP-RECIPE-DATAPACKS] Fabric は、level.dat の並びで Fabric Mods より前のパックを Mod の jar より下にする。並びになければ、どれも下', () => {
+    const found = [at('file/a'), at('file/b'), at('file/new')]
+    const level = { enabled: ['vanilla', 'file/b', 'Fabric Mods', 'file/a'], disabled: [] }
+    const ordered = orderDataPacks(found, level, true)
+    expect(ordered.packs.map((p) => p.id)).toEqual(['file/b', 'file/a', 'file/new'])
+    expect(ordered.belowMods).toBe(1)
+    expect(orderDataPacks(found, null, true).belowMods).toBe(3)
+    expect(orderDataPacks(found, level, false).belowMods).toBe(0)
+  })
+
+  it('[TP-RECIPE-DATAPACKS] Fabric の新しいワールドでは、データパックの replace と同じ ID のレシピより、Mod の jar のものが上', async () => {
+    const milling = (result: string) => JSON.stringify({ type: 'create:milling', ingredients: [{ item: 'a:b' }], results: [{ item: result }] })
+    const load = async (loader: Record<string, unknown>) => {
+      const jar = fakeJar({ ...loader, files: { ...(loader.files as Record<string, string>), 'data/a/recipes/x.json': milling('a:jar'), 'data/a/tags/items/t.json': JSON.stringify({ values: ['a:jar'] }) } })
+      const pack = 'saves/w/datapacks/p'
+      const source = new MemoryFileSource([
+        ['mods/a.jar', jar],
+        [`${pack}/pack.mcmeta`, strToU8('{}')],
+        [`${pack}/data/a/recipes/x.json`, strToU8(milling('a:pack'))],
+        [`${pack}/data/a/tags/items/t.json`, strToU8(JSON.stringify({ replace: true, values: ['a:pack'] }))],
+      ])
+      const book = await (await new ModpackLoader(source, { world: 'w' }).load()).recipeBook()
+      return [book.recipes[0]?.results[0]?.item, book.itemTags['a:t']]
+    }
+    expect(await load({ files: { 'fabric.mod.json': JSON.stringify({ id: 'a', version: '1' }) } })).toEqual(['a:jar', ['a:pack', 'a:jar']])
+    expect(await load({ forgeMods: [{ modId: 'a', displayName: 'A' }] })).toEqual(['a:pack', ['a:pack']])
   })
 
   it('[TP-RECIPE-DATAPACKS] kubejs/data は、1.21 では最後の zip のパックのすぐ後、ほかの版ではいちばん上', () => {

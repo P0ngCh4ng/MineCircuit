@@ -15,6 +15,8 @@ describe('ローダーの jar を探す（#376）', () => {
     expect(packLoader([{ loader: 'forge' }, { loader: 'neoforge' }])).toBe('neoforge')
     expect(packLoader([{ loader: 'forge' }])).toBe('forge')
     expect(packLoader([{ loader: 'fabric' }])).toBeNull()
+    // Fabric 用の jar に mods.toml も入れてある Mod があっても、Fabric の Mod のほうが多ければ Fabric
+    expect(packLoader([{ loader: 'fabric' }, { loader: 'fabric' }, { loader: 'forge' }])).toBeNull()
   })
 
   it('ランチャーの情報の版を使い、なければ Minecraft の版に合ういちばん新しい版を使う', async () => {

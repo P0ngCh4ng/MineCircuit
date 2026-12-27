@@ -17,7 +17,7 @@ import {
 } from './recipeFormat'
 
 export * from './recipeFormat'
-export { meetsConditions, type ConditionContext } from './recipeConditions'
+export { BUILTIN_MODS, registeredRecipe, type ConditionContext } from './recipeConditions'
 
 /** 読むレシピの Mod ごとの読み方。namespace が重ならないようにする */
 export const RECIPE_FORMATS: readonly RecipeFormat[] = [
@@ -59,10 +59,25 @@ export function isKnownRecipeType(typeId: string): boolean {
  */
 export function readRecipe(id: string, data: unknown): ProcessingRecipe | null {
   if (!isObject(data) || typeof data.type !== 'string') return null
+  if (data.type === CONDITIONAL) return readConditional(id, data)
   const found = lookup(data.type)
   const recipe = found ? withGroup(found.format.read(id, found.type, data), data) : null
   const conditions = readConditions(data)
   return recipe && conditions ? { ...recipe, conditions } : recipe
+}
+
+/** 条件に合う最初のレシピを使う、包みの種類（TP-RECIPE-CONDITIONS）。Fabric でも Porting Lib が読む（Copycats+） */
+const CONDITIONAL = 'forge:conditional'
+
+/** `forge:conditional` を読む。条件は `recipes` の項目ごとに書いてある。読めないレシピは飛ばす */
+function readConditional(id: string, data: Record<string, unknown>): ProcessingRecipe | null {
+  const entries = Array.isArray(data.recipes) ? data.recipes.filter(isObject) : []
+  return entries.reduceRight<ProcessingRecipe | null>((otherwise, entry) => {
+    const recipe = readRecipe(id, entry.recipe)
+    if (!recipe) return otherwise
+    const conditions = readConditions(entry)
+    return { ...recipe, ...(conditions ? { conditions } : {}), ...(otherwise ? { otherwise } : {}) }
+  }, null)
 }
 
 /** Mod が起動のときに作るレシピとタグ（TP-RECIPE-RUNTIME）。jar から読んだものと同じ形 */

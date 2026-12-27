@@ -8,15 +8,16 @@ import { ModpackAssetReader, type AssetLocation } from '../assets/modpackAssetRe
 import { FileNotFoundError, normalizePath, type FileSource } from '../fileSource'
 import { LANG_CODES, type JarSummary, type JsonValue, type LangCode, type LangTable } from './jarScanner'
 import { emptyItemData, mergeItemData, type ItemDataFiles } from './itemData'
-import { flattenItemTags, mergeItemTagFiles, type ItemTagFiles, type TagFileSet } from './itemTags'
+import { packLoader } from './loaderJar'
+import { flattenItemTags, mergeItemTagFiles, withoutRemovals, type ItemTagFiles, type TagFileSet } from './itemTags'
 import type { ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { kubeJsBlockAssets, type KubeJsStartup } from './kubejs'
 import type { KubeJsRecipes } from './kubejsRecipes'
 import type { LangPack } from './langPacks'
 import type { ModInfo, ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
-import { meetsConditions, mergeRecipes, type ConditionContext, type DataPackSummary, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
-import type { LoadedDataPack, LoadedDataPacks } from './dataPacks'
+import { BUILTIN_MODS, mergeRecipes, registeredRecipe, type ConditionContext, type DataPackSummary, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
+import type { LoadedDataPacks } from './dataPacks'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
 
 /** KubeJS のスクリプトから組み立てた資産の場所の名前（problems に出る） */
@@ -42,12 +43,18 @@ type RecipeSource = Partial<TagFileSet> & { readonly recipes?: readonly Processi
  */
 function recipeSourceOrder(
   base: readonly (RecipeSource | undefined)[],
-  dataPacks: Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> | null,
+  mods: readonly RecipeSource[],
+  dataPacks: (Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> & Partial<Pick<LoadedDataPacks, 'belowMods'>>) | null,
   kubejs: RecipeSource | null,
 ): (RecipeSource | undefined | null)[] {
-  const packs: readonly LoadedDataPack[] = dataPacks?.packs ?? []
-  const at = dataPacks?.kubejsIndex ?? packs.length
-  return [...base, ...packs.slice(0, at), kubejs, ...packs.slice(at)]
+  return layered(base, mods, dataPacks?.packs ?? [], kubejs, dataPacks)
+}
+
+/** 優先度の低い順に並べる：本体とローダー → Mod の jar より下のデータパック → jar → 残りのデータパックと kubejs/data/ */
+function layered<T>(base: readonly T[], mods: readonly T[], packs: readonly T[], kubejs: T, order: Partial<Pick<LoadedDataPacks, 'kubejsIndex' | 'belowMods'>> | null): T[] {
+  const below = order?.belowMods ?? 0
+  const at = Math.max(below, order?.kubejsIndex ?? packs.length)
+  return [...base, ...packs.slice(0, below), ...mods, ...packs.slice(below, at), kubejs, ...packs.slice(at)]
 }
 
 /**
@@ -61,42 +68,67 @@ export function baseRecipeSources(
   summaries: readonly JarSummary[],
   vanilla: VanillaLoadResult | null,
   kubejsRecipes: (Pick<KubeJsRecipes, 'recipes'> & Partial<TagFileSet>) | null,
-  dataPacks: Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> | null = null,
+  dataPacks: (Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> & Partial<Pick<LoadedDataPacks, 'skipped' | 'belowMods'>>) | null = null,
   problems: readonly ModpackProblem[] = [],
 ): { recipes: ProcessingRecipe[] } & TagFileSet {
-  const sources = recipeSourceOrder([vanilla?.assets?.summary, vanilla?.loader, vanilla?.runtime, ...summaries], dataPacks, kubejsRecipes)
+  const sources = recipeSourceOrder([vanilla?.assets?.summary, vanilla?.loader, vanilla?.runtime], summaries, dataPacks, kubejsRecipes)
   const merge = (pick: (t: Partial<TagFileSet>) => ItemTagFiles | undefined): ItemTagFiles =>
     sources.reduce<ItemTagFiles>((all, t) => {
       const tags = t ? pick(t) : undefined
       return tags ? mergeItemTagFiles(all, tags) : all
     }, {})
-  const tags = { itemTags: merge((t) => t.itemTags), blockTags: merge((t) => t.blockTags), fluidTags: merge((t) => t.fluidTags) }
-  const conditions = conditionContext(summaries, vanilla, tags, problems)
-  return { recipes: mergeRecipes(...sources.map((s) => s?.recipes ?? [])).filter((r) => meetsConditions(r, conditions)), ...tags }
+  // タグのファイルの remove は、Forge と NeoForge だけが読む
+  const removes = packLoader(summaries.flatMap((s) => s.mods)) !== null
+  const read = (pick: (t: Partial<TagFileSet>) => ItemTagFiles | undefined) => (removes ? merge(pick) : withoutRemovals(merge(pick)))
+  const tags = { itemTags: read((t) => t.itemTags), blockTags: read((t) => t.blockTags), fluidTags: read((t) => t.fluidTags) }
+  const conditions = conditionContext(summaries, tags, problems, tagsComplete(summaries, vanilla, dataPacks, problems))
+  return { recipes: mergeRecipes(...sources.map((s) => s?.recipes ?? [])).flatMap((r) => registeredRecipe(r, conditions) ?? []), ...tags }
+}
+
+/** 読めなかった jar がないか */
+function jarsComplete(summaries: readonly JarSummary[], problems: readonly ModpackProblem[]): boolean {
+  const read = new Set(summaries.map((s) => s.jar))
+  return !problems.some((p) => p.jar.endsWith('.jar') && !read.has(p.jar))
 }
 
 /**
- * レシピの条件を当てはめるのに使うもの。タグに物がなくても、KubeJS のスクリプトが足すか、本体の jar を読めていないなら、
- * 空かどうか分からないとする
+ * タグのファイルがすべてそろっているか。KubeJS のスクリプトが足すかもしれないとき、本体・ローダー・Mod の jar や
+ * データパックに読めていないものがあるときは、そろっていないとする
  */
-function conditionContext(
+function tagsComplete(
   summaries: readonly JarSummary[],
   vanilla: VanillaLoadResult | null,
-  tags: TagFileSet,
+  dataPacks: Partial<Pick<LoadedDataPacks, 'skipped'>> | null,
   problems: readonly ModpackProblem[],
-): ConditionContext {
+): boolean {
+  const mods = summaries.flatMap((s) => s.mods)
+  return (
+    Boolean(vanilla?.assets) &&
+    (packLoader(mods) === null || vanilla?.loader !== undefined) &&
+    !mods.some((m) => m.modId === 'kubejs') &&
+    jarsComplete(summaries, problems) &&
+    (dataPacks?.skipped ?? []).length === 0
+  )
+}
+
+/** レシピの条件を当てはめるのに使うもの。complete は、タグのファイルがそろっているか。そろっていなければ、物がないタグは空かどうか分からないとする */
+function conditionContext(summaries: readonly JarSummary[], tags: TagFileSet, problems: readonly ModpackProblem[], complete: boolean): ConditionContext {
   const infos = summaries.flatMap((s) => s.mods)
+  // Fabric の Modpack では、mods.toml も入れてある jar があっても、Forge の項目は読まれない
+  const loaders = packLoader(infos) === null ? infos.filter((m) => m.loader === 'fabric') : infos
   const mods = new Set(infos.flatMap((m) => [m.modId, ...(m.provides ?? [])]))
-  const read = new Set(summaries.map((s) => s.jar))
-  const tagsComplete = Boolean(vanilla?.assets) && !mods.has('kubejs')
+  const modsComplete = jarsComplete(summaries, problems)
+  // 入っていない Mod の物は登録にないので、タグに書いてあっても数えない
+  const installed = new Set([...BUILTIN_MODS, ...mods, ...summaries.flatMap((s) => s.namespaces)])
+  const registered = (id: string) => !modsComplete || installed.has(id.slice(0, id.indexOf(':')))
   const filled = (files: Readonly<ItemTagFiles>) => {
-    const flat = flattenItemTags(files)
-    return (tag: string): boolean | null => ((flat[tag]?.length ?? 0) > 0 ? true : tagsComplete ? false : null)
+    const flat = flattenItemTags(files, complete)
+    return (tag: string): boolean | null => (flat[tag]?.some(registered) ? true : complete ? false : null)
   }
   return {
-    loaders: new Set(infos.flatMap((m): ModLoader[] => (m.loader ? [m.loader] : []))),
+    loaders: new Set(loaders.flatMap((m): ModLoader[] => (m.loader ? [m.loader] : []))),
     mods,
-    modsComplete: !problems.some((p) => p.jar.endsWith('.jar') && !read.has(p.jar)),
+    modsComplete,
     itemTagFilled: filled(tags.itemTags),
     fluidTagFilled: filled(tags.fluidTags),
   }
@@ -136,11 +168,10 @@ export function modpackItemData(
   vanilla: VanillaLoadResult | null,
   summaries: readonly Pick<JarSummary, 'itemData'>[],
   kubejs: ItemDataFiles | undefined,
-  dataPacks: Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> | null = null,
+  dataPacks: (Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> & Partial<Pick<LoadedDataPacks, 'belowMods'>>) | null = null,
 ): ItemDataFiles {
   const packs: readonly (ItemDataFiles | undefined)[] = (dataPacks?.packs ?? []).map((p) => p.itemData)
-  const at = dataPacks?.kubejsIndex ?? packs.length
-  const ordered = [vanilla?.assets?.summary.itemData, ...summaries.map((s) => s.itemData), ...packs.slice(0, at), kubejs, ...packs.slice(at)]
+  const ordered = layered([vanilla?.assets?.summary.itemData], summaries.map((s) => s.itemData), packs, kubejs, dataPacks)
   return ordered.reduce<ItemDataFiles>((all, d) => mergeItemData(all, d), emptyItemData())
 }
 
@@ -261,6 +292,7 @@ export class Modpack {
     // スクリプトを動かせていれば、その結果（jar と kubejs/data/ のものにスクリプトを当てはめたもの）を使う
     const used = scripts && scripts.summary.failed === null ? scripts : null
     const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems)
+    const complete = tagsComplete(summaries, vanilla, dataPacks, problems)
     this.worlds = dataPacks?.worlds ?? []
     this.world = dataPacks?.world ?? null
     this.dataPacks = dataPacks?.packs.map((p) => p.id) ?? []
@@ -272,9 +304,9 @@ export class Modpack {
     this.recipes = {
       recipes: sources.recipes,
       scriptsChangeRecipes: used ? false : (kubejsRecipes?.scriptsChangeRecipes ?? false),
-      itemTags: flattenItemTags(sources.itemTags),
-      fluidTags: flattenItemTags(sources.fluidTags),
-      blockTags: flattenItemTags(sources.blockTags),
+      itemTags: flattenItemTags(sources.itemTags, complete),
+      fluidTags: flattenItemTags(sources.fluidTags, complete),
+      blockTags: flattenItemTags(sources.blockTags, complete),
       tagOwners: [...new Set([...(base ? ['minecraft'] : []), ...mods.map((m) => m.modId)])].sort(),
       order: recipeOrderInfo(
         vanilla,

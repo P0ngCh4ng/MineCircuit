@@ -2,7 +2,7 @@
 // スクリプトが呼ぶ関数のうち、レシピとアイテムのタグに関わるものだけを本物と同じ意味で受け付け、その場でレシピ・タグに当てはめる。
 // ほかの呼び出しは何もしない値（noop）を返し、名前を数える。スクリプトに渡すのはここで作った値だけにする（runScripts.ts）。
 
-import { flattenItemTags, type ItemTagFiles, type TagKind } from '../itemTags'
+import { flattenItemTags, REMOVE, type ItemTagFiles, type TagKind } from '../itemTags'
 import {
   RECIPE_FORMATS,
   SCRIPT_RECIPE_ID_PREFIX,
@@ -421,7 +421,8 @@ export class FakeKubeJs {
         const seen = new Set([tag])
         const gather = (name: string): void => {
           for (const v of Object.hasOwn(store, name) ? store[name].values : []) {
-            if (!v.startsWith('#')) out.add(v)
+            if (v.startsWith(REMOVE)) out.delete(v.slice(REMOVE.length))
+            else if (!v.startsWith('#')) out.add(v)
             else if (!seen.has(v.slice(1))) {
               seen.add(v.slice(1))
               gather(v.slice(1))
