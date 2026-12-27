@@ -16,6 +16,11 @@ export function savedRunning(machine: Machine): boolean {
   return nbtString(machine.be, 'status')?.toLowerCase() === 'running'
 }
 
+/** 動かしているレシピで決まる応力（SU/RPM）。応力の条件がないレシピなら null で、止まっているときと同じ */
+function impactOf(recipe: MachineRecipeSpec | null): number | null {
+  return recipe?.produces ? 0 : (recipe?.requires?.stress ?? null)
+}
+
 /** 計算1回分の表。選んだレシピは変えないので、計算し直しは機械の数より多くならない */
 export function machineKineticTable(set: MachineSet) {
   const byPos = new Map(set.machines.filter((m) => m.definition?.contraption).map((m) => [m.pos.join(','), m]))
@@ -24,8 +29,9 @@ export function machineKineticTable(set: MachineSet) {
   const recipeOf = (m: Machine, mode: CalcMode): MachineRecipeSpec | null => {
     if (!runs(m, mode)) return null
     const key = m.pos.join(',')
-    // 応力を作るレシピは、回転を待たずに動く
-    const recipe = chosen.get(key) ?? set.check(m).usable.find((r) => r.produces !== null && r.requires === null)
+    // 応力を使わないレシピは、回転を待たずに動く。先に試すレシピが応力を使うなら、回転が決まるまで選ばない（CM-RECIPE-ORDER）
+    const first = set.check(m).usable[0]
+    const recipe = chosen.get(key) ?? (first?.requires === null ? first : undefined)
     if (recipe) chosen.set(key, recipe)
     return recipe ?? null
   }
@@ -39,7 +45,7 @@ export function machineKineticTable(set: MachineSet) {
       return {
         axis: 'y' as const,
         shaftFaces: shaftFaces(contraption, machine.facing),
-        impact: resolved(recipe ? (recipe.requires?.stress ?? 0) : contraption.baseImpact, 'modpack'),
+        impact: resolved(impactOf(recipe) ?? contraption.baseImpact, 'modpack'),
         source: recipe?.produces ? { speed: resolved(recipe.produces.speed, 'modpack'), capacity: resolved(recipe.produces.stress, 'modpack') } : null,
         notes: recipe ? [`${machine.id} は、レシピの材料があって動いているとみなした`] : [],
       }
@@ -49,7 +55,7 @@ export function machineKineticTable(set: MachineSet) {
       for (const [key, machine] of byPos) {
         if (chosen.has(key) || !runs(machine, mode)) continue
         const rpm = rpmAt(machine.pos)
-        const recipe = set.check(machine).usable.find((r) => r.requires !== null && speedReached(r.requires, rpm))
+        const recipe = set.check(machine).usable.find((r) => speedReached(r.requires, rpm))
         if (!recipe) continue
         chosen.set(key, recipe)
         changed = true

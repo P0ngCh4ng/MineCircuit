@@ -90,6 +90,22 @@ describe('計算の Worker', () => {
     expect(run?.type === 'run' && run.pack).toEqual({ namespaces: ['create'], packKey: 1 })
   })
 
+  it('Modpack の Mod の ID と、設計図のブロックのうち上下にも向くものを Worker に渡す', async () => {
+    const seen: unknown[] = []
+    const asking: CalcPlugin = {
+      ...noopCalcPlugin(),
+      run: async (_bp, ctx) => {
+        seen.push(ctx.pack?.modIds?.(), ctx.pack?.facesVertically?.([...bp.regions[0]!.palette][0]!.id.toString()), ctx.pack?.facesVertically?.('x:none'))
+        return { summary: [], issues: [], assumptions: [] }
+      },
+    }
+    const pack: CalcModpack = { hasNamespace: () => true, config: async () => null, modIds: () => ['create'], facesVertically: () => true }
+    const backend = new WorkerCalcBackend(fakeWorker(new PluginRegistry([asking])))
+    await backend.run({ blueprint: bp, pack, ports: [] })
+    await backend.run({ blueprint: bp, pack: { hasNamespace: () => true, config: async () => null }, ports: [] })
+    expect(seen).toEqual([['create'], true, false, undefined, undefined, undefined])
+  })
+
   it('Worker の中から Modpack のフォルダの一覧を画面側に問い合わせる', async () => {
     const asked: string[] = []
     const pack: CalcModpack = {

@@ -74,7 +74,7 @@ function turnFacing(facing: string, turns: number): string {
   return i < 0 ? facing : HORIZONTAL_DIRECTIONS[(i + turns) % 4]!
 }
 
-/** 置かれたブロックが書き方に合うか。turns はブロックの向き（`facing`）を回す回数 */
+/** 置かれたブロックが書き方に合うか。turns はブロックの向き（`facing`）を回す回数。回らないブロックには 0 を渡す */
 export function matchesIngredient(want: BlockIngredient, state: BlockState | null, be: RawNbt | null, turns: number): boolean {
   const id = state?.id.toString() ?? 'minecraft:air'
   if (want.tagged) return want.tagged.has(id)
@@ -102,6 +102,8 @@ export interface MachineSurroundings {
   readonly pos: Vec3
   readonly facing: Direction
   readonly parse: (text: string) => BlockIngredient
+  /** その ID のブロックの `facing` が、形と一緒に回るか */
+  readonly turnsFacing: (id: string) => boolean
 }
 
 /** 形の中の機械（`m`）の位置。なければ null */
@@ -130,7 +132,7 @@ export function structureMismatches(structure: MachineStructure, around: Machine
         const pos = addVec3(around.pos, turnOffset([x - center[0], y - center[1], z - center[2]], turns))
         const want = parsed.get(c)
         const state = around.bp.get(pos)
-        if (want && matchesIngredient(want, state, around.bp.blockEntityAt(pos), turns)) return
+        if (want && matchesIngredient(want, state, around.bp.blockEntityAt(pos), around.turnsFacing(want.id) ? turns : 0)) return
         out.push({ pos, expected: want?.text ?? c, actual: state?.id.toString() ?? null, outside: around.bp.locate(pos) === null })
       }),
     ),

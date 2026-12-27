@@ -12,7 +12,10 @@
       "copycats": "2.2.2+mc.1.18.2-fabric",
       "create-ender-transmission": "2.0.6-1.18.2-fabric",
       "estrogen": "4.1.0+1.18.2-fabric",
-      "create-big-cannons": "5.5.1"
+      "create-big-cannons": "5.5.1",
+      "custom-machinery": "1.18.2-0.8.9",
+      "custom-machinery-create": "1.18.2-1.0.2",
+      "kubejs": "1802.5.5-build.569+fabric"
     }
   },
   "atm10": {

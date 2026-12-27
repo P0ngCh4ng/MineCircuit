@@ -37,6 +37,13 @@ export interface CalcModpack {
    * 持たない実装もあるので省略できる（省略なら、レシピは分からないものとして計算する）
    */
   recipeBook?(): Promise<RecipeBook>
+  /** Modpack に入っている Mod の ID。持たない実装もあるので省略できる（省略なら分からない） */
+  modIds?(): readonly string[]
+  /**
+   * そのブロックが上下にも向くか（ブロック状態の定義の `facing` に up・down がある）。計算の Worker では、設計図にあるブロックだけに答える。
+   * 持たない実装もあるので省略できる（省略なら分からない）
+   */
+  facesVertically?(id: string): boolean
 }
 
 /**

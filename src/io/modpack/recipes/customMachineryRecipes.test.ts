@@ -56,13 +56,29 @@ describe('Custom Machinery のレシピの JSON（#363）', () => {
     expect(recipe?.machine?.requirements[0]).toEqual({ type: 'custommachinery:item', mode: 'input', item: 'x:a', amount: 2 })
   })
 
-  it('[CM-RECIPE] 条件と優先度は省ける。機械・時間・条件が読めなければレシピを読まない', () => {
+  it('[CM-RECIPE] 条件と優先度は省ける。機械・時間が読めなければレシピを読まない', () => {
     expect(read({ machine: 'x:still', time: 5 })?.machine).toEqual({ id: 'x:still', priority: 0, requirements: [] })
     expect(read({ time: 5 })).toBeNull()
     expect(read({ machine: 'x:still', time: '5' })).toBeNull()
     expect(read({ machine: 'x:still', time: Number.NaN })).toBeNull()
-    expect(read({ machine: 'x:still', time: 5, requirements: ['x'] })).toBeNull()
-    expect(read({ machine: 'x:still', time: 5, requirements: [{ mode: 'input' }] })).toBeNull()
+  })
+
+  it('[CM-RECIPE] 種類を読めない条件と、負の数の応力の条件は、その条件だけを飛ばす', () => {
+    const sky = { type: 'custommachinery:sky' }
+    const kept = (requirements: unknown[]) => read({ machine: 'x:still', time: 5, requirements })?.machine?.requirements
+    expect(kept(['x', { mode: 'input' }, sky])).toEqual([sky])
+    const stress = (speed: number, su: number) => ({ type: 'custommachinery:contraption', mode: 'input', speed, stress: su })
+    expect(kept([stress(-1, 1), stress(1, -1), stress(0, 0)])).toEqual([stress(0, 0)])
+  })
+
+  it('[CM-RECIPE][CM-STRUCTURE] 機械のない形と、書き方のない文字がある形は、レシピごと読まない', () => {
+    const shape = (pattern: unknown, keys: unknown) => read({ machine: 'x:still', time: 5, requirements: [{ type: 'structure', pattern, keys }] })
+    expect(shape([['a']], { a: 'x:a' })).toBeNull()
+    expect(shape([['ma?']], { a: 'x:a' })).toBeNull()
+    expect(shape([['ma ']], { a: 'x:a', b: 'x:b' })).not.toBeNull()
+    // 形として読めないものは、計算の側で条件ごと使わない
+    expect(shape([1, ['m']], { a: 'x:a' })).not.toBeNull()
+    expect(shape('m', {})).not.toBeNull()
   })
 })
 
@@ -89,8 +105,8 @@ describe('Custom Machinery の KubeJS（#363）', () => {
       { type: 'custommachinery:energy', mode: 'output', amount: 11 },
       { type: 'custommachinery:energy_per_tick', mode: 'input', amount: 12 },
       { type: 'custommachinery:energy_per_tick', mode: 'output', amount: 13, delay: 0.9 },
-      { type: 'custommachinerycreate:contraption', mode: 'input', speed: 64, stress: 8 },
-      { type: 'custommachinerycreate:contraption', mode: 'output', speed: 32, stress: 0 },
+      { type: 'custommachinery:contraption', mode: 'input', speed: 64, stress: 8 },
+      { type: 'custommachinery:contraption', mode: 'output', speed: 32, stress: 0 },
     ])
   })
 
@@ -127,6 +143,9 @@ describe('Custom Machinery の KubeJS（#363）', () => {
     [`.requireSU('x')`],
     [`.requireStructure('m', {})`],
     [`.requireBlock('x:a', true, 0)`],
+    [`.requireSU(-1, 4)`],
+    [`.requireStructure([['a']], { a: 'x:a' })`],
+    [`.requireBlock(['x:a'], true, 0, 0, 0, 1, 1, 1, 9, '?')`],
   ])('[CM-KUBEJS] 引数を読めない条件（%s）があるレシピは入れずに、数える', (chain) => {
     const { recipe, unsupported } = script(chain)
     expect(recipe).toBeUndefined()

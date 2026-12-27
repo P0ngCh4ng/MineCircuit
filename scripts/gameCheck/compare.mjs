@@ -28,9 +28,15 @@ export function parseBlockData(lines, origin) {
     const pos = [m[1], m[2], m[3]].map((v, k) => Number(v) - origin[k])
     const tag = m[4]
     const speed = /(?:^\{|, )Speed: (-?[\d.]+(?:E-?\d+)?)f/.exec(tag)
-    out.set(pos.join(), { speed: speed ? Number(speed[1]) : 0, ...networkOf(tag) })
+    out.set(pos.join(), { speed: speed ? Number(speed[1]) : 0, ...networkOf(tag), ...(tag.includes('machineID: ') ? { recipe: machineRecipe(tag) } : {}) })
   }
   return out
+}
+
+/** Custom Machinery の機械が動かしているレシピの ID。動いていなければ null */
+function machineRecipe(tag) {
+  if (!/(?:^\{|, )status: "running"/.test(tag)) return null
+  return /craftingManager: \{[^{}]*recipe: "([^"]+)"/.exec(tag)?.[1] ?? null
 }
 
 /** `data get block` の出力から、ワールドの位置 'x,y,z' → 生データの文 を作る */
@@ -129,7 +135,7 @@ export function skipReason(rig, known) {
 /** 応力の値が同じか。計算は小数2桁に丸めて出し、ゲームは float で持つ */
 const near = (game, calc) => Math.abs(game - calc) <= 0.01 + Math.abs(calc) * 1e-6
 
-/** 試験台1つを比べる。expected.blocks は {pos, id, rpm, overloaded, stress, capacity}。breaks は、ゲームでブロックが壊れると計算が出したか */
+/** 試験台1つを比べる。expected.blocks は {pos, id, rpm, overloaded, stress, capacity}、expected.machine は {pos, id, recipe}（ないこともある）。breaks は、ゲームでブロックが壊れると計算が出したか */
 export function compareRig(expected, measured) {
   if (expected.breaks) {
     // 壊れたあとの回転数は、どこから壊れたかで変わる。壊れたかだけを比べる
@@ -154,6 +160,14 @@ export function compareRig(expected, measured) {
     compared += 2
     if (!near(got.stress, b.stress)) differ.push(`${at}：応力はゲーム ${got.stress} SU、計算 ${b.stress} SU`)
     if (!near(got.capacity, b.capacity)) differ.push(`${at}：供給はゲーム ${got.capacity} SU、計算 ${b.capacity} SU`)
+  }
+  // Custom Machinery の機械は、動かしているレシピを比べる
+  if (expected.machine) {
+    const { pos, recipe } = expected.machine
+    const got = measured.get(pos.join())
+    compared++
+    if (!got) differ.push(`機械（${pos.join(', ')}）がゲームでは残っていない`)
+    else if (got.recipe !== recipe) differ.push(`機械（${pos.join(', ')}）のレシピは、ゲーム ${got.recipe ?? 'なし'}、計算 ${recipe ?? 'なし'}`)
   }
   return { id: expected.id, title: expected.title, compared, differ }
 }

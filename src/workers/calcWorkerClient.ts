@@ -2,6 +2,7 @@
 
 import { toSnapshot } from '../calc/blueprintSnapshot'
 import type { CalcModpack } from '../calc/calcPlugin'
+import type { Blueprint } from '../domain/blueprint'
 import type { RecipeBook } from '../io/modpack/recipes'
 import type { CalcBackend, CalcRequest } from '../calc/calcScheduler'
 import type { PluginOutcome } from '../calc/pluginRegistry'
@@ -44,7 +45,7 @@ export class WorkerCalcBackend implements CalcBackend {
         blueprint: toSnapshot(request.blueprint),
         ports: request.ports.map((p) => ({ ...p, pos: [p.pos[0], p.pos[1], p.pos[2]], params: { ...p.params } })),
         mode: request.mode,
-        pack: request.pack ? packInfo(request, this.packKey(request.pack)) : null,
+        pack: request.pack ? packInfo(request, request.pack, this.packKey(request.pack)) : null,
       })
     })
   }
@@ -146,10 +147,19 @@ function emptyRecipeBook(): RecipeBook {
   return { recipes: [], scriptsChangeRecipes: false, itemTags: {} }
 }
 
-function packInfo(request: CalcRequest, packKey: number): PackInfo {
-  const pack = request.pack
-  const namespaces = pack ? [...request.blueprint.namespaces].filter((ns) => pack.hasNamespace(ns)) : []
-  return { namespaces, packKey }
+function packInfo(request: CalcRequest, pack: CalcModpack, packKey: number): PackInfo {
+  const bp = request.blueprint
+  return {
+    namespaces: [...bp.namespaces].filter((ns) => pack.hasNamespace(ns)),
+    packKey,
+    ...(pack.modIds ? { mods: [...pack.modIds()] } : {}),
+    ...(pack.facesVertically ? { verticalFacing: [...blockIds(bp)].filter((id) => pack.facesVertically!(id)) } : {}),
+  }
+}
+
+/** 設計図にあるブロックの ID */
+function blockIds(bp: Blueprint): Set<string> {
+  return new Set(bp.regions.flatMap((r) => r.palette.map((s) => s.id.toString())))
 }
 
 /** 計算の Worker を作る。Worker が使えない環境（テストなど）では null */
