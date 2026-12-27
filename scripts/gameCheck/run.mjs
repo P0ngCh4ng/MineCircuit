@@ -11,7 +11,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { compareItems, compareRig, itemsIn, parseBlockData, rawBlockData, rigOrigin, skipReason } from './compare.mjs'
+import { compareItems, compareRig, itemsIn, lostStates, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -41,8 +41,10 @@ const placements = rigs.flatMap((r) => {
   const runs = r.itemRuns.filter((x) => x.containers.length > 0)
   return runs.length === 0 ? [{ rig: r, run: null, first: true }] : runs.map((run, k) => ({ rig: r, run, first: k === 0 }))
 })
+const rigOrigin = rigGrid(placements.map((p) => p.rig))
 /** 1か所に落とす数と、落としたあとに中身を読む回数（1秒ごと） */
 const DROPS = 3
+const INVENTORIES = new Set(['minecraft:chest', 'minecraft:barrel'])
 const POLLS = 12
 
 // ワールドは毎回作り直す（前の回の結果を残さない）。何もない平らなワールドで、生き物も天気も動かさない
@@ -90,6 +92,8 @@ function waitLine(test) {
   waiters.add(w)
   return Promise.race([line, exited.then((code) => Promise.reject(new Error(`サーバーが終わりました（終了コード ${code}）`)))]).finally(() => waiters.delete(w))
 }
+/** 状態のブロックの位置が expected.json にあるか。回らないブロックは blocks に載らないので、位置が分からない */
+const located = (rig) => (state) => rig.blocks.some((b) => b.id === state.split('[')[0])
 /** ここまでに送った命令がすべて終わるまで待つ */
 let marks = 0
 async function flush() {
@@ -127,8 +131,17 @@ try {
       const at = b.pos.map((v, k) => v + o[k]).join(' ')
       send(`execute if block ${at} ${b.id} run data get block ${at}`)
     }
+    // 確かめる状態が決まっている試験台（tests/verification/stateCoverage.test.ts）は、状態が変わっていないかも見る
+    for (const [k, state] of (r.states ?? []).entries()) {
+      const id = state.split('[')[0]
+      for (const b of r.blocks.filter((x) => x.id === id)) {
+        send(`execute if block ${b.pos.map((v, n) => v + o[n]).join(' ')} ${state} run say minecircuit-state-${i}-${k}-`)
+      }
+    }
     await flush()
-    results.push(compareRig(r, parseBlockData(log.slice(from), o)))
+    const lines = log.slice(from)
+    const held = new Set((r.states ?? []).filter((_, k) => lines.some((l) => l.includes(`minecircuit-state-${i}-${k}-`))))
+    results.push({ ...compareRig(r, parseBlockData(lines, o)), states: r.states ?? [], lost: lostStates((r.states ?? []).filter(located(r)), held), unlocated: (r.states ?? []).filter((s) => !located(r)(s)) })
   }
 
   // 物を落とし、入れ物に届いたかを見る。途中の入れ物は空に戻ることがあるので、1秒ごとに読んで合わせる
@@ -146,10 +159,15 @@ try {
       for (const id of itemsIn(tag)) seen.get(pos).add(id)
     }
   }
-  for (let n = 0; n < DROPS + POLLS; n++) {
+  for (let n = 0; drops.length > 0 && n < DROPS + POLLS; n++) {
     if (n < DROPS) {
       for (const d of drops) {
         const [x, y, z] = d.pos.map((v, k) => v + rigOrigin(d.i)[k])
+        if (INVENTORIES.has(d.id)) {
+          // 落ちてきた物を拾わない入れ物には、中に直に入れる
+          send(`item replace block ${x} ${y} ${z} container.${n} with ${d.item}`)
+          continue
+        }
         send(`summon minecraft:item ${x + 0.5} ${y + 1.2} ${z + 0.5} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},Motion:[0.0,0.0,0.0]}`)
       }
       await flush()
@@ -168,6 +186,11 @@ try {
   console.log(`${setup.title}（Minecraft ${setup.minecraft}）`)
   console.log(`試験台 ${results.length} 個を比べた（値 ${blocks} 個）。違い ${diffs.length} 個。${report.totalSeconds.toFixed(0)} 秒`)
   for (const d of diffs) console.log(`- ${d}`)
+  const lost = results.flatMap((r) => r.lost.map((s) => `${r.id} ${s}`))
+  if (results.some((r) => r.states.length > 0)) console.log(`状態が変わったので、比べたことにならない試験台 ${lost.length} 個`)
+  const unlocated = results.filter((r) => r.unlocated.length > 0).length
+  if (unlocated > 0) console.log(`状態が残ったかを見ていない試験台 ${unlocated} 個（ブロックの位置が expected.json にない）`)
+  for (const s of lost) console.log(`- ${s}`)
   const itemDiffs = items.flatMap((r) => r.differ.map((d) => `${r.id} ${d}`))
   console.log(`物を落とした回 ${items.length} 回、入れ物 ${items.reduce((n, r) => n + r.compared, 0)} 個を比べた。違い ${itemDiffs.length} 個`)
   for (const d of itemDiffs) console.log(`- ${d}`)
