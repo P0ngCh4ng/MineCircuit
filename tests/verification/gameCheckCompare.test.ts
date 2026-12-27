@@ -7,6 +7,7 @@ const line = (pos: string, tag: string) => `[12:00:00] [Server thread/INFO]: ${p
 const rig = (blocks: { rpm: number; overloaded?: boolean }[]) => ({
   id: 'r',
   title: 'r',
+  palette: ['create:shaft', 'minecraft:stone'],
   blocks: blocks.map((b, i) => ({ pos: [i, 1, 0], id: 'create:shaft', overloaded: false, ...b })),
 })
 
@@ -46,9 +47,9 @@ describe('ゲームの値との比較', () => {
   })
 
   it('Mod がない試験台と、人の操作が要る試験台は比べない', () => {
-    const mods = new Set(['minecraft', 'create'])
+    const mods = new Set(['create:shaft'])
     expect(skipReason(rig([{ rpm: 0 }]), mods)).toBeNull()
-    expect(skipReason(rig([{ rpm: 0 }]), new Set(['minecraft']))).toContain('create')
+    expect(skipReason(rig([{ rpm: 0 }]), new Set())).toContain('create')
     expect(skipReason({ ...rig([{ rpm: 0 }]), id: 'power-5-windmill-working' }, mods)).toContain('組み立て')
     expect(skipReason({ ...rig([{ rpm: 0 }]), orderDependent: true }, mods)).toContain('置く順')
   })
@@ -56,6 +57,7 @@ describe('ゲームの値との比較', () => {
   it('入れ物の中の物を読む。ブロック自身の id と空の物は入れない', () => {
     const raw = rawBlockData([line('1, 2, 3', '{id: "create:depot", HeldItem: {Item: {id: "minecraft:stone", Count: 2b}}, Items: [{id: "minecraft:air", Count: 1b}]}')])
     expect(itemsIn(raw.get('1,2,3'))).toEqual(['minecraft:stone'])
+    expect(itemsIn('{id: "minecraft:hopper", Items: [{count: 2, Slot: 0b, id: "minecraft:dirt"}, {id: "minecraft:sand", count: 1}]}')).toEqual(['minecraft:dirt', 'minecraft:sand'])
   })
 
   it('届いた物を比べる。どこにも入らなかった回は比べない', () => {

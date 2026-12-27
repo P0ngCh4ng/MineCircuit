@@ -1,0 +1,145 @@
+// Modpack に合わせた、画面なしの Minecraft サーバーを用意する（servers.json）。計算に関わる Mod だけを入れる。
+//
+//   node scripts/gameCheck/setup.mjs <servers.json の名前> <サーバーのフォルダ> [--accept-eula]
+//
+// - サーバーのフォルダはリポジトリの外に置く。もう用意できていれば、足りない物だけを取り寄せる。
+// - --accept-eula は、利用者が Minecraft の利用規約（https://aka.ms/MinecraftEULA）に同意したときだけ付ける。
+// - 取り寄せ先：Mojang（server.jar）、Fabric か NeoForge、Modrinth（Mod）。どれも公式の配布元。ハッシュを確かめる。
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { unzipSync } from 'fflate'
+
+const PROFILES = JSON.parse(readFileSync(new URL('./servers.json', import.meta.url), 'utf8'))
+const args = process.argv.slice(2)
+const acceptEula = args.includes('--accept-eula')
+const [name, dirArg] = args.filter((a) => !a.startsWith('--'))
+const profile = Object.hasOwn(PROFILES, name ?? '') ? PROFILES[name] : null
+if (!profile || !dirArg) {
+  console.error(`使い方: node scripts/gameCheck/setup.mjs <${Object.keys(PROFILES).join(' | ')}> <サーバーのフォルダ> [--accept-eula]`)
+  process.exit(2)
+}
+const dir = resolve(dirArg)
+mkdirSync(join(dir, 'mods'), { recursive: true })
+
+/** 取り寄せる。URL は公式の配布元だけ。応答が失敗なら止める */
+async function get(url) {
+  const res = await fetch(url, { headers: { 'User-Agent': 'generic-client' } })
+  if (!res.ok) throw new Error(`${url} を取り寄せられません（${res.status}）`)
+  return res
+}
+const json = async (url) => (await get(url)).json()
+
+/** ハッシュを確かめて保存する。同じ物がもうあれば取り寄せない */
+async function download(url, file, algorithm, want) {
+  const hash = (b) => createHash(algorithm).update(b).digest('hex')
+  if (existsSync(file) && hash(readFileSync(file)) === want) return
+  const data = Buffer.from(await (await get(url)).arrayBuffer())
+  if (hash(data) !== want) throw new Error(`${url} のハッシュが合いません`)
+  writeFileSync(file, data)
+}
+
+/** 決めた版の Java。環境変数 JAVA_17・JAVA_21 があれば、それを使う */
+function javaPath(version) {
+  const root = '/usr/lib/jvm'
+  const env = process.env[`JAVA_${version}`]
+  if (env) return env
+  const found = existsSync(root) ? readdirSync(root).find((d) => new RegExp(`^java-${version}-openjdk`).test(d)) : undefined
+  if (!found) throw new Error(`Java ${version} がありません。apt-get install -y openjdk-${version}-jre-headless で入れてください`)
+  return join(root, found, 'bin', 'java')
+}
+
+function run(java, params) {
+  const r = spawnSync(java, params, { cwd: dir, encoding: 'utf8' })
+  if (r.status !== 0) throw new Error(`${params.join(' ')} が失敗しました\n${(r.stdout + r.stderr).slice(-2000)}`)
+}
+
+const MODRINTH = 'https://api.modrinth.com/v2'
+
+/** 版の一覧から、このサーバーで動く物を新しい順に */
+async function versions(project) {
+  const q = `game_versions=${encodeURIComponent(JSON.stringify([profile.minecraft]))}&loaders=${encodeURIComponent(JSON.stringify([profile.loader]))}`
+  return json(`${MODRINTH}/project/${encodeURIComponent(project)}/version?${q}`)
+}
+
+/** servers.json の Mod と、それが必要とする Mod を集める。版を決めていない物は、一番新しい物にする */
+async function resolveMods() {
+  const chosen = new Map()
+  const add = async (project, pinned) => {
+    const list = await versions(project)
+    const v = pinned === null ? list[0] : list.find((x) => x.version_number === pinned)
+    if (!v) throw new Error(`${project} の ${pinned ?? 'この版で動く物'} が Modrinth にありません`)
+    if (chosen.has(v.project_id)) return
+    chosen.set(v.project_id, v)
+    return v
+  }
+  const queue = []
+  for (const [project, pinned] of Object.entries(profile.mods)) queue.push(await add(project, pinned))
+  while (queue.length > 0) {
+    for (const d of queue.shift().dependencies) {
+      if (d.dependency_type !== 'required' || !d.project_id || chosen.has(d.project_id)) continue
+      const v = await add(d.project_id, null)
+      if (v) queue.push(v)
+    }
+  }
+  return [...chosen.values()]
+}
+
+async function installFabric(java) {
+  const manifest = await json('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')
+  const meta = await json(manifest.versions.find((v) => v.id === profile.minecraft).url)
+  await download(meta.downloads.server.url, join(dir, 'server.jar'), 'sha1', meta.downloads.server.sha1)
+  if (!existsSync(join(dir, 'fabric-server-launch.jar'))) {
+    const [installer] = await json('https://meta.fabricmc.net/v2/versions/installer')
+    writeFileSync(join(dir, 'installer.jar'), Buffer.from(await (await get(installer.url)).arrayBuffer()))
+    run(java, ['-jar', 'installer.jar', 'server', '-dir', dir, '-mcversion', profile.minecraft, '-loader', profile.loaderVersion])
+  }
+  return ['-jar', 'fabric-server-launch.jar', 'nogui']
+}
+
+async function installNeoForge(java) {
+  const base = 'https://maven.neoforged.net/releases/net/neoforged/neoforge'
+  const xml = await (await get(`${base}/maven-metadata.xml`)).text()
+  const version = [...xml.matchAll(/<version>([^<]+)<\/version>/g)].map((m) => m[1]).filter((v) => v.startsWith(profile.loaderVersion) && !v.includes('beta')).at(-1)
+  if (!version) throw new Error(`NeoForge ${profile.loaderVersion} がありません`)
+  const argsFile = join('libraries', 'net', 'neoforged', 'neoforge', version, 'unix_args.txt')
+  // インストーラーは途中で失敗しても unix_args.txt を残すので、最後まで終わった印を別に置く
+  const done = join(dir, `installed-${version}`)
+  if (!existsSync(done)) {
+    const url = `${base}/${version}/neoforge-${version}-installer.jar`
+    await download(url, join(dir, 'installer.jar'), 'sha1', (await (await get(`${url}.sha1`)).text()).trim())
+    run(java, ['-jar', 'installer.jar', '--installServer', dir])
+    writeFileSync(done, '')
+  }
+  return [`@${argsFile}`, 'nogui']
+}
+
+const java = javaPath(profile.java)
+const launch = profile.loader === 'fabric' ? await installFabric(java) : await installNeoForge(java)
+const mods = await resolveMods()
+const files = new Set()
+for (const v of mods) {
+  const file = v.files.find((f) => f.primary) ?? v.files[0]
+  // ファイル名は配布元が決めた文字列なので、フォルダの外へ出ないように、使える文字だけにする
+  const safe = `${v.project_id}-${file.filename.replace(/[^\w.+-]/g, '_')}`
+  files.add(safe)
+  await download(file.url, join(dir, 'mods', safe), 'sha512', file.hashes.sha512)
+}
+// 前に入れた、今は使わない版を消す（mods/ はこのスクリプトのもの）
+for (const f of readdirSync(join(dir, 'mods'))) if (!files.has(f)) rmSync(join(dir, 'mods', f), { recursive: true })
+// 入れた Mod のブロックの ID。jar の blockstates のファイル名から取る（中身は開かない）
+const blocks = new Set()
+for (const f of files) {
+  unzipSync(readFileSync(join(dir, 'mods', f)), {
+    filter: (e) => {
+      const m = /^assets\/([^/]+)\/blockstates\/(.+)\.json$/.exec(e.name)
+      if (m) blocks.add(`${m[1]}:${m[2]}`)
+      return false
+    },
+  })
+}
+if (acceptEula) writeFileSync(join(dir, 'eula.txt'), 'eula=true\n')
+writeFileSync(join(dir, 'minecircuit-server.json'), JSON.stringify({ name, title: profile.title, minecraft: profile.minecraft, java, launch, blocks: [...blocks].sort() }, null, 1))
+console.log(`${profile.title}：Minecraft ${profile.minecraft}、Mod ${mods.length} 個`)
+for (const v of mods) console.log(`- ${v.name}（${v.version_number}）`)
