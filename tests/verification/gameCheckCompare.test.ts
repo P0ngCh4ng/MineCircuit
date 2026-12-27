@@ -97,6 +97,9 @@ describe('ゲームの値との比較', () => {
     expect(itemsIn(raw.get('1,2,3'))).toEqual(['minecraft:stone'])
     expect(itemsIn('{Items: [{count: 6, Slot: 0, id: "create:brass_ingot"}], Filter: {count: 1, id: "minecraft:stone"}}')).toEqual(['create:brass_ingot'])
     expect(itemsIn('{id: "minecraft:hopper", Items: [{count: 2, Slot: 0b, id: "minecraft:dirt"}, {id: "minecraft:sand", count: 1}]}')).toEqual(['minecraft:dirt', 'minecraft:sand'])
+    // 物の NBT の中の物は数えない。文字の中のかっこは区切りにしない
+    expect(itemsIn(`{Items: [{Slot: 0b, id: "minecraft:shulker_box", tag: {BlockEntityTag: {Items: [{Slot: 0b, id: "minecraft:dirt", Count: 64b}]}}, Count: 1b}]}`)).toEqual(['minecraft:shulker_box'])
+    expect(itemsIn(`{Items: [{components: {"minecraft:custom_name": '{"text":"it\\'s {"}'}, count: 1, Slot: 0b, id: "minecraft:stick"}]}`)).toEqual(['minecraft:stick'])
   })
 
   it('届いた物を比べる。どこにも入らなかった回は比べない', () => {

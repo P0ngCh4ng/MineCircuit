@@ -6,6 +6,7 @@ import { nbt, type NbtTag, type RawNbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
 import { expectRpm, handInventory, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
+import { SEQUENCE } from '../rigRecipes'
 import { barrel, hopper } from './containers'
 import { eastBelt } from './jamsFluids'
 
@@ -36,6 +37,21 @@ function trackRig(): BlueprintFixture {
     eastBelt(fx, 1, z, 1, 7).place([8, 1, z], 'create:depot', W)
     for (const x of deployers) deployer(fx, [x, 3, z], 'minecraft:iron_nugget')
     press(pressAt, z)
+  }
+  return fx
+}
+
+/** 繰り返しを書いていない組み立て工程（rigRecipes.ts）。プレスを並べたベルト2本 */
+const NO_LOOPS = [
+  { z: 1, presses: 4 },
+  { z: 5, presses: 5 },
+] as const
+
+function noLoopsRig(): BlueprintFixture {
+  const fx = rig().size([9, 5, 8])
+  for (const { z, presses } of NO_LOOPS) {
+    eastBelt(fx, 1, z, 1, 7).place([8, 1, z], 'create:depot', W)
+    for (let x = 2; x < 2 + presses; x++) fx.place([x, 3, z], 'create:mechanical_press', { facing: 'south' }).place([x, 3, z - 1], 'create:creative_motor', { facing: 'south' }, motor(128))
   }
   return fx
 }
@@ -282,5 +298,17 @@ export const ASSEMBLY_RIGS: readonly TestRig[] = [
     steps: ['4つの上のホッパーに土を入れる', '1列目と3列目の下の樽だけに土が入るかを見る'],
     watch: SAVED_VAULTS.map(({ z, from, label }) => ({ pos: [1 + from, 3, z] as Vec3, label })),
     check: () => [],
+  },
+  {
+    id: 'recipe-16-no-loops',
+    issue: 376,
+    title: '組み立て工程：繰り返しを書いていなければ、0.5.1 は 5 回、6.0 は 1 回',
+    rules: ['TP-SEQ-READ'],
+    build: noLoopsRig,
+    dropCount: 1,
+    ports: NO_LOOPS.map(({ z }) => input(`shell-${z}`, [1, 1, z], SEQUENCE.input)),
+    steps: ['2本のベルトの西の端に、オウムガイの殻を1個ずつ置く', '0.5.1 では、北のデポに海洋の心（途中の物）、南のデポにエメラルドが届くかを見る', '6.0 では、どちらのデポにもエメラルドが届くかを見る'],
+    watch: NO_LOOPS.map(({ z, presses }) => ({ pos: [2, 3, z] as Vec3, label: `プレス ${presses} 台の1台目` })),
+    check: (r) => NO_LOOPS.flatMap(({ z }) => expectRpm(r, [2, 3, z], 128)),
   },
 ]

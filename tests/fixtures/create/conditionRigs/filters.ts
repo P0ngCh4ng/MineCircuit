@@ -4,7 +4,8 @@
 import { nbt, type NbtTag, type RawNbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
-import { itemInput, rig, RIG_DATA_VERSION, type TestRig, W } from '../rigHelpers'
+import { expectRpm, itemInput, motor, rig, RIG_DATA_VERSION, type TestRig, W } from '../rigHelpers'
+import { NBT_MILLS } from '../rigRecipes'
 import { barrel, hopper } from './containers'
 
 /** フィルターの物を、版（modern は 1.21.1）に合わせて作る */
@@ -107,6 +108,26 @@ const ATTRIBUTES: readonly FilterColumn[] = [
   single('色', color(14, 'red'), ['minecraft:red_wool', 'minecraft:blue_wool']),
 ]
 
+/** 物の NBT で決まる属性。名前は NBT_MILLS の名前 */
+const NBT_ATTRIBUTES: Record<string, Attribute> = {
+  enchanted: trait('ENCHANTED'),
+  max_enchanted: trait('MAX_ENCHANTED'),
+  renamed: trait('RENAMED'),
+  damaged: trait('DAMAGED'),
+  badly_damaged: trait('BADLY_DAMAGED'),
+  has_enchant: { old: { has_enchant: nbt.compound({ id: nbt.string('minecraft:sharpness') }) }, type: 'has_enchant', value: nbt.string('minecraft:sharpness') },
+  has_name: { old: { has_name: nbt.compound({ name: nbt.string('Bob') }) }, type: 'has_name', value: nbt.string('Bob') },
+  book_author: { old: { book_author: nbt.compound({ author: nbt.string('Bob') }) }, type: 'book_author', value: nbt.string('Bob') },
+  book_copy: { old: { book_copy: nbt.compound({ generation: nbt.int(1) }) }, type: 'book_copy', value: nbt.int(1) },
+  ...Object.fromEntries(
+    ['empty', 'partial', 'full'].map((level) => [
+      `shulker_${level}`,
+      { old: { shulker_level: nbt.compound({ id: nbt.string(level) }) }, type: 'shulker_fill_level', value: nbt.string(level) },
+    ]),
+  ),
+  firework_color: color(14, 'red'),
+}
+
 const at = (i: number): number => 1 + i * 2
 
 /** ホッパー → 樽 (1,2,z) → フィルターを付けたスマートシュート → 樽 (1,0,z)。通らない物は上の樽に残る */
@@ -115,6 +136,21 @@ function filterRig(columns: readonly FilterColumn[], modern: boolean): Blueprint
   columns.forEach(({ filter }, i) => {
     const z = at(i)
     barrel(barrel(hopper(fx, [1, 3, z]), [1, 2, z]), [1, 0, z]).place([1, 1, z], 'create:smart_chute', { powered: 'false', ...W }, nbt.compound({ id: nbt.string('create:smart_chute'), Filter: filter(modern), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) }))
+  })
+  return fx
+}
+
+/** ホッパー → 石臼 (1,2,z) → フィルターを付けたスマートシュート → 樽 (1,0,z)。石臼は、NBT で合う物と合わない物を1つずつ作る */
+function nbtFilterRig(dataVersion = RIG_DATA_VERSION): BlueprintFixture {
+  const fx = rig().size([4, 4, NBT_MILLS.length * 2 + 1])
+  NBT_MILLS.forEach(({ name }, i) => {
+    const z = at(i)
+    const filter = attributeFilter('whitelist_disj', [NBT_ATTRIBUTES[name]!])(dataVersion > RIG_DATA_VERSION)
+    barrel(hopper(fx, [1, 3, z]), [1, 0, z])
+      .place([1, 2, z], 'create:millstone', {})
+      .place([1, 1, z], 'create:smart_chute', { powered: 'false', ...W }, nbt.compound({ id: nbt.string('create:smart_chute'), Filter: filter, FilterAmount: nbt.int(64), UpTo: nbt.byte(1) }))
+      .place([2, 2, z], 'create:cogwheel', { axis: 'y', ...W })
+      .place([2, 1, z], 'create:creative_motor', { facing: 'up' }, motor(128))
   })
   return fx
 }
@@ -136,4 +172,15 @@ function filterTestRig(id: string, title: string, rules: readonly string[], colu
 export const FILTER_RIGS: readonly TestRig[] = [
   filterTestRig('filter-1-lists', 'リストフィルターで、通る物と通らない物', ['TP-FILTER'], LISTS),
   filterTestRig('filter-2-attributes', '属性フィルターで、通る物と通らない物', ['TP-FILTER-ATTRIBUTE'], ATTRIBUTES),
+  {
+    id: 'filter-3-nbt',
+    issue: 376,
+    title: '属性フィルターで、NBT によって通る物と通らない物',
+    rules: ['TP-FILTER-ATTRIBUTE'],
+    build: nbtFilterRig,
+    ports: NBT_MILLS.map(({ name, input }, i) => ({ ...itemInput([1, 3, at(i)], input, 0.1), id: name })),
+    steps: NBT_MILLS.map(({ name, input, match, miss }, i) => `${i + 1}列目（${name}）：上のホッパーに ${input} を入れると、${match.item} だけが下の樽に届き、${miss.item} は石臼に残るかを見る`),
+    watch: NBT_MILLS.map(({ name }, i) => ({ pos: [1, 2, at(i)] as Vec3, label: name })),
+    check: (r) => NBT_MILLS.flatMap((_, i) => expectRpm(r, [1, 2, at(i)], -128)),
+  },
 ]
