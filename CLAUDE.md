@@ -13,7 +13,7 @@
 | [docs/create-throughput.md](docs/create-throughput.md) | Createの輸送量と処理時間の規則。ベルト・アーム・ファンネル・機械、レシピの読み方 |
 | [docs/create-addons.md](docs/create-addons.md) | Create のアドオン（Copycats+・Ender Transmission・Estrogen・Big Cannons）の計算の規則と数値 |
 | [docs/custom-machinery.md](docs/custom-machinery.md) | Custom Machinery の機械（Create Astral 独自の機械）の計算の規則。レシピ、周りの形、応力 |
-| [docs/verification.md](docs/verification.md) | 計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
+| [docs/verification.md](docs/verification.md) | 機能を「完了」と呼ぶ基準と、計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
 | [docs/create-verification.md](docs/create-verification.md) | Create の計算の確かめ方。対象の版、一覧の置き場所、試験台、今の状態 |
 | [prototype/index.html](prototype/index.html) | UIプロトタイプ。1ファイルの参考実装 |
 
@@ -194,6 +194,8 @@ Tauri の API（`@tauri-apps/*`）を import してよいのは `src/io/tauri/` 
 ### 作業が終わったら
 
 次の3つまでやって、作業の終わりとする。
+
+これは Issue の作業の終わりで、機能の「完了」とは別。機能を「完了」と呼んでよいのは、docs/verification.md「完了の基準」を満たしたときだけ。それまでは「実装済み」と書く。
 
 1. **PR をマージする。** `test`・`typecheck`・`lint`・`build` と CI がすべて通っていることを確かめてから、main に squash でマージする。main と衝突していたら、最新の main に揃え直してからマージする。
 2. **Issue を閉じる。** PR の `Closes #<番号>` で閉じたことを確かめる。完了の条件のうち手作業の確認（ゲームや実物の Modpack で試すなど）が残る Issue は閉じずに、何が残っているかを Issue にコメントで書く。そのときの PR は `Closes` ではなく `Refs #<番号>` にする。
