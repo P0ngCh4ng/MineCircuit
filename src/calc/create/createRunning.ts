@@ -26,6 +26,7 @@ import { AXES, directionAxis, isPositive } from './kineticBlocks'
 import { DEFAULT_FLUID_RANGES, spoutFluid } from './spoutDrain'
 import { faceKey, PipePressure, type PipeFace, type PumpSpeed } from './pipePressure'
 import { smartPipeAxis, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
+import { createVersionOf } from './createVersion'
 import { engineAttachedDirection } from './steamBoiler'
 
 export { engineAttachedDirection }
@@ -215,6 +216,7 @@ const WATER_ISSUES: Readonly<Record<'filtered' | 'no-pump' | 'no-water' | 'none'
   none: 'ボイラーに水を入れる管がありません。タンクに管かポンプをつなぎ、水を入れ続けてください',
 }
 
+const CREATIVE_TANK_ENGINE = 'Create 6 では、クリエイティブの流体タンクに付けた蒸気エンジンは回りません。流体タンクに付けてください'
 
 /**
  * 保存された powered_shaft を回す蒸気エンジンがあるか（ST-SOURCE-STEAM-ENGINE-VALID。PoweredShaftBlock.stillValid）。
@@ -411,6 +413,12 @@ export function runningSteamEngines(
     else if (active === 0) efficiency = 0
     else efficiency = n <= level ? 1 : level / n
     efficiency = Math.max(0, Math.min(1, efficiency))
+
+    // Create 6 のエンジンは、付いた先が流体タンクのときだけ動く。クリエイティブの流体タンクでは回らない（SteamEngineBlockEntity.isValid）
+    if (group.creative && createVersionOf(bp) === '6.0') {
+      for (const { pos } of engines) issues.push({ pos, message: CREATIVE_TANK_ENGINE })
+      continue
+    }
 
     // エンジンが回す軸と向き
     for (const engine of engines) {

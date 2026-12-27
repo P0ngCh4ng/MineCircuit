@@ -18,13 +18,13 @@ export function burner(fx: BlueprintFixture, pos: Vec3, blaze: Burner): Blueprin
   return fx.place(pos, 'create:blaze_burner', { blaze, facing: 'north' }, nbt.compound({ id: nbt.string('create:blaze_heater'), ...fuel }))
 }
 
-/** ベイスン (1,1,z) と2段上のミキサー。東の小歯車を、上を向いたモーター（128 RPM）が回す */
-export function mixer(fx: BlueprintFixture, z: number, filter?: string): BlueprintFixture {
+/** ベイスン (1,1,z) と2段上のミキサー。東の小歯車を、上を向いたモーターが回す */
+export function mixer(fx: BlueprintFixture, z: number, filter?: string, rpm = 128): BlueprintFixture {
   const data: RawNbt | undefined = filter
     ? nbt.compound({ id: nbt.string('create:basin'), Filter: nbt.compound({ id: nbt.string(filter), Count: nbt.byte(1) }) })
     : undefined
   return fx
-    .place([2, 2, z], 'create:creative_motor', { facing: 'up' }, motor(128))
+    .place([2, 2, z], 'create:creative_motor', { facing: 'up' }, motor(rpm))
     .place([2, 3, z], 'create:cogwheel', { axis: 'y', ...W })
     .place([1, 3, z], 'create:mechanical_mixer', {})
     .place([1, 1, z], 'create:basin', { facing: 'down' }, data)

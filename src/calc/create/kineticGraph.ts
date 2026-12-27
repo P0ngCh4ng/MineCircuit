@@ -441,6 +441,21 @@ export class KineticGraph {
     return factors
   }
 
+  /**
+   * 2つの面の間を切っているブロックのうち、つないだ側（軸の正の側）が止まっていて、切った側の隣が回っているものと、その隣。
+   * ゲームでは、回転が入ってきた側と同じ回転数で回る（ST-FACE-CLUTCH）
+   */
+  private cutNeighbors(theoretical: readonly number[]): Map<number, number> {
+    const result = new Map<number, number>()
+    this.nodes.forEach(({ pos, shape: { cutFace } }, i) => {
+      if (!cutFace || theoretical[i] !== 0) return
+      const side = posKey(addVec3(pos, directionVector(cutFace)))
+      const from = this.nodes.findIndex((o) => o.portId === null && posKey(o.pos) === side && o.shaftFaces.includes(oppositeDirection(cutFace)))
+      if (from !== -1) result.set(i, from)
+    })
+    return result
+  }
+
   evaluate(settings: KineticSettings): KineticEvaluation {
     const n = this.nodes.length
     const issues: CalcIssue[] = [...this.buildIssues]
@@ -633,16 +648,18 @@ export class KineticGraph {
       }
     })
 
-    const nodes: NodeResult[] = this.nodes.map((_node, i) => {
-      const net = networks[nodeNetwork[i]]
-      const own = theoretical[i] * ownFactor[i]
+    const cut = this.cutNeighbors(theoretical)
+    const nodes: NodeResult[] = this.nodes.map(({ shape }, i) => {
+      const from = cut.get(i)
+      const net = networks[nodeNetwork[from ?? i]]
+      const own = from === undefined ? theoretical[i] * ownFactor[i] : theoretical[from] * faceFactor(this.nodes[from].shape, oppositeDirection(shape.cutFace!))
       const speed = net.overloaded ? 0 : own
       return {
         speed,
         theoreticalSpeed: own,
         stress: stressOf(i),
         network: nodeNetwork[i],
-        speedSource: factorSource[group[i]],
+        speedSource: factorSource[group[from ?? i]],
       }
     })
 

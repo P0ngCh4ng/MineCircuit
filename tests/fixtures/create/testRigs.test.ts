@@ -6,6 +6,7 @@ import { CATALOGS } from '../../verification/createBlockCatalog'
 import { TEST_RIGS } from './testRigs'
 
 const catalog = CATALOGS.find((c) => c.name === 'create-0.5.1-fabric')!
+const catalog6 = CATALOGS.find((c) => c.name === 'create-6.0.10')!
 
 /**
  * blockstates には書かれていないが、ゲームが保存するプロパティ。
@@ -38,12 +39,12 @@ describe('試験台', () => {
 
   for (const rig of TEST_RIGS) {
     describe(rig.id, () => {
-      it('Create のブロックは、0.5.1 の一覧にあり、blockstates のプロパティをすべて持つ（ほかに持つのは waterlogged だけ）', () => {
+      it('Create のブロックは、0.5.1（Create 6 だけの試験台は 6.0.10）の一覧にあり、blockstates のプロパティをすべて持つ（ほかに持つのは waterlogged だけ）', () => {
         const problems: string[] = []
         for (const r of rig.build().toBlueprint().regions) {
           r.forEachBlock((x, y, z, s) => {
             if (s.id.namespace !== 'create') return
-            const entry = catalog.blocks[s.id.toString()]
+            const entry = (rig.onlyCreate6 ? catalog6 : catalog).blocks[s.id.toString()]
             if (!entry) {
               problems.push(`${x},${y},${z} ${s.id} は一覧にない`)
               return

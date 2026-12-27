@@ -353,6 +353,24 @@ describe('KineticGraph：つながりの規則', () => {
     expect(evaluate(build('create:clutch', 'true')).speed([2, 0, 0])).toBe(0)
   })
 
+  it('[ST-FACE-CLUTCH][ST-FACE-SEQUENCED-GEARSHIFT] 切れているブロック自身は、入ってきた側と同じ回転数で回る', () => {
+    const line = (block: string, props: Record<string, string>, fill: (fx: ReturnType<typeof blueprintFixture>) => void) => {
+      const fx = blueprintFixture().place([1, 0, 0], block, props)
+      fill(fx)
+      return evaluate(fx.toBlueprint()).speed([1, 0, 0])
+    }
+    for (const [block, props] of [
+      ['create:clutch', { axis: 'x', powered: 'true' }],
+      ['create:sequenced_gearshift', { axis: 'x', vertical: 'false', state: '0' }],
+    ] as const) {
+      expect(line(block, props, (fx) => fx.place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, scroll(16))), block).toBe(16)
+      expect(line(block, props, (fx) => fx.place([2, 0, 0], 'create:creative_motor', { facing: 'west' }, scroll(16))), block).toBe(-16)
+      // 軸の口がこちらを向いていない隣からは回らない
+      expect(line(block, props, (fx) => fx.place([0, 0, 0], 'create:creative_motor', { facing: 'west' }, scroll(16))), block).toBe(0)
+      expect(line(block, props, () => {}), block).toBe(0)
+    }
+  })
+
   it('[ST-REDSTONE-SAVED] 保存した信号の状態で切る・逆にする・比を変える・台車を回すときと、状態がないときは仮定に載せる', () => {
     const outside = '信号の源が設計図の外なら、置いた所では変わる'
     // 範囲外の仮定（OUT_OF_RANGE_NOTE）は除いて見る
