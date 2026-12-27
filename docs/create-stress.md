@@ -765,7 +765,7 @@ Create の `KineticNetwork.calculateCapacity` は、動力源の **生む回転�
 | `TF-NBT-BELT-CONTROLLER` | `belt` | `Controller` | ワールド座標 | 変えない。スキーマティキャノンはベルトの生データを使わず、ベルトを組み直す（`BeltConnectorItem.createBelts`） |
 | `TF-NBT-CONTROLLER` | `fluid_tank`・`item_vault` | `Controller`、`LastKnownPos` | ワールド座標 | 変えない。置くときにゲームが作り直す |
 | `TF-NBT-SOURCE` | すべての回るブロック | `Source` | ワールド座標 | 変えない。ゲームが計算し直す |
-| `TF-NBT-ENGINE-POS` | `powered_shaft` | `EnginePos` | 相対 | 変えない。エンジンが毎 tick 入れ直す |
+| `TF-NBT-ENGINE-POS` | `powered_shaft` | `EnginePos` | 相対 | 変えない。エンジンが毎 tick 入れ直す。スキーマティキャノンは `powered_shaft` を置かないので、印刷するとそこが空く |
 
 - `TF-NBT-POS-FORM` 位置の形（int 配列 `[x, y, z]` か compound `{X, Y, Z}`）は、元の形のまま書く。
 - `TF-NBT-OUTSIDE` 相対位置の相手が範囲の外なら、回しても相手は動かないので、操作の警告に出す（docs/design.md）。
