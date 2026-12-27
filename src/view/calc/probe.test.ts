@@ -136,13 +136,12 @@ describe('プローブとネットのハイライト（Create の応力で）', 
     setActivePinia(createPinia())
   })
 
-  async function setup() {
+  async function setup(bp = line()) {
     const pinia = createPinia()
     setActivePinia(pinia)
     const calc = useCalcStore()
     calc.setBackend(new InlineCalcBackend(createBuiltinRegistry()), { delayMs: 0 })
     const session = useDocumentSession()
-    const bp = line()
     // useProbeTool は setup の中で呼ぶので、部品の中で呼ぶ
     const wrapper = mount(
       defineComponent({
@@ -220,12 +219,16 @@ describe('プローブとネットのハイライト（Create の応力で）', 
   })
 
   it('ゲームの値とまだ比べていない数値にだけ、「ゲームで未確認」の印を出す', async () => {
-    const { tools, wrapper } = await setup()
+    const chute = blueprintFixture().place([0, 0, 0], 'create:chute', { facing: 'down' }).place([1, 0, 0], 'create:andesite_funnel', { facing: 'up' })
+    const { tools, wrapper } = await setup(chute.toBlueprint())
     tools.setTool('probe')
-    tools.click({ pos: [3, 0, 0], empty: false })
-    await flushPromises()
-    const marked = wrapper.findAll('.values li').filter((li) => li.find('.unverified').exists())
-    expect(marked.map((li) => li.find('.label').text())).toEqual(['処理時間'])
+    const marked = async (pos: Vec3) => {
+      tools.click({ pos, empty: false })
+      await flushPromises()
+      return wrapper.findAll('.values li').map((li) => [li.find('.label').text(), li.find('.unverified').exists()])
+    }
+    expect(await marked([0, 0, 0])).toEqual([['輸送量', true]])
+    expect(await marked([1, 0, 0])).toEqual([['輸送量', false]])
   })
 
   it('別の設計図を開いたら強調を消す', async () => {

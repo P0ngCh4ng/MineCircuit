@@ -393,7 +393,7 @@ describe('デプロイヤー・ファンネル', () => {
       .place([3, 1, 0], 'minecraft:barrel', { facing: 'up' }, chest)
       .place([2, 1, 0], 'create:andesite_belt_funnel', { facing: 'west', shape: 'pushing', powered: 'false' })
       .place([0, 0, 0], 'create:depot')
-    const { result } = trace(fx, [port([3, 1, 0], 'minecraft:coal')], { '2,0,0': 16, '1,0,0': 16 })
+    const { result } = trace(fx, [port([3, 1, 0], 'minecraft:coal')], { '2,0,0': 32, '1,0,0': 32 })
     expect(sinkOf(result, '3,1,0', 'minecraft:coal')).toBe(0)
     expect(rateOf(result, '2,0,0', 'minecraft:coal')).toBe(1)
     expect(sinkOf(result, '0,0,0', 'minecraft:coal')).toBe(1)

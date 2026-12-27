@@ -23,8 +23,18 @@ export const TICKS_PER_SECOND = 20
 export const STACK_SIZE = 64
 /** シュートを重力で落ちる速さ（マス/秒） */
 export const CHUTE_GRAVITY_SPEED = 4
-/** プレスの1回の動き（PressingBehaviour.CYCLE） */
-export const PRESS_CYCLE = 240
+/** プレスの1回の動きの半分。下りきると押し、同じだけ上がって終わる（PressingBehaviour.CYCLE の半分） */
+const PRESS_HALF = 120
+/** ベルトが1 tick に進むのは |回転数| / 480 ブロック */
+const BELT_BLOCK = 480
+/** 機械アームが置く先を見直す間隔（tick） */
+const ARM_RECHECK_TICKS = 11
+/** シュートが上の入れ物から1回に取る数（ChuteBlockEntity.getExtractionAmount） */
+export const CHUTE_AMOUNT = 16
+/** シュートが、入れた物を下へ出して、次の物を受け取れるまでの tick（1 tick に 0.2 ブロック） */
+export const CHUTE_PASS_TICKS = 7
+/** シュートの真ん中で待っている物が、下のベルトが空いてから載るまでの tick */
+export const CHUTE_TO_BELT_TICKS = 2
 /** ミキサーの、下ろす・上げる動きの tick */
 export const MIXER_MOVE_TICKS = 20
 /** デプロイヤーの、伸びる・縮む・待つ量 */
@@ -122,13 +132,30 @@ export function beltSpeed(rpm: number): number {
   return Math.abs(rpm) / 24
 }
 
+/** ベルトの上の物が1ブロック進む tick。前の物との間が1ブロックなので、次の物が着くまでの時間になる */
+export function beltGapTicks(rpm: number): number {
+  return ceil(BELT_BLOCK / Math.abs(rpm))
+}
+
 /**
- * 機械アームの1往復の tick。移動2回と、置く先・取る先を探す2回。探す間も進み具合が 1 に着くまで待つので、
- * 移動1回分（N tick）ずつかかる。置く先を探すのは、11 tick ごとの見直しで N/2 で終わることもある（短くて 3.5N）。ここでは長い方の 4N
+ * ファンネル・シュート・機械が、ベルトの同じ所に次の物を載せられるまでの tick。前の物が1ブロックを超えて進むまで待つ。
+ * 載せた物は次の tick から動くので、1 tick 足す
+ */
+export function beltEntryTicks(rpm: number): number {
+  return Math.floor(BELT_BLOCK / Math.abs(rpm)) + 2
+}
+
+/**
+ * 機械アームの1往復の tick の平均。移動2回と、取る先・置く先を探す2回で、どれも移動1回分（N tick）かかる。
+ * ただし置く先を探すのは、進み具合が半分を過ぎたあとの、11 tick ごとの見直しでも終わる
  */
 export function armRoundTripTicks(rpm: number): number | null {
   const n = armMoveTicks(rpm)
-  return n === null ? null : 4 * n
+  if (n === null) return null
+  const half = ceil(n / 2)
+  let wait = 0
+  for (let t = 0; t < ARM_RECHECK_TICKS; t++) wait += Math.min(n - half, t)
+  return 3 * n + half + wait / ARM_RECHECK_TICKS
 }
 
 /** 機械アームの移動1回分（N）の tick。物を持って運ぶのはこの1回 */
@@ -138,9 +165,14 @@ export function armMoveTicks(rpm: number): number | null {
   return ceil(ARM_MOVE / step)
 }
 
+/** ファンネルが取り出す間隔（tick）。設定の間隔 timer を数え終えた次の tick に取り出す */
+export function funnelTicks(timer: number): number {
+  return Math.max(0, timer) + 1
+}
+
 /** ファンネルの輸送量の上限（個/秒） */
 export function funnelItemsPerSecond(amount: number, timer: number): number {
-  return (amount * TICKS_PER_SECOND) / Math.max(1, timer)
+  return (amount * TICKS_PER_SECOND) / funnelTicks(timer)
 }
 
 /** プレスが1 tick に進む量 */
@@ -150,10 +182,10 @@ export function pressTickSpeed(rpm: number): number {
   return Math.floor(1 + (60 - 1) * Math.min(s / 512, 1))
 }
 
-/** プレスの1回の tick */
+/** プレスの1回の tick。下りきった所で一度止まり、240 を超えた次の tick に終わる */
 export function pressCycleTicks(rpm: number): number | null {
   const v = pressTickSpeed(rpm)
-  return v === 0 ? null : Math.ceil(PRESS_CYCLE / v)
+  return v === 0 ? null : Math.ceil(PRESS_HALF / v) + Math.floor(PRESS_HALF / v) + 2
 }
 
 /** ミキサーの混ぜる時間 P（tick）。duration はレシピの処理時間（0 なら r = 1） */
@@ -165,17 +197,32 @@ export function mixerMixingTicks(rpm: number, duration: number): number | null {
   return clamp(p, 1, 512)
 }
 
+/** 材料が続くときに、ミキサーが1回にかける tick。下ろしたまま、次を混ぜ始める */
+export function mixerRepeatTicks(rpm: number, duration: number): number | null {
+  const p = mixerMixingTicks(rpm, duration)
+  return p === null ? null : p + 1
+}
+
+/**
+ * 毎回上げ下ろしするミキサーの1回の tick。混ぜ終えたときに次の液体が足りないと、続けて混ぜられない。
+ * refill は液体が溜まるまでの tick で、上げる動きの間も溜まる
+ */
+export function mixerRefillTicks(rpm: number, duration: number, refill: number): number | null {
+  const p = mixerMixingTicks(rpm, duration)
+  return p === null ? null : MIXER_MOVE_TICKS + p + Math.max(MIXER_MOVE_TICKS, refill)
+}
+
 /** ミキサーの1回の tick（下ろす + 混ぜる + 上げる） */
 export function mixerCycleTicks(rpm: number, duration: number): number | null {
   const p = mixerMixingTicks(rpm, duration)
   return p === null ? null : MIXER_MOVE_TICKS + p + MIXER_MOVE_TICKS
 }
 
-/** 石臼が1個にかける tick */
+/** 石臼が1個にかける tick。物を見つけて時間を決める 1 tick を含む */
 export function millstoneTicks(rpm: number, duration: number): number | null {
   if (Math.abs(rpm) === 0) return null
   const step = clamp(Math.floor(Math.abs(rpm) / 16), 1, 512)
-  return Math.max(1, Math.ceil(duration / step))
+  return Math.max(1, Math.ceil(duration / step)) + 1
 }
 
 /** 粉砕ホイールが count 個のスタックを処理して外に出すまでの tick（1 tick ずつ数える） */
@@ -202,6 +249,12 @@ export function crushingTicks(rpm: number, duration: number, count: number): num
     ticks++
   } while (remaining > 0)
   return ticks
+}
+
+/** 材料が続くときに、粉砕ホイールが count 個にかける tick。出し終えた次の tick に次の物が入る。outlet は、2種類目からの物が出るのを待つ tick */
+function crusherRepeatTicks(rpm: number, duration: number, count: number, outlet: number): number | null {
+  const ticks = crushingTicks(rpm, duration, count)
+  return ticks === null ? null : ticks + 1 + outlet
 }
 
 /** ソーが count 個のスタックを処理し終えるまでの tick */
@@ -236,10 +289,20 @@ export function sawPassPerMinute(rpm: number, bulkCutting: boolean): number | nu
   return ticks === null ? null : perMinuteOf(ticks) * (bulkCutting ? STACK_SIZE : 1)
 }
 
+/** デプロイヤーがベルトやデポの上の物を1個処理する、伸びる tick。縮むのも同じだけかかる */
+export function deployerStrokeTicks(rpm: number): number | null {
+  return Math.abs(rpm) === 0 ? null : Math.ceil(DEPLOYER_EXTEND / deployerSpeed(rpm)) + 1
+}
+
+/** デプロイヤーが1 tick に進む量 */
+function deployerSpeed(rpm: number): number {
+  return Math.floor(clamp(Math.abs(rpm) * 2, 8, 512))
+}
+
 /** デプロイヤーの1回の動作の tick（伸びる・縮む・待つ） */
 export function deployerCycleTicks(rpm: number): number | null {
   if (Math.abs(rpm) === 0) return null
-  const v = Math.floor(clamp(Math.abs(rpm) * 2, 8, 512))
+  const v = deployerSpeed(rpm)
   return 2 * Math.ceil(DEPLOYER_EXTEND / v) + Math.ceil(DEPLOYER_WAIT / v)
 }
 
@@ -401,24 +464,46 @@ function tieAssumption(name: string, item: string, matches: readonly ProcessingR
     : `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、材料の数が最も多い（${count} 個）${match.id} を使った（ほかの材料がそろわなければ、ゲームは次のレシピを使う）`
 }
 
+/** ベルトの上のプレスが、続けて来る物を1個処理する tick */
+function pressOverBelt(rpm: number, beltGap: number): number | null {
+  const press = pressCycleTicks(rpm)
+  return press === null ? null : press + Math.max(0, beltGap - 1)
+}
+
+/** ベルトの上のデプロイヤーが、続けて来る物を1個処理する tick。伸びきると物を放し、縮む間に次の物が来る */
+function deployerOverBelt(rpm: number, beltGap: number): number | null {
+  const stroke = deployerStrokeTicks(rpm)
+  return stroke === null ? null : stroke + Math.max(stroke, beltGap)
+}
+
 /**
  * 機械が1分に処理できる個数（docs/create-throughput.md「機械の処理時間」）。物の通り道で「処理が追いつかない」を調べるのに使う。
- * 粉砕ホイールは、まとめて入れたときの方が速いので、上限として 64 個まとめての値を使う。ソーは bulkCutting のときだけ 64 個まとめて（TP-SAW-BULK）。
+ * 粉砕ホイールは、まとめて入れたときの方が速いので、一度に入る数 lump（分からなければ 64 個）で計算する。ソーは bulkCutting のときだけ 64 個まとめて（TP-SAW-BULK）。
+ * beltGap は、ベルトの上の機械へ次の物が着くまでの tick（beltGapTicks）。ベルトの上でなければ 0（TP-BELT-MACHINE-GAP）。
  * 機械でない・止まっているなら null
  */
-export function machineCapacityPerMinute(path: string, rpm: number, duration: number, bulkPressing: boolean, bulkCutting = false): number | null {
+export function machineCapacityPerMinute(
+  path: string,
+  rpm: number,
+  duration: number,
+  bulkPressing: boolean,
+  bulkCutting = false,
+  lump = STACK_SIZE,
+  beltGap = 0,
+): number | null {
   const per = (ticks: number | null, count = 1): number | null => (ticks === null ? null : perMinuteOf(ticks) * count)
   switch (path) {
     case 'mechanical_press':
-      return per(pressCycleTicks(rpm), bulkPressing ? STACK_SIZE : 1)
+      // 押し終えて上がりきるまで物を止める。放した tick から、次の物が進み始める
+      return per(pressOverBelt(rpm, beltGap), bulkPressing ? STACK_SIZE : 1)
     case 'deployer':
-      return per(deployerCycleTicks(rpm))
+      return per(deployerOverBelt(rpm, beltGap))
     case 'mechanical_mixer':
-      return per(mixerCycleTicks(rpm, duration))
+      return per(mixerRepeatTicks(rpm, duration))
     case 'millstone':
       return per(millstoneTicks(rpm, duration))
     case 'crushing_wheel':
-      return per(crushingTicks(rpm, duration, STACK_SIZE), STACK_SIZE)
+      return per(crusherRepeatTicks(rpm, duration, lump, beltGap), lump)
     case 'mechanical_saw':
       // ソーは設定の bulkCutting が false なら1個ずつ（TP-SAW-BULK）
       return bulkCutting ? per(sawTicks(rpm, duration, STACK_SIZE), STACK_SIZE) : per(sawTicks(rpm, duration, 1))
@@ -515,7 +600,7 @@ export function kineticThroughputValues(pos: Vec3, id: string, rotation: Kinetic
         createNumber({
           label,
           value: resolved(
-            `1往復 ${seconds(ticks)} 秒（${ticks} tick）。1個ずつ ${formatRate(perSecond)} 個/秒、64 個ずつ ${formatRate(perSecond * STACK_SIZE)} 個/秒`,
+            `1往復 平均 ${seconds(ticks)} 秒（${formatRate(ticks)} tick）。1個ずつ ${formatRate(perSecond)} 個/秒、64 個ずつ ${formatRate(perSecond * STACK_SIZE)} 個/秒`,
             rotation.source,
           ),
         }, ['TP-ARM-RATE']),
@@ -544,11 +629,12 @@ export function kineticThroughputValues(pos: Vec3, id: string, rotation: Kinetic
       // 届く物で材料が全部そろうなら、物の通り道が選んだレシピ（TP-BASIN-SUPPLIED）
       const recipe = env.pathSteps?.(basinPos)[0] ?? recipeFor('mixing', itemsFor([basinPos], () => [...findItemIds(basin), ...findItemIds(be)], env), pos, env)
       const ticks = mixerCycleTicks(rpm, recipe.duration.value)!
+      const repeat = mixerRepeatTicks(rpm, recipe.duration.value)!
       return [
         createNumber({
           label,
           value: resolved(
-            `${ticksText(ticks)}で1回。${formatRate(perMinuteOf(ticks))} 回/分`,
+            `${ticksText(ticks)}で1回。材料が続けば ${ticksText(repeat)}ごとに1回、${formatRate(perMinuteOf(repeat))} 回/分`,
             weakerSource(rotation.source, recipe.duration.source),
           ),
         }, ['TP-MIXER-TIME', ...recipeTimeRules(recipe)]),
@@ -608,7 +694,7 @@ export function staticThroughputValues(pos: Vec3, id: string, env: ThroughputEnv
       createNumber({
         label: '輸送量',
         value: resolved(
-          `${formatRate(perSecond)} 個/秒（入れ物から取り出すとき。${formatNumber(timer.value)} tick ごとに ${formatNumber(amount.value)} 個）`,
+          `${formatRate(perSecond)} 個/秒（入れ物から取り出すとき。${formatNumber(funnelTicks(timer.value))} tick ごとに ${formatNumber(amount.value)} 個）`,
           weakerSource(amount.source, timer.source),
         ),
       }, ['TP-FUNNEL-RATE']),

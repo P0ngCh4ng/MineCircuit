@@ -6,22 +6,11 @@ import { markUnverified } from '../unverified'
 
 /** 輸送量・処理時間・1回の量の規則 */
 const NUMBERS: readonly string[] = [
-  'TP-BELT-RATE',
-  'TP-ARM-RATE',
-  'TP-FUNNEL-RATE',
   'TP-CHUTE-RATE',
-  'TP-PRESS-TIME',
-  'TP-MIXER-TIME',
-  'TP-MILLSTONE-TIME',
-  'TP-CRUSHING-TIME',
-  'TP-SAW-TIME',
   'TP-SAW-PASS',
-  'TP-DEPLOYER-TIME',
-  'TP-RECIPE-TIME-FIELD',
   'TP-KJS-PROCESSING-TIME',
   'TP-KJS-TIME',
   'TP-SAW-BULK',
-  'TP-BASIN-COUNT',
   'TP-SPOUT-RATE',
   'TP-ITEM-DRAIN-AMOUNT',
   'TP-BASIN-FLUID-RATE',

@@ -487,13 +487,13 @@ describe('物の通り道', () => {
       .place([3, 1, 0], 'minecraft:stone')
       .place([3, 2, 0], 'create:mechanical_press', { facing: 'north' })
     const speeds = { '0,0,0': -32, '1,0,0': -32, '2,0,0': -32, '3,0,0': -32, '1,2,0': 64, '2,2,0': 64, '3,2,0': 64 }
-    const { result } = trace(fx, [port([0, 0, 0], 'minecraft:iron_ingot', 0.5)], speeds)
-    expect(rateOf(result, '1,2,0', 'minecraft:iron_ingot')).toBe(0.5)
+    const { result } = trace(fx, [port([0, 0, 0], 'minecraft:iron_ingot', 0.4)], speeds)
+    expect(rateOf(result, '1,2,0', 'minecraft:iron_ingot')).toBe(0.4)
     expect(at(result, '1,2,0')?.recipes[0]?.choice.recipe?.id).toBe('create:pressing/iron_ingot')
-    expect(rateOf(result, '2,2,0', 'create:iron_sheet')).toBe(0.5)
+    expect(rateOf(result, '2,2,0', 'create:iron_sheet')).toBe(0.4)
     // 間に石があるので、3つ目のプレスには届かない
     expect(at(result, '3,2,0')).toBeUndefined()
-    expect(sinkOf(result, '4,0,0', 'create:iron_sheet')).toBe(0.5)
+    expect(sinkOf(result, '4,0,0', 'create:iron_sheet')).toBe(0.4)
   })
 
   it('[TP-BLOCK-BELT-FUNNEL] ベルトのファンネル：pulling なら下を通る物を取り込み、facing の反対側の入れ物に入れる', () => {
@@ -842,16 +842,16 @@ describe('物の通り道', () => {
 
   it('[TP-PATH-OVERFLOW][TP-PATH-NO-RECIPE] 処理できる数を超えたら「処理が追いつかない」。レシピのない物はそこで止める', () => {
     const fx = blueprintFixture().place([0, 0, 0], 'create:millstone').place([2, 0, 0], 'create:millstone')
-    // 16 RPM で小麦（処理時間 150）は 150 tick で1個 → 8 個/分。1 個/秒 = 60 個/分は多すぎる
+    // 16 RPM で小麦（処理時間 150）は 151 tick で1個 → 7.95 個/分。1 個/秒 = 60 個/分は多すぎる
     const { result } = trace(fx, [port([0, 0, 0], 'minecraft:wheat'), port([2, 0, 0], 'minecraft:stone')], {
       '0,0,0': 16,
       '2,0,0': 16,
     })
     expect(result.issues).toEqual([
-      { pos: [0, 0, 0], message: '処理が追いつきません。届く数は 60 個/分、処理できるのは 8 個/分です。入る数を減らすか、回転数を上げてください。' },
+      { pos: [0, 0, 0], message: '処理が追いつきません。届く数は 60 個/分、処理できるのは 7.95 個/分です。入る数を減らすか、回転数を上げてください。' },
     ])
-    // できる物は、処理できる数（8 個/分）から計算する。小麦粉は 1 + 2 × 0.25 = 1.5 倍
-    expect(sinkOf(result, '0,0,0', 'create:wheat_flour')).toBeCloseTo((8 / 60) * 1.5)
+    // できる物は、処理できる数（7.95 個/分）から計算する。小麦粉は 1 + 2 × 0.25 = 1.5 倍
+    expect(sinkOf(result, '0,0,0', 'create:wheat_flour')).toBeCloseTo((20 / 151) * 1.5)
     expect(at(result, '2,0,0')?.noRecipe).toEqual(['minecraft:stone'])
     expect(itemPathValues(at(result, '2,0,0')!).find((v) => v.label === 'レシピ')?.value.value).toBe('Modpack にこの物のレシピがない（minecraft:stone）')
   })
@@ -886,12 +886,12 @@ describe('律速（docs/create-throughput.md「律速（#168）」の例）', ()
     return trace(fx, [port([1, 3, 0], 'minecraft:wheat', 1)], { '1,3,0': millRpm, '1,1,0': -32, '2,1,0': -32 }).result
   }
 
-  it('[TP-BOTTLENECK-USAGE][TP-BOTTLENECK-IO][TP-BOTTLENECK-HEADROOM][TP-BOTTLENECK-OUTPUT] 256 RPM：石臼は 120 個/分。使用率 50%、出る数 105 個/分、入る数は 120 個/分まで増やせる', () => {
+  it('[TP-BOTTLENECK-USAGE][TP-BOTTLENECK-IO][TP-BOTTLENECK-HEADROOM][TP-BOTTLENECK-OUTPUT] 256 RPM：石臼は 109 個/分。使用率 55%、出る数 105 個/分、入る数は 109 個/分まで増やせる', () => {
     const result = line(256)
     expect(result.line).toEqual({
       inputPerMinute: 60,
       outputPerMinute: 105,
-      bottleneck: { pos: [1, 3, 0], machine: '石臼', arrivingPerMinute: 60, capacityPerMinute: 120, utilization: 0.5 },
+      bottleneck: { pos: [1, 3, 0], machine: '石臼', arrivingPerMinute: 60, capacityPerMinute: 1200 / 11, utilization: expect.closeTo(0.55) as number },
       outputsUnknown: false,
       jams: 0,
       source: 'virtual',
@@ -899,25 +899,25 @@ describe('律速（docs/create-throughput.md「律速（#168）」の例）', ()
     expect(lineSummary(result.line!)).toEqual({
       label: '生産ライン',
       value: {
-        value: '入る 60 個/分 → 律速 石臼 120 個/分のうち 60 個/分（50%） → 出る 105 個/分。入る数は 120 個/分まで増やせる',
+        value: '入る 60 個/分 → 律速 石臼 109 個/分のうち 60 個/分（55%） → 出る 105 個/分。入る数は 109 個/分まで増やせる',
         source: 'virtual',
       },
       unverified: true,
       pos: [1, 3, 0],
     })
-    expect(bottleneckValue(result.line!)?.value.value).toBe('生産ラインで一番忙しい機械。使用率 50%')
+    expect(bottleneckValue(result.line!)?.value.value).toBe('生産ラインで一番忙しい機械。使用率 55%')
   })
 
-  it('[TP-BOTTLENECK-OVER] 16 RPM：石臼は 8 個/分。使用率 750% で追いつかず、出る数は 14 個/分。増やせる数は出さない', () => {
+  it('[TP-BOTTLENECK-OVER] 16 RPM：石臼は 7.95 個/分。使用率 755% で追いつかず、出る数は 14 個/分。増やせる数は出さない', () => {
     const result = line(16)
-    expect(result.line?.bottleneck?.utilization).toBe(7.5)
-    expect(result.line?.outputPerMinute).toBeCloseTo(14)
-    expect(lineSummary(result.line!).value.value).toBe('入る 60 個/分 → 律速 石臼 8 個/分のうち 60 個/分（750%、追いつかない） → 出る 14 個/分')
-    expect(bottleneckValue(result.line!)?.value.value).toBe('生産ラインで一番忙しい機械。使用率 750%（追いつかない）')
+    expect(result.line?.bottleneck?.utilization).toBeCloseTo(7.55)
+    expect(result.line?.outputPerMinute).toBeCloseTo((1200 / 151) * 1.75)
+    expect(lineSummary(result.line!).value.value).toBe('入る 60 個/分 → 律速 石臼 7.95 個/分のうち 60 個/分（755%、追いつかない） → 出る 14 個/分')
+    expect(bottleneckValue(result.line!)?.value.value).toBe('生産ラインで一番忙しい機械。使用率 755%（追いつかない）')
   })
 
   it('[TP-BOTTLENECK-CHOOSE] 使用率が一番高い機械を律速にする。同じなら先にたどった方', () => {
-    // 2つの石臼に別々の入口。256 RPM（120 個/分）に 60 個/分、64 RPM（⌈150 / 4⌉ = 38 tick、32 個/分）に 30 個/分
+    // 2つの石臼に別々の入口。256 RPM（109 個/分）に 60 個/分、64 RPM（⌈150 / 4⌉ + 1 = 39 tick、31 個/分）に 30 個/分
     const fx = blueprintFixture().place([0, 0, 0], 'create:millstone').place([2, 0, 0], 'create:millstone')
     const busy = trace(fx, [port([0, 0, 0], 'minecraft:wheat', 1), port([2, 0, 0], 'minecraft:wheat', 0.5)], {
       '0,0,0': 256,
@@ -942,15 +942,15 @@ describe('律速（docs/create-throughput.md「律速（#168）」の例）', ()
   })
 
   it('[TP-BOTTLENECK-NO-PACK] Modpack がなければ、処理時間は Create の初期値（石臼 100）で律速を出し、出どころは仮定', () => {
-    // 256 RPM：⌈100 / 16⌉ = 7 tick で1個、171 個/分
+    // 256 RPM：⌈100 / 16⌉ + 1 = 8 tick で1個、150 個/分
     const fx = blueprintFixture().place([0, 0, 0], 'create:millstone')
     const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:wheat', 1)], { '0,0,0': 256 }, null)
     expect(result.line?.bottleneck).toMatchObject({ machine: '石臼', arrivingPerMinute: 60 })
-    expect(result.line?.bottleneck?.capacityPerMinute).toBeCloseTo(1200 / 7)
+    expect(result.line?.bottleneck?.capacityPerMinute).toBeCloseTo(1200 / 8)
     expect(result.line?.source).toBe('assumed')
     expect(result.line?.outputPerMinute).toBe(0)
     expect(lineSummary(result.line!).value.value).toBe(
-      '入る 60 個/分 → 律速 石臼 171 個/分のうち 60 個/分（35%） → 出る 0 個/分（Modpack がないので、機械でできる物は数えていない）。入る数は 171 個/分まで増やせる',
+      '入る 60 個/分 → 律速 石臼 150 個/分のうち 60 個/分（40%） → 出る 0 個/分（Modpack がないので、機械でできる物は数えていない）。入る数は 150 個/分まで増やせる',
     )
     expect(messages(log)).toContain('石臼のレシピが分からないので、処理時間を Create の初期値の 100 tick とした')
   })
@@ -975,13 +975,13 @@ describe('物の通り道（runCreateStress）', () => {
     expect(value(result, '0,1,0', '届く物')).toEqual({ value: 'minecraft:wheat 0.5 個/秒（物の入口から）', source: 'virtual' })
     expect(value(result, '0,1,0', 'レシピ')?.value).toContain('create:milling/wheat（minecraft:wheat → create:wheat_flour 0.75 個/秒')
     // 生データの骨ではなく、届く小麦のレシピ（処理時間 150）で計算する
-    expect(value(result, '0,1,0', '処理時間')).toEqual({ value: '38 tick（1.9 秒）で1個。32 個/分', source: 'modpack' })
+    expect(value(result, '0,1,0', '処理時間')).toEqual({ value: '39 tick（1.95 秒）で1個。31 個/分', source: 'modpack' })
     expect(value(result, '0,1,0', '溜まる物')?.value).toBe('create:wheat_flour 0.75 個/秒、minecraft:wheat_seeds 0.13 個/秒')
     expect(result.probes?.filter((p) => p.pos.join() === '0,1,0')).toHaveLength(1)
     expect(result.issues).toEqual([])
     // 生産ラインの行はまとめの次。律速の機械のプローブに「律速」
     expect(result.summary[1]).toMatchObject({ label: '生産ライン', pos: [0, 1, 0] })
-    expect(value(result, '0,1,0', '律速')?.value).toBe('生産ラインで一番忙しい機械。使用率 95%')
+    expect(value(result, '0,1,0', '律速')?.value).toBe('生産ラインで一番忙しい機械。使用率 98%')
     expect(structuredClone(result)).toEqual(result)
   })
 
@@ -991,7 +991,7 @@ describe('物の通り道（runCreateStress）', () => {
       ports: [port([0, 1, 0], 'minecraft:wheat', 1), port([2, 0, 0], null)],
     })
     expect(result.issues.map((i) => i.message)).toContain(
-      '処理が追いつきません。届く数は 60 個/分、処理できるのは 32 個/分です。入る数を減らすか、回転数を上げてください。',
+      '処理が追いつきません。届く数は 60 個/分、処理できるのは 31 個/分です。入る数を減らすか、回転数を上げてください。',
     )
     expect(result.assumptions).toContainEqual({ pos: [2, 0, 0], message: '物の入口のアイテムが選ばれていない' })
   })
@@ -1118,7 +1118,7 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
       '2,1,0': 64,
       '1,0,3': 64,
     })
-    expect(at(result, '1,1,0')?.capacityPerMinute).toBe((1200 / crushingTicks(64, 250, 64)!) * 64)
+    expect(at(result, '1,1,0')?.capacityPerMinute).toBe((1200 / (crushingTicks(64, 250, 64)! + 1)) * 64)
     expect(at(result, '1,0,3')?.capacityPerMinute).toBe(1200 / sawTicks(64, 50, 1)!)
     // 1個ずつ入れるより多い
     expect(at(result, '1,1,0')!.capacityPerMinute!).toBeGreaterThan(1200 / crushingTicks(64, 250, 1)!)
@@ -1162,7 +1162,7 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
     const fx = belt(blueprintFixture(), 0, 0, [0, 1, 2], 'east')
       .place([1, 2, 0], 'create:deployer', { facing: 'down' })
       .place([3, 0, 0], 'create:millstone')
-    // デプロイヤーは 64 RPM で 60 個/分。2 個/秒（120 個/分）では追いつかないが、律速は石臼
+    // デプロイヤーは 64 RPM で 18 tick に1個。2 個/秒（120 個/分）では追いつかないが、律速は石臼
     const { result } = trace(fx, [port([0, 0, 0], 'minecraft:wheat', 2)], {
       '0,0,0': -48,
       '1,0,0': -48,
@@ -1170,7 +1170,7 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
       '1,2,0': 64,
       '3,0,0': 256,
     })
-    expect(at(result, '1,2,0')?.capacityPerMinute).toBe(60)
+    expect(at(result, '1,2,0')?.capacityPerMinute).toBeCloseTo(1200 / 18)
     expect(result.line?.bottleneck?.pos).toEqual([3, 0, 0])
     expect(result.line?.bottleneck?.machine).toBe('石臼')
   })
@@ -1419,12 +1419,12 @@ describe('物の通り道の分かれ道（#237）', () => {
 
   it('[TP-PATH-OVERFLOW] 同じ機械に2つの入口から届くと、処理できた分だけをまとめて出し、超えた分は処理しない', () => {
     const fx = blueprintFixture().place([0, 0, 0], 'create:millstone')
-    // 256 RPM の石臼は 120 個/分（2 個/秒）
+    // 256 RPM の石臼は 11 tick に1個
     const both = trace(fx, [port([0, 0, 0], 'minecraft:wheat', 0.5), port([0, 0, 0], 'minecraft:wheat', 0.5)], { '0,0,0': 256 }).result
     expect(at(both, '0,0,0')?.recipes).toHaveLength(1)
     expect(sinkOf(both, '0,0,0', 'create:wheat_flour')).toBe(1.5)
     const over = trace(fx, [port([0, 0, 0], 'minecraft:wheat', 10), port([0, 0, 0], 'minecraft:wheat', 1)], { '0,0,0': 256 }).result
-    expect(sinkOf(over, '0,0,0', 'create:wheat_flour')).toBe(3)
+    expect(sinkOf(over, '0,0,0', 'create:wheat_flour')).toBeCloseTo((20 / 11) * 1.5)
     expect(over.issues).toHaveLength(1)
   })
 
@@ -2431,7 +2431,7 @@ describe('物が止まる所（#282）', () => {
     const run = (item: string, be: NbtCompound, b: RecipeBook = CASING, dataVersion?: number) => {
       const fx = line3().place([1, 2, 0], 'create:deployer', { facing: 'down' }, be)
       if (dataVersion !== undefined) fx.dataVersion(dataVersion)
-      return trace(fx, [port([0, 0, 0], item)], speeds({ '1,2,0': 64 }), b)
+      return trace(fx, [port([0, 0, 0], item)], speeds({ '0,0,0': -64, '1,0,0': -64, '2,0,0': -64, '1,2,0': 256 }), b)
     }
 
     it('[TP-DEPLOYER-RECIPE][TP-DEPLOYER-HELD] 下の物と手の物（タグも）に合うレシピで変え、デプロイヤーの1回の動作で処理する。手の物が減るなら仮定に載せる', () => {
@@ -2439,7 +2439,7 @@ describe('物が止まる所（#282）', () => {
       expect(sinkOf(r.result, '3,0,0', 'create:andesite_casing')).toBe(1)
       const rec = at(r.result, '1,2,0')!
       expect(rec.machine).toBe('item_application')
-      expect(rec.capacityPerMinute).toBe(60)
+      expect(rec.capacityPerMinute).toBeCloseTo(1200 / 11)
       expect(rec.recipes.map((x) => x.choice.recipe?.id)).toEqual(['create:item_application/andesite_casing_from_log'])
       expect(messages(r.log)).toEqual([
         'デプロイヤーの手の minecraft:stripped_oak_log（64 個）は、レシピ create:item_application/andesite_casing_from_log を1回使うごとに1個減る（道具なら耐久値が減る）。手に補給されなければ、使い切ると手が空になり、下の物はデプロイヤーの下で止まる。ここでは減らないとして数えた',

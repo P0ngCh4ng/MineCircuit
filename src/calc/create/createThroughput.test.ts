@@ -64,32 +64,33 @@ describe('例の表（すべて 64 RPM、設定ファイルなし）', () => {
     expect(formatRate(beltSpeed(64) * 64)).toBe('171')
   })
 
-  it('[TP-ARM-RATE] 機械アーム：16 tick × 4 で1往復 3.2 秒。1個ずつ 0.31 個/秒', () => {
+  it('[TP-ARM-RATE] 機械アーム：移動 16 tick × 3 と、置く先を探す平均 12.7 tick で、1往復 3 秒。1個ずつ 0.33 個/秒', () => {
     const ticks = armRoundTripTicks(64)!
-    expect(ticks).toBe(64)
-    expect(ticks / 20).toBe(3.2)
-    expect(formatRate(20 / ticks)).toBe('0.31')
+    // 半分の 8 tick を過ぎてから、0〜10 tick 後の見直しか、残りの 8 tick の早いほうで決まる
+    expect(ticks).toBeCloseTo(48 + 8 + (0 + 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 * 3) / 11)
+    expect(formatRate(20 / ticks)).toBe('0.33')
     // 256 RPM より速くても 1 tick に 256 / 1024 まで
-    expect(armRoundTripTicks(256)).toBe(16)
+    expect(armRoundTripTicks(1024)).toBe(armRoundTripTicks(256))
+    expect(armRoundTripTicks(256)).toBeCloseTo(12 + 2 + (0 + 1 + 2 * 9) / 11)
     expect(armRoundTripTicks(0)).toBeNull()
   })
 
-  it('[TP-FUNNEL-RATE] 安山岩のファンネル：1 個 / 8 tick で 2.5 個/秒', () => {
+  it('[TP-FUNNEL-RATE] 安山岩のファンネル：1 個 / 9 tick で 2.2 個/秒', () => {
     const amount = funnelAmount('andesite_funnel', null)
     expect(amount).toEqual({ value: 1, source: 'builtin' })
-    expect(funnelItemsPerSecond(amount.value, 8)).toBe(2.5)
+    expect(funnelItemsPerSecond(amount.value, 8)).toBe(20 / 9)
   })
 
   it('[TP-FUNNEL-RATE] 真鍮のファンネル：フィルターの数（FilterAmount）を使う', () => {
     expect(funnelAmount('brass_funnel', nbt.compound({ FilterAmount: nbt.int(16) }))).toEqual({ value: 16, source: 'blueprint' })
     expect(funnelAmount('brass_funnel', null)).toEqual({ value: 64, source: 'builtin' })
-    expect(funnelItemsPerSecond(16, 8)).toBe(40)
+    expect(funnelItemsPerSecond(16, 8)).toBeCloseTo((16 * 20) / 9)
   })
 
-  it('[TP-PRESS-TIME] プレス：30 tick（1.5 秒）で1個、40 個/分', () => {
+  it('[TP-PRESS-TIME] プレス：下りる 15 tick、上がる 15 tick と、止まる 2 tick で1個。37.5 個/分', () => {
     const ticks = pressCycleTicks(64)!
-    expect(ticks).toBe(30)
-    expect(1200 / ticks).toBe(40)
+    expect(ticks).toBe(32)
+    expect(1200 / ticks).toBe(37.5)
     expect(pressCycleTicks(0)).toBeNull()
   })
 
@@ -101,12 +102,12 @@ describe('例の表（すべて 64 RPM、設定ファイルなし）', () => {
     expect(mixerCycleTicks(64, 100)).toBe(86)
   })
 
-  it('[TP-MILLSTONE-TIME] 石臼（処理時間 100）：25 tick（1.25 秒）で1個、48 個/分', () => {
+  it('[TP-MILLSTONE-TIME] 石臼（処理時間 100）：26 tick（1.3 秒）で1個、46 個/分', () => {
     const ticks = millstoneTicks(64, 100)!
-    expect(ticks).toBe(25)
-    expect(1200 / ticks).toBe(48)
+    expect(ticks).toBe(26)
+    expect(1200 / ticks).toBeCloseTo(46.15)
     // ゲームで確かめる手順の小麦（処理時間 150）
-    expect(millstoneTicks(64, 150)).toBe(38)
+    expect(millstoneTicks(64, 150)).toBe(39)
   })
 
   it('[TP-CRUSHING-TIME] 粉砕ホイール（処理時間 100、1個）：6 tick で1個', () => {
@@ -198,19 +199,21 @@ describe('プローブ（runCreateStress）', () => {
 
   it('[TP-MILLSTONE-TIME][TP-CHUTE-RATE] 石臼の処理時間をレシピから出し、ファンネルとシュートにもプローブを出す', async () => {
     const result = await runCreateStress(line(), { pack: pack(BOOK), ports: [] })
-    expect(value(result.probes, '0,1,0', '処理時間')).toEqual({ value: '38 tick（1.9 秒）で1個。32 個/分', source: 'modpack' })
+    expect(value(result.probes, '0,1,0', '処理時間')).toEqual({ value: '39 tick（1.95 秒）で1個。31 個/分', source: 'modpack' })
     expect(value(result.probes, '0,1,0', 'レシピ')?.value).toContain('create:milling/wheat')
     const funnel = result.probes?.find((p) => p.pos.join() === '2,0,0')
     expect(funnel?.network).toBeUndefined()
     expect(funnel?.values).toEqual([
-      { label: '輸送量', value: { value: '2.5 個/秒（入れ物から取り出すとき。8 tick ごとに 1 個）', source: 'builtin' }, unverified: true },
+      { label: '輸送量', value: { value: '2.22 個/秒（入れ物から取り出すとき。9 tick ごとに 1 個）', source: 'builtin' } },
     ])
     expect(value(result.probes, '3,0,0', '輸送量')).toEqual({
-      value: '20 個/秒（入れ物から取り出すとき。8 tick ごとに 8 個）',
+      value: '18 個/秒（入れ物から取り出すとき。9 tick ごとに 8 個）',
       // 間隔は内蔵の初期値なので、弱い方の出どころになる
       source: 'builtin',
     })
     expect(value(result.probes, '4,1,0', '輸送量')?.source).toBe('assumed')
+    // ゲームと比べていない数には印を付ける。比べたファンネルには付けない
+    expect(result.probes?.find((p) => p.pos.join() === '4,1,0')?.values[0]?.unverified).toBe(true)
     expect(result.assumptions.map((a) => a.message)).toContain(
       'シュートに扇風機がつながっているが、風は計算せず、重力で落ちる速さで出した',
     )
@@ -219,7 +222,7 @@ describe('プローブ（runCreateStress）', () => {
 
   it('[TP-RECIPE-NO-PACK] Modpack がない・レシピがない・スクリプトがレシピを変えているときは仮定に載せる', async () => {
     const none = await runCreateStress(line(), { pack: null, ports: [] })
-    expect(value(none.probes, '0,1,0', '処理時間')).toEqual({ value: '25 tick（1.25 秒）で1個。48 個/分', source: 'assumed' })
+    expect(value(none.probes, '0,1,0', '処理時間')).toEqual({ value: '26 tick（1.3 秒）で1個。46 個/分', source: 'assumed' })
     expect(none.assumptions.map((a) => a.message)).toContain('石臼のレシピが分からないので、処理時間を Create の初期値の 100 tick とした')
 
     const noBook = await runCreateStress(line(), { pack: pack(null), ports: [] })
@@ -249,7 +252,7 @@ describe('プローブ（runCreateStress）', () => {
       .place([0, 0, 2], 'create:mechanical_press', { facing: 'east' })
       .toBlueprint()
     const result = await runCreateStress(bp, { pack: null, ports: [] })
-    expect(value(result.probes, '1,0,0', '処理時間')).toEqual({ value: '30 tick（1.5 秒）で1個。40 個/分', source: 'builtin' })
+    expect(value(result.probes, '1,0,0', '処理時間')).toEqual({ value: '32 tick（1.6 秒）で1個。38 個/分', source: 'builtin' })
     expect(value(result.probes, '0,0,2', '処理時間')?.value).toBe('止まっているので動かない')
   })
 })
@@ -301,7 +304,9 @@ describe('輸送量・処理時間の分かれ道（#237）', () => {
     expect(millstoneTicks(0, 100)).toBeNull()
     expect(crushingTicks(0, 100, 1)).toBeNull()
     expect(sawTicks(0, 50, 1)).toBeNull()
-    expect(machineCapacityPerMinute('millstone', 0, 100, false)).toBeNull()
+    for (const path of ['millstone', 'mechanical_press', 'mechanical_mixer', 'crushing_wheel', 'deployer', 'mechanical_saw']) {
+      expect(machineCapacityPerMinute(path, 0, 100, false)).toBeNull()
+    }
   })
 
   it('[TP-MIXER-TIME] 512 RPM を超えると混ぜる時間は 1 tick（log2(0) は 0）', () => {
@@ -314,8 +319,8 @@ describe('輸送量・処理時間の分かれ道（#237）', () => {
   })
 
   it('[TP-PRESS-TIME][TP-DEPLOYER-TIME][TP-BOTTLENECK-MACHINES] 処理できる数・1回分の時間。知らない機械は null', () => {
-    expect(machineCapacityPerMinute('mechanical_press', 64, 0, true)).toBe(40 * 64)
-    expect(machineCapacityPerMinute('mechanical_press', 64, 0, false)).toBe(40)
+    expect(machineCapacityPerMinute('mechanical_press', 64, 0, true)).toBe(37.5 * 64)
+    expect(machineCapacityPerMinute('mechanical_press', 64, 0, false)).toBe(37.5)
     expect(machineCapacityPerMinute('belt', 64, 0, false)).toBeNull()
     expect(machineCycleTicks('deployer', 64, 0)).toBe(20)
     expect(machineCycleTicks('belt', 64, 0)).toBeNull()
@@ -357,14 +362,13 @@ describe('輸送量・処理時間の分かれ道（#237）', () => {
       values: new CreateValueResolver(readCreateServerConfig('[recipes]\n  bulkPressing = true\n', 'p')),
     })
     expect(text(kineticThroughputValues([0, 0, 0], 'create:mechanical_arm', turning(64), e), '輸送量')).toBe(
-      '1往復 3.2 秒（64 tick）。1個ずつ 0.31 個/秒、64 個ずつ 20 個/秒',
+      '1往復 平均 3.04 秒（61 tick）。1個ずつ 0.33 個/秒、64 個ずつ 21 個/秒',
     )
     expect(text(kineticThroughputValues([0, 0, 0], 'create:deployer', turning(64), e), '処理時間')).toBe('20 tick（1 秒）で1回。60 回/分')
     const press = kineticThroughputValues([0, 0, 0], 'create:mechanical_press', turning(64), e)[0]!
-    // ゲームと比べていない数には印を付ける。止まっているときは数を出さないので、付けない
-    expect(press.unverified).toBe(true)
-    expect(kineticThroughputValues([0, 0, 0], 'create:mechanical_press', turning(0), e)[0]!.unverified).toBeUndefined()
-    expect(press.value).toEqual({ value: '30 tick（1.5 秒）で1スタック（最大 64 個）。2,560 個/分', source: 'modpack' })
+    // ゲームと比べて合ったので、印は付けない
+    expect(press.unverified).toBeUndefined()
+    expect(press.value).toEqual({ value: '32 tick（1.6 秒）で1スタック（最大 64 個）。2,400 個/分', source: 'modpack' })
   })
 
   it('[TP-CRUSHING-TIME][TP-SAW-TIME] 粉砕ホイール・ソーは 1個と 64 個まとめての時間。中身は隣の中心から読む', () => {

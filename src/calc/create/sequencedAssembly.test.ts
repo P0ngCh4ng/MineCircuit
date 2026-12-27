@@ -65,7 +65,7 @@ function line(): BlueprintFixture {
   ;[0, 1, 2, 3].forEach((x, i) => fx.place([x, 0, 0], 'create:belt', { facing: 'east', slope: 'horizontal', part: i === 0 ? 'start' : i === 3 ? 'end' : 'middle', casing: 'false' }))
   return fx.place([4, 0, 0], 'create:depot')
 }
-const BELT = { '0,0,0': -24, '1,0,0': -24, '2,0,0': -24, '3,0,0': -24 }
+const BELT = { '0,0,0': -64, '1,0,0': -64, '2,0,0': -64, '3,0,0': -64 }
 const held = (id: string): NbtCompound => nbt.compound({ Powered: nbt.byte(0), HeldItem: nbt.compound({ id: nbt.string(id), Count: nbt.byte(64) }) })
 const water = nbt.compound({
   Tanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound({ FluidName: nbt.string('minecraft:water'), Amount: nbt.int(1000) }) })]),

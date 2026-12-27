@@ -1,0 +1,175 @@
+// 運ぶブロックが送れる数と、続けて動かしたときの機械の間隔の規則（docs/create-throughput.md）。
+// ゲームで測った数との比べ方は tests/fixtures/create/rateRigs.ts・factoryRigs.ts。
+import { describe, expect, it } from 'vitest'
+import { nbt, type NbtCompound } from '../../domain/nbt'
+import type { Vec3 } from '../../domain/vec3'
+import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
+import { blueprintFixture, type BlueprintFixture } from '../../../tests/fixtures/blueprintFixture'
+import { AssumptionLog } from '../assumptionLog'
+import type { VirtualPort } from '../virtualPort'
+import { traceItemPaths, type ItemPathResult } from './createItemPath'
+import { beltEntryTicks, beltGapTicks, crushingTicks, machineCapacityPerMinute, mixerRefillTicks } from './createThroughput'
+
+const recipe = (id: string, type: string, item: string, results: ProcessingRecipe['results'], duration = 0): ProcessingRecipe => ({ id, type: `create:${type}`, items: [item], tags: [], duration, results })
+const out = (item: string, count = 1, chance = 1) => ({ item, count, chance })
+const BOOK: RecipeBook = {
+  recipes: [
+    recipe('x:sheet', 'pressing', 'minecraft:iron_ingot', [out('create:iron_sheet')]),
+    recipe('x:crush', 'crushing', 'minecraft:raw_iron', [out('create:crushed_raw_iron'), out('create:experience_nugget', 1, 0.75)], 100),
+    recipe('x:mill', 'milling', 'minecraft:wheat', [out('create:wheat_flour')], 100),
+  ],
+  scriptsChangeRecipes: false,
+  itemTags: {},
+}
+const chest = nbt.compound({ Items: nbt.list('compound') })
+const brass = (amount: number, upTo = 1): NbtCompound => nbt.compound({ FilterAmount: nbt.int(amount), UpTo: nbt.byte(upTo) })
+const port = (pos: Vec3, item: string, rate: number): VirtualPort => ({ id: `p${pos.join()}`, pos, pluginId: 'create-stress', kind: 'item-input', params: { rate }, items: { item } })
+
+/** x = 1..4 の東向きのベルト（回転数は負で東へ）、端の先のデポ (5,0,1)、(1,1,1) に南から載せるファンネルとチェスト */
+function line(funnel: string, data?: NbtCompound): BlueprintFixture {
+  const fx = blueprintFixture({ size: [7, 5, 4] })
+  ;[1, 2, 3, 4].forEach((x, i) => fx.place([x, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: i === 0 ? 'start' : i === 3 ? 'end' : 'middle', casing: 'false' }))
+  return fx
+    .place([5, 0, 1], 'create:depot')
+    .place([1, 1, 0], 'minecraft:chest', {}, chest)
+    .place([1, 1, 1], `create:${funnel}_belt_funnel`, { facing: 'south', shape: 'pushing', powered: 'false' }, data)
+}
+const beltSpeeds = (rpm: number) => ({ '1,0,1': -rpm, '2,0,1': -rpm, '3,0,1': -rpm, '4,0,1': -rpm })
+
+function trace(fx: BlueprintFixture, ports: VirtualPort[], speeds: Record<string, number>, over: { extractionTimer?: number; bulkPressing?: boolean } = {}) {
+  const log = new AssumptionLog()
+  const result = traceItemPaths(ports, { bp: fx.toBlueprint(), recipes: BOOK, log, rpmAt: (p) => speeds[p.join()] ?? null, bulkPressing: false, bulkCutting: false, ...over })
+  return { result, messages: log.list().map((a) => a.message) }
+}
+const at = (r: ItemPathResult, pos: string) => r.records.find((x) => x.pos.join() === pos)
+const sink = (r: ItemPathResult, pos: string, item: string) => (at(r, pos)?.sinks ?? []).filter((s) => s.item === item).reduce((n, s) => n + s.rate, 0) * 60
+const issues = (r: ItemPathResult) => r.issues.map((i) => i.message)
+
+describe('運ぶブロックが送れる数', () => {
+  it('[TP-BELT-ENTRY][TP-LUMP][TP-TRANSPORT-LIMIT] ベルトへは ⌊480 / 回転数⌋ + 2 tick ごとに1つの山を載せられ、超えた分は運ばれない', () => {
+    expect([16, 128, 256].map(beltEntryTicks)).toEqual([32, 5, 3])
+    const { result } = trace(line('andesite'), [port([1, 1, 0], 'minecraft:stone', 2)], beltSpeeds(16))
+    expect(sink(result, '5,0,1', 'minecraft:stone')).toBeCloseTo(37.5)
+    expect(issues(result)).toEqual([
+      'ベルトで運びきれません。届く数は 120 個/分、運べるのは 38 個/分です。入る数を減らすか、ベルトの回転数を上げるか、まとめて載せてください。',
+    ])
+    // シュートから載せるときは、ベルトが空いてから 2 tick 遅れる。速いベルトでも、シュートは 7 tick に1つまで
+    const chuted = (rpm: number) => {
+      const fx = line('andesite').place([1, 1, 1], 'create:chute', { facing: 'down' }).place([1, 2, 1], 'create:millstone')
+      return at(trace(fx, [port([1, 2, 1], 'minecraft:wheat', 1)], { ...beltSpeeds(rpm), '1,2,1': 256 }).result, '1,0,1')!.capacityPerMinute
+    }
+    expect(chuted(16)).toBeCloseTo((1200 / 34) * 16)
+    expect(chuted(256)).toBeCloseTo((1200 / 7) * 16)
+    // 4 個ずつ載せれば 4 倍
+    const lumps = trace(line('brass', brass(4)), [port([1, 1, 0], 'minecraft:stone', 8)], beltSpeeds(16)).result
+    expect(sink(lumps, '5,0,1', 'minecraft:stone')).toBeCloseTo(150)
+  })
+
+  it('[TP-TRANSPORT-LIMIT][TP-FUNNEL-RATE] 安山岩のファンネルは 8 tick 数えた次の tick に1個取り出す。間隔は設定で変わる', () => {
+    const run = (extractionTimer?: number) => trace(line('andesite'), [port([1, 1, 0], 'minecraft:stone', 10)], beltSpeeds(256), extractionTimer === undefined ? {} : { extractionTimer }).result
+    expect(sink(run(), '5,0,1', 'minecraft:stone')).toBeCloseTo(1200 / 9)
+    expect(issues(run())[0]).toContain('ファンネルで運びきれません。届く数は 600 個/分、運べるのは 133 個/分です。')
+    expect(sink(run(16), '5,0,1', 'minecraft:stone')).toBeCloseTo(1200 / 17)
+  })
+
+  it('[TP-TRANSPORT-SHARE] 運びきれないベルトに2つの流れが来たら、どちらも同じ割合で減らす', () => {
+    const { result } = trace(line('andesite'), [port([1, 1, 0], 'minecraft:stone', 0.75), port([1, 1, 0], 'minecraft:dirt', 0.5)], beltSpeeds(16))
+    expect(sink(result, '5,0,1', 'minecraft:stone')).toBeCloseTo(22.5)
+    expect(sink(result, '5,0,1', 'minecraft:dirt')).toBeCloseTo(15)
+    // ファンネルでも同じ
+    const funnel = trace(line('andesite'), [port([1, 1, 0], 'minecraft:stone', 10), port([1, 1, 0], 'minecraft:dirt', 5)], beltSpeeds(256)).result
+    expect(sink(funnel, '5,0,1', 'minecraft:stone')).toBeCloseTo(800 / 9)
+    expect(sink(funnel, '5,0,1', 'minecraft:dirt')).toBeCloseTo(400 / 9)
+  })
+
+  it('[TP-TRANSPORT-SHARE][TP-BELT-RATE] 途中から載せても、ベルトを流れる物の合計は、ベルトが送れる数までになる', () => {
+    const fx = line('andesite')
+    for (const x of [2, 3]) {
+      fx.place([x, 1, 0], 'minecraft:chest', {}, chest).place([x, 1, 1], 'create:andesite_belt_funnel', { facing: 'south', shape: 'pushing', powered: 'false' })
+    }
+    const ports = [port([1, 1, 0], 'minecraft:stone', 2), port([3, 1, 0], 'minecraft:dirt', 2), port([2, 1, 0], 'minecraft:sand', 2)]
+    const { result } = trace(fx, ports, beltSpeeds(16))
+    const each = ['stone', 'dirt', 'sand'].map((n) => sink(result, '5,0,1', `minecraft:${n}`))
+    expect(Math.min(...each)).toBeGreaterThan(0)
+    expect(each.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(40 + 1e-6)
+  })
+
+  it('[TP-EXACT-AMOUNT][TP-LUMP] 「ちょうど N 個」のベルトのファンネルは、N 個より少ない山を取り込まない', () => {
+    const fx = (facing: string, upTo: number, amount = 1) =>
+      line('brass', brass(amount))
+        .place([3, 1, 1], 'create:brass_belt_funnel', { facing, shape: 'pulling', powered: 'false' }, brass(8, upTo))
+        .place(facing === 'north' ? [3, 1, 2] : [4, 1, 1], 'minecraft:barrel', {}, chest)
+    const run = (f: BlueprintFixture, pos: Vec3 = [1, 1, 0]) => trace(f, [port(pos, 'minecraft:stone', 1)], beltSpeeds(128))
+    // 横を向いたファンネルは通り過ぎさせ、前を向いたファンネルは止める
+    expect(sink(run(fx('north', 0)).result, '5,0,1', 'minecraft:stone')).toBeCloseTo(60)
+    const blocked = run(fx('west', 0)).result
+    expect(sink(blocked, '4,1,1', 'minecraft:stone')).toBe(0)
+    expect(issues(blocked)[0]).toContain('「ちょうど 8 個」で、minecraft:stone は 1 個ずつ来るので、ベルトのファンネルは取り込まない')
+    // 「8 個まで」なら取り込む。まとまりが足りるか、分からなければ「ちょうど」でも取り込む
+    expect(sink(run(fx('north', 1)).result, '3,1,2', 'minecraft:stone')).toBeCloseTo(60)
+    expect(sink(run(fx('north', 0, 8)).result, '3,1,2', 'minecraft:stone')).toBeCloseTo(60)
+    const unknown = run(fx('north', 0), [1, 0, 1])
+    expect(sink(unknown.result, '3,1,2', 'minecraft:stone')).toBeCloseTo(60)
+    expect(unknown.messages).toContain('フィルターの数が「ちょうど 8 個」のベルトのファンネルへ、minecraft:stone が 8 個以上のまとまりで来るとした。少ないと取り込まない')
+  })
+})
+
+describe('続けて動かしたときの機械', () => {
+  it('[TP-BELT-MACHINE-GAP] ベルトの上のプレスとデプロイヤーは、次の物が1ブロック進む間も待つ', () => {
+    expect(beltGapTicks(16)).toBe(30)
+    // 128 RPM のプレスは 1 回 18 tick。16 RPM のベルトなら、次の物が来るまでの 29 tick を足す
+    expect(machineCapacityPerMinute('mechanical_press', 128, 0, false, false, 1, 30)).toBeCloseTo(1200 / 47)
+    expect(machineCapacityPerMinute('mechanical_press', 128, 0, false, false, 1)).toBeCloseTo(1200 / 18)
+    // 128 RPM のデプロイヤーは片道 5 tick。縮む間に次の物が来る
+    expect(machineCapacityPerMinute('deployer', 128, 0, false, false, 1, 30)).toBeCloseTo(1200 / 35)
+    const fx = line('andesite').place([3, 2, 1], 'create:mechanical_press', { facing: 'north' })
+    const { result } = trace(fx, [port([1, 1, 0], 'minecraft:iron_ingot', 0.6)], { ...beltSpeeds(16), '3,2,1': 128 })
+    expect(sink(result, '5,0,1', 'create:iron_sheet')).toBeCloseTo(1200 / 47)
+    // bulkPressing なら、届いた山のまま押して先へ送る
+    const bulk = line('brass', brass(4)).place([3, 2, 1], 'create:mechanical_press', { facing: 'north' })
+    const pressed = trace(bulk, [port([1, 1, 0], 'minecraft:iron_ingot', 2)], { ...beltSpeeds(16), '3,2,1': 128 }, { bulkPressing: true }).result
+    expect(sink(pressed, '5,0,1', 'create:iron_sheet')).toBeCloseTo(120)
+  })
+
+  it('[TP-CRUSHING-OUTLET] 粉砕ホイールは、2種類目からの物を、下のシュートかベルトが空くまで待つ', () => {
+    const wheels = (below: string, props: Record<string, string> = {}) =>
+      line('andesite')
+        .place([4, 1, 1], 'create:crushing_wheel', { axis: 'z' })
+        .place([5, 1, 1], 'create:crushing_wheel_controller', { facing: 'down' })
+        .place([6, 1, 1], 'create:crushing_wheel', { axis: 'z' })
+        .place([5, 0, 1], below, props)
+        .place([5, 2, 1], 'create:andesite_funnel', { facing: 'down', extracting: 'true', powered: 'false' })
+        .place([5, 3, 1], 'minecraft:chest', {}, chest)
+    const cap = (fx: BlueprintFixture, speeds = {}) =>
+      at(trace(fx, [port([5, 3, 1], 'minecraft:raw_iron', 2)], { '4,1,1': -64, '6,1,1': 64, ...speeds }).result, '5,1,1')!.capacityPerMinute
+    const once = crushingTicks(64, 100, 1)! + 1
+    expect(cap(wheels('create:chute', { facing: 'down' }))).toBeCloseTo(1200 / (once + 0.75 * 7))
+    const belt = { facing: 'east', slope: 'horizontal', part: 'start', casing: 'false' }
+    expect(cap(wheels('create:belt', belt), { '5,0,1': -16 })).toBeCloseTo(1200 / (once + 0.75 * 32))
+    expect(cap(wheels('create:belt', belt), { '5,0,1': 0 })).toBeCloseTo(1200 / once)
+    expect(cap(wheels('minecraft:chest'))).toBeCloseTo(1200 / once)
+  })
+
+  it('[TP-MIXER-REFILL] 液体が1回分しか入らないミキサーは、毎回上げ下ろしし、溜まるのも待つ', () => {
+    // 128 RPM は 31 tick 混ぜる
+    expect(mixerRefillTicks(128, 100, 16)).toBe(71)
+    expect(mixerRefillTicks(128, 100, 50)).toBe(101)
+    expect(mixerRefillTicks(0, 100, 0)).toBeNull()
+  })
+})
+
+describe('落ちる物と風', () => {
+  it('[TP-FALL-WIND] 落ちる途中に扇風機の横向きの風があれば、流されると問題に出す', () => {
+    const fx = (fanY: number) =>
+      blueprintFixture({ size: [6, 6, 3] })
+        .place([2, 4, 1], 'create:millstone')
+        .place([3, 4, 1], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' })
+        .place([3, 1, 1], 'create:belt', { facing: 'south', slope: 'horizontal', part: 'start', casing: 'false' })
+        .place([0, fanY, 1], 'create:encased_fan', { facing: 'east' })
+    const run = (y: number) => issues(trace(fx(y), [port([2, 4, 1], 'minecraft:wheat', 0.1)], { '2,4,1': 64, [`0,${y},1`]: 256, '3,1,1': 16 }).result).filter((m) => m.includes('風'))
+    expect(run(2)).toEqual([
+      '落ちる物が扇風機の風で流されます。(3, 2, 1) を、扇風機 (0, 2, 1) の風が通っています。風の当たらない所へ移すか、間を空けずにベルトやシュートで受けてください。',
+    ])
+    expect(run(5)).toEqual([])
+  })
+})

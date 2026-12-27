@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { compareItems, compareLoaded, compareMotors, compareRig, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
+import { compareFlow, compareItems, compareLoaded, compareMotors, compareRig, countsIn, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 import { prepareCommands } from './prepare.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
@@ -24,7 +24,6 @@ if (!serverArg || !rigsArg || !reportArg) {
 const server = resolve(serverArg)
 const rigsDir = resolve(rigsArg)
 const settleSeconds = Number(process.env.SETTLE_SECONDS ?? 10)
-const TIMEOUT_MS = 540_000
 const WORLD = 'minecircuit-check'
 
 if (!existsSync(join(server, 'eula.txt'))) {
@@ -51,6 +50,12 @@ const INVENTORIES = new Set(['minecraft:chest', 'minecraft:barrel'])
 const POLLS = 12
 /** チャンクローダーのまわりの、読み込みを調べるチャンク（ローダーが変える範囲） */
 const LOADED = [-2, -1, 0, 1, 2].flatMap((dx) => [-2, -1, 0, 1, 2].map((dz) => [dx, dz]))
+/** 物を流し続ける設計図（factoryRigs.ts）で、数え始めるまでに流す秒数と、数える秒数 */
+const FLOW_WARM_SECONDS = Number(process.env.FLOW_WARM_SECONDS ?? 240)
+const FLOW_SECONDS = Number(process.env.FLOW_SECONDS ?? 240)
+/** 物を流す間に、燃料を足して途中の値を読む間隔（秒） */
+const FLOW_STEP = 60
+const TIMEOUT_MS = 540_000 + (rigs.some((r) => r.flow) ? (FLOW_WARM_SECONDS + FLOW_SECONDS) * 2000 : 0)
 /** 電気モーターが回っているかを数える tick 数 */
 const MOTOR_TICKS = 400
 
@@ -278,6 +283,52 @@ try {
     }
   }
 
+  // 入口のチェストをいっぱいにして流し続け、出口の入れ物に1分あたり何個届くかを比べる
+  const flows = placements.flatMap(({ rig: r, first }, i) => (first && r.flow ? [{ i, id: r.id, ...r.flow }] : []))
+  const flowReports = []
+  if (flows.length > 0) {
+    const world = (i, pos) => pos.map((v, k) => v + rigOrigin(i)[k])
+    const refill = () => {
+      for (const f of flows) {
+        for (const { pos, item } of f.inputs) for (let slot = 0; slot < 27; slot++) send(`item replace block ${world(f.i, pos).join(' ')} container.${slot} with ${item} 64`)
+        for (const { pos, level } of f.burners) send(`data merge block ${world(f.i, pos).join(' ')} {fuelLevel:${level},burnTimeRemaining:10000}`)
+      }
+    }
+    // 出口のチェストがいっぱいにならないように、読むたびに空にして足していく
+    const totals = flows.map((f) => f.outputs.map(() => new Map()))
+    const read = async () => {
+      const time = await gameTime()
+      const from = log.length
+      for (const f of flows) for (const o of f.outputs) for (const cmd of ['get', 'merge']) send(`data ${cmd} block ${world(f.i, o.pos).join(' ')}${cmd === 'merge' ? ' {Items:[]}' : ''}`)
+      await flush()
+      const data = rawBlockData(log.slice(from))
+      flows.forEach((f, n) =>
+        f.outputs.forEach((o, k) => {
+          for (const [item, count] of countsIn(data.get(world(f.i, o.pos).join()) ?? '')) totals[n][k].set(item, (totals[n][k].get(item) ?? 0) + count)
+        }),
+      )
+      return { time, counts: totals.map((t) => t.map((m) => new Map(m))) }
+    }
+    const samples = []
+    for (let t = 0; t < FLOW_WARM_SECONDS + FLOW_SECONDS; t += FLOW_STEP) {
+      refill()
+      samples.push(await read())
+      await settle(FLOW_STEP)
+    }
+    samples.push(await read())
+    const start = samples[Math.round(FLOW_WARM_SECONDS / FLOW_STEP)]
+    const end = samples.at(-1)
+    flows.forEach((f, n) => {
+      const compared = f.outputs.map((o, k) => compareFlow(o, start.counts[n][k], end.counts[n][k], (end.time - start.time) / 1200))
+      flowReports.push({
+        id: f.id,
+        rows: compared.flatMap((c) => c.rows),
+        differ: compared.flatMap((c) => c.differ),
+        samples: samples.map((s) => ({ time: s.time - samples[0].time, counts: s.counts[n].map((c) => Object.fromEntries(c)) })),
+      })
+    })
+  }
+
   // 物を落とし、入れ物に届いたかを見る。途中の入れ物は空に戻ることがあるので、1秒ごとに読んで合わせる
   const at = (i, pos) => pos.map((v, k) => v + rigOrigin(i)[k]).join(' ')
   const drops = placements.flatMap(({ run }, i) => (run?.drops ?? []).map((d) => ({ ...d, i })))
@@ -340,7 +391,7 @@ try {
     active = drops.filter((d) => wrong.has(d.i))
   }
   const items = compareAll().map((r) => r.result)
-  const report = { startSeconds: (ready - started) / 1000, totalSeconds: (Date.now() - started) / 1000, rigs: results, items, skipped }
+  const report = { startSeconds: (ready - started) / 1000, totalSeconds: (Date.now() - started) / 1000, rigs: results, items, flows: flowReports, skipped }
   writeFileSync(resolve(reportArg), JSON.stringify(report, null, 2))
   const blocks = results.reduce((n, r) => n + r.compared, 0)
   const diffs = results.flatMap((r) => r.differ.map((d) => `${r.id} ${d}`))
@@ -357,9 +408,15 @@ try {
   console.log(`計算が挙げた物の一部だけが届いた入れ物 ${partial.length} 個（確率で決まる物か、比べ方の都合。合ったとは数えない）`)
   for (const d of partial) console.log(`- ${d}`)
   for (const r of items) for (const d of r.notInserted) console.log(`- ${r.id} ${d}：物を入れられなかったので比べていない`)
+  const flowDiffs = flowReports.flatMap((r) => r.differ.map((d) => `${r.id} ${d}`))
+  if (flowReports.length > 0) {
+    console.log(`物を流し続けた設計図 ${flowReports.length} 個、出口の物 ${flowReports.reduce((n, r) => n + r.rows.length, 0)} 種類を比べた。違い ${flowDiffs.length} 個`)
+    for (const r of flowReports) for (const { pos, item, calc, game } of r.rows) console.log(`  ${r.id}（${pos.join(', ')}）${item}：ゲーム ${game.toFixed(1)}、計算 ${calc.toFixed(1)} 個/分`)
+    for (const d of flowDiffs) console.log(`- ${d}`)
+  }
   console.log(`比べていない試験台 ${skipped.length} 個`)
   for (const k of skipped) console.log(`- ${k.id}：${k.reason}`)
-  if (diffs.length + itemDiffs.length > 0) process.exitCode = 1
+  if (diffs.length + itemDiffs.length + flowDiffs.length > 0) process.exitCode = 1
 } catch (e) {
   console.error(String(e))
   console.error(log.slice(-40).join('\n'))

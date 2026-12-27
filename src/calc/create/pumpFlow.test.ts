@@ -372,22 +372,25 @@ describe('ベイスン（TP-BASIN-FLUID-RATE）', () => {
       .place([1, 1, 0], 'create:mechanical_pump', WEST_PUMP)
       .place([2, 1, 0], 'minecraft:water', { level: '0' })
 
-  it('[TP-BASIN-FLUID-RATE] 液体の材料が管からだけ届くなら、1分の回数を 送る量 ÷ 1回の液体の量 までにする', () => {
-    // 16 RPM は 1 tick に 8 mB。1000 mB ずつなら 9.6 回/分（64 RPM のミキサーは約 14 回/分）
+  it('[TP-BASIN-FLUID-RATE][TP-MIXER-REFILL] 液体の材料が管からだけ届くなら、1分の回数を 送る量 ÷ 1回の液体の量 までにする。タンクに1回分しか入らなければ、溜まるのも待つ', () => {
+    // 16 RPM は 1 tick に 8 mB。1000 mB なら 125 tick かかり、下ろす 20 tick と混ぜる 46 tick を足して1回
     const { result, log } = trace(rig(), [port([0, 1, 0], 'minecraft:sand', 0.1)], { '0,3,0': 64, '1,1,0': 16 }, book(clay))
-    expect(at(result, '0,1,0')?.capacityPerMinute).toBeCloseTo(9.6)
+    expect(at(result, '0,1,0')?.capacityPerMinute).toBeCloseTo(1200 / (20 + 46 + 125))
     expect(at(result, '0,1,0')?.capacitySource).toBe('builtin')
     expect(at(result, '0,1,0')?.notes).toContain('ポンプが送る液体は 160 mB/秒。1回に 1000 mB 使うので、1分に 9.6 回まで')
     expect(messages(log)).toContain('ベイスンへ送る液体の出どころは尽きないとした')
-    // 速いポンプなら、ミキサーの速さで決まる
+    // 500 mB ずつならタンクに2回分入り、混ぜる間も溜まるので、送る量だけで決まる
+    const half = trace(rig(), [port([0, 1, 0], 'minecraft:sand', 0.1)], { '0,3,0': 64, '1,1,0': 16 }, book({ ...clay, fluidAmount: 500 }))
+    expect(at(half.result, '0,1,0')?.capacityPerMinute).toBeCloseTo(19.2)
+    // 速いポンプなら、ミキサーの速さで決まる（毎回の上げ下ろしの 40 tick を含む）
     const fast = trace(rig(), [port([0, 1, 0], 'minecraft:sand', 0.1)], { '0,3,0': 64, '1,1,0': 256 }, book(clay))
-    expect(at(fast.result, '0,1,0')?.capacityPerMinute).toBeGreaterThan(9.6)
+    expect(at(fast.result, '0,1,0')?.capacityPerMinute).toBeCloseTo(1200 / (20 + 46 + 20))
     expect(messages(fast.log)).not.toContain('ベイスンへ送る液体の出どころは尽きないとした')
   })
 
   it('[TP-BASIN-FLUID-RATE] 材料に合う液体が2つ以上届くなら、一番多く届くもので抑える', () => {
-    // 西から溶岩を 16 RPM（8 mB/tick）、東から水を 32 RPM（16 mB/tick）。2000 mB ずつなら 16 × 1200 ÷ 2000 = 9.6 回/分
-    const either = recipe('x:mixing/either', 'mixing', 'minecraft:sand', 'minecraft:clay', { fluids: ['minecraft:lava', 'minecraft:water'], fluidTags: [], fluidAmount: 2000 })
+    // 西から溶岩を 16 RPM（8 mB/tick）、東から水を 32 RPM（16 mB/tick）。500 mB ずつなら 16 × 1200 ÷ 500 = 38.4 回/分（256 RPM のミキサーは 70 回/分）
+    const either = recipe('x:mixing/either', 'mixing', 'minecraft:sand', 'minecraft:clay', { fluids: ['minecraft:lava', 'minecraft:water'], fluidTags: [], fluidAmount: 500 })
     const fx = blueprintFixture({ size: [5, 4, 1], dataVersion: DATA_VERSION_6 })
       .place([2, 1, 0], 'create:basin', { facing: 'down' })
       .place([2, 3, 0], 'create:mechanical_mixer')
@@ -395,8 +398,8 @@ describe('ベイスン（TP-BASIN-FLUID-RATE）', () => {
       .place([1, 1, 0], 'create:mechanical_pump', { facing: 'east', waterlogged: 'false' })
       .place([3, 1, 0], 'create:mechanical_pump', WEST_PUMP)
       .place([4, 1, 0], 'minecraft:water', { level: '0' })
-    const { result } = trace(fx, [port([2, 1, 0], 'minecraft:sand', 0.1)], { '2,3,0': 64, '1,1,0': 16, '3,1,0': 32 }, book(either))
-    expect(at(result, '2,1,0')?.capacityPerMinute).toBeCloseTo(9.6)
+    const { result } = trace(fx, [port([2, 1, 0], 'minecraft:sand', 0.1)], { '2,3,0': 256, '1,1,0': 16, '3,1,0': 32 }, book(either))
+    expect(at(result, '2,1,0')?.capacityPerMinute).toBeCloseTo(38.4)
   })
 
   it('[TP-BASIN-FLUID-RATE] 生データのタンクの液体で処理するとき、回転数の分からないポンプのときは抑えない', () => {

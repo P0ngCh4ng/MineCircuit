@@ -23,23 +23,35 @@ import { resolved, type Provenance } from '../provenance'
 import type { VirtualPort } from '../virtualPort'
 import {
   armMoveTicks,
+  armRoundTripTicks,
+  beltEntryTicks,
+  beltGapTicks,
   beltSpeed,
+  CHUTE_AMOUNT,
   CHUTE_GRAVITY_SPEED,
+  CHUTE_PASS_TICKS,
+  CHUTE_TO_BELT_TICKS,
   chooseRecipe,
   deployerCycleTicks,
   exactFunnelAmount,
   formatRate,
+  funnelAmount,
+  funnelTicks,
   machineCapacityPerMinute,
   machineCycleTicks,
+  MIXER_MOVE_TICKS,
+  mixerRefillTicks,
   RECIPE_MACHINE_NAMES,
   perMinuteOf,
   recipeAccepts,
   recipeChoice,
   sawPassPerMinute,
   sawPassTicks,
+  STACK_SIZE,
   TICKS_PER_SECOND,
   type RecipeChoice,
 } from './createThroughput'
+import { DEFAULT_LOGISTICS } from './createDefaults'
 import { maxStackSize } from './vanillaItems'
 import {
   blockedReasonsText,
@@ -128,6 +140,8 @@ interface Flow {
   readonly rate: number
   /** 物の入口（'virtual'）、レシピ、仮定のうち、一番弱い出どころ */
   readonly source: Provenance
+  /** 1つの山の個数の上限（TP-LUMP）。運べる数の上限を決めるのに使う。分からなければ持たない */
+  readonly lump?: number
 }
 
 /** 届く物1つ分 */
@@ -208,6 +222,8 @@ export interface ItemPathEnv {
   readonly bulkPressing: boolean
   /** 設定の bulkCutting（ソーがスタックごと切るか。TP-SAW-BULK）。なければ false */
   readonly bulkCutting?: boolean
+  /** 設定のファンネルが取り出す間隔（tick）。なければ初期値 */
+  readonly extractionTimer?: number
   /** 設定のポンプ・ホースプーリーの届く距離（TP-SPOUT-PUMP・TP-SPOUT-HOSE-PULLEY。#284）。なければ初期値 */
   readonly fluidRanges?: FluidRanges
   /** 機械が使うレシピの種類の設定（#283。TP-SAW-STONECUTTING・TP-BASIN-CRAFTING）。なければ初期値 */
@@ -338,6 +354,15 @@ interface Destination {
   /** 出す元 */
   readonly from: Vec3
   readonly carry: Carry
+  /** 出すもの（ファンネル・機械アーム・シュート）が一度に運ぶ数と、その間隔（TP-TRANSPORT-LIMIT） */
+  readonly load?: Load
+}
+
+/** 一度に amount 個まで、ticks ごとに運ぶ。ticks がなければ、間隔では抑えない */
+interface Load {
+  readonly name: string
+  readonly amount: number
+  readonly ticks?: number
 }
 
 /** 物の入口からたどる。docs/create-throughput.md「物の通り道」 */
@@ -349,15 +374,18 @@ export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv):
   let basins: BasinArrivals | null = null
   // 機械アーム・デプロイヤーがブレイズバーナーに入れた燃料は、次の計算で熱になる（TP-BURNER-FED）
   let fed: BurnerFuels | null = null
+  // 運びきれないブロックでは、来る物を同じ割合で減らす。来る数は、前の計算の値を使う（TP-TRANSPORT-SHARE）
+  let loads: TransportLoads = new Map()
   for (let pass = 1; ; pass++) {
     const log = new AssumptionLog()
-    const tracer: ItemTracer = new ItemTracer({ ...env, log }, draws, basins, fed)
+    const tracer: ItemTracer = new ItemTracer({ ...env, log }, draws, basins, fed, loads)
     const result = tracePorts(ports, tracer, log)
     const next: FluidDraws = tracer.fluidDraws()
     const settled = !tracer.askedDemand || (draws !== null && sameDraws(draws, next))
     const basinsSettled = sameBasins(basins, tracer.basinArrivals)
     const fedSettled = [...tracer.burnerFuels].every(([pos, heat]) => tracer.fedAt(pos) === 'seething' || tracer.fedAt(pos) === heat)
-    if ((settled && basinsSettled && fedSettled) || pass >= limit) {
+    const loadsSettled = sameLoads(loads, tracer.transportLoads) || pass >= MAX_LOAD_PASSES
+    if (((settled && basinsSettled && fedSettled) || pass >= limit) && loadsSettled) {
       if (!settled) {
         env.log.add(
           `行き先のスパウト・ベイスンが使う液体の量が、${pass} 回計算しても決まらないので、最後に計算した量で分けた（決まらなかったものは受け取り続けるとした）`,
@@ -369,7 +397,19 @@ export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv):
     draws = next
     basins = tracer.basinArrivals
     fed = tracer.burnerFuels
+    loads = tracer.transportLoads
   }
+}
+
+/** 運ぶブロックの位置 → 来る物の数の、送れる数に対する割合（1 を超えたら運びきれない。TP-TRANSPORT-SHARE） */
+type TransportLoads = ReadonlyMap<string, number>
+
+/** 運びきれないブロックで減らす割合を決めるために、物の通り道を計算する回数の上限（TP-TRANSPORT-SHARE） */
+const MAX_LOAD_PASSES = 12
+
+/** 運びきれないブロックが同じで、減らす割合も同じか */
+function sameLoads(prior: TransportLoads, now: TransportLoads): boolean {
+  return [...now].every(([pos, load]) => Math.abs(Math.max(1, load) - Math.max(1, prior.get(pos) ?? 1)) <= EPSILON)
 }
 
 /** ブレイズバーナーの位置 → 入れた燃料の熱（TP-BURNER-FED） */
@@ -463,6 +503,16 @@ export function lineSummary(line: LineFlow): CalcSummaryItem {
 /** 1.20.5 の DataVersion。1.18.2 のホッパーはふさがれても拾い、1.21.1 は拾わない。間のどの版で変わったかは調べていない */
 const COVERED_HOPPER_DATA_VERSION = 3837
 
+/** 運ぶブロック（ベルト・ファンネル・機械アーム）の記録の、機械の種類 */
+const TRANSPORT = 'transport'
+
+/** 運びきれないときに、どうすればよいか */
+const TRANSPORT_HINTS: Readonly<Record<string, string>> = {
+  ベルト: '入る数を減らすか、ベルトの回転数を上げるか、まとめて載せてください。',
+  ファンネル: '入る数を減らすか、ファンネルを増やすか、真鍮のファンネルでまとめて取り出してください。',
+  機械アーム: '入る数を減らすか、機械アームの回転数を上げるか、機械アームを増やしてください。',
+}
+
 /** デポの枠の数（置いた物の1つと、できた物の8つ） */
 const DEPOT_SLOTS = 9
 
@@ -514,12 +564,18 @@ class ItemTracer {
   private steps = 0
   /** たどった物の入口の数の合計（個/秒） */
   private inputRate = 0
+  /** 運ぶブロックの位置 → 送れる数のうち使った割合（TP-TRANSPORT-LIMIT） */
+  private readonly transportUsed = new Map<string, number>()
+  /** 運ぶブロックの位置 → 来た物の数の、送れる数に対する割合（TP-TRANSPORT-SHARE） */
+  readonly transportLoads = new Map<string, number>()
   /** メカニカルクラフターの入力のまとめ役ごとに、届いた物（TP-CRAFTER） */
   private readonly crafterInputs = new Map<string, Flow[]>()
   /** 材料が届いたクラフターの組（最後の1台の位置）。処理したものは true */
   private readonly crafterGroups = new Map<string, { readonly final: Vec3; done: boolean }>()
   /** 物が止まる所（位置|理由 → 問題。TP-JAM） */
   private readonly jams = new Map<string, CalcIssue>()
+  /** 落ちる物が風で流される所（TP-FALL-WIND） */
+  private readonly winds = new Map<string, CalcIssue>()
   /** この計算で決まった、スパウト・ベイスンが使う液体の量（TP-PUMP-DEMAND の 3） */
   private readonly drawPerTick = new Map<string, number>()
   private readonly drawUnknown = new Set<string>()
@@ -546,6 +602,7 @@ class ItemTracer {
     private readonly prior: FluidDraws | null = null,
     private readonly priorBasins: BasinArrivals | null = null,
     priorFed: BurnerFuels | null = null,
+    private readonly priorLoads: TransportLoads = new Map(),
   ) {
     this.arms = findArms(env.bp, env.log)
     this.belts = beltChains(env.bp, env.log)
@@ -648,11 +705,14 @@ class ItemTracer {
       if (perMinute > r.capacityPerMinute * (1 + 1e-9)) {
         issues.push({
           pos: [r.pos[0], r.pos[1], r.pos[2]],
-          message: `処理が追いつきません。届く数は ${formatRate(perMinute)} 個/分、処理できるのは ${formatRate(r.capacityPerMinute)} 個/分です。入る数を減らすか、回転数を上げてください。`,
+          message:
+            r.machine === TRANSPORT
+              ? `${r.machineName}で運びきれません。届く数は ${formatRate(perMinute)} 個/分、運べるのは ${formatRate(r.capacityPerMinute)} 個/分です。${TRANSPORT_HINTS[r.machineName]}`
+              : `処理が追いつきません。届く数は ${formatRate(perMinute)} 個/分、処理できるのは ${formatRate(r.capacityPerMinute)} 個/分です。入る数を減らすか、回転数を上げてください。`,
         })
       }
     }
-    issues.push(...this.jams.values())
+    issues.push(...this.jams.values(), ...this.winds.values())
     const byKey = this.records
     return {
       records,
@@ -772,7 +832,8 @@ class ItemTracer {
     const axis = directionAxis(facing)
     const [positive, negative] = axisDirections(axis)
     const move = rpm < 0 !== (axis === 'x') ? negative : positive
-    this.walkBelt(this.beltSegments(pos, state, move), 0, flow, move, carry.moveFrom ?? from)
+    const loaded = this.beltLoad(pos, flow, this.entryTicks(pos, from))
+    if (loaded) this.walkBelt(this.beltSegments(pos, state, move), 0, loaded, move, carry.moveFrom ?? from)
   }
 
   /**
@@ -791,6 +852,11 @@ class ItemTracer {
     for (let i = start; i < segments.length; i++) {
       const seg = segments[i]!
       const prev = i === start ? entryFrom : segments[i - 1]!
+      if (i > 0) {
+        const loaded = this.beltLoad(seg, flow, null)
+        if (!loaded) return
+        flow = loaded
+      }
       const funnel = this.beltFunnelTaking(seg, move, flow)
       if (funnel === 'jam') return
       if (funnel) {
@@ -851,6 +917,47 @@ class ItemTracer {
     )
   }
 
+  /**
+   * 運ぶブロック pos（ベルト・ファンネル・機械アーム）が送れる数で、flow を抑える（TP-TRANSPORT-LIMIT）。
+   * perSecond は flow の山の大きさで1秒に送れる個数。山の大きさは物ごとに違うので、使った割合で数える。
+   * 超えたときと、always のときだけ、処理できる数として記録する（律速と「追いつかない」に使う）
+   */
+  private transport(pos: Vec3, flow: Flow, name: string, perSecond: number, always: boolean): Flow {
+    const key = posKey(pos)
+    const used = this.transportUsed.get(key) ?? 0
+    this.transportLoads.set(key, (this.transportLoads.get(key) ?? 0) + flow.rate / perSecond)
+    const share = flow.rate / Math.max(1, this.priorLoads.get(key) ?? 1)
+    const rate = Math.min(share, Math.max(0, 1 - used) * perSecond)
+    this.transportUsed.set(key, used + rate / perSecond)
+    const over = flow.rate > rate + EPSILON
+    if (over || always) {
+      const rec = this.record(pos)
+      rec.machine = TRANSPORT
+      rec.machineName = name
+      rec.capacityPerMinute = Math.min(rec.capacityPerMinute ?? Infinity, perSecond * 60)
+      rec.capacitySource = 'builtin'
+    }
+    return over ? { ...flow, rate } : flow
+  }
+
+  /** from からベルトの区間 seg へ、次の物を載せられるまでの tick（TP-BELT-ENTRY） */
+  private entryTicks(seg: Vec3, from: Vec3 | null): number {
+    const ticks = beltEntryTicks(this.rpm(seg))
+    return from && this.isChute(from) ? Math.max(CHUTE_PASS_TICKS, ticks + CHUTE_TO_BELT_TICKS) : ticks
+  }
+
+  private isChute(pos: Vec3): boolean {
+    const id = this.env.bp.get(pos)?.id.toString()
+    return id === 'create:chute' || id === 'create:smart_chute'
+  }
+
+  /** ベルトの区間 seg に載る数で抑える。entryTicks は載せる区間で、次の物を載せられるまでの tick（TP-BELT-ENTRY）。山の大きさが分からなければ抑えない。1つも載らなければ null */
+  private beltLoad(seg: Vec3, flow: Flow, entryTicks: number | null): Flow | null {
+    if (flow.lump === undefined) return flow
+    const left = this.transport(seg, flow, 'ベルト', entryTicks === null ? beltSpeed(this.rpm(seg)) * flow.lump : (flow.lump * TICKS_PER_SECOND) / entryTicks, entryTicks !== null)
+    return left.rate <= EPSILON ? null : left
+  }
+
   /** ベルトの区間 i から次の区間へ進む物の動きを記録する。端なら何もしない */
   private beltStep(segments: readonly Vec3[], i: number, flow: Flow): void {
     const seg = segments[i]!
@@ -905,7 +1012,7 @@ class ItemTracer {
    * または押し出さない形で `facing` が進む向きの逆なら取り込み、`facing` の反対側の入れ物に入れる。
    * 進む向きの逆を向いたファンネルが取り込めなければ、物はその前で止まる（'jam'。TP-JAM-BELT-FUNNEL）
    */
-  private beltFunnelTaking(seg: Vec3, move: Direction, item: Variantable): Destination | 'jam' | null {
+  private beltFunnelTaking(seg: Vec3, move: Direction, item: Flow): Destination | 'jam' | null {
     const f = addVec3(seg, [0, 1, 0])
     const s = this.env.bp.get(f)
     if (!s || !BELT_FUNNELS.has(s.id.toString())) return null
@@ -924,6 +1031,16 @@ class ItemTracer {
     if (s.properties.powered === 'true') return cannot('ベルトのファンネルにレッドストーンの信号が入っていて取り込まないので、物はファンネルの前で止まる')
     // フィルターに合わない物（TP-FILTER）
     if (!this.blockFilterPasses(f, filterItemOf(item))) return cannot(`${item.item} はベルトのファンネルのフィルターに合わないので、物はファンネルの前で止まる`)
+    // 「ちょうど N 個」は、山が N 個に足りなければ取り込まない（TP-EXACT-AMOUNT）
+    const amount = exactFunnelAmount(s.id.path, this.env.bp.blockEntityAt(f))
+    if (amount !== null && amount > 1) {
+      if (item.lump !== undefined && item.lump < amount) {
+        const reason = `フィルターの数が「ちょうど ${amount} 個」で、${item.item} は ${item.lump} 個ずつ来るので、ベルトのファンネルは取り込まない`
+        this.note(f, reason)
+        return cannot(`${reason}。物はファンネルの前で止まる`)
+      }
+      this.env.log.add(`フィルターの数が「ちょうど ${amount} 個」のベルトのファンネルへ、${item.item} が ${amount} 個以上のまとまりで来るとした。少ないと取り込まない`, f)
+    }
     const to = addVec3(f, directionVector(oppositeDirection(facing)))
     if (!this.insertable(to)) return cannot('ベルトのファンネルの後ろに入れ物がないので、物はファンネルの前で止まる')
     // 区間の真ん中を過ぎたときに取り込み、後ろの入れ物に入れる（移動しない受け渡し）
@@ -1524,7 +1641,7 @@ class ItemTracer {
     // 組み立て工程の段のレシピを先に使う（TP-SEQ-STEP。プレスは段のレシピの材料を調べない）
     const step = sequencedStep(flow.item, flow.variant, 'pressing', this.env.recipes, createVersionOf(this.env.bp))
     const picked = step ? recipeChoice('pressing', step.recipe, flow.item, step.tie) : undefined
-    const outs = this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom }, undefined, picked, step ?? undefined)
+    const outs = this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom }, undefined, picked, step ?? undefined, false, this.gapOver(base))
     if (outs === null && this.record(mpos).noRecipe.includes(flow.item) && this.env.recipes) {
       // ゲームのプレスは、レシピのない物を止めない（BeltPressingCallbacks.onItemReceived の PASS。TP-PATH-NO-RECIPE）
       this.note(mpos, `${flow.item} のレシピがないので、物は変わらずに通る`)
@@ -1675,7 +1792,12 @@ class ItemTracer {
     }
     this.deployerUsesHeld(mpos, held, pick.recipe)
     const choice = recipeChoice(pick.kind, pick.recipe, flow.item, pick.tie)
-    return this.process(mpos, pick.kind, flow, 'deployer', rpm, { pos: base, from: baseFrom }, undefined, choice, pick.step)
+    return this.process(mpos, pick.kind, flow, 'deployer', rpm, { pos: base, from: baseFrom }, undefined, choice, pick.step, false, this.gapOver(base))
+  }
+
+  /** base がベルトなら、2段上の機械へ次の物が着くまでの tick（TP-BELT-MACHINE-GAP）。デポなら 0 */
+  private gapOver(base: Vec3): number {
+    return this.env.bp.get(base)?.id.toString() === 'create:belt' ? beltGapTicks(this.rpm(base)) : 0
   }
 
   /** レシピを使うたびに、手の物が減るか（TP-DEPLOYER-HELD）。減るなら、補給されるとして仮定に載せる */
@@ -1800,11 +1922,18 @@ class ItemTracer {
       chooseRecipe('milling', [flow.item], this.env.recipes).recipe !== null
         ? 'milling'
         : 'crushing'
-    const outs = this.process(pos, type, flow, 'crushing_wheel', setup.rpm, { pos, from })
-    // できた物は下へ放り出す
     const below = addVec3(pos, [0, -1, 0])
+    const outs = this.process(pos, type, flow, 'crushing_wheel', setup.rpm, { pos, from }, undefined, undefined, undefined, false, this.outletTicks(below))
+    // できた物は下へ放り出す
     const fall = throwPath(blockCenter(pos), blockCenter(below), 0)
     for (const out of outs ?? []) this.handOff(pos, below, out, 'up', null, { seconds: fall.seconds, dropVy: 0, motion: fall }, 'throw')
+  }
+
+  /** 粉砕ホイールの下の pos が、1つの物を受け取ってから次の物を受け取るまでの tick（TP-CRUSHING-OUTLET）。待たないなら 0 */
+  private outletTicks(pos: Vec3): number {
+    if (this.isChute(pos)) return CHUTE_PASS_TICKS
+    const rpm = this.env.bp.get(pos)?.id.toString() === 'create:belt' ? this.rpm(pos) : 0
+    return rpm === 0 ? 0 : beltEntryTicks(rpm)
   }
 
   /**
@@ -2355,7 +2484,7 @@ class ItemTracer {
       return
     }
     this.arrive(pos, flow, from, carry)
-    this.emit(pos, flow, { chuteBelow: true })
+    this.emit(pos, { ...flow, lump: STACK_SIZE }, { chuteBelow: true })
   }
 
   /** pos のブロックに、ファンネルが後ろから物を入れられるか（入れ物の口を持つか。TP-BLOCK-INVENTORY） */
@@ -2497,7 +2626,7 @@ class ItemTracer {
         const s = bp.get(below)
         // スマートシュートが受け取らないなら、取り出さずに溜まる（TP-BLOCK-SMART-CHUTE）
         if (s && (s.id.toString() === 'create:chute' || this.smartChuteAccepts(below, s, flow))) {
-          dests.push({ to: below, face: 'up', via: null, from: part, carry: INSTANT })
+          dests.push({ to: below, face: 'up', via: null, from: part, carry: INSTANT, load: { name: 'シュート', amount: CHUTE_AMOUNT } })
         }
       }
     }
@@ -2554,7 +2683,7 @@ class ItemTracer {
       const beltFacing = s && BELT_FUNNELS.has(s.id.toString()) ? horizontalFacing(s) : null
       if (s && beltFacing && equalsVec3(addVec3(n, directionVector(oppositeDirection(beltFacing))), pos) && this.beltFunnelPushing(n, s)) {
         if (this.blockFilterPasses(n, filterItemOf(item)) && this.exactAmountTaken(n, pos, item)) {
-          dests.push({ to: addVec3(n, [0, -1, 0]), face: 'up', via: n, from: n, carry: INSTANT })
+          dests.push({ to: addVec3(n, [0, -1, 0]), face: 'up', via: n, from: n, carry: INSTANT, load: this.funnelLoad(n, s) })
         }
         continue
       }
@@ -2567,7 +2696,7 @@ class ItemTracer {
       if (!this.exactAmountTaken(n, pos, item)) continue
       if (facing === 'up') {
         // 口の前に置く。前が空気なら放り出す
-        dests.push({ to: addVec3(n, directionVector(facing)), face: oppositeDirection(facing), via: n, from: n, carry: { seconds: 0, dropVy: 0 } })
+        dests.push({ to: addVec3(n, directionVector(facing)), face: oppositeDirection(facing), via: n, from: n, carry: { seconds: 0, dropVy: 0 }, load: this.funnelLoad(n, s) })
         continue
       }
       // 下向きと水平の口：物はファンネルの下に落ちる（TP-BLOCK-FUNNEL-EXTRACT）。落ちた物がファンネルとその下に残る間は
@@ -2578,7 +2707,7 @@ class ItemTracer {
         this.note(n, `真下の ${b.id.toString()} は落ちた物を拾わないので、取り出すファンネルは1個出したところで止まる`)
         continue
       }
-      dests.push({ to: below, face: 'up', via: n, from: n, carry: { seconds: 0, dropVy: 0 } })
+      dests.push({ to: below, face: 'up', via: n, from: n, carry: { seconds: 0, dropVy: 0 }, load: this.funnelLoad(n, s) })
     }
     // 0.5.1 の機械アームはコンポスターの上の面を使うので、骨粉を取り出せない
     if (bottomOnly && createVersionOf(bp) === '0.5.1') {
@@ -2589,6 +2718,12 @@ class ItemTracer {
     }
     dests.push(...this.armDestinations(pos, item, multiSlot))
     return dests
+  }
+
+  /** 取り出すファンネル n が一度に運ぶ数と間隔（TP-FUNNEL-RATE） */
+  private funnelLoad(n: Vec3, s: BlockState): Load {
+    const path = s.id.path.replace('_belt_', '_')
+    return { name: 'ファンネル', amount: funnelAmount(path, this.env.bp.blockEntityAt(n)).value, ticks: funnelTicks(this.env.extractionTimer ?? DEFAULT_LOGISTICS.extractionTimer) }
   }
 
   /**
@@ -2646,7 +2781,7 @@ class ItemTracer {
       // 最初を優先（TP-ARM-SELECT）なら、受け取る点のうち並びの最初へ全部
       for (const dep of arm.select === ARM_PREFER_FIRST ? targets.slice(0, 1) : targets) {
         const motion = arcPath(blockCenter(pos), over, blockCenter(dep), ticks / TICKS_PER_SECOND)
-        dests.push({ to: dep, face: null, via: arm.pos, from: arm.pos, carry: { seconds: motion.seconds, motion, moveFrom: pos } })
+        dests.push({ to: dep, face: null, via: arm.pos, from: arm.pos, carry: { seconds: motion.seconds, motion, moveFrom: pos }, load: { name: '機械アーム', amount: STACK_SIZE, ticks: armRoundTripTicks(this.rpm(arm.pos))! } })
       }
     }
     return dests
@@ -2669,6 +2804,18 @@ class ItemTracer {
     return true
   }
 
+  /** 出すものが一度に運ぶ数と間隔で、share を抑える（TP-TRANSPORT-LIMIT）。機械アームは、取る所の山が分からなければ抑えない */
+  private loaded(d: Destination, share: Flow): Flow | null {
+    if (!d.load) return share
+    const { name, amount, ticks } = d.load
+    // デポなどの山の大きさが分からなくても、一度に運ぶのは amount 個まで
+    const lump = Math.min(amount, share.lump ?? amount)
+    const flow = { ...share, lump }
+    if (ticks === undefined || (d.carry.moveFrom && share.lump === undefined)) return share.lump === undefined && d.carry.moveFrom ? share : flow
+    const sent = this.transport(d.via!, flow, name, (lump * TICKS_PER_SECOND) / ticks, true)
+    return sent.rate <= EPSILON ? null : sent
+  }
+
   /** pos から出す先それぞれへ、share ずつ渡す */
   private dispatch(pos: Vec3, dests: readonly Destination[], share: Flow): void {
     for (const d of dests) {
@@ -2677,7 +2824,8 @@ class ItemTracer {
         if (d.carry.moveFrom) this.recordArrival(d.via, share, pos)
         else this.arrive(d.via, share, pos)
       }
-      this.handOff(d.from, d.to, share, d.face, null, d.carry)
+      const sent = this.loaded(d, share)
+      if (sent) this.handOff(d.from, d.to, sent, d.face, null, d.carry)
     }
   }
 
@@ -2712,6 +2860,7 @@ class ItemTracer {
       if (!bp.locate(below)) break
       const b = bp.get(below)
       if (b) {
+        this.fallThroughWind(src, target, dy)
         this.env.log.add(`出す先（${posText(target)}）が空気なので、物は下の ${posText(below)} に落ちるとした`, src)
         if (!this.picksUp(below, b)) {
           // 落ちた物を拾わないブロックの上には、物が残る（TP-RECEIVE-DROP）
@@ -2723,6 +2872,20 @@ class ItemTracer {
       }
     }
     this.env.log.add(`出す先（${posText(target)}）が空気で、${FALL_DEPTH} 段下までにブロックがないので、その先はたどらない`, src)
+  }
+
+  /** target から count 段落ちる間に、横向きの風があれば、物が流されるので問題に出す（TP-FALL-WIND） */
+  private fallThroughWind(src: Vec3, target: Vec3, count: number): void {
+    for (let dy = 0; dy < count; dy++) {
+      const p = addVec3(target, [0, -dy, 0])
+      const cell = this.fans.cellsAt(p).find((c) => c.fan[1] === p[1])
+      if (!cell) continue
+      this.winds.set(posKey(src), {
+        pos: [src[0], src[1], src[2]],
+        message: `落ちる物が扇風機の風で流されます。${posText(p)} を、扇風機 ${posText(cell.fan)} の風が通っています。風の当たらない所へ移すか、間を空けずにベルトやシュートで受けてください。`,
+      })
+      return
+    }
   }
 
   /**
@@ -2807,6 +2970,7 @@ class ItemTracer {
     picked?: RecipeChoice,
     step?: SeqStep,
     supplied = false,
+    beltGap = 0,
   ): Flow[] | null {
     const book = this.env.recipes
     const addon = typeof type === 'string' ? null : type
@@ -2833,7 +2997,7 @@ class ItemTracer {
         rec.recipesUnknown = true
         this.env.log.add('Modpack のレシピがないので、機械でできる物が分からず、物の通り道は機械で止まる')
         // 処理できる数は、プローブの「処理時間」と同じく Create の初期値で出す（律速に使う。#168）
-        rec.capacityPerMinute = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
+        rec.capacityPerMinute = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting, flow.lump, machine === 'crushing_wheel' ? 0 : beltGap)
         rec.capacitySource = choice.duration.source
         /* v8 ignore next -- Modpack がないとき、chooseRecipe は必ず「レシピが分からない」の仮定を返す */
         if (choice.assumption) this.env.log.add(choice.assumption, pos)
@@ -2852,15 +3016,19 @@ class ItemTracer {
     const uses = deployer ? 1 : ingredientUses(recipe, flow.item, book)
     if (uses > 1) this.note(pos, `レシピ ${recipe.id} は ${flow.item} を ${uses} 個使うので、届く ${uses} 個ごとに1回処理する`)
     const addonTicks = addon?.cycleTicks(recipe, rpm)
-    const machineCycles = addonTicks !== undefined ? perMinuteOf(addonTicks) : machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting)
+    const gap = machine === 'crushing_wheel' ? beltGap * extraKinds(recipe, flow.lump) : beltGap
+    const plainCycles = addonTicks !== undefined ? perMinuteOf(addonTicks) : machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting, flow.lump, gap)
     // 行き先として使う量は、送る量で抑えない数で記録する（TP-PUMP-DEMAND の 3）
-    gate?.draw(recipe, flow.rate, (Number(machineCycles) * uses) / 60, uses)
+    gate?.draw(recipe, flow.rate, (Number(plainCycles) * uses) / 60, uses)
     // ベイスンは、管で送る液体の量でも抑える（TP-BASIN-FLUID-RATE）
     const limit = gate?.limit(recipe) ?? null
+    // 液体が1回分しか入らないタンクなら、溜まるのを待ってから次を混ぜる（TP-MIXER-REFILL）。溜まる時間を足すので、送る量ではもう抑えない
+    const refill = machine === 'mechanical_mixer' && this.drainsTank(recipe) ? (limit === null ? 0 : perMinuteOf(limit.perMinute)) : null
+    const machineCycles = refill === null ? plainCycles : perMinuteOf(mixerRefillTicks(rpm, choice.duration.value, refill)!)
     // machineCycles は null にならない（下の v8 ignore と同じ）。Number(null) は 0 なので、そのときは抑えない
-    const limited = limit !== null && limit.perMinute < Number(machineCycles)
+    const limited = limit !== null && (refill === null ? limit.perMinute < Number(machineCycles) : refill > MIXER_MOVE_TICKS)
     if (limited) this.reportLimit(pos, limit)
-    const cycles = limited ? limit.perMinute : machineCycles
+    const cycles = limited && refill === null ? limit.perMinute : machineCycles
     /* v8 ignore next -- 回っている表の機械なので、処理できる数は null にならない */
     rec.capacityPerMinute = cycles === null ? null : cycles * uses
     rec.capacitySource = limited ? weakerSource(choice.duration.source, limit.source) : choice.duration.source
@@ -2893,7 +3061,22 @@ class ItemTracer {
       this.stop(pos, `レシピ ${recipe.id} にできる物がないので、物はここで止まる`)
       return null
     }
-    return outs
+    const lump = this.lumpAfter(machine, flow)
+    return lump === undefined ? outs : outs.map((o) => ({ ...o, lump: Math.min(STACK_SIZE, lump * Math.max(...recipe.results.filter((r) => r.item === o.item).map((r) => r.count))) }))
+  }
+
+  /** レシピの液体が、ベイスンのタンクに1回分しか入らないか（TP-MIXER-REFILL） */
+  private drainsTank(recipe: ProcessingRecipe): boolean {
+    return (recipe.fluidAmount ?? 0) * 2 > bucketAmount(fluidUnitOf(this.env.bp, null))
+  }
+
+  /** machine が一度に処理する、届いた物の数（TP-LUMP）。できた物は中に溜まってから取り出される機械なら 64。分からなければ undefined */
+  private lumpAfter(machine: string, flow: Flow): number | undefined {
+    if (machine === 'millstone') return STACK_SIZE
+    if (machine === 'crushing_wheel') return flow.lump
+    if (machine === 'mechanical_saw' && this.env.bulkCutting) return flow.lump
+    if (machine === 'mechanical_press' && this.env.bulkPressing) return flow.lump
+    return 1
   }
 
   /** 機械が使うレシピの種類の設定 */
@@ -3216,6 +3399,15 @@ function deployerHeldItem(be: NbtCompound | null): HeldItem | '' | null {
 /** 風のうち、処理する種類のある最初のもの。なければ null */
 function fanKindOf(cells: readonly FanCell[]): FanProcessingKind | null {
   return cells.find((c) => c.kind !== null)?.kind ?? null
+}
+
+/** 粉砕ホイールが lump 個を1回で処理したときに出る、2種類目からの物の数の平均（TP-CRUSHING-OUTLET） */
+function extraKinds(recipe: ProcessingRecipe, lump = STACK_SIZE): number {
+  const missing = new Map<string, number>()
+  for (const r of recipe.results) missing.set(r.item, (missing.get(r.item) ?? 1) * (1 - Math.min(1, r.chance)) ** lump)
+  let kinds = 0
+  for (const m of missing.values()) kinds += 1 - m
+  return Math.max(0, kinds - 1)
 }
 
 function addOutput(list: ItemOutput[], flow: ItemOutput): void {

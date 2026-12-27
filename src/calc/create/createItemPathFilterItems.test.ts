@@ -47,7 +47,7 @@ const NOT_RENAMED = nbt.compound({
   }),
 })
 const filtered = (more: Record<string, NbtCompound | ReturnType<typeof nbt.int>> = {}) =>
-  nbt.compound({ Filter: NOT_RENAMED, FilterAmount: nbt.int(64), ...more })
+  nbt.compound({ Filter: NOT_RENAMED, FilterAmount: nbt.int(64), UpTo: nbt.byte(1), ...more })
 const chest = nbt.compound({ Items: nbt.list('compound') })
 
 let portCount = 0
