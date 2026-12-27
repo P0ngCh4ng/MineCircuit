@@ -75,6 +75,14 @@ describe('ゲームの値との比較', () => {
     expect(compareItems({ id: 'r' }, run, at({}))).toMatchObject({ compared: 0, notInserted: ['a:b（0, 1, 0）'] })
   })
 
+  it('すぐ先へ出す入れ物は、余分な物だけを違いとする', () => {
+    const at = (got: string[]) => (pos: number[]) => (pos[0] === 0 ? ['a:b'] : got)
+    const run = (passes?: true) => ({ drops: [{ pos: [0, 1, 0], item: 'a:b' }], containers: [{ pos: [2, 1, 0], id: 'x:c', items: ['a:b', 'a:c'], ...(passes ? { passes } : {}) }] })
+    expect(compareItems({ id: 'r' }, run(), at([])).differ).toHaveLength(1)
+    expect(compareItems({ id: 'r' }, run(true), at([])).differ).toEqual([])
+    expect(compareItems({ id: 'r' }, run(true), at(['a:d'])).differ).toHaveLength(1)
+  })
+
   it('物の並び順は見ない。計算が挙げた物の一部だけが届いたときは、違いと分ける', () => {
     const run = { drops: [{ pos: [0, 1, 0], item: 'a:b' }], containers: [{ pos: [2, 1, 0], id: 'create:depot', items: ['a:b', 'a:c'] }] }
     const at = (got: string[]) => (pos: number[]) => (pos[0] === 0 ? ['a:b'] : got)

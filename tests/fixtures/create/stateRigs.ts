@@ -1,9 +1,9 @@
 // 回るブロックの状態ごとの試験台（docs/create-verification.md「状態ごとにゲームと比べる」）。
 // ブロックの一覧（tests/verification/blocks/）から、状態1つずつに小さな設計図を作る。手で並べないので、状態の抜けが出ない。
 import { planBeltConnection } from '../../../src/calc/create/createBeltConnector'
-import { axisDirections, AXES, kineticShape, type Axis, type KineticShape } from '../../../src/calc/create/kineticBlocks'
+import { axisDirections, AXES, isPositive, kineticShape, type Axis, type KineticShape } from '../../../src/calc/create/kineticBlocks'
 import { BlockState } from '../../../src/domain/blockState'
-import { DIRECTIONS, directionAxis, directionVector, oppositeDirection, type Direction } from '../../../src/domain/direction'
+import { DIRECTIONS, directionAxis, directionVector, isDirection, oppositeDirection, type Direction } from '../../../src/domain/direction'
 import { nbt } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
@@ -20,6 +20,7 @@ export interface StateRig {
 
 const RPM = 16
 const CENTER: Vec3 = [2, 2, 2]
+const SIZE: Vec3 = [5, 5, 5]
 
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 const step = (p: Vec3, d: Direction): Vec3 => add(p, directionVector(d))
@@ -37,7 +38,18 @@ export const NEEDS_OWN_LAYOUT: Readonly<Record<string, string>> = {
   gantry_carriage: 'ガントリーのシャフトに付けたときだけ回る',
 }
 
-export function ownLayoutReason(path: string): string | null {
+/** 前の面に置いたブロックを壊すか、取り込むブロック（ドリル・ベアリング） → その面。ここには軸を置かない */
+const TAKES_FRONT: ReadonlySet<string> = new Set(['mechanical_drill', 'mechanical_bearing', 'clockwork_bearing'])
+
+function takenFace(state: BlockState): Direction | null {
+  const facing = state.properties.facing
+  if (TAKES_FRONT.has(state.id.path) && facing && isDirection(facing)) return facing
+  return state.id.path === 'rope_pulley' ? 'down' : null
+}
+
+export function ownLayoutReason(state: BlockState): string | null {
+  const path = state.id.path
+  if (path === 'sequenced_gearshift' && state.properties.state !== '0') return '命令を実行している途中だけの状態。実行中に読む仕組みが要る'
   return path.endsWith('valve_handle') ? NEEDS_OWN_LAYOUT.hand_crank! : (NEEDS_OWN_LAYOUT[path] ?? null)
 }
 
@@ -53,30 +65,70 @@ function shaftAt(fx: BlueprintFixture, pos: Vec3, d: Direction): void {
 }
 
 /** powered=true は、信号がないとゲームが false に戻す。軸の口でない面を1つ、信号を出すブロックに使う */
-function signalFace(state: BlockState, shape: KineticShape, source: Direction | null): Direction | null {
+function signalFace(state: BlockState, shape: KineticShape, source: Direction | null, mates: ReadonlyMap<Direction, BlockState>): Direction | null {
   if (state.properties.powered !== 'true') return null
-  return DIRECTIONS.find((d) => directionAxis(d) !== shape.axis && d !== source && !shape.shaftFaces.includes(d)) ?? null
+  return DIRECTIONS.find((d) => directionAxis(d) !== shape.axis && d !== source && !shape.shaftFaces.includes(d) && !mates.has(d)) ?? null
+}
+
+/**
+ * 状態を保つのに要る、隣の同じブロック（向き → 状態）。隣にないと、ゲームが別の状態に変える。
+ * チェーンドライブとガントリーのシャフトは part、表示板は up・down が、隣で決まる
+ */
+function partners(state: BlockState, shape: KineticShape): Map<Direction, BlockState> {
+  const out = new Map<Direction, BlockState>()
+  const put = (d: Direction, props: Record<string, string>) => out.set(d, new BlockState(state.id, { ...state.properties, ...props }))
+  if (shape.chain) {
+    const [pos, neg] = axisDirections(shape.chain.connectionAxis)
+    const off: Record<string, string> = state.properties.powered === undefined ? {} : { powered: 'false' }
+    if (shape.chain.positive) put(pos, { part: 'end', ...off })
+    if (shape.chain.negative) put(neg, { part: 'start', ...off })
+  }
+  if (shape.gantry?.part === 'shaft') {
+    const { part } = state.properties
+    if (part === 'start' || part === 'middle') put(shape.gantry.facing, { part: 'end' })
+    if (part === 'end' || part === 'middle') put(oppositeDirection(shape.gantry.facing), { part: 'start' })
+  }
+  if (state.id.path === 'display_board') {
+    if (state.properties.up === 'true') put('up', { up: 'false', down: 'true' })
+    if (state.properties.down === 'true') put('down', { up: 'true', down: 'false' })
+  }
+  return out
 }
 
 /** 真ん中に状態を置き、source の面をモーターで回し、残りの面に軸を置く。軸がつながらない面も置いて、回らないことを比べる */
 function shaftRig(state: BlockState, shape: KineticShape, source: Direction | null, dataVersion: number): BlueprintFixture {
-  const fx = blueprintFixture({ size: [5, 5, 5], dataVersion })
-  if (source) fx.place(CENTER, state)
+  const fx = blueprintFixture({ size: SIZE, dataVersion })
+  // 信号の強さは生データに残る。1個隣の信号ブロックは 15
+  const be = state.id.path === 'adjustable_chain_gearshift' && state.properties.powered === 'true' ? nbt.compound({ Signal: nbt.int(15) }) : undefined
+  if (source) fx.place(CENTER, state, be)
   else fx.place(CENTER, state, motor(RPM))
-  const signal = signalFace(state, shape, source)
-  for (const d of DIRECTIONS) if (d !== source && d !== signal) shaftAt(fx, CENTER, d)
+  const mates = partners(state, shape)
+  const signal = signalFace(state, shape, source, mates)
+  const taken = takenFace(state)
+  for (const [d, s] of mates) fx.place(step(CENTER, d), s)
+  for (const d of DIRECTIONS) if (d !== source && d !== signal && d !== taken && !mates.has(d)) shaftAt(fx, CENTER, d)
   if (signal) fx.place(step(CENTER, signal), 'minecraft:redstone_block')
-  if (source) motorAt(fx, CENTER, source)
+  // 回す面に相手のブロックがあれば、その先から回す
+  if (source) motorAt(fx, mates.has(source) ? step(CENTER, source) : CENTER, source, motorSpeed(state, source))
   return fx
+}
+
+/** 液体バルブは、回る向きが正なら開き、負なら閉じる。確かめる状態になる向きに回す */
+function motorSpeed(state: BlockState, source: Direction): number {
+  if (state.id.path !== 'fluid_valve') return RPM
+  const want = state.properties.enabled === 'true' ? 1 : -1
+  return isPositive(oppositeDirection(source)) ? want * RPM : -want * RPM
 }
 
 /** 歯車から回す。小さい歯車は隣の小さい歯車、大きい歯車は斜めの小さい歯車と噛み合う */
 function cogRig(state: BlockState, shape: KineticShape, dataVersion: number): BlueprintFixture {
-  const [a, b] = AXES.filter((x) => x !== shape.axis).map((x) => axisDirections(x)[0]) as [Direction, Direction]
+  // 水平の向きを先に使う（表示板の上下は、相手の表示板を置く）
+  const [a, b] = (['x', 'z', 'y'] as const).filter((x) => x !== shape.axis).map((x) => axisDirections(x)[0]) as [Direction, Direction]
   const cog = shape.cog === 'large' ? step(step(CENTER, a), b) : step(CENTER, a)
-  const fx = blueprintFixture({ size: [5, 5, 5], dataVersion })
+  const fx = blueprintFixture({ size: SIZE, dataVersion })
     .place(CENTER, state)
     .place(cog, 'create:cogwheel', { axis: shape.axis, ...W })
+  for (const [d, s] of partners(state, shape)) fx.place(step(CENTER, d), s)
   motorAt(fx, cog, axisDirections(shape.axis)[1])
   for (const d of axisDirections(shape.axis)) shaftAt(fx, CENTER, d)
   return fx
@@ -86,7 +138,7 @@ function cogRig(state: BlockState, shape: KineticShape, dataVersion: number): Bl
 export function kineticStateRigs(state: BlockState, dataVersion: number): StateRig[] {
   const path = state.id.path
   const shape = kineticShape(path, state)
-  if (!shape || path === 'belt' || ownLayoutReason(path)) return []
+  if (!shape || path === 'belt' || ownLayoutReason(state)) return []
   const make = (suffix: string, how: string, build: () => BlueprintFixture): StateRig => ({
     id: `state-${slug(state.key)}--${suffix}`,
     states: [state.key],

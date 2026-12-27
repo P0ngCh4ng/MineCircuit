@@ -135,6 +135,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createItemPath.ts#ItemTracer.ejector': [math([0.5], 'イジェクターの上の面（座標 + 0.5）')],
   'createItemPath.ts#ItemTracer.processAbove': [game([2], ['TP-BLOCK-BELT-MACHINE'], 'ベルト・デポの2段上の機械')],
   'createItemPath.ts#ItemTracer.saw': [math([0.5], 'ソーの上の面（座標 + 0.5）')],
+  'createItemPath.ts#ItemTracer.depot': [game([2], ['TP-BLOCK-DEPOT'], 'デポの2段上の機械')],
   'createItemPath.ts#ItemTracer.basin': [game([2], ['TP-BLOCK-BASIN'], 'バサンの2段上のミキサー・プレス')],
   'createItemPath.ts#ItemTracer.deployerHand': [game([2, 2, 2], ['TP-BLOCK-DEPLOYER-HAND'], 'デプロイヤーの手は2つ先')],
   'createItemPath.ts#ItemTracer.process': [math([60, 60], PER_MINUTE)],

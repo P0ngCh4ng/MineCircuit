@@ -282,6 +282,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-BLOCK-BELT-FUNNEL': tp('kinetics/belt/transport/BeltFunnelInteractionHandler.java'),
   'TP-BLOCK-BELT-FUNNEL-PUSH': tp('logistics/funnel/FunnelBlockEntity.java の determineCurrentMode・activateExtractingBeltFunnel'),
   'TP-BLOCK-DEPLOYER-HAND': tp('kinetics/deployer/DeployerBlockEntity.java の activate、processing/burner/BlazeBurnerBlock.java の use'),
+  'TP-TAKE-FIRST': tp('logistics/depot/DepotItemHandler.java の extractItem、processing/basin/BasinBlockEntity.java の itemCapability（入る側と出る側を1つにまとめる）。Create Fabric 0.5.1-f と 6.0.10 のサーバーで置いて確かめた（2026-12-27）', ['A', 'B', 'D']),
   'TP-BLOCK-DEPOT': tp('logistics/depot/DepotBehaviour.java'),
   'TP-BLOCK-SMART-CHUTE': tp('logistics/chute/SmartChuteBlockEntity.java の canAcceptItem・canActivate、SmartChuteBlock.java（既定の powered=true、tick）'),
   'TP-BLOCK-CHUTE': tp('logistics/chute/ChuteBlockEntity.java・ChuteBlock（斜めの shape）'),

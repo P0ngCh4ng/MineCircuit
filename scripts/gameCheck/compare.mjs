@@ -65,7 +65,8 @@ export function compareItems(expected, run, itemsAt) {
   for (const c of run.containers) {
     const got = [...itemsAt(c.pos)].sort()
     result.compared++
-    if (got.join() !== c.items.join()) {
+    // すぐ先へ出す入れ物（passes）は、読んだときに空のことがある。余分な物だけを違いとする
+    if (c.passes ? got.some((id) => !c.items.includes(id)) : got.join() !== c.items.join()) {
       const partial = got.length > 0 && got.every((id) => c.items.includes(id))
       result[partial ? 'partial' : 'differ'].push(`${c.id}（${c.pos.join(', ')}）：ゲームで届いた物は ${got.join('、') || 'なし'}、計算は ${c.items.join('、') || 'なし'}`)
     }

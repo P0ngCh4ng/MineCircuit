@@ -72,6 +72,14 @@ export function savedFluidName(c: NbtCompound | null): string | null {
   return nbtString(c, 'FluidName') ?? nbtString(c, 'id') ?? nbtString(nbtCompound(c, 'Variant'), 'fluid')
 }
 
+/**
+ * タンク1つの生データ（`TankContent`・`Tank`）の、液体の部分。6.0（NeoForge 1.21）は `Fluid` の中に書く
+ * （`FluidTank.writeToNBT`。空なら `Fluid` がない）。0.5.1 はそのまま書く
+ */
+function tankFluidData(tank: NbtCompound | null): NbtCompound | null {
+  return nbtCompound(tank, 'Fluid') ?? tank
+}
+
 /** 生データのタンクの液体（`Tanks`・`InputTanks`・`OutputTanks` の `TankContent`、または `TankContent`）。空なら null */
 export function tankFluid(be: RawNbt | null): string | null {
   return tankContent(be)?.fluid ?? null
@@ -81,13 +89,13 @@ export function tankFluid(be: RawNbt | null): string | null {
 function tankContents(be: RawNbt | null): NbtCompound[] {
   if (!be) return []
   const found: NbtCompound[] = []
-  const direct = nbtCompound(be, 'TankContent')
+  const direct = tankFluidData(nbtCompound(be, 'TankContent'))
   if (direct) found.push(direct)
   for (const key of ['Tanks', 'InputTanks', 'OutputTanks']) {
     const list = be.value.get(key)
     if (list?.type !== 'list') continue
     for (const t of list.value) {
-      const c = t.type === 'compound' ? nbtCompound(t, 'TankContent') : null
+      const c = t.type === 'compound' ? tankFluidData(nbtCompound(t, 'TankContent')) : null
       if (c) found.push(c)
     }
   }
@@ -262,8 +270,7 @@ function worldFluid(s: BlockState): string | null {
 function hosePulleyFluid(bp: Blueprint, pos: Vec3, s: BlockState, entered: Direction, range: number): string | null {
   const facing = s.properties.facing
   if (!facing || !isDirection(facing) || clockwise(facing) !== entered) return null
-  const tank = nbtCompound(bp.blockEntityAt(pos), 'Tank')
-  const name = savedFluidName(tank) ?? nbtString(nbtCompound(tank, 'Fluid'), 'id')
+  const name = savedFluidName(tankFluidData(nbtCompound(bp.blockEntityAt(pos), 'Tank')))
   if (name !== null && !EMPTY_FLUIDS.has(name)) return stillFluid(name)
   for (let depth = 1; depth <= range; depth++) {
     const below = bp.get([pos[0], pos[1] - depth, pos[2]])
@@ -783,7 +790,7 @@ export function inputTankFluidVariants(be: RawNbt | null): { readonly fluid: str
   if (list?.type !== 'list') return []
   const found: { fluid: string; variant?: string }[] = []
   for (const t of list.value) {
-    const c = t.type === 'compound' ? nbtCompound(t, 'TankContent') : null
+    const c = t.type === 'compound' ? tankFluidData(nbtCompound(t, 'TankContent')) : null
     const name = savedFluidName(c)
     if (!c || name === null || EMPTY_FLUIDS.has(name)) continue
     const fluid = stillFluid(name)
@@ -798,7 +805,7 @@ export function inputTankFluids(be: RawNbt | null): string[] {
   const found = new Set<string>()
   for (const t of list.value) {
     if (t.type !== 'compound') continue
-    const name = savedFluidName(nbtCompound(t, 'TankContent'))
+    const name = savedFluidName(tankFluidData(nbtCompound(t, 'TankContent')))
     if (name !== null && !EMPTY_FLUIDS.has(name)) found.add(stillFluid(name))
   }
   return [...found].sort()

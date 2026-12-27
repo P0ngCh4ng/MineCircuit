@@ -6,19 +6,17 @@ import { describe, expect, it } from 'vitest'
 import type { CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
 import { recipeTypeId, type CreateRecipeKind } from '../../src/calc/create/createRecipeTypes'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
-import { transformCreateBlockEntity, transformCreateState } from '../../src/calc/create/createTransform'
 import { CREATE_STRESS_PLUGIN_ID, ITEM_INPUT_PORT_KIND } from '../../src/calc/create/kineticGraph'
 import type { VirtualPort } from '../../src/calc/virtualPort'
-import { transformPos, type BlockTransform } from '../../src/domain/blockTransform'
+import type { BlockTransform } from '../../src/domain/blockTransform'
 import type { Vec3 } from '../../src/domain/vec3'
 import type { ProcessingRecipe, RecipeBook, RecipeResult } from '../../src/io/modpack/recipes'
 import { blueprintFixture } from '../fixtures/blueprintFixture'
-import { LAYOUTS, SIZE, type Layout, type LayoutDef } from '../fixtures/create/itemLayouts'
+import { LAYOUTS, SIZE, transformLayout, type Layout, type LayoutDef } from '../fixtures/create/itemLayouts'
 import { CATALOGS, stateCombinations, type Catalog } from './createBlockCatalog'
-import { FLOWS_HERE, itemLinks, itemMoves, rpmSign, tracedBlocks } from './itemPathCompare'
+import { FLOWS_HERE, itemLinks, itemMoves, tracedBlocks } from './itemPathCompare'
 
 const PIVOT: Vec3 = [4, 0, 4]
-const BOX = { min: [0, 0, 0] as Vec3, max: [SIZE[0] - 1, SIZE[1] - 1, SIZE[2] - 1] as Vec3 }
 
 const TRANSFORMS: readonly { name: string; t: BlockTransform }[] = [
   { name: '90°', t: { translate: [0, 0, 0], quarterTurns: 1, mirror: 'none', pivot: PIVOT } },
@@ -90,25 +88,6 @@ async function run(l: Layout): Promise<CalcResult> {
     else fx.place(c.pos, c.state)
   }
   return runCreateStress(fx.toBlueprint(), { pack: PACK, ports: ports(l), mode: 'saved' })
-}
-
-/**
- * 置き方ごとまわす・反転する。ブロックの状態と生データの中の相対位置も変え、動力源の回転数は同じ向きに回るよう符号を合わせる。
- * keepFacingSpeed なら、反転でも回る向きを逆にしない（LayoutDef.mirrorKeepsFacingSpeed）
- */
-function transformLayout(l: Layout, t: BlockTransform, keepFacingSpeed = false): Layout {
-  const flip = keepFacingSpeed && t.mirror !== 'none' ? -1 : 1
-  const at = new Map(l.cells.map((c) => [c.pos.join(','), c.state]))
-  return {
-    cells: l.cells.map((c) => {
-      const pos = transformPos(t, c.pos)
-      const moved = transformCreateState(c.state, t) ?? c.state
-      const be = c.nbt ? (transformCreateBlockEntity(c.state, c.nbt, t, c.pos, pos, BOX)?.nbt ?? c.nbt) : undefined
-      return { pos, state: moved, ...(be ? { nbt: be } : {}) }
-    }),
-    items: l.items.map((p) => ({ ...p, pos: transformPos(t, p.pos) })),
-    sources: l.sources.map((p) => ({ pos: transformPos(t, p.pos), rpm: p.rpm * rpmSign(at.get(p.pos.join(','))!, t) * flip })),
-  }
 }
 
 const short = (ls: readonly string[]): string => (ls.length > 6 ? `${ls.slice(0, 6).join(' ')} …（${ls.length} 本）` : ls.join(' '))

@@ -421,6 +421,21 @@ export function lineSummary(line: LineFlow): CalcSummaryItem {
   })
 }
 
+/** デポの2段上で物を処理する機械 */
+const DEPOT_MACHINES = new Set(['create:mechanical_press', 'create:deployer', 'create:spout'])
+
+/** 入れ物・機械から先へ出すときの、取り出すもの（取り出すファンネル・機械アームのほか） */
+interface EmitOptions {
+  /** 真下のシュート */
+  readonly chuteBelow?: boolean
+  /** 1段上の pulling のベルトのファンネル */
+  readonly beltFunnelAbove?: boolean
+  /** いくつもの枠を持つ入れ物か（TP-ARM-FIRST-ITEM） */
+  readonly multiSlot?: boolean
+  /** 下の面から取り出すものだけ（TP-COMPOSTER-OUTPUT） */
+  readonly bottomOnly?: boolean
+}
+
 /** 律速の機械のプローブの値 */
 export function bottleneckValue(line: LineFlow): CalcSummaryItem | null {
   const b = line.bottleneck
@@ -1556,6 +1571,8 @@ class ItemTracer {
         this.emit(pos, f, { beltFunnelAbove: true })
         continue
       }
+      // 取り出すファンネル・機械アームは、処理の前の物も取り出す（TP-TAKE-FIRST）
+      if (DEPOT_MACHINES.has(this.env.bp.get(addVec3(pos, [0, 2, 0]))?.id.toString() ?? '') && this.takenFirst(pos, f, {})) continue
       const result = this.processAbove(pos, f, moveFrom)
       if (result === null) continue
       for (const out of result === 'pass' ? [f] : result) this.emit(pos, out, { beltFunnelAbove: true })
@@ -1762,6 +1779,7 @@ class ItemTracer {
     const lpos = addVec3(pos, [0, 1, 0])
     const lid = addonView(this.env.bp)?.itemMachineAt(lpos)
     if (lid?.place === 'basin') {
+      if (this.takenFirst(pos, flow, { chuteBelow: true, multiSlot: true })) return
       for (const out of this.process(pos, lid, flow, lid.name, this.rpm(lpos), { pos, from }, this.basinGate(pos)) ?? []) this.basinOutput(pos, state, out)
       return
     }
@@ -1774,6 +1792,7 @@ class ItemTracer {
       this.basinOutput(pos, state, flow)
       return
     }
+    if (this.takenFirst(pos, flow, { chuteBelow: true, multiSlot: true })) return
     const rpm = this.rpm(mpos)
     if (rpm === 0) {
       this.stop(pos, '上の機械が止まっているので、物はここで止まる')
@@ -2246,11 +2265,32 @@ class ItemTracer {
    * chuteBelow なら下のシュート、beltFunnelAbove なら1段上の pulling のベルトのファンネル。
    * 行き先が2つ以上なら数を等しく分け、どれもなければ溜まる
    */
-  private emit(
-    pos: Vec3,
-    flow: Flow,
-    opts: { chuteBelow?: boolean; beltFunnelAbove?: boolean; multiSlot?: boolean; bottomOnly?: boolean },
-  ): void {
+  private emit(pos: Vec3, flow: Flow, opts: EmitOptions): void {
+    const dests = this.takeOuts(pos, flow, opts)
+    if (dests.length === 0) {
+      this.sink(pos, flow)
+      return
+    }
+    this.dispatch(pos, dests, { ...flow, rate: flow.rate / dests.length })
+  }
+
+  /**
+   * デポとベイスンは、処理の前の物も取り出せる（TP-TAKE-FIRST）。取り出すものが item を通すなら、処理しないまま先へ出して true。
+   * 真下のシュート・ファンネル・ホッパーは物が届いた直後に、機械アームは手が空いていれば、上の機械より先に取り出す
+   */
+  private takenFirst(pos: Vec3, item: Flow, opts: EmitOptions): boolean {
+    const dests = this.takeOuts(pos, item, opts)
+    if (dests.length === 0) return false
+    this.env.log.add(
+      `${item.item} は、上の機械が処理する前に取り出されるとした。できた物だけを取り出すには、取り出すファンネルか取り出し先にフィルターを付ける（取り出すより速く物が届くときや、機械アームが動いている間は、残った物が処理される）`,
+      pos,
+    )
+    this.dispatch(pos, dests, { ...item, rate: item.rate / dests.length })
+    return true
+  }
+
+  /** 入れ物・機械 pos から flow を取り出すものの、行き先 */
+  private takeOuts(pos: Vec3, flow: Flow, opts: EmitOptions): Destination[] {
     const dests: Destination[] = []
     const bp = this.env.bp
     if (opts.chuteBelow) {
@@ -2282,11 +2322,7 @@ class ItemTracer {
     }
     // ラージチェストはもう片方の半分（TP-BLOCK-DOUBLE-CHEST）、金庫はつながった金庫（TP-BLOCK-VAULT）に付いたものからも出す
     for (const p of this.inventoryParts(pos)) dests.push(...this.containerOutputs(p, flow, opts.multiSlot === true, opts.bottomOnly === true))
-    if (dests.length === 0) {
-      this.sink(pos, flow)
-      return
-    }
-    this.dispatch(pos, dests, { ...flow, rate: flow.rate / dests.length })
+    return dests
   }
 
   /**

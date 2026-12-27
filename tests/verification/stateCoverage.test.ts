@@ -30,15 +30,17 @@ const calc = (bp: Blueprint, ports: readonly VirtualPort[] = [], pack: CalcModpa
   runCreateStress(bp, { pack, ports: [...ports], mode: 'saved' })
 
 /** 物を入れる位置と、入れ物ごとに届くと計算した物 */
-function itemRun(bp: Blueprint, result: CalcResult, ports: readonly VirtualPort[]) {
-  const drops = ports.map((p) => ({ pos: p.pos, item: p.items!.item!, id: String(bp.get(p.pos)?.id) }))
-  const containers: { pos: Vec3; id: string; items: string[] }[] = []
+function itemRun(bp: Blueprint, result: CalcResult, ports: readonly VirtualPort[], touch: readonly (Vec3 | null)[]) {
+  const drops = ports.map((p, i) => ({ pos: p.pos, item: p.items!.item!, id: String(bp.get(p.pos)?.id), ...(touch[i] ? { touch: touch[i] } : {}) }))
+  const containers: { pos: Vec3; id: string; items: string[]; passes?: true }[] = []
   for (let y = 0; y < bp.size[1]; y++) {
     bp.forEachInLayer(y, (pos, state) => {
       const at = pos.join()
       if (!CONTAINERS.has(String(state.id)) || drops.some((d) => d.pos.join() === at)) return
       const got = (result.itemMoves ?? []).filter((m) => m.to.join() === at && m.from.join() !== at).map((m) => m.item)
-      containers.push({ pos: [...pos], id: String(state.id), items: [...new Set(got)].sort() })
+      // すぐ先へ出す入れ物は、中を読んだときに空のことがある。余分な物が届いていないかだけを比べる
+      const passes = (result.itemMoves ?? []).some((m) => m.from.join() === at && m.to.join() !== at)
+      containers.push({ pos: [...pos], id: String(state.id), items: [...new Set(got)].sort(), ...(passes ? { passes: true as const } : {}) })
     })
   }
   return { drops, containers }
@@ -93,7 +95,7 @@ describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
       mkdirSync(dir, { recursive: true })
       const pack: CalcModpack | null = MODPACK_DIR ? await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load() : null
       const expected: unknown[] = []
-      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [] })), ...c.itemRigs]) {
+      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...c.itemRigs]) {
         const fx = r.build()
         const bp = fx.toBlueprint()
         const result = await calc(bp, r.ports, pack)
@@ -102,11 +104,12 @@ describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
           id: r.id,
           title: r.title,
           states: r.states,
+          statePositions: r.states.map((key) => fx.sortedBlocks().find((b) => b.state.key === key)!.pos),
           size: bp.size,
           breaks: result.issues.some((i) => /ゲームではブロックが壊れます|は壊れます/.test(i.message)),
           orderDependent: result.issues.some((i) => i.message.includes('置く順によって')),
           blocks: (result.rotations ?? []).map((x) => ({ pos: x.pos, id: String(bp.get(x.pos)?.id), rpm: x.rpm, overloaded: x.overloaded })),
-          itemRuns: r.ports.length ? [itemRun(bp, result, r.ports)] : [],
+          itemRuns: r.ports.length ? [itemRun(bp, result, r.ports, r.touch)] : [],
         })
       }
       writeFileSync(join(dir, 'expected.json'), JSON.stringify(expected, null, 1), 'utf8')
