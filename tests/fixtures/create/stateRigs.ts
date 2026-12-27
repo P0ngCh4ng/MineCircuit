@@ -96,6 +96,12 @@ function partners(state: BlockState, shape: KineticShape): Map<Direction, BlockS
   return out
 }
 
+/** 状態を保つのに要る、隣の同じブロック（partners）。要らなければ空 */
+export function statePartners(state: BlockState): ReadonlyMap<Direction, BlockState> {
+  const shape = kineticShape(state.id.path, state)
+  return shape ? partners(state, shape) : new Map()
+}
+
 /** 真ん中に状態を置き、source の面をモーターで回し、残りの面に軸を置く。軸がつながらない面も置いて、回らないことを比べる */
 function shaftRig(state: BlockState, shape: KineticShape, source: Direction | null, dataVersion: number, addon?: AddonShape): BlueprintFixture {
   const fx = blueprintFixture({ size: SIZE, dataVersion })

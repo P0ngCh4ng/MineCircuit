@@ -3,9 +3,9 @@
 
 import { BlockState } from '../../domain/blockState'
 import type { BlockTransform, MirrorAxis, QuarterTurns } from '../../domain/blockTransform'
-import { transformVector } from '../../domain/blockTransform'
+import { transformDirection, transformVector } from '../../domain/blockTransform'
 import { boxContains, type Box } from '../../domain/box'
-import { DIRECTIONS, directionVector, isDirection, type Direction } from '../../domain/direction'
+import type { Direction } from '../../domain/direction'
 import type { NbtTag, RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { BlockEntityTransform } from '../../edit/regionTransform'
@@ -40,6 +40,9 @@ function chainConnectionAxis(props: Props): 'x' | 'y' | 'z' {
   return props.axis_along_first === 'true' ? (axis === 'x' ? 'y' : 'x') : axis === 'z' ? 'y' : 'z'
 }
 
+// レールの向きに沿って、押す・組み立てる向きを backwards に持つブロック。トロッコの組み立て機も同じ規則なことを、ゲームに置いて確かめた
+const HAS_BACKWARDS: ReadonlySet<string> = new Set(['controller_rail', 'cart_assembler'])
+
 // 反転1回分の、Create 独自のプロパティ。before は反転の前、props はバニラの規則で変えたあと
 function mirrorCreate(id: string, before: Props, props: Props, m: Exclude<MirrorAxis, 'none'>): void {
   // 鋸を上下に向けたときの flipped（SawBlock.mirror）
@@ -64,8 +67,8 @@ function mirrorCreate(id: string, before: Props, props: Props, m: Exclude<Mirror
     /* v8 ignore next -- ゲームが残す窓は4つの向き（window_ne など）だけ */
     props.shape = table[window] ?? window
   }
-  // コントローラーレールの backwards（ControllerRailBlock.mirror。z の反転は Mirror.LEFT_RIGHT）
-  if (id === 'controller_rail' && (m === 'z') === railPointsAlongZ(props.shape)) flip(props, 'backwards')
+  // コントローラーレールとトロッコの組み立て機の backwards（ControllerRailBlock.mirror。z の反転は Mirror.LEFT_RIGHT）
+  if (HAS_BACKWARDS.has(id) && (m === 'z') === railPointsAlongZ(props.shape)) flip(props, 'backwards')
 }
 
 // 右回り1回分の窓の向き（FluidTankBlock.rotateOnce）
@@ -109,8 +112,8 @@ function rotateCreate(id: string, before: Props, props: Props, turns: QuarterTur
     for (let i = 0; i < turns; i++) shape = WINDOW_TURN[shape] ?? shape
     props.shape = shape
   }
-  // コントローラーレールの backwards（ControllerRailBlock.rotate。回したあとの向きで決める。3 は COUNTERCLOCKWISE_90）
-  if (id === 'controller_rail' && (turns === 2 || (odd && railPointsAlongZ(props.shape) === (turns === 3)))) flip(props, 'backwards')
+  // コントローラーレールとトロッコの組み立て機の backwards（ControllerRailBlock.rotate。回したあとの向きで決める。3 は COUNTERCLOCKWISE_90）
+  if (HAS_BACKWARDS.has(id) && (turns === 2 || (odd && railPointsAlongZ(props.shape) === (turns === 3)))) flip(props, 'backwards')
 }
 
 // コントローラーレールが向く軸が z か（ControllerRailBlock.getPointingTowards。東西と東西の坂のほかは north）
@@ -152,20 +155,47 @@ function fixVerticalBelt(id: string, before: Props, props: Props): void {
   if (isPositive(was) !== isPositive(now)) swapParts(props)
 }
 
-// ブロックを貼るときの面（シャーシの sticky_north など）を、向きの行き先へ移す
+/**
+ * シャーシの貼る面の名前が指す、ワールドの向き（LinearChassisBlock・RadialChassisBlock の getGlueableSide）。
+ * 横を向いた放射状のシャーシでは、sticky_north・sticky_south が上下を、sticky_east・sticky_west が残りの水平の軸を指す。
+ * 上下のどちらが north かは、y 軸まわりの回転と反転では結果に関わらない
+ */
+const STICKY_SIDES: Readonly<Record<string, Readonly<Record<string, Direction>>>> = {
+  x: { sticky_top: 'east', sticky_bottom: 'west', sticky_north: 'up', sticky_south: 'down', sticky_east: 'south', sticky_west: 'north' },
+  y: { sticky_top: 'up', sticky_bottom: 'down', sticky_north: 'north', sticky_south: 'south', sticky_east: 'east', sticky_west: 'west' },
+  z: { sticky_top: 'south', sticky_bottom: 'north', sticky_north: 'up', sticky_south: 'down', sticky_east: 'east', sticky_west: 'west' },
+}
+
+// ブロックを貼るときの面（シャーシの sticky_top など）を、向きの行き先へ移す
 function moveSticky(before: Props, props: Props, t: BlockTransform): void {
-  const sides = Object.keys(before).filter((k) => k.startsWith('sticky_') && isDirection(k.slice(7)))
-  for (const k of sides) delete props[k]
-  for (const k of sides) {
-    const dir = k.slice(7) as Direction
-    const v = transformVector(t, directionVector(dir))
-    const next = DIRECTIONS.find((d) => {
-      const u = directionVector(d)
-      return u[0] === v[0] && u[1] === v[1] && u[2] === v[2]
-    })
-    /* v8 ignore next -- 6つの向きの単位ベクトルを回しても、6つの向きのどれかになる */
-    props[`sticky_${next ?? dir}`] = before[k]!
+  const from = STICKY_SIDES[before.axis ?? '']
+  const to = STICKY_SIDES[props.axis ?? '']
+  if (!from || !to) return
+  const names = Object.keys(before).filter((k) => k in from)
+  for (const k of names) {
+    const moved = transformDirection(t, from[k]!)
+    const name = names.find((n) => to[n] === moved)
+    /* v8 ignore else -- ゲームは貼る面のプロパティを全部そろえて残す */
+    if (name) props[name] = before[k]!
   }
+}
+
+// 線路の形（TrackShape の clockwise・xMirror・zMirror）。ポータルの線路（te・tn・ts・tw）は、ゲームでも変わらない
+const TRACK_TURN: Readonly<Record<string, string>> = {
+  xo: 'zo', zo: 'xo', pd: 'nd', nd: 'pd',
+  an: 'ae', ae: 'as', as: 'aw', aw: 'an',
+  cr_pdx: 'cr_ndz', cr_ndz: 'cr_pdx', cr_ndx: 'cr_pdz', cr_pdz: 'cr_ndx',
+}
+const TRACK_MIRROR_BOTH = { pd: 'nd', nd: 'pd', cr_pdx: 'cr_ndx', cr_ndx: 'cr_pdx', cr_pdz: 'cr_ndz', cr_ndz: 'cr_pdz' }
+const TRACK_MIRROR: Readonly<Record<'x' | 'z', Readonly<Record<string, string>>>> = {
+  x: { ...TRACK_MIRROR_BOTH, ae: 'aw', aw: 'ae' },
+  z: { ...TRACK_MIRROR_BOTH, an: 'as', as: 'an' },
+}
+
+function transformTrack(shape: string, t: BlockTransform): string {
+  let s = t.mirror === 'none' ? shape : (TRACK_MIRROR[t.mirror][shape] ?? shape)
+  for (let i = 0; i < t.quarterTurns; i++) s = TRACK_TURN[s] ?? s
+  return s
 }
 
 // 1段分（反転だけ、または回転だけ）
@@ -177,6 +207,7 @@ function step(state: BlockState, t: BlockTransform): BlockState {
   if (t.quarterTurns !== 0) rotateCreate(id, before, props, t.quarterTurns)
   fixVerticalBelt(id, before, props)
   moveSticky(before, props, t)
+  if (id === 'track' && before.shape !== undefined) props.shape = transformTrack(before.shape, t)
   return new BlockState(state.id, props)
 }
 
