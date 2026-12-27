@@ -26,6 +26,7 @@ import {
   CHUTE_GRAVITY_SPEED,
   chooseRecipe,
   deployerCycleTicks,
+  exactFunnelAmount,
   formatRate,
   machineCapacityPerMinute,
   machineCycleTicks,
@@ -38,6 +39,7 @@ import {
   TICKS_PER_SECOND,
   type RecipeChoice,
 } from './createThroughput'
+import { maxStackSize } from './vanillaItems'
 import {
   blockedReasonsText,
   bucketAmount,
@@ -420,6 +422,9 @@ export function lineSummary(line: LineFlow): CalcSummaryItem {
     pos: [b.pos[0], b.pos[1], b.pos[2]],
   })
 }
+
+/** デポの枠の数（置いた物の1つと、できた物の8つ） */
+const DEPOT_SLOTS = 9
 
 /** デポの2段上で物を処理する機械 */
 const DEPOT_MACHINES = new Set(['create:mechanical_press', 'create:deployer', 'create:spout'])
@@ -2342,7 +2347,9 @@ class ItemTracer {
       // 押し出すベルトのファンネル：取り出して真下のベルト・デポに置く（移動しない受け渡し）
       const beltFacing = s && BELT_FUNNELS.has(s.id.toString()) ? horizontalFacing(s) : null
       if (s && beltFacing && equalsVec3(addVec3(n, directionVector(oppositeDirection(beltFacing))), pos) && this.beltFunnelPushing(n, s)) {
-        if (this.blockFilterPasses(n, filterItemOf(item))) dests.push({ to: addVec3(n, [0, -1, 0]), face: 'up', via: n, from: n, carry: INSTANT })
+        if (this.blockFilterPasses(n, filterItemOf(item)) && this.exactAmountTaken(n, pos, item)) {
+          dests.push({ to: addVec3(n, [0, -1, 0]), face: 'up', via: n, from: n, carry: INSTANT })
+        }
         continue
       }
       if (!s || !FUNNELS.has(s.id.toString()) || s.properties.extracting !== 'true' || s.properties.powered === 'true') continue
@@ -2351,6 +2358,7 @@ class ItemTracer {
       if (!facing || !isDirection(facing)) continue
       if (!equalsVec3(addVec3(n, directionVector(oppositeDirection(facing))), pos)) continue
       if (!this.blockFilterPasses(n, filterItemOf(item))) continue
+      if (!this.exactAmountTaken(n, pos, item)) continue
       if (facing === 'up') {
         // 口の前に置く。前が空気なら放り出す
         dests.push({ to: addVec3(n, directionVector(facing)), face: oppositeDirection(facing), via: n, from: n, carry: { seconds: 0, dropVy: 0 } })
@@ -2375,6 +2383,25 @@ class ItemTracer {
     }
     dests.push(...this.armDestinations(pos, item, multiSlot))
     return dests
+  }
+
+  /**
+   * 「ちょうど N 個」の真鍮のファンネル funnel が、デポ pos から item を取り出せるか（TP-EXACT-AMOUNT）。
+   * デポは届いたまとまりを1つだけ持ち、次の物を足さない。N 個を持てないなら取り出せない。
+   * まとまりの数は計算しないので、持てるなら N 個で届くとして仮定に載せる
+   */
+  private exactAmountTaken(funnel: Vec3, pos: Vec3, item: Variantable): boolean {
+    const bp = this.env.bp
+    if (bp.get(pos)?.id.toString() !== 'create:depot') return true
+    const amount = exactFunnelAmount(bp.get(funnel)!.id.path, bp.blockEntityAt(funnel))
+    if (amount === null || amount === 1) return true
+    const max = maxStackSize(item.item)
+    if (max !== null && amount > max * DEPOT_SLOTS) {
+      this.note(funnel, `フィルターの数が「ちょうど ${amount} 個」で、デポは ${item.item} を ${amount} 個持てないので、取り出さない`)
+      return false
+    }
+    this.env.log.add(`フィルターの数が「ちょうど ${amount} 個」の真鍮のファンネルへ、${item.item} が ${amount} 個以上のまとまりでデポに届くとした。少ないと取り出さない`, funnel)
+    return true
   }
 
   /**
