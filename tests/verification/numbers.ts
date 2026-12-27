@@ -207,7 +207,6 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
 
   // 回転と反転・置き方（createTransform.ts・createPlacement.ts・createBeltConnector.ts）
   'createTransform.ts#rotateCreate': [math([2, 2, 2, 3, 2, 3], '90° 回す回数（奇数・180°・270°）')],
-  'createTransform.ts#moveSticky': [math([7, 7], "'sticky_' の文字数")],
   'createTransform.ts#readPos': [math([3], '位置は数が3つ')],
   'createPlacement.ts#orderedByDistance': [math([0.5, 0.5, 0.5], CENTER)],
   'createPlacement.ts#hitOnShaft': [
