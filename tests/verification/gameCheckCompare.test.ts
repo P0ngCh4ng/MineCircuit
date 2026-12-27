@@ -74,4 +74,14 @@ describe('ゲームの値との比較', () => {
     expect(compareItems({ id: 'r' }, run, at({ '0,1,0': ['a:b'] })).differ).toHaveLength(1)
     expect(compareItems({ id: 'r' }, run, at({}))).toMatchObject({ compared: 0, notInserted: ['a:b（0, 1, 0）'] })
   })
+
+  it('物の並び順は見ない。計算が挙げた物の一部だけが届いたときは、違いと分ける', () => {
+    const run = { drops: [{ pos: [0, 1, 0], item: 'a:b' }], containers: [{ pos: [2, 1, 0], id: 'create:depot', items: ['a:b', 'a:c'] }] }
+    const at = (got: string[]) => (pos: number[]) => (pos[0] === 0 ? ['a:b'] : got)
+    expect(compareItems({ id: 'r' }, run, at(['a:c', 'a:b']))).toMatchObject({ differ: [], partial: [] })
+    const some = compareItems({ id: 'r' }, run, at(['a:c']))
+    expect([some.differ.length, some.partial.length]).toEqual([0, 1])
+    const other = compareItems({ id: 'r' }, run, at(['a:b', 'a:d']))
+    expect([other.differ.length, other.partial.length]).toEqual([1, 0])
+  })
 })

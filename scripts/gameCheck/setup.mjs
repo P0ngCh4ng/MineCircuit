@@ -4,7 +4,7 @@
 //
 // - サーバーのフォルダはリポジトリの外に置く。もう用意できていれば、足りない物だけを取り寄せる。
 // - --accept-eula は、利用者が Minecraft の利用規約（https://aka.ms/MinecraftEULA）に同意したときだけ付ける。
-// - 取り寄せ先：Mojang（server.jar）、Fabric か NeoForge、Modrinth（Mod）。どれも公式の配布元。ハッシュを確かめる。
+// - 取り寄せ先：Mojang（server.jar とクライアントの jar）、Fabric か NeoForge、Modrinth（Mod）。どれも公式の配布元。ハッシュを確かめる。
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -86,9 +86,7 @@ async function resolveMods() {
   return [...chosen.values()]
 }
 
-async function installFabric(java) {
-  const manifest = await json('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')
-  const meta = await json(manifest.versions.find((v) => v.id === profile.minecraft).url)
+async function installFabric(java, meta) {
   await download(meta.downloads.server.url, join(dir, 'server.jar'), 'sha1', meta.downloads.server.sha1)
   if (!existsSync(join(dir, 'fabric-server-launch.jar'))) {
     const [installer] = await json('https://meta.fabricmc.net/v2/versions/installer')
@@ -116,7 +114,13 @@ async function installNeoForge(java) {
 }
 
 const java = javaPath(profile.java)
-const launch = profile.loader === 'fabric' ? await installFabric(java) : await installNeoForge(java)
+const manifest = await json('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json')
+const meta = await json(manifest.versions.find((v) => v.id === profile.minecraft).url)
+// アプリの計算が本体のレシピとタグを読めるように、クライアントの jar をランチャーと同じ場所に置く。サーバーは使わない
+const clientDir = join(dir, 'versions', profile.minecraft)
+mkdirSync(clientDir, { recursive: true })
+await download(meta.downloads.client.url, join(clientDir, `${profile.minecraft}.jar`), 'sha1', meta.downloads.client.sha1)
+const launch = profile.loader === 'fabric' ? await installFabric(java, meta) : await installNeoForge(java)
 const mods = await resolveMods()
 const files = new Set()
 for (const v of mods) {
