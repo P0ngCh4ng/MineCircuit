@@ -12,6 +12,7 @@ import type { Blueprint } from '../../src/domain/blueprint'
 import type { Vec3 } from '../../src/domain/vec3'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
+import { expectedBlocks } from './expectedBlocks'
 import { NodeFileSource } from './nodeFileSource'
 import { STATE_COVERAGE, type StateCoverage } from './stateCoverage'
 
@@ -108,7 +109,7 @@ describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
           size: bp.size,
           breaks: result.issues.some((i) => /ゲームではブロックが壊れます|は壊れます/.test(i.message)),
           orderDependent: result.issues.some((i) => i.message.includes('置く順によって')),
-          blocks: (result.rotations ?? []).map((x) => ({ pos: x.pos, id: String(bp.get(x.pos)?.id), rpm: x.rpm, overloaded: x.overloaded })),
+          blocks: expectedBlocks(bp, result),
           itemRuns: r.ports.length ? [itemRun(bp, result, r.ports, r.touch)] : [],
         })
       }

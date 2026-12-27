@@ -28,7 +28,7 @@ export function parseBlockData(lines, origin) {
     const pos = [m[1], m[2], m[3]].map((v, k) => Number(v) - origin[k])
     const tag = m[4]
     const speed = /(?:^\{|, )Speed: (-?[\d.]+(?:E-?\d+)?)f/.exec(tag)
-    out.set(pos.join(), { speed: speed ? Number(speed[1]) : 0, overloaded: /(?:^\{|, )Network: \{/.test(tag) ? overloadedOf(tag) : false })
+    out.set(pos.join(), { speed: speed ? Number(speed[1]) : 0, ...networkOf(tag) })
   }
   return out
 }
@@ -76,11 +76,13 @@ export function compareItems(expected, run, itemsAt) {
   return result
 }
 
-/** ネットワークの応力が容量を超えているか（ゲームが止める条件） */
-function overloadedOf(tag) {
-  const net = /Network: \{([^}]*)\}/.exec(tag)?.[1] ?? ''
+/** ネットワーク全体の応力と容量、応力が容量を超えているか（ゲームが止める条件）。ネットワークに入っていなければ応力と容量は null */
+function networkOf(tag) {
+  const net = /(?:^\{|, )Network: \{([^}]*)\}/.exec(tag)?.[1]
+  if (net === undefined) return { overloaded: false, stress: null, capacity: null }
   const value = (key) => Number(new RegExp(`(?:^|, )${key}: (-?[\\d.]+(?:E-?\\d+)?)f`).exec(net)?.[1] ?? 0)
-  return value('Stress') > value('Capacity')
+  const [stress, capacity] = [value('Stress'), value('Capacity')]
+  return { overloaded: stress > capacity, stress, capacity }
 }
 
 /** 比べられない理由。比べられるなら null。known はサーバーに入れた Mod のブロックの ID */
@@ -92,7 +94,10 @@ export function skipReason(rig, known) {
   return null
 }
 
-/** 試験台1つを比べる。expected.blocks は {pos, id, rpm, overloaded}。breaks は、ゲームでブロックが壊れると計算が出したか */
+/** 応力の値が同じか。計算は小数2桁に丸めて出し、ゲームは float で持つ */
+const near = (game, calc) => Math.abs(game - calc) <= 0.01 + Math.abs(calc) * 1e-6
+
+/** 試験台1つを比べる。expected.blocks は {pos, id, rpm, overloaded, stress, capacity}。breaks は、ゲームでブロックが壊れると計算が出したか */
 export function compareRig(expected, measured) {
   if (expected.breaks) {
     // 壊れたあとの回転数は、どこから壊れたかで変わる。壊れたかだけを比べる
@@ -101,12 +106,22 @@ export function compareRig(expected, measured) {
     return { id: expected.id, title: expected.title, compared: 1, differ }
   }
   const differ = []
+  const networks = new Set()
+  let compared = expected.blocks.length
   for (const b of expected.blocks) {
     const got = measured.get(b.pos.join())
     const at = `${b.id}（${b.pos.join(', ')}）`
     if (!got) differ.push(`${at}：ゲームでは残っていない。計算は ${b.rpm} RPM`)
     else if (Math.abs(got.speed - b.rpm) > 0.01) differ.push(`${at}：ゲーム ${got.speed} RPM、計算 ${b.rpm} RPM`)
     else if (got.overloaded !== b.overloaded) differ.push(`${at}：過負荷はゲーム ${got.overloaded}、計算 ${b.overloaded}`)
+    // 応力と容量はネットワークで1つなので、同じ組は1回だけ数える
+    if (!got || got.stress === null || b.stress === undefined) continue
+    const pair = [got.stress, got.capacity, b.stress, b.capacity]
+    if (networks.has(pair.join())) continue
+    networks.add(pair.join())
+    compared += 2
+    if (!near(got.stress, b.stress)) differ.push(`${at}：応力はゲーム ${got.stress} SU、計算 ${b.stress} SU`)
+    if (!near(got.capacity, b.capacity)) differ.push(`${at}：供給はゲーム ${got.capacity} SU、計算 ${b.capacity} SU`)
   }
-  return { id: expected.id, title: expected.title, compared: expected.blocks.length, differ }
+  return { id: expected.id, title: expected.title, compared, differ }
 }

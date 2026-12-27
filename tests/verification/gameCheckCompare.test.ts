@@ -6,7 +6,7 @@ import { compareItems, compareRig, itemsIn, parseBlockData, lostStates, rawBlock
 import { prepareCommands } from '../../scripts/gameCheck/prepare.mjs'
 
 const line = (pos: string, tag: string) => `[12:00:00] [Server thread/INFO]: ${pos} has the following block data: ${tag}`
-const rig = (blocks: { rpm: number; overloaded?: boolean }[]) => ({
+const rig = (blocks: { rpm: number; overloaded?: boolean; stress?: number; capacity?: number }[]) => ({
   id: 'r',
   title: 'r',
   palette: ['create:shaft', 'minecraft:stone'],
@@ -35,8 +35,8 @@ describe('ゲームの値との比較', () => {
       ],
       [64, 100, 0],
     )
-    expect(got.get('0,1,0')).toEqual({ speed: -16, overloaded: true })
-    expect(got.get('1,1,0')).toEqual({ speed: 0, overloaded: false })
+    expect(got.get('0,1,0')).toEqual({ speed: -16, overloaded: true, stress: 300, capacity: 256 })
+    expect(got.get('1,1,0')).toEqual({ speed: 0, overloaded: false, stress: null, capacity: null })
     expect(got.size).toBe(2)
   })
 
@@ -49,13 +49,23 @@ describe('ゲームの値との比較', () => {
     expect(compareRig(rig([{ rpm: -16 }, { rpm: 32 }, { rpm: 8 }]), measured).differ).toHaveLength(3)
   })
 
+  it('応力と供給を、ネットワークごとに1回だけ比べる。画面に出す小数2桁の丸めは違いとしない', () => {
+    const net = (stress: number, capacity: number) => ({ rpm: 16, stress, capacity })
+    const game = (stress: number | null, capacity: number | null) => ({ speed: 16, overloaded: false, stress, capacity })
+    const compare = (expected: ReturnType<typeof net>, got: ReturnType<typeof game>) =>
+      compareRig(rig([expected, expected]), new Map([['0,1,0', got], ['1,1,0', got]]))
+    expect(compare(net(64, 256.33), game(64, 256.3333))).toMatchObject({ compared: 4, differ: [] })
+    expect(compare(net(32, 128), game(64, 256)).differ).toHaveLength(2)
+    expect(compare(net(32, 128), game(null, null))).toMatchObject({ compared: 2, differ: [] })
+  })
+
   it('壊れると計算した試験台は、壊れたかだけを比べる', () => {
     const r = { ...rig([{ rpm: 0 }]), breaks: true }
     expect(compareRig(r, new Map()).differ).toEqual([])
     expect(compareRig(r, new Map([['0,1,0', { speed: 16, overloaded: false }]])).differ).toHaveLength(1)
   })
 
-  it('Mod がない試験台と、人の操作が要る試験台は比べない', () => {
+  it('Mod がない試験台と、置く順で変わる試験台は比べない', () => {
     const mods = new Set(['create:shaft'])
     expect(skipReason(rig([{ rpm: 0 }]), mods)).toBeNull()
     expect(skipReason(rig([{ rpm: 0 }]), new Set())).toContain('create')
