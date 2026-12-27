@@ -111,3 +111,20 @@ export function letsMachineThrough(state: BlockState | null): boolean {
   const path = state.id.path
   return NO_COLLISION.has(path) || NO_COLLISION_SUFFIXES.some((s) => path.endsWith(s))
 }
+
+/** 1ブロック全部の形の、Minecraft のブロック（名前か、名前の終わり） */
+const FULL_CUBES =
+  /^(?:glass|tinted_glass|stone|cobblestone|smooth_stone|deepslate|andesite|diorite|granite|dirt|grass_block|sand|red_sand|gravel|bricks|terracotta|obsidian|netherrack|glowstone|sea_lantern|(?:iron|gold|diamond|emerald|lapis|coal|copper|netherite|quartz|redstone)_block|.*_(?:stained_glass|planks|log|wood|wool|concrete|concrete_powder|terracotta|bricks))$/
+/** 1ブロック全部の形の、Create のブロック */
+const FULL_CREATE_CUBES = new Set(['encased_fan', 'andesite_casing', 'brass_casing', 'copper_casing'])
+/** 1ブロック全部の形ではない、Create のブロック */
+const PARTIAL_CREATE = new Set(['chute', 'smart_chute', 'depot', 'belt', 'shaft', 'cogwheel', 'large_cogwheel', 'basin', 'fluid_pipe', 'glass_fluid_pipe', 'weighted_ejector', 'mechanical_arm'])
+
+/** 当たり判定が1ブロック全部か（TP-HOPPER-COVERED）。表にないブロックは null */
+export function isFullCube(state: BlockState | null): boolean | null {
+  if (letsMachineThrough(state)) return false
+  const { namespace, path } = state!.id
+  if (namespace === 'minecraft') return FULL_CUBES.test(path) ? true : null
+  if (namespace !== 'create') return null
+  return FULL_CREATE_CUBES.has(path) ? true : PARTIAL_CREATE.has(path) ? false : null
+}

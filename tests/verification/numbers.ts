@@ -150,6 +150,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createItemPath.ts#MAX_TUNNEL_GROUP': [app([8], '真鍮のトンネルの組を探す、横の数の上限', ['TP-BRASS-TUNNEL'])],
   'createItemPath.ts#PREFER_NEAREST': [game([4], ['TP-BRASS-TUNNEL'], '分け方「近い方」の ScrollValue')],
   'createItemPath.ts#DRAIN_SPEED': [game([8], ['TP-ITEM-DRAIN'])],
+  'createItemPath.ts#COVERED_HOPPER_DATA_VERSION': [app([3837], '1.20.5 の DataVersion。ふさがれたホッパーが物を拾わなくなった版は、1.18.2 と 1.21.1 の間としか分からない', ['TP-HOPPER-COVERED'])],
   'createItemPath.ts#HOPPER_TICKS': [game([8], ['TP-HOPPER'])],
   'createItemPath.ts#CHUTE_DROP_VY': [game([0.25], ['TP-MOTION-CHUTE'])],
   'createItemPath.ts#SAW_THROW_VY': [game([0.125], ['TP-MOTION-SAW'])],
