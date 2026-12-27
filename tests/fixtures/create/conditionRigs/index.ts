@@ -10,6 +10,7 @@ import { PROCESSING_RIGS } from './processing'
 import { ASSEMBLY_RIGS } from './assembly'
 import { BOILER_FLOW_RIGS } from './boilerFlow'
 import { BREWING_RIGS } from './brewing'
+import { BURNER_FUEL_RIGS } from './burnerFuel'
 import { CONTAINER_RIGS } from './containers'
 import { RECIPE_RIGS } from './recipes'
 import { ITEM_DRAIN_RIGS } from './itemDrains'
@@ -32,4 +33,5 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...BREWING_RIGS,
   ...BOILER_FLOW_RIGS,
   ...ITEM_DRAIN_RIGS,
+  ...BURNER_FUEL_RIGS,
 ]

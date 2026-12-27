@@ -12,7 +12,7 @@ import type { FluidIngredient, ProcessingRecipe, RecipeBook, RecipeResult } from
 import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
 import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientsSupplied, ingredientUses, machineRecipes, shareBasinItems, type BasinShare, type RecipeSettings } from './machineRecipes'
 import { isFullCube, letsMachineThrough } from './collision'
-import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
+import { BLAZE_BURNER, fuelHeat, HEAT_LEVEL_NAMES, heatBelow, heatSatisfies, type FedHeat } from './blazeBurner'
 import { createTags, type CreateTags } from './createBlockTags'
 import { pathNumber } from './createUnverified'
 import { AssumptionLog } from '../assumptionLog'
@@ -341,14 +341,17 @@ export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv):
   // ベイスンのレシピは、届く物の全部を見て選ぶ。1回目の計算で届いた物を、次の計算で使う（TP-BASIN-SUPPLIED）
   let draws: FluidDraws | null = null
   let basins: BasinArrivals | null = null
+  // 機械アーム・デプロイヤーがブレイズバーナーに入れた燃料は、次の計算で熱になる（TP-BURNER-FED）
+  let fed: BurnerFuels | null = null
   for (let pass = 1; ; pass++) {
     const log = new AssumptionLog()
-    const tracer: ItemTracer = new ItemTracer({ ...env, log }, draws, basins)
+    const tracer: ItemTracer = new ItemTracer({ ...env, log }, draws, basins, fed)
     const result = tracePorts(ports, tracer, log)
     const next: FluidDraws = tracer.fluidDraws()
     const settled = !tracer.askedDemand || (draws !== null && sameDraws(draws, next))
     const basinsSettled = sameBasins(basins, tracer.basinArrivals)
-    if ((settled && basinsSettled) || pass >= limit) {
+    const fedSettled = [...tracer.burnerFuels].every(([pos, heat]) => tracer.fedAt(pos) === 'seething' || tracer.fedAt(pos) === heat)
+    if ((settled && basinsSettled && fedSettled) || pass >= limit) {
       if (!settled) {
         env.log.add(
           `行き先のスパウト・ベイスンが使う液体の量が、${pass} 回計算しても決まらないので、最後に計算した量で分けた（決まらなかったものは受け取り続けるとした）`,
@@ -359,8 +362,12 @@ export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv):
     }
     draws = next
     basins = tracer.basinArrivals
+    fed = tracer.burnerFuels
   }
 }
+
+/** ブレイズバーナーの位置 → 入れた燃料の熱（TP-BURNER-FED） */
+type BurnerFuels = ReadonlyMap<string, FedHeat>
 
 /** この数の種類の物が届くベイスンは、届く物の全部を見てレシピを選ぶ（TP-BASIN-SUPPLIED） */
 const MIXED_ITEMS = 2
@@ -512,25 +519,62 @@ class ItemTracer {
   private readonly drawItems = new Map<string, number>()
   /** この計算で、機械のあるベイスンに届いた物（TP-BASIN-SUPPLIED） */
   readonly basinArrivals = new Map<string, Map<string, number>>()
+  /** この計算で、ブレイズバーナーに入れた燃料（TP-BURNER-FED） */
+  readonly burnerFuels = new Map<string, FedHeat>()
+  /** 前の計算で入れた燃料と、デプロイヤーが初めから手に持つ燃料 */
+  private readonly fed: Map<string, FedHeat>
   /** 管の計算で、行き先のスパウト・ベイスンが使う量を聞かれた */
   askedDemand = false
 
   /**
    * prior は前の計算で決まった使う量（1回目は null で、行き先のスパウト・ベイスンは受け取り続けるとする）。
-   * priorBasins は前の計算でベイスンに届いた物（1回目は null で、レシピは届いた物1つだけで選ぶ）
+   * priorBasins は前の計算でベイスンに届いた物（1回目は null で、レシピは届いた物1つだけで選ぶ）。
+   * priorFed は前の計算でブレイズバーナーに入れた燃料
    */
   constructor(
     private readonly env: ItemPathEnv,
     private readonly prior: FluidDraws | null = null,
     private readonly priorBasins: BasinArrivals | null = null,
+    priorFed: BurnerFuels | null = null,
   ) {
     this.arms = findArms(env.bp, env.log)
     this.belts = beltChains(env.bp, env.log)
     this.tags = createTags(env.recipes)
     this.filterFacts = { item: (tag, id) => this.tags.item(tag, id), recipes: env.recipes }
-    this.fans = findFanCurrents(env.bp, env.rpmAt, this.tags)
+    this.fed = new Map(priorFed)
+    this.findHeldFuels()
+    this.fans = findFanCurrents(env.bp, env.rpmAt, this.tags, (p) => this.fedAt(posKey(p)))
     // 扇風機の風の種類を決めたブレイズバーナーの燃料（TP-BURNER-HEAT）
     for (const p of this.fans.fuelAssumedBurners) env.log.add('扇風機の風が通るブレイズバーナーに、燃料を入れ続けるとした', p)
+  }
+
+  /** 位置（posKey）のブレイズバーナーに入る燃料の熱。なければ null */
+  fedAt(key: string): FedHeat | null {
+    return this.fed.get(key) ?? null
+  }
+
+  /** 生データの手に物を持ち、ブレイズバーナーに使うデプロイヤーを探す。手の物は燃料とみなす（TP-BURNER-FED） */
+  private findHeldFuels(): void {
+    const { bp } = this.env
+    bp.regions.forEach((region) => {
+      region.forEachBlock((x, y, z, state) => {
+        if (state.id.toString() !== 'create:deployer') return
+        const pos = addVec3([x, y, z], region.offset)
+        const be = bp.blockEntityAt(pos)
+        const held = deployerHeldItem(be)
+        const target = deployerTarget(pos, state)
+        if (!held || !target || bp.get(target)?.id.toString() !== BLAZE_BURNER) return
+        if (this.rpm(pos) === 0 || !deployerUses(be) || nbtBoolean(be, 'Powered') === true) return
+        this.feed(this.fed, target, held.id)
+        this.env.log.add(`デプロイヤーの手の ${held.id} は燃料になり、なくならないとした`, pos)
+      })
+    })
+  }
+
+  /** ブレイズバーナー pos に燃料 item を入れる。強い方の熱になる */
+  private feed(fuels: Map<string, FedHeat>, pos: Vec3, item: string): void {
+    const heat = fuelHeat(item, this.tags)
+    if (heat === 'seething' || !fuels.has(posKey(pos))) fuels.set(posKey(pos), heat)
   }
 
   /** この計算で決まった、スパウト・ベイスンが使う液体の量 */
@@ -2001,7 +2045,7 @@ class ItemTracer {
   private basinGate(pos: Vec3): RecipeGate {
     const bp = this.env.bp
     const below = addVec3(pos, [0, -1, 0])
-    const heat = heatBelow(bp.get(below), bp.blockEntityAt(below), this.tags)
+    const heat = heatBelow(bp.get(below), bp.blockEntityAt(below), this.tags, this.fedAt(posKey(below)))
     const be = bp.blockEntityAt(pos)
     // 届く液体：生データのタンクと、回っているポンプが管で送る液体（スパウトと同じたどり方。全部の面から）
     const piped = this.pipedFluid(pos, DIRECTIONS)
@@ -2135,9 +2179,9 @@ class ItemTracer {
    */
   private deployerHand(pos: Vec3, state: BlockState, flow: Flow, from: Vec3 | null, carry: Carry): void {
     this.arrive(pos, flow, from, carry)
-    const facing = state.properties.facing
+    const target = deployerTarget(pos, state)
     /* v8 ignore next -- ゲームは向きのないデプロイヤーを残さない */
-    if (!facing || !isDirection(facing)) {
+    if (!target) {
       this.stop(pos, 'デプロイヤーの向きが分からないので、物はここで止まる')
       return
     }
@@ -2147,7 +2191,7 @@ class ItemTracer {
       return
     }
     const be = this.env.bp.blockEntityAt(pos)
-    if ((nbtString(be, 'Mode') ?? 'USE') !== 'USE') {
+    if (!deployerUses(be)) {
       this.stop(pos, 'デプロイヤーが叩く設定なので、手の物の行き先は扱わず、物はここで止まるとした', true)
       return
     }
@@ -2158,9 +2202,7 @@ class ItemTracer {
     }
     // 1回の動作で1個使う
     this.record(pos).capacityPerMinute = machineCapacityPerMinute('deployer', rpm, 0, this.env.bulkPressing)
-    const [dx, dy, dz] = directionVector(facing)
-    const target = addVec3(pos, [dx * 2, dy * 2, dz * 2])
-    if (this.env.bp.get(target)?.id.toString() !== 'create:blaze_burner') {
+    if (this.env.bp.get(target)?.id.toString() !== BLAZE_BURNER) {
       this.stop(pos, 'デプロイヤーが手の物を使った結果は扱わないので、物はここで止まるとした', true)
       return
     }
@@ -2377,6 +2419,7 @@ class ItemTracer {
       return
     }
     this.arrive(pos, flow, from, carry)
+    this.feed(this.burnerFuels, pos, flow.item)
     this.note(pos, '燃料として燃やすので、物はここでなくなる')
     this.env.log.add(
       `${flow.item} が燃料になるかと燃える時間は調べていないので、届く物は全部燃やすとした（ゲームでは、燃料でない物は受け取らず、燃える時間が 500 tick 以下になるまで次を受け取らない）`,
@@ -3076,6 +3119,20 @@ function fluidIngredientsOf(r: ProcessingRecipe): FluidIngredient[] {
 function spoutBlockedText(sf: SpoutFluid): string {
   if (sf.blocked.length === 0) return ''
   return `管の先の ${sf.blocked.join('・')} は、回っているポンプでスパウトへ送られていない（${blockedReasonsText(sf)}）。`
+}
+
+/** デプロイヤーが手の物を使う設定か（生データの Mode。なければ使う） */
+function deployerUses(be: NbtCompound | null): boolean {
+  return (nbtString(be, 'Mode') ?? 'USE') === 'USE'
+}
+
+/** デプロイヤーが手の物を使う、2つ先の位置。向きが分からなければ null */
+function deployerTarget(pos: Vec3, state: BlockState): Vec3 | null {
+  const facing = state.properties.facing
+  /* v8 ignore next -- ゲームは向きのないデプロイヤーを残さない */
+  if (!facing || !isDirection(facing)) return null
+  const [dx, dy, dz] = directionVector(facing)
+  return addVec3(pos, [dx * 2, dy * 2, dz * 2])
 }
 
 /** デプロイヤーの手の物 */

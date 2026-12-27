@@ -534,6 +534,12 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 生データの `fuelLevel` が 0（燃料なし）なら、次の tick に `smouldering` になる。`fuelLevel` が 1（ふつうの燃料）・2（ブレイズケーキ）なら保存した `blaze` を使うが、燃料は `burnTimeRemaining` の tick だけで切れるので、燃料を入れ続けるとして仮定に載せる。
   - `burnTimeRemaining` が 0 なら、次の tick に燃料が切れる。`fuelLevel` が 1 なら燃料がなくなって `smouldering`、2 ならふつうの燃料（燃える時間は `MAX_HEAT_CAPACITY` 10000 の半分の 5000 tick）に変わって `kindled`（燃料を入れ続けるとして仮定に載せる）。Fabric 0.5.1-f で確かめた。
   - 生データがなければ、保存した `blaze` を使い、燃料を入れ続けるとして仮定に載せる。
+  - `TP-BURNER-FED` 設計図の中のデプロイヤー・機械アームが燃料を入れるバーナーは、保存した状態がくすぶり（`smouldering`）でも熱くなる（#376。`tryUpdateFuel`）。
+    - 燃料：デプロイヤーが生データの手に持つ物（2つ先がバーナーで、回っていて、`Mode` が `USE`、信号がないとき）と、物の通り道の計算でバーナーに届いた物（`TP-BLOCK-BLAZE-BURNER`）。
+    - ブレイズケーキとタグ `create:blaze_burner_fuel/special` の物は `seething`、ほかは `kindled`。燃料になる物かは調べず、燃料とみなす。手の物はなくならないとする。どちらも仮定に載せる。
+    - 保存した燃料の熱と比べて、強い方を使う。`blaze=none` のバーナーと、`isCreative=true` のバーナーは燃料を受け取らない。
+    - 届いた燃料は、次の計算で熱にする（熱が変わらなくなるまで計算し直す）。
+    - 6.0 の data map（`create:superheated_blaze_burner_fuels`）で足した燃料は読まない。
   - 扇風機の触媒（`TP-FAN-CATALYST`）も、この熱の強さを使う。燻すのは `smouldering`、焼くのは `fading` 以上。
 
 **粉砕ホイール**（`kinetics/crusher/CrushingWheelBlock.java` の `updateControllers`、`CrushingWheelControllerBlock.java` の `entityInside`・`updateSpeed`）
