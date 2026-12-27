@@ -12,12 +12,14 @@ import type { VirtualPort } from '../../src/calc/virtualPort'
 import type { Blueprint } from '../../src/domain/blueprint'
 import type { Vec3 } from '../../src/domain/vec3'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
+import type { Modpack } from '../../src/io/modpack/modpack'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
-import { TEST_RIGS, type TestRig } from '../fixtures/create/testRigs'
+import { RIG_DATA_VERSION, TEST_RIGS, type TestRig } from '../fixtures/create/testRigs'
 import { expectedBlocks, type ExpectedBlock } from './expectedBlocks'
 import { NodeFileSource } from './nodeFileSource'
 
 const OUT = process.env.MINECIRCUIT_RIGS_OUT ?? ''
+const DATA_VERSION_1_21_1 = 3955
 const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
 
 function section(rig: TestRig, result: CalcResult): string {
@@ -67,9 +69,10 @@ interface ItemRun {
   readonly drops: readonly { pos: Vec3; item: string; count?: number }[]
   /**
    * 入れ物のブロックと、そこに届くと計算した物。
-   * dropped があるのは、物を入れて、その場で処理する入れ物（デポ・ベイスン）。items は処理してできる物で、入れた物（dropped）を含まない
+   * dropped があるのは、物を入れて、その場で処理する入れ物（デポ・ベイスン）。items は処理してできる物で、入れた物（dropped）を含まない。
+   * passes があるのは、入った物を先へ出す入れ物。読んだときに空のことがある
    */
-  readonly containers: readonly { pos: Vec3; id: string; items: readonly string[]; dropped?: readonly string[] }[]
+  readonly containers: readonly { pos: Vec3; id: string; items: readonly string[]; dropped?: readonly string[]; passes?: true }[]
 }
 
 /** ゲームの生データから中身を読める入れ物 */
@@ -99,11 +102,16 @@ function madeInPlace(result: CalcResult, pos: Vec3, dropped: readonly string[]):
   return [...new Set(ids)].filter((id) => !dropped.includes(id)).sort()
 }
 
+/** 物が溜まる所か（プローブの「溜まる物」）。ラージチェストと金庫は、もう片方から出ていくこともある */
+function stays(result: CalcResult, pos: Vec3): boolean {
+  return result.probes?.find((p) => p.pos.join() === pos.join())?.values.some((v) => v.label === '溜まる物') ?? false
+}
+
 async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): Promise<ItemRun[]> {
   const runs: ItemRun[] = []
   for (const ports of splitPorts(rig.ports?.filter((p) => p.items?.item) ?? [], bp)) {
     const result = await (rig.calc ?? runCreateStress)(bp, { pack, ports, mode: 'saved' })
-    const containers: { pos: Vec3; id: string; items: string[]; dropped?: string[] }[] = []
+    const containers: { pos: Vec3; id: string; items: string[]; dropped?: string[]; passes?: true }[] = []
     for (let y = 0; y < bp.size[1]; y++) {
       bp.forEachInLayer(y, (pos, state) => {
         const at = pos.join()
@@ -117,7 +125,8 @@ async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): 
         }
         if (!CONTAINERS.has(id)) return
         const items = (result.itemMoves ?? []).filter((m) => m.to.join() === at && m.from.join() !== at).map((m) => m.item)
-        containers.push({ pos: [...pos], id, items: [...new Set(items)].sort() })
+        const passes = items.length > 0 && !stays(result, pos)
+        containers.push({ pos: [...pos], id, items: [...new Set(items)].sort(), ...(passes ? { passes: true as const } : {}) })
       })
     }
     runs.push({ drops: ports.map((p) => ({ pos: p.pos, item: p.items!.item!, ...(rig.dropCount ? { count: rig.dropCount } : {}) })), containers })
@@ -148,7 +157,7 @@ function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult, runs: Item
 describe.skipIf(!OUT)('試験台の書き出し', () => {
   it('.nbt と手順を書き出す', { timeout: 600_000 }, async () => {
     mkdirSync(OUT, { recursive: true })
-    let pack: CalcModpack | null = null
+    let pack: Modpack | null = null
     if (MODPACK_DIR) pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load()
     const sections = [
       `# ゲームで測る試験台（${MODPACK_DIR ? basename(MODPACK_DIR.replace(/[\\/]+$/, '')) : 'Modpack なし'}）`,
@@ -158,13 +167,17 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
       '測った値を「ゲームで測った値」の列に書く。',
       '',
     ]
+    // 試験台は 1.18.2 の形で書く。サーバーは読み込むときに自分の版の形へ直すので、計算もその版の規則で行う（TP-VERSION）
+    const create = pack?.mods.find((m) => m.modId === 'create')?.version ?? null
+    const dataVersion = create?.startsWith('6.') ? DATA_VERSION_1_21_1 : RIG_DATA_VERSION
     const expected: ExpectedRig[] = []
     for (const rig of TEST_RIGS) {
       const fx = rig.build()
       writeFileSync(join(OUT, `${rig.id}.nbt`), await fx.toNbtBytes())
-      const result = await (rig.calc ?? runCreateStress)(fx.toBlueprint(), { pack, ports: [...(rig.ports ?? [])], mode: 'saved' })
+      const bp = fx.dataVersion(dataVersion).toBlueprint()
+      const result = await (rig.calc ?? runCreateStress)(bp, { pack, ports: [...(rig.ports ?? [])], mode: 'saved' })
       sections.push(section(rig, result))
-      expected.push(expectedRig(rig, fx.toBlueprint(), result, await itemRuns(rig, fx.toBlueprint(), pack)))
+      expected.push(expectedRig(rig, bp, result, await itemRuns(rig, bp, pack)))
     }
     writeFileSync(join(OUT, '手順.md'), sections.join('\n'), 'utf8')
     writeFileSync(join(OUT, 'expected.json'), JSON.stringify(expected, null, 1), 'utf8')
