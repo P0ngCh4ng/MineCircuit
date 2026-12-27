@@ -1,0 +1,40 @@
+// 規則の影響の分け方（ruleEffects.ts）の抜けと、書類の数（docs/verification.md「規則の影響と、比べた数」）を調べる。
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { TEST_RIGS } from '../fixtures/create/testRigs'
+import { ALL_RULES, comparedWithGame, DETAIL_RULES, isAppRule, ruleEffect } from './ruleEffects'
+
+/** 書類の表の行 → 規則 ID の頭 */
+const GROUPS: readonly (readonly [string, RegExp])[] = [
+  ['回転と応力（ST）', /^ST-/],
+  ['物の流れと処理時間（TP）', /^TP-/],
+  ['設計図の回転と反転（TF）', /^TF-/],
+  ['置き方（PL）', /^PL-/],
+  ['アドオンと Custom Machinery（CA・AD・CM）', /^(CA|AD|CM)-/],
+  ['合計', /^/],
+]
+
+const inRigs = new Set(TEST_RIGS.flatMap((r) => r.rules))
+
+function row(label: string, pattern: RegExp): string {
+  const ids = Object.keys(ALL_RULES).filter((id) => pattern.test(id))
+  const run = ids.filter((id) => ruleEffect(id) === 'run')
+  const left = run.filter((id) => !comparedWithGame(ALL_RULES[id]!))
+  const withRig = left.filter((id) => inRigs.has(id))
+  const detail = ids.filter((id) => ruleEffect(id) === 'detail')
+  return `| ${label} | ${run.length} | ${run.length - left.length} | ${withRig.length} | ${left.length - withRig.length} | ${detail.length} |`
+}
+
+describe('規則の影響', () => {
+  it('detail に書いた規則は、どれも一覧にあり、ゲームが決めた規則で、理由がある', () => {
+    const wrong = Object.entries(DETAIL_RULES).filter(([id, reason]) => !ALL_RULES[id] || isAppRule(ALL_RULES[id]) || reason.trim() === '')
+    expect(wrong.map(([id]) => id)).toEqual([])
+  })
+
+  it('書類の表の数が、一覧から数えた数と一致する', () => {
+    const doc = readFileSync(join(process.cwd(), 'docs', 'verification.md'), 'utf8').split('\n')
+    const expected = GROUPS.map(([label, pattern]) => row(label, pattern))
+    expect(GROUPS.map(([label]) => doc.find((l) => l.startsWith(`| ${label} |`)) ?? `${label} の行がない`)).toEqual(expected)
+  })
+})

@@ -6,10 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { CA_RULES } from './createAdditionRules'
 import { ADDON_RULES } from './createAddonRules'
 import { CUSTOM_MACHINERY_RULES } from './customMachineryRules'
+import { ALL_RULES as RULES } from './ruleEffects'
 import { RULES as CREATE_RULES } from './rules'
-
-/** Create の一覧、Crafts & Additions の一覧（#286）、ほかのアドオンの一覧（#362）、Custom Machinery の一覧（#363） */
-const RULES = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES }
 
 const ROOT = process.cwd()
 /** 書類では `ST-…`・`TP-…`・`TF-…`・`PL-…`・`CA-…`・`AD-…`・`CM-…` の形で規則を書く */

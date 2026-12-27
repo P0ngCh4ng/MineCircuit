@@ -1,0 +1,84 @@
+// 規則を、間違えたときの影響で2つに分ける（docs/verification.md「完了の基準」の条件 3）。
+// - run：動くか止まるか、物の種類と行き先を変える。すべてゲームの値と比べる
+// - detail：それを変えない（数値・表示・置く操作だけ）。比べていなければ「ゲームで未確認」と画面に出す
+// ここに書くのは detail だけ。書いていない規則は run になるので、足した規則を分け忘れても、ゲームと比べる側に入る。
+// 応力の値・供給の値は、過負荷で止まるかを変えるので detail に入れない。ポンプの量も、ボイラーが動くかを変えるので入れない。
+
+import { ADDON_RULES } from './createAddonRules'
+import { CA_RULES } from './createAdditionRules'
+import { CUSTOM_MACHINERY_RULES } from './customMachineryRules'
+import { RULES as CREATE_RULES, type Rule } from './rules'
+
+/** すべての規則。Create、Crafts & Additions（#286）、ほかのアドオン（#362）、Custom Machinery（#363） */
+export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES }
+
+export type RuleEffect = 'run' | 'detail'
+
+const TIME = '処理の時間・間隔だけを決める'
+const AMOUNT = '1分あたりの数・1回の量だけを決める'
+const MOTION = '物の動きの表示（位置と時間）だけを決める。行き先は TP-BLOCK-… などの規則が決める'
+const HELPER = '置く操作の補助。置いた結果は設計図に見えていて、計算は変えない'
+
+/** detail の規則 → 理由 */
+export const DETAIL_RULES: Readonly<Record<string, string>> = {
+  'ST-FACE-OWN-SPEED': 'ブロック自身の回転数の表示だけを決める。面の回転数と応力は変えない',
+  'TP-BELT-RATE': AMOUNT,
+  'TP-ARM-RATE': AMOUNT,
+  'TP-FUNNEL-RATE': AMOUNT,
+  'TP-CHUTE-RATE': AMOUNT,
+  'TP-PRESS-TIME': TIME,
+  'TP-MIXER-TIME': TIME,
+  'TP-MILLSTONE-TIME': TIME,
+  'TP-CRUSHING-TIME': TIME,
+  'TP-SAW-TIME': TIME,
+  'TP-SAW-PASS': TIME,
+  'TP-DEPLOYER-TIME': TIME,
+  'TP-RECIPE-TIME-FIELD': TIME,
+  'TP-KJS-PROCESSING-TIME': TIME,
+  'TP-KJS-TIME': TIME,
+  'TP-SAW-BULK': AMOUNT,
+  'TP-BASIN-COUNT': AMOUNT,
+  'TP-SPOUT-RATE': AMOUNT,
+  'TP-ITEM-DRAIN-AMOUNT': AMOUNT,
+  'TP-BASIN-FLUID-RATE': AMOUNT,
+  'TP-MOTION-THROWN': MOTION,
+  'TP-MOTION-FUNNEL-INSERT': MOTION,
+  'TP-MOTION-FUNNEL-EXTRACT': MOTION,
+  'TP-MOTION-BELT-FUNNEL': MOTION,
+  'TP-MOTION-CHUTE': MOTION,
+  'TP-MOTION-DEPLOYER-HAND': MOTION,
+  'TP-MOTION-ARM': MOTION,
+  'TP-MOTION-DEPOT': MOTION,
+  'TP-MOTION-BELT-MACHINE': MOTION,
+  'TP-MOTION-MILLSTONE': MOTION,
+  'TP-MOTION-CRUSHING': MOTION,
+  'TP-MOTION-SAW': MOTION,
+  'TP-MOTION-BASIN': MOTION,
+  'TP-MOTION-CRAFTER': MOTION,
+  'TF-TANK-WINDOW': 'タンクの窓の見た目だけを決める',
+  'TF-NBT-DISPLAY-LINK': '表示板に文字を送る先だけを決める。機械は動かさない',
+  'PL-HELPER-ORDER': HELPER,
+  'PL-HELPER-SMALL': HELPER,
+  'PL-HELPER-LARGE': HELPER,
+  'PL-HELPER-MIXED': HELPER,
+  'PL-HELPER-SKIP': HELPER,
+  'PL-BELT-SAME': HELPER,
+  'CM-TIME': TIME,
+}
+
+/** このアプリが決めた規則か。ゲームに比べる相手がないので、完了の基準の条件 3 から除く */
+export function isAppRule(rule: Rule): boolean {
+  return rule.source.startsWith('このアプリ')
+}
+
+/** ゲームが決めた規則の影響。このアプリが決めた規則は null */
+export function ruleEffect(id: string): RuleEffect | null {
+  const rule = ALL_RULES[id]
+  if (!rule || isAppRule(rule)) return null
+  return id in DETAIL_RULES ? 'detail' : 'run'
+}
+
+/** ゲームの値と比べたか（ゲームが保存した値と比べた C か、ゲームで測った D） */
+export function comparedWithGame(rule: Rule): boolean {
+  return rule.stages.includes('C') || rule.stages.includes('D')
+}
