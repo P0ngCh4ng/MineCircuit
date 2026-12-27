@@ -15,7 +15,9 @@ import {
   craftingCells,
   DEFAULT_RECIPE_SETTINGS,
   ingredientCount,
+  ingredientsSupplied,
   ingredientUses,
+  limitingItems,
   machineRecipes,
   type RecipeSettings,
 } from './machineRecipes'
@@ -292,6 +294,54 @@ describe('ベイスンの作業台のレシピと、選ぶ順', () => {
     })
     const { result } = trace(basinRig('create:mechanical_mixer'), [port([0, 1, 0], 'minecraft:sand')], speeds, book(one, three))
     expect(at(result, '0,1,0')?.notes[0]).toContain('レシピ create:mixing/z_three は強く熱する')
+  })
+})
+
+describe('ベイスンに2種類以上の物が届くとき（#376）', () => {
+  const COPPER = 'minecraft:copper_ingot'
+  const ZINC = 'create:zinc_ingot'
+  const brass = processing('create:mixing/brass_ingot', 'mixing', [ing(COPPER), ing(ZINC)], 'create:brass_ingot')
+  const rose = processing('a:rose_gold', 'mixing', [ing(COPPER), ing(COPPER), ing(COPPER), ing('minecraft:gold_ingot')], 'a:rose_gold')
+  const two = (copper: number, zinc: number) => [port([0, 1, 0], COPPER, copper), port([0, 1, 0], ZINC, zinc)]
+  const mix = (ports: VirtualPort[], ...recipes: ProcessingRecipe[]) => trace(basinRig('create:mechanical_mixer'), ports, speeds, book(...recipes))
+
+  it('[TP-BASIN-SUPPLIED] 材料の多いレシピより、届く物だけでそろうレシピを使う。ほかの材料の仮定は載せない', () => {
+    const { result, log } = mix(two(0.1, 0.1), rose, brass)
+    expect(at(result, '0,1,0')?.recipes.map((r) => r.choice.recipe?.id)).toEqual([brass.id])
+    expect(messages(log).some((m) => m.includes('のほかの材料は、あるものとした'))).toBe(false)
+    expect(result.stepRecipesAt([0, 1, 0]).map((c) => c.recipe?.id)).toEqual([brass.id])
+    // 1種類しか届かなければ、ほかの材料はあるものとして、材料の多いレシピ
+    expect(used(mix([port([0, 1, 0], COPPER)], rose, brass).result, '0,1,0')).toBe(rose.id)
+    // 2種類届いても、そろうレシピがなければ同じ
+    expect(used(mix(two(0.1, 0.1), rose).result, '0,1,0')).toBe(rose.id)
+  })
+
+  it('[TP-BASIN-SUPPLIED] できる数は、いちばん足りない材料で決まる', () => {
+    const { result } = mix(two(0.3, 0.1), brass)
+    expect(sinkOf(result, '0,1,0', 'create:brass_ingot')).toBeCloseTo(0.1)
+    expect(at(result, '0,1,0')?.notes.join()).toContain(`${COPPER} はレシピ ${brass.id} の材料に使う。できる数は、いちばん足りない材料の ${ZINC} で決まる`)
+  })
+
+  it('[TP-BASIN-SUPPLIED][TP-BASIN-HEAT] そろうレシピが条件に合わなければ、その理由で止まり、ほかの材料の要るレシピは使わない', () => {
+    const lamp = processing('a:lamp', 'mixing', [ing(ZINC), ing('minecraft:redstone')], 'a:lamp')
+    const { result } = mix(two(0.1, 0.1), { ...brass, heat: 'heated' }, lamp)
+    expect(at(result, '0,1,0')?.recipes).toEqual([])
+    expect(at(result, '0,1,0')?.notes[0]).toContain(`レシピ ${brass.id} は熱する`)
+  })
+
+  it('[TP-BASIN-SUPPLIED] 材料がそろうか：並びの空きは数えない。並びを読めないレシピは、材料が1つのときだけ分かる', () => {
+    const none = (r: ProcessingRecipe): ProcessingRecipe => ({ ...r, ingredients: undefined })
+    expect(ingredientsSupplied(brass, [COPPER, ZINC], null)).toBe(true)
+    expect(ingredientsSupplied(brass, [COPPER], null)).toBe(false)
+    expect(ingredientsSupplied(shaped('a:1', [[ing(COPPER), null], [null, ing(ZINC)]], 'b'), [COPPER, ZINC], null)).toBe(true)
+    expect(ingredientsSupplied(none(brass), [COPPER, ZINC], null)).toBe(false)
+    const one = none(processing('a:one', 'mixing', [ing(COPPER)], 'b'))
+    expect(ingredientsSupplied(one, [ZINC, COPPER], null)).toBe(true)
+    expect(ingredientsSupplied(one, [ZINC], null)).toBe(false)
+    const rates = new Map([[COPPER, 3], [ZINC, 2]])
+    expect(limitingItems(brass, rates, null)).toEqual([ZINC])
+    expect(limitingItems(shaped('a:1', [[ing(COPPER), null], [ing(COPPER), ing(ZINC)]], 'b'), rates, null)).toEqual([COPPER])
+    expect(limitingItems(one, rates, null)).toEqual([COPPER, ZINC])
   })
 })
 

@@ -128,6 +128,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createItemPath.ts#MAX_PATH_STEPS': [app([256], 'たどる場所の数の上限（止まらない道を打ち切る）', ['TP-PATH-LOOP'])],
   'createItemPath.ts#DEPOT_SLOTS': [game([9], ['TP-EXACT-AMOUNT'], 'デポの枠（置いた物の1つと、できた物の8つ）')],
   'createItemPath.ts#FALL_DEPTH': [app([3], '空気の先へ落ちる物を探す深さ', ['TP-MOTION-THROWN'])],
+  'createItemPath.ts#MIXED_ITEMS': [app([2], '2種類以上の物が届くベイスンだけ、届く物の全部を見てレシピを選ぶ', ['TP-BASIN-SUPPLIED'])],
   'createItemPath.ts#EPSILON': [app([1e-9], 'これより少ない数は届かないものとする（確率を掛けて小さくなった数など）')],
   'createItemPath.ts#lineFlow': [math([60, 60, 60], PER_MINUTE), app([1e-9], TOLERANCE, ['TP-BOTTLENECK-CHOOSE'])],
   'createItemPath.ts#lineSummary': [math([100], PERCENT), app([1e-9], TOLERANCE, ['TP-BOTTLENECK-OVER'])],

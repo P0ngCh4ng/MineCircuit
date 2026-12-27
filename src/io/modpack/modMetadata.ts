@@ -13,6 +13,8 @@ export interface ModInfo {
   readonly jar: string
   /** どのローダーの情報のファイルで読んだか（mods.toml は Forge、neoforge.mods.toml は NeoForge、fabric.mod.json は Fabric。#342） */
   readonly loader?: ModLoader
+  /** 代わりを務める Mod の ID（fabric.mod.json の `provides`）。書いてあるものだけが持つ（#376） */
+  readonly provides?: readonly string[]
 }
 
 /** Mod のローダー */
@@ -125,6 +127,7 @@ export function modsFromFabricJson(text: string, jar: string): ModInfo[] {
   if (typeof data !== 'object' || data === null) return []
   const o = data as Record<string, unknown>
   if (typeof o.id !== 'string') return []
+  const provides = Array.isArray(o.provides) ? o.provides.filter((v): v is string => typeof v === 'string') : []
   return [
     {
       modId: o.id,
@@ -132,6 +135,7 @@ export function modsFromFabricJson(text: string, jar: string): ModInfo[] {
       version: typeof o.version === 'string' ? o.version : null,
       jar,
       loader: 'fabric',
+      ...(provides.length > 0 ? { provides } : {}),
     },
   ]
 }

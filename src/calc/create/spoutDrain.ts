@@ -213,11 +213,11 @@ function pipeOpenFaces(bp: Blueprint, state: BlockState, pos: Vec3, speed: Kinet
 }
 
 /** 管の口の先のブロックにある液体（TP-SPOUT-FLUID の出どころ）。entered はそのブロックに入る向き。なければ null */
-function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction, hosePulleyRange: number): string | null {
+function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction, hosePulleyRange: number, speed: KineticSpeed | undefined): string | null {
   const s = bp.get(pos)
   if (!s) return null
   const id = s.id.toString()
-  if (id === 'create:hose_pulley') return hosePulleyFluid(bp, pos, s, entered, hosePulleyRange)
+  if (id === 'create:hose_pulley') return hosePulleyFluid(bp, pos, s, entered, hosePulleyRange, speed?.(pos) ?? null)
   const own = worldFluid(s)
   if (own) return own
   if (id === 'minecraft:water_cauldron') return 'minecraft:water'
@@ -265,13 +265,20 @@ function worldFluid(s: BlockState): string | null {
 
 /**
  * ホースプーリーの液体（TP-SPOUT-HOSE-PULLEY）。管は `facing` の反時計回りの面だけにつながる。
- * 生データの `Tank` の液体、空なら真下の空気でない最初のブロック（range ブロックまで）の液体の水源
+ * 生データの `Tank` の液体、空なら真下の空気でない最初のブロック（range ブロックまで）の液体の水源。
+ * ホースは回転が正のときに下り、負のときに上がる。止まっていれば、保存した長さ（`Offset`）の先だけを見る。rpm が null（分からない）なら下りるとする
  */
-function hosePulleyFluid(bp: Blueprint, pos: Vec3, s: BlockState, entered: Direction, range: number): string | null {
+function hosePulleyFluid(bp: Blueprint, pos: Vec3, s: BlockState, entered: Direction, range: number, rpm: number | null): string | null {
   const facing = s.properties.facing
   if (!facing || !isDirection(facing) || clockwise(facing) !== entered) return null
   const name = savedFluidName(tankFluidData(nbtCompound(bp.blockEntityAt(pos), 'Tank')))
   if (name !== null && !EMPTY_FLUIDS.has(name)) return stillFluid(name)
+  if (rpm !== null && rpm < 0) return null
+  if (rpm === 0) {
+    const length = Math.ceil(nbtNumber(nbtCompound(bp.blockEntityAt(pos), 'Offset'), 'Value') ?? 0)
+    const end = length > 0 ? bp.get([pos[0], pos[1] - length, pos[2]]) : null
+    return end ? worldFluid(end) : null
+  }
   for (let depth = 1; depth <= range; depth++) {
     const below = bp.get([pos[0], pos[1] - depth, pos[2]])
     if (below && !AIR_IDS.has(below.id.toString())) return worldFluid(below)
@@ -575,7 +582,7 @@ export function spoutFluid(
       reasons.add('too-far')
       return push(next, dir, faces, 'dead', d, via)
     }
-    const own = fluidAt(bp, next, dir, ranges.hosePulleyRange)
+    const own = fluidAt(bp, next, dir, ranges.hosePulleyRange, speed)
     const linked = own === null ? linkedFluid(bp, next, speed, ranges, extra) : null
     const f = own ?? linked?.fluid ?? null
     if (!f) return

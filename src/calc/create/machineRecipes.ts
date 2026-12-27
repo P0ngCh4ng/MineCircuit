@@ -93,6 +93,27 @@ export function ingredientUses(recipe: ProcessingRecipe, item: string, book: Rec
   return Math.max(1, n)
 }
 
+/** レシピの物の材料が、items のどれかで全部そろうか（TP-BASIN-SUPPLIED）。並びを読めないレシピは、材料が1つのものだけ分かる */
+export function ingredientsSupplied(recipe: ProcessingRecipe, items: readonly string[], book: RecipeBook | null): boolean {
+  const list = recipe.grid ? craftingCells(recipe).filter((c) => c !== null) : recipe.ingredients
+  if (!list) return ingredientCount(recipe) === 1 && items.some((i) => ingredientAccepts({ items: recipe.items, tags: recipe.tags }, i, book))
+  return list.every((ing) => items.some((i) => ingredientAccepts(ing, i, book)))
+}
+
+/**
+ * 届く数（個/秒）が、使う数に対していちばん少ない材料に合う物（TP-BASIN-SUPPLIED）。処理の回数はこの物で決まる。
+ * 同じなら材料の並びの前のもの。recipe の材料は arriving で全部そろっていること
+ */
+export function limitingItems(recipe: ProcessingRecipe, arriving: ReadonlyMap<string, number>, book: RecipeBook | null): string[] {
+  const list = (recipe.grid ? craftingCells(recipe) : recipe.ingredients)?.filter((c) => c !== null) ?? []
+  const supply = list.map((ing) => {
+    const items = [...arriving.keys()].filter((i) => ingredientAccepts(ing, i, book))
+    return { items, cycles: items.reduce((n, i) => n + arriving.get(i)! / ingredientUses(recipe, i, book), 0) }
+  })
+  const least = Math.min(...supply.map((s) => s.cycles))
+  return supply.find((s) => s.cycles === least)?.items ?? [...arriving.keys()]
+}
+
 /** ベイスンのレシピの並べ方：材料の多い順、同じなら ID の名前順（TP-BASIN-ORDER） */
 export function byIngredientCount(a: ProcessingRecipe, b: ProcessingRecipe): number {
   return ingredientCount(b) - ingredientCount(a) || (a.id < b.id ? -1 : 1)

@@ -919,6 +919,7 @@ class CreateStressPlugin implements CalcPlugin {
 - レシピは jar の読み込みのときに `data/<namespace>/recipes/`（1.21 は `recipe/`）から、読み方の表（上の「レシピ（Mod ごとの読み方）」）にある種類だけを材料と処理時間に縮めて `JarSummary.recipes` に入れる。形を変えたので保存の版を 3 にした。
 - Modpack の `kubejs/data/` のレシピは jar より優先する。`kubejs/server_scripts/` のスクリプトは動かして、レシピとタグの変更を集める（下の「KubeJS のスクリプトを動かす」）。
 - **起動のときに作るレシピ（#376）。** Create 6 は、登録にある物の名前からレシピを作る。読み方の表の `runtime` が同じ規則で作り（`recipes/createRuntimeRecipes.ts`）、`VanillaLoadResult.runtime` に入れて、ローダーの jar の次に重ねる。規則は create-throughput.md の TP-RECIPE-RUNTIME。
+- **レシピの条件（#376）。** `readRecipe` は、ローダーの条件（`fabric:load_conditions` など）を書いてあるまま `ProcessingRecipe.conditions` に残す。`Modpack` が jar を全部まとめたあとに、入っている Mod とタグで当てはめ、使わないレシピを除く（`recipes/recipeConditions.ts`）。規則は create-throughput.md の TP-RECIPE-CONDITIONS。
 - **データパック（#334）。** 利用者が画面で選んだワールドの `saves/<ワールド>/datapacks/` と、データパックを足す Mod（1.21.1 の OpenLoader）のフォルダを読む（`io/modpack/dataPacks.ts`）。読むのは選んだ Modpack のフォルダの中だけで、Tauri の許可も外部への通信も足さない。
   - ワールドは `ModpackLoader` の `world` で渡す（既定は null で、ワールドのデータパックは読まない）。画面の状態（選んだワールド）は `view/stores/modpackContent.ts` が持ち、変わると読み直す。Modpack を選び直すと null に戻す。
   - 並びは `level.dat` の `Data.DataPacks` で決める（NBT は `io/nbt/` で読む）。フォルダのパックの `data/` は `kubejs/data/` と同じ処理（`readDataFolder`）で読み、zip のパックは jar と同じく開いて保存する（保存の鍵は `datapack|<パス>`。zip の中に `pack.mcmeta`・`data/` があるかを `JarSummary.packFiles` に持つので、保存の版を 18 にした）。エンチャントと NeoForge の物の data map（#333）も、`kubejs/data/` と同じく読み、レシピと同じ順に重ねる。

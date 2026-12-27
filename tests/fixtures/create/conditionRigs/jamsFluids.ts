@@ -7,7 +7,7 @@ import { nbt, type NbtList, type RawNbt } from '../../../../src/domain/nbt'
 import type { Blueprint } from '../../../../src/domain/blueprint'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
-import { expectAssumption, expectIssue, expectRpm, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
+import { expectAssumption, expectRpm, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
 
 /** 物が止まる問題の文の頭（TP-JAM） */
 const JAM = '物がここで止まり、ベルトが詰まります。'
@@ -238,21 +238,22 @@ function runWithAstralPumpRange(bp: Blueprint, ctx: CalcContext): Promise<CalcRe
 }
 
 /**
- * 2本の列：スパウト ← ポンプ ← ホースプーリー (3,2,z)。真下 (3,1,z) が水の水源。
+ * 3本の列：スパウト ← ポンプ ← ホースプーリー (3,2,z)。真下 (3,1,z) が水の水源。
  * 北 (z=1) のプーリーは facing=north（管の口は西の面で、ポンプとつながる。軸の口は東）。
- * 南 (z=5) は facing=east（管の口は北の面で、ポンプとつながらない。軸の口は南）
+ * 真ん中 (z=5) は facing=east（管の口は北の面で、ポンプとつながらない。軸の口は南）。
+ * 南 (z=9) は北と同じ向きで、逆に回す（ホースを下ろさない）
  */
 function hosePulleyRig(): BlueprintFixture {
-  const fx = rig().size([6, 5, 8])
+  const fx = rig().size([6, 5, 11])
   const pulley = nbt.compound({
     id: nbt.string('create:hose_pulley'),
     Tanks: emptyTanks(),
     Offset: nbt.compound({ Speed: nbt.float(0), Target: nbt.float(0), Value: nbt.float(0) }),
   })
-  const line = (z: number, facing: 'north' | 'east', motorAt: Vec3, motorFacing: 'west' | 'north') => {
+  const line = (z: number, facing: 'north' | 'east', motorAt: Vec3, motorFacing: 'west' | 'north', rpm: number) => {
     spoutWithPump(fx, z, 'west', true)
       .place([3, 2, z], 'create:hose_pulley', { facing }, pulley)
-      .place(motorAt, 'create:creative_motor', { facing: motorFacing }, motor(32))
+      .place(motorAt, 'create:creative_motor', { facing: motorFacing }, motor(rpm))
       .place([3, 1, z], 'minecraft:water', { level: '0' })
       .place([3, 0, z], 'minecraft:glass', {})
       .place([2, 1, z], 'minecraft:glass', {})
@@ -260,8 +261,9 @@ function hosePulleyRig(): BlueprintFixture {
       .place([3, 1, z - 1], 'minecraft:glass', {})
       .place([3, 1, z + 1], 'minecraft:glass', {})
   }
-  line(1, 'north', [4, 2, 1], 'west')
-  line(5, 'east', [3, 2, 6], 'north')
+  line(1, 'north', [4, 2, 1], 'west', -32)
+  line(5, 'east', [3, 2, 6], 'north', -32)
+  line(9, 'north', [4, 2, 9], 'west', 32)
   return fx
 }
 
@@ -487,25 +489,26 @@ export const JAM_FLUID_RIGS: readonly TestRig[] = [
   {
     id: 'fluid-3-hose-pulley',
     issue: 284,
-    title: 'ホースプーリーの管の口は、facing の反時計回りの面だけ',
+    title: 'ホースプーリーの管の口は、facing の反時計回りの面だけ。ホースは回転が正のときだけ下りる',
     rules: ['TP-SPOUT-HOSE-PULLEY', 'TP-SPOUT-PUMP'],
     build: hosePulleyRig,
-    ports: [input('bucket-north', [1, 0, 1], 'minecraft:bucket'), input('bucket-south', [1, 0, 5], 'minecraft:bucket')],
+    ports: [input('bucket-north', [1, 0, 1], 'minecraft:bucket'), input('bucket-middle', [1, 0, 5], 'minecraft:bucket'), input('bucket-south', [1, 0, 9], 'minecraft:bucket')],
     steps: [
-      '2本の列は、スパウト ← ポンプ ← ホースプーリー。プーリーの真下に水源がある。北のプーリーは管の口（西の面）がポンプを向き、南のプーリーは管の口が北を向く',
-      'プーリーがホースを水まで下ろすのを待つ',
-      `${BUCKET_STEP}。北の列だけ入り、南の列は入らないかを見る`,
-      '南のプーリーとポンプの間に管が描かれない（つながっていない）かを見る',
+      '3本の列は、スパウト ← ポンプ ← ホースプーリー。プーリーの真下に水源がある。北と南のプーリーは管の口（西の面）がポンプを向き、真ん中のプーリーは管の口が北を向く。南のプーリーだけ逆に回す',
+      '北のプーリーがホースを水まで下ろすのを待つ。南のプーリーは下ろさないことを見る',
+      `${BUCKET_STEP}。北の列だけ入り、ほかの列は入らないかを見る`,
+      '真ん中のプーリーとポンプの間に管が描かれない（つながっていない）かを見る',
     ],
     appChecks: [
       '北のスパウト (1, 2, 1) のプローブの「レシピ」に minecraft:water_bucket が出て、北のデポ (1, 0, 1) に minecraft:water_bucket が溜まる',
-      `問題に「${JAM}${SPOUT_JAM}」が、南のスパウト (1, 2, 5) に出る（管の先に液体が見つからないので、理由は付かない）`,
+      `問題に「${JAM}${SPOUT_JAM}」が、真ん中のスパウト (1, 2, 5) と南のスパウト (1, 2, 9) に出る（管の先に液体が見つからないので、理由は付かない）`,
     ],
     watch: [
       { pos: [1, 2, 1], label: '北のスパウト' },
       { pos: [3, 2, 1], label: '北のホースプーリー' },
-      { pos: [1, 2, 5], label: '南のスパウト' },
+      { pos: [1, 2, 5], label: '真ん中のスパウト' },
+      { pos: [1, 2, 9], label: '南のスパウト' },
     ],
-    check: (r) => [...expectWaterBucket(r, [1, 0, 1]), ...expectIssueAt(r, [1, 2, 5], SPOUT_JAM), ...expectIssue(r, SPOUT_JAM)],
+    check: (r) => [...expectWaterBucket(r, [1, 0, 1]), ...expectIssueAt(r, [1, 2, 5], SPOUT_JAM), ...expectIssueAt(r, [1, 2, 9], SPOUT_JAM)],
   },
 ]

@@ -344,7 +344,12 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - `mechanical_crafting` の左右を入れ替えた並びを受け付けるか：1.18 は `acceptMirrored`、6.0 は `accept_mirrored`。書いていなければ受け付ける。作業台の形のあるレシピは、いつも受け付ける。
   - 特別なレシピ（`crafting_special_…`・`crafting_decorated_pot` など、並びを持たないもの）は読まない。
 - 読む種類を足したときは、保存してある Modpack の読み込みの結果を読み直す（保存の鍵の版を上げる）。
-- 条件付きのレシピ（`conditions`、`fabric:load_conditions`）の条件は見ない。
+- `TP-RECIPE-CONDITIONS` 条件付きのレシピ（#376）。ローダーは、条件に合わないレシピを登録しない。Mod 連携のレシピのほとんどに付いていて、相手の Mod がなければ使われない（例：Crafts & Additions の、銅と金からローズゴールドを作るミキサーのレシピは `tconstruct` が要る）。
+  - 条件を書く項目は、Fabric は `fabric:load_conditions`、Forge は `conditions`、NeoForge は `neoforge:conditions`。Modpack のローダーの項目だけを見る。
+  - 見る条件：Mod が入っているか（`mod_loaded`・`all_mods_loaded`・`any_mod_loaded`。fabric.mod.json の `provides` の名前も入っているとする）、タグに物があるか（`item_tags_populated`・`fluid_tags_populated`・`tag_empty`）、`not`・`and`・`or`・`true`・`false`。
+  - 分からない条件（ほかの種類、読めない jar があるときの一覧にない Mod、KubeJS が入っているか Minecraft 本体の jar を読めないときの空のタグ）があって決められなければ、使えるとみなす。
+  - 同じ ID のレシピを重ねたあと、残ったものの条件を見る（上に重ねたファイルが条件に合わなければ、下のレシピも使われない）。
+  - KubeJS のスクリプトの `event.custom` で足したレシピの条件は見ない。
 - KubeJS のスクリプト（`kubejs/server_scripts/`）で足した・変えたレシピは、スクリプトを動かして集める（下の「KubeJS のスクリプトのレシピ」）。手元の Create Astral は、Create の処理のレシピのほとんどをスクリプトで足している（2026-10-29 に確認。石臼 約 49・粉砕 約 77・ソー 約 49・ミキサー 約 361・プレス 約 14・圧縮 約 97。`kubejs/data/` のレシピ JSON は 52 個だけ）。
 
 `TP-RECIPE-RUNTIME` Create 6 が起動のときに作るレシピ（#376）。Create 6 は、登録にあるアイテムの名前からレシピを作り、データパックとして足す（`RuntimeDataGenerator`）。jar にはないので、同じ規則で作る。Create 0.5.1 にはない。できる物が登録になければ作らない。
@@ -514,6 +519,11 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-BASIN-FLUID-RESULT` できる物が液体だけのレシピ（`results` が液体だけ）は、届いた物を使い、液体をベイスンの出口のタンクに入れる。物の通り道はそこで終わり、プローブにできる液体を書く。液体の行き先（管・スパウトなど）は、この版ではたどらない。
 - `TP-BASIN-ORDER` 使えるレシピが2つ以上あれば、材料（アイテムの材料。液体は数えない）の数の多い順に並べて最初のものを使う（`BasinOperatingBlockEntity.getMatchingRecipes`）。同じ数なら、ゲームの順は決まっていない（起動ごとに変わりうる）ので、ID の名前順で最初のものを使い、仮定に載せる（`TP-RECIPE-TIE`）。0.5.1 は、候補を `RecipeManager.getRecipes()`（1.18.2 ではすべてのレシピを `HashSet` に集めたもので、並びはレシピのオブジェクトの同一性のハッシュで決まる）から集める（`RecipeFinder`）。6.0 は、材料の物のハッシュ（同一性）で作った木（`RecipeTrie`）から集める。どちらも並べ替えは同じ数のものの順を変えない。材料の数は `TP-RECIPE-INGREDIENT-LIST` の並びの数（作業台のレシピは `TP-BASIN-CRAFTING` の数え方）。
 - `TP-BASIN-COUNT` 届いた物が、レシピのいくつの材料に合うか（k）を数え、1回の処理で k 個使うとする（2×2 の圧縮なら 4 個で1回）。できる物の数と処理できる数（1分あたり、届く物の個数）は、k で割り・掛けて出す。並びを読めないレシピは k = 1。
+- `TP-BASIN-SUPPLIED` 2種類以上の物が届くベイスンでは、届く物だけで物の材料が全部そろうレシピを先に選ぶ（#376）。ゲームは、材料が全部そろったレシピだけを使う（`BasinRecipe.apply`）。
+  - 選ぶ順は `TP-BASIN-ORDER`。そろうレシピがどれも条件（熱・液体・フィルター）に合わなければ、処理せず、物はここで止まる。
+  - 処理の回数は、届く数 ÷ 使う数がいちばん小さい材料で決まる。ほかの材料は、それに合わせて使われる。
+  - 届く物だけでそろうレシピがなければ、下のとおり、ほかの材料があるものとして選ぶ。
+  - 届く物が1種類だけのときも同じ。ほかの材料を設計図に入れ忘れているだけのことが多いので、このアプリの決めごと。
 - 物の材料のうち、届いた物のほかの材料は、あるものとして仮定に載せる（`TP-BLOCK-BASIN`）。
 
 **ブレイズバーナーの熱の強さ**
@@ -1190,8 +1200,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-SPOUT-HOSE-PULLEY` ホースプーリー（`create:hose_pulley`）を液体の出どころとして読む：
   - 管がつながるのは、`facing` の反時計回りの面だけ（`HosePulleyBlock.hasPipeTowards`）。ほかの面から来た管は、ホースプーリーにつながらない。
   - 液体は、生データの `Tank`（Forge 1.18 は `FluidName`、1.21 は `Fluid.id` か `id`、Fabric は `Variant.fluid`）に液体があればその液体。空なら、ホースプーリーの真下を 128 ブロック（設定の `hosePulleyRange`、初期値 128）まで見て、空気でない最初のブロックが液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）ならその液体（ホースは空気の中を下り、液体に入って吸う）。どちらでもなければ出どころにしない。
+  - ホースは、回転数が正のときに下り、負のときに上がる（`HosePulleyBlockEntity.tick` の `getMovementSpeed`。#376）。負なら吸わない。0 なら動かないので、保存した長さ（`Offset` の `Value` を切り上げたブロック数）の先が液体の水源のときだけ吸う。
   - 深さは設定の `hosePulleyRange`（`[fluids]`。なければ初期値 128）。ホースプーリーのタンクは 3 バケツ（Fabric は 243000 droplet）。
-  - 出典：`fluids/hosePulley/HosePulleyBlock.java`（`hasPipeTowards`）、`fluids/hosePulley/HosePulleyBlockEntity.java`（`write` の `Tank`・`Offset`、タンクの大きさ）、`infrastructure/config/CFluids.java`（`hosePulleyRange`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（管の口は `facing` の反時計回りの面で同じ。#284）。真下の見方は、このアプリの決めごと（ホースの長さ `Offset` は見ない）。
+  - 出典：`fluids/hosePulley/HosePulleyBlock.java`（`hasPipeTowards`）、`fluids/hosePulley/HosePulleyBlockEntity.java`（`write` の `Tank`・`Offset`、タンクの大きさ）、`infrastructure/config/CFluids.java`（`hosePulleyRange`）。Create 6.0 と 0.5.1（Fabric）のソースで確かめた（管の口は `facing` の反時計回りの面で同じ。#284）。真下の見方は、このアプリの決めごと（下りている途中の長さは見ない）。
 - `TP-SPOUT-VALVE` 液体のバルブ（`create:fluid_valve`）：
   - 管の軸は、`facing` の軸ではない。x・y・z の順で `facing` の軸を除いた2つのうち、`axis_along_first=false` なら1つ目、`true` なら2つ目（`FluidValveBlock.getPipeAxis`）。例：`facing=north` なら、`false` で x、`true` で y。回転の軸（`ST-AXIS-DIRECTIONAL`）とも違う。
   - 液体を通すのは、ブロック状態が `enabled=true` のときだけ（`ValvePipeBehaviour.canPullFluidFrom`）。

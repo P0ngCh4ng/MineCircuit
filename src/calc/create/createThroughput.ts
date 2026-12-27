@@ -464,7 +464,7 @@ export interface ThroughputEnv {
    * 物の入口がなければ省略
    */
   readonly pathItems?: (pos: Vec3) => readonly string[]
-  /** 物の通り道でその位置の機械が使った、組み立て工程の段のレシピ（TP-SEQ-STEP。#308）。物の入口がなければ省略 */
+  /** 物の通り道でその位置の機械が使った、組み立て工程の段のレシピ（TP-SEQ-STEP。#308）と、材料が全部届くベイスンのレシピ（TP-BASIN-SUPPLIED）。物の入口がなければ省略 */
   readonly pathSteps?: (pos: Vec3) => readonly RecipeChoice[]
 }
 
@@ -541,7 +541,8 @@ export function kineticThroughputValues(pos: Vec3, id: string, rotation: Kinetic
       // レシピは2つ下のバサンの中身で決まる
       const basin = env.bp.blockEntityAt([pos[0], pos[1] - 2, pos[2]])
       const basinPos: Vec3 = [pos[0], pos[1] - 2, pos[2]]
-      const recipe = recipeFor('mixing', itemsFor([basinPos], () => [...findItemIds(basin), ...findItemIds(be)], env), pos, env)
+      // 届く物で材料が全部そろうなら、物の通り道が選んだレシピ（TP-BASIN-SUPPLIED）
+      const recipe = env.pathSteps?.(basinPos)[0] ?? recipeFor('mixing', itemsFor([basinPos], () => [...findItemIds(basin), ...findItemIds(be)], env), pos, env)
       const ticks = mixerCycleTicks(rpm, recipe.duration.value)!
       return [
         createNumber({
