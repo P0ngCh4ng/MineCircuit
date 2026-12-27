@@ -3,7 +3,8 @@
 //   node scripts/gameCheck/place.mjs <サーバーのフォルダ> <書き出しの .json> <報告の .json>
 //
 // - 書き出しの .json：tests/verification/placementExport.test.ts が書き出したもの。
-// - デプロイヤーに歯車かベルトコネクターを持たせて使わせ、置けたかと、置いた結果の状態を調べる。
+//   Crafts & Additions の電線は wirePlacementExport.test.ts。
+// - デプロイヤーに歯車・ベルトコネクター・電線のスプールを持たせて使わせ、置けたかと、置いた結果の状態を調べる。
 // - 歯車は、隣のブロックを見てゲームが別の軸を選ぶことがある。そのときは、その軸で置けるかを、アプリの答えと比べる。
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -54,8 +55,13 @@ const DEPTH = cursor[1] + depth
 const at = (i, pos) => pos.map((v, k) => v + origins[i][k])
 const text = (i, pos) => at(i, pos).join(' ')
 
-/** デプロイヤーの手の物。ベルトコネクターには、1本目のシャフトを選んだ記録を付ける */
+/** デプロイヤーの手の物。ベルトコネクターには1本目のシャフト、電線のスプールには1つ目の接続を選んだ記録を付ける */
 function held(c, i) {
+  if (c.wireFrom) {
+    const [x, y, z] = at(i, c.wireFrom)
+    const tag = `{x:${x},y:${y},z:${z},node:0}`
+    return modern ? `{Slot:0b,id:"${c.item}",count:1,components:{"minecraft:custom_data":${tag}}}` : `{Slot:0b,id:"${c.item}",Count:1b,tag:${tag}}`
+  }
   if (!c.first) return modern ? `{Slot:0b,id:"${c.item}",count:1}` : `{Slot:0b,id:"${c.item}",Count:1b}`
   const [x, y, z] = at(i, c.first)
   return modern
@@ -95,7 +101,8 @@ for (let n = 0; n < parts; n++) {
     check.push(`execute if block ${text(i, c.deployer.pos)} create:deployer{Speed:0.0f} run say minecircuit-dead-${i}-`)
     // 使い終わっていれば手は空。置けないときは持ったまま
     check.push(`execute if data block ${text(i, c.deployer.pos)} HeldItem{id:"${c.item}"} run say minecircuit-held-${i}-`)
-    if (c.first) check.push(`execute if block ${text(i, c.first)} create:belt run say minecircuit-belt-${i}-`)
+    if (c.wireFrom) check.push(`execute if data block ${text(i, c.wireFrom)} nodes[0] run say minecircuit-wire-${i}-`)
+    else if (c.first) check.push(`execute if block ${text(i, c.first)} create:belt run say minecircuit-belt-${i}-`)
     else for (const a of ['x', 'y', 'z']) check.push(`execute if block ${text(i, c.expected[0].pos)} ${c.item}[axis=${a}] run say minecircuit-axis-${i}-${a}-`)
   })
   writeFileSync(join(functions, `place${n}.mcfunction`), [...place, `say minecircuit-placed-${n}-`].join('\n'))
@@ -176,13 +183,14 @@ try {
   if (numbers(out, 'checked').size < parts) throw new Error('調べる命令が動かなかった所があります')
 
   const lost = numbers(placedOut, 'lost')
-  const [miss, tag, dead, heldBy, belt] = ['miss', 'tag', 'dead', 'held', 'belt'].map((n) => numbers(out, n))
+  const [miss, tag, dead, heldBy, belt, wired] = ['miss', 'tag', 'dead', 'held', 'belt', 'wire'].map((n) => numbers(out, n))
   const axis = new Map([...out.matchAll(/minecircuit-axis-(\d+)-([xyz])-/g)].map((m) => [Number(m[1]), m[2]]))
   const ids = new Map(cases.map((c, i) => [c.id, i]))
   const results = cases.map((c, i) => {
-    const actual = c.first ? (belt.has(i) ? 'ベルト' : '置けない') : axis.has(i) ? `軸 ${axis.get(i)}` : '置けない'
+    const actual = c.wireFrom ? (wired.has(i) ? '張れる' : '張れない') : c.first ? (belt.has(i) ? 'ベルト' : '置けない') : axis.has(i) ? `軸 ${axis.get(i)}` : '置けない'
     const r = { id: c.id, placed: c.placed, actual, held: heldBy.has(i) }
     if (lost.has(i) || dead.has(i)) return { ...r, result: 'skip', reason: lost.has(i) ? '置いた物が残らない' : 'デプロイヤーが回らない' }
+    if (c.wireFrom) return { ...r, result: wired.has(i) === c.placed && heldBy.has(i) !== c.placed ? 'same' : 'differ' }
     // 大きい歯車が、クリックした面の先の小さい歯車と軸をそろえようとして、置けなくなったとき。
     // 同じ所に小さい歯車を置いた試し方が、どの軸になったかで分かる
     if (c.item === 'create:large_cogwheel' && c.placed && !axis.has(i) && heldBy.has(i)) {

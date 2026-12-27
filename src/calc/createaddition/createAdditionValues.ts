@@ -41,6 +41,8 @@ export type CaValueName =
   | 'accumulatorCapacity'
   | 'accumulatorMaxInput'
   | 'accumulatorMaxOutput'
+  | 'accumulatorMaxWidth'
+  | 'accumulatorMaxHeight'
 
 /** 項目ごとの設定ファイルのキー（前から探す）と、版ごとの初期値 */
 const ENTRIES: Readonly<Record<CaValueName, { readonly keys: readonly string[]; readonly defaults: Readonly<Record<CaProfile, number>> }>> = {
@@ -74,6 +76,8 @@ const ENTRIES: Readonly<Record<CaValueName, { readonly keys: readonly string[]; 
   accumulatorCapacity: { keys: ['accumulator.accumulator_capacity'], defaults: { '1.7': 2_000_000, 'fabric-1.18': 2_000_000 } },
   accumulatorMaxInput: { keys: ['accumulator.accumulator_max_input'], defaults: { '1.7': 5000, 'fabric-1.18': 5000 } },
   accumulatorMaxOutput: { keys: ['accumulator.accumulator_max_output'], defaults: { '1.7': 5000, 'fabric-1.18': 5000 } },
+  accumulatorMaxWidth: { keys: ['accumulator.accumulator_max_width'], defaults: { '1.7': 3, 'fabric-1.18': 3 } },
+  accumulatorMaxHeight: { keys: ['accumulator.accumulator_max_height'], defaults: { '1.7': 5, 'fabric-1.18': 5 } },
 }
 
 export const CA_CONFIG_FILE = 'createaddition-common.toml'
