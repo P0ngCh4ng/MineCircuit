@@ -2,7 +2,7 @@
 // Minecraft の RecipeManager は、レシピを Java の HashMap に入れ、その並びで前から探して最初に合うものを使う（`getRecipeFor` の findFirst）。
 // HashMap の並びは、キー（レシピの ID）のハッシュと、表の大きさ（入れたレシピの数で決まる）で決まるので、数が分かれば再現できる。
 // 表のどこに入るか（入れ物の番号）が同じレシピどうしの順は、入れた順で決まる。すべてのレシピの ID と入れた順が分かるとき（KubeJS なし）は、
-// Java の HashMap（JDK 17・21 で同じ）の入れ方（9 つ以上集まったときの木、表を大きくしたときの分け方）をそのまま再現して決める（#334）。
+// Java の HashMap（JDK 17・21 で同じ）の入れ方（9 つ以上集まったときの木、表を大きくしたときの分け方）と同じ動きになるように組んで決める（#334）。
 // ここには Mod の名前を出さない。
 
 import { SCRIPT_RECIPE_ID_PREFIX, type ProcessingRecipe, type RecipeBook, type RecipeOrderInfo } from '../io/modpack/recipes'
@@ -90,293 +90,162 @@ export function recipeFileReadOrder(ids: Iterable<string>): string[] {
   return keyed.map((k) => k.id)
 }
 
-/** HashMap の項目（`HashMap.Node` と `TreeNode`） */
-class MapNode {
-  next: MapNode | null = null
-  /** 木の項目（`TreeNode`） */
-  tree = false
-  parent: MapNode | null = null
-  left: MapNode | null = null
-  right: MapNode | null = null
-  prev: MapNode | null = null
-  red = false
-
-  constructor(
-    readonly hash: number,
-    readonly key: string,
-  ) {}
+/** 表に入れたキー1つ */
+interface Entry {
+  readonly key: string
+  /** 入れ物を決めるハッシュ（`spread` のあと） */
+  readonly hash: number
 }
 
-/**
- * 木の中で x を p のどちら側に置くか（`TreeNode.treeify`・`putTreeVal`）。ハッシュの小さい方が左、同じなら
- * `ResourceLocation.compareTo`（キーはどれも違うので 0 にならない）
- */
-function treeDir(x: MapNode, p: MapNode): number {
-  if (p.hash > x.hash) return -1
-  if (p.hash < x.hash) return 1
-  return compareResourceLocations(x.key, p.key)
+/** 木の中で a が b より左か。ハッシュの小さい方が左、同じなら `ResourceLocation` の小さい方（キーはどれも違う） */
+function isLeftOf(a: Entry, b: Entry): boolean {
+  return a.hash === b.hash ? compareResourceLocations(a.key, b.key) < 0 : a.hash < b.hash
 }
 
-function rotateLeft(root: MapNode, p: MapNode): MapNode {
-  const r = p.right!
-  const rl = (p.right = r.left)
-  if (rl) rl.parent = p
-  const pp = (r.parent = p.parent)
-  if (!pp) (root = r).red = false
-  else if (pp.left === p) pp.left = r
-  else pp.right = r
-  r.left = p
-  p.parent = r
-  return root
+/** 赤黒木の節。kids は左（0）と右（1）の子 */
+interface TreeNode {
+  readonly entry: Entry
+  readonly kids: [TreeNode | null, TreeNode | null]
+  parent: TreeNode | null
+  red: boolean
 }
 
-function rotateRight(root: MapNode, p: MapNode): MapNode {
-  const l = p.left!
-  const lr = (p.left = l.right)
-  if (lr) lr.parent = p
-  const pp = (l.parent = p.parent)
-  if (!pp) (root = l).red = false
-  else if (pp.right === p) pp.right = l
-  else pp.left = l
-  l.right = p
-  p.parent = l
-  return root
-}
+type Side = 0 | 1
+const other = (side: Side): Side => (side === 0 ? 1 : 0)
 
-/**
- * 赤黒木に x を入れたあとの釣り合い（`TreeNode.balanceInsertion`）。新しい根を返す。
- * 回すときは、x の親と祖父母がいつもある（祖父母のない親は黒の根で、その前に返る）
- */
-function balanceInsertion(root: MapNode, x: MapNode): MapNode {
-  x.red = true
-  for (;;) {
-    let xp = x.parent
-    if (!xp) {
-      x.red = false
-      return x
-    }
-    let xpp = xp.parent
-    if (!xp.red || !xpp) return root
-    const xppl = xpp.left
-    const uncle = xp === xppl ? xpp.right : xppl
-    if (uncle && uncle.red) {
-      uncle.red = false
-      xp.red = false
-      xpp.red = true
-      x = xpp
-      continue
-    }
-    if (xp === xppl) {
-      if (x === xp.right) {
-        root = rotateLeft(root, (x = xp))
-        xp = x.parent!
-        xpp = xp.parent!
-      }
-      xp.red = false
-      xpp.red = true
-      root = rotateRight(root, xpp)
-    } else {
-      if (x === xp.left) {
-        root = rotateRight(root, (x = xp))
-        xp = x.parent!
-        xpp = xp.parent!
-      }
-      xp.red = false
-      xpp.red = true
-      root = rotateLeft(root, xpp)
-    }
+/** 教科書どおりの赤黒木（足すだけ）。根がどれになるかと、足した項目の親を知るために使う */
+class RedBlackTree {
+  private root: TreeNode | null = null
+
+  /** 根の項目 */
+  get top(): Entry | undefined {
+    return this.root?.entry
   }
+
+  /** 項目を足し、足した時点での親の項目を返す。初めの1つなら null */
+  insert(entry: Entry): Entry | null {
+    let parent: TreeNode | null = null
+    let side: Side = 0
+    for (let at = this.root; at; at = at.kids[side]) {
+      parent = at
+      side = isLeftOf(entry, at.entry) ? 0 : 1
+    }
+    const node: TreeNode = { entry, kids: [null, null], parent, red: true }
+    if (parent) parent.kids[side] = node
+    else this.root = node
+    this.repair(node)
+    return parent && parent.entry
+  }
+
+  /** 赤が2つ続く所をなくす */
+  private repair(added: TreeNode): void {
+    let node = added
+    while (node.parent?.red) {
+      const parent: TreeNode = node.parent
+      // 親が赤なら根ではないので、祖父母がある
+      const grand = parent.parent!
+      const side: Side = grand.kids[0] === parent ? 0 : 1
+      const uncle = grand.kids[other(side)]
+      grand.red = true
+      if (uncle?.red) {
+        parent.red = uncle.red = false
+        node = grand
+        continue
+      }
+      const bent = parent.kids[side] !== node
+      if (bent) this.rotate(parent, side)
+      const middle = bent ? node : parent
+      middle.red = false
+      this.rotate(grand, other(side))
+      break
+    }
+    this.root!.red = false
+  }
+
+  /** node を side の側へ下げ、反対側の子を node のあった所へ上げる */
+  private rotate(node: TreeNode, side: Side): void {
+    const up = node.kids[other(side)]!
+    const inner = up.kids[side]
+    node.kids[other(side)] = inner
+    if (inner) inner.parent = node
+    up.parent = node.parent
+    if (!node.parent) this.root = up
+    else node.parent.kids[node.parent.kids[0] === node ? 0 : 1] = up
+    up.kids[side] = node
+    node.parent = up
+  }
+}
+
+/** 表の入れ物1つ。items は前から読む順 */
+interface Bucket {
+  readonly items: Entry[]
+  /** 項目が多いときの木。木にしていなければ null */
+  readonly tree: RedBlackTree | null
+}
+
+/** 木の根の項目を、読む順の先頭に動かす */
+function putTopFirst({ items, tree }: Bucket): void {
+  const top = tree!.top!
+  items.splice(items.indexOf(top), 1)
+  items.unshift(top)
+}
+
+/** 木にした入れ物。前から順に木へ足し、最後に根を先頭に動かす */
+function treeBucket(items: Entry[]): Bucket {
+  const tree = new RedBlackTree()
+  for (const e of items) tree.insert(e)
+  const bucket: Bucket = { items, tree }
+  putTopFirst(bucket)
+  return bucket
+}
+
+/** 表を倍にしたとき、bucket のうち items だけが入る入れ物 */
+function keepOnly(bucket: Bucket, items: Entry[]): Bucket {
+  if (!bucket.tree || items.length <= UNTREEIFY_THRESHOLD) return { items, tree: null }
+  return items.length === bucket.items.length ? bucket : treeBucket(items)
+}
+
+/** 表を倍にする。入れ物 i の項目は、i か、i + 元の大きさの入れ物に、読む順を保って分かれる */
+function doubled(table: readonly Bucket[]): Bucket[] {
+  const part = (moves: boolean) =>
+    table.map((b) =>
+      keepOnly(
+        b,
+        b.items.filter((e) => ((e.hash & table.length) !== 0) === moves),
+      ),
+    )
+  return [...part(false), ...part(true)]
 }
 
 /**
  * Java の HashMap（`new HashMap<>()`）に、ResourceLocation のキーを keys の順に入れたあと、前から読んだ順（#334）。
- * 入れ物の中は入れた順につなぐが、9 つ以上集まると、表が 64 以上なら木にし（`treeifyBin`。木に足すときは木の親の後ろにつなぎ、
- * 根を先頭に動かす）、64 より小さければ表を倍にする。表を倍にするときは、入れ物の中の順を保って2つに分け、
- * 木は 6 つ以下になれば木をやめ、そうでなければ作り直す（`TreeNode.split`）。同じキーは最初のものだけを数える
+ * 決まり（docs/create-throughput.md の TP-RECIPE-ORDER）だけを元に組んだもので、JDK のコードは写していない。
+ * - 入れ物の中は入れた順。9 つ以上集まると、表が 64 以上なら木にし、小さければ表を倍にする
+ * - 木に足した項目は、木の親のすぐ後ろに入る。そのあと、木の根が先頭に動く
+ * - 数が表の 0.75 倍を超えると表を倍にする。木は、分けて 6 つ以下になればやめ、減れば作り直す
+ * 同じキーは最初のものだけを数える
  */
 export function javaHashMapOrder(keys: Iterable<string>): string[] {
-  let table: (MapNode | null)[] = []
-  let threshold = 0
-
-  const moveRootToFront = (root: MapNode): void => {
-    const index = (table.length - 1) & root.hash
-    const first = table[index]!
-    if (root === first) return
-    table[index] = root
-    const rp = root.prev
-    const rn = root.next
-    if (rn) rn.prev = rp
-    if (rp) rp.next = rn
-    first.prev = root
-    root.next = first
-    root.prev = null
-  }
-
-  // hd からつながる項目で木を作る（`TreeNode.treeify`）
-  const treeify = (hd: MapNode): void => {
-    let root: MapNode | null = null
-    for (let x: MapNode | null = hd; x; x = x.next) {
-      x.left = x.right = null
-      if (!root) {
-        x.parent = null
-        x.red = false
-        root = x
-        continue
-      }
-      let p: MapNode = root
-      for (;;) {
-        const dir = treeDir(x, p)
-        const child = dir <= 0 ? p.left : p.right
-        if (child) {
-          p = child
-          continue
-        }
-        x.parent = p
-        if (dir <= 0) p.left = x
-        else p.right = x
-        root = balanceInsertion(root, x)
-        break
-      }
-    }
-    moveRootToFront(root!)
-  }
-
-  // 木の項目をただの項目に戻す（`TreeNode.untreeify`）
-  const untreeify = (hd: MapNode): MapNode => {
-    const head = new MapNode(hd.hash, hd.key)
-    let tail = head
-    for (let q = hd.next; q; q = q.next) {
-      tail.next = new MapNode(q.hash, q.key)
-      tail = tail.next
-    }
-    return head
-  }
-
-  // 入れ物の項目を、ビット bit が 0 のもの（lo）と 1 のもの（hi）に、順を保って分ける
-  const splitList = (b: MapNode, bit: number, linkPrev: boolean) => {
-    const lo: { head: MapNode | null; tail: MapNode | null; count: number } = { head: null, tail: null, count: 0 }
-    const hi: { head: MapNode | null; tail: MapNode | null; count: number } = { head: null, tail: null, count: 0 }
-    for (let e: MapNode | null = b, next: MapNode | null; e; e = next) {
-      next = e.next
-      e.next = null
-      const side = (e.hash & bit) === 0 ? lo : hi
-      if (linkPrev) e.prev = side.tail
-      if (side.tail) side.tail.next = e
-      else side.head = e
-      side.tail = e
-      side.count++
-    }
-    return { lo, hi }
-  }
-
-  // 木の入れ物を2つに分ける（`TreeNode.split`）
-  const splitTree = (b: MapNode, index: number, bit: number): void => {
-    const { lo, hi } = splitList(b, bit, true)
-    const place = (part: typeof lo, at: number, other: typeof lo) => {
-      if (!part.head) return
-      if (part.count <= UNTREEIFY_THRESHOLD) table[at] = untreeify(part.head)
-      else {
-        table[at] = part.head
-        // 分かれなければ、木はそのまま
-        if (other.head) treeify(part.head)
-      }
-    }
-    place(lo, index, hi)
-    place(hi, index + bit, lo)
-  }
-
-  // 表を倍にする（`HashMap.resize`。初めは 16、上限の 0.75 倍で 12）
-  const resize = (): void => {
-    const oldTab = table
-    const oldCap = oldTab.length
-    const newCap = oldCap > 0 ? oldCap * 2 : 16
-    threshold = oldCap > 0 ? threshold * 2 : 12
-    table = new Array<MapNode | null>(newCap).fill(null)
-    for (let j = 0; j < oldCap; j++) {
-      const e = oldTab[j]
-      if (!e) continue
-      if (!e.next) table[e.hash & (newCap - 1)] = e
-      else if (e.tree) splitTree(e, j, oldCap)
-      else {
-        const { lo, hi } = splitList(e, oldCap, false)
-        table[j] = lo.head
-        table[j + oldCap] = hi.head
-      }
-    }
-  }
-
-  // 入れ物の項目を木にする。表が小さければ、木にせず倍にする（`HashMap.treeifyBin`）
-  const treeifyBin = (hash: number): void => {
-    if (table.length < MIN_TREEIFY_CAPACITY) {
-      resize()
-      return
-    }
-    const index = (table.length - 1) & hash
-    let tl: MapNode | null = null
-    for (let e: MapNode | null = table[index]!; e; e = e.next) {
-      const p = new MapNode(e.hash, e.key)
-      p.tree = true
-      if (tl) {
-        p.prev = tl
-        tl.next = p
-      } else table[index] = p
-      tl = p
-    }
-    treeify(table[index]!)
-  }
-
-  // 木に入れる（`TreeNode.putTreeVal`）。木の親の後ろにつなぎ、釣り合わせた根を先頭に動かす
-  const putTreeVal = (root: MapNode, x: MapNode): void => {
-    while (root.parent) root = root.parent
-    let p = root
-    for (;;) {
-      const dir = treeDir(x, p)
-      const child = dir <= 0 ? p.left : p.right
-      if (child) {
-        p = child
-        continue
-      }
-      const xpn = p.next
-      x.tree = true
-      x.next = xpn
-      if (dir <= 0) p.left = x
-      else p.right = x
-      p.next = x
-      x.parent = x.prev = p
-      if (xpn) xpn.prev = x
-      moveRootToFront(balanceInsertion(root, x))
-      return
-    }
-  }
-
-  const seen = new Set<string>()
+  let table: Bucket[] = Array.from({ length: 16 }, () => ({ items: [], tree: null }))
   let size = 0
-  for (const key of keys) {
-    if (seen.has(key)) continue
-    seen.add(key)
-    const hash = spread(resourceLocationHash(key))
-    if (table.length === 0) resize()
-    const i = (table.length - 1) & hash
-    const p = table[i]
-    const node = new MapNode(hash, key)
-    if (!p) table[i] = node
-    else if (p.tree) putTreeVal(p, node)
-    else {
-      let last = p
-      let binCount = 0
-      while (last.next) {
-        last = last.next
-        binCount++
+  for (const key of new Set(keys)) {
+    const entry: Entry = { key, hash: spread(resourceLocationHash(key)) }
+    const index = entry.hash & (table.length - 1)
+    const bucket = table[index]!
+    if (bucket.tree) {
+      const parent = bucket.tree.insert(entry)!
+      bucket.items.splice(bucket.items.indexOf(parent) + 1, 0, entry)
+      putTopFirst(bucket)
+    } else {
+      bucket.items.push(entry)
+      if (bucket.items.length > TREEIFY_THRESHOLD) {
+        if (table.length < MIN_TREEIFY_CAPACITY) table = doubled(table)
+        else table[index] = treeBucket(bucket.items)
       }
-      last.next = node
-      if (binCount >= TREEIFY_THRESHOLD - 1) treeifyBin(hash)
     }
-    if (++size > threshold) resize()
+    if (++size > table.length * 0.75) table = doubled(table)
   }
-
-  const order: string[] = []
-  for (const head of table) for (let e = head; e; e = e.next) order.push(e.key)
-  return order
+  return table.flatMap((b) => b.items.map((e) => e.key))
 }
 
 /** 表の大きさ capacity で、1つの入れ物に入るキーの数のいちばん大きいもの */

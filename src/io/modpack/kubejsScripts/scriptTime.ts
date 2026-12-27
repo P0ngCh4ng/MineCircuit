@@ -4,66 +4,34 @@
 /** 時間の文字の読み方。`kubejs6` は KubeJS 6、`2101` は KubeJS 2101 */
 export type ScriptTimeRules = 'kubejs6' | '2101'
 
-/** KubeJS 6 の時間の文字の並び（`UtilsJS.TEMPORAL_AMOUNT_PATTERN`。前から探す。`m` を `ms` より先に試す） */
-const KUBEJS6_TEMPORAL = /(\d+)\s*(y|M|d|w|h|m|s|ms|ns|t)/g
-
-/** 1年の秒（`31556952`。月はその 1/12） */
-const YEAR_SECONDS = 31556952
-
-/** KubeJS 6 の時間の文字を tick にする。数と単位が1つもなければ 0 */
-function kubejs6Ticks(text: string): number {
-  let millis = 0
-  let nanos = 0
-  let ticks = -1
-  for (const m of text.matchAll(KUBEJS6_TEMPORAL)) {
-    const amount = Number(m[1])
-    switch (m[2]) {
-      case 't':
-        ticks = Math.max(ticks, 0) + amount
-        break
-      case 'ns':
-        nanos += amount
-        break
-      case 'ms':
-        millis += amount
-        break
-      case 's':
-        millis += amount * 1000
-        break
-      case 'm':
-        millis += amount * 60000
-        break
-      case 'h':
-        millis += amount * 60000 * 60
-        break
-      case 'd':
-        millis += amount * 86400 * 1000
-        break
-      case 'w':
-        millis += amount * 86400 * 7000
-        break
-      case 'M':
-        millis += Math.trunc((amount * YEAR_SECONDS) / 12) * 1000
-        break
-      default:
-        millis += amount * YEAR_SECONDS * 1000
-    }
-  }
-  if (ticks >= 0) return ticks + Math.floor(millis / 50)
-  return Math.floor((millis + Math.floor(nanos / 1e6)) / 50)
+/** 単位1つの長さ（ミリ秒）。月は1年の 1/12 */
+const UNIT_MILLIS: Readonly<Record<string, number>> = {
+  ns: 1e-6,
+  ms: 1,
+  s: 1000,
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000,
+  w: 604_800_000,
+  M: 2_629_746_000,
+  y: 31_556_952_000,
 }
 
-/** KubeJS 2101 の単位1つのナノ秒（`t` は tick なので別に数える） */
-const NANOS_2101: Readonly<Record<string, number>> = {
-  ns: 1,
-  ms: 1e6,
-  s: 1e9,
-  m: 60 * 1e9,
-  h: 3600 * 1e9,
-  d: 86400 * 1e9,
-  w: 604800 * 1e9,
-  M: 2629746 * 1e9,
-  y: YEAR_SECONDS * 1e9,
+/** 1 tick のミリ秒 */
+const TICK_MILLIS = 50
+
+/**
+ * KubeJS 6 の時間の文字を tick にする。文字の中から「数と単位」を探して足し、ほかの文字は飛ばす。1つもなければ 0。
+ * `ms` は、`m`（分）が先に合うので分として読む（ゲームと同じ）
+ */
+function kubejs6Ticks(text: string): number {
+  const parts = [...text.matchAll(/(\d+)\s*(ns|[yMdwhmst])/g)].map(([, n, unit]) => ({ n: Number(n), unit: unit! }))
+  const total = (list: typeof parts, each: (p: (typeof parts)[number]) => number) => list.reduce((sum, p) => sum + each(p), 0)
+  const ticks = parts.filter((p) => p.unit === 't')
+  // ナノ秒は、まとめてからミリ秒に切り捨てる。tick も書いてあれば数えない
+  const nanos = ticks.length > 0 ? 0 : total(parts.filter((p) => p.unit === 'ns'), (p) => p.n)
+  const millis = total(parts.filter((p) => p.unit !== 't' && p.unit !== 'ns'), (p) => p.n * UNIT_MILLIS[p.unit]!)
+  return total(ticks, (p) => p.n) + Math.floor((millis + Math.floor(nanos / 1e6)) / TICK_MILLIS)
 }
 
 /** KubeJS 2101 で読めない時間の文字のエラー（`Failed to parse temporal amount`） */
@@ -76,32 +44,18 @@ function timeError(text: string): Error {
  * 単位は `ms`・`ns`（2文字を先に見る）と `y`・`M`・`d`・`w`・`h`・`m`・`s`・`t`。読めなければ投げる
  */
 function ticks2101(text: string): number {
-  let i = 0
-  const skip = () => {
-    while (i < text.length && /\s/.test(text[i])) i++
-  }
-  skip()
-  if (i >= text.length) throw timeError(text)
+  const part = /\s*([0-9.-]+)\s*(ms|ns|[yMdwhmst])\s*/y
+  let ticks: number | null = null
   let nanos = 0
-  let ticks = Number.NaN
-  while (i < text.length) {
-    const start = i
-    while (i < text.length && /[0-9.-]/.test(text[i])) i++
-    const amount = start === i ? Number.NaN : Number(text.slice(start, i))
-    if (Number.isNaN(amount)) throw timeError(text)
-    skip()
-    const two = text.slice(i, i + 2)
-    let unit: string
-    if (two === 'ms' || two === 'ns') unit = two
-    else if (i < text.length && 'yMdwhmst'.includes(text[i])) unit = text[i]
-    else throw timeError(text)
-    i += unit.length
-    if (unit === 't') ticks = (Number.isNaN(ticks) ? 0 : ticks) + amount
-    else nanos += amount * NANOS_2101[unit]
-    skip()
-  }
-  if (!Number.isNaN(ticks)) return Math.trunc(ticks + nanos / 5e7)
-  return Math.floor(Math.floor(Math.trunc(nanos) / 1e6) / 50)
+  do {
+    const [, digits, unit] = part.exec(text) ?? []
+    const amount = Number(digits)
+    if (unit === undefined || Number.isNaN(amount)) throw timeError(text)
+    if (unit === 't') ticks = (ticks ?? 0) + amount
+    else nanos += amount * Math.round(UNIT_MILLIS[unit]! * 1e6)
+  } while (part.lastIndex < text.length)
+  if (ticks !== null) return Math.trunc(ticks + nanos / (TICK_MILLIS * 1e6))
+  return Math.floor(Math.floor(Math.trunc(nanos) / 1e6) / TICK_MILLIS)
 }
 
 /**
