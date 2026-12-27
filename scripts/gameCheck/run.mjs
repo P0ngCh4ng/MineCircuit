@@ -2,10 +2,11 @@
 //
 //   node scripts/gameCheck/run.mjs <サーバーのフォルダ> <試験台のフォルダ> <報告の .json>
 //
-// - サーバーのフォルダ：Fabric のサーバーの起動用 jar（fabric-server-launch.jar）と mods/。リポジトリの外に置く。
+// - サーバーのフォルダ：setup.mjs が用意したもの。リポジトリの外に置く。
 //   eula.txt は利用者が自分で同意して置く。このスクリプトは書かない。
 // - 試験台のフォルダ：tests/verification/createTestRigsExport.test.ts が書き出したもの（.nbt と expected.json）。
-// - 環境変数 JAVA で java の場所、GAME_MODS で入れた Mod、SETTLE_SECONDS で置いてから読むまでの秒数を変えられる。
+// - 用意から比較まで続けて行うのは check.mjs。
+// - 環境変数 SETTLE_SECONDS で置いてから読むまでの秒数を変えられる。
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -27,11 +28,13 @@ if (!existsSync(join(server, 'eula.txt'))) {
   console.error('eula.txt がありません。Minecraft の利用規約に利用者が同意してから置いてください。')
   process.exit(2)
 }
-// サーバーに入れた Mod の namespace（空白で区切る）。ここにない Mod のブロックを使う試験台は比べない
-const mods = new Set(['minecraft', ...(process.env.GAME_MODS ?? 'create').split(/\s+/)])
+const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
+/** 1.21 からは、ストラクチャーのフォルダの名前と、物の生データの形が違う */
+const modern = Number(setup.minecraft.split('.')[1]) >= 21
 const all = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
-const skipped = all.map((r) => ({ id: r.id, reason: skipReason(r, mods) })).filter((r) => r.reason !== null)
-const rigs = all.filter((r) => skipReason(r, mods) === null)
+const known = new Set(setup.blocks)
+const skipped = all.map((r) => ({ id: r.id, reason: skipReason(r, known) })).filter((r) => r.reason !== null)
+const rigs = all.filter((r) => skipReason(r, known) === null)
 // 物を落とす回が2つ以上ある試験台は、回ごとに別の場所へ置く。回転は1つ目だけで比べる。
 // 入れ物のない試験台は、物の行き先を比べられないので落とさない
 const placements = rigs.flatMap((r) => {
@@ -45,9 +48,10 @@ const POLLS = 12
 // ワールドは毎回作り直す（前の回の結果を残さない）。何もない平らなワールドで、生き物も天気も動かさない
 rmSync(join(server, WORLD), { recursive: true, force: true })
 const pack = join(server, WORLD, 'datapacks', 'rigs')
-mkdirSync(join(pack, 'data', 'rigs', 'structures'), { recursive: true })
-writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: 9, description: 'MineCircuit' } }))
-for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(pack, 'data', 'rigs', 'structures', `${r.id}.nbt`))
+const structures = join(pack, 'data', 'rigs', modern ? 'structure' : 'structures')
+mkdirSync(structures, { recursive: true })
+writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: modern ? 48 : 9, description: 'MineCircuit' } }))
+for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(structures, `${r.id}.nbt`))
 writeFileSync(
   join(server, 'server.properties'),
   [
@@ -67,7 +71,7 @@ writeFileSync(
 )
 
 const started = Date.now()
-const child = spawn(process.env.JAVA ?? 'java', ['-Xmx3G', '-jar', 'fabric-server-launch.jar', 'nogui'], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
+const child = spawn(setup.java, ['-Xmx3G', ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
 const log = []
 const waiters = new Set()
 createInterface({ input: child.stdout }).on('line', (line) => {
@@ -146,7 +150,7 @@ try {
     if (n < DROPS) {
       for (const d of drops) {
         const [x, y, z] = d.pos.map((v, k) => v + rigOrigin(d.i)[k])
-        send(`summon minecraft:item ${x + 0.5} ${y + 1.2} ${z + 0.5} {Item:{id:"${d.item}",Count:1b},Motion:[0.0,0.0,0.0]}`)
+        send(`summon minecraft:item ${x + 0.5} ${y + 1.2} ${z + 0.5} {Item:{id:"${d.item}",${modern ? 'count:1' : 'Count:1b'}},Motion:[0.0,0.0,0.0]}`)
       }
       await flush()
     }
@@ -161,6 +165,7 @@ try {
   writeFileSync(resolve(reportArg), JSON.stringify(report, null, 2))
   const blocks = results.reduce((n, r) => n + r.compared, 0)
   const diffs = results.flatMap((r) => r.differ.map((d) => `${r.id} ${d}`))
+  console.log(`${setup.title}（Minecraft ${setup.minecraft}）`)
   console.log(`試験台 ${results.length} 個を比べた（値 ${blocks} 個）。違い ${diffs.length} 個。${report.totalSeconds.toFixed(0)} 秒`)
   for (const d of diffs) console.log(`- ${d}`)
   const itemDiffs = items.flatMap((r) => r.differ.map((d) => `${r.id} ${d}`))

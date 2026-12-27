@@ -49,6 +49,8 @@ interface ExpectedRig {
   readonly id: string
   readonly title: string
   readonly size: Vec3
+  /** 設計図にあるブロックの ID */
+  readonly palette: readonly string[]
   /** ゲームでブロックが壊れると計算が出したか */
   readonly breaks: boolean
   /** 動力源の向きがぶつかり、置く順で結果が変わると計算が出したか */
@@ -96,11 +98,18 @@ async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): 
   return runs
 }
 
+function paletteOf(bp: Blueprint): string[] {
+  const ids = new Set<string>()
+  for (let y = 0; y < bp.size[1]; y++) bp.forEachInLayer(y, (_, state) => ids.add(String(state.id)))
+  return [...ids].sort()
+}
+
 function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult, runs: ItemRun[]): ExpectedRig {
   return {
     id: rig.id,
     title: rig.title,
     size: bp.size,
+    palette: paletteOf(bp),
     orderDependent: result.issues.some((i) => i.message.includes('置く順によって')),
     breaks: result.issues.some((i) => /ゲームではブロックが壊れます|は壊れます/.test(i.message)),
     blocks: (result.rotations ?? []).map((r) => ({ pos: r.pos, id: String(bp.get(r.pos)?.id), rpm: r.rpm, overloaded: r.overloaded })),

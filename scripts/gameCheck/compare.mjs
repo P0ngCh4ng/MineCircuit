@@ -32,10 +32,12 @@ export function rawBlockData(lines) {
   return out
 }
 
-/** 生データの中にある物の ID（個数が 1 以上のもの）。ブロック自身の id は Count を持たないので入らない */
+/** 生データの中にある物の ID（個数が 1 以上のもの）。1.21 は count と書き、順も違う。ブロック自身の id は個数を持たないので入らない */
 export function itemsIn(tag) {
-  const ids = [...tag.matchAll(/id: "([^"]+)", (?:tag: \{.*?\}, )?Count: (\d+)b/g)].filter((m) => Number(m[2]) > 0 && m[1] !== 'minecraft:air')
-  return [...new Set(ids.map((m) => m[1]))].sort()
+  const ids = [...tag.matchAll(/id: "([^"]+)", (?:tag: \{.*?\}, )?[Cc]ount: (\d+)|[Cc]ount: (\d+)b?, (?:Slot: \d+b, )?id: "([^"]+)"/g)]
+    .map((m) => ({ id: m[1] ?? m[4], count: Number(m[2] ?? m[3]) }))
+    .filter((x) => x.count > 0 && x.id !== 'minecraft:air')
+  return [...new Set(ids.map((x) => x.id))].sort()
 }
 
 /**
@@ -73,10 +75,10 @@ const NEEDS_ACTION = [
   [/^power-5-/, '風車の組み立て（右クリック）が要る'],
 ]
 
-/** 比べられない理由。比べられるなら null。mods はサーバーにある Mod の namespace */
-export function skipReason(rig, mods) {
-  const missing = [...new Set(rig.blocks.map((b) => b.id.split(':')[0]))].filter((n) => !mods.has(n))
-  if (missing.length > 0) return `サーバーにない Mod：${missing.join('、')}`
+/** 比べられない理由。比べられるなら null。known はサーバーに入れた Mod のブロックの ID */
+export function skipReason(rig, known) {
+  const missing = rig.palette.filter((id) => !id.startsWith('minecraft:') && !known.has(id))
+  if (missing.length > 0) return `サーバーにないブロック：${missing.join('、')}`
   if (rig.orderDependent) return '動力源の向きがぶつかり、置く順で結果が変わる'
   return NEEDS_ACTION.find(([id]) => id.test(rig.id))?.[1] ?? null
 }
