@@ -11,8 +11,8 @@ export interface KubeRegexText {
   readonly flags: string
 }
 
-/** 2101 の旗の文字（`RegExpKJS.isValidFlag`） */
-const FLAGS_2101 = 'dixmsuU'
+/** 2101 の形。1つ目が本体（`\/` では終わらない）、2つ目が旗。閉じる `/` がなければ、文字の終わりまでが本体 */
+const TEXT_2101 = /^\/((?:\\\/|[^/])*)\/?([dixmsuU]*)/
 /** 1802・KubeJS 6 が読む旗（ほかの小文字は飛ばす） */
 const FLAGS_OLD = 'dixmsu'
 
@@ -27,19 +27,8 @@ export function parseKubeRegex(text: string, rules: RegexRules): KubeRegexText |
     const m = /^\/(.*)\/([a-z]*)$/.exec(text)
     return m ? { body: m[1], flags: [...m[2]].filter((f) => FLAGS_OLD.includes(f)).join('') } : null
   }
-  let body = ''
-  let i = 1
-  while (i < text.length) {
-    const c = text[i++]
-    if (c === '\\' && text[i] === '/') {
-      body += '/'
-      i++
-    } else if (c === '/') break
-    else body += c
-  }
-  let flags = ''
-  while (i < text.length && FLAGS_2101.includes(text[i])) flags += text[i++]
-  return { body, flags }
+  const [, body, flags] = TEXT_2101.exec(text)!
+  return { body: body.replaceAll('\\/', '/'), flags }
 }
 
 /**
