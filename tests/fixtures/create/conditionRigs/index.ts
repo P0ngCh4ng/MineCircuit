@@ -3,6 +3,7 @@ import { BROKEN_LINK_RIGS } from './brokenLinks'
 import { CREATE_ADDITION_RIGS } from './createAddition'
 import { CREATE_ADDON_RIGS } from './createAddons'
 import { ITEM_RECEIVE_RIGS } from './itemReceive'
+import { FILTER_RIGS } from './filters'
 import { ITEM_OUTPUT_RIGS } from './itemOutputs'
 import { JAM_FLUID_RIGS } from './jamsFluids'
 import { KINETIC_REDSTONE_RIGS } from './kineticRedstone'
@@ -38,4 +39,5 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...BURNER_FUEL_RIGS,
   ...ARM_RIGS,
   ...ITEM_OUTPUT_RIGS,
+  ...FILTER_RIGS,
 ]

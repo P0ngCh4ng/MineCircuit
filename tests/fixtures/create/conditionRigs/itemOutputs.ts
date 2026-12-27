@@ -1,7 +1,7 @@
 // 試験台：機械が出す物と、入れ物・トンネルの受け渡し（#376）。画面なしのサーバーで比べる。
 // 規則は docs/create-throughput.md の `TP-RECEIVE-THROW`・`TP-HOPPER`・`TP-CHUTE-PULL`・`TP-BLOCK-MILLSTONE`・`TP-BLOCK-BASIN`・`TP-BLOCK-ARM-BELT`・`TP-*-TUNNEL*`。
 
-import { nbt, type RawNbt } from '../../../../src/domain/nbt'
+import { nbt, type NbtTag, type RawNbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
 import { itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
@@ -130,13 +130,16 @@ function millRig(): BlueprintFixture {
 
 const COBBLE = 'minecraft:cobblestone'
 /** 南の横に口を開けた真鍮のトンネルの生データ。ゲームは Sides にある面のフィルターだけを読む（2 北・3 南・4 西・5 東） */
-const filterAt = (side: number, item: string): RawNbt =>
+const tunnelData = (extra: Record<string, NbtTag>): RawNbt =>
   nbt.compound({
     id: nbt.string('create:brass_tunnel'),
     Sides: nbt.list('int', [3, 4, 5].map((d) => nbt.int(d))),
     Flaps: nbt.list('int', [nbt.int(3)]),
-    Filters: nbt.list('compound', [nbt.compound({ Side: nbt.int(side), Filter: nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) }) })]),
+    ...extra,
   })
+
+const filterAt = (side: number, item: string): RawNbt =>
+  tunnelData({ Filters: nbt.list('compound', [nbt.compound({ Side: nbt.int(side), Filter: nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) }) })]) })
 
 const ARM_BELTS: readonly { readonly z: number; readonly label: string; readonly stuck: boolean }[] = [
   { z: 2, label: '通る物を取る', stuck: false },
@@ -168,14 +171,39 @@ const TUNNELS: readonly { readonly z: number; readonly label: string; readonly i
   { z: 13, label: '安山岩', id: 'create:andesite_tunnel' },
 ]
 
-/** 5区間のベルトの真ん中にトンネル。南の横と、ベルトの先にデポ */
-function tunnelRig(): BlueprintFixture {
-  const fx = rig().size([8, 4, 16])
-  for (const { z, id, data } of TUNNELS) {
+/** 5区間のベルトの真ん中にトンネル。南の横と、ベルトの先に、デポか、下の樽へ入れるファンネル（デポはいっぱいになると受け取らない） */
+function tunnelRig(columns: readonly { readonly z: number; readonly id: string; readonly data?: RawNbt }[], barrels = false): BlueprintFixture {
+  const fx = rig().size([8, 4, columns.length * 4])
+  for (const { z, id, data } of columns) {
     beltLine(fx, z, 5, 64, [3])
     fx.place([3, 2, z], id, { axis: 'x', shape: 't_left' }, data)
-      .place([3, 1, z + 1], 'create:depot', W)
-      .place([6, 1, z], 'create:depot', W)
+    for (const at of [[3, 1, z + 1], [6, 1, z]] as const) {
+      if (barrels) barrel(fx, [at[0], 0, at[2]]).place(at, 'create:andesite_funnel', { facing: 'up', extracting: 'false', powered: 'false', ...W })
+      else fx.place(at, 'create:depot', W)
+    }
+  }
+  return fx
+}
+
+/** 真鍮のトンネルの分け方（ScrollValue）。5 のランダムは、物が少ないと片方だけに行くことがあるので比べない */
+const SPLITS = ([[0, '分ける'], [1, '必ず分ける'], [2, '順番'], [3, '必ず順番'], [4, '近い方'], [6, 'そろえる']] as const).map(([mode, label], i) => ({
+  z: 1 + i * 4,
+  label,
+  id: 'create:brass_tunnel',
+  data: tunnelData({ ScrollValue: nbt.int(mode) }),
+}))
+
+/**
+ * 横に並んでつながった真鍮のトンネル2つの組。北のベルトだけに物を流す。
+ * 「分ける」だけを比べる：設計図を置くと、ゲームはつなぎ直した組の分け方を 0（分ける）に戻すことがある
+ */
+function tunnelGroupRig(): BlueprintFixture {
+  const fx = rig().size([8, 4, 4])
+  // 南のベルトを掛けると、北のベルトのモーターの場所が南のベルトの端になり、南のモーターが両方を回す
+  for (const z of [1, 2]) beltLine(fx, z, 5, 64, [3])
+  for (const z of [1, 2]) {
+    fx.place([3, 2, z], 'create:brass_tunnel', { axis: 'x', shape: 'straight' })
+    barrel(fx, [6, 0, z]).place([6, 1, z], 'create:andesite_funnel', { facing: 'up', extracting: 'false', powered: 'false', ...W })
   }
   return fx
 }
@@ -242,10 +270,33 @@ export const ITEM_OUTPUT_RIGS: readonly TestRig[] = [
     issue: 376,
     title: 'トンネル：口のフィルターと、分け方',
     rules: ['TP-BRASS-TUNNEL-FILTER', 'TP-ANDESITE-TUNNEL'],
-    build: tunnelRig,
+    build: () => tunnelRig(TUNNELS),
     ports: TUNNELS.map(({ z }) => input(`belt-${z}`, [1, 1, z], COBBLE)),
     steps: ['4本のベルトの西の端に丸石を置く', '1列目だけ南のデポにも入り、3列目はトンネルの手前で止まり、ほかはベルトの先のデポへ進むかを見る'],
     watch: TUNNELS.map(({ z, label }) => ({ pos: [3, 1, z] as Vec3, label })),
+    check: () => [],
+  },
+  {
+    id: 'out-7-tunnel-split',
+    issue: 376,
+    title: '真鍮のトンネルの分け方',
+    rules: ['TP-BRASS-TUNNEL', 'TP-BRASS-TUNNEL-EXIT'],
+    build: () => tunnelRig(SPLITS, true),
+    dropCount: 4,
+    ports: SPLITS.map(({ z }) => input(`belt-${z}`, [1, 1, z], COBBLE)),
+    steps: ['6本のベルトの西の端に丸石を4個ずつ置く', '「近い方」と「そろえる」は南の樽だけ、ほかは南の樽とベルトの先の樽の両方に入るかを見る'],
+    watch: SPLITS.map(({ z, label }) => ({ pos: [3, 1, z] as Vec3, label })),
+    check: () => [],
+  },
+  {
+    id: 'out-8-tunnel-group',
+    issue: 376,
+    title: '真鍮のトンネル：横に並んだトンネルの組で、隣のベルトにも分ける',
+    rules: ['TP-BRASS-TUNNEL'],
+    build: tunnelGroupRig,
+    ports: [input('belt', [1, 1, 1], COBBLE)],
+    steps: ['北のベルトの西の端に丸石を置く', '2本のベルトの先の樽の両方に入るかを見る'],
+    watch: [{ pos: [3, 1, 1], label: '北のトンネルの下のベルト' }],
     check: () => [],
   },
 ]

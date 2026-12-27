@@ -925,8 +925,8 @@ class ItemTracer {
 
   /**
    * ベルトの区間 i の上の真鍮のトンネル。横に並んでつながった真鍮のトンネルの組の出口（各トンネルの先のベルトと、
-   * 組の端の横の口）へ、brassTunnelTimer（10 tick）待ってから分ける。生データの ScrollValue が 4（近い方）なら、
-   * 受け取れる限り一番近い出口（このトンネルの先）へ全部、ほかは出口の数で等しく分ける
+   * 組の端の横の口）へ、brassTunnelTimer（10 tick）待ってから分ける。生データの ScrollValue が 4（近い方）か
+   * 6（そろえる）なら、最初の出口（このトンネルの横、なければ先）へ全部、ほかは出口の数で等しく分ける
    */
   private brassTunnel(segments: readonly Vec3[], i: number, flow: Flow, move: Direction, prev: Vec3 | null): void {
     const seg = segments[i]!
@@ -960,14 +960,21 @@ class ItemTracer {
       return
     }
     const mode = nbtNumber(this.env.bp.blockEntityAt(tpos), 'ScrollValue') ?? 0
-    const outputs = forward && mode === PREFER_NEAREST ? 0 : others.length
-    const share: Flow = { ...flow, rate: flow.rate / (outputs + (forward ? 1 : 0)) }
-    if (forward) {
+    const single = mode === PREFER_NEAREST || mode === SYNCHRONIZE
+    if (mode === SYNCHRONIZE && others.some((o) => !equalsVec3(o.from, seg))) {
+      this.env.log.add('「そろえる」の真鍮のトンネルは、つながったトンネルの全部に物がそろうまで待つ。計算では、いつもそろうとした', tpos)
+    }
+    // 1つの出口へ全部出すときは、このトンネルの横（南・西・北・東の順）、先、つながったトンネルの順に選ぶ
+    const own = TUNNEL_SIDE_ORDER.flatMap((d) => others.filter((o) => equalsVec3(o.from, seg) && o.face === oppositeDirection(d)))
+    const first = single ? (own[0] ?? (forward ? null : others[0]!)) : null
+    const goesForward = forward && first === null
+    const exits = first ? [first] : single ? [] : others
+    const share: Flow = { ...flow, rate: flow.rate / (exits.length + (goesForward ? 1 : 0)) }
+    if (goesForward) {
       this.beltStep(segments, i, share)
       this.walkBelt(segments, i + 1, share, move, seg)
     }
-    if (outputs === 0) return
-    for (const o of others) this.handOff(o.from, o.to, share, o.face, null, carry(o.to), 'belt')
+    for (const o of exits) this.handOff(o.from, o.to, share, o.face, null, carry(o.to), 'belt')
   }
 
   /**
@@ -3404,6 +3411,10 @@ const BRASS_TUNNEL_TICKS = 10
 const MAX_TUNNEL_GROUP = 8
 /** 真鍮のトンネルの分け方「近い方」（ScrollValue） */
 const PREFER_NEAREST = 4
+/** 真鍮のトンネルの分け方「そろえる」（ScrollValue） */
+const SYNCHRONIZE = 6
+/** 真鍮のトンネルが横の出口を探す順（Iterate.horizontalDirections） */
+const TUNNEL_SIDE_ORDER: readonly Direction[] = ['south', 'west', 'north', 'east']
 /** アイテムドレインを通り抜ける速さ（ブロック/秒。1 tick に 1/8） */
 const DRAIN_SPEED = TICKS_PER_SECOND / 8
 /** ホッパーが1個送る間隔（tick） */
