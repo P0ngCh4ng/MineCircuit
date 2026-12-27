@@ -1,10 +1,10 @@
 // 回転・反転したあとのブロック状態を、ゲームの StructureTemplate と比べるための書き出し（docs/create-verification.md「回転・反転をゲームと比べる」）。
 // 環境変数 MINECIRCUIT_TRANSFORMS_OUT を渡したときだけ、版ごとのフォルダに transform.nbt と transform.json を書き出す。
 // 比べるのは scripts/gameCheck/transform.mjs。
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { transformCreateState } from '../../src/calc/create/createTransform'
+import { createBuiltinRegistry } from '../../src/calc/builtinPlugins'
 import { BlockState } from '../../src/domain/blockState'
 import type { BlockTransform, MirrorAxis, QuarterTurns } from '../../src/domain/blockTransform'
 import { directionVector } from '../../src/domain/direction'
@@ -13,11 +13,10 @@ import { ResourceLocation } from '../../src/domain/resourceLocation'
 import { addVec3, type Vec3 } from '../../src/domain/vec3'
 import { serializeNbtFile } from '../../src/io/nbt/index'
 import { statePartners } from '../fixtures/create/stateRigs'
+import { ADDON_FILES } from './addonCoverage'
 import { CATALOGS, stateCombinations, type Catalog } from './createBlockCatalog'
 
 const OUT = process.env.MINECIRCUIT_TRANSFORMS_OUT ?? ''
-
-const DATA_VERSION: Readonly<Record<string, number>> = { 'create-0.5.1-fabric': 2975, 'create-6.0.10': 3955 }
 
 /** ゲームの名前。反転は、x の向きを逆にするのが FRONT_BACK、z が LEFT_RIGHT */
 const ROTATIONS = ['NONE', 'CLOCKWISE_90', 'CLOCKWISE_180', 'COUNTERCLOCKWISE_90'] as const
@@ -35,8 +34,20 @@ const PER_LAYER = PER_SIDE * PER_SIDE
 /** 生データなしで置くと、0.5.1 のサーバーが保存のときに落ちるブロック（LecternControllerBlockEntity.write が中のリモコンを見る） */
 const CRASHES: ReadonlySet<string> = new Set(['create:lectern_controller'])
 
-const statesOf = (c: Catalog): BlockState[] =>
-  Object.entries(c.blocks).flatMap(([id, b]) => (CRASHES.has(id) || Object.keys(b.properties).length === 0 ? [] : stateCombinations(id, b)))
+/** Create の一覧と、その版でいっしょに比べるアドオンの一覧（<名前>-addons） */
+const SETS: readonly Pick<Catalog, 'name' | 'blocks'>[] = CATALOGS.flatMap((c) => {
+  const files = ADDON_FILES[c.name]!.files.map((f) => JSON.parse(readFileSync(join(process.cwd(), 'tests', 'verification', 'blocks', 'addons', `${f}.json`), 'utf8')) as Pick<Catalog, 'blocks'>)
+  return [c, { name: `${c.name}-addons`, blocks: Object.assign({}, ...files.map((f) => f.blocks)) as Catalog['blocks'] }]
+})
+
+/** アプリが範囲を回す・反転するときと同じ規則（アドオンの規則つき） */
+const registry = createBuiltinRegistry()
+
+/** 1.21.1 の版で、見た目のファイルだけが残っていて、ブロックがないもの */
+const UNREGISTERED: Readonly<Record<string, readonly string[]>> = { 'create-6.0.10-addons': ['createaddition:accumulator', 'createaddition:connector_old', 'createaddition:copper_wire_casing'] }
+
+const statesOf = (c: Pick<Catalog, 'name' | 'blocks'>): BlockState[] =>
+  Object.entries(c.blocks).flatMap(([id, b]) => (CRASHES.has(id) || UNREGISTERED[c.name]?.includes(id) || Object.keys(b.properties).length === 0 ? [] : stateCombinations(id, b)))
 
 /**
  * 1つの状態の置き方。1つだけで置くと、まわりを見て別の状態に直るブロックがあるので、
@@ -48,7 +59,7 @@ interface Entry {
   readonly around: readonly { readonly offset: Vec3; readonly state: BlockState }[]
 }
 const STONE = new BlockState(ResourceLocation.parse('minecraft:stone'), {})
-const entriesOf = (c: Catalog): Entry[] =>
+const entriesOf = (c: Pick<Catalog, 'name' | 'blocks'>): Entry[] =>
   statesOf(c).flatMap((state): Entry[] => {
     const mates = [...statePartners(state)].map(([d, s]) => ({ offset: directionVector(d), state: s }))
     return [
@@ -101,15 +112,15 @@ describe('回転・反転の書き出し', () => {
     expect(TRANSFORMS[0]).toMatchObject({ rotation: 'NONE', mirror: 'NONE' })
   })
 
-  for (const c of CATALOGS) {
+  for (const c of SETS) {
     it.skipIf(!OUT)(`書き出し：${c.name}`, async () => {
       const entries = entriesOf(c)
       const height = Math.ceil(entries.length / PER_LAYER) * GAP
       const dir = join(OUT, c.name)
       mkdirSync(dir, { recursive: true })
       const size: Vec3 = [PER_SIDE * GAP, height, PER_SIDE * GAP]
-      writeFileSync(join(dir, 'transform.nbt'), await serializeNbtFile({ name: '', root: structure(entries, size, DATA_VERSION[c.name]!) }))
-      const cases = TRANSFORMS.map(({ rotation, mirror, transform }) => ({ rotation, mirror, expected: entries.map((e) => (transformCreateState(e.state, transform) ?? e.state).key) }))
+      writeFileSync(join(dir, 'transform.nbt'), await serializeNbtFile({ name: '', root: structure(entries, size, ADDON_FILES[c.name.replace('-addons', '')]!.dataVersion) }))
+      const cases = TRANSFORMS.map(({ rotation, mirror, transform }) => ({ rotation, mirror, expected: entries.map((e) => (registry.transformState(e.state, transform)).key) }))
       writeFileSync(
         join(dir, 'transform.json'),
         JSON.stringify({ size, positions: entries.map((_, i) => posOf(i)), how: entries.map((e) => e.how), states: entries.map((e) => e.state.key), cases }),

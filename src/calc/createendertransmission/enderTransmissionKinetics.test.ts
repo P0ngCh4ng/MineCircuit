@@ -54,7 +54,7 @@ describe('Create Ender Transmission の回るブロック（#362）', () => {
     expect(enderKineticBlock(state('createendertransmission:item_transmitter'), null)).toBeNull()
   })
 
-  it('[AD-ET-LOADER] チャンクローダーは下の軸で回り、中速より遅いと動かない', async () => {
+  it('[AD-ET-LOADER] チャンクローダーは下の軸で回る。要る速さの段階はない', async () => {
     const at = (rpm: number) =>
       run(
         blueprintFixture()
@@ -62,7 +62,7 @@ describe('Create Ender Transmission の回るブロック（#362）', () => {
           .place([0, 1, 0], 'createendertransmission:chunk_loader'),
       )
     const slow = await at(16)
-    expect(slow.issues.some((i) => i.message.includes('回転数が足りません'))).toBe(true)
+    expect(slow.issues).toEqual([])
     const ok = await at(32)
     expect(ok.issues).toEqual([])
     expect(ok.summary.map((s) => s.value.value).join(' ')).toContain('使用 512 SU')

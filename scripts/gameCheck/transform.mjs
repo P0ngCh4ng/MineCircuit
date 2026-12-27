@@ -29,10 +29,12 @@ const modern = Number(setup.minecraft.split('.')[1]) >= 21
 const data = JSON.parse(readFileSync(join(resolve(dataArg), 'transform.json'), 'utf8'))
 
 /** ゲームと違うと分かっていて、そのままにするもの。id のブロックの違いのうち、版（old は 1.18.2）と回し方が合うもの */
+const NO_ROTATE = 'ゲームは向きを変えない（rotate・mirror がない）。アプリは向きも回す'
 const RAIL_180 = '1.18.2 の本体の不具合。まっすぐなレールを 180° 回すと、90° 回った向きになる。アプリは向きを保つ'
 const BELL = '0.5.1 のゲームは向きを変えない（1.21.1 では変わる）。アプリは向きも回す'
 const KNOWN = [
   { id: 'create:basin', reason: 'ゲームは向きを変えない（BasinBlock に rotate・mirror がない）。アプリは、できた物の出る先が変わらないように向きも回す' },
+  ...['createbigcannons:autocannon_ammo_container', 'createbigcannons:creative_autocannon_ammo_container', 'createbigcannons:cannon_carriage', 'createaddition:barbed_wire', 'createaddition:tesla_coil'].map((id) => ({ id, reason: NO_ROTATE })),
   { id: 'create:haunted_bell', old: true, reason: BELL },
   { id: 'create:peculiar_bell', old: true, reason: BELL },
   { id: 'create:controller_rail', old: true, rotation: 'CLOCKWISE_180', reason: RAIL_180 },

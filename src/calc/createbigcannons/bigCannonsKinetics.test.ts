@@ -57,10 +57,11 @@ describe('Create Big Cannons の回るブロック（#362）', () => {
     expect([b?.axis, b?.shaftFaces, b?.impact.value]).toEqual(['x', ['west'], 40])
   })
 
-  it('[AD-BC-DRILL] 穴を開けているドリルは、生データの AddedStress を足す', () => {
+  it('[AD-BC-DRILL] 穴を開けているドリルは、生データの Network の AddedStress（足したあとの値）を使う', () => {
     const props = { facing: 'east', axis_along_first: 'true' }
     expect(block('cannon_drill', props)?.impact.value).toBe(8)
-    expect(block('cannon_drill', props, nbt.compound({ AddedStress: nbt.float(4) }))?.impact).toMatchObject({ value: 12, source: 'blueprint' })
+    expect(block('cannon_drill', props, nbt.compound({ Network: nbt.compound({ AddedStress: nbt.float(12) }) }))?.impact).toMatchObject({ value: 12, source: 'blueprint' })
+    expect(block('cannon_drill', props, nbt.compound({ Network: nbt.compound({ AddedStress: nbt.float(8) }) }))?.impact.source).toBe('builtin')
   })
 
   it('[AD-BC-MOUNT] 砲台の軸は facing に垂直で、大砲を組み立てているときだけ応力を使う', () => {

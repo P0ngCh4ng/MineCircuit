@@ -19,6 +19,7 @@ import { addonView, type PlacedFluidMachine } from './addonView'
 import { PipePressure, pipeFaces, pumpFront, tankGroup, type MachineDemand, type PipeFace, type PipeNote, type PipePressureOptions, type PipedSupply } from './pipePressure'
 import { SMART_FLUID_PIPE, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
 import type { CreateTags } from './createBlockTags'
+import type { FedHeat } from './blazeBurner'
 import { BOTTLE_ITEMS, BOTTLE_TYPES, parsePotionFluidVariant, potionFluidVariant, potionItemVariant } from './itemVariant'
 import { FLUID_BUCKETS, POTION_FLUID, stillFluid } from './fluidIds'
 
@@ -380,8 +381,9 @@ export function fluidMachineFlow(
   const reason = machine.stopped(speed?.(pos) ?? 0)
   if (reason !== null) return stop(reason)
   const at = machine.from === 'below' ? addVec3(pos, [0, -1, 0]) : pos
-  const isTank = bp.get(at)?.id.toString() === 'create:fluid_tank'
-  if (machine.from === 'below' && !isTank) return stop('真下に液体タンクがないので動かない')
+  const id = bp.get(at)?.id.toString()
+  const isTank = id === 'create:fluid_tank'
+  if (machine.from === 'below' && !isTank && id !== 'create:creative_fluid_tank') return stop('真下に液体タンクがないので動かない')
   if (machine.fillsAbove && bp.get(addVec3(pos, [0, 1, 0]))?.id.toString() !== 'create:fluid_tank') return stop('真上に液体タンクがないので動かない')
   const parts = isTank ? tankGroup(bp, at) : [at]
   const saved = parts.map((p) => tankFluid(bp.blockEntityAt(p))).find((f) => f !== null) ?? null
@@ -394,6 +396,8 @@ export function fluidMachineFlow(
   const recipe = order.recipes[0]
   const amounts = recipe && machine.perTick(recipe)
   if (!recipe || !amounts) return { ...IDLE, input, stopped: `${input} を使うレシピがないので動かない` }
+  const rejected = machine.rejects?.(recipe) ?? null
+  if (rejected !== null) return { ...IDLE, input, stopped: rejected }
   const unit = fluidUnitOf(bp, bp.blockEntityAt(at))
   const used = toMb(amounts.used, unit)
   // 生データに液体が入っていて管で送られないなら、入れ続けるとする
@@ -401,6 +405,17 @@ export function fluidMachineFlow(
   const count = order.recipes.length
   const assumption = count > 1 ? `${machine.name}の液体 ${input} に合うレシピが ${count} つあるので、${orderChoiceText(order)}` : null
   return { stopped: null, assumption, recipe, input, fluid: recipe.fluidResults?.[0] ?? null, usedPerTick: used * rate, madePerTick: toMb(amounts.made, unit) * rate }
+}
+
+/** 液体を燃やすアドオンのバーナーの位置 → 熱の強さ（AD-CA-BURNING）。燃やす液体が入らないものは入れない */
+export function liquidBurnerHeats(bp: Blueprint, speed: KineticSpeed, ranges: FluidRanges, extra: PipeExtras): Map<string, FedHeat> {
+  const heats = new Map<string, FedHeat>()
+  for (const m of addonView(bp)?.fluidMachines ?? []) {
+    if (!m.machine.heat) continue
+    const { recipe } = fluidMachineFlow(bp, m, speed, ranges, extra)
+    if (recipe) heats.set(key(m.pos), m.machine.heat(recipe))
+  }
+  return heats
 }
 
 /** 管をたどる途中の、液体の届き方。'spout' はまだポンプを通っていない、'pumped' は回っているポンプで送られる、'dead' は送られない */

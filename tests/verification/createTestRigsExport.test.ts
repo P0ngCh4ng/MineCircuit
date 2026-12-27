@@ -17,6 +17,7 @@ import type { Modpack } from '../../src/io/modpack/modpack'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { RIG_DATA_VERSION, TEST_RIGS, type TestRig } from '../fixtures/create/testRigs'
 import { expectedBlocks, type ExpectedBlock } from './expectedBlocks'
+import { madeInPlace } from './madeInPlace'
 import { NodeFileSource } from './nodeFileSource'
 
 const OUT = process.env.MINECIRCUIT_RIGS_OUT ?? ''
@@ -96,27 +97,6 @@ function splitPorts(ports: readonly VirtualPort[], bp: Blueprint): VirtualPort[]
     else runs.push([p])
   }
   return runs
-}
-
-/** その場で処理してできる物の ID。プローブの「溜まる物」から、入れた物を除いたもの */
-function madeInPlace(result: CalcResult, pos: Vec3, dropped: readonly string[]): string[] {
-  const left = result.probes?.find((p) => p.pos.join() === pos.join())?.values.find((v) => v.label === '溜まる物')
-  // 薬の種類（minecraft:potion（minecraft:swiftness））は、別の物ではない
-  const ids = String(left?.value.value ?? '').replace(/（[^）]*）/g, '').match(/[a-z0-9_.-]+:[a-z0-9_./-]+/g) ?? []
-  return [...new Set([...ids, ...madeFluids(result, pos)])].filter((id) => !dropped.includes(id)).sort()
-}
-
-const BOTTLES: Readonly<Record<string, string>> = { 飲む瓶: 'regular', スプラッシュ: 'splash', 残留: 'lingering' }
-
-/** ベイスンの出口のタンクに入ると計算した液体。scripts/gameCheck/compare.mjs の madeFluidsIn と同じ書き方にする */
-function madeFluids(result: CalcResult, pos: Vec3): string[] {
-  const path = result.probes?.find((p) => p.pos.join() === pos.join())?.values.filter((v) => v.label === '物の通り道') ?? []
-  const lists = path.flatMap((v) => [...String(v.value.value).matchAll(/ は液体（(.*?)）を作り、/g)].map((m) => m[1]!))
-  return lists.flatMap((list) =>
-    [...list.matchAll(/([a-z0-9_.-]+:[a-z0-9_./-]+)(?:（([^・）]+)・([^）]+)）)?/g)].map(([, id, potion, bottle]) =>
-      potion ? `液体 ${id} ${potion} ${BOTTLES[bottle!]}` : `液体 ${id}`,
-    ),
-  )
 }
 
 /** 物が溜まる所か（プローブの「溜まる物」）。ラージチェストと金庫は、もう片方から出ていくこともある */

@@ -41,7 +41,10 @@ export function caItemMachine(state: BlockState, values: CaValues) {
   if (values.profile !== 'fabric-1.18' || !facing) return null
   if (state.id.path === 'rolling_mill') return rollingMill(facing, values.value('rollingMillDuration'))
   if (state.id.path !== 'tesla_coil') return null
+  // 物を処理するのは、天井に付けた向き（facing が up）だけ
+  const stopped = facing === 'up' ? {} : { stopped: 'テスラコイルは上向き（facing=up）のときだけ物を処理するので、物は変わらずに通る' }
   return {
+    ...stopped,
     name: 'テスラコイル',
     recipeType: 'createaddition:charging',
     place: 'above',
@@ -61,6 +64,7 @@ export function caFluidMachine(state: BlockState, values: CaValues) {
     from: 'self',
     fillsAbove: false,
     stopped: () => null,
+    heat: (recipe: ProcessingRecipe) => (recipe.heat === 'superheated' ? 'seething' : 'kindled'),
     perTick: (recipe: ProcessingRecipe) => (recipe.duration > 0 ? { used: (BURN_AMOUNT * BURN_TIME_DIVISOR) / recipe.duration, made: 0 } : null),
   } as const
 }

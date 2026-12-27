@@ -38,7 +38,7 @@ export function enderKineticBlock(state: BlockState, be: RawNbt | null) {
       }
     }
     case 'chunk_loader':
-      return { axis: 'y', shaftFaces: ['down'], impact: resolved(CHUNK_LOADER_IMPACT, 'builtin'), source: null, notes, minSpeed: 'medium' } as const
+      return { axis: 'y', shaftFaces: ['down'], impact: resolved(CHUNK_LOADER_IMPACT, 'builtin'), source: null, notes } as const
     default:
       return null
   }

@@ -75,7 +75,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'waterWheel.ts#waterWheelFlow': [game([0.5], ['ST-WATER-WHEEL-FLOW'], '流れと羽の進む向きの内積がこれより大きければ数える')],
   'kineticGraph.ts#steamSource': [game([4, 2, 4], ['ST-SOURCE-STEAM-ENGINE'], '効率から回転数の段階を決める式')],
   'kineticBlocks.ts#axisIndex': [math([2, 2], '軸の番号（x・y・z = 0・1・2）')],
-  'createRunning.ts#heatOf': [game([2], ['ST-RUN-BOILER-HEAT'], '燃料ありのブレイズバーナーの熱')],
+  'createRunning.ts#heatOf': [game([2], ['ST-RUN-BOILER-HEAT'], '燃料ありのブレイズバーナーの熱'), game([2], ['AD-CA-BURNING'], '強く熱する液体を燃やすバーナーの熱')],
   'createRunning.ts#runningSteamEngines': [
     game([4], ['ST-RUN-BOILER-LEVEL'], '大きさの段階 floor(大きさ / 4)'),
     game([2, 2, 2], ['ST-RUN-STEAM-SHAFT'], '蒸気エンジンが回すシャフトは2つ先'),
