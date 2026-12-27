@@ -1,7 +1,8 @@
 // 状態ごとにゲームと比べるための一覧と集計（docs/create-verification.md「状態ごとにゲームと比べる」）。
 import type { BlockState } from '../../src/domain/blockState'
 import { isKineticBlock } from '../../src/calc/create/kineticBlocks'
-import { beltItemRigs, itemStateRigs, type ItemStateRig } from '../fixtures/create/itemStateRigs'
+import { FLUID_BLOCKS } from '../fixtures/create/fluidStateRigs'
+import { beltItemRigs, filterAmountRigs, fluidStateRigs, itemStateRigs, type ItemStateRig } from '../fixtures/create/itemStateRigs'
 import { beltStateRigs, kineticStateRigs, ownLayoutReason, type StateRig } from '../fixtures/create/stateRigs'
 import { CATALOGS, stateCombinations, type Catalog } from './createBlockCatalog'
 import { tracedBlocks } from './itemPathCompare'
@@ -26,6 +27,12 @@ export interface StateCoverage {
   readonly items: readonly BlockState[]
   readonly itemRigs: readonly ItemStateRig[]
   readonly itemMissing: ReadonlyMap<string, string>
+  /** 液体を通すブロックの状態と、その試験台 */
+  readonly fluids: readonly BlockState[]
+  readonly fluidRigs: readonly ItemStateRig[]
+  readonly fluidMissing: ReadonlyMap<string, string>
+  /** 状態でなく、生データの値を変えた試験台（書類の表には数えない） */
+  readonly nbtRigs: readonly ItemStateRig[]
 }
 
 export function stateCoverage(c: Catalog): StateCoverage {
@@ -45,7 +52,11 @@ export function stateCoverage(c: Catalog): StateCoverage {
   const itemRigs = [...made.flatMap((m) => m.rigs), ...beltItemRigs(dataVersion)]
   const itemCovered = new Set(itemRigs.flatMap((r) => r.states))
   const itemMissing = new Map(made.filter((m) => !itemCovered.has(m.s.key)).map((m) => [m.s.key, m.reason]))
-  return { catalog: c, rigs, kinetic, missing, items, itemRigs, itemMissing }
+  const fluids = ids.filter((id) => FLUID_BLOCKS.has(id)).flatMap((id) => statesToCompare(c, id))
+  const piped = fluids.map((s) => ({ s, ...fluidStateRigs(s, dataVersion) }))
+  const fluidRigs = piped.flatMap((m) => m.rigs)
+  const fluidMissing = new Map(piped.filter((m) => m.rigs.length === 0).map((m) => [m.s.key, m.reason]))
+  return { catalog: c, rigs, kinetic, missing, items, itemRigs, itemMissing, fluids, fluidRigs, fluidMissing, nbtRigs: filterAmountRigs(dataVersion) }
 }
 
 export const STATE_COVERAGE: readonly StateCoverage[] = CATALOGS.map(stateCoverage)

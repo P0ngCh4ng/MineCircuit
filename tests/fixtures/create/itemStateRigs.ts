@@ -10,6 +10,7 @@ import { ResourceLocation } from '../../../src/domain/resourceLocation'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import type { VirtualPort } from '../../../src/calc/virtualPort'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
+import { fluidLayouts } from './fluidStateRigs'
 import { cells, chest, depot, hopper, items, join, LAYOUTS, RPM, SIZE, transformLayout, type Cell, type Layout, type LayoutDef } from './itemLayouts'
 import { itemInput, motor, W } from './rigHelpers'
 import { beltLayouts } from './stateRigs'
@@ -50,14 +51,14 @@ const FILTERS: Readonly<Record<string, string>> = {
 const stack = (id: string, dataVersion: number): RawNbt =>
   nbt.compound({ id: nbt.string(id), ...(dataVersion < INT_ARRAY_POS_DATA_VERSION ? { Count: nbt.byte(1) } : { count: nbt.int(1) }) })
 
-/** 水を満杯に入れたスパウトの生データ。0.5.1（Fabric）は 81000 が 1 バケツ */
-const spoutWater = (dataVersion: number): RawNbt => {
-  const content =
-    dataVersion < INT_ARRAY_POS_DATA_VERSION
-      ? nbt.compound({ Variant: nbt.compound({ fluid: nbt.string('minecraft:water') }), Amount: nbt.long(81000n) })
-      : nbt.compound({ Fluid: nbt.compound({ id: nbt.string('minecraft:water'), amount: nbt.int(1000) }) })
-  return nbt.compound({ Tanks: nbt.list('compound', [nbt.compound({ TankContent: content })]) })
-}
+/** 水 1 バケツの、タンク1つ分の生データ。0.5.1（Fabric）は 81000 が 1 バケツ */
+const bucketOfWater = (dataVersion: number): RawNbt =>
+  dataVersion < INT_ARRAY_POS_DATA_VERSION
+    ? nbt.compound({ Variant: nbt.compound({ fluid: nbt.string('minecraft:water') }), Amount: nbt.long(81000n) })
+    : nbt.compound({ Fluid: nbt.compound({ id: nbt.string('minecraft:water'), amount: nbt.int(1000) }) })
+
+/** 水を満杯に入れたスパウトの生データ */
+const spoutWater = (dataVersion: number): RawNbt => nbt.compound({ Tanks: nbt.list('compound', [nbt.compound({ TankContent: bucketOfWater(dataVersion) })]) })
 
 /** 置き方を、ゲームで比べられる形に直す */
 function forGame(l: Layout, dataVersion: number): Layout {
@@ -313,6 +314,22 @@ export function itemStateRigs(state: BlockState, dataVersion: number): { readonl
   return { rigs, reason: rigs.length ? '' : reason }
 }
 
+/** 液体を通すブロックの、状態1つの試験台。作れなければ理由 */
+export function fluidStateRigs(state: BlockState, dataVersion: number): { readonly rigs: ItemStateRig[]; readonly reason: string } {
+  const water = nbt.compound({ TankContent: bucketOfWater(dataVersion), Size: nbt.int(1), Height: nbt.int(1) })
+  const layouts = fluidLayouts(state, water, nbt.compound({ Filter: stack('minecraft:water_bucket', dataVersion), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) }))
+  if (typeof layouts === 'string') return { rigs: [], reason: layouts }
+  const rigs = layouts.map(({ name, layout }, i): ItemStateRig => ({
+    id: `fluid-${slug(state.key)}--${i}`,
+    states: [state.key],
+    title: `${state.key}：${name}`,
+    build: () => toFixture(layout, state.key, dataVersion)!,
+    ports: layout.items.map((p, n) => ({ ...itemInput(at(p.pos), p.item, 1), id: `input-${n}` })),
+    touch: layout.items.map(() => null),
+  }))
+  return { rigs, reason: '' }
+}
+
 /** ベルトに物を載せる試験台。回転の試験台（stateRigs.ts）と同じ掛け方で、両端の先にデポを置き、両方の向きに回す */
 export function beltItemRigs(dataVersion: number): ItemStateRig[] {
   return [RPM, -RPM].flatMap((rpm) =>
@@ -325,4 +342,29 @@ export function beltItemRigs(dataVersion: number): ItemStateRig[] {
       touch: [null],
     })),
   )
+}
+
+/** 真鍮のファンネルのフィルターの数（TP-EXACT-AMOUNT）。デポの物を、下のホッパーへ取り出すか。upTo が null なら UpTo を書かない */
+export function filterAmountRigs(dataVersion: number): ItemStateRig[] {
+  const cases: readonly { readonly amount: number; readonly upTo: 0 | 1 | null; readonly item: string }[] = [
+    { amount: 64, upTo: 0, item: 'minecraft:water_bucket' },
+    { amount: 64, upTo: null, item: 'minecraft:water_bucket' },
+    { amount: 64, upTo: 1, item: 'minecraft:water_bucket' },
+    { amount: 1, upTo: 0, item: 'minecraft:cobblestone' },
+    { amount: 0, upTo: 0, item: 'minecraft:cobblestone' },
+  ]
+  const funnel = new BlockState(ResourceLocation.parse('create:brass_funnel'), { extracting: 'true', facing: 'east', powered: 'false', waterlogged: 'false' })
+  const beside = next(CENTER, 'east')
+  return cases.map(({ amount, upTo, item }) => {
+    const filter = nbt.compound({ FilterAmount: nbt.int(amount), ...(upTo === null ? {} : { UpTo: nbt.byte(upTo) }) })
+    const layout = join(cells(depot(CENTER), { pos: beside, state: funnel, nbt: filter }, hopper(next(beside, 'down'))), items(item, CENTER))
+    return {
+      id: `amount-${amount}-${upTo ?? 'none'}-${slug(item).replace('minecraft-', '')}`,
+      states: [funnel.key],
+      title: `真鍮のファンネルの数 ${amount}、UpTo ${upTo ?? 'なし'}：${item}`,
+      build: () => toFixture(layout, funnel.key, dataVersion)!,
+      ports: [{ ...itemInput(at(CENTER), item, 1), id: 'input-0' }],
+      touch: [null],
+    }
+  })
 }

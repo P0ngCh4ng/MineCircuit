@@ -616,6 +616,40 @@ describe('物の通り道', () => {
     expect(messages(log).filter((m) => m.includes('上の機械が処理する前に取り出される'))).toHaveLength(2)
   })
 
+  it('[TP-EXACT-AMOUNT] 「ちょうど N 個」の真鍮のファンネル：デポが N 個を持てなければ取り出さない。持てるなら仮定にする', () => {
+    const run = (amount: number, upTo: number | null, item: string, source = 'create:depot') =>
+      trace(
+        blueprintFixture()
+          .place([0, 1, 0], source, {}, source === 'create:depot' ? undefined : chest)
+          .place(
+            [1, 1, 0],
+            'create:brass_funnel',
+            { facing: 'east', extracting: 'true', powered: 'false' },
+            nbt.compound({ FilterAmount: nbt.int(amount), ...(upTo === null ? {} : { UpTo: nbt.byte(upTo) }) }),
+          )
+          .place([1, 0, 0], 'create:depot'),
+        [port([0, 1, 0], item)],
+      )
+    // 水入りバケツは 1 個ずつしか重ならない。UpTo がないときも「ちょうど」
+    for (const upTo of [0, null]) {
+      const { result } = run(64, upTo, 'minecraft:water_bucket')
+      expect(sinkOf(result, '0,1,0', 'minecraft:water_bucket')).toBe(1)
+      expect(at(result, '1,0,0')).toBeUndefined()
+      expect(at(result, '1,1,0')?.notes.join()).toContain('ちょうど 64 個')
+    }
+    // 「N 個まで」、1 個、数なし、デポでない入れ物は待たない
+    for (const r of [run(64, 1, 'minecraft:water_bucket'), run(1, 0, 'minecraft:stone'), run(0, 0, 'minecraft:stone'), run(8, 0, 'minecraft:stone', 'minecraft:chest')]) {
+      expect(at(r.result, '1,0,0')).toBeDefined()
+      expect(messages(r.log).join()).not.toContain('ちょうど')
+    }
+    // 重なる物と、最大の数が分からない Mod の物は、まとまって届くとする
+    for (const item of ['minecraft:stone', 'create:andesite_alloy']) {
+      const { result, log } = run(8, 0, item)
+      expect(sinkOf(result, '1,0,0', item)).toBe(1)
+      expect(messages(log).join()).toContain('「ちょうど 8 個」の真鍮のファンネルへ')
+    }
+  })
+
   it('[TP-BLOCK-FUNNEL-INSERT][TP-BLOCK-FUNNEL-EXTRACT] ファンネル：入れるファンネルは口の前からだけ受け取り、後ろの入れ物へ。水平の取り出すファンネルは真下に落とす（#253）', () => {
     const fx = blueprintFixture({ size: [4, 4, 3] })
       .place([1, 1, 0], 'minecraft:chest', chest)
@@ -1412,12 +1446,13 @@ describe('ラージチェスト・フィルター・真鍮のトンネル・ベ�
     expect(sinkOf(dirt, '3,0,1', 'minecraft:dirt')).toBe(1)
 
     // 押し出すベルトのファンネル（平行の形、ベルトは東へ）：西のデポから溶岩のバケツだけを取り出して下のベルトへ
+    const upTo64 = (id: string) => nbt.compound({ Filter: stack(id), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) })
     const push = () => {
       const f = blueprintFixture({ size: [5, 3, 3] })
       belt(f, 0, 1, [1, 2], 'east')
       return f
         .place([0, 1, 1], 'create:depot')
-        .place([1, 1, 1], 'create:brass_belt_funnel', { facing: 'east', shape: 'retracted', powered: 'false' }, filterOf('minecraft:lava_bucket'))
+        .place([1, 1, 1], 'create:brass_belt_funnel', { facing: 'east', shape: 'retracted', powered: 'false' }, upTo64('minecraft:lava_bucket'))
         .place([3, 0, 1], 'create:depot')
     }
     const pushSpeeds = { '1,0,1': -24, '2,0,1': -24 }
