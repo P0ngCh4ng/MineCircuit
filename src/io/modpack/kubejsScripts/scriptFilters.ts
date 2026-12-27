@@ -31,6 +31,12 @@ export interface FilterEnv {
 const ALWAYS: RecipeMatch = () => true
 const NEVER: RecipeMatch = () => false
 
+/** 全部・なしを表す文字（1802 にはない） */
+const WORDS: ReadonlyMap<unknown, RecipeMatch> = new Map([
+  ['*', ALWAYS],
+  ['-', NEVER],
+])
+
 /** 2101 で、知っている項目が1つもないオブジェクトを条件にしたときのエラー（`RecipeFilter.wrap`） */
 export const UNKNOWN_FILTER_2101 = 'Unable to parse recipe filter'
 
@@ -67,10 +73,7 @@ export function isMapLike(v: unknown): v is Record<string, unknown> {
 export function recipeFilter(value: unknown, env: FilterEnv): RecipeMatch | null {
   if (value === undefined || value === null) return ALWAYS
   if (typeof value === 'string' || value instanceof RegExp) {
-    if (env.rules === '1802') return ALWAYS
-    if (value === '*') return ALWAYS
-    if (value === '-') return NEVER
-    return idFilter(value, env)
+    return env.rules === '1802' ? ALWAYS : (WORDS.get(value) ?? idFilter(value, env))
   }
   if (typeof value === 'function') {
     // 1802・KubeJS 6 は型の作り方（`RecipeFilter.of`）が先に読み、オブジェクトでないのですべて（#346）
@@ -89,19 +92,24 @@ export function recipeFilter(value: unknown, env: FilterEnv): RecipeMatch | null
       return result
     }
   }
-  if (Array.isArray(value)) {
-    if (value.length === 0) return env.rules === '1802' ? ALWAYS : NEVER
-    if (value.length === 1) return isMapLike(value[0]) ? mapFilter(value[0], env) : ALWAYS
-    const parts: RecipeMatch[] = []
-    for (const v of value) {
-      const part = recipeFilter(v, env)
-      if (part === null) return null
-      if (part === ALWAYS) return ALWAYS
-      if (part !== NEVER) parts.push(part)
-    }
-    return parts.length === 0 ? NEVER : (r) => parts.some((p) => p(r))
-  }
+  if (Array.isArray(value)) return listFilter(value, env)
   return isMapLike(value) ? mapFilter(value, env) : ALWAYS
+}
+
+/**
+ * 配列の条件。どれかに合うもの。空の配列は、1802 だけすべてに合う。1つだけの配列は、オブジェクトのほかはすべてに合う。
+ * すべてに合う項目か、再現しない項目があれば、そこで決まり、後の項目は読まない（後に読めない項目があってもエラーにならない）
+ */
+function listFilter(list: readonly unknown[], env: FilterEnv): RecipeMatch | null {
+  if (list.length === 0 && env.rules === '1802') return ALWAYS
+  if (list.length === 1 && !isMapLike(list[0])) return ALWAYS
+  const parts: RecipeMatch[] = []
+  for (const item of list) {
+    const part = recipeFilter(item, env)
+    if (part === null || part === ALWAYS) return part
+    parts.push(part)
+  }
+  return (r) => parts.some((matches) => matches(r))
 }
 
 /** オブジェクトの条件。書いた項目のすべてに合うもの。知らない項目は飛ばして数える。再現しない項目があれば、その名前を数えて null */
