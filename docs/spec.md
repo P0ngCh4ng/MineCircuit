@@ -208,7 +208,7 @@ Create と、Create Astral の中で Create につながるものを仕上げて
 | 試験版と分かる | 下の状態表示に「試験版です」と出す（`VITE_TRIAL=1` でビルドしたときだけ） |
 | 検索に載せない | `X-Robots-Tag: noindex` と `robots.txt`。README からはリンクしない |
 
-置き方：Actions の `Trial`（`.github/workflows/trial.yml`）を手で動かす。シークレットの `API_TOKEN` と `ACCOUNT_ID` が要る。Worker の secret の `ALLOWED_EMAILS` と `GATE_SECRET` がないと、誰も入れない。
+置き方：Actions の `Trial`（`.github/workflows/trial.yml`）が、main に入るたびに置き直す（2026-12-28 に決めた）。手で動かすこともできる。シークレットの `API_TOKEN` と `ACCOUNT_ID` が要る。Worker の secret の `ALLOWED_EMAILS` と `GATE_SECRET` がないと、誰も入れない。
 
 ### 次の候補
 

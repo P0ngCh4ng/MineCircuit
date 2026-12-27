@@ -1,12 +1,19 @@
 name: Trial
 
 # 試すためのデプロイ。ブラウザ版を Cloudflare（Workers の静的ファイル）に置く。
-# - 手で動かすときだけ動く（Actions の画面の「Run workflow」）。push では動かない
-# - 開ける人は Cloudflare Access で絞る。Access を有効にする前に動かさない（docs/spec.md「試すためのデプロイ」）
+# - main に入るたびに動く（2026-12-28 に決めた）。Actions の画面の「Run workflow」でも動かせる
+# - 開ける人は入口（trial/gate.ts）の許可リストで絞る（docs/spec.md「試すためのデプロイ」）
 # - 要るシークレット：API_TOKEN（Cloudflare の API トークン。Workers Scripts の編集）、ACCOUNT_ID（Cloudflare のアカウント ID）
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+
+# 続けて main に入ったときは、古い方を止めて新しい方だけを置く
+concurrency:
+  group: trial
+  cancel-in-progress: true
 
 permissions:
   contents: read
