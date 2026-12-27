@@ -1,7 +1,7 @@
 // レシピの条件（`event.remove(条件)` などの1つ目。docs/create-throughput.md の TP-KJS-FILTERS。#344）。
 // 版ごとに KubeJS が条件を作るのと同じに読む（1802 の `RecipeFilter.of`、KubeJS 6 の `RecipeFilter.of`、2101 の `RecipeFilter.wrap`）。
 
-import { isKnownRecipeType, type ProcessingRecipe } from '../recipes'
+import type { ProcessingRecipe } from '../recipes'
 import { kubeRegexOf, type RegexRules } from './scriptRegex'
 import { ScriptFluid, ScriptItem, withNamespace } from './scriptValues'
 
@@ -169,10 +169,9 @@ function filterPart(key: string, v: unknown, obj: Record<string, unknown>, env: 
           return (r) => plain.test(r.type)
         }
         if (typeof x !== 'string') return null
-        // namespace がなければ minecraft: だけ。読まない種類は、ここにあるどのレシピにも合わない（#340・#342）
+        // namespace がなければ minecraft: だけ（#340・#342）
         const id = withNamespace(x)
-        const t = isKnownRecipeType(id) ? id : null
-        return (r) => t !== null && r.type === t
+        return (r) => r.type === id
       })
     case 'output':
       return any((x) => {

@@ -1028,7 +1028,9 @@ function makeNode(
     cog: shape.cog,
     shape,
     // 蒸気エンジンが回す軸は、ゲームでは powered_shaft に変わる（ST-RUN-STEAM-SHAFT）
-    impact: values.impact(running?.engines.has(posKey(pos)) ? 'powered_shaft' : path),
+    // ベルトの応力は、1本につき先頭の1ブロックだけにかかる（ST-IMPACT-BELT。BeltBlockEntity.calculateStressApplied）
+    impact: path === 'belt' && state.properties.part !== 'start' ? resolved(0, 'builtin')
+      : values.impact(running?.engines.has(posKey(pos)) ? 'powered_shaft' : path),
     fixedStress: null,
     source: makeSource(path, state, be, negativeFacing, values, log, pos, running, issues, shape.axis, wheel),
     minSpeed: path === 'mechanical_mixer' || path === 'display_board' ? mediumSpeed : 0,

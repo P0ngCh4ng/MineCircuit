@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProcessingRecipe } from '../recipes'
 import { runKubeJsScripts } from './runScripts'
+import { readRecipe } from '../recipes'
 import { isKubeJs6, kubejsFluidBucket, kubejsVersionLine, type ScriptRunInput } from './scriptTypes'
 import { KUBEJS_2101_NO_CHANCE } from './scriptValues'
 
@@ -190,6 +191,33 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
     expect(byId(out, 'create:milling/wheat')).toBeUndefined()
     expect(byId(out, 'create:crushing/iron_ore')).toMatchObject({ items: ['minecraft:deepslate_iron_ore'], tags: [] })
     expect(out.summary).toMatchObject({ removed: 1, replaced: 1 })
+  })
+
+  it('[TP-KJS-FILTERS][TP-KJS-REPLACE] 1802 の output は、NBT の付いたできる物に合わない。タグなら合う。ほかの版は NBT を見ない（#376）', () => {
+    const recipes = [
+      readRecipe('a:plain', { type: 'create:milling', ingredients: [{ item: 'a:x' }], results: [{ item: 'a:sword' }] })!,
+      readRecipe('a:enchanted', { type: 'create:milling', ingredients: [{ item: 'a:y' }], results: [{ item: 'a:sword', nbt: '{RepairCost:1}' }] })!,
+    ]
+    const itemTags = { 'a:swords': { replace: false, values: ['a:sword'] } }
+    const after = (line: string, modVersions: Record<string, string>) =>
+      run({ 'a.js': `onEvent('recipes', event => { ${line} })` }, { recipes, itemTags, modVersions }).recipes.map((r) => `${r.id} ${r.results[0].item}`)
+    expect(after(`event.remove({ output: 'a:sword' })`, KJS_1802)).toEqual(['a:enchanted a:sword'])
+    expect(after(`event.remove({ output: '#a:swords' })`, KJS_1802)).toEqual([])
+    expect(after(`event.replaceOutput({}, 'a:sword', 'a:axe')`, KJS_1802)).toEqual(['a:plain a:axe', 'a:enchanted a:sword'])
+    expect(after(`event.remove({ output: 'a:sword' })`, {})).toEqual([])
+  })
+
+  it('[TP-KJS-FLUIDS] 液体の材料に書いた NBT（薬の種類）を読む（#376）', () => {
+    const out = run({
+      'a.js': `onEvent('recipes', event => {
+        event.recipes.createFilling('a:b', ['a:c', { fluid: 'create:potion', amount: 2025, nbt: { Bottle: 'REGULAR', Potion: 'minecraft:swiftness' } }]).id('pack:potion')
+        event.recipes.createFilling('a:b', ['a:d', { fluid: 'create:potion', amount: 2025 }]).id('pack:any')
+      })`,
+    })
+    expect(byId(out, 'pack:potion')?.fluidIngredients).toEqual([
+      { fluids: ['create:potion'], fluidTags: [], nbt: { key: 'tag', snbt: expect.stringContaining('minecraft:swiftness') } },
+    ])
+    expect(byId(out, 'pack:any')?.fluidIngredients).toEqual([{ fluids: ['create:potion'], fluidTags: [] }])
   })
 
   it('[TP-KJS-TAGS] item.tags のイベントでタグを変え、レシピの条件でもそのタグを使う', () => {
@@ -454,7 +482,7 @@ describe('runKubeJsScripts（1.19 からの書き方）', () => {
     expect(by('pack:air')?.ingredients).toEqual([])
   })
 
-  it('[TP-KJS-FOR-EACH] forEachRecipe・findRecipes は、読む種類のレシピだけを条件で選んで渡す', () => {
+  it('[TP-KJS-FOR-EACH] forEachRecipe・findRecipes は、条件に合うレシピだけを渡す', () => {
     const out = run({
       'each.js': `
         ServerEvents.recipes(event => {
@@ -471,10 +499,104 @@ describe('runKubeJsScripts（1.19 からの書き方）', () => {
     expect(out.summary.errors).toEqual([])
     // 石臼のレシピ（小麦）だけを渡す。粉砕は渡さない
     expect(out.recipes.filter((r) => r.id.startsWith('pack:from_')).map((r) => r.id)).toEqual(['pack:from_create_milling'])
-    // ほかの種類のレシピは渡さないので、見つからない
+    // その種類のレシピがなければ、見つからない
     expect(byId(out, 'pack:none')?.items).toEqual(['minecraft:0'])
     // create のレシピは2つ（石臼と粉砕）
     expect(byId(out, 'pack:2')).toBeDefined()
+  })
+
+  /** 読み方の表にない種類のレシピ */
+  const other = (id: string, data: Record<string, unknown>) => ({ id, type: String(data.type), json: JSON.stringify(data) })
+  const others = [
+    other('kitchen:soup', {
+      type: 'kitchen:cooking',
+      ingredients: [{ item: 'x:sauce' }, { tag: 'x:dough' }, { item: 'x:onion' }, [{ item: 'x:cod' }, { item: 'x:salmon' }]],
+      result: { item: 'kitchen:soup' },
+    }),
+    other('kitchen:table', { type: 'kitchen:table', tags: ['x:planks'] }),
+    other('kitchen:cut', { type: 'kitchen:cutting', group: 'g', ingredients: [{ item: 'x:log' }], result: [{ item: 'x:stripped', count: 2 }, { item: 'x:bark' }] }),
+  ]
+
+  it('[TP-KJS-FOR-EACH] 読み方の表にない種類のレシピも、JSON を読んで別のレシピの元にできる。結果には入れない', () => {
+    const out = run(
+      {
+        'each.js': `
+          onEvent('recipes', event => {
+            event.forEachRecipe({ type: 'kitchen:table' }, r => {
+              JSON.parse(r.json.toString()).tags.forEach(tag => {
+                Ingredient.of('#' + tag).getStacks().forEach(s => {
+                  event.custom({ type: 'create:cutting', ingredients: [{ tag: tag }], results: [{ item: s.id }] }).id('pack:saw/' + s.id.split(':')[1])
+                })
+              })
+            })
+            event.forEachRecipe({ type: 'kitchen:cutting' }, r => {
+              const list = Utils.newList()
+              r.json.get('result').asJsonArray.forEach(e => list.push(e))
+              list.reverse()
+              event.custom({ type: 'create:cutting', ingredients: r.json.get('ingredients'), results: list, processingTime: 50 }).id('pack:cut')
+            })
+            event.forEachRecipe({ type: 'kitchen:cooking' }, r => {
+              const name = r.getOriginalRecipeResult().getId().split(':')[1]
+              const inputs = r.json.get('ingredients').deepCopy()
+              for (let i = 0; i < inputs.size(); i++) {
+                if (inputs.get(i).getClass() != 'class com.google.gson.JsonObject') continue
+                if (inputs.get(i).has('tag')) inputs.remove(inputs.get(i))
+                else if (inputs.get(i).get('item').asString == 'x:sauce') {
+                  const $JsonObject = java('com.google.gson.JsonObject')
+                  const fluid = new $JsonObject()
+                  fluid.add('fluid', 'x:sauce_fluid')
+                  fluid.add('amount', 250)
+                  inputs.set(i, fluid)
+                }
+              }
+              event.recipes.createMixing({ fluid: 'kubejs:' + name, amount: 250 }, inputs).heatRequirement('heated').id('pack:mix')
+            })
+          })
+        `,
+      },
+      { otherRecipes: others, modVersions: { kubejs: '1802.5.5', kubejs_create: '1802.2.4' }, itemTags: { 'x:planks': { replace: false, values: ['x:oak', 'x:pine'] } } },
+    )
+    expect(out.summary.errors).toEqual([])
+    expect(byId(out, 'pack:saw/oak')).toMatchObject({ tags: ['x:planks'], results: [{ item: 'x:oak' }] })
+    expect(byId(out, 'pack:saw/pine')).toBeDefined()
+    expect(byId(out, 'pack:cut')).toMatchObject({ items: ['x:log'], duration: 50, results: [{ item: 'x:bark', count: 1 }, { item: 'x:stripped', count: 2 }] })
+    expect(byId(out, 'pack:mix')).toMatchObject({
+      heat: 'heated',
+      fluids: ['x:sauce_fluid'],
+      fluidAmount: 250,
+      ingredients: [
+        { items: ['x:onion'], tags: [] },
+        { items: ['x:cod', 'x:salmon'], tags: [] },
+      ],
+      fluidResults: ['kubejs:soup'],
+    })
+    expect(out.recipes.filter((r) => r.id.startsWith('kitchen:'))).toEqual([])
+    // 登録にあるか調べられないので、タグを開いた物の数だけ数える。ほかは再現した
+    expect(out.summary.unsupported).toEqual([{ name: 'getObjectIds で登録にあるか分からない ID', count: 2 }])
+  })
+
+  it('[TP-KJS-FOR-EACH][TP-KJS-FILTERS] 読み方の表にない種類のレシピも、消したら渡さない。物・種類・group・ID で選べる', () => {
+    const count = (setup: string, filter: string) => {
+      const out = run(
+        { 'a.js': `ServerEvents.recipes(e => { ${setup}; const n = e.countRecipes(${filter}); e.custom({ type: 'create:milling', ingredients: [], results: [] }).id('n:' + n + (e.containsRecipe(${filter}) ? 'y' : 'n')) })` },
+        { otherRecipes: others },
+      )
+      expect(out.summary.errors).toEqual([])
+      return out.recipes.find((r) => r.id.startsWith('n:'))?.id
+    }
+    expect(count('', "{ mod: 'kitchen' }")).toBe('n:3y')
+    expect(count("e.remove({ type: 'kitchen:cooking' })", "{ mod: 'kitchen' }")).toBe('n:2y')
+    expect(count("e.remove({ output: 'kitchen:soup' })", "{ type: 'kitchen:cooking' }")).toBe('n:0n')
+    expect(count('', "{ input: 'x:salmon' }")).toBe('n:1y')
+    expect(count('', "{ group: 'g' }")).toBe('n:1y')
+    // できる物は1つ目だけ
+    expect(count('', "{ output: 'x:bark' }")).toBe('n:0n')
+    expect(count('', "{ id: 'kitchen:table' }")).toBe('n:1y')
+  })
+
+  it('[TP-KJS-ITEMS] 個数は amount とも書ける', () => {
+    const out = run({ 'a.js': `onEvent('recipes', e => e.recipes.createMixing('x:c', [{ item: 'x:a', amount: 2 }, { fluid: 'x:f', amount: 9 }]).id('pack:m'))` })
+    expect(byId(out, 'pack:m')?.ingredients).toEqual([{ items: ['x:a'], tags: [] }, { items: ['x:a'], tags: [] }])
   })
 
   it('[TP-KJS-GLOBALS] Platform.isLoaded は Modpack の Mod の一覧で答える', () => {

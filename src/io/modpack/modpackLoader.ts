@@ -28,7 +28,7 @@ import {
   type LoadedDataPacks,
 } from './dataPacks'
 import { KUBEJS_DATA_DIR, KUBEJS_SERVER_DIR, readKubeJsRecipes } from './kubejsRecipes'
-import { orderScripts, readScriptFolder, usesGlobal } from './kubejsScripts/scriptFiles'
+import { orderScripts, readScriptFolder, readsRecipes, usesGlobal } from './kubejsScripts/scriptFiles'
 import { kubejsFluidBucket, registryKey, type ScriptRegistry, type ScriptRunner, type ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { emptyItemData } from './itemData'
 import { emptyRecipeFileIds, runtimeRecipes } from './recipes'
@@ -108,7 +108,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 25
+export const JAR_SUMMARY_FORMAT = 26
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -313,7 +313,7 @@ export class ModpackLoader {
 
     this.throwIfAborted()
     const registry = summaries.length === jars.length ? known : null
-    const scripts = await this.runScripts(summaries, base, kubejsRecipes, dataPacks, registry, problems, () =>
+    const scripts = await this.runScripts(summaries, base, kubejsRecipes, dataPacks, registry, kubejs.namespaces, problems, () =>
       this.onProgress?.({ done: total - 1, total, fromCache, current: 'KubeJS のスクリプト' }),
     )
 
@@ -410,7 +410,7 @@ export class ModpackLoader {
     const files = summary.packFiles
     if (!files?.meta) return 'pack.mcmeta がない'
     if (location.id.startsWith('openloader/') && !files.data) return 'data/ がない'
-    const { recipes, itemTags, blockTags, fluidTags, dataFolders } = summary
+    const { recipes, otherRecipes, itemTags, blockTags, fluidTags, dataFolders } = summary
     return {
       id,
       path,
@@ -421,6 +421,7 @@ export class ModpackLoader {
       fluidTags,
       recipeFiles: summary.recipeFiles ?? emptyRecipeFileIds(),
       itemData: summary.itemData ?? emptyItemData(),
+      ...(otherRecipes ? { otherRecipes } : {}),
       ...(dataFolders ? { dataFolders } : {}),
     }
   }
@@ -432,6 +433,7 @@ export class ModpackLoader {
     kubejsRecipes: Parameters<typeof baseRecipeSources>[2],
     dataPacks: LoadedDataPacks,
     registry: ScriptRegistry | null,
+    startupNamespaces: readonly string[],
     problems: ModpackProblem[],
     onStart: () => void,
   ): Promise<ScriptRunOutput | null> {
@@ -443,12 +445,13 @@ export class ModpackLoader {
     const ordered = orderScripts(read.files, modIds)
     // 読めなかったファイルは、登録を集めるとき（readKubeJsStartup）に知らせている
     const startup = orderScripts((await readScriptFolder(this.source, KUBEJS_STARTUP_DIR)).files.filter(usesGlobal), modIds)
-    const base = baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems)
+    const base = baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems, startupNamespaces)
     onStart()
     return this.scripts({
       files: ordered.files,
       startupFiles: startup.files,
       recipes: base.recipes,
+      otherRecipes: ordered.files.some(readsRecipes) ? base.otherRecipes() : [],
       itemTags: base.itemTags,
       blockTags: base.blockTags,
       fluidTags: base.fluidTags,

@@ -49,6 +49,8 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'ST-CONFIG-SEARCH': stress('infrastructure/config/AllConfigs.java（SERVER の設定）。場所は Create Astral の実物で確かめた', ABD),
   'ST-CONFIG-FALLBACK': stress('foundation/config/ConfigBase（足りない項目を初期値で補う）。Create Astral の実物で確かめた', ABD),
   'ST-CONFIG-TOML': stress('infrastructure/config/CKinetics.java・CStress.java。見出しは Create Astral の実物で確かめた', ABD),
+  'ST-CONFIG-INTEGER': stress('infrastructure/config/CStress.java（ConfigValue<Double> の define）。実物の Create Astral のサーバーで比べた', ABCD),
+  'ST-IMPACT-BELT': stress('content/kinetics/belt/BeltBlockEntity.java の calculateStressApplied', ABCD),
   'ST-IMPACT': stress('AllBlocks.java の setImpact・setNoImpact、foundation/data/BuilderTransformers.java', ABD),
   'ST-MIN-SPEED': stress('IRotate.getMinimumRequiredSpeedLevel を上書きするブロック（MixerBlock・DisplayBoardBlock）', ABD),
   'ST-CAPACITY': stress('AllBlocks.java の setCapacity', ABD),

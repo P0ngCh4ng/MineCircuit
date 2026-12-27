@@ -17,7 +17,7 @@ import { DataFolderCollector, type DataFolders } from './dataFolders'
 import { readItemTagFile, tagFileOf, type ItemTagFiles } from './itemTags'
 import { emptyItemData, itemDataFileOf, mergeItemData, readItemDataFile, type ItemDataFiles } from './itemData'
 import type { ExtractedZip } from './partialZip'
-import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, mayBeKnownRecipe, readRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
+import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, otherRecipe, readRecipe, type OtherRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
 
 /** JSON の値 */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
@@ -52,6 +52,8 @@ export interface JarSummary {
   readonly assets: string[]
   /** レシピ（`data/<namespace>/recipes/`。読み方の表にある種類だけ。recipes/） */
   readonly recipes: ProcessingRecipe[]
+  /** 読み方の表にない種類のレシピ（JSON のまま。TP-KJS-FOR-EACH。#376）。1つもなければ持たない */
+  readonly otherRecipes?: OtherRecipe[]
   /**
    * アイテムのタグ（`data/<namespace>/tags/items/`、1.21 は tags/item/。itemTags.ts）。キーはタグの名前（`#` なし）。
    * 入れ子のタグはたどらずにそのまま持つ。jar の中の jar の分は、外の jar の分のあとに足してある
@@ -309,13 +311,15 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     if (recipe) {
       // ファイルの ID は、読まない種類のものも数える（TP-RECIPE-ORDER）
       addRecipeFileId(summary.recipeFiles, name)
-      // 読み方の表にある種類のレシピだけを残す。ほかのレシピは中身を見ずに捨てる。
+      // 読み方の表にない種類のレシピは、JSON のまま残す（KubeJS のスクリプトが元にする。TP-KJS-FOR-EACH）。
       // 読めないレシピは問題にしない（計算は初期値で続く）
-      const source = text(data)
-      if (!mayBeKnownRecipe(source)) continue
       try {
-        const r = readRecipe(`${recipe[1]}:${recipe[2]}`, parseLenientJson(source))
+        const json = parseLenientJson(text(data))
+        const id = `${recipe[1]}:${recipe[2]}`
+        const r = readRecipe(id, json)
+        const other = r ? null : otherRecipe(id, json)
         if (r) collector.addRecipe(name, r)
+        else if (other) collector.addOther(name, other)
       } catch {
         // 読めないレシピは使わない
       }

@@ -7,8 +7,9 @@ export type TomlValue = number | boolean | string
 /**
  * TOML の一部を読み、`kinetics.stats.mediumSpeed` のような点区切りのキーの一覧にする。
  * 配列やインラインの表など、読めない値は飛ばす。
+ * skipIntegers を渡すと、そのキーに整数で書いた値（`1`）を読み飛ばす。小数の項目に整数を書くと、ゲームが初期値に戻すものがある。
  */
-export function parseTomlSubset(text: string): Map<string, TomlValue> {
+export function parseTomlSubset(text: string, skipIntegers: (key: string) => boolean = () => false): Map<string, TomlValue> {
   const result = new Map<string, TomlValue>()
   let table: string[] = []
   for (const rawLine of text.split(/\r?\n/)) {
@@ -28,9 +29,12 @@ export function parseTomlSubset(text: string): Map<string, TomlValue> {
     const eq = findUnquoted(line, '=')
     if (eq < 0 || table[0] === '\u0000') continue
     const key = splitKey(line.slice(0, eq))
-    const value = parseValue(line.slice(eq + 1).trim())
+    const written = line.slice(eq + 1).trim()
+    const value = parseValue(written)
     if (key.length === 0 || value === null) continue
-    result.set([...table, ...key].join('.'), value)
+    const path = [...table, ...key].join('.')
+    if (/^[+-]?[\d_]+$/.test(written) && skipIntegers(path)) continue
+    result.set(path, value)
   }
   return result
 }

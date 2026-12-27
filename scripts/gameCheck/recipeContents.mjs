@@ -3,6 +3,7 @@
 //   node scripts/gameCheck/recipeContents.mjs <サーバーのフォルダ> <書き出しのフォルダ> <報告の .json>
 //
 // - 書き出しのフォルダ：tests/verification/scriptRecipesExport.test.ts が書き出したもの。中の files/（スクリプトとデータパック）をサーバーに写す。
+// - 書き出しに files/ がないとき：サーバーにある Modpack 自身の kubejs/ とデータパックのまま比べる。サーバーのメモリは GAME_MEMORY（初期値 3G）。
 // - サーバーには KubeJS と kubejs-create が要る（servers.json の Mod）。ゲームの中身は recipeDump.js が KubeJS のログに書く。
 // - ID のないレシピ（KubeJS が名前を決めるもの）は、ID を外して中身だけを比べる。
 import { spawn } from 'node:child_process'
@@ -27,15 +28,30 @@ if (!existsSync(join(server, 'eula.txt'))) {
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
 const app = JSON.parse(readFileSync(join(resolve(dataArg), 'recipes.json'), 'utf8'))
 const namespaces = new Set(['minecraft', ...app.mods])
+/** ゲームの登録にある物。recipeDump.js が書き出す版（1.18.2）だけ。なければ namespace で見分ける */
+let registered = null
 
 /** ゲームと違うと分かっていて、そのままにするもの（docs/create-verification.md に理由を書く） */
 const KNOWN = {
   '1.18.2': ['check:seq/empty'],
 }
 
+const known = new Set(KNOWN[setup.minecraft] ?? [])
+
 /** 写すフォルダ。書き出しの files/ の下 → サーバー */
 const COPIED = { kubejs: 'kubejs', datapacks: 'datapacks', extra_packs: 'extra_packs', 'config/openloader': 'config/openloader', 'saves/check': WORLD }
+const ownFiles = !existsSync(join(resolve(dataArg), 'files'))
+const dumpScript = join(server, 'kubejs', 'server_scripts', 'recipe_dump.js')
+if (setup.ownFiles && !ownFiles) {
+  console.error('書き出しのフォルダに files/ があります。実物の Modpack のファイルを消すので、動かしません。MINECIRCUIT_OWN_SCRIPTS=1 で書き出してください。')
+  process.exit(2)
+}
 const removeCopied = () => {
+  if (ownFiles) {
+    rmSync(dumpScript, { force: true })
+    rmSync(join(server, WORLD), { recursive: true, force: true })
+    return
+  }
   for (const to of Object.values(COPIED)) rmSync(join(server, to), { recursive: true, force: true })
 }
 removeCopied()
@@ -43,7 +59,7 @@ for (const [from, to] of Object.entries(COPIED)) {
   const path = join(resolve(dataArg), 'files', from)
   if (existsSync(path)) cpSync(path, join(server, to), { recursive: true })
 }
-copyFileSync(fileURLToPath(new URL('./recipeDump.js', import.meta.url)), join(server, 'kubejs', 'server_scripts', 'recipe_dump.js'))
+copyFileSync(fileURLToPath(new URL('./recipeDump.js', import.meta.url)), dumpScript)
 writeFileSync(
   join(server, 'server.properties'),
   [
@@ -73,6 +89,7 @@ function normal({ id, type, ingredients, time, results, heat, fluids, fluidResul
   const seq = type === 'create:sequenced_assembly'
   const basin = type === 'create:mixing' || type === 'create:compacting'
   // 組み立て工程は重み ÷ 合計、ほかは 1 を超える確率を 1 にする
+  // ミキサーは、時間が 0 のレシピを 100 と同じ速さで混ぜる
   const total = results.reduce((s, r) => s + r.chance, 0)
   const chance = (c) => Math.round((seq ? c / total : Math.min(1, Math.max(0, c))) * 1e4) / 1e4
   return {
@@ -80,7 +97,7 @@ function normal({ id, type, ingredients, time, results, heat, fluids, fluidResul
     type,
     ingredients: ingredients.map(sorted),
     results: results.map((r) => `${r.id}*${r.count}@${chance(r.chance)}`),
-    ...(seq ? { loops, transitionalItem, steps } : { time, fluidResults }),
+    ...(seq ? { loops, transitionalItem, steps } : { time: type === 'create:mixing' && time === 0 ? 100 : time, fluidResults }),
     // 熱はベイスンのレシピだけが使う
     ...(basin ? { heat } : {}),
     ...(basin || type === 'create:filling' ? { fluids: fluids.map(sorted) } : {}),
@@ -117,31 +134,74 @@ function gameRecipe(r) {
 
 /** 繰り返しを書かない組み立て工程の、Create の初期値（TP-SEQ-READ） */
 const DEFAULT_LOOPS = { '1.18.2': 5, '1.21.1': 1 }
-/** 入っていない Mod の物は登録にないので、タグに書いてあっても外す */
-const installed = (ids) => ids.filter((id) => namespaces.has(id.slice(0, id.indexOf(':'))))
+/** 登録にない物は、タグに書いてあっても外す */
+const installed = (ids, items = registered) => ids.filter((id) => (items ? items.has(id) : namespaces.has(id.slice(0, id.indexOf(':')))))
+/** 液体の一覧は書き出していないので、namespace で見分ける */
+const installedFluids = (ids) => installed(ids, null)
 /** 動くことのないレシピ。材料に当てはまる物がない（空のタグ）か、組み立て工程の途中の物がない。ゲームになくてもよい */
-const idle = (r) => [...r.ingredients, ...(r.fluids ?? [])].some((ids) => installed(ids).length === 0) || (r.type === 'create:sequenced_assembly' && !r.transitionalItem)
+const idle = (r) => r.ingredients.some((ids) => installed(ids).length === 0) || (r.fluids ?? []).some((ids) => installedFluids(ids).length === 0) || (r.type === 'create:sequenced_assembly' && !r.transitionalItem)
 
 const appRecipe = (r) => ({
   ...normal({
     ...r,
-    ingredients: r.ingredients.map(installed),
-    fluids: (r.fluids ?? []).map((f) => still(installed(f))),
+    ingredients: r.ingredients.map((ids) => installed(ids)),
+    fluids: (r.fluids ?? []).map((f) => still(installedFluids(f))),
     fluidResults: r.fluidResults.map((id) => still([id])[0]),
     loops: r.loops ?? DEFAULT_LOOPS[setup.minecraft],
   }),
   amounts: { fluidAmount: r.fluidAmount, fluidResultAmount: r.fluidResultAmount },
 })
 
-const child = spawn(setup.java, ['-Xmx3G', ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
+/** スクリプトのレシピは、ID を KubeJS とアプリがそれぞれ決めるので、数だけを比べる */
+const byScript = (id) => /^kubejs:(?:script|custom_machine)\/|^[a-z0-9_.-]+:kjs[_/]/.test(id)
+/** アプリの種類の ID を、ゲームが書き出す種類の名前にする。作業台のレシピは、形のあるなしを見分けずに書き出される */
+function gameType(type) {
+  if (type.startsWith('minecraft:crafting_')) return 'crafting'
+  return type.replace(/^minecraft:/, '')
+}
+/** Crafts & Additions の種類は、1.21.1 では namespace なしで、液体燃料は 1.18.2 では別の名前で書き出される */
+const KIND_NAMES = {
+  rolling: 'createaddition:rolling',
+  charging: 'createaddition:charging',
+  liquid_burning: 'createaddition:liquid_burning',
+  'createaddition:crude_burning': 'createaddition:liquid_burning',
+}
+/** Custom Machinery の種類は名前を持たず、クラスの名前で書き出される */
+const kindOf = (text) => (/\bcustommachinery\b/.test(text) && !text.includes(':') ? 'custommachinery:custom_machine' : (KIND_NAMES[text] ?? text.replace(/^minecraft:/, '')))
+/** Create のほかの、アプリが読む種類のレシピがあるかどうか。種類ごとに、違う ID と、スクリプトのレシピの数の違いを返す */
+function compareKinds() {
+  const of = (list, type) => [...new Set(list.filter(([id, t]) => t === type && !known.has(id)).map(([id]) => id))]
+  const inApp = app.kinds.map(([id, type]) => [id, gameType(type)])
+  const types = app.readTypes.filter((type) => !type.startsWith('create:') || type === 'create:mechanical_crafting')
+  return [...new Set(types.map(gameType))].map((type) => {
+    const [g, a] = [of(kinds, type), of(inApp, type)]
+    const [gameIds, appIds] = [new Set(g), new Set(a)]
+    return {
+      type,
+      game: g.length,
+      app: a.length,
+      onlyGame: g.filter((id) => !byScript(id) && !appIds.has(id)),
+      onlyApp: a.filter((id) => !byScript(id) && !gameIds.has(id)),
+      scripts: [g.filter(byScript).length, a.filter(byScript).length],
+    }
+  })
+}
+
+const child = spawn(setup.java, [`-Xmx${process.env.GAME_MEMORY ?? '3G'}`, ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
 const log = []
 const game = []
+/** ゲームのすべてのレシピの [ID, 種類] */
+const kinds = []
 let finish
 const dumped = new Promise((r) => (finish = r))
 createInterface({ input: child.stdout }).on('line', (line) => {
   log.push(line)
   const m = /: RECIPE (.*)$/.exec(line)
   if (m) game.push(parse(m[1]))
+  const kind = /: KIND (.*)\|(.*)$/.exec(line)
+  if (kind) kinds.push([kind[1], kindOf(kind[2])])
+  const items = /: ITEMS (.*)$/.exec(line)
+  if (items) registered = new Set(items[1].split(','))
   if (/: RECIPES \d+$/.test(line)) finish()
 })
 const exited = new Promise((r) => child.on('exit', (code) => r(code)))
@@ -149,7 +209,6 @@ const killer = setTimeout(() => child.kill('SIGKILL'), TIMEOUT_MS)
 
 try {
   await Promise.race([dumped, exited.then((code) => Promise.reject(new Error(`サーバーが終わりました（終了コード ${code}）`)))])
-  const known = new Set(KNOWN[setup.minecraft] ?? [])
   const inGame = new Set(game.map((r) => r.id))
   const group = (recipes) => Map.groupBy(recipes.filter((r) => !known.has(r.id)), (r) => r.id)
   // ID を決めていない同じ中身のレシピは、1802 では同じ ID になって1つにまとまる。重なりは数えない
@@ -164,11 +223,17 @@ try {
     const same = g.length === a.length && g.every((r, k) => r.text === a[k].text && Object.entries(a[k].amounts).every(([key, v]) => v === undefined || v === r.amounts[key]))
     if (!same) differ.push({ id, game: g, app: a })
   }
-  writeFileSync(resolve(reportArg), JSON.stringify({ compared, differ }, null, 2))
+  const others = compareKinds()
+  writeFileSync(resolve(reportArg), JSON.stringify({ compared, differ, kinds: others }, null, 2))
   console.log(`${setup.title}（Minecraft ${setup.minecraft}）：Create のレシピ ${compared} 個の中身を比べた。違うもの ${differ.length} 個`)
   for (const d of differ) {
     console.log(`- ${d.id}`)
     for (const [who, l] of [['ゲーム', d.game], ['アプリ', d.app]]) console.log(`  ${who}：${l.map((r) => `${r.text} ${JSON.stringify(r.amounts)}`).join('\n          ') || 'ない'}`)
+  }
+  for (const k of others) {
+    const same = k.onlyGame.length + k.onlyApp.length === 0 && k.scripts[0] === k.scripts[1]
+    if (!same) process.exitCode = 1
+    if (k.game + k.app > 0) console.log(`${k.type}：ゲーム ${k.game} 個、アプリ ${k.app} 個${same ? '' : `。ゲームだけ ${k.onlyGame.length} 個（${k.onlyGame.slice(0, 5).join('、')}）、アプリだけ ${k.onlyApp.length} 個（${k.onlyApp.slice(0, 5).join('、')}）、スクリプトのレシピの数 ${k.scripts.join(' と ')}`}`)
   }
   if (differ.length > 0) process.exitCode = 1
 } catch (e) {

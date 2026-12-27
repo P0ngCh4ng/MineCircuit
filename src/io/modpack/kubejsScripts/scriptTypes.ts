@@ -3,7 +3,7 @@
 
 import type { ItemTagFiles } from '../itemTags'
 import type { ModLoader } from '../modMetadata'
-import type { ProcessingRecipe } from '../recipes'
+import type { OtherRecipe, ProcessingRecipe } from '../recipes'
 
 /** kubejs/server_scripts/ のスクリプト1つ */
 export interface KubeJsScriptFile {
@@ -23,6 +23,10 @@ export interface ScriptRunInput {
   readonly startupFiles?: readonly KubeJsScriptFile[]
   /** jar と kubejs/data のレシピ（スクリプトが消す・置き換える相手） */
   readonly recipes: readonly ProcessingRecipe[]
+  /**
+   * 読み方の表にない種類の、jar と kubejs/data のレシピ（`forEachRecipe` などに渡す。TP-KJS-FOR-EACH。#376）。省略は空と同じ
+   */
+  readonly otherRecipes?: readonly OtherRecipe[]
   /** jar と kubejs/data のアイテムのタグ（入れ子はたどっていないもの） */
   readonly itemTags: ItemTagFiles
   /** jar と kubejs/data のブロックのタグ（入れ子はたどっていないもの。#310） */

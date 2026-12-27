@@ -3,6 +3,7 @@
 //
 //   MINECIRCUIT_SCRIPT_RECIPES_OUT  書き出すフォルダ。recipes.json と、サーバーに写す files/ を置く
 //   MINECIRCUIT_MODPACK             Modpack のフォルダ。scripts/gameCheck/setup.mjs が用意したサーバーのフォルダ
+//   MINECIRCUIT_OWN_SCRIPTS         1 のとき、確かめるスクリプトを使わず、Modpack 自身のスクリプトとデータパックを読む（files/ は書かない）
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { strToU8 } from 'fflate'
@@ -10,13 +11,14 @@ import { expect, it } from 'vitest'
 import type { FileSource } from '../../src/io/fileSource'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
-import type { CraftingIngredient, ProcessingRecipe, RecipeBook } from '../../src/io/modpack/recipes'
+import { RECIPE_TYPE_IDS, type CraftingIngredient, type ProcessingRecipe, type RecipeBook } from '../../src/io/modpack/recipes'
 import { CHECK_DIRS, CHECK_WORLD, checkDataPacks } from '../fixtures/dataPacks'
 import { checkScripts } from '../fixtures/kubejsScripts'
 import { NodeFileSource } from './nodeFileSource'
 
 const OUT = process.env.MINECIRCUIT_SCRIPT_RECIPES_OUT ?? ''
 const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
+const OWN_SCRIPTS = process.env.MINECIRCUIT_OWN_SCRIPTS === '1'
 
 /** スクリプトとデータパックのフォルダだけを、書き出し先から読む */
 function withChecks(base: FileSource, checks: FileSource): FileSource {
@@ -58,15 +60,17 @@ it.runIf(OUT !== '' && MODPACK_DIR !== '')('スクリプトを当てはめたレ
   const line = setup.minecraft === '1.18.2' ? '1802' : '2101'
   const files = join(OUT, 'files')
   rmSync(files, { recursive: true, force: true })
+  if (OWN_SCRIPTS) mkdirSync(OUT, { recursive: true })
   const scripts = Object.entries(checkScripts(line)).map(([name, text]) => [`kubejs/server_scripts/${name}`, strToU8(text)] as const)
-  for (const [path, bytes] of [...scripts, ...Object.entries(checkDataPacks(line))]) {
+  for (const [path, bytes] of OWN_SCRIPTS ? [] : [...scripts, ...Object.entries(checkDataPacks(line))]) {
     mkdirSync(dirname(join(files, path)), { recursive: true })
     writeFileSync(join(files, path), bytes)
   }
-  const source = withChecks(new NodeFileSource(MODPACK_DIR), new NodeFileSource(files))
-  const pack = await new ModpackLoader(source, { scripts: inlineScriptRunner, world: CHECK_WORLD }).load()
+  const base = new NodeFileSource(MODPACK_DIR)
+  const source = OWN_SCRIPTS ? base : withChecks(base, new NodeFileSource(files))
+  const pack = await new ModpackLoader(source, { scripts: inlineScriptRunner, ...(OWN_SCRIPTS ? {} : { world: CHECK_WORLD }) }).load()
   const book = await pack.recipeBook()
   expect(book.scripts?.files).toBeDefined()
   const recipes = book.recipes.filter((r) => r.type.startsWith('create:') && r.type !== 'create:mechanical_crafting').map((r) => contents(r, book))
-  writeFileSync(join(OUT, 'recipes.json'), JSON.stringify({ summary: book.scripts, dataPacks: book.dataPacks, problems: pack.problems, mods: pack.namespaces, recipes }, null, 1))
+  writeFileSync(join(OUT, 'recipes.json'), JSON.stringify({ summary: book.scripts, dataPacks: book.dataPacks, problems: pack.problems, mods: pack.namespaces, kinds: book.recipes.map((r) => [r.id, r.type]), readTypes: RECIPE_TYPE_IDS, recipes }, null, 1))
 })

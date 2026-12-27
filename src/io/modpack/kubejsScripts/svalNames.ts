@@ -3,7 +3,7 @@
 // 答えると、sval が「new できない関数」や「strict」の印と取り違える。
 
 const SVAL_INTERNAL =
-  /^(?:iterator|asynciterator|window|super|supercall|noctor|clsctor|newtarget|private|noinit|optchain|import|exports|strict)[a-z0-9]{6,}$/
+  /^(?:iterator|asynciterator|window|super|supercall|noctor|clsctor|newtarget|private|noinit|optchain|import|exports|strict(?:-fn)?)[a-z0-9]{6,}$/
 
 export function isSvalInternalName(key: string | symbol): boolean {
   return typeof key === 'string' && SVAL_INTERNAL.test(key)

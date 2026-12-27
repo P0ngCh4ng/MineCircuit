@@ -1,7 +1,7 @@
 // スクリプトの中の物の書き方（`"3x minecraft:stone"`、`Item.of(…).withChance(…)` など）を、レシピのデータに直す。
 // docs/create-throughput.md「KubeJS のスクリプトのレシピ」。
 
-import type { CraftingIngredient, FluidIngredient, RecipeResult } from '../recipes/recipeFormat'
+import { resultNbt, type CraftingIngredient, type FluidIngredient, type RecipeResult } from '../recipes/recipeFormat'
 import { isSvalInternalName } from './svalNames'
 
 /** KubeJS 2101 の `.withChance(…)` のエラー（`ItemStackKJS.withChance` の文を短くしたもの） */
@@ -171,7 +171,7 @@ function isObject(v: unknown): v is Record<string, unknown> {
 
 /**
  * スクリプトの値を物の一覧に直す。配列は平らにする。液体と読めないものは除く。
- * `{ item, count, chance }`・`{ tag }`・`{ id }`・文字列・ScriptItem を受け付ける
+ * `{ item, count, chance }`（個数は `amount` とも書ける）・`{ tag }`・`{ id }`・文字列・ScriptItem を受け付ける
  */
 export function toScriptItems(value: unknown): ScriptItem[] {
   if (Array.isArray(value)) return value.flatMap(toScriptItems)
@@ -181,8 +181,9 @@ export function toScriptItems(value: unknown): ScriptItem[] {
     const item = parseItemString(value)
     return item ? [item] : []
   }
-  if (!isObject(value) || 'fluid' in value || 'fluidTag' in value || 'amount' in value) return []
-  const count = positiveInt(value.count) ?? 1
+  // `item` のない `amount` は液体（1.21 の `{ id, amount }`・`{ tag, amount }`）
+  if (!isObject(value) || 'fluid' in value || 'fluidTag' in value || ('amount' in value && typeof value.item !== 'string')) return []
+  const count = positiveInt(value.count) ?? positiveInt(value.amount) ?? 1
   const chance = typeof value.chance === 'number' && Number.isFinite(value.chance) ? Math.max(value.chance, 0) : 1
   if (typeof value.item === 'string') return [new ScriptItem(withNamespace(value.item), count, chance)]
   if (typeof value.tag === 'string') return [new ScriptItem(`#${withNamespace(value.tag)}`, count, chance)]
@@ -249,7 +250,10 @@ function fluidOf(v: unknown): FluidIngredient | null {
   if (!isObject(v)) return null
   const fluids = typeof v.fluid === 'string' ? [withNamespace(v.fluid)] : []
   const fluidTags = typeof v.fluidTag === 'string' ? [withNamespace(v.fluidTag)] : []
-  return fluids.length + fluidTags.length > 0 ? { fluids, fluidTags } : null
+  if (fluids.length + fluidTags.length === 0) return null
+  // 薬の液体の種類など（`{ fluid: 'create:potion', nbt: { Potion: … } }`。#376）
+  const nbt = resultNbt({ nbt: toPlainJson(v.nbt), components: toPlainJson(v.components) }, true)
+  return { fluids, fluidTags, ...(nbt ? { nbt } : {}) }
 }
 
 /** 液体の材料の並びに直す（1つが1つの材料） */

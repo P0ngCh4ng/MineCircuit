@@ -8,7 +8,7 @@ import type { DataFolders } from './dataFolders'
 import type { ItemTagFiles } from './itemTags'
 import { KUBEJS_DIR } from './kubejs'
 import { readDataFolder, walkFiles } from './dataPacks'
-import type { ProcessingRecipe, RecipeFileIds } from './recipes'
+import type { OtherRecipe, ProcessingRecipe, RecipeFileIds } from './recipes'
 
 export const KUBEJS_DATA_DIR = `${KUBEJS_DIR}/data`
 export const KUBEJS_SERVER_DIR = `${KUBEJS_DIR}/server_scripts`
@@ -19,6 +19,8 @@ const RECIPE_EVENT = /ServerEvents\s*\.\s*recipes|onEvent\s*\(\s*['"]recipes['"]
 /** kubejs/ のレシピを読んだ結果 */
 export interface KubeJsRecipes {
   readonly recipes: ProcessingRecipe[]
+  /** 読み方の表にない種類のレシピ（TP-KJS-FOR-EACH。#376） */
+  readonly otherRecipes?: OtherRecipe[]
   readonly scriptsChangeRecipes: boolean
   /** kubejs/data/<namespace>/tags/items/（1.21 は tags/item/）のアイテムのタグ。入れ子のタグはたどらない（itemTags.ts） */
   readonly itemTags: ItemTagFiles
@@ -50,6 +52,6 @@ export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecip
     },
     problems,
   )
-  const { recipes, recipeFiles, itemTags, blockTags, fluidTags, itemData, dataFolders } = data
-  return { recipes, scriptsChangeRecipes, itemTags, blockTags, fluidTags, recipeFiles, itemData, dataFolders, problems }
+  const { recipes, otherRecipes, recipeFiles, itemTags, blockTags, fluidTags, itemData, dataFolders } = data
+  return { recipes, ...(otherRecipes ? { otherRecipes } : {}), scriptsChangeRecipes, itemTags, blockTags, fluidTags, recipeFiles, itemData, dataFolders, problems }
 }
