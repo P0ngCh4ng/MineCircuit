@@ -102,7 +102,7 @@ describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
       mkdirSync(dir, { recursive: true })
       const pack: CalcModpack | null = MODPACK_DIR ? await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load() : null
       const expected: unknown[] = []
-      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...[...c.itemRigs, ...c.fluidRigs].map((x) => ({ ...x, actions: undefined, mode: undefined }))]) {
+      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...[...c.itemRigs, ...c.fluidRigs, ...c.nbtRigs].map((x) => ({ ...x, actions: undefined, mode: undefined }))]) {
         const fx = r.build()
         const bp = fx.toBlueprint()
         const result = await calc(bp, r.ports, pack, r.mode)

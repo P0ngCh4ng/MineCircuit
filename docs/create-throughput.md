@@ -775,6 +775,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 根拠：`logistics/depot/DepotItemHandler.java` の `extractItem` は、処理中かを調べない。`processing/basin/BasinBlockEntity.java` の `itemCapability` は、入る側と出る側の両方を口に出す。Create Astral（0.5.1-f）と ATM10（6.0.10）のサーバーに置いて、材料のまま出ることを確かめた（2026-12-27）。
   - できた物だけを出すには、取り出すファンネルにフィルターを付ける。フィルターで材料を通さなければ、処理してから出す。
   - 取り出すより速く物が届くときや、機械アームが動いている間は、残った物が処理される。量は計算せず、全部が先に取り出されるとして、仮定に載せる。
+- `TP-EXACT-AMOUNT` 真鍮のファンネルのフィルターは「N 個まで」と「ちょうど N 個」を選べる（生データの `UpTo` が 1 なら「まで」。0 か、なければ「ちょうど」。`FilterAmount` が 0 なら数を見ない）。「ちょうど」なら、N 個そろうまで取り出さない。デポは届いたまとまりを1つだけ持ち、次の物を足さないので、N 個を持てない物は取り出せない。例：水入りバケツは 1 個ずつしか重ならないので、「ちょうど 64 個」のファンネルは取り出さない。持てる物は、N 個以上のまとまりで届くとして仮定に載せる。チェストなどは物が溜まるので、待たずに取り出すとする。出典：`content/logistics/funnel/FunnelBlockEntity.java`（`getModeToExtract`）、`foundation/item/ItemHelper.java`（`extract`）
 - `TP-DEPOT-FUNNEL-FIRST` デポの1段上に `pulling` のベルトのファンネル（`powered=false`）があり、物がフィルターに合い、後ろのブロックが入れ物の口を持てば（`TP-BLOCK-INVENTORY`）、デポは2段上の機械より先にファンネルへ渡す。物は処理されない（`logistics/depot/DepotBehaviour.java` の `tick`。`handleBeltFunnelOutput` が先）。
 - `TP-SAW-FILTER` ソーのレシピ：材料に合う `create:cutting` と石切台（`TP-SAW-STONECUTTING`）のレシピのうち、`_manual_only` のもの（`TP-RECIPE-MANUAL-ONLY`）を除き、生データのフィルター（`Filter`。`TP-FILTER`）に、1つ目のできる物が合うものを使う。合うレシピが2つ以上なら、ソーは物ごとに順に使うので、届く数を等しく分ける（`RecipeIndex` を1つずつ進める）。合うレシピがなければ（フィルターに合わないときも）、物は切られずに待って、そのまま放り出される（`kinetics/saw/SawBlockEntity.java` の `getRecipes`・`start`・`applyRecipe`）。Modpack のレシピがなければ、今までどおり止めて仮定に載せる。Create Fabric 0.5.1-f（`730774c`）のソースで確かめた。
 - `TP-SAW-PASS` 切らずに放り出すときの待ち時間：残り時間を 10 から始め（スタックの個数で増やさない）、`TP-SAW-TIME` と同じく 1 tick に clamp(|回転数| / 24, 1, 128) ずつ減らし、5 を切ったら残りを 20 にして減らし、0 以下で出す。物の流れの表示ではこの間止まり、処理できる数（1分あたり）もこの時間で出す（`bulkCutting` が true ならスタックごと。`TP-SAW-BULK`）。
@@ -1444,8 +1445,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 
 ## 未確認事項
 
-- [ ] 真鍮のファンネルのフィルターの「ちょうど N 個」（生データの `UpTo` が 0）。ゲームは、N 個そろうまで取り出さない。2026-12-27 に、`FilterAmount=64`・`UpTo` なしの真鍮のファンネルが、デポの水入りバケツ1個を取り出さないことを、Create Astral と ATM10 のサーバーで見た。計算は `UpTo` を読まず、取り出すとしている（#237）。
-
+- 「ちょうど N 個」のフィルターを使うスマートシュートと、ベルトの物を取るベルトのファンネル。計算は、N 個そろわなくても取り出すとしている（`TP-EXACT-AMOUNT` は、デポから取り出す真鍮のファンネルだけ）。
+- デポに届く物のまとまりの数。計算しないので、`TP-EXACT-AMOUNT` で N 個を持てるデポは、N 個で届くとして仮定に載せる。
 - 機械アームの1往復が 3.5N と 4N のどちらに近いか（ゲームで計る）。
 - ベルトに 64 個の山がそのまま乗るか、ファンネルの1回の数がベルトの空きで減るか。
 - ミキサーの1回の前後の tick（下ろす・上げる）の正確な数（±1 tick）。

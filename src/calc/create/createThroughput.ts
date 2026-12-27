@@ -254,6 +254,16 @@ export function funnelAmount(path: string, be: RawNbt | null): Resolved<number> 
   return resolved(STACK_SIZE, 'builtin')
 }
 
+/**
+ * 入れ物から取り出す真鍮のファンネルが、そろうまで待つ数（TP-EXACT-AMOUNT）。待たないなら null。
+ * 生データの UpTo が 0 か、ないとき、FilterAmount の数ちょうどでだけ取り出す。FilterAmount が 0 なら待たない
+ */
+export function exactFunnelAmount(path: string, be: RawNbt | null): number | null {
+  if (path !== 'brass_funnel' && path !== 'brass_belt_funnel') return null
+  const amount = nbtNumber(be, 'FilterAmount')
+  return amount !== null && amount > 0 && !nbtNumber(be, 'UpTo') ? amount : null
+}
+
 // ---- レシピ ----
 
 /**

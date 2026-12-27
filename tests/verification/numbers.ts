@@ -126,6 +126,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
 
   // 物の通り道（createItemPath.ts・fanCurrent.ts・itemFilter.ts・mechanicalCrafter.ts・spoutDrain.ts）
   'createItemPath.ts#MAX_PATH_STEPS': [app([256], 'たどる場所の数の上限（止まらない道を打ち切る）', ['TP-PATH-LOOP'])],
+  'createItemPath.ts#DEPOT_SLOTS': [game([9], ['TP-EXACT-AMOUNT'], 'デポの枠（置いた物の1つと、できた物の8つ）')],
   'createItemPath.ts#FALL_DEPTH': [app([3], '空気の先へ落ちる物を探す深さ', ['TP-MOTION-THROWN'])],
   'createItemPath.ts#EPSILON': [app([1e-9], 'これより少ない数は届かないものとする（確率を掛けて小さくなった数など）')],
   'createItemPath.ts#lineFlow': [math([60, 60, 60], PER_MINUTE), app([1e-9], TOLERANCE, ['TP-BOTTLENECK-CHOOSE'])],

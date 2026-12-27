@@ -343,3 +343,28 @@ export function beltItemRigs(dataVersion: number): ItemStateRig[] {
     })),
   )
 }
+
+/** 真鍮のファンネルのフィルターの数（TP-EXACT-AMOUNT）。デポの物を、下のホッパーへ取り出すか。upTo が null なら UpTo を書かない */
+export function filterAmountRigs(dataVersion: number): ItemStateRig[] {
+  const cases: readonly { readonly amount: number; readonly upTo: 0 | 1 | null; readonly item: string }[] = [
+    { amount: 64, upTo: 0, item: 'minecraft:water_bucket' },
+    { amount: 64, upTo: null, item: 'minecraft:water_bucket' },
+    { amount: 64, upTo: 1, item: 'minecraft:water_bucket' },
+    { amount: 1, upTo: 0, item: 'minecraft:cobblestone' },
+    { amount: 0, upTo: 0, item: 'minecraft:cobblestone' },
+  ]
+  const funnel = new BlockState(ResourceLocation.parse('create:brass_funnel'), { extracting: 'true', facing: 'east', powered: 'false', waterlogged: 'false' })
+  const beside = next(CENTER, 'east')
+  return cases.map(({ amount, upTo, item }) => {
+    const filter = nbt.compound({ FilterAmount: nbt.int(amount), ...(upTo === null ? {} : { UpTo: nbt.byte(upTo) }) })
+    const layout = join(cells(depot(CENTER), { pos: beside, state: funnel, nbt: filter }, hopper(next(beside, 'down'))), items(item, CENTER))
+    return {
+      id: `amount-${amount}-${upTo ?? 'none'}-${slug(item).replace('minecraft-', '')}`,
+      states: [funnel.key],
+      title: `真鍮のファンネルの数 ${amount}、UpTo ${upTo ?? 'なし'}：${item}`,
+      build: () => toFixture(layout, funnel.key, dataVersion)!,
+      ports: [{ ...itemInput(at(CENTER), item, 1), id: 'input-0' }],
+      touch: [null],
+    }
+  })
+}
