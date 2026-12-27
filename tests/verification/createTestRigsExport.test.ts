@@ -65,35 +65,59 @@ interface ExpectedRig {
 
 interface ItemRun {
   readonly drops: readonly { pos: Vec3; item: string }[]
-  /** 物を入れる位置を除いた、入れ物のブロックと、そこに届くと計算した物 */
-  readonly containers: readonly { pos: Vec3; id: string; items: readonly string[] }[]
+  /**
+   * 入れ物のブロックと、そこに届くと計算した物。
+   * dropped があるのは、物を入れて、その場で処理する入れ物（デポ・ベイスン）。items は処理してできる物で、入れた物（dropped）を含まない
+   */
+  readonly containers: readonly { pos: Vec3; id: string; items: readonly string[]; dropped?: readonly string[] }[]
 }
 
 /** ゲームの生データから中身を読める入れ物 */
 const CONTAINERS = new Set(['minecraft:chest', 'minecraft:barrel', 'minecraft:hopper', 'create:depot', 'create:item_vault'])
 
-/** 物の入口を、同じ位置に1種類だけになるように回に分ける */
-function splitPorts(ports: readonly VirtualPort[]): VirtualPort[][] {
+/** 入れた物をその場で処理し、できた物も同じブロックに残す入れ物 */
+const IN_PLACE = new Set(['create:depot', 'create:basin'])
+
+/** 物の入口を、同じ位置に1種類だけになるように回に分ける。ベイスンは2種類以上の材料を混ぜるので分けない */
+function splitPorts(ports: readonly VirtualPort[], bp: Blueprint): VirtualPort[][] {
+  const basins = new Set<string>()
+  for (let y = 0; y < bp.size[1]; y++) bp.forEachInLayer(y, (pos, state) => void (String(state.id) === 'create:basin' && basins.add(pos.join())))
+  const mixes = (p: VirtualPort) => basins.has(p.pos.join())
   const runs: VirtualPort[][] = []
   for (const p of ports) {
-    const at = runs.find((r) => r.every((q) => q.pos.join() !== p.pos.join()))
+    const at = runs.find((r) => r.every((q) => mixes(p) || q.pos.join() !== p.pos.join()))
     if (at) at.push(p)
     else runs.push([p])
   }
   return runs
 }
 
+/** その場で処理してできる物の ID。プローブの「溜まる物」から、入れた物を除いたもの */
+function madeInPlace(result: CalcResult, pos: Vec3, dropped: readonly string[]): string[] {
+  const left = result.probes?.find((p) => p.pos.join() === pos.join())?.values.find((v) => v.label === '溜まる物')
+  const ids = String(left?.value.value ?? '').match(/[a-z0-9_.-]+:[a-z0-9_./-]+/g) ?? []
+  return [...new Set(ids)].filter((id) => !dropped.includes(id)).sort()
+}
+
 async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): Promise<ItemRun[]> {
   const runs: ItemRun[] = []
-  for (const ports of splitPorts(rig.ports?.filter((p) => p.items?.item) ?? [])) {
+  for (const ports of splitPorts(rig.ports?.filter((p) => p.items?.item) ?? [], bp)) {
     const result = await (rig.calc ?? runCreateStress)(bp, { pack, ports, mode: 'saved' })
-    const containers: { pos: Vec3; id: string; items: string[] }[] = []
+    const containers: { pos: Vec3; id: string; items: string[]; dropped?: string[] }[] = []
     for (let y = 0; y < bp.size[1]; y++) {
       bp.forEachInLayer(y, (pos, state) => {
         const at = pos.join()
-        if (!CONTAINERS.has(String(state.id)) || ports.some((p) => p.pos.join() === at)) return
+        const id = String(state.id)
+        const dropped = [...new Set(ports.filter((p) => p.pos.join() === at).map((p) => p.items!.item!))]
+        if (dropped.length > 0) {
+          // 入れた物が先へ出ていくなら、残る物は読む時によって変わるので比べない
+          const leaves = (result.itemMoves ?? []).some((m) => m.from.join() === at && m.to.join() !== at)
+          if (IN_PLACE.has(id) && !leaves) containers.push({ pos: [...pos], id, items: madeInPlace(result, pos, dropped), dropped })
+          return
+        }
+        if (!CONTAINERS.has(id)) return
         const items = (result.itemMoves ?? []).filter((m) => m.to.join() === at && m.from.join() !== at).map((m) => m.item)
-        containers.push({ pos: [...pos], id: String(state.id), items: [...new Set(items)].sort() })
+        containers.push({ pos: [...pos], id, items: [...new Set(items)].sort() })
       })
     }
     runs.push({ drops: ports.map((p) => ({ pos: p.pos, item: p.items!.item! })), containers })

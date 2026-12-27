@@ -75,6 +75,7 @@ describe('ゲームの値との比較', () => {
   it('入れ物の中の物を読む。ブロック自身の id と空の物は入れない', () => {
     const raw = rawBlockData([line('1, 2, 3', '{id: "create:depot", HeldItem: {Item: {id: "minecraft:stone", Count: 2b}}, Items: [{id: "minecraft:air", Count: 1b}]}')])
     expect(itemsIn(raw.get('1,2,3'))).toEqual(['minecraft:stone'])
+    expect(itemsIn('{Items: [{count: 6, Slot: 0, id: "create:brass_ingot"}], Filter: {count: 1, id: "minecraft:stone"}}')).toEqual(['create:brass_ingot'])
     expect(itemsIn('{id: "minecraft:hopper", Items: [{count: 2, Slot: 0b, id: "minecraft:dirt"}, {id: "minecraft:sand", count: 1}]}')).toEqual(['minecraft:dirt', 'minecraft:sand'])
   })
 
@@ -85,6 +86,10 @@ describe('ゲームの値との比較', () => {
     expect(compareItems({ id: 'r' }, run, at({ '0,1,0': ['a:b'] })).differ).toHaveLength(1)
     expect(compareItems({ id: 'r' }, run, at({ '2,1,0': ['a:b'] }))).toMatchObject({ compared: 1, differ: [], notInserted: [] })
     expect(compareItems({ id: 'r' }, run, at({}))).toMatchObject({ compared: 0, notInserted: ['a:b（0, 1, 0）'] })
+    // その場で処理する入れ物は、入れた物を除いて比べる
+    const inPlace = { drops: [{ pos: [0, 1, 0], item: 'a:b' }], containers: [{ pos: [0, 1, 0], id: 'create:depot', items: ['a:c'], dropped: ['a:b'] }] }
+    expect(compareItems({ id: 'r' }, inPlace, at({ '0,1,0': ['a:b', 'a:c'] }))).toMatchObject({ compared: 1, differ: [] })
+    expect(compareItems({ id: 'r' }, inPlace, at({ '0,1,0': ['a:b'] })).differ).toHaveLength(1)
   })
 
   it('すぐ先へ出す入れ物は、余分な物だけを違いとする', () => {

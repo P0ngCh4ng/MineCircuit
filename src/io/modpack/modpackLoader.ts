@@ -108,7 +108,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 21
+export const JAR_SUMMARY_FORMAT = 22
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -425,7 +425,7 @@ export class ModpackLoader {
     const ordered = orderScripts(read.files, modIds)
     // 読めなかったファイルは、登録を集めるとき（readKubeJsStartup）に知らせている
     const startup = orderScripts((await readScriptFolder(this.source, KUBEJS_STARTUP_DIR)).files.filter(usesGlobal), modIds)
-    const base = baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks)
+    const base = baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems)
     onStart()
     return this.scripts({
       files: ordered.files,

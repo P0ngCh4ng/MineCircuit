@@ -1,6 +1,7 @@
 // レシピの読み方の表（docs/design.md「レシピ（Mod ごとの読み方）」）。
 // Mod のレシピを足すときは、<mod>Recipes.ts を作って RECIPE_FORMATS に足す。ほかの共通の部分には手を入れない。
 
+import { readConditions } from './recipeConditions'
 import { BIG_CANNONS_RECIPES, CREATE_ADDITION_RECIPES, ESTROGEN_RECIPES } from './createAddonRecipes'
 import { CREATE_RECIPES } from './createRecipes'
 import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
@@ -16,6 +17,7 @@ import {
 } from './recipeFormat'
 
 export * from './recipeFormat'
+export { meetsConditions, type ConditionContext } from './recipeConditions'
 
 /** 読むレシピの Mod ごとの読み方。namespace が重ならないようにする */
 export const RECIPE_FORMATS: readonly RecipeFormat[] = [
@@ -58,7 +60,9 @@ export function isKnownRecipeType(typeId: string): boolean {
 export function readRecipe(id: string, data: unknown): ProcessingRecipe | null {
   if (!isObject(data) || typeof data.type !== 'string') return null
   const found = lookup(data.type)
-  return found ? withGroup(found.format.read(id, found.type, data), data) : null
+  const recipe = found ? withGroup(found.format.read(id, found.type, data), data) : null
+  const conditions = readConditions(data)
+  return recipe && conditions ? { ...recipe, conditions } : recipe
 }
 
 /** Mod が起動のときに作るレシピとタグ（TP-RECIPE-RUNTIME）。jar から読んだものと同じ形 */

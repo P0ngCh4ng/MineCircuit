@@ -10,7 +10,7 @@ import type { NbtCompound } from '../../domain/nbt'
 import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidIngredient, ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
 import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
-import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientUses, machineRecipes, type RecipeSettings } from './machineRecipes'
+import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientsSupplied, ingredientUses, limitingItems, machineRecipes, type RecipeSettings } from './machineRecipes'
 import { isFullCube, letsMachineThrough } from './collision'
 import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
 import { createTags, type CreateTags } from './createBlockTags'
@@ -163,6 +163,8 @@ export interface AppliedRecipe {
   readonly inputVariant?: string
   /** 組み立て工程の段のレシピなら、組み立て工程のレシピの ID（TP-SEQ-STEP。#308） */
   readonly assembly?: string
+  /** 材料が全部届くので選んだベイスンのレシピ（TP-BASIN-SUPPLIED） */
+  readonly supplied?: boolean
   readonly choice: RecipeChoice
   readonly outputs: ItemOutput[]
 }
@@ -336,14 +338,17 @@ interface Destination {
 export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv): ItemPathResult {
   // 行き先のスパウト・ベイスンが使う量は、物の通り道で決まる。前の計算の量で計算し直し、変わらなくなるまで繰り返す（TP-PUMP-DEMAND の 3）
   const limit = env.maxFluidPasses ?? MAX_FLUID_PASSES
+  // ベイスンのレシピは、届く物の全部を見て選ぶ。1回目の計算で届いた物を、次の計算で使う（TP-BASIN-SUPPLIED）
   let draws: FluidDraws | null = null
+  let basins: BasinArrivals | null = null
   for (let pass = 1; ; pass++) {
     const log = new AssumptionLog()
-    const tracer: ItemTracer = new ItemTracer({ ...env, log }, draws)
+    const tracer: ItemTracer = new ItemTracer({ ...env, log }, draws, basins)
     const result = tracePorts(ports, tracer, log)
     const next: FluidDraws = tracer.fluidDraws()
     const settled = !tracer.askedDemand || (draws !== null && sameDraws(draws, next))
-    if (settled || pass >= limit) {
+    const basinsSettled = sameBasins(basins, tracer.basinArrivals)
+    if ((settled && basinsSettled) || pass >= limit) {
       if (!settled) {
         env.log.add(
           `行き先のスパウト・ベイスンが使う液体の量が、${pass} 回計算しても決まらないので、最後に計算した量で分けた（決まらなかったものは受け取り続けるとした）`,
@@ -353,7 +358,26 @@ export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv):
       return result
     }
     draws = next
+    basins = tracer.basinArrivals
   }
+}
+
+/** この数の種類の物が届くベイスンは、届く物の全部を見てレシピを選ぶ（TP-BASIN-SUPPLIED） */
+const MIXED_ITEMS = 2
+
+/** 機械のあるベイスンの位置 → 届いた物 → 個/秒 */
+type BasinArrivals = ReadonlyMap<string, ReadonlyMap<string, number>>
+
+/**
+ * 2種類以上の物が届くベイスンに、前の計算と同じ物が同じ数だけ届いたか。1種類だけのベイスンは、前の計算の結果を使わない。
+ * 前の計算で届いていない物は、差が NaN になるので、同じでないとみなす
+ */
+function sameBasins(prior: BasinArrivals | null, now: BasinArrivals): boolean {
+  return [...now].every(([pos, items]) => {
+    if (items.size < MIXED_ITEMS) return true
+    const before = prior?.get(pos)
+    return before?.size === items.size && [...items].every(([item, rate]) => Math.abs(before.get(item)! - rate) <= EPSILON)
+  })
 }
 
 /** 物の入口から順にたどる（traceItemPaths の1回分） */
@@ -486,13 +510,19 @@ class ItemTracer {
   private readonly drawUnknown = new Set<string>()
   /** 位置ごとに、使う量に数えた物の数（個/秒。機械が処理できる数まで） */
   private readonly drawItems = new Map<string, number>()
+  /** この計算で、機械のあるベイスンに届いた物（TP-BASIN-SUPPLIED） */
+  readonly basinArrivals = new Map<string, Map<string, number>>()
   /** 管の計算で、行き先のスパウト・ベイスンが使う量を聞かれた */
   askedDemand = false
 
-  /** prior は前の計算で決まった使う量（1回目は null で、行き先のスパウト・ベイスンは受け取り続けるとする） */
+  /**
+   * prior は前の計算で決まった使う量（1回目は null で、行き先のスパウト・ベイスンは受け取り続けるとする）。
+   * priorBasins は前の計算でベイスンに届いた物（1回目は null で、レシピは届いた物1つだけで選ぶ）
+   */
   constructor(
     private readonly env: ItemPathEnv,
     private readonly prior: FluidDraws | null = null,
+    private readonly priorBasins: BasinArrivals | null = null,
   ) {
     this.arms = findArms(env.bp, env.log)
     this.belts = beltChains(env.bp, env.log)
@@ -580,7 +610,7 @@ class ItemTracer {
         return r ? [...new Set(r.arrivals.filter((a) => a.variant === undefined).map((a) => a.item))] : []
       },
       stepRecipesAt(pos: Vec3): RecipeChoice[] {
-        return byKey.get(posKey(pos))?.recipes.filter((a) => a.assembly !== undefined).map((a) => a.choice) ?? []
+        return byKey.get(posKey(pos))?.recipes.filter((a) => a.assembly !== undefined || a.supplied).map((a) => a.choice) ?? []
       },
     }
   }
@@ -1807,11 +1837,46 @@ class ItemTracer {
       return
     }
     const machine = type === 'mixing' ? 'mechanical_mixer' : 'mechanical_press'
+    const arrived = this.basinArrivals.get(posKey(pos)) ?? new Map<string, number>()
+    this.basinArrivals.set(posKey(pos), arrived.set(flow.item, (arrived.get(flow.item) ?? 0) + flow.rate))
     const gate = this.basinGate(pos)
-    const brew = type === 'mixing' ? this.brewing(pos, flow, gate) : null
+    const supplied = this.suppliedRecipe(pos, type, flow, gate)
+    const brew = type === 'mixing' && !supplied?.choice ? this.brewing(pos, flow, gate) : null
     if (brew === 'stopped') return
-    const outs = this.process(pos, type, flow, machine, rpm, { pos, from }, gate, brew ?? undefined)
+    if (!brew && supplied && !supplied.choice) {
+      this.stop(pos, supplied.reason)
+      return
+    }
+    const picked = brew ?? supplied?.choice ?? undefined
+    if (!brew && supplied?.choice && !supplied.limiting.includes(flow.item)) {
+      this.note(pos, `${flow.item} はレシピ ${supplied.choice.recipe!.id} の材料に使う。できる数は、いちばん足りない材料の ${supplied.limiting.join('・')} で決まる`)
+      return
+    }
+    const outs = this.process(pos, type, flow, machine, rpm, { pos, from }, gate, picked, undefined, !brew && supplied !== null)
     for (const out of outs ?? []) this.basinOutput(pos, state, out)
+  }
+
+  /**
+   * 届く物だけで材料が全部そろうレシピ（TP-BASIN-SUPPLIED）。前の計算で2種類以上の物が届いたベイスンだけで調べる。
+   * どれもベイスンの条件に合わなければ choice は null で、reason がその理由。そろうレシピがなければ null
+   */
+  private suppliedRecipe(
+    pos: Vec3,
+    type: CreateRecipeKind,
+    flow: Flow,
+    gate: RecipeGate,
+  ): { readonly choice: RecipeChoice; readonly limiting: readonly string[] } | { readonly choice: null; readonly reason: string } | null {
+    const arriving = this.priorBasins?.get(posKey(pos))
+    if (!arriving || arriving.size < MIXED_ITEMS) return null
+    const book = this.env.recipes
+    const items = [...arriving.keys()]
+    const recipes = machineRecipes(book, type, this.settings).filter((r) => recipeAccepts(r, flow.item, book) && ingredientsSupplied(r, items, book))
+    const first = recipes.sort(byIngredientCount)[0]
+    if (!first) return null
+    const ids = new Set(recipes.map((r) => r.id))
+    const choice = chooseRecipe(type, [flow.item], book, (r) => ids.has(r.id) && gate.reject(r) === null, this.settings)
+    if (!choice.recipe) return { choice: null, reason: gate.reject(first)! }
+    return { choice, limiting: limitingItems(choice.recipe, arriving, book) }
   }
 
   /**
@@ -2593,6 +2658,7 @@ class ItemTracer {
     gate?: RecipeGate,
     picked?: RecipeChoice,
     step?: SeqStep,
+    supplied = false,
   ): Flow[] | null {
     const book = this.env.recipes
     const addon = typeof type === 'string' ? null : type
@@ -2631,7 +2697,7 @@ class ItemTracer {
     gate?.accepted(recipe)
     // デプロイヤーのレシピの2つ目の材料は手の物で、合うことを確かめてある（TP-DEPLOYER-RECIPE）
     const deployer = machine === 'deployer'
-    if (!deployer && recipe.items.length + recipe.tags.length > 1) {
+    if (!deployer && !supplied && recipe.items.length + recipe.tags.length > 1) {
       this.env.log.add(`レシピ ${recipe.id} のほかの材料は、あるものとした`, pos)
     }
     // 届いた物が k 個の材料に合うなら、k 個で1回（TP-BASIN-COUNT）。処理できる数（届く物の個数）も k 倍
@@ -2667,7 +2733,7 @@ class ItemTracer {
     if (existing) {
       for (const o of outs) addOutput(existing.outputs, o)
     } else {
-      rec.recipes.push({ type: kind, ...inputOf(flow), ...assemblyOf(step), choice, outputs: outs.map((o) => ({ ...o })) })
+      rec.recipes.push({ type: kind, ...inputOf(flow), ...assemblyOf(step), ...(supplied ? { supplied } : {}), choice, outputs: outs.map((o) => ({ ...o })) })
     }
     if (outs.length === 0) {
       // 液体だけができるレシピは、液体をベイスンの出口のタンクに入れる（TP-BASIN-FLUID-RESULT）

@@ -430,13 +430,13 @@ describe('ポンプ（#284）', () => {
 
 describe('ホースプーリー（#284）', () => {
   /** スパウト (0,6,0) ← ポンプ (1,6,0) ← ホースプーリー (2,6,0)。真下に below を上から並べる */
-  const pulley = (props: Record<string, string>, data?: ReturnType<typeof nbt.compound>, below: Piece[] = []) => {
+  const pulley = (props: Record<string, string>, data?: ReturnType<typeof nbt.compound>, below: Piece[] = [], rpm: number | null = 32) => {
     const fx = blueprintFixture({ size: [3, 7, 1] })
       .place([0, 6, 0], 'create:spout')
       .place([1, 6, 0], 'create:mechanical_pump', WEST_PUMP)
       .place([2, 6, 0], 'create:hose_pulley', props, data)
     below.forEach(([id, p], i) => fx.place([2, 5 - i, 0], id, p ?? {}))
-    return spoutFluid(fx.toBlueprint(), [0, 6, 0], () => 32, undefined, ranges).fluid
+    return spoutFluid(fx.toBlueprint(), [0, 6, 0], (p) => (p[0] === 2 ? rpm : 32), undefined, ranges).fluid
   }
   let ranges = DEFAULT_FLUID_RANGES
   const NORTH = { facing: 'north', waterlogged: 'false' }
@@ -452,6 +452,17 @@ describe('ホースプーリー（#284）', () => {
     expect(pulley(NORTH)).toBeNull()
     expect(pulley(NORTH, undefined, [['minecraft:water', { level: '2' }]])).toBeNull()
     expect(pulley(NORTH, undefined, [['minecraft:oak_slab', { type: 'bottom', waterlogged: 'true' }]])).toBe('minecraft:water')
+  })
+
+  it('[TP-SPOUT-HOSE-PULLEY] ホースは回転が正のとき下り、負なら上がるので吸わない。止まっていれば、保存した長さの先だけ（#376）', () => {
+    const air: Piece = ['minecraft:air']
+    const offset = (value: number) => nbt.compound({ Offset: nbt.compound({ Value: nbt.float(value) }) })
+    expect(pulley(NORTH, undefined, [WATER], -32)).toBeNull()
+    expect(pulley(NORTH, undefined, [WATER], null)).toBe('minecraft:water')
+    expect(pulley(NORTH, undefined, [WATER], 0)).toBeNull()
+    expect(pulley(NORTH, offset(1.5), [air, WATER], 0)).toBe('minecraft:water')
+    expect(pulley(NORTH, offset(1), [air, WATER], 0)).toBeNull()
+    expect(pulley(NORTH, offset(3), [air, WATER], 0)).toBeNull()
   })
 
   it('[TP-SPOUT-HOSE-PULLEY] 真下を見る深さは設定の hosePulleyRange（#284）', () => {
