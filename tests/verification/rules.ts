@@ -182,7 +182,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-DEPLOYER-RECIPE': tp('kinetics/deployer/DeployerBlockEntity.java の getRecipe、DeployerRecipeSearchEvent.java の addRecipe、BeltDeployerCallbacks.java の onItemReceived（PASS）', ABD),
   'TP-SEQ-READ': tp('processing/sequenced/SequencedAssemblyRecipeSerializer.java の readFromJson、SequencedRecipe.java の fromJson、SequencedAssemblyRecipe.java のコンストラクタ（loops = 5。6.0 は CODEC の loops = 1）'),
   'TP-SEQ-STEP': tp('processing/sequenced/SequencedAssemblyRecipe.java の getRecipe・appliesTo・getNextRecipe・getStep、SawBlockEntity.java の getRecipes、MechanicalPressBlockEntity.java の getRecipe、FillingBySpout.java、DeployerBlockEntity.java の getRecipe', ABD),
-  'TP-SEQ-RESULT': tp('processing/sequenced/SequencedAssemblyRecipe.java の advance・rollResult'),
+  'TP-SEQ-RESULT': tp('processing/sequenced/SequencedAssemblyRecipe.java の advance・rollResult', ABD),
   'TP-BREWING-MIX': tp('kinetics/mixer/MechanicalMixerBlockEntity.java の getMatchingRecipes（allowBrewingInMixer）、fluids/potion/PotionMixingRecipes.java の createRecipes（熱する・1 バケツ）、組み合わせは Minecraft の PotionBrewing', ABD),
   'TP-BREWING-MODDED': tp(
     'fluids/potion/PotionMixingRecipes.java の createRecipes（POTION_MIXES と、0.5.1 は porting_lib の BrewingRecipeRegistry、6.0 は NeoForge の BrewingRecipe）。Create Astral の jar（Naturalist・Hephaestus・Yttr・MoreJS）のクラスファイルを読んだ。読めないことを仮定に載せるのはこのアプリの決めごと',
