@@ -1,0 +1,148 @@
+// 機械1台ずつの、処理できる数を測る設計図（docs/create-verification.md「続けて動かしたときの数」）。
+// 入口からは処理できるより多くの物を流し、出口のチェストに1分あたり何個届くかを、画面なしのサーバーで数える。
+
+import type { Vec3 } from '../../../src/domain/vec3'
+import type { BlueprintFixture } from '../blueprintFixture'
+import { burner } from './conditionRigs/processing'
+import { arm, belt, chest, chute, cog, creativeMotor, deployer, feed, feedStacks, input, saw, STACKS, type FactoryRig } from './lineParts'
+import { rig, W } from './rigHelpers'
+
+type Place = (fx: BlueprintFixture, pos: Vec3) => BlueprintFixture
+
+/** ベルト (y=1) の x=5 の2段上に機械を置く。stacks は、真鍮のファンネルで一度に載せる数の上限（0 なら安山岩のファンネルで1個ずつ） */
+function overBelt(machine: Place, rpm: number, beltRpm: number, stacks = 0): BlueprintFixture {
+  const fx = rig().size([10, 7, 5])
+  belt(fx, [1, 1, 2], [7, 1, 2])
+  if (stacks > 0) feedStacks(fx, [2, 2, 2], 'south', stacks)
+  else feed(fx, [2, 2, 2], 'south')
+  creativeMotor(fx, [1, 1, 3], 'north', beltRpm)
+  creativeMotor(machine(fx, [5, 3, 2]), [5, 3, 3], 'north', rpm)
+  return chest(chute(fx, [8, 1, 2]), [8, 0, 2])
+}
+
+const press: Place = (fx, pos) => fx.place(pos, 'create:mechanical_press', { facing: 'north' })
+
+/** 板材を上のチェストから補うデプロイヤー */
+const planker: Place = (fx, [x, y, z]) => chest(chute(deployer(fx, [x, y, z], 'minecraft:oak_planks'), [x, y + 1, z]), [x, y + 2, z])
+
+/** ベルトから 64 個ずつベイスンに入れ、2段上のプレスで圧縮し、下のベルトへ出す。鉄塊 9 個 → 鉄インゴット */
+function compactor(rpm: number): BlueprintFixture {
+  const fx = rig().size([11, 6, 5])
+  feedStacks(belt(fx, [1, 2, 2], [3, 2, 2]), [2, 3, 2], 'south')
+  creativeMotor(fx, [1, 2, 3], 'north', 128)
+  creativeMotor(press(fx.place([4, 2, 2], 'create:basin', { facing: 'east' }), [4, 4, 2]), [4, 4, 3], 'north', rpm)
+  belt(fx, [5, 1, 2], [7, 1, 2])
+  creativeMotor(fx, [7, 1, 3], 'north', 128)
+  return chest(chute(fx, [8, 1, 2]), [8, 0, 2])
+}
+
+/** 粉砕ホイール1組。chests なら上のチェストからシュートで、でなければベルトから1個ずつ入れる。できた物は下のシュートでチェストへ */
+function crushers(rpm: number, single: boolean): BlueprintFixture {
+  const fx = rig().size([9, 9, 6])
+  fx.place([4, 3, 2], 'create:crushing_wheel', { axis: 'z' })
+    .place([5, 3, 2], 'create:crushing_wheel_controller', { facing: 'down', valid: 'true' })
+    .place([6, 3, 2], 'create:crushing_wheel', { axis: 'z' })
+  creativeMotor(fx, [4, 3, 3], 'north', rpm)
+  creativeMotor(fx, [6, 3, 3], 'north', -rpm)
+  chest(chute(chute(fx, [5, 2, 2]), [5, 1, 2]), [5, 0, 2])
+  if (!single) return chest(chute(fx, [5, 4, 2]), [5, 5, 2])
+  feed(belt(chute(chute(fx, [5, 6, 2]), [5, 5, 2]), [1, 6, 2], [4, 6, 2]), [2, 7, 2], 'south')
+  return chute(creativeMotor(fx, [1, 6, 3], 'north', 128), [5, 4, 2])
+}
+
+function millstone(rpm: number): BlueprintFixture {
+  const fx = rig().size([5, 7, 5])
+  chest(chute(fx.place([2, 2, 2], 'create:millstone', {}), [2, 3, 2]), [2, 4, 2])
+  creativeMotor(cog(fx, [3, 2, 2], 'y'), [3, 1, 2], 'up', rpm)
+  return chest(chute(fx, [2, 1, 2]), [2, 0, 2])
+}
+
+function sawLine(rpm: number): BlueprintFixture {
+  const fx = rig().size([10, 5, 5])
+  feed(belt(fx, [1, 1, 2], [3, 1, 2]), [2, 2, 2], 'south')
+  creativeMotor(fx, [1, 1, 3], 'north', 128)
+  creativeMotor(saw(fx, [4, 1, 2], 'minecraft:stripped_oak_log'), [4, 1, 3], 'north', -rpm)
+  belt(fx, [5, 1, 2], [7, 1, 2])
+  creativeMotor(fx, [5, 1, 3], 'north', 128)
+  return chest(chute(fx, [8, 1, 2]), [8, 0, 2])
+}
+
+/** ベルト → デポ → アーム → チェスト1つ */
+function armLine(rpm: number, stacks: boolean): BlueprintFixture {
+  const fx = rig().size([11, 5, 6])
+  const load = stacks ? feedStacks : feed
+  load(belt(fx, [1, 1, 2], [4, 1, 2]), [2, 2, 2], 'south')
+  creativeMotor(fx, [1, 1, 3], 'north', 128)
+  arm(fx.place([5, 1, 2], 'create:depot', W), [7, 1, 2], [5, 1, 2], [[9, 1, 2]])
+  return creativeMotor(cog(fx, [7, 1, 3], 'y'), [7, 0, 3], 'up', rpm)
+}
+
+/** 銅と亜鉛から真鍮。ベイスンの東西から 64 個ずつ入れる */
+function mixer(rpm: number): BlueprintFixture {
+  const fx = rig().size([12, 7, 8])
+  feedStacks(belt(fx, [1, 2, 3], [4, 2, 3]), [2, 3, 3], 'south')
+  creativeMotor(fx, [1, 2, 4], 'north', 128)
+  feedStacks(belt(fx, [9, 2, 3], [6, 2, 3]), [8, 3, 3], 'south')
+  creativeMotor(fx, [9, 2, 4], 'north', -128)
+  burner(fx, [5, 1, 3], 'kindled').place([5, 2, 3], 'create:basin', { facing: 'south' }).place([5, 4, 3], 'create:mechanical_mixer', {})
+  creativeMotor(cog(fx, [5, 4, 2], 'y'), [5, 5, 2], 'down', rpm)
+  belt(fx, [5, 1, 4], [9, 1, 4])
+  creativeMotor(fx, [9, 1, 5], 'north', 256)
+  return chest(chute(fx, [10, 1, 4]), [10, 0, 4])
+}
+
+const FIRST: Vec3 = [2, 2, 1]
+const belts = (id: string, title: string, build: () => BlueprintFixture, item: string, rate?: number): FactoryRig => ({ id, title, build, ports: [input(FIRST, item, rate)] })
+const crush = (rpm: number, single: boolean): FactoryRig => ({
+  id: `rate-crusher-${rpm}-${single ? 'single' : 'stack'}`,
+  title: `粉砕ホイール ${rpm} RPM、${single ? '1個ずつ' : 'まとめて'}`,
+  build: () => crushers(rpm, single),
+  ports: [single ? input([2, 7, 1], 'minecraft:raw_iron') : input([5, 5, 2], 'minecraft:raw_iron', STACKS)],
+  chance: ['create:experience_nugget'],
+  batch: { 'create:crushed_raw_iron': 64, 'create:experience_nugget': 64 },
+})
+const deploy = (rpm: number, beltRpm: number): FactoryRig => ({
+  id: `rate-deployer-${rpm}-belt-${beltRpm}`,
+  title: `ベルトの上のデプロイヤー ${rpm} RPM、ベルト ${beltRpm} RPM`,
+  build: () => overBelt(planker, rpm, beltRpm),
+  ports: [input(FIRST, 'create:shaft'), input([5, 5, 2], 'minecraft:oak_planks')],
+})
+const pressing = (rpm: number, beltRpm: number, stacks: boolean): FactoryRig =>
+  belts(`rate-press-${rpm}-belt-${beltRpm}${stacks ? '-stack' : ''}`, `ベルトの上のプレス ${rpm} RPM、ベルト ${beltRpm} RPM${stacks ? '、まとめて' : ''}`, () => overBelt(press, rpm, beltRpm, stacks ? 64 : 0), 'minecraft:iron_ingot', stacks ? STACKS : undefined)
+
+export const RATE_RIGS: readonly FactoryRig[] = [
+  pressing(32, 128, false),
+  pressing(128, 16, false),
+  pressing(256, 64, false),
+  pressing(128, 64, true),
+  deploy(32, 128),
+  deploy(128, 16),
+  deploy(256, 64),
+  ...[64, 128, 256].map((rpm) => ({
+    id: `rate-mixer-${rpm}`,
+    title: `ミキサー ${rpm} RPM`,
+    build: () => mixer(rpm),
+    ports: [input([2, 3, 2], 'minecraft:copper_ingot'), input([8, 3, 2], 'create:zinc_ingot')],
+  })),
+  { id: 'rate-compact-64', title: 'ベイスンの上のプレス 64 RPM', build: () => compactor(64), ports: [input([2, 3, 1], 'minecraft:iron_nugget', STACKS)] },
+  { id: 'rate-compact-256', title: 'ベイスンの上のプレス 256 RPM', build: () => compactor(256), ports: [input([2, 3, 1], 'minecraft:iron_nugget', STACKS)] },
+  crush(64, true),
+  crush(64, false),
+  crush(256, false),
+  crush(128, true),
+  ...[32, 128].map((rpm) => ({
+    id: `rate-millstone-${rpm}`,
+    title: `石臼 ${rpm} RPM`,
+    build: () => millstone(rpm),
+    ports: [input([2, 4, 2], 'minecraft:wheat')],
+    chance: ['minecraft:wheat_seeds', 'create:wheat_flour'],
+  })),
+  belts('rate-saw-32', 'ソー 32 RPM', () => sawLine(32), 'minecraft:oak_log'),
+  belts('rate-saw-128', 'ソー 128 RPM', () => sawLine(128), 'minecraft:oak_log'),
+  belts('rate-arm-32-single', '機械アーム 32 RPM、1個ずつ', () => armLine(32, false), 'minecraft:cobblestone'),
+  belts('rate-arm-128-single', '機械アーム 128 RPM、1個ずつ', () => armLine(128, false), 'minecraft:cobblestone'),
+  belts('rate-arm-64-stack', '機械アーム 64 RPM、まとめて', () => armLine(64, true), 'minecraft:cobblestone', STACKS),
+  belts('rate-funnel-1', '安山岩のファンネルからベルトへ', () => overBelt((fx) => fx, 16, 256), 'minecraft:cobblestone', STACKS),
+  belts('rate-funnel-4', '真鍮のファンネル（4 個まで）からベルトへ', () => overBelt((fx) => fx, 16, 256, 4), 'minecraft:cobblestone', STACKS),
+  belts('rate-belt-16', 'ベルト 16 RPM', () => overBelt((fx) => fx, 16, 16), 'minecraft:cobblestone'),
+]

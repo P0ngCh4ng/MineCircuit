@@ -156,6 +156,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
       rpmAt,
       bulkPressing: values.bulkPressing().value,
       bulkCutting: values.bulkCutting().value,
+      extractionTimer: values.extractionTimer().value,
       fluidRanges: ranges,
       pipesPlaceFluidSources: values.pipesPlaceFluidSources().value,
       recipeSettings: values.recipeSettings(),

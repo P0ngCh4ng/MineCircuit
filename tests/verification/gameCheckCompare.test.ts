@@ -1,7 +1,7 @@
 // scripts/gameCheck/compare.mjs（ゲームの値と期待値の比べ方）のテスト。サーバーは使わない。
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
-import { compareItems, compareLoaded, compareMotors, compareRig, itemsIn, madeFluidsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
+import { compareFlow, compareItems, compareLoaded, compareMotors, compareRig, countsIn, itemsIn, madeFluidsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
 import { prepareCommands } from '../../scripts/gameCheck/prepare.mjs'
 
@@ -140,6 +140,19 @@ describe('ゲームの値との比較', () => {
     expect(compareLoaded({ pos: [1, 1, 1], radius: 1 }, [5, -3], around)).toEqual([])
     expect(compareLoaded({ pos: [1, 1, 1], radius: 0 }, [5, -3], [...around.slice(4, 5), 'ほかの行'])).toEqual([])
     expect(compareLoaded({ pos: [1, 1, 1], radius: 2 }, [5, -3], around)).toHaveLength(1)
+  })
+
+  it('流し続けた設計図は、届いた物の種類と、1分あたりの個数で比べる。差は 5% まで', () => {
+    const chest = (n: number) => countsIn(`{Items: [{Slot: 0b, id: "a:b", Count: ${n}b}, {count: 6, Slot: 1b, id: "a:b"}], id: "minecraft:chest"}`)
+    expect([...chest(10)]).toEqual([['a:b', 16]])
+    const go = (rates: Record<string, number>, made: number, more = {}) => compareFlow({ pos: [1, 2, 3], rates, ...more }, chest(10), chest(10 + made), 2).differ
+    expect(go({ 'a:b': 50 }, 100)).toEqual([])
+    expect(go({ 'a:b': 50 }, 106)).toEqual([])
+    expect(go({ 'a:b': 50 }, 107)).toHaveLength(1)
+    expect(go({ 'a:b': 50 }, 107, { batch: { 'a:b': 8 } })).toEqual([])
+    expect(go({ 'a:b': 50 }, 120, { chance: ['a:b'] })).toEqual([])
+    expect(go({}, 100)).toEqual(['(1, 2, 3) に、計算にない a:b が届いた'])
+    expect(go({ 'a:b': 50, 'a:c': 1 }, 100)).toEqual(['(1, 2, 3) に a:c が届かない。計算は 1.0 個/分'])
   })
 
   it('物の並び順は見ない。計算が挙げた物の一部だけが届いたときは、違いと分ける', () => {

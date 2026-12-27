@@ -121,6 +121,46 @@ export function itemsIn(tag) {
   return [...ids].sort()
 }
 
+/** 生データの中にある物の ID → 個数の合計。物の NBT の中の物は数えない */
+export function countsIn(tag) {
+  const counts = new Map()
+  const visit = (c) => {
+    if (c.key === 'Filter') return
+    const id = /(?:^|, )id: "([^"]+)"/.exec(c.own)?.[1]
+    const count = /(?:^|, )[Cc]ount: (\d+)/.exec(c.own)?.[1]
+    if (id === undefined || count === undefined) return c.children.forEach(visit)
+    if (Number(count) > 0 && id !== 'minecraft:air') counts.set(id, (counts.get(id) ?? 0) + Number(count))
+  }
+  visit(compoundsOf(tag))
+  return counts
+}
+
+/** 1分あたりの個数で許す差（docs/verification.md「完了の基準」） */
+const RATE_TOLERANCE = 0.05
+
+/**
+ * 物を流し続けた設計図の、出口の入れ物1つを比べる。output は {pos, rates: {物: 1分あたりの個数}}、before と after は countsIn の結果、minutes は間の時間。
+ * 種類は、測り終えたときに入っている物で比べる。chance の物は確率で決まるので、個数のばらつき（標準偏差の3倍）も許す
+ */
+export function compareFlow(output, before, after, minutes) {
+  const at = `(${output.pos.join(', ')})`
+  const rows = []
+  const differ = []
+  for (const item of [...new Set([...Object.keys(output.rates), ...after.keys()])].sort()) {
+    const calc = output.rates[item] ?? 0
+    const made = (after.get(item) ?? 0) - (before.get(item) ?? 0)
+    const game = made / minutes
+    // 数えた間の端数（1回に届く山）の分も許す
+    const slack = calc * RATE_TOLERANCE + (output.batch?.[item] ?? 1) / minutes + (output.chance?.includes(item) ? (3 * Math.sqrt(calc * minutes)) / minutes : 0)
+    rows.push({ pos: output.pos, item, calc, game })
+    if (!after.has(item)) differ.push(`${at} に ${item} が届かない。計算は ${calc.toFixed(1)} 個/分`)
+    else if (!(item in output.rates)) differ.push(`${at} に、計算にない ${item} が届いた`)
+    else if (Math.abs(game - calc) > slack) differ.push(`${at} の ${item}：ゲーム ${game.toFixed(1)} 個/分、計算 ${calc.toFixed(1)} 個/分`)
+  }
+  if (rows.length === 0) differ.push(`${at} に何も届かない。計算でも届かないので、設計図を直す`)
+  return { rows, differ }
+}
+
 /**
  * 物を落とした回を比べる。itemsAt(pos) は、その位置の入れ物に一度でも入った物。
  * 計算が2種類以上の物を挙げた入れ物に、その一部だけが届いたときは、違いと分けて partial に出す
