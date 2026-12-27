@@ -85,6 +85,8 @@ const COLUMNS: readonly Column[] = [
     rpm: 128,
     branch: (fx, pos) => void fx.place(pos, 'create:fluid_tank', { bottom: 'true', top: 'true', shape: 'window', light_level: '0' }, tankData('create:fluid_tank', 'minecraft:water')),
   },
+  { label: '押す側を、下に何もないスパウトと分ける（満杯になると受け取らない）', rpm: 128, branch: (fx, pos) => void fx.place(pos, 'create:spout', {}) },
+  { label: '押す側を、上に機械のないベイスンと分ける（満杯になると受け取らない）', rpm: 128, branch: (fx, pos) => void fx.place(pos, 'create:basin', { facing: 'down' }) },
   { label: '溶岩は受け取らない', rpm: 128, fluid: 'minecraft:lava' },
 ]
 
@@ -109,7 +111,7 @@ export const BOILER_FLOW_RIGS: readonly TestRig[] = [
     id: 'power-6-boiler-flow',
     issue: 376,
     title: 'ボイラー：ポンプが送る水の量で段階が決まる。管の分かれ方と、行き先の分け合い',
-    rules: ['ST-RUN-BOILER-WATER-FLOW', 'TP-PUMP-FLOW', 'TP-PUMP-PRESSURE', 'TP-PUMP-SHARE', 'TP-PUMP-BOILER-SINK'],
+    rules: ['ST-RUN-BOILER-WATER-FLOW', 'TP-PUMP-FLOW', 'TP-PUMP-PRESSURE', 'TP-PUMP-SHARE', 'TP-PUMP-DEMAND', 'TP-PUMP-BOILER-SINK'],
     build,
     calc: (bp: Blueprint, ctx: CalcContext) => runCreateStress(bp, { ...ctx, mode: 'running' }),
     steps: ['蒸気エンジンの東の軸が回るかを見る。ゴーグルでボイラーの水の段階と、軸の回転数・容量を読む'],

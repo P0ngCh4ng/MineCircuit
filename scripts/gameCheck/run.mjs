@@ -211,7 +211,7 @@ try {
     const r = placements[i].rig
     const o = rigOrigin(i)
     const from = log.length
-    for (const b of r.machine ? [...r.blocks, r.machine] : r.blocks) {
+    for (const b of [...r.blocks, ...(r.machine ? [r.machine] : []), ...(r.gone ?? [])]) {
       const at = b.pos.map((v, k) => v + o[k]).join(' ')
       send(`execute if block ${at} ${b.id} run data get block ${at}`)
       // 蒸気エンジンにつながった軸は、別のブロックに変わる

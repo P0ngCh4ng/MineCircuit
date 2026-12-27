@@ -13,7 +13,7 @@ const input = (id: string, pos: Vec3, item: string): VirtualPort => ({ ...itemIn
 const stack = (item: string): RawNbt => nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) })
 
 /** 下を向いたデプロイヤー。手に held を1個持ち、フィルターは filter */
-function deployer(fx: BlueprintFixture, pos: Vec3, held: string, filter: string | null = null): BlueprintFixture {
+export function deployer(fx: BlueprintFixture, pos: Vec3, held: string, filter: string | null = null): BlueprintFixture {
   const data = nbt.compound({
     id: nbt.string('create:deployer'),
     Mode: nbt.string('USE'),

@@ -68,7 +68,7 @@ import {
   type SpoutFluid,
 } from './spoutDrain'
 import type { PipedSupply, PipeNote } from './pipePressure'
-import { bucketFluids, POTION_FLUID, stillFluid } from './fluidIds'
+import { bucketFluids, MILK_FLUID, POTION_FLUID, stillFluid } from './fluidIds'
 import {
   CRAFTER_ID,
   crafterCovered,
@@ -100,7 +100,7 @@ import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
 import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './itemReceivers'
-import { createVersionOf } from './createVersion'
+import { createVersionOf, type CreateVersion } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
 import { itemLabel } from './itemVariant'
@@ -1131,7 +1131,7 @@ class ItemTracer {
     let limit: PipedLimit | null = null
     if (proc) {
       // 抜いた液体はタンク（1500 mB）に入る。抜く管がなければ、満杯になって物が止まる（TP-JAM-DRAIN）
-      const outlet = drainOutlet(this.env.bp, pos, this.env.rpmAt, this.env.fluidRanges, this.pipeExtras(), drainedFluid(proc, flow.item))
+      const outlet = drainOutlet(this.env.bp, pos, this.env.rpmAt, this.env.fluidRanges, this.pipeExtras(), drainedFluid(proc, flow.item, createVersionOf(this.env.bp)))
       this.logPipeNotes(outlet.pipeNotes)
       for (const u of outlet.unknownFilters) this.env.log.add(`${u.text}ので、抜いた液体を通すとした`, u.pos)
       if (!outlet.connected) {
@@ -3377,14 +3377,15 @@ function travelSeconds(distance: number, speed: number): number {
 }
 
 /**
- * アイテムドレインが抜く液体（TP-SMART-PIPE-DRAIN の 2）。ポーションは薬の液体、液体のバケツはその液体（表にあり1つに決まるもの）、
+ * アイテムドレインが抜く液体（TP-SMART-PIPE-DRAIN の 2）。ポーションは薬の液体、液体のバケツはその液体（表にあるもの。牛乳は版で決まる）、
  * レシピはできる液体の1つ目。決まらなければ null
  */
-function drainedFluid(proc: FluidProcess, item: string): DrainedFluid | null {
+function drainedFluid(proc: FluidProcess, item: string, version: CreateVersion): DrainedFluid | null {
   if (proc.drained === 'bottle') return { fluid: POTION_FLUID }
   if (proc.drained === 'bucket') {
     const b = bucketFluids(item)
-    return b && !b.assumed && b.fluids.length === 1 ? { fluid: b.fluids[0]! } : null
+    if (!b || b.assumed) return null
+    return { fluid: b.fluids.length > 1 ? MILK_FLUID[version] : b.fluids[0]! }
   }
   const first = proc.recipe.fluidResults?.[0]
   return first === undefined ? null : { fluid: stillFluid(first) }

@@ -135,7 +135,7 @@ export function skipReason(rig, known) {
 /** 応力の値が同じか。計算は小数2桁に丸めて出し、ゲームは float で持つ */
 const near = (game, calc) => Math.abs(game - calc) <= 0.01 + Math.abs(calc) * 1e-6
 
-/** 試験台1つを比べる。expected.blocks は {pos, id, rpm, overloaded, stress, capacity}、expected.machine は {pos, id, recipe}（ないこともある）。breaks は、ゲームでブロックが壊れると計算が出したか */
+/** 試験台1つを比べる。expected.blocks は {pos, id, rpm, overloaded, stress, capacity}、expected.machine は {pos, id, recipe}（ないこともある）。gone は、壊れて残らないと計算が出したブロックの {pos, id}（ないこともある）。breaks は、ゲームでブロックが壊れると計算が出したか */
 export function compareRig(expected, measured) {
   if (expected.breaks) {
     // 壊れたあとの回転数は、どこから壊れたかで変わる。壊れたかだけを比べる
@@ -160,6 +160,10 @@ export function compareRig(expected, measured) {
     compared += 2
     if (!near(got.stress, b.stress)) differ.push(`${at}：応力はゲーム ${got.stress} SU、計算 ${b.stress} SU`)
     if (!near(got.capacity, b.capacity)) differ.push(`${at}：供給はゲーム ${got.capacity} SU、計算 ${b.capacity} SU`)
+  }
+  for (const { pos, id } of expected.gone ?? []) {
+    compared++
+    if (measured.has(pos.join())) differ.push(`${id}（${pos.join(', ')}）：計算は「壊れて残らない」。ゲームでは残っている`)
   }
   // Custom Machinery の機械は、動かしているレシピを比べる
   if (expected.machine) {

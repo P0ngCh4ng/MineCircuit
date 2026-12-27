@@ -18,6 +18,7 @@ import { BURNER_FUEL_RIGS } from './burnerFuel'
 import { CONTAINER_RIGS } from './containers'
 import { RECIPE_RIGS } from './recipes'
 import { ITEM_DRAIN_RIGS } from './itemDrains'
+import { STOPPED_RIGS } from './stopped'
 import { SPOUT_LINE_RIGS } from './spoutLines'
 import type { TestRig } from '../rigHelpers'
 
@@ -42,4 +43,5 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...ITEM_OUTPUT_RIGS,
   ...FILTER_RIGS,
   ...KINETIC_LINK_RIGS,
+  ...STOPPED_RIGS,
 ]

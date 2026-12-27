@@ -1,6 +1,8 @@
 // 液体の ID の決まり（docs/create-throughput.md「スパウト」の液体の名前、TP-SPOUT-BUCKET、TP-SMART-FLUID-PIPE）。
 // 流れる液体を水源の ID にする所と、液体とバケツの対応を、スパウト・ドレインとスマートな液体の管で使う。
 
+import type { CreateVersion } from './createVersion'
+
 /** 薬の液体の ID */
 export const POTION_FLUID = 'create:potion'
 
@@ -33,6 +35,9 @@ export const FLUID_BUCKETS: Readonly<Record<string, string>> = {
   'create:honey': 'create:honey_bucket',
   'create:chocolate': 'create:chocolate_bucket',
 }
+
+/** 牛乳の液体（TP-SMART-PIPE-DRAIN）。Create 6 は NeoForge の牛乳、0.5.1 は Fabric の milk-lib の牛乳 */
+export const MILK_FLUID: Readonly<Record<CreateVersion, string>> = { '6.0': 'minecraft:milk', '0.5.1': 'milk:still_milk' }
 
 /** 生き物を入れた水のバケツ */
 const MOB_BUCKETS = new Set(

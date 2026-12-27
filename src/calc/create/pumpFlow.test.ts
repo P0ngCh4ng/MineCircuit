@@ -244,8 +244,13 @@ describe('アイテムドレイン（TP-ITEM-DRAIN-RATE）', () => {
     // 抜くレシピのできる液体（流れる液体は水源にする）で照らす。溶岩だけを通す管は、水を通さない
     const wetJar = book(recipe('x:empty_wet_jar', 'emptying', 'x:wet_jar', 'x:empty_jar', { fluidResults: ['minecraft:flowing_water'] }))
     expect(trace(fx('minecraft:lava_bucket'), [port([0, 0, 0], 'x:wet_jar')], { '0,0,2': 16 }, wetJar).result.issues[0]?.message).toContain('抜いた液体を通さないスマートな液体の管の先は数えない')
-    // 牛乳のバケツは、牛乳の液体が2つ（Forge と Fabric）あって決まらないので、通すとする
-    expect(messages(trace(fx('minecraft:lava_bucket'), [port([0, 0, 0], 'minecraft:milk_bucket')], { '0,0,2': 16 }, null).log)).toContain(
+    // 牛乳のバケツから抜く液体は、版で決まる。溶岩だけを通す管は、牛乳を通さない
+    for (const v of [2975, 3955]) {
+      expect(trace(fx('minecraft:lava_bucket').dataVersion(v), [port([0, 0, 0], 'minecraft:milk_bucket')], { '0,0,2': 16 }, null).result.issues[0]?.message, String(v)).toContain('抜いた液体を通さないスマートな液体の管の先は数えない')
+      expect(trace(fx('minecraft:milk_bucket').dataVersion(v), [port([0, 0, 0], 'minecraft:milk_bucket')], { '0,0,2': 16 }, null).result.issues.filter((i) => i.message.includes('物がここで止まり')), String(v)).toEqual([])
+    }
+    // 表にない Mod のバケツから抜く液体は決まらないので、通すとする
+    expect(messages(trace(fx('minecraft:lava_bucket'), [port([0, 0, 0], 'x:oil_bucket')], { '0,0,2': 16 }, null).log)).toContain(
       'アイテムドレインから液体を抜く管のスマートな液体の管は、抜いた液体を通すとした',
     )
   })
