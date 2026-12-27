@@ -602,6 +602,9 @@ describe('動かしたとき：蒸気エンジンの軸と向き', () => {
     f.place([2, 1, 1], 'create:steam_engine', { face: 'wall', facing: 'east', waterlogged: 'false' })
     f.place([4, 1, 1], 'create:shaft', { axis: 'y', waterlogged: 'false' })
     expect(evaluate(f.toBlueprint()).speed([4, 1, 1])).toBe(64)
+    // ゲームでは powered_shaft に変わるので、設定で軸に付けた応力は数えない
+    const config = readCreateServerConfig(['[kinetics.stressValues.v2.impact]', 'shaft = 1.0'].join('\n'), 'create-server.toml')
+    expect(evaluate(f.toBlueprint(), 'running', config).ev.networks.map((n) => n.stress)).toEqual([0])
     const g = blueprintFixture({ size: [5, 6, 3] })
     boiler(g)
     g.place([2, 1, 1], 'create:steam_engine', { face: 'wall', facing: 'east', waterlogged: 'false' })

@@ -18,9 +18,9 @@ export function writeDataPack(out: string, name: string, files: Readonly<Record<
   return datapacks
 }
 
-/** saves/ だけを、書き出し先のフォルダから読む（サーバーのフォルダに saves/ はない） */
-export function withSaves(base: FileSource, saves: FileSource): FileSource {
-  const of = (path: string) => (path === 'saves' || path.startsWith('saves/') ? saves : base)
+/** saves/ と、paths のファイルだけを、書き出し先のフォルダから読む（サーバーのフォルダに saves/ はない） */
+export function withSaves(base: FileSource, saves: FileSource, paths: readonly string[] = []): FileSource {
+  const of = (path: string) => (path === 'saves' || path.startsWith('saves/') || paths.includes(path) ? saves : base)
   return {
     list: async (dir) => (dir === '' ? [...(await base.list(dir)), 'saves/'] : of(dir).list(dir)),
     read: (path) => of(path).read(path),

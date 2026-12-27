@@ -13,7 +13,9 @@ export interface ServerConfigLookup {
 
 /**
  * 1. saves/<ワールド>/serverconfig/<名前>（複数あれば名前順で先頭）
- * 2. defaultconfigs/<名前>
+ * 2. config/<名前>（NeoForge 21.1 は、全部のワールドの設定をここに作り、ワールドの設定ファイルがあればそちらを使う。
+ *    1.20 までの Forge と 1.18.2 の Fabric は、ここにサーバー設定を作らない）
+ * 3. defaultconfigs/<名前>
  * ゲームが実際に使うのはワールドの設定ファイル（足りない項目を初期値で補ったもの）なので、そちらを先に使う。
  * defaultconfigs/ は新しいワールドに写されるもとで、古い形のまま残っていることがある（docs/create-stress.md「Create Astral の設定」）
  */
@@ -27,9 +29,11 @@ export async function findServerConfig(pack: CalcModpack | null, name: string): 
   }
   if (found.length > 0) return { file: found[0]!, candidates: found.map((f) => f.path) }
 
-  const path = `defaultconfigs/${name}`
-  const text = await pack.config(path)
-  return text === null ? { file: null, candidates: [] } : { file: { path, text }, candidates: [path] }
+  for (const path of [`config/${name}`, `defaultconfigs/${name}`]) {
+    const text = await pack.config(path)
+    if (text !== null) return { file: { path, text }, candidates: [path] }
+  }
+  return { file: null, candidates: [] }
 }
 
 async function listDirs(pack: CalcModpack, dir: string): Promise<string[]> {

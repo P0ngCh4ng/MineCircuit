@@ -13,6 +13,13 @@ describe('ワールドごとの設定ファイルを探す', () => {
     expect(r).toEqual({ file: { path: 'saves/a/serverconfig/x.toml', text: 'A' }, candidates: ['saves/a/serverconfig/x.toml', 'saves/b/serverconfig/x.toml'] })
   })
 
+  it('ワールドになければ、NeoForge が作る config/ を defaultconfigs/ より先に使う', async () => {
+    const files = { 'config/x.toml': 'C', 'defaultconfigs/x.toml': 'D' }
+    expect((await findServerConfig(pack(files), 'x.toml')).file).toEqual({ path: 'config/x.toml', text: 'C' })
+    const world = { ...files, 'saves/a/serverconfig/x.toml': 'A' }
+    expect((await findServerConfig(pack(world, async () => ['a/']), 'x.toml')).file?.text).toBe('A')
+  })
+
   it('ワールドになければ defaultconfigs/ を使い、どこにもなければ null', async () => {
     const missing = async (): Promise<string[]> => {
       throw new Error('ない')
