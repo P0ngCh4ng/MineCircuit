@@ -582,7 +582,8 @@ describe('物の通り道', () => {
       .place([1, 0, 0], 'create:depot')
       .place([3, 1, 0], 'create:basin', { facing: 'down' })
       .place([3, 3, 0], 'create:mechanical_press', { facing: 'north' })
-      .place([4, 1, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' })
+      // フィルターで、できた物だけを取り出す（TP-TAKE-FIRST）
+      .place([4, 1, 0], 'create:brass_funnel', { facing: 'east', extracting: 'true', powered: 'false' }, nbt.compound({ Filter: nbt.compound({ id: nbt.string('minecraft:granite'), Count: nbt.byte(1) }), FilterAmount: nbt.int(64) }))
       .place([4, 0, 0], 'create:depot')
     const { result, log } = trace(
       fx,
@@ -595,6 +596,24 @@ describe('物の通り道', () => {
     expect(at(result, '3,1,0')?.recipes[0]?.type).toBe('compacting')
     expect(rateOf(result, '4,1,0', 'minecraft:granite')).toBe(1)
     expect(sinkOf(result, '4,0,0', 'minecraft:granite')).toBe(1)
+  })
+
+  it('[TP-TAKE-FIRST] デポとベイスン：処理の前の物を通すものがあれば、上の機械が処理する前に取り出す', () => {
+    const extract = { facing: 'east', extracting: 'true', powered: 'false' }
+    const fx = blueprintFixture()
+      .place([0, 1, 0], 'create:depot')
+      .place([0, 3, 0], 'create:mechanical_press', { facing: 'north' })
+      .place([1, 1, 0], 'create:andesite_funnel', extract)
+      .place([1, 0, 0], 'create:depot')
+      .place([3, 1, 0], 'create:basin', { facing: 'down' })
+      .place([3, 3, 0], 'create:mechanical_mixer')
+      .place([3, 0, 0], 'create:chute', { facing: 'down', shape: 'normal' })
+    const { result, log } = trace(fx, [port([0, 1, 0], 'minecraft:iron_ingot'), port([3, 1, 0], 'minecraft:andesite')], { '0,3,0': 256, '3,3,0': 256 })
+    expect(at(result, '0,3,0')).toBeUndefined()
+    expect(sinkOf(result, '1,0,0', 'minecraft:iron_ingot')).toBe(1)
+    expect(at(result, '3,1,0')?.recipes).toEqual([])
+    expect(rateOf(result, '3,0,0', 'minecraft:andesite')).toBe(1)
+    expect(messages(log).filter((m) => m.includes('上の機械が処理する前に取り出される'))).toHaveLength(2)
   })
 
   it('[TP-BLOCK-FUNNEL-INSERT][TP-BLOCK-FUNNEL-EXTRACT] ファンネル：入れるファンネルは口の前からだけ受け取り、後ろの入れ物へ。水平の取り出すファンネルは真下に落とす（#253）', () => {
@@ -1636,7 +1655,7 @@ describe('スパウトとアイテムドレイン（#235）', () => {
   }
   const tank = (id: string) =>
     nbt.compound({
-      Tanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound({ id: nbt.string(id), amount: nbt.int(1000) }) })]),
+      Tanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound({ Fluid: nbt.compound({ id: nbt.string(id), amount: nbt.int(1000) }) }) })]),
     })
   const pipe = (open: string[]) => {
     const props: Record<string, string> = { waterlogged: 'false' }

@@ -1,12 +1,15 @@
 // 物を運ぶブロックの置き方。ブロックごとに、物が流れる並びを1つ以上持つ。
 // 計算どうしの比較（tests/verification/createItemPathLayouts.test.ts）と、ゲームと比べる状態ごとの試験台（itemStateRigs.ts）で使う。
 import { planBeltConnection } from '../../../src/calc/create/createBeltConnector'
+import { transformCreateBlockEntity, transformCreateState } from '../../../src/calc/create/createTransform'
 import { clockwise } from '../../../src/calc/create/kineticBlocks'
 import { BlockState } from '../../../src/domain/blockState'
+import { transformPos, type BlockTransform } from '../../../src/domain/blockTransform'
 import { directionVector, type Direction } from '../../../src/domain/direction'
 import { nbt, type RawNbt } from '../../../src/domain/nbt'
 import { ResourceLocation } from '../../../src/domain/resourceLocation'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
+import { rpmSign } from '../../verification/itemPathCompare'
 import { blueprintFixture } from '../blueprintFixture'
 
 /** 置き方の大きさ。まわす・反転する中心は [4, *, 4] なので、まわしても範囲を出ない */
@@ -375,3 +378,26 @@ export const LAYOUTS: readonly LayoutDef[] = [
     },
   },
 ]
+
+// ---- 変換 ----
+
+const BOX = { min: [0, 0, 0] as Vec3, max: [SIZE[0] - 1, SIZE[1] - 1, SIZE[2] - 1] as Vec3 }
+
+/**
+ * 置き方ごとまわす・反転する。ブロックの状態と生データの中の相対位置も変え、動力源の回転数は同じ向きに回るよう符号を合わせる。
+ * keepFacingSpeed なら、反転でも回る向きを逆にしない（LayoutDef.mirrorKeepsFacingSpeed）
+ */
+export function transformLayout(l: Layout, t: BlockTransform, keepFacingSpeed = false): Layout {
+  const flip = keepFacingSpeed && t.mirror !== 'none' ? -1 : 1
+  const at = new Map(l.cells.map((c) => [c.pos.join(','), c.state]))
+  return {
+    cells: l.cells.map((c) => {
+      const pos = transformPos(t, c.pos)
+      const moved = transformCreateState(c.state, t) ?? c.state
+      const be = c.nbt ? (transformCreateBlockEntity(c.state, c.nbt, t, c.pos, pos, BOX)?.nbt ?? c.nbt) : undefined
+      return { pos, state: moved, ...(be ? { nbt: be } : {}) }
+    }),
+    items: l.items.map((p) => ({ ...p, pos: transformPos(t, p.pos) })),
+    sources: l.sources.map((p) => ({ pos: transformPos(t, p.pos), rpm: p.rpm * rpmSign(at.get(p.pos.join(','))!, t) * flip })),
+  }
+}

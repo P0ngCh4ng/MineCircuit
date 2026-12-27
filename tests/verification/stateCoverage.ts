@@ -37,7 +37,7 @@ export function stateCoverage(c: Catalog): StateCoverage {
   const missing = new Map<string, string>()
   for (const s of kinetic) {
     if (covered.has(s.key)) continue
-    missing.set(s.key, ownLayoutReason(s.id.path) ?? '')
+    missing.set(s.key, ownLayoutReason(s) ?? '')
   }
   const traced = new Set(tracedBlocks())
   const items = ids.filter((id) => traced.has(id)).flatMap((id) => statesToCompare(c, id))
