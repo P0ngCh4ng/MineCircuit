@@ -9,6 +9,7 @@ import { useProbeStore } from '../stores/probeStore'
 import { calcValueWords } from './calcValueWords'
 import { issuesAt, networkRowsAt, probeAt } from './probeModel'
 import { SEVERITY_LABELS } from './severityLabels'
+import UnverifiedMark from './UnverifiedMark.vue'
 
 const props = defineProps<{ pos: Vec3 }>()
 
@@ -41,6 +42,7 @@ const emptyText = computed(() => {
             :data-source="item.value.source"
             :title="item.value.note ?? PROVENANCE_LABELS[item.value.source]"
           >{{ PROVENANCE_LABELS[item.value.source] }}</span>
+          <UnverifiedMark v-if="item.unverified" />
         </dd>
       </template>
     </dl>

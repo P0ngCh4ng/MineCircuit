@@ -9,6 +9,7 @@ import { PROVENANCE_LABELS } from '../calc/provenance'
 import PortPanel from './calc/PortPanel.vue'
 import { formatPos } from './calc/probeModel'
 import { SEVERITY_LABELS } from './calc/severityLabels'
+import UnverifiedMark from './calc/UnverifiedMark.vue'
 import { useJumpTo } from './calc/useProbeTool'
 import { useCalcStore } from './stores/calcStore'
 import { usePortStore } from './stores/portStore'
@@ -157,6 +158,7 @@ const tabs = computed<{ id: CalcTab; label: string }[]>(() => [
                       :data-source="item.value.source"
                       :title="item.value.note ?? PROVENANCE_LABELS[item.value.source]"
                     >{{ PROVENANCE_LABELS[item.value.source] }}</span>
+                    <UnverifiedMark v-if="item.unverified" />
                   </dd>
                 </template>
               </dl>
@@ -182,6 +184,7 @@ const tabs = computed<{ id: CalcTab; label: string }[]>(() => [
                       :data-source="item.value.source"
                       :title="item.value.note ?? PROVENANCE_LABELS[item.value.source]"
                     >{{ PROVENANCE_LABELS[item.value.source] }}</span>
+                    <UnverifiedMark v-if="item.unverified" />
                   </dd>
                 </template>
               </dl>

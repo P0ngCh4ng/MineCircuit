@@ -824,6 +824,7 @@ describe('律速（docs/create-throughput.md「律速（#168）」の例）', ()
         value: '入る 60 個/分 → 律速 石臼 120 個/分のうち 60 個/分（50%） → 出る 105 個/分。入る数は 120 個/分まで増やせる',
         source: 'virtual',
       },
+      unverified: true,
       pos: [1, 3, 0],
     })
     expect(bottleneckValue(result.line!)?.value.value).toBe('生産ラインで一番忙しい機械。使用率 50%')

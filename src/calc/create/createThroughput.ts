@@ -13,6 +13,7 @@ import type { CalcSummaryItem } from '../calcPlugin'
 import { nbtNumber } from '../nbtValues'
 import { resolved, type Provenance, type Resolved } from '../provenance'
 import { gameRecipeOrder, orderChoiceText, unknownOrder, type RecipeOrder } from '../recipeOrder'
+import { createNumber } from './createUnverified'
 import type { CreateValueResolver } from './createValueResolver'
 import { formatNumber, weakerSource } from './kineticGraph'
 
@@ -488,26 +489,26 @@ export function kineticThroughputValues(pos: Vec3, id: string, rotation: Kinetic
     case 'belt': {
       const speed = beltSpeed(rpm)
       return [
-        {
+        createNumber({
           label,
           value: resolved(
             `${formatNumber(speed)} ブロック/秒（1個ずつ ${formatRate(speed)} 個/秒、64 個ずつ ${formatRate(speed * STACK_SIZE)} 個/秒）`,
             rotation.source,
           ),
-        },
+        }, ['TP-BELT-RATE']),
       ]
     }
     case 'mechanical_arm': {
       const ticks = armRoundTripTicks(rpm)!
       const perSecond = TICKS_PER_SECOND / ticks
       return [
-        {
+        createNumber({
           label,
           value: resolved(
             `1往復 ${seconds(ticks)} 秒（${ticks} tick）。1個ずつ ${formatRate(perSecond)} 個/秒、64 個ずつ ${formatRate(perSecond * STACK_SIZE)} 個/秒`,
             rotation.source,
           ),
-        },
+        }, ['TP-ARM-RATE']),
       ]
     }
     case 'mechanical_press': {
@@ -516,15 +517,15 @@ export function kineticThroughputValues(pos: Vec3, id: string, rotation: Kinetic
       const unit = bulk.value ? '1スタック（最大 64 個）' : '1個'
       const perMinute = perMinuteOf(ticks) * (bulk.value ? STACK_SIZE : 1)
       return [
-        {
+        createNumber({
           label,
           value: resolved(`${ticksText(ticks)}で${unit}。${formatRate(perMinute)} 個/分`, weakerSource(rotation.source, bulk.source)),
-        },
+        }, ['TP-PRESS-TIME']),
       ]
     }
     case 'deployer': {
       const ticks = deployerCycleTicks(rpm)!
-      return [{ label, value: resolved(`${ticksText(ticks)}で1回。${formatRate(perMinuteOf(ticks))} 回/分`, rotation.source) }]
+      return [createNumber({ label, value: resolved(`${ticksText(ticks)}で1回。${formatRate(perMinuteOf(ticks))} 回/分`, rotation.source) }, ['TP-DEPLOYER-TIME'])]
     }
     case 'mechanical_mixer': {
       // レシピは2つ下のバサンの中身で決まる
@@ -533,13 +534,13 @@ export function kineticThroughputValues(pos: Vec3, id: string, rotation: Kinetic
       const recipe = recipeFor('mixing', itemsFor([basinPos], () => [...findItemIds(basin), ...findItemIds(be)], env), pos, env)
       const ticks = mixerCycleTicks(rpm, recipe.duration.value)!
       return [
-        {
+        createNumber({
           label,
           value: resolved(
             `${ticksText(ticks)}で1回。${formatRate(perMinuteOf(ticks))} 回/分`,
             weakerSource(rotation.source, recipe.duration.source),
           ),
-        },
+        }, ['TP-MIXER-TIME', ...recipeTimeRules(recipe)]),
         recipeItem(recipe),
       ]
     }
@@ -547,13 +548,13 @@ export function kineticThroughputValues(pos: Vec3, id: string, rotation: Kinetic
       const recipe = recipeFor('milling', itemsFor([pos], () => findItemIds(be), env), pos, env)
       const ticks = millstoneTicks(rpm, recipe.duration.value)!
       return [
-        {
+        createNumber({
           label,
           value: resolved(
             `${ticksText(ticks)}で1個。${formatRate(perMinuteOf(ticks))} 個/分`,
             weakerSource(rotation.source, recipe.duration.source),
           ),
-        },
+        }, ['TP-MILLSTONE-TIME', ...recipeTimeRules(recipe)]),
         recipeItem(recipe),
       ]
     }
@@ -569,13 +570,15 @@ export function kineticThroughputValues(pos: Vec3, id: string, rotation: Kinetic
         }
       }
       const recipe = recipeFor('crushing', itemsFor(controllers, () => items, env), pos, env)
-      return [stackItem(label, crushingTicks(rpm, recipe.duration.value, 1)!, crushingTicks(rpm, recipe.duration.value, STACK_SIZE)!, rotation.source, recipe), recipeItem(recipe)]
+      const item = stackItem(label, crushingTicks(rpm, recipe.duration.value, 1)!, crushingTicks(rpm, recipe.duration.value, STACK_SIZE)!, rotation.source, recipe)
+      return [createNumber(item, ['TP-CRUSHING-TIME', ...recipeTimeRules(recipe)]), recipeItem(recipe)]
     }
     case 'mechanical_saw': {
       // 届く物が組み立て工程の途中の物だけなら、使った段のレシピの処理時間（TP-SEQ-STEP）
       const step = (env.pathItems?.(pos) ?? []).length === 0 ? env.pathSteps?.(pos)[0] : undefined
       const recipe = step ?? recipeFor('cutting', itemsFor([pos], () => findItemIds(be), env), pos, env)
-      return [stackItem(label, sawTicks(rpm, recipe.duration.value, 1)!, sawTicks(rpm, recipe.duration.value, STACK_SIZE)!, rotation.source, recipe), recipeItem(recipe)]
+      const item = stackItem(label, sawTicks(rpm, recipe.duration.value, 1)!, sawTicks(rpm, recipe.duration.value, STACK_SIZE)!, rotation.source, recipe)
+      return [createNumber(item, ['TP-SAW-TIME', ...recipeTimeRules(recipe)]), recipeItem(recipe)]
     }
     /* v8 ignore next -- KINETIC_THROUGHPUT_BLOCKS のブロックは、どれも上の case にある */
     default:
@@ -591,26 +594,26 @@ export function staticThroughputValues(pos: Vec3, id: string, env: ThroughputEnv
     const timer = env.values.extractionTimer()
     const perSecond = funnelItemsPerSecond(amount.value, timer.value)
     return [
-      {
+      createNumber({
         label: '輸送量',
         value: resolved(
           `${formatRate(perSecond)} 個/秒（入れ物から取り出すとき。${formatNumber(timer.value)} tick ごとに ${formatNumber(amount.value)} 個）`,
           weakerSource(amount.source, timer.source),
         ),
-      },
+      }, ['TP-FUNNEL-RATE']),
     ]
   }
   if (path === 'chute' || path === 'smart_chute') {
     const fan = [1, -1].some((dy) => env.bp.get([pos[0], pos[1] + dy, pos[2]])?.id.toString() === 'create:encased_fan')
     if (fan) env.log.add('シュートに扇風機がつながっているが、風は計算せず、重力で落ちる速さで出した', pos)
     return [
-      {
+      createNumber({
         label: '輸送量',
         value: resolved(
           `${formatNumber(CHUTE_GRAVITY_SPEED)} マス/秒（重力で落ちるとき。1個ずつ ${formatRate(CHUTE_GRAVITY_SPEED)} 個/秒、64 個ずつ ${formatRate(CHUTE_GRAVITY_SPEED * STACK_SIZE)} 個/秒）`,
           fan ? 'assumed' : 'builtin',
         ),
-      },
+      }, ['TP-CHUTE-RATE']),
     ]
   }
   return null
@@ -652,6 +655,11 @@ function recipeFor(type: CreateRecipeKind, items: readonly string[], pos: Vec3, 
     env.log.add('KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、処理時間に入れていない')
   }
   return choice
+}
+
+/** 処理時間を Modpack のレシピから読んだときに使った規則 */
+function recipeTimeRules(recipe: RecipeChoice): readonly string[] {
+  return recipe.duration.source === 'modpack' ? ['TP-RECIPE-TIME-FIELD', 'TP-KJS-PROCESSING-TIME', 'TP-KJS-TIME'] : []
 }
 
 function recipeItem(recipe: RecipeChoice): CalcSummaryItem {

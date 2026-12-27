@@ -67,6 +67,7 @@ const drop = useFileDrop((file) => {
 
     <!-- 物の流れ（#231）。物の入口がなければ流せない -->
     <p v-if="current && view.showItemFlow && calc.itemMoves.length === 0" class="item-flow-hint">物の入口を置くと、物が流れます</p>
+    <p v-if="current && view.showItemFlow && calc.itemMovesUnverified" class="item-flow-hint">物の動く速さと止まる時間は、ゲームで未確認です</p>
 
     <div v-if="drop.dragging.value" class="drop" aria-hidden="true">ここに落として設計図を開く</div>
   </section>

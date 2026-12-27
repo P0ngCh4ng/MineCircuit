@@ -6,6 +6,7 @@ import type { Blueprint } from '../../domain/blueprint'
 import { AssumptionLog } from '../assumptionLog'
 import type { CalcContext, CalcIssue, CalcModpack, CalcPlugin, CalcProbe, CalcResult, CalcSummaryItem, EarlierResult } from '../calcPlugin'
 import { resolved } from '../provenance'
+import { markUnverified } from '../unverified'
 import type { MachineFlow, MachineRecipeSpec } from './machineRecipe'
 import { CM_NAMESPACE, loadMachines, speedReached, type Machine, type RecipeProblem } from './machines'
 
@@ -120,6 +121,14 @@ function structureIssue(machine: Machine, problem: RecipeProblem): CalcIssue {
   }
 }
 
+/** 画面に数を出す規則のうち、ゲームの値とまだ比べていないもの。tests/verification/ruleEffects.test.ts が一覧と合うかを調べる */
+export const CUSTOM_MACHINERY_UNVERIFIED: ReadonlySet<string> = new Set(['CM-TIME'])
+
+/** レシピの時間と毎秒の量を書いた値 */
+function timed(item: CalcSummaryItem): CalcSummaryItem {
+  return markUnverified(item, ['CM-TIME'], CUSTOM_MACHINERY_UNVERIFIED)
+}
+
 /** 機械1台の結果 */
 interface MachineReport {
   readonly state: string
@@ -169,11 +178,17 @@ export async function runCustomMachinery(bp: Blueprint, ctx: CalcContext): Promi
     const values: CalcSummaryItem[] = [
       { label: '機械', value: resolved(machine.id, 'blueprint') },
       { label: '状態', value: resolved(r.state, 'modpack') },
-      ...shown.map((x, i) => ({ label: r.recipes.length > 1 ? `レシピ ${i + 1}` : 'レシピ', value: resolved(recipeText(x, perMb), 'modpack') })),
+      ...shown.map((x, i) =>
+        timed({ label: r.recipes.length > 1 ? `レシピ ${i + 1}` : 'レシピ', value: resolved(recipeText(x, perMb), 'modpack') }),
+      ),
       ...(r.recipes.length > shown.length ? [{ label: 'ほかのレシピ', value: resolved(`${r.recipes.length - shown.length} 件`, 'modpack') }] : []),
     ]
     probes.push({ pos: machine.pos, values })
-    rows.push({ label: machine.id, value: resolved(r.recipes.length === 1 && r.works ? recipeText(r.recipes[0]!, perMb) : r.state, 'modpack'), pos: machine.pos })
+    rows.push(
+      r.recipes.length === 1 && r.works
+        ? timed({ label: machine.id, value: resolved(recipeText(r.recipes[0]!, perMb), 'modpack'), pos: machine.pos })
+        : { label: machine.id, value: resolved(r.state, 'modpack'), pos: machine.pos },
+    )
   }
   const summary: CalcSummaryItem[] =
     rows.length > 0 ? [{ label: '機械', value: resolved(`${rows.length} 台（周りの条件が合うもの ${working}）`, 'modpack') }, ...rows] : []

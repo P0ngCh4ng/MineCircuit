@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { TEST_RIGS } from '../fixtures/create/testRigs'
-import { ALL_RULES, comparedWithGame, DETAIL_RULES, isAppRule, ruleEffect } from './ruleEffects'
+import { CREATE_UNVERIFIED } from '../../src/calc/create/createUnverified'
+import { CUSTOM_MACHINERY_UNVERIFIED } from '../../src/calc/custommachinery/customMachineryPlugin'
+import { ALL_RULES, comparedWithGame, DETAIL_RULES, isAppRule, NUMBER_RULES, ruleEffect } from './ruleEffects'
 
 /** 書類の表の行 → 規則 ID の頭 */
 const GROUPS: readonly (readonly [string, RegExp])[] = [
@@ -30,6 +32,11 @@ describe('規則の影響', () => {
   it('detail に書いた規則は、どれも一覧にあり、ゲームが決めた規則で、理由がある', () => {
     const wrong = Object.entries(DETAIL_RULES).filter(([id, reason]) => !ALL_RULES[id] || isAppRule(ALL_RULES[id]) || reason.trim() === '')
     expect(wrong.map(([id]) => id)).toEqual([])
+  })
+
+  it('アプリが「ゲームで未確認」の印を付ける規則は、まだ比べていない数値の規則と一致する', () => {
+    const waiting = Object.keys(NUMBER_RULES).filter((id) => !comparedWithGame(ALL_RULES[id]!))
+    expect([...CREATE_UNVERIFIED, ...CUSTOM_MACHINERY_UNVERIFIED].sort()).toEqual(waiting.sort())
   })
 
   it('書類の表の数が、一覧から数えた数と一致する', () => {

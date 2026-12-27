@@ -9,6 +9,7 @@ import { useProbeStore } from '../stores/probeStore'
 import { useToolStore } from '../stores/toolStore'
 import { calcValueWords } from './calcValueWords'
 import { formatPos } from './probeModel'
+import UnverifiedMark from './UnverifiedMark.vue'
 
 const tools = useToolStore()
 const probe = useProbeStore()
@@ -49,6 +50,7 @@ const emptyText = computed(() => {
       <li v-for="(v, i) in values" :key="i" :data-plugin="v.pluginId">
         <span class="label">{{ v.item.label }}</span>
         {{ v.item.value.value }}
+        <UnverifiedMark v-if="v.item.unverified" />
       </li>
     </ul>
     <p v-if="probe.probedPos" class="network" data-testid="probe-network">

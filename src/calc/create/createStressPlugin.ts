@@ -32,6 +32,7 @@ import { completeCreateState } from './createDefaultStates'
 import { orientForPlacement, placementHelper, placementProblem, tunnelProblem } from './createPlacement'
 import { transformCreateBlockEntity, transformCreateState } from './createTransform'
 import { fluidMachineFlow, type FluidRanges, type PipeExtras } from './spoutDrain'
+import { MOTION_UNVERIFIED } from './createUnverified'
 import { kineticThroughputValues, staticThroughputValues, TICKS_PER_SECOND, type ThroughputEnv } from './createThroughput'
 import { CreateValueResolver } from './createValueResolver'
 import { flowLinks, withItemPathLinks } from './flowLinks'
@@ -175,6 +176,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
     speedLevelNote: speedLevelNote(values),
     links: withItemPathLinks(flow.links, path.records),
     itemMoves: path.moves,
+    itemMovesUnverified: MOTION_UNVERIFIED,
     sources: flow.sources,
   }
 }

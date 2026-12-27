@@ -6,6 +6,7 @@ import { ISSUE_SEVERITIES } from '../../calc/calcPlugin'
 import { PROVENANCE_LABELS } from '../../calc/provenance'
 import { useCalcStore } from '../stores/calcStore'
 import { SEVERITY_LABELS } from './severityLabels'
+import UnverifiedMark from './UnverifiedMark.vue'
 
 const calc = useCalcStore()
 
@@ -41,6 +42,7 @@ const plugins = computed(() =>
               :data-source="item.value.source"
               :title="item.value.note ?? PROVENANCE_LABELS[item.value.source]"
             >{{ PROVENANCE_LABELS[item.value.source] }}</span>
+            <UnverifiedMark v-if="item.unverified" />
           </dd>
         </template>
       </dl>
