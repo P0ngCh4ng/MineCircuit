@@ -810,7 +810,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-SAW-FILTER` ソーのレシピ：材料に合う `create:cutting` と石切台（`TP-SAW-STONECUTTING`）のレシピのうち、`_manual_only` のもの（`TP-RECIPE-MANUAL-ONLY`）を除き、生データのフィルター（`Filter`。`TP-FILTER`）に、1つ目のできる物が合うものを使う。合うレシピが2つ以上なら、ソーは物ごとに順に使うので、届く数を等しく分ける（`RecipeIndex` を1つずつ進める）。合うレシピがなければ（フィルターに合わないときも）、物は切られずに待って、そのまま放り出される（`kinetics/saw/SawBlockEntity.java` の `getRecipes`・`start`・`applyRecipe`）。Modpack のレシピがなければ、今までどおり止めて仮定に載せる。Create Fabric 0.5.1-f（`730774c`）のソースで確かめた。
 - `TP-SAW-PASS` 切らずに放り出すときの待ち時間：残り時間を 10 から始め（スタックの個数で増やさない）、`TP-SAW-TIME` と同じく 1 tick に clamp(|回転数| / 24, 1, 128) ずつ減らし、5 を切ったら残りを 20 にして減らし、0 以下で出す。物の流れの表示ではこの間止まり、処理できる数（1分あたり）もこの時間で出す（`bulkCutting` が true ならスタックごと。`TP-SAW-BULK`）。
 
-`TP-NO-COLLISION` ベルト・デポの2段上の機械（`TP-BLOCK-BELT-MACHINE`）との間の1段で、当たり判定がないとみなすブロック（`BeltProcessingBehaviour.isBlocked` が `getCollisionShape` が空か、ファンネルかを見る）。Minecraft 1.18.2 の `noCollission` のブロック（コードの中の値なので、名前で書く）：
+`TP-NO-COLLISION` ベルト・デポの2段上の機械（`TP-BLOCK-BELT-MACHINE`）との間の1段で、当たり判定がないとみなすブロック（`BeltProcessingBehaviour.isBlocked` が `getCollisionShape` が空か、ファンネルかを見る）。Minecraft の `noCollission` のブロック（コードの中の値なので、名前で書く）。1.18.2 と 1.21.1 の本体のブロックの全部の状態を、ゲームのクラスと照らした（[create-verification.md](create-verification.md)「当たり判定を全部の状態で比べる」）：
 
 | ブロック | ID |
 | --- | --- |
@@ -818,10 +818,17 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | レッドストーン | `redstone_wire`・`lever`・`tripwire`・`tripwire_hook`・`*_button`・`*_pressure_plate`・`redstone_torch`・`redstone_wall_torch` |
 | レール・松明 | `rail`・`powered_rail`・`detector_rail`・`activator_rail`・`torch`・`wall_torch`・`soul_torch`・`soul_wall_torch` |
 | 看板・旗 | `*_sign`・`*_wall_sign`・`*_banner`・`*_wall_banner` |
-| 草花・作物 | `grass`・`tall_grass`・`fern`・`large_fern`・`dead_bush`・花（`dandelion`・`poppy` など）・`*_sapling`・`wheat`・`carrots`・`potatoes`・`beetroots`・`nether_wart`・`sugar_cane`・`sweet_berry_bush`・`brown_mushroom`・`red_mushroom`・`crimson_fungus`・`warped_fungus`・`crimson_roots`・`warped_roots`・`nether_sprouts`・`hanging_roots`・`spore_blossom`・`vine`・`glow_lichen`・`cave_vines`（`_plant`）・`weeping_vines`（`_plant`）・`twisting_vines`（`_plant`）・`seagrass`・`tall_seagrass`・`kelp`（`_plant`）・`*_coral`・`*_coral_fan`・`*_coral_wall_fan`・`cobweb` |
+| 草花・作物 | `grass`・`short_grass`・`tall_grass`・`fern`・`large_fern`・`dead_bush`・花（`dandelion`・`poppy` など）・`*_sapling`・`wheat`・`carrots`・`potatoes`・`beetroots`・`nether_wart`・`sugar_cane`・`sweet_berry_bush`・`brown_mushroom`・`red_mushroom`・`crimson_fungus`・`warped_fungus`・`crimson_roots`・`warped_roots`・`nether_sprouts`・`hanging_roots`・`spore_blossom`・`vine`・`glow_lichen`・`cave_vines`（`_plant`）・`weeping_vines`（`_plant`）・`twisting_vines`（`_plant`）・`seagrass`・`tall_seagrass`・`kelp`（`_plant`）・`*_coral`・`*_coral_fan`・`*_coral_wall_fan`・`cobweb`・`torchflower`（`_crop`）・`pitcher_plant`・`pink_petals`・`pumpkin_stem`・`melon_stem`・`attached_*_stem`・`mangrove_propagule`・`big_dripleaf_stem`・`small_dripleaf`・`sculk_vein`・`frogspawn` |
+| 上に立つ生き物などにだけ当たり判定がある | `powder_snow` |
 | ポータル | `nether_portal`・`end_portal`・`end_gateway` |
 
-- 雪（`snow`）は `layers=1` のときだけ当たり判定がない。
+- 状態で変わるもの：
+  - 雪（`snow`）は `layers=1` のときだけ当たり判定がない。
+  - フェンスゲート（`*_fence_gate`）は `open=true` のときだけ。
+  - 塀（`*_wall`）は、`up=false` で、4つの横がどれも `none` のときだけ。
+  - `big_dripleaf` は `tilt=full` のときだけ。`pitcher_crop` は `half=upper` で `age` が 1 以上のときだけ。
+- 植木鉢（`potted_*`）と、壁につるした看板（`*_wall_hanging_sign`）は、名前の終わりが上の表と同じでも当たり判定がある。
+- 動いている途中のピストン（`moving_piston`）は、当たり判定があるとみなす。
 - `minecraft:` でないブロックは、ファンネル（安山岩・真鍮のファンネルとベルトのファンネル。`isFunnel`）のほか、当たり判定があるとみなす。
 
 ### 受け取るブロック（#280）

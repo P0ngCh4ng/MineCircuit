@@ -427,6 +427,18 @@ describe('ベルトの上の機械との間のブロック', () => {
     for (const id of ['minecraft:stone', 'minecraft:oak_slab', 'create:shaft', 'othermod:torch']) expect(through(id), id).toBe(false)
   })
 
+  it('[TP-NO-COLLISION] 状態で変わるブロックと、名前の終わりが同じでも当たり判定のあるブロック', () => {
+    const through = (id: string, props: Record<string, string>) => letsMachineThrough(state(`minecraft:${id}`, props))
+    expect([through('oak_fence_gate', { open: 'true' }), through('oak_fence_gate', { open: 'false' })]).toEqual([true, false])
+    expect([through('big_dripleaf', { tilt: 'full' }), through('big_dripleaf', { tilt: 'partial' })]).toEqual([true, false])
+    const crop = (half: string, age: string) => through('pitcher_crop', { half, age })
+    expect([crop('upper', '1'), crop('upper', '0'), crop('lower', '1')]).toEqual([true, false, false])
+    const none = { north: 'none', east: 'none', south: 'none', west: 'none' }
+    const wall = (props: Record<string, string>) => through('cobblestone_wall', { ...none, ...props })
+    expect([wall({ up: 'false' }), wall({ up: 'true' }), wall({ up: 'false', east: 'low' })]).toEqual([true, false, false])
+    expect([through('potted_oak_sapling', {}), through('oak_wall_hanging_sign', {})]).toEqual([false, false])
+  })
+
   it('[TP-NO-COLLISION][TP-BLOCK-BELT-MACHINE] デポとプレスの間に松明があっても押す。石があれば押さない', () => {
     const pressing = processing('create:pressing/iron_ingot', 'pressing', [ing('minecraft:iron_ingot')], 'create:iron_sheet')
     const rig = (between: string) =>

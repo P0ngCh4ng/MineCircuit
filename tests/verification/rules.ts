@@ -240,7 +240,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-BASIN-COUNT': tp('content/processing/basin/BasinRecipe.java の apply（材料ごとに1個ずつ取り出す）（Fabric 0.5.1-f の 730774c で確かめた）'),
   'TP-BASIN-FLUID-RESULT': tp('content/processing/basin/BasinRecipe.java の apply（getFluidResults を出口のタンクへ）・match（液体のフィルター）（Fabric 0.5.1-f の 730774c で確かめた）', ABD),
   'TP-SAW-PASS': tp('kinetics/saw/SawBlockEntity.java の start（レシピがなければ remainingTime = 10）・tick（Fabric 0.5.1-f の 730774c で確かめた）'),
-  'TP-NO-COLLISION': tp('kinetics/belt/behaviour/BeltProcessingBehaviour.java の isBlocked（getCollisionShape・isFunnel）（Fabric 0.5.1-f の 730774c で確かめた）。当たり判定のないブロックは Minecraft 1.18.2 の Blocks（noCollission）'),
+  'TP-NO-COLLISION': tp('kinetics/belt/behaviour/BeltProcessingBehaviour.java の isBlocked（getCollisionShape・isFunnel）（Fabric 0.5.1-f の 730774c で確かめた）。当たり判定のないブロックは Minecraft 1.18.2 の Blocks（noCollission）', ABD),
   // KubeJS のスクリプト
   'TP-KJS-ORDER': tpApp('このアプリの作り物の KubeJS（KubeJS の priority の決まり）'),
   'TP-KJS-EVENTS': tpApp('このアプリの作り物の KubeJS（onEvent・ServerEvents）'),

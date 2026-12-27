@@ -1,6 +1,7 @@
 // ベルト・デポの2段上の機械との間の1段に置けるブロック（docs/create-throughput.md `TP-NO-COLLISION`。#283）。
 // ゲームは当たり判定（getCollisionShape）が空か、ファンネルなら、間にあっても処理する（BeltProcessingBehaviour.isBlocked）。
 // 当たり判定は Minecraft のコードの中にあるので、1.18.2 の当たり判定のないブロックを名前で持つ。
+// 1.18.2 と 1.21.1 のすべての状態を、ゲームのクラスと照らした（scripts/gameCheck/Collision.java）。
 
 import type { BlockState } from '../../domain/blockState'
 
@@ -38,6 +39,7 @@ const NO_COLLISION = new Set([
   'soul_wall_torch',
   // 草花・作物
   'grass',
+  'short_grass',
   'tall_grass',
   'fern',
   'large_fern',
@@ -59,6 +61,19 @@ const NO_COLLISION = new Set([
   'lilac',
   'rose_bush',
   'peony',
+  'torchflower',
+  'torchflower_crop',
+  'pitcher_plant',
+  'pink_petals',
+  'pumpkin_stem',
+  'melon_stem',
+  'attached_pumpkin_stem',
+  'attached_melon_stem',
+  'mangrove_propagule',
+  'big_dripleaf_stem',
+  'small_dripleaf',
+  'sculk_vein',
+  'frogspawn',
   'wheat',
   'carrots',
   'potatoes',
@@ -88,6 +103,8 @@ const NO_COLLISION = new Set([
   'kelp',
   'kelp_plant',
   'cobweb',
+  // 上に立つ生き物などにだけ当たり判定がある
+  'powder_snow',
   // ポータル
   'nether_portal',
   'end_portal',
@@ -108,7 +125,14 @@ export function letsMachineThrough(state: BlockState | null): boolean {
   if (state.id.namespace !== 'minecraft') return false
   // 雪は1枚のときだけ当たり判定がない
   if (id === 'minecraft:snow') return (state.properties.layers ?? '1') === '1'
-  const path = state.id.path
+  const { path } = state.id
+  const p = state.properties
+  if (path.endsWith('_fence_gate')) return p.open === 'true'
+  if (id === 'minecraft:big_dripleaf') return p.tilt === 'full'
+  if (id === 'minecraft:pitcher_crop') return p.half === 'upper' && p.age !== '0'
+  if (path.endsWith('_wall')) return p.up === 'false' && [p.north, p.east, p.south, p.west].every((side) => side === 'none')
+  // 植木鉢と、壁につるした看板は、名前の終わりが同じでも当たり判定がある
+  if (path.startsWith('potted_') || path.endsWith('_wall_hanging_sign')) return false
   return NO_COLLISION.has(path) || NO_COLLISION_SUFFIXES.some((s) => path.endsWith(s))
 }
 
