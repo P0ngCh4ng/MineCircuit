@@ -12,7 +12,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { compareItems, compareRig, itemsIn, lostStates, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
+import { compareItems, compareRig, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 import { prepareCommands } from './prepare.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
@@ -221,7 +221,7 @@ try {
     await flush()
     for (const [pos, tag] of rawBlockData(log.slice(from))) {
       if (!seen.has(pos)) seen.set(pos, new Set())
-      for (const id of itemsIn(tag)) seen.get(pos).add(id)
+      for (const id of [...itemsIn(tag), ...madeFluidsIn(tag)]) seen.get(pos).add(id)
     }
     // デポは1種類の物しか持てない。2種類以上が届くはずのデポは、先に届いた物が後の物をふさがないように、読むたびに空にする
     for (const [i, { run }] of placements.entries()) {

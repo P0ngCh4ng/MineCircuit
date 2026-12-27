@@ -93,6 +93,17 @@ describe('スパウトの液体（#235）', () => {
     expect(spoutFluid(fx.toBlueprint(), [0, 0, 0]).fluid).toBe('create:tea')
     fx.place([0, 3, 0], 'minecraft:water_cauldron', { level: '3' })
     expect(spoutFluid(fx.toBlueprint(), [0, 0, 0]).fluid).toBe('minecraft:water')
+    // 満杯でない水の大釜は、0.5.1 だけ吸える。蜂の巣は、蜜がたまっているときだけハチミツを出す
+    const from = (id: string, props: Record<string, string>, dataVersion: number) => {
+      const f = blueprintFixture({ size: [1, 4, 1], dataVersion }).place([0, 0, 0], 'create:spout').place([0, 1, 0], 'create:mechanical_pump', { facing: 'down' })
+      f.place([0, 2, 0], 'create:fluid_pipe', { up: 'true', down: 'true' }).place([0, 3, 0], id, props)
+      return spoutFluid(f.toBlueprint(), [0, 0, 0]).fluid
+    }
+    expect(from('minecraft:water_cauldron', { level: '2' }, 3955)).toBeNull()
+    expect(from('minecraft:water_cauldron', { level: '3' }, 3955)).toBe('minecraft:water')
+    expect(from('minecraft:water_cauldron', { level: '2' }, 2975)).toBe('minecraft:water')
+    expect(from('minecraft:beehive', { facing: 'south', honey_level: '5' }, 3955)).toBe('create:honey')
+    expect(from('minecraft:beehive', { facing: 'south', honey_level: '4' }, 3955)).toBeNull()
     // 液体のない Create のブロック、鍾乳石のない空の大釜、上に液体のない鍾乳石は、液体の出どころでない
     for (const [id, above] of [
       ['create:shaft', null],

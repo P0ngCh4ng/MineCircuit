@@ -8,18 +8,18 @@ import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
 import { expectRpm, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
 
-type Burner = 'kindled' | 'smouldering'
+export type Burner = 'kindled' | 'smouldering' | 'seething'
 
 const input = (id: string, pos: Vec3, item: string) => ({ ...itemInput(pos, item, 1), id })
 
-/** ブレイズバーナー。kindled は燃料が 10000 tick 分ある */
-function burner(fx: BlueprintFixture, pos: Vec3, blaze: Burner): BlueprintFixture {
-  const fuel = blaze === 'kindled' ? { fuelLevel: nbt.int(1), burnTimeRemaining: nbt.int(10000) } : { fuelLevel: nbt.int(0), burnTimeRemaining: nbt.int(0) }
+/** ブレイズバーナー。kindled と seething は燃料が 10000 tick 分ある */
+export function burner(fx: BlueprintFixture, pos: Vec3, blaze: Burner): BlueprintFixture {
+  const fuel = blaze !== 'smouldering' ? { fuelLevel: nbt.int(blaze === 'seething' ? 2 : 1), burnTimeRemaining: nbt.int(10000) } : { fuelLevel: nbt.int(0), burnTimeRemaining: nbt.int(0) }
   return fx.place(pos, 'create:blaze_burner', { blaze, facing: 'north' }, nbt.compound({ id: nbt.string('create:blaze_heater'), ...fuel }))
 }
 
 /** ベイスン (1,1,z) と2段上のミキサー。東の小歯車を、上を向いたモーター（128 RPM）が回す */
-function mixer(fx: BlueprintFixture, z: number, filter?: string): BlueprintFixture {
+export function mixer(fx: BlueprintFixture, z: number, filter?: string): BlueprintFixture {
   const data: RawNbt | undefined = filter
     ? nbt.compound({ id: nbt.string('create:basin'), Filter: nbt.compound({ id: nbt.string(filter), Count: nbt.byte(1) }) })
     : undefined

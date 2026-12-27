@@ -272,7 +272,7 @@ describe('ベイスンの作業台のレシピと、選ぶ順', () => {
   })
 
   it('[TP-BASIN-ORDER][TP-RECIPE-TIE] 使えるレシピが2つ以上なら、材料の多いものを使う。同じ数なら ID の名前順で、仮定に載せる', () => {
-    const one = processing('create:mixing/a_one', 'mixing', [ing('minecraft:sand')], 'minecraft:glass')
+    const one = processing('create:mixing/a_one', 'mixing', [ing('minecraft:sand'), ing('minecraft:dirt')], 'minecraft:glass')
     const three = processing('create:mixing/z_three', 'mixing', [ing('minecraft:sand'), ing('minecraft:gravel'), ing('minecraft:clay_ball')], 'minecraft:mud')
     const { result, log } = trace(basinRig('create:mechanical_mixer'), [port([0, 1, 0], 'minecraft:sand')], speeds, book(one, three))
     expect(used(result, '0,1,0')).toBe('create:mixing/z_three')
@@ -285,6 +285,18 @@ describe('ベイスンの作業台のレシピと、選ぶ順', () => {
     expect(messages(tie.log)).toContain(
       'ミキサーの材料 minecraft:sand に合うレシピが 3 つあり、材料の数が最も多い（3 個）ものが 2 つあるので、ID の名前順で最初の create:mixing/b_three を使った',
     )
+  })
+
+  it('[TP-BASIN-SUPPLIED] 1種類の物だけが届くなら、その物だけでそろうレシピを、材料の多いレシピより先に使う', () => {
+    const one = processing('create:mixing/a_one', 'mixing', [ing('minecraft:sand')], 'minecraft:glass')
+    const three = processing('create:mixing/z_three', 'mixing', [ing('minecraft:sand'), ing('minecraft:gravel'), ing('minecraft:clay_ball')], 'minecraft:mud')
+    const sand = [port([0, 1, 0], 'minecraft:sand')]
+    const { result, log } = trace(basinRig('create:mechanical_mixer'), sand, speeds, book(one, three))
+    expect(used(result, '0,1,0')).toBe('create:mixing/a_one')
+    expect(messages(log).some((m) => m.includes('あるものとした'))).toBe(false)
+    // 条件に合わなければ、ほかの材料があるものとして選ぶ
+    const hot = trace(basinRig('create:mechanical_mixer'), sand, speeds, book({ ...one, heat: 'heated' }, three))
+    expect(used(hot.result, '0,1,0')).toBe('create:mixing/z_three')
   })
 
   it('[TP-BASIN-ORDER][TP-BASIN-HEAT] どれも条件に合わなければ、材料の多い順で最初のレシピの理由で止まる', () => {
