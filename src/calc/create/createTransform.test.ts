@@ -91,9 +91,8 @@ describe('transformCreateState', () => {
     const tank = { shape: 'window_ne', top: 'true', bottom: 'true' }
     expect(props('create:fluid_tank', tank, turn(1))).toMatchObject({ shape: 'window_se' })
     expect(props('create:fluid_tank', tank, mirror('x'))).toMatchObject({ shape: 'window_nw' })
-    expect(
-      props('create:secondary_linear_chassis', { axis: 'y', sticky_north: 'true', sticky_east: 'false', sticky_up: 'true' }, turn(1)),
-    ).toEqual({ axis: 'y', sticky_east: 'true', sticky_south: 'false', sticky_up: 'true' })
+    const chassis = { axis: 'y', sticky_top: 'true', sticky_bottom: 'false' }
+    expect(props('create:secondary_linear_chassis', chassis, turn(1))).toEqual(chassis)
     expect(props('create:item_vault', { horizontal_axis: 'x', large: 'false' }, turn(1))).toEqual({ horizontal_axis: 'z', large: 'false' })
   })
 
@@ -192,6 +191,48 @@ describe('回転・反転の規則ごとの確かめ（#237）', () => {
     })
   })
 
+  it('[TF-CHASSIS-STICKY] 横を向いたシャーシ（ゲームに置いて確かめた値。#237）', () => {
+    // まっすぐなシャーシ：top は軸の正の端。z を右回りに回すと x の負の端になる
+    const linear = (axis: string, top: string, t: BlockTransform) =>
+      props('create:linear_chassis', { axis, sticky_top: top, sticky_bottom: top === 'true' ? 'false' : 'true' }, t)
+    expect(linear('z', 'true', turn(1))).toEqual({ axis: 'x', sticky_top: 'false', sticky_bottom: 'true' })
+    expect(linear('x', 'true', turn(1))).toEqual({ axis: 'z', sticky_top: 'true', sticky_bottom: 'false' })
+    expect(linear('x', 'true', mirror('x'))).toEqual({ axis: 'x', sticky_top: 'false', sticky_bottom: 'true' })
+    expect(linear('x', 'true', mirror('z'))).toEqual({ axis: 'x', sticky_top: 'true', sticky_bottom: 'false' })
+    // 放射状のシャーシ：横を向くと north・south は上下を指すので、y 軸まわりに回しても変わらない
+    const radial = (axis: string, side: string, t: BlockTransform) => {
+      const all = { sticky_north: 'false', sticky_east: 'false', sticky_south: 'false', sticky_west: 'false' }
+      const r = props('create:radial_chassis', { axis, ...all, [`sticky_${side}`]: 'true' }, t)!
+      return [r.axis, ...Object.keys(r).filter((k) => r[k] === 'true')].join(' ')
+    }
+    expect(radial('x', 'west', turn(1))).toBe('z sticky_east')
+    expect(radial('z', 'west', turn(1))).toBe('x sticky_west')
+    expect(radial('x', 'north', turn(2))).toBe('x sticky_north')
+    expect(radial('x', 'west', mirror('z'))).toBe('x sticky_east')
+    expect(radial('x', 'west', mirror('x'))).toBe('x sticky_west')
+    expect(radial('y', 'north', turn(1))).toBe('y sticky_east')
+    // 軸のないものは変えない
+    expect(props('create:radial_chassis', { sticky_north: 'true' }, turn(1))).toEqual({ sticky_north: 'true' })
+  })
+
+  it('[TF-TRACK-SHAPE] 列車の線路の形（ゲームに置いて確かめた値。#237）', () => {
+    const track = (shape: string, t: BlockTransform) => props('create:track', { shape, turn: 'false', waterlogged: 'false' }, t)!.shape
+    expect(['xo', 'pd', 'an', 'ae', 'as', 'aw', 'cr_pdx', 'cr_ndx'].map((s) => track(s, turn(1)))).toEqual(['zo', 'nd', 'ae', 'as', 'aw', 'an', 'cr_ndz', 'cr_pdz'])
+    expect(['xo', 'pd', 'an', 'ae', 'cr_pdx'].map((s) => track(s, turn(2)))).toEqual(['xo', 'pd', 'as', 'aw', 'cr_pdx'])
+    expect(['xo', 'pd', 'an', 'ae', 'cr_pdx', 'cr_pdz'].map((s) => track(s, mirror('x')))).toEqual(['xo', 'nd', 'an', 'aw', 'cr_ndx', 'cr_ndz'])
+    expect(['zo', 'nd', 'an', 'ae', 'cr_ndx'].map((s) => track(s, mirror('z')))).toEqual(['zo', 'pd', 'as', 'ae', 'cr_pdx'])
+    // 真ん中で交わる線路と、ポータルの線路は変わらない
+    expect(['cr_o', 'cr_d', 'te', 'none'].map((s) => track(s, turn(1)))).toEqual(['cr_o', 'cr_d', 'te', 'none'])
+  })
+
+  it('[TF-CONTROLLER-RAIL] トロッコの組み立て機の backwards も、コントローラーレールと同じに変える（#237）', () => {
+    const assembler = (shape: string, t: BlockTransform) => props('create:cart_assembler', { shape, backwards: 'false' }, t)
+    expect(assembler('north_south', turn(1))).toEqual({ shape: 'east_west', backwards: 'true' })
+    expect(assembler('east_west', turn(1))).toEqual({ shape: 'north_south', backwards: 'false' })
+    expect(assembler('east_west', mirror('x'))).toEqual({ shape: 'east_west', backwards: 'true' })
+    expect(assembler('east_west', mirror('z'))).toEqual({ shape: 'east_west', backwards: 'false' })
+  })
+
   it('[TF-CHAIN-DRIVE] 横の軸のチェーンドライブ。180° と、つながる向きの軸の反転', () => {
     // axis=x、axis_along_first=false なら、つながる向きは z
     const chain = { axis: 'x', axis_along_first: 'false', part: 'start' }
@@ -202,11 +243,9 @@ describe('回転・反転の規則ごとの確かめ（#237）', () => {
     expect(props('create:encased_chain_drive', chain, turn(1))).toEqual({ axis: 'z', axis_along_first: 'true', part: 'end' })
   })
 
-  it('[TF-UNHANDLED] 線路・桁は、Create 独自のプロパティを変えない', () => {
+  it('[TF-UNHANDLED] 桁は、Create 独自のプロパティを変えない', () => {
     const girder = { axis: 'y', x: 'true', z: 'false', top: 'false', bottom: 'false', waterlogged: 'false' }
     expect(props('create:metal_girder', girder, turn(1))).toEqual(girder)
-    const track = { shape: 'zo', turn: 'false', waterlogged: 'false' }
-    expect(props('create:track', track, turn(1))).toEqual(track)
   })
 
   it('[TF-NBT-CRAFTER] クラフターのつながった入口（ConnectedInput の Data）を回す', () => {
