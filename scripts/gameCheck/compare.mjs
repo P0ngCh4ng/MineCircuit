@@ -77,13 +77,48 @@ export function madeFluidsIn(tag) {
   return [...new Set(fluids)].sort()
 }
 
-/** 生データの中にある物の ID（個数が 1 以上のもの）。1.21 は count と書き、順も違う。ブロック自身の id は個数を持たないので入らない */
+/** 生データの compound（`{…}`）を、一番内側でなく外側から順に、自分の項目（中の compound を除いた文字）と中の compound に分ける */
+function compoundsOf(text) {
+  const root = { own: '', children: [], key: '' }
+  const stack = [root]
+  let quote = ''
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    const top = stack.at(-1)
+    if (quote) {
+      top.own += c
+      if (c === '\\') top.own += text[++i] ?? ''
+      else if (c === quote) quote = ''
+    } else if (c === '"' || c === "'") {
+      quote = c
+      top.own += c
+    } else if (c === '{') {
+      const child = { own: '', children: [], key: /(\w+): $/.exec(top.own)?.[1] ?? '' }
+      top.children.push(child)
+      stack.push(child)
+    } else if (c === '}') {
+      if (stack.length > 1) stack.pop()
+    } else top.own += c
+  }
+  return root
+}
+
+/**
+ * 生データの中にある物の ID（個数が 1 以上のもの）。1.21 は count と書き、順も違う。ブロック自身の id は個数を持たないので入らない。
+ * 物の NBT の中（シュルカーボックスの中身など）の物は数えない
+ */
 export function itemsIn(tag) {
-  // ベイスンなどのフィルターに入れた物は、中身ではない
-  const ids = [...tag.replace(/Filter: \{[^{}]*\}/g, '').matchAll(/id: "([^"]+)", (?:tag: \{.*?\}, )?[Cc]ount: (\d+)|[Cc]ount: (\d+)b?, (?:Slot: \d+b?, )?id: "([^"]+)"/g)]
-    .map((m) => ({ id: m[1] ?? m[4], count: Number(m[2] ?? m[3]) }))
-    .filter((x) => x.count > 0 && x.id !== 'minecraft:air')
-  return [...new Set(ids.map((x) => x.id))].sort()
+  const ids = new Set()
+  const visit = (c) => {
+    // ベイスンなどのフィルターに入れた物は、中身ではない
+    if (c.key === 'Filter') return
+    const id = /(?:^|, )id: "([^"]+)"/.exec(c.own)?.[1]
+    const count = /(?:^|, )[Cc]ount: (\d+)/.exec(c.own)?.[1]
+    if (id === undefined || count === undefined) return c.children.forEach(visit)
+    if (Number(count) > 0 && id !== 'minecraft:air') ids.add(id)
+  }
+  visit(compoundsOf(tag))
+  return [...ids].sort()
 }
 
 /**

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { createBuiltinRegistry } from '../../src/calc/builtinPlugins'
 import { BlockState } from '../../src/domain/blockState'
 import type { BlockTransform, MirrorAxis, QuarterTurns } from '../../src/domain/blockTransform'
-import { directionVector } from '../../src/domain/direction'
+import { directionVector, type Direction } from '../../src/domain/direction'
 import { nbt } from '../../src/domain/nbt'
 import { ResourceLocation } from '../../src/domain/resourceLocation'
 import { addVec3, type Vec3 } from '../../src/domain/vec3'
@@ -51,21 +51,35 @@ const statesOf = (c: Pick<Catalog, 'name' | 'blocks'>): BlockState[] =>
 
 /**
  * 1つの状態の置き方。1つだけで置くと、まわりを見て別の状態に直るブロックがあるので、
- * 真下に石を置いたもの（レールなど）と、つながる相手を置いたもの（チェーンドライブなど）も作る
+ * 真下に石を置いたもの（レールなど）と、つながる相手を置いたもの（チェーンドライブなど）、上る先に石とレールを置いたもの（坂のレール）も作る
  */
 interface Entry {
-  readonly how: 'alone' | 'floor' | 'partners'
+  readonly how: 'alone' | 'floor' | 'partners' | 'slope'
   readonly state: BlockState
   readonly around: readonly { readonly offset: Vec3; readonly state: BlockState }[]
 }
 const STONE = new BlockState(ResourceLocation.parse('minecraft:stone'), {})
+/** 坂のレール（shape=ascending_<向き>）が残るまわり：真下と上る先の石、その上のまっすぐなレール。坂でなければ空 */
+function slopeAround(state: BlockState): Entry['around'] {
+  const toward = /^ascending_(north|south|east|west)$/.exec(state.properties.shape ?? '')?.[1] as Direction | undefined
+  if (!toward) return []
+  const offset = directionVector(toward)
+  const upper = new BlockState(state.id, { ...state.properties, shape: offset[0] === 0 ? 'north_south' : 'east_west' })
+  return [
+    { offset: [0, -1, 0], state: STONE },
+    { offset, state: STONE },
+    { offset: addVec3(offset, [0, 1, 0]), state: upper },
+  ]
+}
 const entriesOf = (c: Pick<Catalog, 'name' | 'blocks'>): Entry[] =>
   statesOf(c).flatMap((state): Entry[] => {
     const mates = [...statePartners(state)].map(([d, s]) => ({ offset: directionVector(d), state: s }))
+    const slope = slopeAround(state)
     return [
       { how: 'alone', state, around: [] },
       { how: 'floor', state, around: [{ offset: [0, -1, 0], state: STONE }] },
       ...(mates.length > 0 ? [{ how: 'partners' as const, state, around: mates }] : []),
+      ...(slope.length > 0 ? [{ how: 'slope' as const, state, around: slope }] : []),
     ]
   })
 

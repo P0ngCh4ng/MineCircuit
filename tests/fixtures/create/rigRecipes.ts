@@ -1,5 +1,5 @@
 // 試験台のためのレシピ（docs/create-verification.md「試験台だけのレシピ」）。データパックとしてサーバーに入れ、アプリにも読ませる。
-// 材料は、どの Mod のレシピでもその機械で使わない物を選ぶ。1.18 の `recipes/` と 1.21 の `recipe/` の両方に、版の書き方で置く。
+// 材料は、どの Mod のレシピでもその機械で使わない物を選ぶ。1.18 は `recipes/`、1.21 は `recipe/` に、版の書き方で置く。
 
 /** データパックのフォルダの名前 */
 export const RIG_PACK = 'rig-recipes'
@@ -16,6 +16,82 @@ const made = (item: string): Json[] => [{ item, id: item }]
 const pressing = (ingredients: unknown[], result: string): Json => ({ type: 'create:pressing', ingredients, results: made(result) })
 const shapeless = (items: readonly string[], result: string): Json => ({ type: 'minecraft:crafting_shapeless', ingredients: items.map((item) => ({ item })), result: { item: result, id: result, count: 1 } })
 
+/** できる物1つ。nbt は 1.18 の SNBT、components は 1.21 の data component */
+interface NbtResult {
+  readonly item: string
+  readonly nbt: string
+  readonly components: Json
+}
+
+const repaired = (item: string): NbtResult => ({ item, nbt: '{RepairCost:1}', components: { 'minecraft:repair_cost': 1 } })
+const enchanted = (item: string, id: string, lvl: number): NbtResult => ({
+  item,
+  nbt: `{${item.endsWith('_book') ? 'StoredEnchantments' : 'Enchantments'}:[{id:"${id}",lvl:${lvl}s}]}`,
+  components: { [item.endsWith('_book') ? 'minecraft:stored_enchantments' : 'minecraft:enchantments']: { levels: { [id]: lvl } } },
+})
+const named = (item: string, name: string): NbtResult => ({ item, nbt: `{display:{Name:'{"text":"${name}"}'}}`, components: { 'minecraft:custom_name': JSON.stringify({ text: name }) } })
+const damaged = (item: string, damage: number): NbtResult => ({ item, nbt: `{Damage:${damage}}`, components: { 'minecraft:damage': damage } })
+const book = (author: string, generation: number): NbtResult => ({
+  item: 'minecraft:written_book',
+  nbt: `{title:"T",author:"${author}",generation:${generation},pages:[]}`,
+  components: { 'minecraft:written_book_content': { title: 'T', author, generation, pages: [] } },
+})
+/** 土 64 個を slots 枠に入れたシュルカーボックス */
+const shulker = (item: string, slots: number): NbtResult => {
+  const all = Array.from({ length: slots }, (_, slot) => slot)
+  return {
+    item,
+    nbt: `{BlockEntityTag:{Items:[${all.map((n) => `{Slot:${n}b,id:"minecraft:dirt",Count:64b}`).join()}]}}`,
+    components: { 'minecraft:container': all.map((slot) => ({ slot, item: { id: 'minecraft:dirt', count: 64 } })) },
+  }
+}
+const RED_FIREWORK = 11743532
+const SHARPNESS = 'minecraft:sharpness'
+
+/** 石臼で NBT の付いた物を2つ作るレシピ（TP-FILTER-ATTRIBUTE）。属性フィルターに、match は合い、miss は合わない */
+export const NBT_MILLS: readonly { readonly name: string; readonly input: string; readonly match: NbtResult; readonly miss: NbtResult }[] = (
+  [
+    ['enchanted', '13', enchanted('minecraft:diamond_sword', SHARPNESS, 1), repaired('minecraft:diamond_axe')],
+    ['max_enchanted', 'cat', enchanted('minecraft:diamond_sword', SHARPNESS, 5), enchanted('minecraft:diamond_axe', SHARPNESS, 4)],
+    ['renamed', 'blocks', named('minecraft:stick', 'Bob'), repaired('minecraft:bone')],
+    ['damaged', 'chirp', damaged('minecraft:iron_sword', 1), repaired('minecraft:iron_axe')],
+    ['badly_damaged', 'far', damaged('minecraft:iron_sword', 200), damaged('minecraft:iron_axe', 100)],
+    ['has_enchant', 'mall', enchanted('minecraft:enchanted_book', SHARPNESS, 1), enchanted('minecraft:diamond_axe', 'minecraft:unbreaking', 1)],
+    ['has_name', 'mellohi', named('minecraft:stick', 'Bob'), named('minecraft:bone', 'Rob')],
+    ['book_author', 'stal', book('Bob', 0), repaired('minecraft:bone')],
+    ['book_copy', 'strad', book('Bob', 1), repaired('minecraft:bone')],
+    ['shulker_empty', 'ward', repaired('minecraft:shulker_box'), shulker('minecraft:white_shulker_box', 1)],
+    ['shulker_partial', '11', shulker('minecraft:shulker_box', 1), shulker('minecraft:white_shulker_box', 27)],
+    ['shulker_full', 'wait', shulker('minecraft:shulker_box', 27), shulker('minecraft:white_shulker_box', 26)],
+    [
+      'firework_color',
+      'pigstep',
+      {
+        item: 'minecraft:firework_rocket',
+        nbt: `{Fireworks:{Explosions:[{Type:0b,Colors:[I;${RED_FIREWORK}]}]}}`,
+        components: { 'minecraft:fireworks': { explosions: [{ shape: 'small_ball', colors: [RED_FIREWORK] }] } },
+      },
+      repaired('minecraft:blue_wool'),
+    ],
+  ] as const
+).map(([name, disc, match, miss]) => ({ name, input: `minecraft:music_disc_${disc}`, match, miss }))
+
+const milling = (input: string, results: Json[]): Json => ({ type: 'create:milling', ingredients: [{ item: input }], results, processingTime: 50, processing_time: 50 })
+
+/** 繰り返しを書いていない組み立て工程（TP-SEQ-READ）。プレスの段が1つ。0.5.1 は 5 回、6.0 は 1 回でできる */
+export const SEQUENCE = { input: 'minecraft:nautilus_shell', between: 'minecraft:heart_of_the_sea', output: 'minecraft:emerald' } as const
+const sequence = (): Json => {
+  const between = made(SEQUENCE.between)[0]
+  return {
+    type: 'create:sequenced_assembly',
+    ingredient: { item: SEQUENCE.input },
+    transitionalItem: between,
+    transitional_item: between,
+    sequence: [pressing([{ item: SEQUENCE.between }], SEQUENCE.between)],
+    results: made(SEQUENCE.output),
+  }
+}
+
 function recipes(modern: boolean): Record<string, Json> {
   const either: unknown[] = [{ item: 'minecraft:sponge' }, { tag: 'rigs:pressed' }]
   return {
@@ -28,18 +104,22 @@ function recipes(modern: boolean): Record<string, Json> {
     mixed_manual_only: shapeless(['minecraft:loom', 'minecraft:composter'], 'minecraft:feather'),
     mixed: shapeless(['minecraft:grindstone', 'minecraft:smoker'], 'minecraft:stick'),
     // 必ずできる物が2つ（TP-ARM-FIRST-ITEM）
-    mill_two: { type: 'create:milling', ingredients: [{ item: 'minecraft:conduit' }], results: [...made('minecraft:red_dye'), ...made('minecraft:green_dye')], processingTime: 50, processing_time: 50 },
+    mill_two: milling('minecraft:conduit', [...made('minecraft:red_dye'), ...made('minecraft:green_dye')]),
+    no_loops: sequence(),
+    // NBT の付いた物ができるレシピ
+    ...Object.fromEntries(NBT_MILLS.map(({ name, input, match, miss }) => [`nbt_${name}`, milling(input, [miss, match].map((r) => ({ ...made(r.item)[0], ...(modern ? { components: r.components } : { nbt: r.nbt }) })))])),
     // 名前で除くのは作業台のレシピだけ
     create_manual_only: { type: 'create:mixing', ingredients: [{ item: 'minecraft:cauldron' }, { item: 'minecraft:anvil' }], results: made('minecraft:flint') },
   }
 }
 
-/** データパックの中のパスと JSON */
-export function rigPackFiles(): Record<string, unknown> {
+/** データパックの中のパスと JSON。modern が決まっていれば、その版が読むフォルダ（1.21 は `recipe/`、前は `recipes/`）だけに置く */
+export function rigPackFiles(modern: boolean | null = null): Record<string, unknown> {
   const files: Record<string, unknown> = { 'pack.mcmeta': { pack: { pack_format: 9, supported_formats: [9, 48], description: 'MineCircuit' } } }
-  for (const [folder, modern] of [['recipes', false], ['recipe', true]] as const) {
-    for (const [name, json] of Object.entries(recipes(modern))) files[`data/rigs/${folder}/${name}.json`] = json
+  for (const [folder, tags, is121] of [['recipes', 'items', false], ['recipe', 'item', true]] as const) {
+    if (modern !== null && modern !== is121) continue
+    for (const [name, json] of Object.entries(recipes(is121))) files[`data/rigs/${folder}/${name}.json`] = json
+    files[`data/rigs/tags/${tags}/pressed.json`] = { values: ['minecraft:cake'] }
   }
-  for (const folder of ['items', 'item']) files[`data/rigs/tags/${folder}/pressed.json`] = { values: ['minecraft:cake'] }
   return files
 }
