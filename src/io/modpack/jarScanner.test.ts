@@ -179,7 +179,7 @@ describe('scanJar のレシピ', () => {
     }))
     expect(s.itemTags).toEqual({
       'forge:ores/iron': { replace: false, values: ['create:raw_zinc', 'create:zinc_ore'] },
-      'c:ingots': { replace: true, values: ['#c:ingots/zinc', 'minecraft:stick'] },
+      'c:ingots': { replace: true, values: ['#c:ingots/zinc', 'minecraft:stick'], required: ['#c:ingots/zinc'] },
     })
     expect(s.problems).toEqual([])
   })
@@ -235,7 +235,7 @@ describe('scanJar のレシピ', () => {
       nestedJars: { 'inner.jar': inner },
     }))
     expect(s.blockTags).toEqual({
-      'create:fan_transparent': { replace: false, values: ['createdeco:brass_bars', '#minecraft:fences', 'inner:grate'] },
+      'create:fan_transparent': { replace: false, values: ['createdeco:brass_bars', '#minecraft:fences', 'inner:grate'], required: ['#minecraft:fences'] },
       'minecraft:fences': { replace: false, values: ['deco:fence'] },
     })
     expect(s.itemTags).toEqual({})

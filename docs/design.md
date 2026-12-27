@@ -349,6 +349,7 @@ interface ProcessingRecipe {
   readonly type: string      // 種類の ID（'create:milling'、'minecraft:smelting'）
   items; tags; duration; results; fluids?; fluidTags?; grid?   // いまと同じ。Mod によらない形
   readonly energy?: number   // 1回に使う電気。Crafts & Additions の charging だけ（#364。アドオンの機械のレシピを足したので、jar の保存の版 JAR_SUMMARY_FORMAT を 21 にした）
+  readonly otherwise?: ProcessingRecipe   // 条件に合わないときに代わりに登録するレシピ（forge:conditional の次の項目。#376。TP-RECIPE-CONDITIONS）
   readonly group?: string    // JSON の group（書いてあれば）。KubeJS の条件 group に使う（#342。ModInfo のローダーと合わせて、jar の保存の版 JAR_SUMMARY_FORMAT を 19 にした）
 }
 ```
@@ -926,6 +927,7 @@ class CreateStressPlugin implements CalcPlugin {
   - レシピとタグは、jar → データパックと `kubejs/data/`（版で決まる順）の順に重ねる（`modpack.ts` の `recipeSourceOrder`）。スクリプトに渡すレシピとタグも同じ。レシピのファイルの ID は `RecipeOrderInfo.ids` に入れ、ゲームがレシピを探す順に使う。
   - 選んだワールドと読んだパック・読まなかったパックは `RecipeBook.dataPacks`（`DataPackSummary`）に持ち、計算プラグインが仮定に載せる（`calc/dataPackAssumptions.ts`）。規則は create-throughput.md の TP-RECIPE-DATAPACKS。
 - タグはアイテム・ブロック・液体の3種類を同じ形（`ItemTagFiles`。`io/modpack/itemTags.ts`）で読み、`JarSummary`・kubejs/data・スクリプトの入出力（`ScriptRunInput`・`ScriptRunOutput`）に種類ごとに持つ。`RecipeBook` は入れ子をたどって平らにした `itemTags`・`fluidTags`・`blockTags` を持つ（#310。ブロックのタグを足したので保存の版を 13 にした）。集め方の規則は [create-throughput.md](create-throughput.md)「タグの集め方」。
+- タグのファイルは、外す値（Forge・NeoForge の `remove`）を頭に `!` を付けて `values` に持ち、必ずなければならない入れ子のタグを `required` に持つ（#376。jar の保存の版 `JAR_SUMMARY_FORMAT` を 23 にした）。タグごと捨てるのは、タグのファイルがすべてそろっているときだけ（TP-TAG-SOURCES）。`LoadedDataPacks.belowMods` は、Mod の jar より優先度の低いデータパックの数（Fabric だけ。TP-RECIPE-DATAPACKS）。
 - 計算の側は、規則に使うタグを Mod の場所に置く（Create は `calc/create/createBlockTags.ts`）。タグの名前は Mod ごとのものなので、共通の層には置かない。
 - `RecipeBook.tagOwners` は、タグを読んだ jar の Mod の ID（本体の jar を読めたら `minecraft`）。計算の側は、タグの namespace の Mod がここにあれば Modpack のタグだけで決め、なければ内蔵の表で補う（create-throughput.md の `TP-TAG-BLOCK`。#316）。
 - Worker の中のプラグインは、画面側の Modpack に `recipes` で問い合わせる（`config`・`list` と同じ形）。レシピとタグは大きい（Create Astral はブロックのタグだけで約 1.8 MB）ので、Worker は受け取った `RecipeBook` を Modpack ごとに覚え、同じ Modpack の計算では問い合わせない（#316）。画面側は Modpack のオブジェクトごとに番号（`PackInfo.packKey`）を振って `run` に付ける。Worker が覚えるのは最後の Modpack の1つだけで、番号が変われば捨てる。読めなかったとき（`error`）は覚えない。

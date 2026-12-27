@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ITEM_TAG_PATH, flattenItemTags, mergeItemTagFile, mergeItemTagFiles, readItemTagFile, type ItemTagFiles } from './itemTags'
+import { ITEM_TAG_PATH, flattenItemTags, mergeItemTagFile, mergeItemTagFiles, readItemTagFile, withoutRemovals, type ItemTagFiles } from './itemTags'
 
 describe('ITEM_TAG_PATH', () => {
   it('tags/items/ と 1.21 の tags/item/ に当てはまり、namespace とパスを取り出す', () => {
@@ -15,7 +15,7 @@ describe('readItemTagFile', () => {
   it('values の文字列と { id, required } を読み、namespace のない ID には minecraft: を付ける', () => {
     expect(
       readItemTagFile({ replace: false, values: ['create:zinc_ore', { id: '#forge:ores/zinc', required: false }, 'stick', '#logs', 3] }),
-    ).toEqual({ replace: false, values: ['create:zinc_ore', '#forge:ores/zinc', 'minecraft:stick', '#minecraft:logs'] })
+    ).toEqual({ replace: false, values: ['create:zinc_ore', '#forge:ores/zinc', 'minecraft:stick', '#minecraft:logs'], required: ['#minecraft:logs'] })
   })
 
   it('replace が true のときだけ replace にする。values がなければ null', () => {
@@ -24,6 +24,34 @@ describe('readItemTagFile', () => {
     expect(readItemTagFile({ type: 'create:milling' })).toBeNull()
     expect(readItemTagFile(['a:b'])).toBeNull()
     expect(readItemTagFile(null)).toBeNull()
+  })
+})
+
+describe('外す値と、必ずなければならないタグ（ゲームと比べて確かめた）', () => {
+  const read = (json: unknown) => readItemTagFile(json)!
+
+  it('[TP-TAG-SOURCES] remove は、そこまでに入れた物から外す。あとのファイルがまた足せば入る', () => {
+    const base = read({ values: ['a:x', 'a:y', '#a:more'] })
+    const more = read({ values: ['a:z', 'a:w'] })
+    const removed = mergeItemTagFile(base, read({ values: [], remove: ['a:x', 'a:z', { id: '#a:none', required: false }] }))
+    expect(flattenItemTags({ 'a:t': removed, 'a:more': more }, true)['a:t']).toEqual(['a:y', 'a:w'])
+    const again = mergeItemTagFile(removed, read({ values: ['a:x'] }))
+    expect(flattenItemTags({ 'a:t': again, 'a:more': more }, true)['a:t']).toEqual(['a:y', 'a:w', 'a:x'])
+    // Fabric は remove を読まない
+    expect(flattenItemTags(withoutRemovals({ 'a:t': removed, 'a:more': more }), true)['a:t']).toEqual(['a:x', 'a:y', 'a:z', 'a:w'])
+  })
+
+  it('[TP-TAG-SOURCES] 必ずなければならないタグがないタグと、輪になっているタグは、中身ごと捨てる', () => {
+    const files: ItemTagFiles = {
+      'a:broken': read({ values: ['a:x', '#a:none'] }),
+      'a:over': read({ values: ['a:y', '#a:broken'] }),
+      'a:optional': read({ values: ['a:z', { id: '#a:broken', required: false }, { id: '#a:none', required: false }] }),
+      'a:loop1': read({ values: ['a:p', '#a:loop2'] }),
+      'a:loop2': read({ values: ['a:q', '#a:loop1'] }),
+    }
+    expect(flattenItemTags(files, true)).toEqual({ 'a:broken': [], 'a:over': [], 'a:optional': ['a:z'], 'a:loop1': [], 'a:loop2': [] })
+    // 読めていないファイルがあるかもしれないときは、その値だけを飛ばす
+    expect(flattenItemTags(files)['a:over']).toEqual(['a:y', 'a:x'])
   })
 })
 

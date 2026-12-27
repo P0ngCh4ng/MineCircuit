@@ -57,6 +57,9 @@ const MOTOR_TICKS = 400
 // ワールドは毎回作り直す（前の回の結果を残さない）。何もない平らなワールドで、生き物も天気も動かさない
 rmSync(join(server, WORLD), { recursive: true, force: true })
 const pack = join(server, WORLD, 'datapacks', 'rigs')
+// 試験台だけのレシピ（createTestRigsExport.test.ts が書き出す）
+const rigPacks = join(rigsDir, 'saves', 'check', 'datapacks')
+if (existsSync(rigPacks)) cpSync(rigPacks, join(server, WORLD, 'datapacks'), { recursive: true })
 const structures = join(pack, 'data', 'rigs', modern ? 'structure' : 'structures')
 mkdirSync(structures, { recursive: true })
 writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: modern ? 48 : 9, description: 'MineCircuit' } }))

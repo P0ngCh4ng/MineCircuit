@@ -213,19 +213,27 @@ function sameId(levelId: string, pack: DataPackLocation): boolean {
   return path.endsWith(`/${pack.path}`)
 }
 
+/** Fabric が Mod の jar をまとめたパックの ID（1.18.2 は `Fabric Mods`、新しい版は `fabric`） */
+const FABRIC_PACKS = new Set(['Fabric Mods', 'fabric'])
+
 /**
  * 見つけたパックを、ゲームが重ねる順（優先度の低い順）に並べる（`MinecraftServer.configurePackRepository`）。
  * level.dat の使うパックの並びのあとに、どちらにも書いていない新しいパックを足す（ワールドのもの → OpenLoader のもの。それぞれ ID の順）。
+ * belowMods は、Mod の jar より優先度の低いパックの数（前から数える）。Fabric は、Mod の jar をまとめたパックも並びに入れるので、
+ * それより前のパックは jar より下になる。並びになければ（新しいワールド）、Fabric は最後に入れる。
  * 使わないパックに書いてあるものは除く（OpenLoader のパックは外せないので除かない）。level がなければ、どれも新しいパックとする
  */
 export function orderDataPacks(
   found: readonly DataPackLocation[],
   level: LevelDataPacks | null,
-): { packs: DataPackLocation[]; skipped: string[] } {
+  fabric = false,
+): { packs: DataPackLocation[]; skipped: string[]; belowMods: number } {
   const packs: DataPackLocation[] = []
   const skipped: string[] = []
   const taken = new Set<DataPackLocation>()
+  let belowMods: number | null = null
   for (const id of level?.enabled ?? []) {
+    if (fabric && FABRIC_PACKS.has(id)) belowMods = packs.length
     const pack = found.find((p) => !taken.has(p) && sameId(id, p))
     if (!pack) continue
     taken.add(pack)
@@ -241,7 +249,7 @@ export function orderDataPacks(
       packs.push(pack)
     }
   }
-  return { packs, skipped }
+  return { packs, skipped, belowMods: belowMods ?? (fabric ? packs.length : 0) }
 }
 
 /**
@@ -287,6 +295,8 @@ export interface LoadedDataPacks {
   readonly packs: readonly LoadedDataPack[]
   /** kubejs/data/ を入れる場所（packs の何番目の前か） */
   readonly kubejsIndex: number
+  /** Mod の jar より優先度の低いパックの数（packs の前から。Fabric だけ） */
+  readonly belowMods: number
   /** 読まなかったパックとその理由 */
   readonly skipped: readonly string[]
 }

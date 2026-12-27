@@ -53,8 +53,13 @@ export function tagsOfKind(set: TagFileSet, kind: TagKind): ItemTagFiles {
 export interface ItemTagFile {
   /** true なら、前に読んだ同じタグの中身を捨てる */
   readonly replace: boolean
-  /** アイテムの ID（`minecraft:iron_ore`）か、入れ子のタグ（`#forge:ores/iron`） */
+  /**
+   * アイテムの ID（`minecraft:iron_ore`）か、入れ子のタグ（`#forge:ores/iron`）。
+   * 頭に `!` が付くものは、そこまでに入れた物から外す（Forge・NeoForge の `remove`）
+   */
   readonly values: string[]
+  /** 必ずなければならない入れ子のタグ（`#` 付き。`required: false` と書いていないもの）。なければ持たない */
+  readonly required?: string[]
 }
 
 /** タグの名前（`#` なし）→ タグのファイル */
@@ -62,18 +67,42 @@ export type ItemTagFiles = Record<string, ItemTagFile>
 
 /**
  * タグの JSON を読む。形が違えば null。
- * values の項目は文字列か `{ id, required }`（id だけを使う）。namespace のない ID は `minecraft:` を付ける
+ * values と remove の項目は文字列か `{ id, required }`。namespace のない ID は `minecraft:` を付ける
  */
 export function readItemTagFile(data: unknown): ItemTagFile | null {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return null
   const obj = data as Record<string, unknown>
   if (!Array.isArray(obj.values)) return null
   const values: string[] = []
+  const required: string[] = []
   for (const v of obj.values) {
-    const id = typeof v === 'string' ? v : isObject(v) && typeof v.id === 'string' ? v.id : null
-    if (id !== null && id.length > 0) values.push(withNamespace(id))
+    const id = entryId(v)
+    if (id === null) continue
+    values.push(id)
+    if (id.startsWith('#') && !(isObject(v) && v.required === false)) required.push(id)
   }
-  return { replace: obj.replace === true, values }
+  for (const v of Array.isArray(obj.remove) ? obj.remove : []) {
+    const id = entryId(v)
+    if (id !== null) values.push(`${REMOVE}${id}`)
+  }
+  return tagFile(obj.replace === true, values, required)
+}
+
+/** 外す値の頭に付ける印。ID には使えない字 */
+export const REMOVE = '!'
+
+function entryId(v: unknown): string | null {
+  const id = typeof v === 'string' ? v : isObject(v) && typeof v.id === 'string' ? v.id : ''
+  return id.length > 0 ? withNamespace(id) : null
+}
+
+function tagFile(replace: boolean, values: readonly string[], required: readonly string[]): ItemTagFile {
+  return { replace, values: unique(values), ...(required.length > 0 ? { required: unique(required) } : {}) }
+}
+
+/** `remove` を読まないローダー（Fabric）のときに、外す値を捨てる */
+export function withoutRemovals(files: Readonly<ItemTagFiles>): ItemTagFiles {
+  return Object.fromEntries(Object.entries(files).map(([tag, f]) => [tag, { ...f, values: f.values.filter((v) => !v.startsWith(REMOVE)) }]))
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -92,8 +121,8 @@ function withNamespace(id: string): string {
  * 後のファイルが replace なら、前の値を捨てる（まとめた結果も replace になり、さらに前のものを捨てる）
  */
 export function mergeItemTagFile(earlier: ItemTagFile | undefined, later: ItemTagFile): ItemTagFile {
-  if (!earlier || later.replace) return { replace: later.replace, values: unique(later.values) }
-  return { replace: earlier.replace, values: unique([...earlier.values, ...later.values]) }
+  if (!earlier || later.replace) return tagFile(later.replace, later.values, later.required ?? [])
+  return tagFile(earlier.replace, [...earlier.values, ...later.values], [...(earlier.required ?? []), ...(later.required ?? [])])
 }
 
 /** タグのファイルの集まりを、読み込みの順にまとめる。target を書き換える */
@@ -104,43 +133,54 @@ export function mergeItemTagFiles(target: ItemTagFiles, later: Readonly<ItemTagF
   return target
 }
 
+/** 同じ値を1つにする。外す値があるときは順で結果が変わるので、後のものを残す */
 function unique(values: readonly string[]): string[] {
-  return [...new Set(values)]
+  if (!values.some((v) => v.startsWith(REMOVE))) return [...new Set(values)]
+  return [...new Set([...values].reverse())].reverse()
 }
 
 /**
- * 入れ子のタグをたどって、タグ（`#` なし）→ アイテムの ID の一覧にする。
- * 知らないタグを指していれば、そこは飛ばす。タグが輪になっていても止まる（輪の先は飛ばす）
+ * 入れ子のタグをたどって、タグ（`#` なし）→ アイテムの ID の一覧にする。タグが輪になっていても止まる（輪の先は飛ばす）。
+ * complete は、タグのファイルがすべてそろっているか。そろっていれば、必ずなければならないタグがない・輪になっているタグを、
+ * ゲームと同じに中身ごと捨てる（TP-TAG-SOURCES）。そろっていなければ、読めなかったファイルにあるかもしれないので、その値だけを飛ばす
  */
-export function flattenItemTags(files: Readonly<ItemTagFiles>): Record<string, string[]> {
-  const done = new Map<string, string[]>()
+export function flattenItemTags(files: Readonly<ItemTagFiles>, complete = false): Record<string, string[]> {
+  /** たどり終えたタグの中身。null はゲームが捨てるタグ */
+  const done = new Map<string, string[] | null>()
   const visiting = new Set<string>()
 
-  // complete が false なら、輪のせいで途中までしかたどれていない。その結果は覚えずに、輪の外から読み直す
-  const resolve = (tag: string): { items: string[]; complete: boolean } => {
+  // whole が false なら、輪のせいで途中までしかたどれていない。その結果は覚えずに、輪の外から読み直す
+  const resolve = (tag: string): { items: string[] | null; whole: boolean } => {
     const hit = done.get(tag)
-    if (hit) return { items: hit, complete: true }
-    if (visiting.has(tag)) return { items: [], complete: false }
-    if (!Object.hasOwn(files, tag)) return { items: [], complete: true }
+    if (hit !== undefined) return { items: hit, whole: true }
+    if (visiting.has(tag)) return { items: null, whole: false }
+    if (!Object.hasOwn(files, tag)) return { items: null, whole: true }
     visiting.add(tag)
+    const required = new Set(complete ? files[tag].required : [])
     const items = new Set<string>()
-    let complete = true
+    let whole = true
+    let dropped = false
     for (const v of files[tag].values) {
-      if (!v.startsWith('#')) {
-        items.add(v)
-        continue
+      const remove = v.startsWith(REMOVE)
+      const id = remove ? v.slice(REMOVE.length) : v
+      const nested = id.startsWith('#') ? resolve(id.slice(1)) : { items: [id], whole: true }
+      if (nested.items === null && !remove && required.has(id)) {
+        dropped = true
+        break
       }
-      const nested = resolve(v.slice(1))
-      for (const item of nested.items) items.add(item)
-      if (!nested.complete) complete = false
+      for (const item of nested.items ?? []) {
+        if (remove) items.delete(item)
+        else items.add(item)
+      }
+      if (!nested.whole) whole = false
     }
     visiting.delete(tag)
-    const out = [...items]
-    if (complete) done.set(tag, out)
-    return { items: out, complete }
+    const out = dropped ? null : [...items]
+    if (whole || dropped) done.set(tag, out)
+    return { items: out, whole: whole || dropped }
   }
 
   const result: Record<string, string[]> = {}
-  for (const tag of Object.keys(files).sort()) result[tag] = resolve(tag).items
+  for (const tag of Object.keys(files).sort()) result[tag] = resolve(tag).items ?? []
   return result
 }

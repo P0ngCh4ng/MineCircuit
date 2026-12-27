@@ -3,7 +3,7 @@ import { fakeJar } from '../../../../tests/fixtures/fakeJar'
 import { MemoryFileSource } from '../../memoryFileSource'
 import type { ModLoader } from '../modMetadata'
 import { ModpackLoader } from '../modpackLoader'
-import { meetsConditions, readRecipe, type ConditionContext } from './index'
+import { registeredRecipe, readRecipe, type ConditionContext, type ProcessingRecipe } from './index'
 
 const context = (over: Partial<ConditionContext> = {}): ConditionContext => ({
   loaders: new Set<ModLoader>(['fabric']),
@@ -15,6 +15,7 @@ const context = (over: Partial<ConditionContext> = {}): ConditionContext => ({
 })
 const recipe = (conditions: Record<string, unknown>) =>
   readRecipe('a:x', { type: 'create:milling', ingredients: [{ item: 'a:b' }], results: [{ item: 'a:c' }], ...conditions })!
+const meetsConditions = (r: ProcessingRecipe, ctx: ConditionContext) => registeredRecipe(r, ctx) !== null
 const fabric = (condition: unknown, ctx = context()) => meetsConditions(recipe({ 'fabric:load_conditions': [condition] }), ctx)
 const neo = (condition: unknown) => meetsConditions(recipe({ 'neoforge:conditions': [condition] }), context({ loaders: new Set<ModLoader>(['neoforge']) }))
 
@@ -47,6 +48,27 @@ describe('レシピの条件（#376）', () => {
     expect(neo({ type: 'neoforge:tag_empty', tag: 'c:full' })).toBe(false)
     expect(neo({ type: 'neoforge:true' })).toBe(true)
     expect(neo({ type: 'neoforge:false' })).toBe(false)
+  })
+
+  it('[TP-RECIPE-CONDITIONS] Crafts & Additions の条件：液体のタグに物があるか', () => {
+    expect(neo({ type: 'createaddition:has_fluid_tag', fluidTag: 'c:water' })).toBe(true)
+    expect(neo({ type: 'createaddition:has_fluid_tag', fluidTag: 'c:creosote' })).toBe(false)
+  })
+
+  it('[TP-RECIPE-CONDITIONS] forge:conditional は、条件に合う最初のレシピを使う。読めない項目は飛ばす', () => {
+    const entry = (mod: string, result: string) => ({
+      'fabric:load_conditions': [{ condition: 'fabric:all_mods_loaded', values: [mod] }],
+      recipe: { type: 'minecraft:stonecutting', ingredient: { item: 'a:b' }, result, count: 1 },
+    })
+    const read = (...recipes: unknown[]) => {
+      const r = readRecipe('a:x', { type: 'forge:conditional', recipes })
+      return r && registeredRecipe(r, context())?.results[0]?.item
+    }
+    expect(read(entry('create', 'a:first'), entry('create', 'a:second'))).toBe('a:first')
+    expect(read(entry('ae2', 'a:first'), 'oops', { recipe: { type: 'a:unknown' } }, entry('create', 'a:second'))).toBe('a:second')
+    expect(read({ recipe: { type: 'minecraft:stonecutting', ingredient: { item: 'a:b' }, result: 'a:always', count: 1 } })).toBe('a:always')
+    expect(read(entry('ae2', 'a:first'))).toBeUndefined()
+    expect(readRecipe('a:x', { type: 'forge:conditional' })).toBeNull()
   })
 
   it('[TP-RECIPE-CONDITIONS] 分からない条件で決められなければ使う。分かる条件に1つでも合わなければ使わない', () => {

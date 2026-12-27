@@ -16,9 +16,11 @@ import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScript
 import type { Modpack } from '../../src/io/modpack/modpack'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { RIG_DATA_VERSION, TEST_RIGS, type TestRig } from '../fixtures/create/testRigs'
+import { rigPackFiles, RIG_PACK } from '../fixtures/create/rigRecipes'
 import { expectedBlocks, type ExpectedBlock } from './expectedBlocks'
 import { madeInPlace } from './madeInPlace'
 import { NodeFileSource } from './nodeFileSource'
+import { PACK_WORLD, withSaves, writeDataPack } from './testDataPack'
 
 const OUT = process.env.MINECIRCUIT_RIGS_OUT ?? ''
 const DATA_VERSION_1_21_1 = 3955
@@ -156,7 +158,9 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
   it('.nbt と手順を書き出す', { timeout: 600_000 }, async () => {
     mkdirSync(OUT, { recursive: true })
     let pack: Modpack | null = null
-    if (MODPACK_DIR) pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load()
+    writeDataPack(OUT, RIG_PACK, rigPackFiles())
+    const source = withSaves(new NodeFileSource(MODPACK_DIR), new NodeFileSource(OUT))
+    if (MODPACK_DIR) pack = await new ModpackLoader(source, { scripts: inlineScriptRunner, world: PACK_WORLD }).load()
     const sections = [
       `# ゲームで測る試験台（${MODPACK_DIR ? basename(MODPACK_DIR.replace(/[\\/]+$/, '')) : 'Modpack なし'}）`,
       '',

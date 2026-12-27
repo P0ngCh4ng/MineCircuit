@@ -157,7 +157,7 @@ export const RECIPE_RIGS: readonly TestRig[] = [
     id: 'recipe-4-saw-stonecutting',
     issue: 376,
     title: 'ソー：石切台のレシピも使い、フィルターに合う物を作る',
-    rules: ['TP-SAW-STONECUTTING', 'TP-SAW-FILTER'],
+    rules: ['TP-SAW-STONECUTTING', 'TP-SAW-FILTER', 'TP-RECIPE-STONECUTTING'],
     build: sawStoneRig,
     ports: [input('stone', [2, 1, 1], 'minecraft:stone')],
     steps: ['ソーのフィルターが石レンガになっているかを見る', 'ソーの上に石を落とす。石レンガになって、西か東のデポに出るかを見る'],

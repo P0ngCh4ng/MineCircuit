@@ -25,8 +25,13 @@ function layout(loader: ModLoader, minecraft: string): { dir: string; name: stri
   return null
 }
 
-/** Modpack のローダー。どれか1つの jar が NeoForge の Mod なら NeoForge、Forge の Mod なら Forge。ほかは null */
+/**
+ * Modpack のローダー。NeoForge の Mod があれば NeoForge、Forge の Mod があれば Forge。ほかは null。
+ * ただし、Fabric の Mod のほうが多ければ null。Fabric 用の jar に mods.toml も入れてある Mod があるため（Crafts & Additions）
+ */
 export function packLoader(mods: readonly Pick<ModInfo, 'loader'>[]): ModLoader | null {
+  const fabric = mods.filter((m) => m.loader === 'fabric').length
+  if (fabric > mods.filter((m) => m.loader === 'neoforge' || m.loader === 'forge').length) return null
   return (['neoforge', 'forge'] as const).find((loader) => mods.some((m) => m.loader === loader)) ?? null
 }
 
