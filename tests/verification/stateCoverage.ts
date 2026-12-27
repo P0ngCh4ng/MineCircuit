@@ -1,6 +1,7 @@
 // 状態ごとにゲームと比べるための一覧と集計（docs/create-verification.md「状態ごとにゲームと比べる」）。
 import type { BlockState } from '../../src/domain/blockState'
 import { isKineticBlock } from '../../src/calc/create/kineticBlocks'
+import { beltItemRigs, itemStateRigs, type ItemStateRig } from '../fixtures/create/itemStateRigs'
 import { beltStateRigs, kineticStateRigs, ownLayoutReason, type StateRig } from '../fixtures/create/stateRigs'
 import { CATALOGS, stateCombinations, type Catalog } from './createBlockCatalog'
 import { tracedBlocks } from './itemPathCompare'
@@ -21,8 +22,10 @@ export interface StateCoverage {
   readonly kinetic: readonly BlockState[]
   /** 回るブロックのうち、まだ試験台のない状態 → 理由 */
   readonly missing: ReadonlyMap<string, string>
-  /** 物の通り道でたどるブロックの状態。物の試験台はまだない */
+  /** 物の通り道でたどるブロックの状態と、その試験台。回るブロックでもあるもの（ベルトなど）は kinetic にも入る */
   readonly items: readonly BlockState[]
+  readonly itemRigs: readonly ItemStateRig[]
+  readonly itemMissing: ReadonlyMap<string, string>
 }
 
 export function stateCoverage(c: Catalog): StateCoverage {
@@ -37,7 +40,12 @@ export function stateCoverage(c: Catalog): StateCoverage {
     missing.set(s.key, ownLayoutReason(s.id.path) ?? '')
   }
   const traced = new Set(tracedBlocks())
-  return { catalog: c, rigs, kinetic, missing, items: ids.filter((id) => traced.has(id)).flatMap((id) => statesToCompare(c, id)) }
+  const items = ids.filter((id) => traced.has(id)).flatMap((id) => statesToCompare(c, id))
+  const made = items.map((s) => ({ s, ...itemStateRigs(s, dataVersion) }))
+  const itemRigs = [...made.flatMap((m) => m.rigs), ...beltItemRigs(dataVersion)]
+  const itemCovered = new Set(itemRigs.flatMap((r) => r.states))
+  const itemMissing = new Map(made.filter((m) => !itemCovered.has(m.s.key)).map((m) => [m.s.key, m.reason]))
+  return { catalog: c, rigs, kinetic, missing, items, itemRigs, itemMissing }
 }
 
 export const STATE_COVERAGE: readonly StateCoverage[] = CATALOGS.map(stateCoverage)

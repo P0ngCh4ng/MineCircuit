@@ -44,8 +44,8 @@ export function ownLayoutReason(path: string): string | null {
 const slug = (key: string): string => key.replace(/^create:/, '').replace(/[^a-z0-9_]+/g, '-').replace(/-+$/, '')
 
 /** 面 d の隣に、ブロックの方へ軸を出すモーターを置く */
-function motorAt(fx: BlueprintFixture, pos: Vec3, d: Direction): void {
-  fx.place(step(pos, d), 'create:creative_motor', { facing: oppositeDirection(d) }, motor(RPM))
+function motorAt(fx: BlueprintFixture, pos: Vec3, d: Direction, rpm = RPM): void {
+  fx.place(step(pos, d), 'create:creative_motor', { facing: oppositeDirection(d) }, motor(rpm))
 }
 
 function shaftAt(fx: BlueprintFixture, pos: Vec3, d: Direction): void {
@@ -99,52 +99,74 @@ export function kineticStateRigs(state: BlockState, dataVersion: number): StateR
   return rigs
 }
 
+const BELT_LENGTH = 3
+const beltAt = (diff: Vec3, n: number): Vec3 => [5 + diff[0] * n, 4 + diff[1] * n, 5 + diff[2] * n]
+
+interface BeltOptions {
+  readonly cased: boolean
+  readonly rpm: number
+  /** 両端の先に、物を受けるデポを置く */
+  readonly depots: boolean
+}
+
 /** ベルトを掛ける。両端と、間のプーリー1つ。始めの軸をモーターで回し、ほかの軸の口に軸を置く */
-function beltRig(axis: Axis, diff: Vec3, cased: boolean, dataVersion: number): BlueprintFixture | null {
-  const LENGTH = 3
-  const start: Vec3 = [4, 4, 4]
-  const at = (n: number): Vec3 => [start[0] + diff[0] * n, start[1] + diff[1] * n, start[2] + diff[2] * n]
-  const fx = blueprintFixture({ size: [9, 9, 9], dataVersion })
-  const pulleys = [0, 1, LENGTH].map(at)
+function beltRig(axis: Axis, diff: Vec3, o: BeltOptions, dataVersion: number): BlueprintFixture | null {
+  const at = (n: number): Vec3 => beltAt(diff, n)
+  const fx = blueprintFixture({ size: [11, 9, 11], dataVersion })
+  const pulleys = [0, 1, BELT_LENGTH].map(at)
   for (const p of pulleys) fx.place(p, 'create:shaft', { axis, ...W })
-  const plan = planBeltConnection(fx.toBlueprint(), at(0), at(LENGTH))
+  const plan = planBeltConnection(fx.toBlueprint(), at(0), at(BELT_LENGTH))
   if (plan === null || typeof plan === 'string') return null
   for (const s of plan.segments) {
     const be = s.after.blockEntity!
-    if (cased) fx.place(s.pos, s.after.state!, { casing: 'true' }, nbt.compound([...be.value, ['Casing', nbt.string('ANDESITE')] as const]))
+    if (o.cased) fx.place(s.pos, s.after.state!, { casing: 'true' }, nbt.compound([...be.value, ['Casing', nbt.string('ANDESITE')] as const]))
     else fx.place(s.pos, s.after.state!, be)
   }
   const [pos, neg] = axisDirections(axis)
-  motorAt(fx, at(0), neg)
+  motorAt(fx, at(0), neg, o.rpm)
   shaftAt(fx, at(0), pos)
   for (const p of pulleys.slice(1)) for (const d of [pos, neg]) shaftAt(fx, p, d)
+  if (o.depots && (diff[0] !== 0 || diff[2] !== 0)) {
+    fx.place(add(at(0), [-diff[0], 0, -diff[2]]), 'create:depot')
+    fx.place(add(at(BELT_LENGTH), [diff[0], 0, diff[2]]), 'create:depot')
+  }
   return fx
 }
 
-/** ゲームでシャフト2本に掛けられるベルトの、軸と向きのすべて */
-export function beltStateRigs(dataVersion: number): StateRig[] {
-  const rigs: StateRig[] = []
+export interface BeltLayout {
+  readonly name: string
+  readonly title: string
+  readonly states: readonly string[]
+  /** プーリーでない真ん中の区間 */
+  readonly middle: Vec3
+  readonly build: () => BlueprintFixture
+}
+
+/** ゲームでシャフト2本に掛けられるベルトの、軸と向きとケースの有無のすべて */
+export function beltLayouts(dataVersion: number, rpm: number, depots: boolean): BeltLayout[] {
   const steps = [-1, 0, 1]
-  for (const axis of AXES) {
-    for (const x of steps) {
-      for (const y of steps) {
-        for (const z of steps) {
-          if (x === 0 && y === 0 && z === 0) continue
-          const diff: Vec3 = [x, y, z]
-          const name = diff.map((n) => (n < 0 ? 'm' : n > 0 ? 'p' : '0')).join('')
-          for (const cased of [false, true]) {
-            const fx = beltRig(axis, diff, cased, dataVersion)
-            if (!fx) continue
-            rigs.push({
-              id: `state-belt--${axis}-${name}${cased ? '-cased' : ''}`,
-              states: fx.sortedBlocks().filter((s) => s.state.id.path === 'belt').map((s) => s.state.key),
-              title: `ベルト：軸 ${axis}、向き (${diff.join(', ')})${cased ? '、ケース付き' : ''}`,
-              build: () => beltRig(axis, diff, cased, dataVersion)!,
-            })
-          }
-        }
-      }
-    }
-  }
-  return rigs
+  const diffs = steps.flatMap((x) => steps.flatMap((y) => steps.map((z): Vec3 => [x, y, z])))
+  return AXES.flatMap((axis) =>
+    diffs.flatMap((diff) =>
+      [false, true].flatMap((cased) => {
+        const build = () => beltRig(axis, diff, { cased, rpm, depots }, dataVersion)
+        const fx = diff.some((n) => n !== 0) ? build() : null
+        if (!fx) return []
+        const name = diff.map((n) => (n < 0 ? 'm' : n > 0 ? 'p' : '0')).join('')
+        return [
+          {
+            name: `${axis}-${name}${cased ? '-cased' : ''}`,
+            title: `軸 ${axis}、向き (${diff.join(', ')})${cased ? '、ケース付き' : ''}`,
+            states: fx.sortedBlocks().filter((s) => s.state.id.path === 'belt').map((s) => s.state.key),
+            middle: beltAt(diff, 2),
+            build: () => build()!,
+          },
+        ]
+      }),
+    ),
+  )
+}
+
+export function beltStateRigs(dataVersion: number): StateRig[] {
+  return beltLayouts(dataVersion, RPM, false).map((b) => ({ id: `state-belt--${b.name}`, states: b.states, title: `ベルト：${b.title}`, build: b.build }))
 }
