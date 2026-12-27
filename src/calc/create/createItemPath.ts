@@ -1410,7 +1410,7 @@ class ItemTracer {
   /**
    * 2段上のプレス・デプロイヤー（ベルト・デポの上）。間の1段に当たり判定のあるブロックがあれば処理しない。
    * 当たり判定のないブロックとファンネルは、間にあっても処理する（TP-NO-COLLISION）。
-   * プレスなら、できる物（レシピがなければ null）。デプロイヤー・機械なし・止まっているなら 'pass'（物は変わらない。
+   * プレスなら、できる物（Modpack がなくレシピが分からなければ null、レシピのない物なら 'pass'）。デプロイヤー・機械なし・止まっているなら 'pass'（物は変わらない。
    * ゲームでも、止まっている機械はベルトの上の物を処理せず通す）
    */
   private processAbove(base: Vec3, flow: Flow, baseFrom: Vec3 | null): Flow[] | null | 'pass' {
@@ -1435,7 +1435,13 @@ class ItemTracer {
     // 組み立て工程の段のレシピを先に使う（TP-SEQ-STEP。プレスは段のレシピの材料を調べない）
     const step = sequencedStep(flow.item, flow.variant, 'pressing', this.env.recipes, createVersionOf(this.env.bp))
     const picked = step ? recipeChoice('pressing', step.recipe, flow.item, step.tie) : undefined
-    return this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom }, undefined, picked, step ?? undefined)
+    const outs = this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom }, undefined, picked, step ?? undefined)
+    if (outs === null && this.record(mpos).noRecipe.includes(flow.item) && this.env.recipes) {
+      // ゲームのプレスは、レシピのない物を止めない（BeltPressingCallbacks.onItemReceived の PASS。TP-PATH-NO-RECIPE）
+      this.note(mpos, `${flow.item} のレシピがないので、物は変わらずに通る`)
+      return 'pass'
+    }
+    return outs
   }
 
   /**

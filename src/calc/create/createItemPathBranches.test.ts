@@ -141,11 +141,10 @@ describe('ベルトの上で変わった物と、次の区間の真鍮のトン�
       .place([3, 0, 0], 'minecraft:chest', chest)
   const pressSpeeds = { '0,0,0': -32, '1,0,0': -32, '2,0,0': -32, '1,2,0': 64 }
 
-  it('ベルトの上のプレスにレシピのない物が届いたら、そこで止まる', () => {
+  it('[TP-PATH-NO-RECIPE] ベルトの上のプレスにレシピのない物が届いたら、物は変わらずに先へ通る', () => {
     const { result } = trace(pressLine(), [port([0, 0, 0], 'minecraft:stone')], pressSpeeds)
     expect(at(result, '1,2,0')?.noRecipe).toEqual(['minecraft:stone'])
-    expect(at(result, '2,0,0')).toBeUndefined()
-    expect(at(result, '3,0,0')).toBeUndefined()
+    expect(at(result, '2,0,0')?.notes.join()).toContain('minecraft:chest（(3, 0, 0)）はベルトから物を受け取らない')
   })
 
   it('プレスで変わった物が、次の区間のトンネルのフィルターに合わなければ、プレスの下で止まる', () => {

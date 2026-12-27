@@ -11,11 +11,11 @@ import { eastBelt, fluidSource } from './jamsFluids'
 const input = (id: string, pos: Vec3, item: string): VirtualPort => ({ ...itemInput(pos, item, 0.1), id })
 const store = (id: string): RawNbt => nbt.compound({ id: nbt.string(id), Items: nbt.list('compound') })
 
-function hopper(fx: BlueprintFixture, pos: Vec3, facing = 'down'): BlueprintFixture {
+export function hopper(fx: BlueprintFixture, pos: Vec3, facing = 'down'): BlueprintFixture {
   return fx.place(pos, 'minecraft:hopper', { facing, enabled: 'true' }, store('minecraft:hopper'))
 }
 
-function barrel(fx: BlueprintFixture, pos: Vec3): BlueprintFixture {
+export function barrel(fx: BlueprintFixture, pos: Vec3): BlueprintFixture {
   return fx.place(pos, 'minecraft:barrel', { facing: 'up', open: 'false' }, store('minecraft:barrel'))
 }
 
