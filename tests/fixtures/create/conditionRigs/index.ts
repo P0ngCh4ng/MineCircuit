@@ -7,6 +7,8 @@ import { JAM_FLUID_RIGS } from './jamsFluids'
 import { KINETIC_REDSTONE_RIGS } from './kineticRedstone'
 import { POWER_SOURCE_RIGS } from './powerSources'
 import { PROCESSING_RIGS } from './processing'
+import { CONTAINER_RIGS } from './containers'
+import { RECIPE_RIGS } from './recipes'
 import type { TestRig } from '../rigHelpers'
 
 export const CONDITION_RIGS: readonly TestRig[] = [
@@ -18,4 +20,6 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...CREATE_ADDITION_RIGS,
   ...CREATE_ADDON_RIGS,
   ...PROCESSING_RIGS,
+  ...RECIPE_RIGS,
+  ...CONTAINER_RIGS,
 ]

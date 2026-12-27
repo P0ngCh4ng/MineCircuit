@@ -10,7 +10,7 @@ import type { NbtCompound } from '../../domain/nbt'
 import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidIngredient, ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
 import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
-import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientsSupplied, ingredientUses, limitingItems, machineRecipes, type RecipeSettings } from './machineRecipes'
+import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientsSupplied, ingredientUses, machineRecipes, shareBasinItems, type BasinShare, type RecipeSettings } from './machineRecipes'
 import { isFullCube, letsMachineThrough } from './collision'
 import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
 import { createTags, type CreateTags } from './createBlockTags'
@@ -1840,43 +1840,54 @@ class ItemTracer {
     const arrived = this.basinArrivals.get(posKey(pos)) ?? new Map<string, number>()
     this.basinArrivals.set(posKey(pos), arrived.set(flow.item, (arrived.get(flow.item) ?? 0) + flow.rate))
     const gate = this.basinGate(pos)
-    const supplied = this.suppliedRecipe(pos, type, flow, gate)
-    const brew = type === 'mixing' && !supplied?.choice ? this.brewing(pos, flow, gate) : null
+    const supplied = this.suppliedRecipes(pos, type, flow, gate)
+    if (supplied?.shares) {
+      const names = supplied.shares.filter((s) => !s.used.has(flow.item) && recipeAccepts(s.recipe, flow.item, this.env.recipes))
+      for (const s of names) {
+        this.note(pos, `${flow.item} はレシピ ${s.recipe.id} の材料に使う。できる数は、いちばん足りない材料の ${[...s.used.keys()].join('・')} で決まる`)
+      }
+      for (const { recipe, used } of supplied.shares) {
+        const part = used.get(flow.item)
+        if (part === undefined) continue
+        // 同じ物が2つ以上の道から届くなら、届く数の割合で分ける
+        const rate = (flow.rate * part) / supplied.arriving.get(flow.item)!
+        const choice = chooseRecipe(type, [flow.item], this.env.recipes, (r) => r.id === recipe.id, this.settings)
+        // 条件に合うレシピを渡すので、null にはならない
+        for (const out of this.process(pos, type, { ...flow, rate }, machine, rpm, { pos, from }, gate, choice, undefined, true)!) this.basinOutput(pos, state, out)
+      }
+      return
+    }
+    const brew = type === 'mixing' ? this.brewing(pos, flow, gate) : null
     if (brew === 'stopped') return
-    if (!brew && supplied && !supplied.choice) {
+    if (!brew && supplied) {
       this.stop(pos, supplied.reason)
       return
     }
-    const picked = brew ?? supplied?.choice ?? undefined
-    if (!brew && supplied?.choice && !supplied.limiting.includes(flow.item)) {
-      this.note(pos, `${flow.item} はレシピ ${supplied.choice.recipe!.id} の材料に使う。できる数は、いちばん足りない材料の ${supplied.limiting.join('・')} で決まる`)
-      return
-    }
-    const outs = this.process(pos, type, flow, machine, rpm, { pos, from }, gate, picked, undefined, !brew && supplied !== null)
-    for (const out of outs ?? []) this.basinOutput(pos, state, out)
+    for (const out of this.process(pos, type, flow, machine, rpm, { pos, from }, gate, brew ?? undefined) ?? []) this.basinOutput(pos, state, out)
   }
 
   /**
-   * 届く物だけで材料が全部そろうレシピ（TP-BASIN-SUPPLIED）。前の計算で2種類以上の物が届いたベイスンだけで調べる。
-   * どれもベイスンの条件に合わなければ choice は null で、reason がその理由。そろうレシピがなければ null
+   * 届く物だけで材料が全部そろうレシピへの、届く物の分け方（TP-BASIN-SUPPLIED）。前の計算で2種類以上の物が届いたベイスンだけで調べる。
+   * flow の物を使うレシピがどれもベイスンの条件に合わなければ shares は null で、reason がその理由。そろうレシピがなければ null
    */
-  private suppliedRecipe(
+  private suppliedRecipes(
     pos: Vec3,
     type: CreateRecipeKind,
     flow: Flow,
     gate: RecipeGate,
-  ): { readonly choice: RecipeChoice; readonly limiting: readonly string[] } | { readonly choice: null; readonly reason: string } | null {
+  ): { readonly shares: readonly BasinShare[]; readonly arriving: ReadonlyMap<string, number> } | { readonly shares: null; readonly reason: string } | null {
     const arriving = this.priorBasins?.get(posKey(pos))
     if (!arriving || arriving.size < MIXED_ITEMS) return null
     const book = this.env.recipes
     const items = [...arriving.keys()]
-    const recipes = machineRecipes(book, type, this.settings).filter((r) => recipeAccepts(r, flow.item, book) && ingredientsSupplied(r, items, book))
-    const first = recipes.sort(byIngredientCount)[0]
-    if (!first) return null
-    const ids = new Set(recipes.map((r) => r.id))
-    const choice = chooseRecipe(type, [flow.item], book, (r) => ids.has(r.id) && gate.reject(r) === null, this.settings)
-    if (!choice.recipe) return { choice: null, reason: gate.reject(first)! }
-    return { choice, limiting: limitingItems(choice.recipe, arriving, book) }
+    const complete = machineRecipes(book, type, this.settings)
+      .filter((r) => ingredientsSupplied(r, items, book))
+      .sort(byIngredientCount)
+    const own = complete.filter((r) => recipeAccepts(r, flow.item, book))
+    if (own.length === 0) return null
+    const usable = complete.filter((r) => gate.reject(r) === null)
+    if (!own.some((r) => usable.includes(r))) return { shares: null, reason: gate.reject(own[0]!)! }
+    return { shares: shareBasinItems(usable, arriving, book), arriving }
   }
 
   /**

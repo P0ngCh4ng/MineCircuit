@@ -100,19 +100,40 @@ export function ingredientsSupplied(recipe: ProcessingRecipe, items: readonly st
   return list.every((ing) => items.some((i) => ingredientAccepts(ing, i, book)))
 }
 
-/**
- * 届く数（個/秒）が、使う数に対していちばん少ない材料に合う物（TP-BASIN-SUPPLIED）。処理の回数はこの物で決まる。
- * 同じなら材料の並びの前のもの。recipe の材料は arriving で全部そろっていること
- */
-export function limitingItems(recipe: ProcessingRecipe, arriving: ReadonlyMap<string, number>, book: RecipeBook | null): string[] {
-  const list = (recipe.grid ? craftingCells(recipe) : recipe.ingredients)?.filter((c) => c !== null) ?? []
-  const supply = list.map((ing) => {
-    const items = [...arriving.keys()].filter((i) => ingredientAccepts(ing, i, book))
-    return { items, cycles: items.reduce((n, i) => n + arriving.get(i)! / ingredientUses(recipe, i, book), 0) }
-  })
-  const least = Math.min(...supply.map((s) => s.cycles))
-  return supply.find((s) => s.cycles === least)?.items ?? [...arriving.keys()]
+/** 届く物の分け方1つ（TP-BASIN-SUPPLIED）。used は、このレシピの回数を決める物 → そのうちこのレシピに使う数（個/秒） */
+export interface BasinShare {
+  readonly recipe: ProcessingRecipe
+  readonly used: ReadonlyMap<string, number>
 }
+
+/**
+ * ベイスンに届く物（arriving。個/秒）を、recipes の順にレシピへ分ける（TP-BASIN-SUPPLIED）。
+ * 前のレシピは、いちばん足りない材料がなくなるまで使う。残りで材料がそろえば、次のレシピも使う。
+ * recipes は、材料が arriving で全部そろうもの
+ */
+export function shareBasinItems(recipes: readonly ProcessingRecipe[], arriving: ReadonlyMap<string, number>, book: RecipeBook | null): BasinShare[] {
+  const left = new Map(arriving)
+  const shares: BasinShare[] = []
+  for (const recipe of recipes) {
+    const list = recipe.grid ? craftingCells(recipe).filter((c) => c !== null) : (recipe.ingredients ?? [{ items: recipe.items, tags: recipe.tags }])
+    const supply = list.map((ing) => {
+      const items = [...left.keys()].filter((i) => ingredientAccepts(ing, i, book))
+      return { items, cycles: items.reduce((n, i) => n + left.get(i)! / ingredientUses(recipe, i, book), 0) }
+    })
+    const least = Math.min(...supply.map((s) => s.cycles))
+    if (!(least > LEAST_RATE)) continue
+    // 同じ物を2つ以上の材料に使うなら、1つ目の材料のときにまとめて引く
+    const taken = new Map<string, number>()
+    for (const { items, cycles } of supply) for (const i of items) if (!taken.has(i)) taken.set(i, (left.get(i)! * least) / cycles)
+    for (const [i, rate] of taken) left.set(i, left.get(i)! - rate)
+    const limiting = supply.find((s) => s.cycles === least)!.items
+    shares.push({ recipe, used: new Map(limiting.map((i) => [i, taken.get(i)!])) })
+  }
+  return shares
+}
+
+/** これより少ない数は残っていないとみなす（個/秒） */
+const LEAST_RATE = 1e-9
 
 /** ベイスンのレシピの並べ方：材料の多い順、同じなら ID の名前順（TP-BASIN-ORDER） */
 export function byIngredientCount(a: ProcessingRecipe, b: ProcessingRecipe): number {
