@@ -83,7 +83,7 @@ const PIPE_X = { north: 'false', south: 'false', east: 'true', west: 'true', up:
  * (fromX..toX, y, z) の東へ進むベルト。北を向いたモーター (fromX, y, z+1) が西の端のシャフトを回す（回転数 32）。
  * ベルトは planBeltConnection で掛ける（画面のベルトの道具と同じ状態になる）
  */
-function eastBelt(fx: BlueprintFixture, y: number, z: number, fromX: number, toX: number): BlueprintFixture {
+export function eastBelt(fx: BlueprintFixture, y: number, z: number, fromX: number, toX: number): BlueprintFixture {
   fx.place([fromX, y, z + 1], 'create:creative_motor', { facing: 'north' }, motor(32))
     .place([fromX, y, z], 'create:shaft', { axis: 'z', ...W })
     .place([toX, y, z], 'create:shaft', { axis: 'z', ...W })
@@ -94,9 +94,14 @@ function eastBelt(fx: BlueprintFixture, y: number, z: number, fromX: number, toX
 }
 
 /** 水の水源 pos を、下・東・北・南のガラスで囲む（水が流れ出ないように） */
-export function waterSource(fx: BlueprintFixture, [x, y, z]: Vec3): BlueprintFixture {
+export function waterSource(fx: BlueprintFixture, pos: Vec3): BlueprintFixture {
+  return fluidSource(fx, pos, 'minecraft:water')
+}
+
+/** 液体の源1つと、下・東・北・南のガラス */
+export function fluidSource(fx: BlueprintFixture, [x, y, z]: Vec3, fluid: 'minecraft:water' | 'minecraft:lava'): BlueprintFixture {
   return fx
-    .place([x, y, z], 'minecraft:water', { level: '0' })
+    .place([x, y, z], fluid, { level: '0' })
     .place([x, y - 1, z], 'minecraft:glass', {})
     .place([x + 1, y, z], 'minecraft:glass', {})
     .place([x, y, z - 1], 'minecraft:glass', {})
