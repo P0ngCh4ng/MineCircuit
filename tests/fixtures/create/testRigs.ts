@@ -146,7 +146,7 @@ const STRESS_RIGS: readonly TestRig[] = [
         .place([2, 1, 1], 'create:shaft', { axis: 'x', ...W })
         .place([3, 1, 1], 'create:creative_motor', { facing: 'west' }, motor(16)),
     steps: [
-      '置いた直後に、シャフトが壊れる（アイテムになって落ちる）かを見る',
+      'モーターを1つずつ、順を変えて置く。あとから置いたモーターが壊れる（アイテムになって落ちる）か、壊れずに先のモーターの向きで回るかを見る',
       '壊れたら、シャフトを置き直し、右のモーターの回転数を −16 にしてから置くと回るかを見る',
     ],
     watch: [{ pos: [2, 1, 1], label: 'シャフト' }],

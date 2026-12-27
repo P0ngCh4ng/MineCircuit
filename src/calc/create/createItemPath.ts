@@ -96,7 +96,7 @@ import type { CreateAddonItemMachine } from './createAddons'
 import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
-import { directBeltInput, hasItemStorage, isBackFacingFunnel, isInventory, picksUpDropped } from './itemReceivers'
+import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './itemReceivers'
 import { createVersionOf } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
@@ -316,9 +316,6 @@ const INSTANT: Carry = { seconds: 0 }
  * 'throw' はソー・粉砕ホイールが出す（TP-RECEIVE-THROW）
  */
 type HandOffInput = 'any' | 'belt' | 'launch' | 'throw'
-
-/** ベルトから入れる先の受け取り方。'funnel' は端の先の水平のファンネル（入るとして仮定に載せる） */
-type BeltEntry = 'accept' | 'funnel' | 'refuse' | null
 
 /** 物を出す先1つ分 */
 interface Destination {
@@ -884,8 +881,8 @@ class ItemTracer {
     }
     const state = this.env.bp.get(offset)
     if (!state) return dir === move
-    const entry = this.beltEntry(offset, state, dir)
-    if (entry === 'accept' || entry === 'funnel') return true
+    const entry = directBeltInput(this.env.bp, offset, dir, this.env.rpmAt)
+    if (entry === 'accept') return true
     if (entry === null && dir === move) {
       this.env.log.add(`${state.id.toString()} はベルトから物を受け取らないので、面が固いとして、真鍮のトンネルはこの向きに物を出さないとした`, offset)
     }
@@ -2474,7 +2471,7 @@ class ItemTracer {
       this.stop(src, `${id}（${posText(target)}）はイジェクターから受け取らないので、物はその上に落ちて残る`)
       return undefined
     }
-    const entry = input === 'belt' ? this.beltEntry(target, state, oppositeDirection(face)) : directBeltInput(this.env.bp, target, oppositeDirection(face), this.env.rpmAt)
+    const entry = directBeltInput(this.env.bp, target, oppositeDirection(face), this.env.rpmAt)
     if (entry === 'accept') return inside
     if (entry === null && input === 'throw') {
       // ソー・粉砕ホイールは、DirectBeltInput がなければ物として放り出す。拾うブロックだけが受け取る（TP-RECEIVE-THROW）
@@ -2482,10 +2479,8 @@ class ItemTracer {
       this.stop(src, `${id}（${posText(target)}）は放り出された物を拾わないので、物はその上か手前に落ちる（落ちた物の行き先はたどらない）`, true)
       return undefined
     }
-    if (entry === 'funnel') {
-      this.env.log.add('ベルトから水平のファンネルの口へは、物が入るとした（Create のソースでは入らないように読めるが、ゲームで確かめていない）', target)
-      return face
-    }
+    // ベルトが前に放り出した物を、ホッパーが吸い込む（TP-RECEIVE-BELT。ゲームで確かめた）
+    if (id === 'minecraft:hopper') return face
     if (entry === 'refuse') {
       this.stop(src, `${id}（${posText(target)}）はこの向きからは受け取らないので、物はここで止まる`)
       return undefined
@@ -2497,12 +2492,6 @@ class ItemTracer {
   /** pos のブロックが、上から落ちてきた物を拾うか（TP-RECEIVE-DROP。自分に入った物を処理するアドオンの機械も拾う） */
   private picksUp(pos: Vec3, state: BlockState): boolean {
     return picksUpDropped(state) || addonView(this.env.bp)?.itemMachineAt(pos)?.place === 'self'
-  }
-
-  /** move の向きに進んできた物を、ベルトから pos のブロックに入れられるか（TP-RECEIVE-BELT） */
-  private beltEntry(pos: Vec3, state: BlockState, move: Direction): BeltEntry {
-    const entry = directBeltInput(this.env.bp, pos, move, this.env.rpmAt)
-    return entry === 'refuse' && isBackFacingFunnel(state, move) ? 'funnel' : entry
   }
 
   // ---- レシピ ----
