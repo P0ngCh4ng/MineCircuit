@@ -1960,6 +1960,24 @@ describe('メカニカルクラフター（#235）', () => {
     expect(rateOf(cover.result, '0,2,0', 'minecraft:iron_ingot')).toBe(0)
   })
 
+  it('[TP-CRAFTER-TAKE][TP-VERSION] 0.5.1 では、組み立てを待つ材料を真下のホッパーが取り出す。そろう組は先に組み立てるとして仮定に載せる。6.0 では取り出さない', () => {
+    const TAKEN = 'minecraft:iron_ingot は、組み立ての前に取り出される'
+    const RACE = 'クラフターから取り出すもの（真下のホッパーなど）より先に、材料が全部そろうとした。そろうのが遅いと、材料が組み立ての前に取り出され、作れなくなる'
+    // SQUARE の (1,1,0) の下にホッパー
+    const line = (dataVersion: number) => square().dataVersion(dataVersion).place([1, 0, 0], 'minecraft:hopper', { facing: 'down' })
+    const iron = [port([1, 2, 0], 'minecraft:iron_ingot'), port([1, 1, 0], 'minecraft:iron_ingot')]
+    const waiting = trace(line(2975), iron, allAt(SQUARE, 32), CRAFT_BOOK)
+    expect(sinkOf(waiting.result, '1,0,0', 'minecraft:iron_ingot')).toBe(1)
+    expect(at(waiting.result, '1,1,0')?.notes).toContain(TAKEN)
+    expect(sinkOf(trace(line(3955), iron, allAt(SQUARE, 32), CRAFT_BOOK).result, '1,0,0', 'minecraft:iron_ingot') ?? 0).toBe(0)
+    const all = [...iron, port([0, 1, 0], 'minecraft:gold_ingot')]
+    // 止まっている組からも取り出す
+    expect(sinkOf(trace(line(2975), all, {}, CRAFT_BOOK).result, '1,0,0', 'minecraft:iron_ingot')).toBe(1)
+    const complete = trace(line(2975), all, allAt(SQUARE, 32), CRAFT_BOOK)
+    expect(messages(complete.log)).toContain(RACE)
+    expect(messages(trace(line(3955), all, allAt(SQUARE, 32), CRAFT_BOOK).log)).not.toContain(RACE)
+  })
+
   it('[TP-CRAFTER-GRID] 入力をつないだクラフターは、どれに入れても組の空いたクラフターに入る。矢印の先が空気なら前に放り出す', () => {
     // 南向き（右は東）。(0,1,0)→(1,1,0)↓ 空気 → 前（南）の (1,1,1) に放り出し、下のデポ (1,0,1) へ（チェストは落ちた物を拾わない）
     const controller = nbt.compound({
