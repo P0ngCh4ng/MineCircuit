@@ -9,7 +9,7 @@ import { nbt } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
 import type { BlueprintFixture } from '../blueprintFixture'
 import { CONDITION_RIGS } from './conditionRigs'
-import { controller, expectRpm, hasIssue, itemInput, motor, overloaded, rig, type TestRig, W } from './rigHelpers'
+import { controller, expectIssue, expectRpm, hasIssue, itemInput, motor, overloaded, rig, type TestRig, W } from './rigHelpers'
 
 export { RIG_DATA_VERSION, type RigWatch, type TestRig } from './rigHelpers'
 
@@ -275,6 +275,76 @@ const STRESS_RIGS: readonly TestRig[] = [
       { pos: [3, 1, 2], label: '東のシャフト' },
     ],
     check: (r) => (r.issues.some((i) => i.message.includes('ぶつかって')) ? ['輪で衝突が出る'] : []),
+  },
+  {
+    id: 'stress-10-overload',
+    issue: 376,
+    title: '過負荷：水車1台で、プレスを3台回すと止まる',
+    rules: ['ST-STEP-OVERLOAD', 'ST-STEP-STRESS', 'ST-CAPACITY', 'ST-IMPACT'],
+    // 例1 は応力と供給が同じ 256 SU で、回る。プレスを1台足すと 384 SU になる
+    build: () =>
+      example1()
+        .size([5, 4, 8])
+        .place([3, 2, 5], 'create:mechanical_press', { facing: 'south' })
+        .place([3, 2, 6], 'create:stressometer', { facing: 'east', axis_along_first: 'false' }),
+    steps: ['水の流れが stress-1-water-wheel と同じかを見る', '水車とプレスが止まっているかを見る', ...STRESS_STEPS],
+    watch: [
+      { pos: [2, 1, 1], label: '水車' },
+      { pos: [3, 2, 6], label: '応力計' },
+    ],
+    check: (r) => (overloaded(r, [3, 2, 6]) ? [] : ['過負荷にならない']),
+  },
+  {
+    id: 'stress-11-large-gears',
+    issue: 376,
+    title: '大歯車どうしを直角にかみ合わせる',
+    rules: ['ST-LINK-LARGE-LARGE'],
+    build: () =>
+      rig()
+        .size([5, 4, 3])
+        .place([2, 0, 1], 'create:creative_motor', { facing: 'up' }, motor(16))
+        .place([2, 1, 1], 'create:large_cogwheel', { axis: 'y', ...W })
+        .place([3, 2, 1], 'create:large_cogwheel', { axis: 'x', ...W })
+        .place([1, 2, 1], 'create:large_cogwheel', { axis: 'x', ...W }),
+    steps: ['縦の大歯車が2つとも 16 RPM で、互いに逆に回るかを見る'],
+    watch: [
+      { pos: [3, 2, 1], label: '東の大歯車' },
+      { pos: [1, 2, 1], label: '西の大歯車' },
+    ],
+    check: (r) => [...expectRpm(r, [3, 2, 1], 16), ...expectRpm(r, [1, 2, 1], -16)],
+  },
+  {
+    id: 'stress-12-too-fast',
+    issue: 376,
+    title: '回転数の上限（256 RPM）を超えると壊れる',
+    rules: ['ST-STEP-MAX-SPEED'],
+    build: () =>
+      rig()
+        .size([4, 3, 4])
+        .place([1, 0, 1], 'create:creative_motor', { facing: 'up' }, motor(256))
+        .place([1, 1, 1], 'create:large_cogwheel', { axis: 'y', ...W })
+        .place([2, 1, 2], 'create:cogwheel', { axis: 'y', ...W }),
+    steps: ['置いた直後に、小歯車か大歯車が壊れるかを見る'],
+    watch: [{ pos: [2, 1, 2], label: '小歯車' }],
+    check: (r) => expectIssue(r, '回転が速すぎます'),
+  },
+  {
+    id: 'stress-13-faster-motor',
+    issue: 376,
+    title: '同じ向きの動力源が2つあると、速いほうに合わせて回る',
+    rules: ['ST-STEP-SPEED', 'ST-CAPACITY-GENERATED'],
+    // 西を向いたモーターは、回転数の符号が逆になる
+    build: () =>
+      rig()
+        .size([5, 2, 1])
+        .place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, motor(16))
+        .place([1, 0, 0], 'create:shaft', { axis: 'x', ...W })
+        .place([2, 0, 0], 'create:mechanical_press', { facing: 'east' })
+        .place([3, 0, 0], 'create:shaft', { axis: 'x', ...W })
+        .place([4, 0, 0], 'create:creative_motor', { facing: 'west' }, motor(-64)),
+    steps: ['全体が 64 RPM で回るかを見る', ...STRESS_STEPS],
+    watch: [{ pos: [2, 0, 0], label: 'プレス' }],
+    check: (r) => expectRpm(r, [2, 0, 0], 64),
   },
 ]
 
