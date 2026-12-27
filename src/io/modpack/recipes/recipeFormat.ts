@@ -62,6 +62,8 @@ export interface ProcessingRecipe {
   readonly energy?: number
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
   readonly conditions?: Readonly<Record<string, unknown>>
+  /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
+  readonly otherwise?: ProcessingRecipe
 }
 
 /** 機械を名指しするレシピの中身。条件の意味は計算の側で決める（設計のルール 3） */

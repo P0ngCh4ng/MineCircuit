@@ -46,7 +46,7 @@ describe('readKubeJsRecipes', () => {
     const result = await readKubeJsRecipes(source)
     expect(result.itemTags).toEqual({
       'forge:ores/iron': { replace: false, values: ['kubejs:iron_ore', 'other:ore'] },
-      'c:ores': { replace: true, values: ['#c:ores/iron'] },
+      'c:ores': { replace: true, values: ['#c:ores/iron'], required: ['#c:ores/iron'] },
     })
     // ブロック・液体のタグも、種類ごとに分けて読む（#310）
     expect(result.blockTags).toEqual({

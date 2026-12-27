@@ -180,7 +180,7 @@ export const ASSEMBLY_RIGS: readonly TestRig[] = [
     id: 'recipe-9-crafter-mechanical',
     issue: 376,
     title: 'メカニカルクラフター：クラフターだけのレシピ。左右を入れ替えても作る',
-    rules: ['TP-CRAFTER-RECIPE', 'TP-CRAFTER-GRID'],
+    rules: ['TP-CRAFTER-RECIPE', 'TP-CRAFTER-GRID', 'TP-RECIPE-CRAFTING'],
     build: cannonRig,
     ports: cannonHoppers.map(({ item, pos }) => input(`slot-${pos.join('-')}`, pos, item)),
     steps: ['ホッパーごとに、ポテトキャノンの材料を1個ずつ入れる', '2つの樽にポテトキャノンが入るかを見る'],

@@ -13,7 +13,7 @@ const CONDITION_KEYS: Readonly<Record<string, ModLoader>> = {
 }
 
 /** ローダーそのものと、ローダーがいつも入っているとみなす Mod */
-const BUILTIN_MODS: readonly string[] = ['minecraft', 'java', 'fabric', 'fabricloader', 'forge', 'neoforge', 'c']
+export const BUILTIN_MODS: readonly string[] = ['minecraft', 'java', 'fabric', 'fabricloader', 'forge', 'neoforge', 'c']
 
 /** 条件を当てはめるのに使う、Modpack の中身 */
 export interface ConditionContext {
@@ -35,6 +35,12 @@ export function readConditions(data: Readonly<Record<string, unknown>>): Record<
 /** ローダーがこのレシピを登録するか。読めない条件があって決められなければ、登録するとみなす */
 export function meetsConditions(recipe: ProcessingRecipe, ctx: ConditionContext): boolean {
   return Object.entries(recipe.conditions ?? {}).every(([key, list]) => !ctx.loaders.has(CONDITION_KEYS[key]!) || allOf(list, (c) => evaluate(c, ctx)) !== false)
+}
+
+/** 条件を当てはめて、登録されるレシピを選ぶ。どれも合わなければ null */
+export function registeredRecipe(recipe: ProcessingRecipe, ctx: ConditionContext): ProcessingRecipe | null {
+  if (meetsConditions(recipe, ctx)) return recipe
+  return recipe.otherwise ? registeredRecipe(recipe.otherwise, ctx) : null
 }
 
 /** 1つでも false なら false。残りに分からないものがあれば null。並びでなければ null */
@@ -69,6 +75,8 @@ function evaluate(raw: unknown, ctx: ConditionContext): boolean | null {
       return allOf(raw.values, (tag) => ctx.itemTagFilled(String(tag)))
     case 'fluid_tags_populated':
       return allOf(raw.values, (tag) => ctx.fluidTagFilled(String(tag)))
+    case 'has_fluid_tag': // Crafts & Additions が足す条件
+      return ctx.fluidTagFilled(String(raw.fluidTag))
     case 'tag_empty':
       return negate(ctx.itemTagFilled(String(raw.tag)))
     case 'not':

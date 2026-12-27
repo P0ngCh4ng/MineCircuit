@@ -346,7 +346,10 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 読む種類を足したときは、保存してある Modpack の読み込みの結果を読み直す（保存の鍵の版を上げる）。
 - `TP-RECIPE-CONDITIONS` 条件付きのレシピ（#376）。ローダーは、条件に合わないレシピを登録しない。Mod 連携のレシピのほとんどに付いていて、相手の Mod がなければ使われない（例：Crafts & Additions の、銅と金からローズゴールドを作るミキサーのレシピは `tconstruct` が要る）。
   - 条件を書く項目は、Fabric は `fabric:load_conditions`、Forge は `conditions`、NeoForge は `neoforge:conditions`。Modpack のローダーの項目だけを見る。
-  - 見る条件：Mod が入っているか（`mod_loaded`・`all_mods_loaded`・`any_mod_loaded`。fabric.mod.json の `provides` の名前も入っているとする）、タグに物があるか（`item_tags_populated`・`fluid_tags_populated`・`tag_empty`）、`not`・`and`・`or`・`true`・`false`。
+  - 見る条件：Mod が入っているか（`mod_loaded`・`all_mods_loaded`・`any_mod_loaded`。fabric.mod.json の `provides` の名前も入っているとする）、タグに物があるか（`item_tags_populated`・`fluid_tags_populated`・`tag_empty`、Crafts & Additions の `createaddition:has_fluid_tag`）、`not`・`and`・`or`・`true`・`false`。
+  - 入っていない Mod の物は登録にないので、タグに書いてあっても数えない。
+  - `forge:conditional` は、`recipes` の項目を前から見て、条件に合う最初のレシピを使う。条件は項目ごとに書いてある。Fabric でも Porting Lib が読む（Copycats+ のレシピ）。
+  - Fabric 用の jar に `mods.toml` も入っている Mod がある（Crafts & Additions）。Fabric の Mod のほうが多ければ、Fabric の Modpack とみなし、Forge の項目は見ない。
   - 分からない条件（ほかの種類、読めない jar があるときの一覧にない Mod、KubeJS が入っているか Minecraft 本体の jar を読めないときの空のタグ）があって決められなければ、使えるとみなす。
   - 同じ ID のレシピを重ねたあと、残ったものの条件を見る（上に重ねたファイルが条件に合わなければ、下のレシピも使われない）。
   - KubeJS のスクリプトの `event.custom` で足したレシピの条件は見ない。
@@ -376,7 +379,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   1. ワールドの `level.dat` の `Data.DataPacks.Enabled` の並び（見つかったパックだけ。OpenLoader のパックは、絶対パスの後ろが Modpack のフォルダからのパスと合うもの）。
   2. そのどちらにも書いていない新しいパック。ワールドのもの → OpenLoader のものの順で、それぞれ ID の順。`Disabled` に書いてあるワールドのパックは使わない（OpenLoader のパックは外せない）。
   3. `level.dat` がなければ、どれも新しいパックとする。
-- jar との順：データパックはどれも、Minecraft 本体と Mod の jar より上。
+- jar との順：NeoForge・Forge では、データパックはどれも、Minecraft 本体と Mod の jar より上。
+  - Fabric は、Mod の jar をまとめたパック（1.18.2 の ID は `Fabric Mods`）も `Enabled` の並びに入れる。並びでこれより前のデータパックは Mod の jar より下、あとのものは上になる。
+  - ワールドを作るときに入っていたデータパックは、`Fabric Mods` より前になる。`level.dat` がないときも、どれも下とする。あとから足したデータパックは上になる（1.18.2 のサーバーの `datapack list` で確かめた）。
 - `kubejs/data/` との順：1.18.2 の KubeJS（1802）は、いちばん上（`ServerScriptManager.wrapResourceManager` が最後に足す）。1.21.1 の KubeJS（2101）は、最後の zip（jar）のパックのすぐ上（`KubeFileResourcePack.findAfterModsIndex`。NeoForge の Mod の jar は数えない）。zip のパックがなければ、いちばん上。
 - 読むもの：`data/<ns>/recipes/`（1.21 は `recipe/`）のレシピ、`data/<ns>/tags/` のアイテム・ブロック・液体のタグ（`TP-TAG-SOURCES`）、物のデータ（エンチャントと NeoForge の物の data map。`TP-FILTER-ATTRIBUTE`。#333）。読み方は `kubejs/data/` と同じ。レシピのファイルの ID は `TP-RECIPE-ORDER` の数に入れる。
 - 出典：Minecraft 1.18.2・1.21.1 の `MinecraftServer`（`configurePackRepository`）・`FolderRepositorySource`・`PackRepository`・`WorldDataConfiguration`、NeoForge 21.1 の `ResourcePackLoader`、OpenLoader 21.1.5 の `OpenLoaderRepositorySource`・`PackType`・設定（`load_datapacks_dir`）、KubeJS 1802 の `ServerScriptManager`、KubeJS 2101 の `KubeFileResourcePack`。利用者の PC の jar のクラスファイルを読んだ（2026-12-01）。
@@ -431,7 +436,10 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | 液体 | `data/<ns>/tags/fluids/`（`tags/fluid/`） | レシピの液体の材料（`TP-SPOUT` の液体のタグ）、扇風機の処理の種類（`TP-FAN-CATALYST`） |
 
 - 読む順：Minecraft 本体の jar → NeoForge・Forge の jar（共通のタグ `c:ingots/iron`・`forge:ingots/iron` の本体の物がここにある。design.md「Mod ローダーの jar」。#376）→ Mod の jar（名前順。jar の中の jar の分は、外の jar のあと）→ データパックと `kubejs/data/`（`TP-RECIPE-DATAPACKS` の順）→ KubeJS のスクリプトのタグのイベント（`TP-KJS-TAGS`）。同じタグのファイルは、後のものが値を足す。`replace: true` のファイルは、それより前の中身を捨てる。
-- 値は ID か入れ子のタグ（`#minecraft:fences`）。`{ "id": …, "required": false }` の形は ID だけを読む（その ID がなくても、ほかの値は使う）。入れ子は最後にたどって平らにする。知らないタグを指す値と、輪になった先は飛ばす。
+- 値は ID か入れ子のタグ（`#minecraft:fences`）。`{ "id": …, "required": false }` は、なくてもよい値。入れ子は最後にたどって平らにする。
+- 必ずなければならないタグ（`required: false` と書いていないもの）がないときと、タグが輪になっているとき、ゲームはそのタグを中身ごと捨てる。捨てたタグを指すタグも捨てる。アプリも、タグのファイルがすべてそろっていれば捨てる。KubeJS が入っているか、読めない jar・データパックがあれば、足りないだけかもしれないので、その値だけを飛ばす。
+- 必ずなければならない ID が登録にないときも、ゲームはタグごと捨てる。アプリは登録の一覧を持たないので、残りの値を使う。
+- NeoForge・Forge は、タグのファイルの `remove` に書いた物を、そこまでに入れた物から外す。Fabric は `remove` を読まない。
 - ワールドのデータパックは、画面で選んだワールドのものだけ読む（`TP-RECIPE-DATAPACKS`）。
 - Create Astral（2026-11-30）で、ブロックのタグは 892、値は平らにして 64577 個あった。KubeJS のスクリプトは `onEvent("tags.blocks", …)` で `minecraft:needs_iron_tool` からダイヤモンドの鉱石を外している（計算には使わないタグ）。
 
