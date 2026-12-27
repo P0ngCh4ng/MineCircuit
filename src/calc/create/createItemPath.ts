@@ -11,6 +11,7 @@ import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidIngredient, ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
 import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
 import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientsSupplied, ingredientUses, machineRecipes, shareBasinItems, type BasinShare, type RecipeSettings } from './machineRecipes'
+import { basinSpout } from './basinSpout'
 import { isFullCube, letsMachineThrough } from './collision'
 import { BLAZE_BURNER, fuelHeat, HEAT_LEVEL_NAMES, heatBelow, heatSatisfies, type FedHeat } from './blazeBurner'
 import { createTags, type CreateTags } from './createBlockTags'
@@ -282,9 +283,12 @@ interface ArmInfo {
   readonly deposit: readonly Vec3[]
   /** 生データの Powered（レッドストーンの信号。TP-BLOCK-ARM-POWERED）。ないなら null */
   readonly powered: boolean | null
-  /** 置く先の選び方が「最初を優先」（ScrollValue 2。TP-ARM-SELECT） */
-  readonly preferFirst: boolean
+  /** 置く先の選び方（ScrollValue。ないなら 0。TP-ARM-SELECT） */
+  readonly select: number
 }
+
+/** 機械アームの置く先の選び方「必ず順番」の ScrollValue（ArmBlockEntity.SelectionMode.FORCED_ROUND_ROBIN） */
+const ARM_FORCED_ROUND_ROBIN = 1
 
 /** 機械アームの置く先の選び方「最初を優先」の ScrollValue（ArmBlockEntity.SelectionMode.PREFER_FIRST） */
 const ARM_PREFER_FIRST = 2
@@ -1903,8 +1907,8 @@ class ItemTracer {
     const type: CreateRecipeKind | null =
       mid === 'create:mechanical_mixer' ? 'mixing' : mid === 'create:mechanical_press' ? 'compacting' : null
     if (type === null) {
-      // 処理する機械がなければ、ただの入れ物
-      this.basinOutput(pos, state, flow)
+      // 処理する機械がなければ、ただの入れ物。出口から出すのは、できた物だけ
+      this.emit(pos, flow, { chuteBelow: true, multiSlot: true })
       return
     }
     if (this.takenFirst(pos, flow, { chuteBelow: true, multiSlot: true })) return
@@ -2119,22 +2123,21 @@ class ItemTracer {
   }
 
   /**
-   * ベイスンが出す先。`facing` が水平なら pos.relative(facing).below()、down なら取り出すファンネル・機械アーム・下のシュート。
-   * 水平で出す先が空気なら、ゲームでは出せずにベイスンに残るので、溜まる物とする
+   * ベイスンのできた物が出る先。出口の向き（TP-BASIN-SPOUT）があれば pos.relative(向き).below()、
+   * なければ取り出すファンネル・機械アーム・下のシュート
    */
   private basinOutput(pos: Vec3, state: BlockState, flow: Flow): void {
-    const facing = horizontalFacing(state)
-    if (!facing) {
+    const spout = basinSpout(this.env.bp, pos, state, this.env.rpmAt)
+    const saved = horizontalFacing(state)
+    if (saved !== spout) {
+      const from = saved ? `保存した出口の向き（${saved}）` : '保存した状態（出口なし）'
+      this.note(pos, spout ? `${from}ではなく、周りのブロックから決めた向き（${spout}）へ出す` : `${from}の先は、ベイスンから物を受け取らないので、できた物はベイスンに残る`)
+    }
+    if (!spout) {
       this.emit(pos, flow, { chuteBelow: true, multiSlot: true })
       return
     }
-    const target = addVec3(addVec3(pos, directionVector(facing)), [0, -1, 0])
-    if (!this.env.bp.get(target)) {
-      this.env.log.add('ベイスンの出す先に入れ物がないので、できた物はベイスンに溜まるとした', pos)
-      this.sink(pos, { ...flow, source: 'assumed' })
-      return
-    }
-    this.deliver(target, flow, pos, null)
+    this.deliver(addVec3(addVec3(pos, directionVector(spout)), [0, -1, 0]), flow, pos, null)
   }
 
   /** ファンネル。入れるファンネルは口の前から受け取り、facing の反対側の入れ物に入れる */
@@ -2503,7 +2506,9 @@ class ItemTracer {
     const bp = this.env.bp
     // 下のホッパーは、上の入れ物から吸い込む
     const below = addVec3(pos, [0, -1, 0])
-    if (bp.get(below)?.id.toString() === 'minecraft:hopper') dests.push({ to: below, face: null, via: null, from: pos, carry: INSTANT })
+    const under = bp.get(below)
+    // 信号で止まっているホッパーは吸い込まない（TP-HOPPER）
+    if (under?.id.toString() === 'minecraft:hopper' && under.properties.enabled !== 'false') dests.push({ to: below, face: null, via: null, from: pos, carry: INSTANT })
     // 取り出すファンネル（facing の反対側がここ。powered=false）
     for (const d of bottomOnly ? ALL_OFFSETS.slice(0, 1) : ALL_OFFSETS) {
       const n = addVec3(pos, d)
@@ -2592,10 +2597,17 @@ class ItemTracer {
         this.note(arm.pos, '止まっているので、物を運ばない')
         continue
       }
+      // 受け取る点だけを選ぶ。どの点も受け取らないなら、すべての点へ渡そうとして、受け取らない理由を出す（TP-ARM-SELECT）
+      const takers = arm.deposit.filter((d) => this.armDepositTakes(d, item))
+      const targets = takers.length > 0 ? takers : arm.deposit
+      if (arm.select === ARM_FORCED_ROUND_ROBIN && targets.length < arm.deposit.length) {
+        this.note(arm.pos, `選び方が「必ず順番」で、${item.item} を受け取らない置く点があるので、その番で ${item.item} を持ったまま動かなくなる`)
+        continue
+      }
       // 取る点から置く点へ、アームの上を通る弧を描いて、移動1回分で運ぶ
       const over = addVec3(blockCenter(arm.pos), [0, ARM_ARC_HEIGHT, 0])
-      // 最初を優先（TP-ARM-SELECT）なら、並びの最初の置く点へ全部
-      for (const dep of arm.preferFirst ? arm.deposit.slice(0, 1) : arm.deposit) {
+      // 最初を優先（TP-ARM-SELECT）なら、受け取る点のうち並びの最初へ全部
+      for (const dep of arm.select === ARM_PREFER_FIRST ? targets.slice(0, 1) : targets) {
         const motion = arcPath(blockCenter(pos), over, blockCenter(dep), ticks / TICKS_PER_SECOND)
         dests.push({ to: dep, face: null, via: arm.pos, from: arm.pos, carry: { seconds: motion.seconds, motion, moveFrom: pos } })
       }
@@ -2604,15 +2616,16 @@ class ItemTracer {
   }
 
   /**
-   * 機械アームの置く点 dep が item を受け取るか（TP-ARM-FIRST-ITEM）。フィルター（ファンネル・ベルトのファンネル・スマートシュート）と、
-   * グロウストーンしか入らないリスポーンアンカーだけを見る
+   * 機械アームの置く点 dep が item を受け取るか（TP-ARM-FIRST-ITEM・TP-ARM-SELECT）。フィルター（ファンネル・ベルトのファンネル・
+   * スマートシュート）と、入る物が決まっているリスポーンアンカー・コンポスターだけを見る
    */
   private armDepositTakes(dep: Vec3, item: Variantable): boolean {
     const state = this.env.bp.get(dep)
     /* v8 ignore next -- 置く点は、点の種類に合うブロックのある位置だけ（TP-ARM-POINT） */
     if (!state) return true
     const id = state.id.toString()
-    if (id === 'minecraft:respawn_anchor') return item.item === GLOWSTONE
+    if (id === 'minecraft:respawn_anchor') return item.item === GLOWSTONE && Number(state.properties.charges ?? 0) < RESPAWN_ANCHOR_MAX_CHARGES
+    if (id === 'minecraft:composter') return compostChance(item.item) !== null
     if (FUNNELS.has(id) || BELT_FUNNELS.has(id) || id === 'create:smart_chute') {
       return testFilter(nbtCompound(this.env.bp.blockEntityAt(dep), 'Filter'), filterItemOf(item), this.filterFacts).pass
     }
@@ -2709,7 +2722,8 @@ class ItemTracer {
     // ベルトが前に放り出した物を、ホッパーが吸い込む（TP-RECEIVE-BELT。ゲームで確かめた）
     if (id === 'minecraft:hopper') {
       if (this.hopperTakesDrops(target)) return face
-      this.stop(src, `真上のブロックがホッパー（${posText(target)}）をふさいでいるので、ホッパーは放り出された物を拾わない`)
+      const why = state.properties.enabled === 'false' ? `ホッパー（${posText(target)}）はレッドストーンの信号で止まっている` : `真上のブロックがホッパー（${posText(target)}）をふさいでいる`
+      this.stop(src, `${why}ので、ホッパーは放り出された物を拾わない`)
       return undefined
     }
     if (entry === 'refuse') {
@@ -2727,10 +2741,11 @@ class ItemTracer {
   }
 
   /**
-   * ホッパー pos が、上に落ちた物を拾うか（TP-HOPPER-COVERED）。1.21.1 では、真上が1ブロック全部の形なら拾わない。
-   * 形の分からないブロックは、ふさがないとして仮定に載せる
+   * ホッパー pos が、上に落ちた物を拾うか（TP-HOPPER-COVERED）。信号で止まっていれば拾わない（TP-HOPPER）。
+   * 1.21.1 では、真上が1ブロック全部の形なら拾わない。形の分からないブロックは、ふさがないとして仮定に載せる
    */
   private hopperTakesDrops(pos: Vec3): boolean {
+    if (this.env.bp.get(pos)?.properties.enabled === 'false') return false
     if (this.env.bp.dataVersion < COVERED_HOPPER_DATA_VERSION) return true
     const above = this.env.bp.get(addVec3(pos, [0, 1, 0]))
     const full = isFullCube(above)
@@ -3259,7 +3274,7 @@ function findArms(bp: Blueprint, log: AssumptionLog): ArmInfo[] {
         take,
         deposit,
         powered: nbtBoolean(bp.blockEntityAt(pos), 'Powered'),
-        preferFirst: nbtNumber(bp.blockEntityAt(pos), 'ScrollValue') === ARM_PREFER_FIRST,
+        select: nbtNumber(bp.blockEntityAt(pos), 'ScrollValue') ?? 0,
       })
     })
   })

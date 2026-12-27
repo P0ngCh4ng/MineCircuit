@@ -591,7 +591,7 @@ describe('Fabric 0.5.1 との違い（#280）', () => {
         .fill([0, 1, 0], [length - 2, 1, 0], 'create:item_vault', { axis: 'x', large: 'false' })
         .place([length - 1, 1, 0], 'create:item_vault', { axis, large: 'false' })
         .place([length, 1, 0], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false' })
-        .place([length, 0, 0], 'minecraft:hopper', { facing: 'down', enabled: 'false' })
+        .place([length, 0, 0], 'minecraft:hopper', { facing: 'down', enabled: 'true' })
     const joined = trace(fx('x'), [port([0, 1, 0])])
     expect(rateOf(joined.result, '2,0,0')).toBe(1)
     expect(sinkOf(joined.result, '0,1,0')).toBe(0)

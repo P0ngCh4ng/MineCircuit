@@ -27,7 +27,7 @@ function hopper(fx: BlueprintFixture, pos: Vec3): BlueprintFixture {
 }
 
 /** 入れた（powered=true）床のレバー。真下に石を置いて支える */
-function lever(fx: BlueprintFixture, pos: Vec3): BlueprintFixture {
+export function lever(fx: BlueprintFixture, pos: Vec3): BlueprintFixture {
   return fx
     .place([pos[0], pos[1] - 1, pos[2]], 'minecraft:stone', {})
     .place(pos, 'minecraft:lever', { face: 'floor', facing: 'north', powered: 'true' })
@@ -52,7 +52,7 @@ function stack(item: string): RawNbt {
  * z の列に、西（x=1）から東（x=length）へ進むベルトを敷く。北を向いたモーター（ベルトの南）が西の端のシャフトを回す（beltRig と同じ）。
  * casingAt の区間は、トンネルを載せるためにケースを付ける（ゲームはトンネルを置くとケースを付ける）
  */
-function beltLine(fx: BlueprintFixture, z: number, length: number, rpm: number, casingAt: number[] = []): BlueprintFixture {
+export function beltLine(fx: BlueprintFixture, z: number, length: number, rpm: number, casingAt: number[] = []): BlueprintFixture {
   fx.place([1, 1, z + 1], 'create:creative_motor', { facing: 'north' }, motor(rpm))
     .place([1, 1, z], 'create:shaft', { axis: 'z', ...W })
     .place([length, 1, z], 'create:shaft', { axis: 'z', ...W })
