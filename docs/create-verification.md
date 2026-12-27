@@ -115,6 +115,31 @@ MINECIRCUIT_RIGS_OUT="<書き出すフォルダ>" MINECIRCUIT_MODPACK="<Modpack 
 - 測った値は、規則ごとに記録する。合わなければ、規則とコードを直す。
 - ゲームでしか分からないこと（同じ区間のベルトのファンネルとデプロイヤーのどちらが先か、機械アームの配り方など）は、先に D を行う。
 
+### 画面なしのサーバーで比べる（D を自動にする）
+
+試験台を、画面なしの Minecraft サーバー（Fabric 1.18.2 と Create 0.5.1-f build 1415）に置き、ゲームが計算した回転数・過負荷・壊れたかを、アプリの計算と比べる。画面は要らない。クラウドで動く。
+
+```
+MINECIRCUIT_RIGS_OUT="<書き出すフォルダ>" npx vitest run tests/verification/createTestRigsExport.test.ts
+node scripts/gameCheck/run.mjs "<サーバーのフォルダ>" "<書き出すフォルダ>" "<報告の .json>"
+```
+
+- サーバーのフォルダはリポジトリの外に置く。Java 17、Fabric のサーバー（`fabric-server-launch.jar`・`server.jar`）、`mods/` に Create と Fabric API を入れる。`JAVA` で Java 17 の場所を渡す。
+- `eula.txt` は、利用者が Minecraft の利用規約に同意してから置く。スクリプトは書かない。
+- ワールド（`minecircuit-check`）は毎回消して作り直す。サーバーは自分の PC の中からだけ入れる設定で動く。
+- 比べないもの：サーバーに入れていない Mod のブロックを使う試験台（入れたら `GAME_MODS="create <namespace>"` で渡す）と、燃料・水・組み立てのように人の操作が要る試験台。どちらも理由付きで出す。置いただけでは両方が 0 RPM になり、合ったように見えるため。
+- まだ比べていないもの：物の行き先、処理の時間、応力の値。
+
+2026-12-27 の結果：試験台 66 個のうち 50 個を比べ、違いは 3 個の試験台で出た。全部で 34 秒。
+
+| 違い | 分かったこと |
+| --- | --- |
+| `stress-3-direction-conflict`：計算は「壊れる」、ゲームでは壊れない | 置く順で変わる。東を向いた +16 のモーターを先に置くと、あとから置いた逆向きのモーターも +16 になり、壊れない。逆の順に置くと、あとのモーターが壊れる。設計図を一度に置いたときは壊れなかった |
+| `stress-7-controller-faster-output`：入力側の3ブロックは、計算 16、ゲーム 64 RPM | 未確認だった形。出力側に速い動力源があると、入力側が設定値の 64 で回る |
+| `redstone-4-clutch-gearshift`：クラッチ自身は、計算 0、ゲーム 16 RPM | 分かっている違い（`createKineticStates.test.ts` の `knownGap`）。クラッチの先が止まるのは同じ |
+
+ベルト（64 RPM）に丸石を落として位置を読むと、14 tick で 1.867 ブロック進んだ。2.67 ブロック/秒で、`TP-BELT-RATE` と一致する。これは手で動かした1回の測定で、スクリプトには入っていない。
+
 ### 実在の設計図で確かめる（C）
 
 `tests/verification/realBlueprints.test.ts`。環境変数を渡したときだけ動く（ふだんの `npm run test` では飛ばす）。設計図と Modpack は利用者の PC にあるものを読むだけで、リポジトリには入れない。KubeJS のスクリプトは動かさない。

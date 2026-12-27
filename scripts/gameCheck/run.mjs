@@ -5,12 +5,12 @@
 // - サーバーのフォルダ：Fabric のサーバーの起動用 jar（fabric-server-launch.jar）と mods/。リポジトリの外に置く。
 //   eula.txt は利用者が自分で同意して置く。このスクリプトは書かない。
 // - 試験台のフォルダ：tests/verification/createTestRigsExport.test.ts が書き出したもの（.nbt と expected.json）。
-// - 環境変数 JAVA で java の場所、SETTLE_SECONDS で置いてから読むまでの秒数を変えられる。
+// - 環境変数 JAVA で java の場所、GAME_MODS で入れた Mod、SETTLE_SECONDS で置いてから読むまでの秒数を変えられる。
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { compareRig, parseBlockData, rigOrigin } from './compare.mjs'
+import { compareRig, parseBlockData, rigOrigin, skipReason } from './compare.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -27,7 +27,11 @@ if (!existsSync(join(server, 'eula.txt'))) {
   console.error('eula.txt がありません。Minecraft の利用規約に利用者が同意してから置いてください。')
   process.exit(2)
 }
-const rigs = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
+// サーバーに入れた Mod の namespace（空白で区切る）。ここにない Mod のブロックを使う試験台は比べない
+const mods = new Set(['minecraft', ...(process.env.GAME_MODS ?? 'create').split(/\s+/)])
+const all = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
+const skipped = all.map((r) => ({ id: r.id, reason: skipReason(r, mods) })).filter((r) => r.reason !== null)
+const rigs = all.filter((r) => skipReason(r, mods) === null)
 
 // ワールドは毎回作り直す（前の回の結果を残さない）。何もない平らなワールドで、生き物も天気も動かさない
 rmSync(join(server, WORLD), { recursive: true, force: true })
@@ -112,12 +116,14 @@ try {
     await flush()
     results.push(compareRig(r, parseBlockData(log.slice(from), o)))
   }
-  const report = { startSeconds: (ready - started) / 1000, totalSeconds: (Date.now() - started) / 1000, rigs: results }
+  const report = { startSeconds: (ready - started) / 1000, totalSeconds: (Date.now() - started) / 1000, rigs: results, skipped }
   writeFileSync(resolve(reportArg), JSON.stringify(report, null, 2))
   const blocks = results.reduce((n, r) => n + r.compared, 0)
   const diffs = results.flatMap((r) => r.differ.map((d) => `${r.id} ${d}`))
-  console.log(`試験台 ${results.length} 個、回るブロック ${blocks} 個。違い ${diffs.length} 個。${report.totalSeconds.toFixed(0)} 秒`)
+  console.log(`試験台 ${results.length} 個を比べた（値 ${blocks} 個）。違い ${diffs.length} 個。${report.totalSeconds.toFixed(0)} 秒`)
   for (const d of diffs) console.log(`- ${d}`)
+  console.log(`比べていない試験台 ${skipped.length} 個`)
+  for (const k of skipped) console.log(`- ${k.id}：${k.reason}`)
   if (diffs.length > 0) process.exitCode = 1
 } catch (e) {
   console.error(String(e))

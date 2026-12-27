@@ -48,6 +48,8 @@ interface ExpectedRig {
   readonly id: string
   readonly title: string
   readonly size: Vec3
+  /** ゲームでブロックが壊れると計算が出したか */
+  readonly breaks: boolean
   readonly blocks: readonly { pos: Vec3; id: string; rpm: number; overloaded: boolean }[]
 }
 
@@ -56,6 +58,7 @@ function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult): ExpectedR
     id: rig.id,
     title: rig.title,
     size: bp.size,
+    breaks: result.issues.some((i) => /ゲームではブロックが壊れます|は壊れます/.test(i.message)),
     blocks: (result.rotations ?? []).map((r) => ({ pos: r.pos, id: String(bp.get(r.pos)?.id), rpm: r.rpm, overloaded: r.overloaded })),
   }
 }

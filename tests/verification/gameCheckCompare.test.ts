@@ -1,7 +1,7 @@
 // scripts/gameCheck/compare.mjs（ゲームの値と期待値の比べ方）のテスト。サーバーは使わない。
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
-import { compareRig, parseBlockData, rigOrigin } from '../../scripts/gameCheck/compare.mjs'
+import { compareRig, parseBlockData, rigOrigin, skipReason } from '../../scripts/gameCheck/compare.mjs'
 
 const line = (pos: string, tag: string) => `[12:00:00] [Server thread/INFO]: ${pos} has the following block data: ${tag}`
 const rig = (blocks: { rpm: number; overloaded?: boolean }[]) => ({
@@ -37,5 +37,18 @@ describe('ゲームの値との比較', () => {
     ])
     expect(compareRig(rig([{ rpm: 16 }]), measured).differ).toEqual([])
     expect(compareRig(rig([{ rpm: -16 }, { rpm: 32 }, { rpm: 8 }]), measured).differ).toHaveLength(3)
+  })
+
+  it('壊れると計算した試験台は、壊れたかだけを比べる', () => {
+    const r = { ...rig([{ rpm: 0 }]), breaks: true }
+    expect(compareRig(r, new Map()).differ).toEqual([])
+    expect(compareRig(r, new Map([['0,1,0', { speed: 16, overloaded: false }]])).differ).toHaveLength(1)
+  })
+
+  it('Mod がない試験台と、人の操作が要る試験台は比べない', () => {
+    const mods = new Set(['minecraft', 'create'])
+    expect(skipReason(rig([{ rpm: 0 }]), mods)).toBeNull()
+    expect(skipReason(rig([{ rpm: 0 }]), new Set(['minecraft']))).toContain('create')
+    expect(skipReason({ ...rig([{ rpm: 0 }]), id: 'power-5-windmill-working' }, mods)).toContain('組み立て')
   })
 })

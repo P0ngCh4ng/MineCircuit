@@ -29,8 +29,30 @@ function overloadedOf(tag) {
   return value('Stress') > value('Capacity')
 }
 
-/** 試験台1つを比べる。expected.blocks は {pos, id, rpm, overloaded} */
+/**
+ * 人の操作が要るので、置いただけでは比べられない試験台。どちらも 0 RPM で「合った」と数えないように外す。
+ * 操作（燃料・水・組み立て）をサーバーの命令で行えるようにしたら、ここから消す
+ */
+const NEEDS_ACTION = [
+  [/^stress-6-|^power-[23]-/, 'ブレイズバーナーの燃料と、ボイラーの水が要る'],
+  [/^power-5-/, '風車の組み立て（右クリック）が要る'],
+]
+
+/** 比べられない理由。比べられるなら null。mods はサーバーにある Mod の namespace */
+export function skipReason(rig, mods) {
+  const missing = [...new Set(rig.blocks.map((b) => b.id.split(':')[0]))].filter((n) => !mods.has(n))
+  if (missing.length > 0) return `サーバーにない Mod：${missing.join('、')}`
+  return NEEDS_ACTION.find(([id]) => id.test(rig.id))?.[1] ?? null
+}
+
+/** 試験台1つを比べる。expected.blocks は {pos, id, rpm, overloaded}。breaks は、ゲームでブロックが壊れると計算が出したか */
 export function compareRig(expected, measured) {
+  if (expected.breaks) {
+    // 壊れたあとの回転数は、どこから壊れたかで変わる。壊れたかだけを比べる
+    const broken = expected.blocks.some((b) => !measured.has(b.pos.join()))
+    const differ = broken ? [] : ['計算は「ゲームでブロックが壊れる」。ゲームでは壊れていない']
+    return { id: expected.id, title: expected.title, compared: 1, differ }
+  }
   const differ = []
   for (const b of expected.blocks) {
     const got = measured.get(b.pos.join())
