@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CREATE_RECIPE_TYPES } from './createRecipes'
-import { mayBeKnownRecipe, mergeRecipes, RECIPE_PATH, RECIPE_TYPE_IDS, readRecipe, type ProcessingRecipe } from './index'
+import { mergeRecipes, otherRecipe, RECIPE_PATH, RECIPE_TYPE_IDS, readRecipe, type ProcessingRecipe } from './index'
 
 describe('readRecipe', () => {
   it('[TP-RECIPE-STONECUTTING] 石切台のレシピ：材料は ingredient、できる物は result と count（1.18）、{ id, count }（1.21）', () => {
@@ -18,7 +18,6 @@ describe('readRecipe', () => {
     expect(readRecipe('minecraft:y', { type: 'minecraft:stonecutting', ingredient: 'minecraft:stone', result: { id: 'minecraft:stone_stairs', count: 1 } })?.results).toEqual([
       { item: 'minecraft:stone_stairs', count: 1, chance: 1 },
     ])
-    expect(mayBeKnownRecipe('{"type":"minecraft:stonecutting"}')).toBe(true)
   })
 
   it('[TP-KJS-FILTERS] レシピの group は、空でない文字を書いてあるものだけが持つ（KubeJS の条件の group。#342）', () => {
@@ -176,12 +175,16 @@ describe('readRecipe', () => {
     expect(readRecipe('create:sandpaper_polishing/a', json('create:sandpaper_polishing', { keepHeldItem: true }))).not.toHaveProperty('keepHeldItem')
   })
 
-  it('中身を読む前の絞り込みは、表にある種類の ID だけを通す', () => {
-    expect(mayBeKnownRecipe('{"type":"create:milling"}')).toBe(true)
-    expect(mayBeKnownRecipe('{ "type" : "minecraft:smelting" }')).toBe(true)
-    expect(mayBeKnownRecipe('{"type":"create:conversion"}')).toBe(false)
-    expect(mayBeKnownRecipe('{"type":"minecraft:campfire_cooking"}')).toBe(false)
-    expect(mayBeKnownRecipe('{"type":"other:milling"}')).toBe(false)
+  it('[TP-RECIPE-TYPES] できる物を result に書いた Create の処理のレシピは、ゲームが読めないので読まない', () => {
+    expect(readRecipe('x:y', { type: 'create:mixing', ingredients: [{ item: 'a:b' }], result: { item: 'a:c' } })).toBeNull()
+  })
+
+  it('[TP-KJS-FOR-EACH] 表にない種類は、中身を読まずに JSON のまま持つ', () => {
+    const cooking = { type: 'other:cooking', result: { item: 'a:b' } }
+    expect(otherRecipe('x:y', cooking)).toEqual({ id: 'x:y', type: 'other:cooking', json: JSON.stringify(cooking) })
+    expect(otherRecipe('x:y', { type: 'create:milling' })).toBeNull()
+    expect(otherRecipe('x:y', { type: 'forge:conditional' })).toBeNull()
+    expect(otherRecipe('x:y', {})).toBeNull()
   })
 
   it('[TP-RECIPE-CRAFTING] 作業台・メカニカルクラフターのレシピ（#235）：パターンとキー、形のない材料、左右の入れ替え', () => {

@@ -2,11 +2,13 @@
 // ゲームは自分の版のフォルダだけを読む。jar やデータパックは両方を持つことがあるので、フォルダごとに分けて持ち、版が決まってから選ぶ。
 
 import { mergeItemTagFile, mergeItemTagFiles, tagsOfKind, type ItemTagFile, type TagFileSet, type TagKind } from './itemTags'
-import type { ProcessingRecipe } from './recipes'
+import type { OtherRecipe, ProcessingRecipe } from './recipes'
 
 /** レシピとタグ */
 export interface RecipesAndTags extends TagFileSet {
   readonly recipes: ProcessingRecipe[]
+  /** 読み方の表にない種類のレシピ。1つもなければ持たない（TP-KJS-FOR-EACH。#376） */
+  otherRecipes?: OtherRecipe[]
 }
 
 /** フォルダの名前ごとの中身。ファイルのないフォルダは持たない。IndexedDB に保存するので、ただのデータだけにする */
@@ -28,6 +30,10 @@ export class DataFolderCollector {
 
   addRecipe(path: string, recipe: ProcessingRecipe): void {
     for (const set of [this.all, this.setOf(path)]) set.recipes.push(recipe)
+  }
+
+  addOther(path: string, recipe: OtherRecipe): void {
+    for (const set of [this.all, this.setOf(path)]) (set.otherRecipes ??= []).push(recipe)
   }
 
   addTag(path: string, tag: { readonly kind: TagKind; readonly id: string }, file: ItemTagFile): void {
@@ -58,12 +64,11 @@ export class DataFolderCollector {
 }
 
 function addAfter(target: RecipesAndTags, later: RecipesAndTags): void {
-  const seen = new Set(target.recipes.map((r) => r.id))
-  for (const r of later.recipes) {
-    if (seen.has(r.id)) continue
-    seen.add(r.id)
-    target.recipes.push(r)
-  }
+  const seen = new Set([...target.recipes, ...(target.otherRecipes ?? [])].map((r) => r.id))
+  const unseen = (r: { readonly id: string }) => !seen.has(r.id) && Boolean(seen.add(r.id))
+  target.recipes.push(...later.recipes.filter(unseen))
+  const others = later.otherRecipes?.filter(unseen) ?? []
+  if (others.length > 0) (target.otherRecipes ??= []).push(...others)
   mergeItemTagFiles(target.itemTags, later.itemTags)
   mergeItemTagFiles(target.blockTags, later.blockTags)
   mergeItemTagFiles(target.fluidTags, later.fluidTags)

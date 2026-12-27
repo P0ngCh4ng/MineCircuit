@@ -33,7 +33,7 @@ export function readConditions(data: Readonly<Record<string, unknown>>): Record<
 }
 
 /** ローダーがこのレシピを登録するか。読めない条件があって決められなければ、登録するとみなす */
-export function meetsConditions(recipe: ProcessingRecipe, ctx: ConditionContext): boolean {
+export function meetsConditions(recipe: Pick<ProcessingRecipe, 'conditions'>, ctx: ConditionContext): boolean {
   return Object.entries(recipe.conditions ?? {}).every(([key, list]) => !ctx.loaders.has(CONDITION_KEYS[key]!) || allOf(list, (c) => evaluate(c, ctx)) !== false)
 }
 

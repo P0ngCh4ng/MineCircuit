@@ -17,7 +17,7 @@ import type { KubeJsRecipes } from './kubejsRecipes'
 import type { LangPack } from './langPacks'
 import type { ModInfo, ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
-import { BLOCK_TAG_PREFIX, BUILTIN_MODS, mergeRecipes, registeredRecipe, type ConditionContext, type DataPackSummary, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
+import { BLOCK_TAG_PREFIX, BUILTIN_MODS, isOtherRegistered, mergeRecipes, registeredRecipe, type ConditionContext, type DataPackSummary, type OtherRecipe, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
 import type { LoadedDataPacks } from './dataPacks'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
 
@@ -35,7 +35,7 @@ export interface ModpackProblem {
 }
 
 /** レシピとタグを持つもの（jar・データパック・kubejs/data/） */
-type RecipeSource = Partial<TagFileSet> & { readonly recipes?: readonly ProcessingRecipe[]; readonly dataFolders?: DataFolders }
+type RecipeSource = Partial<TagFileSet> & { readonly recipes?: readonly ProcessingRecipe[]; readonly otherRecipes?: readonly OtherRecipe[]; readonly dataFolders?: DataFolders }
 
 /**
  * レシピとタグを重ねる順（優先度の低い順）。Minecraft 本体の jar → NeoForge・Forge の jar
@@ -63,15 +63,17 @@ function layered<T>(base: readonly T[], mods: readonly T[], packs: readonly T[],
  * レシピは Minecraft 本体の jar → NeoForge・Forge の jar → Mod が起動のときに作るもの → jar（名前順）→ データパックと kubejs/data/（recipeSourceOrder）の順に、同じ ID なら後のものを使う
  * （本体の jar から読むのは、扇風機に使う料理のレシピ。#235）。
  * タグは種類ごとに、同じ順にまとめる（入れ子はたどらない。#310）。
- * ローダーが条件に合わないので登録しないレシピは除く（TP-RECIPE-CONDITIONS。#376）。problems は、Mod の一覧がそろっているかを見るために使う
+ * ローダーが条件に合わないので登録しないレシピは除く（TP-RECIPE-CONDITIONS。#376）。problems は、Mod の一覧がそろっているかを見るために使う。
+ * startupNamespaces は、KubeJS の startup のスクリプトが物を登録する namespace
  */
 export function baseRecipeSources(
   summaries: readonly JarSummary[],
   vanilla: VanillaLoadResult | null,
-  kubejsRecipes: (Pick<KubeJsRecipes, 'recipes'> & Partial<TagFileSet> & { readonly dataFolders?: DataFolders }) | null,
+  kubejsRecipes: (Pick<KubeJsRecipes, 'recipes' | 'otherRecipes'> & Partial<TagFileSet> & { readonly dataFolders?: DataFolders }) | null,
   dataPacks: (Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> & Partial<Pick<LoadedDataPacks, 'unread' | 'belowMods'>>) | null = null,
   problems: readonly ModpackProblem[] = [],
-): { recipes: ProcessingRecipe[] } & TagFileSet {
+  startupNamespaces: readonly string[] = [],
+): { recipes: ProcessingRecipe[]; otherRecipes: () => OtherRecipe[] } & TagFileSet {
   const version = vanilla?.status.version ?? null
   // ゲームの版が読まないフォルダのものは使わない（TP-RECIPE-FOLDER）
   const singular = version === null ? null : isAtLeast121(version)
@@ -87,8 +89,14 @@ export function baseRecipeSources(
   const removes = packLoader(summaries.flatMap((s) => s.mods)) !== null
   const read = (pick: (t: Partial<TagFileSet>) => ItemTagFiles | undefined) => (removes ? merge(pick) : withoutRemovals(merge(pick)))
   const tags = { itemTags: read((t) => t.itemTags), blockTags: read((t) => t.blockTags), fluidTags: read((t) => t.fluidTags) }
-  const conditions = conditionContext(summaries, tags, problems, tagsComplete(summaries, vanilla, dataPacks, problems))
-  return { recipes: mergeRecipes(...sources.map((s) => s?.recipes ?? [])).flatMap((r) => registeredRecipe(r, conditions) ?? []), ...tags }
+  const conditions = conditionContext(summaries, tags, problems, tagsComplete(summaries, vanilla, dataPacks, problems), startupNamespaces)
+  // 同じ ID のファイルは後のものだけを使う。種類が違っても同じ（TP-RECIPE-SOURCES）
+  const files = mergeRecipes<ProcessingRecipe | OtherRecipe>(...sources.map((s) => [...(s?.recipes ?? []), ...(s?.otherRecipes ?? [])]))
+  return {
+    recipes: files.flatMap((r) => ('json' in r ? [] : (registeredRecipe(r, conditions) ?? []))),
+    otherRecipes: () => files.filter((r): r is OtherRecipe => 'json' in r && isOtherRegistered(r, conditions)),
+    ...tags,
+  }
 }
 
 /** 読めなかった jar がないか */
@@ -127,14 +135,20 @@ function tagFilesComplete(
 }
 
 /** レシピの条件を当てはめるのに使うもの。complete は、タグのファイルがそろっているか。そろっていなければ、物がないタグは空かどうか分からないとする */
-function conditionContext(summaries: readonly JarSummary[], tags: TagFileSet, problems: readonly ModpackProblem[], complete: boolean): ConditionContext {
+function conditionContext(
+  summaries: readonly JarSummary[],
+  tags: TagFileSet,
+  problems: readonly ModpackProblem[],
+  complete: boolean,
+  startupNamespaces: readonly string[],
+): ConditionContext {
   const infos = summaries.flatMap((s) => s.mods)
   // Fabric の Modpack では、mods.toml も入れてある jar があっても、Forge の項目は読まれない
   const loaders = packLoader(infos) === null ? infos.filter((m) => m.loader === 'fabric') : infos
   const mods = new Set(infos.flatMap((m) => [m.modId, ...(m.provides ?? [])]))
   const modsComplete = jarsComplete(summaries, problems)
-  // 入っていない Mod の物は登録にないので、タグに書いてあっても数えない
-  const installed = new Set([...BUILTIN_MODS, ...mods, ...summaries.flatMap((s) => s.namespaces)])
+  // 入っていない Mod の物は登録にないので、タグに書いてあっても数えない。KubeJS の startup のスクリプトが足す物は登録にある
+  const installed = new Set([...BUILTIN_MODS, ...mods, ...startupNamespaces, ...summaries.flatMap((s) => s.namespaces)])
   const registered = (id: string) => !modsComplete || installed.has(id.slice(0, id.indexOf(':')))
   const filled = (files: Readonly<ItemTagFiles>) => {
     const flat = flattenItemTags(files, complete)
@@ -201,9 +215,10 @@ function registeredAfterScripts(
   vanilla: VanillaLoadResult | null,
   dataPacks: LoadedDataPacks | null,
   problems: readonly ModpackProblem[],
+  startupNamespaces: readonly string[],
 ): ProcessingRecipe[] {
   const known = !scripts.summary.unsupported.some((u) => u.name.startsWith('タグ'))
-  const conditions = conditionContext(summaries, scripts, problems, known && tagFilesComplete(summaries, vanilla, dataPacks, problems))
+  const conditions = conditionContext(summaries, scripts, problems, known && tagFilesComplete(summaries, vanilla, dataPacks, problems), startupNamespaces)
   return scripts.recipes.flatMap((r) => registeredRecipe(r, conditions) ?? [])
 }
 
@@ -329,9 +344,10 @@ export class Modpack {
     this.machines = machines
     // スクリプトを動かせていれば、その結果（jar と kubejs/data/ のものにスクリプトを当てはめたもの）を使う
     const used = scripts && scripts.summary.failed === null ? scripts : null
-    const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems)
+    const startupNamespaces = kubejs?.namespaces ?? []
+    const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems, startupNamespaces)
     const complete = tagsComplete(summaries, vanilla, dataPacks, problems)
-    const recipes = used ? registeredAfterScripts(used, summaries, vanilla, dataPacks, problems) : sources.recipes
+    const recipes = used ? registeredAfterScripts(used, summaries, vanilla, dataPacks, problems, startupNamespaces) : sources.recipes
     const blockTags = flattenItemTags(sources.blockTags, complete)
     this.worlds = dataPacks?.worlds ?? []
     this.world = dataPacks?.world ?? null

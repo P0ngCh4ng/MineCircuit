@@ -345,6 +345,8 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
     return readCraftingRecipe(id, 'create:mechanical_crafting', data, { shapeless: false, readMirrorFlag: true })
   }
   if (type === 'sequenced_assembly') return readSequenced(id, data)
+  // できる物を `results` でなく `result` に書いたものは、Create がエラーにして登録しない（TP-RECIPE-TYPES。#376）
+  if (!('results' in data) && 'result' in data) return null
   const items = new Set<string>()
   const tags = new Set<string>()
   collectIngredients(data.ingredients, items, tags)

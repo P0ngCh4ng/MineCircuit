@@ -56,7 +56,10 @@ export interface CreateServerConfig {
 
 /** 設定ファイルの文字列から値を取り出す */
 export function readCreateServerConfig(text: string, path: string): CreateServerConfig {
-  const toml = parseTomlSubset(text)
+  // kinetics.stressValues.v<番号>.impact|capacity.<ブロック名>。番号が一番大きいものを使う
+  const pattern = /^kinetics\.stressValues\.v(\d+)\.(impact|capacity)\.(.+)$/
+  // 応力の値は小数の項目。整数（`= 1`）で書いてあると、ゲームは誤りとみなして初期値に戻す（ST-CONFIG-INTEGER）
+  const toml = parseTomlSubset(text, (key) => pattern.test(key))
   const num = (key: string): number | null => {
     const v = toml.get(key)
     return typeof v === 'number' ? v : null
@@ -69,8 +72,6 @@ export function readCreateServerConfig(text: string, path: string): CreateServer
     const v = toml.get(key)
     return typeof v === 'string' ? v : null
   }
-  // kinetics.stressValues.v<番号>.impact|capacity.<ブロック名>。番号が一番大きいものを使う
-  const pattern = /^kinetics\.stressValues\.v(\d+)\.(impact|capacity)\.(.+)$/
   let version: number | null = null
   for (const key of toml.keys()) {
     const m = pattern.exec(key)
