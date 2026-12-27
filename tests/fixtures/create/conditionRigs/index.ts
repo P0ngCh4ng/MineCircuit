@@ -3,11 +3,13 @@ import { BROKEN_LINK_RIGS } from './brokenLinks'
 import { CREATE_ADDITION_RIGS } from './createAddition'
 import { CREATE_ADDON_RIGS } from './createAddons'
 import { ITEM_RECEIVE_RIGS } from './itemReceive'
+import { ITEM_OUTPUT_RIGS } from './itemOutputs'
 import { JAM_FLUID_RIGS } from './jamsFluids'
 import { KINETIC_REDSTONE_RIGS } from './kineticRedstone'
 import { POWER_SOURCE_RIGS } from './powerSources'
 import { PROCESSING_RIGS } from './processing'
 import { ASSEMBLY_RIGS } from './assembly'
+import { ARM_RIGS } from './arms'
 import { BOILER_FLOW_RIGS } from './boilerFlow'
 import { BREWING_RIGS } from './brewing'
 import { BURNER_FUEL_RIGS } from './burnerFuel'
@@ -34,4 +36,6 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...BOILER_FLOW_RIGS,
   ...ITEM_DRAIN_RIGS,
   ...BURNER_FUEL_RIGS,
+  ...ARM_RIGS,
+  ...ITEM_OUTPUT_RIGS,
 ]
