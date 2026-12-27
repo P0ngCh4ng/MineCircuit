@@ -1166,6 +1166,28 @@ class ItemTracer {
     }
   }
 
+  /**
+   * 組み立てを待つ材料を、クラフターから取り出すもの（真下のホッパー・シュートなど）へ出す（TP-CRAFTER-TAKE）。
+   * Fabric の 0.5.1 だけ。6.0 のクラフターからは取り出せない
+   */
+  private takeWaiting(members: readonly Vec3[]): void {
+    if (createVersionOf(this.env.bp) !== '0.5.1') return
+    const pools = new Map<string, Vec3[]>()
+    for (const m of members) {
+      const pool = posKey(crafterInputController(this.env.bp, m))
+      pools.set(pool, [...(pools.get(pool) ?? []), m])
+    }
+    for (const [pool, positions] of pools) {
+      for (const f of this.crafterInputs.get(pool) ?? []) {
+        // 入力をつないだクラフターは中身を分け合うので、どれに付いたものからも出る
+        const dests = positions.flatMap((p) => this.takeOuts(p, f, { chuteBelow: true }))
+        if (dests.length === 0) continue
+        this.note(positions[0]!, `${f.item} は、組み立ての前に取り出される`)
+        this.dispatch(positions[0]!, dests, { ...f, rate: f.rate / dests.length })
+      }
+    }
+  }
+
   /** クラフターの組で作る（TP-CRAFTER・TP-CRAFTER-GRID・TP-CRAFTER-RECIPE） */
   private craft(finalPos: Vec3): void {
     const bp = this.env.bp
@@ -1175,6 +1197,7 @@ class ItemTracer {
     const s = crafterSpeed(rpm)
     if (s === 0) {
       this.stop(final, '止まっているので、組み立てない')
+      this.takeWaiting(group.members)
       return
     }
     const slots: CrafterSlot[] = []
@@ -1194,6 +1217,7 @@ class ItemTracer {
         `材料が届かないクラフター（${missing.map(posText).join('、')}）があるので、組み立てない。レッドストーンの信号を入れると空きのまま組み立てるが、信号は設計図に保存されないので、入らないとした`,
         final,
       )
+      this.takeWaiting(group.members)
       return
     }
     const book = this.env.recipes
@@ -1217,6 +1241,9 @@ class ItemTracer {
     }
     if (match.unordered) {
       this.env.log.add('入力をつないだクラフターに2種類以上の物が届くので、並びは分からず、材料の数と種類だけでレシピを決めた', final)
+    }
+    if (createVersionOf(bp) === '0.5.1' && match.items.some((item, i) => this.takeOuts(slots[i]!.pos, { item, rate: 0, source: 'assumed' }, { chuteBelow: true }).length > 0)) {
+      this.env.log.add('クラフターから取り出すもの（真下のホッパーなど）より先に、材料が全部そろうとした。そろうのが遅いと、材料が組み立ての前に取り出され、作れなくなる', final)
     }
     // 材料ごとに、1回に使う数と届く数から、1秒に作る数を決める
     const use = new Map<string, number>()

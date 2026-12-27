@@ -381,6 +381,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-ITEM-DRAIN': tp('fluids/drain/ItemDrainBlockEntity.java の itemMovementPerTick・FILLING_TIME、fluids/transfer/GenericItemEmptying.java'),
   'TP-CRAFTER': tp('kinetics/crafter/MechanicalCrafterBlockEntity.java の Phase・getCountDownSpeed・tryInsert・eject', ABD),
   'TP-CRAFTER-GRID': tp('kinetics/crafter/RecipeGridHandler.java・ConnectedInputHandler.java・MechanicalCrafterBlock.getTargetDirection', ABD),
+  'TP-CRAFTER-TAKE': tp('kinetics/crafter/MechanicalCrafterBlockEntity.java の getItemStorage（Fabric 0.5.1-f）・registerCapabilities（6.0）', ABD),
   'TP-CRAFTER-SIGNAL': tp('kinetics/crafter/MechanicalCrafterBlockEntity.java の tick（wasPoweredBefore）・checkCompletedRecipe、RecipeGridHandler.getAllCraftersOfChainIf（poweredStart）'),
   'TP-CRAFTER-RECIPE': tp('kinetics/crafter/RecipeGridHandler.tryToApplyRecipe・MechanicalCraftingRecipe.java・MechanicalCraftingInput.java', ABD),
   // 律速

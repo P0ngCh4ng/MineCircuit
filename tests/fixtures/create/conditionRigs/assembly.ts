@@ -74,6 +74,31 @@ function cannonRig(): BlueprintFixture {
   return fx
 }
 
+/** 横に並べたクラフター2台（板材2枚で感圧板）の、下から取り出すもの。east は渡す側、west は最後の1台 */
+const CRAFTER_TAKERS: readonly { readonly z: number; readonly label: string; readonly under: 'east' | 'west'; readonly taker: 'hopper' | 'chute'; readonly both: boolean }[] = [
+  { z: 1, label: '渡す側の下にホッパー。東だけに材料', under: 'east', taker: 'hopper', both: false },
+  { z: 5, label: '渡す側の下にシュート。東だけに材料', under: 'east', taker: 'chute', both: false },
+  { z: 9, label: '渡す側の下にホッパー。両方に材料', under: 'east', taker: 'hopper', both: true },
+  { z: 13, label: '最後の1台の下にホッパー。両方に材料', under: 'west', taker: 'hopper', both: true },
+]
+
+function crafterTakerRig(): BlueprintFixture {
+  const fx = rig().size([4, 5, 16])
+  for (const { z, under, taker, both } of CRAFTER_TAKERS) {
+    fx.place([1, 2, z], 'create:mechanical_crafter', { facing: 'north', pointing: 'down', ...W })
+      .place([2, 2, z], 'create:mechanical_crafter', { facing: 'north', pointing: 'right', ...W })
+      .place([1, 3, z], 'create:cogwheel', { axis: 'z', ...W })
+      .place([1, 3, z - 1], 'create:creative_motor', { facing: 'south' }, motor(128))
+    for (const x of both ? [1, 2] : [2]) hopper(fx, [x, 2, z + 1], 'north')
+    const x = under === 'east' ? 2 : 1
+    if (taker === 'hopper') hopper(fx, [x, 1, z])
+    else fx.place([x, 1, z], 'create:chute', { facing: 'down', shape: 'normal', ...W })
+    barrel(fx, [x, 0, z])
+    if (under === 'east') barrel(fx, [1, 1, z])
+  }
+  return fx
+}
+
 /** 金庫の並び。cells は金庫の位置、from の上から入れ、to の下から出す */
 const VAULTS: readonly { readonly z: number; readonly label: string; readonly cells: readonly Vec3[]; readonly from: Vec3; readonly to: Vec3 }[] = [
   { z: 1, label: '2×2×2', cells: box(1, 3, 1, 2, 2, 2), from: [1, 4, 1], to: [2, 3, 2] },
@@ -131,6 +156,17 @@ export const ASSEMBLY_RIGS: readonly TestRig[] = [
     ports: cannonHoppers.map(({ item, pos }) => input(`slot-${pos.join('-')}`, pos, item)),
     steps: ['ホッパーごとに、ポテトキャノンの材料を1個ずつ入れる', '2つの樽にポテトキャノンが入るかを見る'],
     watch: CANNONS.map(({ z, x }) => ({ pos: [x(4), 3, z] as Vec3, label: z === 1 ? '北の最後のクラフター' : '南の最後のクラフター' })),
+    check: () => [],
+  },
+  {
+    id: 'recipe-10-crafter-taker',
+    issue: 376,
+    title: 'メカニカルクラフター：真下のホッパーとシュートは、組み立てる前の材料を取り出す',
+    rules: ['TP-CRAFTER-TAKE'],
+    build: crafterTakerRig,
+    ports: CRAFTER_TAKERS.flatMap(({ z, both }) => (both ? [1, 2] : [2]).map((x) => input(`plank-${x}-${z}`, [x, 2, z + 1], 'minecraft:oak_planks'))),
+    steps: ['ホッパーごとにオークの板材を入れる', 'どの列も、取り出すものの下の樽に、板材が入るかを見る'],
+    watch: CRAFTER_TAKERS.map(({ z, label }) => ({ pos: [2, 2, z] as Vec3, label })),
     check: () => [],
   },
   {
