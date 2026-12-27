@@ -89,6 +89,8 @@ export function heatBelow(state: BlockState | null, blockEntity: RawNbt | null, 
   if (burner) return burner
   if (!state) return { level: 'none', fuelAssumed: false }
   const saved = state.properties.blaze
+  // 液体を燃やすバーナーは、保存した熱によらず、燃やす液体の熱になる（AD-CA-BURNING）
+  if (fed !== null && isHeatLevel(saved)) return { level: fed, fuelAssumed: true }
   if (isHeatLevel(saved)) return isFueledBurner(state, blockEntity) ? fueledHeat(state, blockEntity) : { level: saved, fuelAssumed: false }
   const id = state.id.toString()
   if (!tags.block('create:passive_boiler_heaters', id)) return { level: 'none', fuelAssumed: false }

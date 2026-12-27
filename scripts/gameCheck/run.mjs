@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { compareItems, compareMotors, compareRig, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
+import { compareItems, compareLoaded, compareMotors, compareRig, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 import { prepareCommands } from './prepare.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
@@ -49,6 +49,8 @@ const rigOrigin = rigGrid(placements.map((p) => p.rig))
 const DROPS = 3
 const INVENTORIES = new Set(['minecraft:chest', 'minecraft:barrel'])
 const POLLS = 12
+/** チャンクローダーのまわりの、読み込みを調べるチャンク（ローダーが変える範囲） */
+const LOADED = [-2, -1, 0, 1, 2].flatMap((dx) => [-2, -1, 0, 1, 2].map((dz) => [dx, dz]))
 /** 電気モーターが回っているかを数える tick 数 */
 const MOTOR_TICKS = 400
 
@@ -227,8 +229,17 @@ try {
     }
     await flush()
     const lines = log.slice(from)
+    const compared = compareRig(r, parseBlockData(lines, o))
+    if (r.loader) {
+      const chunk = [0, 2].map((k) => Math.floor((r.loader.pos[k] + o[k]) / 16))
+      const start = log.length
+      for (const [dx, dz] of LOADED) send(`forceload query ${(chunk[0] + dx) * 16} ${(chunk[1] + dz) * 16}`)
+      await flush()
+      compared.compared++
+      compared.differ.push(...compareLoaded(r.loader, chunk, log.slice(start)))
+    }
     const held = new Set((r.states ?? []).filter((_, k) => lines.some((l) => l.includes(`minecircuit-state-${i}-${k}-`))))
-    return { ...compareRig(r, parseBlockData(lines, o)), states: r.states ?? [], lost: lostStates(r.states ?? [], held) }
+    return { ...compared, states: r.states ?? [], lost: lostStates(r.states ?? [], held) }
   }
   const firsts = placements.flatMap((p, i) => (p.first ? [i] : []))
   const measured = new Map()

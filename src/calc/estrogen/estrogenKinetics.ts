@@ -26,7 +26,10 @@ export function estrogenKineticBlock(state: BlockState) {
   } as const
 }
 
-/** 液体の機械の規則（AD-ES-FLUID）。真下のタンクの液体を、毎 tick、レシピ1回分ずつ真上のタンクの液体に変える */
+/**
+ * 液体の機械の規則（AD-ES-FLUID）。真下のタンクの液体を、毎 tick、レシピ1回分ずつ真上のタンクの液体に変える。
+ * ゲームは、入れた量が使う量と同じかで成功を決めるので、2つの量が違うレシピは動かない
+ */
 export function estrogenFluidMachine(state: BlockState) {
   if (state.id.path !== 'centrifuge') return null
   return {
@@ -35,6 +38,8 @@ export function estrogenFluidMachine(state: BlockState) {
     from: 'below',
     fillsAbove: true,
     stopped: (rpm: number) => (Math.abs(rpm) === CENTRIFUGE_SPEED ? null : `${CENTRIFUGE_SPEED} RPM で回っていないので動かない`),
+    rejects: ({ id, fluidAmount, fluidResultAmount }: ProcessingRecipe) =>
+      fluidAmount === fluidResultAmount ? null : `レシピ ${id} は使う量とできる量が違うので、ゲームでは動かない`,
     perTick: ({ fluidAmount, fluidResultAmount }: ProcessingRecipe) =>
       fluidAmount !== undefined && fluidResultAmount !== undefined ? { used: fluidAmount, made: fluidResultAmount } : null,
   } as const

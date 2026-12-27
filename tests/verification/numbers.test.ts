@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { NUMBERS } from './numbers'
-import { RULES } from './rules'
+import { ALL_RULES } from './ruleEffects'
 
 const ROOT = process.cwd()
 const DIR = join(ROOT, 'src', 'calc', 'create')
@@ -67,7 +67,7 @@ describe('数値の一覧', () => {
   it('Create・Minecraft から読んだ数（game）には規則 ID があり、どれも規則の一覧にある', () => {
     const groups = Object.entries(NUMBERS).flatMap(([key, gs]) => gs.map((g) => ({ key, g })))
     expect(groups.filter(({ g }) => g.kind === 'game' && g.rules.length === 0).map(({ key }) => key)).toEqual([])
-    const unknown = groups.flatMap(({ key, g }) => g.rules.filter((id) => !RULES[id]).map((id) => `${key}: ${id}`))
+    const unknown = groups.flatMap(({ key, g }) => g.rules.filter((id) => !ALL_RULES[id]).map((id) => `${key}: ${id}`))
     expect(unknown).toEqual([])
   })
 

@@ -196,3 +196,10 @@ export function compareMotors(motors, ticks) {
   }
   return differ
 }
+
+/** チャンクローダーが読み込んだままにするチャンクを比べる。lines は forceload query の出力、chunk はローダーのチャンク */
+export function compareLoaded(loader, [cx, cz], lines) {
+  const loaded = lines.flatMap((l) => { const m = /Chunk at \[(-?\d+), (-?\d+)\] in \S+ is marked/.exec(l); return m ? [[Number(m[1]) - cx, Number(m[2]) - cz].join()] : [] })
+  const wanted = [-2, -1, 0, 1, 2].flatMap((x) => [-2, -1, 0, 1, 2].flatMap((z) => (Math.max(Math.abs(x), Math.abs(z)) <= loader.radius ? [[x, z].join()] : [])))
+  return loaded.sort().join(' ') === wanted.sort().join(' ') ? [] : [`チャンクローダー（${loader.pos.join(', ')}）：ゲームが読み込むチャンクは ${loaded.length} 個、計算は ${wanted.length} 個`]
+}

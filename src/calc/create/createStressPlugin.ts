@@ -31,7 +31,7 @@ import { createTags } from './createBlockTags'
 import { completeCreateState } from './createDefaultStates'
 import { orientForPlacement, placementHelper, placementProblem, tunnelProblem } from './createPlacement'
 import { transformCreateBlockEntity, transformCreateState } from './createTransform'
-import { fluidMachineFlow, type FluidRanges, type PipeExtras } from './spoutDrain'
+import { fluidMachineFlow, liquidBurnerHeats, type FluidRanges, type PipeExtras } from './spoutDrain'
 import { MOTION_UNVERIFIED } from './createUnverified'
 import { kineticThroughputValues, staticThroughputValues, TICKS_PER_SECOND, type ThroughputEnv } from './createThroughput'
 import { CreateValueResolver } from './createValueResolver'
@@ -119,6 +119,9 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   // Modpack のレシピの本のブロックのタグ（#313。ST-RUN-TAGS）。回転のつながりを作る前に読む
   const recipes = await loadRecipes(ctx, log)
   const tags = createTags(recipes)
+  const ranges: FluidRanges = { pumpRange: values.pumpRange().value, hosePulleyRange: values.hosePulleyRange().value }
+  const fluidExtra: PipeExtras = { book: recipes, tags, placeSources: values.pipesPlaceFluidSources().value }
+  boilerWater.liquidHeats = (speed) => liquidBurnerHeats(view, speed, ranges, fluidExtra)
   const solve = () => {
     const g = KineticGraph.build(view, ctx.ports, values, log, mode, addonTables, boilerWater, tags)
     return { graph: g, evaluation: g.evaluate({ maxRotationSpeed: maxRotationSpeed.value, disableStress: disableStress.value }) }
@@ -129,7 +132,9 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   // ポンプで水を送るボイラーがあれば、回転の結果のポンプの回転数で水の量を決め、段階が変わらなくなるまで計算し直す
   // 段階が下がるとエンジンの回転数も下がる（増えはしない）ので、段階は下がる一方で、組ごとに 18 回までに決まる
   let before = [...boilerWater.levels].join(';')
-  const rounds = MAX_BOILER_LEVEL * boilerWater.levels.size + (boilerWater.levels.size > 0 ? 1 : 0)
+  // 液体を燃やすバーナーの熱も、ポンプの回転数で決まるので、もう一度計算する（AD-CA-BURNING）
+  const again = boilerWater.levels.size > 0 || view.fluidMachines.some((m) => m.machine.heat)
+  const rounds = MAX_BOILER_LEVEL * boilerWater.levels.size + (again ? 1 : 0)
   for (let round = 0; round < rounds; round++) {
     boilerWater.speed = runningSpeeds(graph, evaluation)
     ;({ graph, evaluation } = solve())
@@ -151,18 +156,14 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
       rpmAt,
       bulkPressing: values.bulkPressing().value,
       bulkCutting: values.bulkCutting().value,
-      fluidRanges: { pumpRange: values.pumpRange().value, hosePulleyRange: values.hosePulleyRange().value },
+      fluidRanges: ranges,
       pipesPlaceFluidSources: values.pipesPlaceFluidSources().value,
       recipeSettings: values.recipeSettings(),
     },
   )
   const env: ThroughputEnv = { bp, values, recipes, log, pathItems: (pos) => path.itemsAt(pos), pathSteps: (pos) => path.stepRecipesAt(pos) }
   const flow = flowLinks(bp, graph, rpmAt)
-  const fluidEnv = {
-    log,
-    ranges: { pumpRange: values.pumpRange().value, hosePulleyRange: values.hosePulleyRange().value },
-    extra: { book: recipes, tags, placeSources: values.pipesPlaceFluidSources().value },
-  }
+  const fluidEnv = { log, ranges, extra: fluidExtra }
   const machines = withFluidMachines([...probes(graph, evaluation, env), ...staticProbes(bp, env)], view, rpmAt, fluidEnv)
   const allProbes = withBottleneck(withItemPath(machines, path.records), path.line)
 

@@ -56,6 +56,8 @@ import {
   fluidUnitOf,
   inputTankFluids,
   inputTankFluidVariants,
+  DEFAULT_FLUID_RANGES,
+  liquidBurnerHeats,
   pipedRate,
   requiredFluidAmount,
   spoutFluid,
@@ -527,6 +529,8 @@ class ItemTracer {
   readonly burnerFuels = new Map<string, FedHeat>()
   /** 前の計算で入れた燃料と、デプロイヤーが初めから手に持つ燃料 */
   private readonly fed: Map<string, FedHeat>
+  /** 液体を燃やすアドオンのバーナーの熱（AD-CA-BURNING） */
+  private readonly liquidHeats: ReadonlyMap<string, FedHeat>
   /** 管の計算で、行き先のスパウト・ベイスンが使う量を聞かれた */
   askedDemand = false
 
@@ -546,15 +550,16 @@ class ItemTracer {
     this.tags = createTags(env.recipes)
     this.filterFacts = { item: (tag, id) => this.tags.item(tag, id), recipes: env.recipes }
     this.fed = new Map(priorFed)
+    this.liquidHeats = liquidBurnerHeats(env.bp, (p) => env.rpmAt(p), env.fluidRanges ?? DEFAULT_FLUID_RANGES, this.pipeExtras())
     this.findHeldFuels()
     this.fans = findFanCurrents(env.bp, env.rpmAt, this.tags, (p) => this.fedAt(posKey(p)))
     // 扇風機の風の種類を決めたブレイズバーナーの燃料（TP-BURNER-HEAT）
     for (const p of this.fans.fuelAssumedBurners) env.log.add('扇風機の風が通るブレイズバーナーに、燃料を入れ続けるとした', p)
   }
 
-  /** 位置（posKey）のブレイズバーナーに入る燃料の熱。なければ null */
+  /** 位置（posKey）のバーナーに入る燃料・液体の熱。なければ null */
   fedAt(key: string): FedHeat | null {
-    return this.fed.get(key) ?? null
+    return this.fed.get(key) ?? this.liquidHeats.get(key) ?? null
   }
 
   /** 生データの手に物を持ち、ブレイズバーナーに使うデプロイヤーを探す。手の物は燃料とみなす（TP-BURNER-FED） */
@@ -1891,6 +1896,10 @@ class ItemTracer {
   /** ベルト・デポの2段上のアドオンの機械（AD-CA-CHARGING）。レシピのない物は、変わらずに通る */
   private addonAbove(mpos: Vec3, machine: CreateAddonItemMachine, base: Vec3, flow: Flow, baseFrom: Vec3 | null): Flow[] | null | 'pass' {
     this.recordArrival(mpos, flow, base)
+    if (machine.stopped !== undefined) {
+      this.note(mpos, machine.stopped)
+      return 'pass'
+    }
     const book = this.env.recipes
     if (book && addonRecipes(book, machine.recipeType, flow.item).length === 0) {
       this.note(mpos, `${flow.item} を使うレシピがないので、物は変わらずに通る`)
