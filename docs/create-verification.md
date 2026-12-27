@@ -110,6 +110,7 @@ Create の全部のブロックは、jar の `assets/create/blockstates/` に1�
 | `ST-LINK-BELT` | 掛けられるベルトの、軸・向き・ケースの全部 |
 | `ST-FACE-GEARBOX`・`ST-FACE-GEARSHIFT`・`ST-FACE-CLUTCH` | どの面からも回した。`powered=true` は信号を入れた |
 | `ST-SOURCE-CREATIVE-MOTOR`・`ST-SOURCE-WATER-WHEEL` | 全部の向き。水車は水の流れの向きも変えた |
+| `ST-SOURCE-CRANK`・`ST-CAPACITY-VALVE-HANDLE` | ハンドルとバルブのハンドル（全部の色）の全部の向きを、正回しと逆回しで。回転数と供給（256 SU）を比べた |
 | `TP-BLOCK-FUNNEL-EXTRACT`・`TP-BLOCK-CHUTE` | 真ん中に置き、出る先の入れ物を比べた |
 | `TP-BLOCK-BELT-FUNNEL`・`TP-BLOCK-BELT-FUNNEL-PUSH` | ベルトの両方の進む向きと、デポの上 |
 | `TP-BLOCK-SAW`・`TP-BLOCK-CRUSHING` | ソーは両方の回る向き。粉砕ホイールは内向きと、同じ向き（処理しない） |
@@ -352,8 +353,8 @@ node scripts/gameCheck/check.mjs <create-astral か atm10> "<作業用のフォ�
 
 | 環境 | 比べた試験台 | 回転の違い | 物を比べた入れ物 | 物の違い | 時間 |
 | --- | --- | --- | --- | --- | --- |
-| Create Astral（Create 0.5.1-f とアドオン5つ） | 122 | なし | 411 | 1 | 173 秒 |
-| ATM10（Create 6.0.10 と Crafts & Additions 1.7.2） | 119 | なし | 409 | 1 | 101 秒 |
+| Create Astral（Create 0.5.1-f とアドオン5つ） | 123 | なし | 416 | 1 | 174 秒 |
+| ATM10（Create 6.0.10 と Crafts & Additions 1.7.2） | 120 | なし | 413 | 1 | 100 秒 |
 
 違いの中身（直した物も残す）：
 
@@ -380,6 +381,7 @@ node scripts/gameCheck/check.mjs <create-astral か atm10> "<作業用のフォ�
 | `fluid-7-open-end`：蜜のたまった蜂の巣から、ゲームではハチミツを吸う。計算は「吸わない」だった | 直した（`TP-SPOUT-FLUID`）。比べ直して、一致した |
 | `fluid-7-open-end`：水が 2 段の大釜から、ATM10 のゲームでは吸わない。計算は「吸う」だった | 直した（`TP-SPOUT-FLUID`）。0.5.1 は段によらず吸い、6.0 は満杯のときだけ吸う。比べ直して、一致した |
 | `start-7-burner-fuel`：デプロイヤーが石炭・ブレイズケーキを入れるバーナーの上で、ゲームはチョコレートの液体・溶岩を作る。計算は「バーナーはくすぶったまま」だった | 直した（`TP-BURNER-FED`）。比べ直して、一致した |
+| `start-9-fan-dropped`：上向きのファンネルに断られた物を、風が焼くか。計算は、シュートから空気の中を落ちてきた物を焼かなかった。1段上を風が通るときは、逆に焼くとしていた | 直した。空気の中を落ちた物も焼く。上向きのファンネルの面は高さ 10/16 で、物は1つ上のマスの風に触れないので、そのマスの風だけを見る（`TP-FAN-DROPPED`） |
 | `arm-1-select`：機械アームの選び方が「最初を優先」で、最初の置く点がその物を受け取らないとき、ゲームは次の点へ置く。計算は最初の点だけを見て、どこにも置かなかった。「必ず順番」なら、ゲームのアームは物を持ったまま動かなくなる | 直した（`TP-ARM-SELECT`）。比べ直して、一致した |
 | `out-6-basin-spout`：東の下がチェストのベイスンは、ゲームではできた物を出さない。計算は、保存した向きのとおりにチェストへ入れていた。ゲームは出口の向きを周りのブロックから決め直す | 直した（`TP-BASIN-SPOUT` を足した）。比べ直して、一致した |
 | `out-2-stores`：信号で止まったホッパーは、ゲームでは上のチェストから吸い込まない。計算は、ホッパーの中に溜まるとしていた | 直した（`TP-HOPPER`）。比べ直して、一致した |
