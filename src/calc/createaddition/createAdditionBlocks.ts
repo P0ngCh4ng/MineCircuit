@@ -28,10 +28,11 @@ export function caFacing(state: BlockState): Direction | null {
   return f !== undefined && isDirection(f) ? f : null
 }
 
-/** モーターの設定の回転数（CA-MOTOR-SPEED。符号は設定のまま） */
+/** モーターの設定の回転数（CA-MOTOR-SPEED。符号は設定のまま）。生データがあって ScrollValue がなければ、ゲームは 0 と読む */
 export function motorSetSpeed(be: RawNbt | null): Resolved<number> {
   const scroll = nbtNumber(be, 'ScrollValue')
-  return scroll === null ? resolved(DEFAULT_MOTOR_SPEED, 'builtin') : resolved(scroll, 'blueprint')
+  if (scroll !== null) return resolved(scroll, 'blueprint')
+  return be ? resolved(0, 'blueprint') : resolved(DEFAULT_MOTOR_SPEED, 'builtin')
 }
 
 /** モーターが回っているか（CA-MOTOR-ACTIVE）。note は仮定に載せること */

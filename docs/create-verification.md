@@ -287,6 +287,40 @@ node scripts/gameCheck/place.mjs "<サーバーのフォルダ>" "<書き出す�
 - この結果で、`PL-COG-…` の全部と、`PL-BELT-NBT-ORIGIN`（このアプリの決めごと）を除く `PL-BELT-…` に段階 D を付けた。
 - 歯車を近くに置く補助（`PL-HELPER-…`）は、画面の当たった点で決まるので、比べていない。
 
+### 電気をゲームと比べる
+
+Crafts & Additions の電気の規則（[createaddition-power.md](createaddition-power.md)）を、ゲームと比べる。
+
+```
+MINECIRCUIT_ELECTRIC_OUT="<書き出すフォルダ>" MINECIRCUIT_MODPACK="<サーバーのフォルダ>" npx vitest run tests/verification/electricRigsExport.test.ts
+node scripts/gameCheck/run.mjs "<サーバーのフォルダ>" "<書き出すフォルダ>/<版>/<default か limited>" "<報告の .json>"
+MINECIRCUIT_WIRES_OUT="<書き出すフォルダ>" npx vitest run tests/verification/wirePlacementExport.test.ts
+node scripts/gameCheck/place.mjs "<サーバーのフォルダ>" "<書き出すフォルダ>/<版>.json" "<報告の .json>"
+```
+
+- 試験台（`tests/fixtures/createaddition/electricRigs.ts`）：モーターの設定と `powered`・`active`、隣り合わせの向き、接続の向き・`mode`・付く相手の全部の組み合わせ、接続どうし、電線の書き方、蓄電池の並べ方と蓄え、接続の上限。
+- `limited` は、接続と蓄電池の上限を小さくした設定ファイルで動かす。初期値の上限には、モーターを数十個つなぐまで届かないため。
+- 比べる値：電気モーターが 400 tick のあいだに回っていた tick の数。ずっと回る・ずっと止まる・回ったり止まったりする、の3つに分ける。電気を分け合うモーターは、どれが先に受け取るかがゲームの動く順で変わるので、「どれかは回り続けない」ことだけを見る。
+- 電線の張り方：1つ目の接続を選んだ記録を付けた電線のスプールを、デプロイヤーに2つ目の接続へ使わせる。接続の種類・電線の種類・長さ（上限のちょうど・すぐ外・斜め）を変える。
+
+2026-12-27 の結果：
+
+| 環境 | 試験台（初期値の上限） | 試験台（小さい上限） | 電線の張り方 | 違い |
+| --- | --- | --- | --- | --- |
+| Create Astral（C&A 20230704a） | 369 | 33 | 84 | 0 |
+| ATM10（C&A 1.7.2） | 456 | 36 | 1008 | 0 |
+
+直した誤り：
+
+- 電気の道には向きと上限がある。計算は、つながったブロックを全部1つにまとめて、量の合計だけを比べていた（`CA-FLOW`）。
+- 接続から接続へ直に電気が通る（`CA-CONNECTOR-PAIR`）。Fabric 版の `passive` が働く（`CA-CONNECTOR-MODE`）。計算はどちらも「通らない」としていた。
+- 蓄電池は上下の隣へ自分から電気を出す（`CA-ACC-OUTPUT`）。並んだ蓄電池は、幅 3・高さ 5 までの組に分かれる（`CA-ACC-FORM`）。
+- 片方の接続にだけ書かれた電線は、Fabric 版では通り、1.7.2 では通らない（`CA-WIRE-MUTUAL`）。
+- 接続の上限は、版と隣のブロックで変わる（`CA-CONNECTOR-LIMIT`）。
+- 生データに `ScrollValue` のないモーターは 0 RPM になる（`CA-MOTOR-SPEED`）。計算は 32 RPM としていた。
+
+比べていないもの：1.7.2 で、別々に保存した蓄電池を並べたときの蓄え（createaddition-power.md「まだ扱わないもの」）。
+
 ### 画面なしのサーバーで比べる（D を自動にする）
 
 試験台を、画面なしの Minecraft サーバーに置き、ゲームが計算した回転数・応力と供給・過負荷・壊れたかと、落とした物が届いた入れ物を、アプリの計算と比べる。画面は要らない。クラウドで動く。Modpack の名前を渡すと、サーバーの用意から比較まで続けて行う。

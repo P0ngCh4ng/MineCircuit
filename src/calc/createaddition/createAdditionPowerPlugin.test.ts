@@ -75,7 +75,7 @@ describe('Crafts & Additions の電力のプラグイン', () => {
     expect(r.probes?.find((p) => p.pos.join(',') === '1,0,0')?.values[1].value).toMatchObject({ value: '0 RPM', source: 'assumed' })
     expect(r.probes?.find((p) => p.pos.join(',') === '5,0,0')?.values[3].value.value).toBe('回っている')
     const stopped = blueprintFixture()
-      .place([0, 0, 0], 'createaddition:electric_motor', { facing: 'east', powered: 'false' }, nbt.compound({ active: nbt.byte(0) }))
+      .place([0, 0, 0], 'createaddition:electric_motor', { facing: 'east', powered: 'false' }, nbt.compound({ active: nbt.byte(0), ScrollValue: nbt.int(32) }))
       .toBlueprint()
     expect((await runCreateAdditionPower(stopped, { pack: null, ports: [] })).probes?.[0].values.map((v) => v.value.value)).toEqual([
       '電力 1',
@@ -98,6 +98,12 @@ describe('Crafts & Additions の電力のプラグイン', () => {
     expect(r.summary.map((s) => s.value.value)).toEqual(['発電 いくらでも / 使用 0 FE/t（ほかに最大 5,000 FE/t）', '発電 いくらでも / 使用 0 FE/t（ほかに最大 5,000 FE/t）'])
     expect(r.probes?.map((p) => p.pos.join(','))).toEqual(['0,0,0', '0,1,0'])
     expect(r.probes?.[1].values[1].value).toMatchObject({ value: '最大 5,000 FE/t（分からないので、受け取れる上限）', source: 'assumed' })
+  })
+
+  it('[CA-CONNECTOR-MODE] Fabric 版の passive の接続は、出すことと、押し込まれた分を取り込むことをプローブに出す', async () => {
+    const bp = blueprintFixture({ dataVersion: 2975 }).place([0, 0, 0], 'createaddition:connector', { facing: 'down', mode: 'passive' }).toBlueprint()
+    const r = await runCreateAdditionPower(bp, { pack: null, ports: [] })
+    expect(r.probes?.[0].values[1].value.value).toBe('出し、押し込まれた分は取り込む')
   })
 
   it('前の結果の回転は、先に答えたものを使い、過負荷なら止まっているとみなす', () => {

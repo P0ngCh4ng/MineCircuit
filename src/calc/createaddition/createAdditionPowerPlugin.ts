@@ -126,7 +126,7 @@ function deviceValues(d: PowerDevice, source: Provenance, rotations: RpmLookup |
       ]
     case 'connector': {
       const c = d.connector!
-      const mode = c.mode === 'pull' ? '取り込む' : c.mode === 'push' ? '出す' : 'やりとりしない'
+      const mode = c.mode === 'pull' ? '取り込む' : c.mode === 'push' ? '出す' : c.mode === 'passive' ? '出し、押し込まれた分は取り込む' : 'やりとりしない'
       const items: CalcSummaryItem[] = [
         { label: '付いたブロックと', value: resolved(mode, 'blueprint') },
         { label: '上限', value: resolved(`入力 ${formatFe(c.maxIn)} / 出力 ${formatFe(c.maxOut)} FE/t`, source) },

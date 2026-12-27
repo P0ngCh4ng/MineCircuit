@@ -5,15 +5,15 @@
 // - サーバーのフォルダ：setup.mjs が用意したもの。リポジトリの外に置く。
 //   eula.txt は利用者が自分で同意して置く。このスクリプトは書かない。
 // - 試験台のフォルダ：tests/verification/createTestRigsExport.test.ts が書き出したもの（.nbt と expected.json）。
-//   中に kubejs/ があれば、サーバーに写してから起動する（Custom Machinery の機械の定義とレシピ）。
+//   中に kubejs/ があれば、サーバーに写してから起動する（Custom Machinery の機械の定義とレシピ）。config/ も同じ（電気の上限を変えた組）。
 // - 用意から比較まで続けて行うのは check.mjs。
 // - 環境変数 SETTLE_SECONDS で置いてから読むまでの秒数を変えられる。ゲームの中の秒数（20 tick で1秒）で数える。
 //   GAME_PORT でサーバーのポートを変えられる。2つのサーバーを同時に動かすときに要る。
 import { spawn } from 'node:child_process'
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { compareItems, compareRig, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
+import { compareItems, compareMotors, compareRig, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 import { prepareCommands } from './prepare.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
@@ -49,6 +49,8 @@ const rigOrigin = rigGrid(placements.map((p) => p.rig))
 const DROPS = 3
 const INVENTORIES = new Set(['minecraft:chest', 'minecraft:barrel'])
 const POLLS = 12
+/** 電気モーターが回っているかを数える tick 数 */
+const MOTOR_TICKS = 400
 
 // ワールドは毎回作り直す（前の回の結果を残さない）。何もない平らなワールドで、生き物も天気も動かさない
 rmSync(join(server, WORLD), { recursive: true, force: true })
@@ -61,6 +63,29 @@ for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(structures
 const scripts = join(server, 'kubejs')
 rmSync(scripts, { recursive: true, force: true })
 if (existsSync(join(rigsDir, 'kubejs'))) cpSync(join(rigsDir, 'kubejs'), scripts, { recursive: true })
+// 試験台が使う設定。Mod は、足りない項目を初期値で補う。終わったら消して、次の回を初期値に戻す
+const configs = existsSync(join(rigsDir, 'config')) ? readdirSync(join(rigsDir, 'config')) : []
+for (const name of configs) copyFileSync(join(rigsDir, 'config', name), join(server, 'config', name))
+// 電気モーターは、回ったり止まったりを繰り返すことがある。毎 tick 回っているかを数える関数を、データパックに置く
+const motors = placements.flatMap((p, i) => (p.first ? (p.rig.motors ?? []).map((m) => ({ ...m, i, at: m.pos.map((v, k) => v + rigOrigin(i)[k]).join(' ') })) : []))
+if (motors.length > 0) {
+  const functions = join(pack, 'data', 'rigs', modern ? 'function' : 'functions')
+  const tags = join(pack, 'data', 'minecraft', 'tags', modern ? 'function' : 'functions')
+  mkdirSync(functions, { recursive: true })
+  mkdirSync(tags, { recursive: true })
+  writeFileSync(join(tags, 'tick.json'), JSON.stringify({ values: ['rigs:tick'] }))
+  writeFileSync(join(functions, 'tick.mcfunction'), 'execute if score left motors matches 1.. run function rigs:count\n')
+  writeFileSync(
+    join(functions, 'count.mcfunction'),
+    [
+      'scoreboard players remove left motors 1',
+      ...motors.flatMap((m, n) => [
+        `execute store result score speed motors run data get block ${m.at} Speed`,
+        `execute unless score speed motors matches 0 run scoreboard players add n${n} motors 1`,
+      ]),
+    ].join('\n') + '\n',
+  )
+}
 writeFileSync(
   join(server, 'server.properties'),
   [
@@ -214,6 +239,25 @@ try {
   }
   const results = firsts.map((i) => measured.get(i))
 
+  // 電気モーターが、数えた間ずっと回っていたか・回ったり止まったりしたか・止まったままだったか
+  if (motors.length > 0) {
+    send('scoreboard objectives add motors dummy')
+    motors.forEach((_, n) => send(`scoreboard players set n${n} motors 0`))
+    send(`scoreboard players set left motors ${MOTOR_TICKS}`)
+    await flush()
+    await settle(MOTOR_TICKS / 20 + 1)
+    const from = log.length
+    motors.forEach((_, n) => send(`scoreboard players get n${n} motors`))
+    await flush()
+    const turned = new Map(log.slice(from).flatMap((l) => { const m = /n(\d+) has (\d+) \[motors\]/.exec(l); return m ? [[Number(m[1]), Number(m[2])]] : [] }))
+    for (const i of firsts) {
+      const own = motors.flatMap((m, n) => (m.i === i ? [{ ...m, turned: turned.get(n) ?? 0 }] : []))
+      const r = measured.get(i)
+      r.compared += own.length
+      r.differ.push(...compareMotors(own, MOTOR_TICKS))
+    }
+  }
+
   // 物を落とし、入れ物に届いたかを見る。途中の入れ物は空に戻ることがあるので、1秒ごとに読んで合わせる
   const at = (i, pos) => pos.map((v, k) => v + rigOrigin(i)[k]).join(' ')
   const drops = placements.flatMap(({ run }, i) => (run?.drops ?? []).map((d) => ({ ...d, i })))
@@ -306,4 +350,5 @@ try {
   clearTimeout(killer)
   // 残すと、次に書き出すときに、計算がこのレシピを読む
   rmSync(scripts, { recursive: true, force: true })
+  for (const name of configs) rmSync(join(server, 'config', name), { force: true })
 }
