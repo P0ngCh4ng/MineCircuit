@@ -16,6 +16,8 @@ export function isHeatLevel(v: string | undefined): v is HeatLevel {
   return (HEAT_LEVELS as readonly (string | undefined)[]).includes(v)
 }
 
+export const BLAZE_BURNER = 'create:blaze_burner'
+
 /** 生データの fuelLevel（BlazeBurnerBlockEntity.FuelType の順）。1 はふつうの燃料、2 はブレイズケーキ */
 const FUEL_NORMAL = 1
 const FUEL_SPECIAL = 2
@@ -34,9 +36,22 @@ export interface BurnerHeat {
  * - 生データの `fuelLevel` が 0 なら燃料が切れて `smouldering`
  * - `burnTimeRemaining` が 0 なら、`fuelLevel` が 1 は燃料が切れて `smouldering`、2 はふつうの燃料に変わって `kindled`
  * - 燃料があるか、生データがなければ保存した `blaze` を使い、燃料を入れ続けるとみなす
+ * - fed は、設計図の中のデプロイヤー・機械アームが入れる燃料の熱（TP-BURNER-FED）。保存した燃料より強ければ、こちらになる
  */
-export function burnerHeat(state: BlockState | null, blockEntity: RawNbt | null): BurnerHeat | null {
-  return state?.id.toString() === 'create:blaze_burner' ? fueledHeat(state, blockEntity) : null
+export function burnerHeat(state: BlockState | null, blockEntity: RawNbt | null, fed: FedHeat | null = null): BurnerHeat | null {
+  if (state?.id.toString() !== BLAZE_BURNER) return null
+  const own = fueledHeat(state, blockEntity)
+  // ブレイズのいないバーナーと、燃料の切れないバーナーは、燃料を受け取らない（tryUpdateFuel）
+  if (fed === null || state.properties.blaze === 'none' || nbtBoolean(blockEntity, 'isCreative') === true) return own
+  return HEAT_LEVELS.indexOf(fed) > HEAT_LEVELS.indexOf(own.level) ? { level: fed, fuelAssumed: true } : own
+}
+
+/** 燃料を入れたバーナーの熱（TP-BURNER-FED） */
+export type FedHeat = 'kindled' | 'seething'
+
+/** 物 item を燃料として入れたときの熱（TP-BURNER-FED）。強い燃料（ブレイズケーキとタグ）は強く熱する。ほかは、ふつうの燃料とみなす */
+export function fuelHeat(item: string, tags: CreateTags): FedHeat {
+  return item === 'create:blaze_cake' || tags.item('create:blaze_burner_fuel/special', item) === true ? 'seething' : 'kindled'
 }
 
 /** 燃料を生データに持つバーナー（ブレイズバーナーと、同じ形で燃料を持つアドオンのもの）の熱の強さ（TP-BURNER-HEAT・AD-CA-BURNER） */
@@ -69,8 +84,8 @@ export function isFueledBurner(state: BlockState, blockEntity: RawNbt | null): b
  * ほかに熱の強さ（`blaze`）を持つブロックはその値。持たなければ、弱い熱を出すブロック（タグ `create:passive_boiler_heaters`。TP-TAG-BLOCK）は
  * `smouldering`、ほかは熱なし
  */
-export function heatBelow(state: BlockState | null, blockEntity: RawNbt | null, tags: CreateTags = BUILTIN_CREATE_TAGS): BurnerHeat {
-  const burner = burnerHeat(state, blockEntity)
+export function heatBelow(state: BlockState | null, blockEntity: RawNbt | null, tags: CreateTags = BUILTIN_CREATE_TAGS, fed: FedHeat | null = null): BurnerHeat {
+  const burner = burnerHeat(state, blockEntity, fed)
   if (burner) return burner
   if (!state) return { level: 'none', fuelAssumed: false }
   const saved = state.properties.blaze

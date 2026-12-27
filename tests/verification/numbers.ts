@@ -140,7 +140,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createItemPath.ts#ItemTracer.saw': [math([0.5], 'ソーの上の面（座標 + 0.5）')],
   'createItemPath.ts#ItemTracer.depot': [game([2], ['TP-BLOCK-DEPOT'], 'デポの2段上の機械')],
   'createItemPath.ts#ItemTracer.basin': [game([2], ['TP-BLOCK-BASIN'], 'バサンの2段上のミキサー・プレス')],
-  'createItemPath.ts#ItemTracer.deployerHand': [game([2, 2, 2], ['TP-BLOCK-DEPLOYER-HAND'], 'デプロイヤーの手は2つ先')],
+  'createItemPath.ts#deployerTarget': [game([2, 2, 2], ['TP-BLOCK-DEPLOYER-HAND'], 'デプロイヤーの手は2つ先')],
   'createItemPath.ts#ItemTracer.process': [math([60, 60], PER_MINUTE)],
   'createItemPath.ts#ItemTracer.spout': [math([60], PER_MINUTE)],
   'createItemPath.ts#MAX_FLUID_PASSES': [app([4], '行き先のスパウト・ベイスンが使う量を決めるために、物の通り道を計算する回数の上限', ['TP-PUMP-DEMAND'])],

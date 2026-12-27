@@ -51,6 +51,8 @@ describe('ブロックの一覧', () => {
       'honey_bucket',
       'chocolate_bucket',
       'builders_tea',
+      // ブレイズバーナーの燃料（blazeBurner.ts。#376）
+      'blaze_cake',
       // ブロックのタグの名前（createBlockTags.ts。#310）
       'fan_transparent',
       'passive_boiler_heaters',

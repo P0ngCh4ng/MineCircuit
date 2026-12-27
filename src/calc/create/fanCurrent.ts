@@ -6,7 +6,7 @@ import type { Blueprint } from '../../domain/blueprint'
 import { directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
-import { burnerHeat, isHeatLevel, type HeatLevel } from './blazeBurner'
+import { burnerHeat, isHeatLevel, type FedHeat, type HeatLevel } from './blazeBurner'
 import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
 import { directionAxis } from './kineticBlocks'
 
@@ -84,8 +84,8 @@ function fluidAt(id: string, p: Readonly<Record<string, string>>): string {
 }
 
 /** 熱の強さを持つブロックの熱（`blaze`。HEAT_LEVEL）。ブレイズバーナーは燃料から決めた強さ（TP-BURNER-HEAT）。持たなければ null */
-function heatProperty(state: BlockState, blockEntity: RawNbt | null): HeatLevel | null {
-  const burner = burnerHeat(state, blockEntity)
+function heatProperty(state: BlockState, blockEntity: RawNbt | null, fed: FedHeat | null): HeatLevel | null {
+  const burner = burnerHeat(state, blockEntity, fed)
   if (burner) return burner.level
   const saved = state.properties.blaze
   return isHeatLevel(saved) ? saved : null
@@ -96,7 +96,12 @@ function heatProperty(state: BlockState, blockEntity: RawNbt | null): HeatLevel 
  * 種類を決める液体のタグ・ブロックのタグ（`create:fan_processing_catalysts/<種類>`）は tags で決める（TP-TAG-BLOCK）。
  * ブレイズバーナーは、生データの燃料から決めた熱の強さを使う（TP-BURNER-HEAT）
  */
-export function fanCatalyst(state: BlockState | null, blockEntity: RawNbt | null = null, tags: CreateTags = BUILTIN_CREATE_TAGS): FanProcessingKind | null {
+export function fanCatalyst(
+  state: BlockState | null,
+  blockEntity: RawNbt | null = null,
+  tags: CreateTags = BUILTIN_CREATE_TAGS,
+  fed: FedHeat | null = null,
+): FanProcessingKind | null {
   if (!state) return null
   const id = state.id.toString()
   const p = state.properties
@@ -105,7 +110,7 @@ export function fanCatalyst(state: BlockState | null, blockEntity: RawNbt | null
   const unlit = p.lit === 'false' && tags.block('minecraft:campfires', id)
   // 火のついたブレイズバーナーの flame_type。ゲームは必ず残すので、ないときは置いたばかりの regular とみなす
   const flame = p.flame_type ?? (id === 'create:lit_blaze_burner' ? 'regular' : undefined)
-  const heat = heatProperty(state, blockEntity)
+  const heat = heatProperty(state, blockEntity, fed)
   const catalyst = (kind: FanProcessingKind): boolean =>
     tags.fluid(`create:fan_processing_catalysts/${kind}`, fluid) || tags.block(`create:fan_processing_catalysts/${kind}`, id)
   if (catalyst('splashing')) return 'splashing'
@@ -134,9 +139,15 @@ function flowThrough(state: BlockState | null, air: Direction, tags: CreateTags)
 
 /**
  * 設計図の扇風機の風を求める。rpmAt は回るブロックの回転数（止まっていれば 0）。
- * tags は扇風機を通すブロックと処理の種類を決めるタグ（TP-TAG-BLOCK。省略なら内蔵の表だけ）
+ * tags は扇風機を通すブロックと処理の種類を決めるタグ（TP-TAG-BLOCK。省略なら内蔵の表だけ）。
+ * fedAt は、バーナーに入る燃料の熱（TP-BURNER-FED）
  */
-export function findFanCurrents(bp: Blueprint, rpmAt: (pos: Vec3) => number | null, tags: CreateTags = BUILTIN_CREATE_TAGS): FanCurrents {
+export function findFanCurrents(
+  bp: Blueprint,
+  rpmAt: (pos: Vec3) => number | null,
+  tags: CreateTags = BUILTIN_CREATE_TAGS,
+  fedAt: (pos: Vec3) => FedHeat | null = () => null,
+): FanCurrents {
   const cells = new Map<string, FanCell[]>()
   const handlers = new Map<string, FanCell[]>()
   const add = (map: Map<string, FanCell[]>, pos: Vec3, cell: FanCell): void => {
@@ -150,8 +161,8 @@ export function findFanCurrents(bp: Blueprint, rpmAt: (pos: Vec3) => number | nu
   const catalyst = (p: Vec3): FanProcessingKind | null => {
     const state = bp.get(p)
     const be = bp.blockEntityAt(p)
-    const kind = fanCatalyst(state, be, tags)
-    if (kind && burnerHeat(state, be)?.fuelAssumed) fuelAssumed.set(p.join(','), p)
+    const kind = fanCatalyst(state, be, tags, fedAt(p))
+    if (kind && burnerHeat(state, be, fedAt(p))?.fuelAssumed) fuelAssumed.set(p.join(','), p)
     return kind
   }
   const fans: { pos: Vec3; facing: Direction }[] = []
