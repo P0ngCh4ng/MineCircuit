@@ -95,6 +95,7 @@ describe('readKubeJsRecipes', () => {
       fluidTags: {},
       recipeFiles: { recipes: [], recipe: [] },
       itemData: { enchantments: {}, dataMaps: {} },
+      dataFolders: {},
       problems: [],
     })
   })

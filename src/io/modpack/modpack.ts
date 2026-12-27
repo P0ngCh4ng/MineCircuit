@@ -9,6 +9,7 @@ import { FileNotFoundError, normalizePath, type FileSource } from '../fileSource
 import { LANG_CODES, type JarSummary, type JsonValue, type LangCode, type LangTable } from './jarScanner'
 import { emptyItemData, mergeItemData, type ItemDataFiles } from './itemData'
 import { packLoader } from './loaderJar'
+import { foldersForVersion, type DataFolders } from './dataFolders'
 import { flattenItemTags, mergeItemTagFiles, withoutRemovals, type ItemTagFiles, type TagFileSet } from './itemTags'
 import type { ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { kubeJsBlockAssets, type KubeJsStartup } from './kubejs'
@@ -34,7 +35,7 @@ export interface ModpackProblem {
 }
 
 /** レシピとタグを持つもの（jar・データパック・kubejs/data/） */
-type RecipeSource = Partial<TagFileSet> & { readonly recipes?: readonly ProcessingRecipe[] }
+type RecipeSource = Partial<TagFileSet> & { readonly recipes?: readonly ProcessingRecipe[]; readonly dataFolders?: DataFolders }
 
 /**
  * レシピとタグを重ねる順（優先度の低い順）。Minecraft 本体の jar → NeoForge・Forge の jar
@@ -67,11 +68,16 @@ function layered<T>(base: readonly T[], mods: readonly T[], packs: readonly T[],
 export function baseRecipeSources(
   summaries: readonly JarSummary[],
   vanilla: VanillaLoadResult | null,
-  kubejsRecipes: (Pick<KubeJsRecipes, 'recipes'> & Partial<TagFileSet>) | null,
+  kubejsRecipes: (Pick<KubeJsRecipes, 'recipes'> & Partial<TagFileSet> & { readonly dataFolders?: DataFolders }) | null,
   dataPacks: (Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> & Partial<Pick<LoadedDataPacks, 'skipped' | 'belowMods'>>) | null = null,
   problems: readonly ModpackProblem[] = [],
 ): { recipes: ProcessingRecipe[] } & TagFileSet {
-  const sources = recipeSourceOrder([vanilla?.assets?.summary, vanilla?.loader, vanilla?.runtime], summaries, dataPacks, kubejsRecipes)
+  const version = vanilla?.status.version ?? null
+  // ゲームの版が読まないフォルダのものは使わない（TP-RECIPE-FOLDER）
+  const singular = version === null ? null : isAtLeast121(version)
+  const sources = recipeSourceOrder([vanilla?.assets?.summary, vanilla?.loader, vanilla?.runtime], summaries, dataPacks, kubejsRecipes).map(
+    (s): RecipeSource | null => (s ? foldersForVersion(s, singular) : null),
+  )
   const merge = (pick: (t: Partial<TagFileSet>) => ItemTagFiles | undefined): ItemTagFiles =>
     sources.reduce<ItemTagFiles>((all, t) => {
       const tags = t ? pick(t) : undefined

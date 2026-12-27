@@ -5,13 +5,13 @@ import type { VirtualPort } from '../../../../src/calc/virtualPort'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
 import { expectRpm, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
-import { ORDER_ITEMS, RIG_PACK } from '../rigRecipes'
+import { FOLDER_ITEMS, ORDER_ITEMS, RIG_PACK } from '../rigRecipes'
 
 const input = (id: string, pos: Vec3, item: string): VirtualPort => ({ ...itemInput(pos, item, 0.1), id })
 const PACK_STEP = `レシピのデータパック（書き出したフォルダの saves/check/datapacks/${RIG_PACK}）を、ワールドの datapacks に入れる`
 
-/** プレスで打つ物。先の6つはレシピが5つずつ、あとの3つは「どれか」の材料（スポンジかケーキ）と、当てはまらない物 */
-const PRESSED: readonly { readonly z: number; readonly item: string }[] = [...ORDER_ITEMS, 'minecraft:sponge', 'minecraft:cake', 'minecraft:saddle'].map((item, i) => ({ z: 1 + 2 * i, item }))
+/** プレスで打つ物。先の6つはレシピが5つずつ、次の3つは「どれか」の材料（スポンジかケーキ）と、当てはまらない物、最後の3つはフォルダの名前で結果が変わる物 */
+const PRESSED: readonly { readonly z: number; readonly item: string }[] = [...ORDER_ITEMS, 'minecraft:sponge', 'minecraft:cake', 'minecraft:saddle', ...FOLDER_ITEMS].map((item, i) => ({ z: 1 + 2 * i, item }))
 
 function pressRig(): BlueprintFixture {
   const fx = rig().size([3, 5, 2 * PRESSED.length + 1])
@@ -46,13 +46,14 @@ export const PACK_RECIPE_RIGS: readonly TestRig[] = [
     id: 'recipe-13-press-order',
     issue: 376,
     title: 'プレス：材料に合うレシピが5つある物は、ゲームが探す順で最初のレシピになる',
-    rules: ['TP-RECIPE-ORDER', 'TP-RECIPE-INGREDIENTS', 'TP-RECIPE-TAGS'],
+    rules: ['TP-RECIPE-ORDER', 'TP-RECIPE-INGREDIENTS', 'TP-RECIPE-TAGS', 'TP-RECIPE-FOLDER'],
     build: pressRig,
     ports: PRESSED.map(({ z, item }) => input(`press-${z}`, [1, 1, z], item)),
     steps: [
       PACK_STEP,
-      `北から順に、9つのデポに ${PRESSED.map((p) => p.item).join('・')} を置く`,
+      `北から順に、12個のデポに ${PRESSED.map((p) => p.item).join('・')} を置く`,
       '先の6つがどの色の染料になるか、スポンジとケーキが粘土玉になるか、鞍が変わらないかを見る',
+      '望遠鏡は、1.18.2 では赤、1.21.1 では緑の染料になるかを見る。羽根になるのは、1.18.2 では時計だけ、1.21.1 ではコンパスだけかを見る',
     ],
     watch: PRESSED.map(({ z }, i) => ({ pos: [1, 1, z] as Vec3, label: `${i + 1}列目のデポ` })),
     check: (r) => PRESSED.flatMap(({ z }) => expectRpm(r, [1, 3, z], 128)),

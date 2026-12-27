@@ -208,6 +208,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   // どのレシピか
   'TP-RECIPE-BY-PATH': tpApp('このアプリの決め方（物の通り道で届く物）'),
   'TP-RECIPE-BY-CONTENTS': tpApp('このアプリの決め方（生データの入れ物の中身）'),
+  'TP-RECIPE-FOLDER': tp('Minecraft 1.18.2・1.21.1 の RecipeManager・TagManager（1.21 からフォルダの名前が単数）。サーバーで確かめた', ABD),
   'TP-RECIPE-TAGS': tp('Minecraft のタグの読み込み（入れ子のタグ・replace）', ABD),
   // タグの集め方（#310）
   'TP-TAG-SOURCES': tp('Minecraft 1.18.2 の TagLoader（data/<ns>/tags/<種類>/、replace、入れ子のタグ、required）と KubeJS の kubejs/data/・タグのイベント', ABD),
