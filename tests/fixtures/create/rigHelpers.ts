@@ -34,6 +34,8 @@ export interface TestRig {
   readonly watch: readonly RigWatch[]
   /** 計算するプラグイン。なければ Create の応力計算 */
   readonly calc?: (bp: Blueprint, ctx: CalcContext) => Promise<CalcResult>
+  /** Create 6 にだけあるブロックを使う試験台。test で、ブロックの一覧に 6.0.10 のものを使う */
+  readonly onlyCreate6?: boolean
   /** 試験台の test で、ゲームで外れる置き方（設置の規則の問題）を許す。壊れた形をわざと作る試験台だけ */
   readonly allowPlacementIssues?: boolean
   /** Modpack なし（内蔵の初期値）で計算したときに成り立つこと。向きと流れの確かめ。成り立たないことの一覧を返す */

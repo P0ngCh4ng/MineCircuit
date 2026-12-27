@@ -5,6 +5,7 @@ import { CREATE_ADDON_RIGS } from './createAddons'
 import { ITEM_RECEIVE_RIGS } from './itemReceive'
 import { FILTER_RIGS } from './filters'
 import { ITEM_OUTPUT_RIGS } from './itemOutputs'
+import { KINETIC_LINK_RIGS } from './kineticLinks'
 import { JAM_FLUID_RIGS } from './jamsFluids'
 import { KINETIC_REDSTONE_RIGS } from './kineticRedstone'
 import { POWER_SOURCE_RIGS } from './powerSources'
@@ -40,4 +41,5 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...ARM_RIGS,
   ...ITEM_OUTPUT_RIGS,
   ...FILTER_RIGS,
+  ...KINETIC_LINK_RIGS,
 ]

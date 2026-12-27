@@ -55,6 +55,8 @@ export interface KineticShape {
   readonly note?: string
   /** ガントリーのシャフト・台車なら、その向きと信号（docs/create-stress.md の規則 9） */
   readonly gantry?: GantryInfo
+  /** 2つの面の間を切っているブロックの、つながりから外した側の面（ST-FACE-CLUTCH） */
+  readonly cutFace?: Direction
 }
 
 export interface GantryInfo {
@@ -91,6 +93,16 @@ function bothSides(axis: Axis): Direction[] {
 
 function shape(axis: Axis, shaftFaces: readonly Direction[], cog: CogKind = 'none', extra: Partial<KineticShape> = {}): KineticShape {
   return { axis, shaftFaces, cog, faceFactors: null, chain: null, ...extra }
+}
+
+/**
+ * 2つの面の間を切っているブロック（クラッチ・シーケンスギアシフト）。軸の正の側だけをつなぐ。
+ * このブロックの応力は 0 なので、どちらの側につないでも、ほかのブロックの結果は同じ。
+ * 負の側から回されているときの、このブロック自身の回転数は、KineticGraph.evaluate で決める
+ */
+function cutShape(axis: Axis, extra: Partial<KineticShape> = {}): KineticShape {
+  const [pos, neg] = axisDirections(axis)
+  return shape(axis, [pos], 'none', { ...extra, cutFace: neg })
 }
 
 /** DirectionalAxisKineticBlock の回転軸（facing と axis_along_first） */
@@ -207,13 +219,12 @@ function shapeFromProperties(path: string, props: Props): KineticShape | null {
   }
   if (path === 'clutch') {
     if (!axis) return null
-    // つながっているときは両面、切れているときは片側だけ（クラッチ自身の応力は 0 なので、どちら側でも結果は同じ）
-    return shape(axis, props.powered === 'true' ? [axisDirections(axis)[0]] : bothSides(axis))
+    return props.powered === 'true' ? cutShape(axis) : shape(axis, bothSides(axis))
   }
   if (path === 'sequenced_gearshift') {
     const a = props.vertical === 'true' ? 'y' : axis
     if (!a) return null
-    return shape(a, [axisDirections(a)[0]], 'none', {
+    return cutShape(a, {
       note: 'シーケンスギアシフトは待機中（出力側が切れている）とみなした',
     })
   }

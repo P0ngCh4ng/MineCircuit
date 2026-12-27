@@ -402,6 +402,10 @@ describe('動かしたとき：ボイラーの水と燃料（#279）', () => {
       expect(r.speed(shaft)).toBe(64)
       expect(r.issues().filter((m) => m.includes('ボイラー'))).toEqual([])
       expect(r.notes().filter((m) => m.includes('ボイラーの水') || m.includes('ボイラーの管'))).toEqual([])
+      // Create 6 は、クリエイティブの流体タンクに付けたエンジンを回さない（ST-RUN-BOILER-ENGINES）
+      const six = evaluate(f.dataVersion(3955).toBlueprint())
+      expect(six.speed(shaft)).toBe(0)
+      expect(six.issues()).toContain('Create 6 では、クリエイティブの流体タンクに付けた蒸気エンジンは回りません。流体タンクに付けてください')
     })
   })
 

@@ -37,6 +37,22 @@ function trackRig(): BlueprintFixture {
   return fx
 }
 
+const MECHANISM_STEPS = ['create:cogwheel', 'create:large_cogwheel', 'minecraft:iron_nugget'] as const
+/** 精密機構（3段を5回くり返す）。デプロイヤーを1列に並べる。南は4回分しかない */
+const MECHANISMS = [
+  { z: 1, loops: 5, label: '5回分のデプロイヤー' },
+  { z: 5, loops: 4, label: '4回分のデプロイヤー' },
+] as const
+
+function mechanismRig(): BlueprintFixture {
+  const fx = rig().size([20, 5, 8])
+  for (const { z, loops } of MECHANISMS) {
+    eastBelt(fx, 1, z, 1, 17).place([18, 1, z], 'create:depot', W)
+    for (let i = 0; i < loops * MECHANISM_STEPS.length; i++) deployer(fx, [2 + i, 3, z], MECHANISM_STEPS[i % MECHANISM_STEPS.length]!)
+  }
+  return fx
+}
+
 /** デポの上のデプロイヤー2台。フィルターが、北は手の物、南は別の物 */
 function deployerFilterRig(): BlueprintFixture {
   const fx = rig().size([3, 5, 6])
@@ -134,6 +150,19 @@ export const ASSEMBLY_RIGS: readonly TestRig[] = [
     ports: [1, 5].map((z) => input(`slab-${z}`, [1, 1, z], 'minecraft:stone_slab')),
     steps: ['2本のベルトの西の端に石のハーフブロックを置く', '北の端のデポに線路、南の端のデポに未完成の線路が届くかを見る'],
     watch: [1, 5].map((z) => ({ pos: [2, 3, z] as Vec3, label: z === 1 ? '北の1台目（デプロイヤー）' : '南の1台目（プレス）' })),
+    check: () => [],
+  },
+  {
+    id: 'recipe-12-precision-mechanism',
+    issue: 376,
+    title: '組み立て工程のくり返し：3段を5回通ると精密機構などになり、4回では途中の物のまま',
+    rules: ['TP-SEQ-RESULT', 'TP-SEQ-READ', 'TP-SEQ-STEP'],
+    build: mechanismRig,
+    // デプロイヤーの手の物は1個ずつなので、1個だけ流す
+    dropCount: 1,
+    ports: MECHANISMS.map(({ z }) => input(`sheet-${z}`, [1, 1, z], 'create:golden_sheet')),
+    steps: ['2本のベルトの西の端に、金の板を1個ずつ置く', '北のデポには途中の物でない物（精密機構か、外れの物の1つ）、南のデポには作りかけの精密機構が届くかを見る'],
+    watch: MECHANISMS.map(({ z, label }) => ({ pos: [18, 1, z] as Vec3, label })),
     check: () => [],
   },
   {

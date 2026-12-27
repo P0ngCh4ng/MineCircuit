@@ -80,7 +80,7 @@ const path = (s: BlockState) => s.id.path
 function knownGap(s: BlockState, transform: string): string | null {
   const p = path(s)
   if ((p === 'clutch' && s.properties.powered === 'true') || p === 'sequenced_gearshift') {
-    return 'ゲームは回転が入ってきた側を残して反対側を切るが、計算はいつも軸の正の側を残す（ST-FACE-CLUTCH・ST-FACE-SEQUENCED-GEARSHIFT）。切れる側が違っても、違うのはこのブロック自身の回転数だけ'
+    return 'ゲームは回転が入ってきた側を残して反対側を切るが、計算の形はいつも軸の正の側を残す（ST-FACE-CLUTCH・ST-FACE-SEQUENCED-GEARSHIFT）。このブロック自身の回転数は、KineticGraph.evaluate で入ってきた側に合わせる'
   }
   if (p === 'hose_pulley' && transform.endsWith('反転')) {
     return '軸の口は向きの時計回りの面にだけある。反転しても向きの値は鏡に映した向きになるだけなので、ゲームでも軸の口が反対側に移る'
