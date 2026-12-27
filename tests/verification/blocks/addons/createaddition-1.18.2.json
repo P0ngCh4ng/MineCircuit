@@ -1,0 +1,202 @@
+{
+  "source": "kU1G12Nn-createaddition-fabric-1.18.2-20230704a.jar",
+  "namespace": "createaddition",
+  "blocks": {
+    "createaddition:accumulator": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "createaddition:alternator": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createaddition:barbed_wire": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "vertical": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createaddition:bioethanol": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createaddition:chocolate_cake": {
+      "kind": "variants",
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    "createaddition:connector": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "mode": [
+          "none",
+          "passive",
+          "pull",
+          "push"
+        ]
+      }
+    },
+    "createaddition:copper_wire_casing": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createaddition:creative_energy": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createaddition:digital_adapter": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createaddition:electric_motor": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createaddition:honey_cake": {
+      "kind": "variants",
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    "createaddition:liquid_blaze_burner": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createaddition:modular_accumulator": {
+      "kind": "variants",
+      "properties": {
+        "bottom": [
+          "false",
+          "true"
+        ],
+        "top": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createaddition:portable_energy_interface": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createaddition:redstone_relay": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "vertical": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createaddition:rolling_mill": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "createaddition:seed_oil": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createaddition:tesla_coil": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    }
+  }
+}

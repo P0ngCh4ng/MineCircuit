@@ -1,0 +1,1770 @@
+{
+  "source": "GWp4jCJj-createbigcannons-5.5.1+mc.1.18.2-fabric.jar",
+  "namespace": "createbigcannons",
+  "blocks": {
+    "createbigcannons:ap_shell": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:ap_shot": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:autocannon_ammo_container": {
+      "kind": "variants",
+      "properties": {
+        "axis": [
+          "x",
+          "z"
+        ],
+        "state": [
+          "closed",
+          "empty",
+          "filled"
+        ]
+      }
+    },
+    "createbigcannons:autocannon_barrel_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:autocannon_breech_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:autocannon_recoil_spring_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:bag_of_grapeshot": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:basin_foundry_lid": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:big_cartridge": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "filled": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:bronze_autocannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "assembled": [
+          "false",
+          "true"
+        ],
+        "end": [
+          "flanged",
+          "nothing"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:bronze_autocannon_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "handle": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:bronze_autocannon_recoil_spring": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:bronze_cannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:bronze_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:bronze_cannon_end": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:bronze_quickfiring_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:bronze_sliding_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:built_up_cannon": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:built_up_nethersteel_cannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:built_up_nethersteel_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:built_up_steel_cannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:built_up_steel_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:cannon_builder": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "state": [
+          "activated",
+          "extended",
+          "moving",
+          "unactivated"
+        ]
+      }
+    },
+    "createbigcannons:cannon_builder_head": {
+      "kind": "variants",
+      "properties": {
+        "attached": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:cannon_carriage": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "saddled": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:cannon_cast": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:cannon_drill": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "state": [
+          "extended",
+          "moving",
+          "retracted"
+        ]
+      }
+    },
+    "createbigcannons:cannon_drill_bit": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:cannon_end_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:cannon_loader": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "moving": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:cannon_mount": {
+      "kind": "variants",
+      "properties": {
+        "assembly_powered": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fire_powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:cast_iron_autocannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "assembled": [
+          "false",
+          "true"
+        ],
+        "end": [
+          "flanged",
+          "nothing"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:cast_iron_autocannon_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "handle": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:cast_iron_autocannon_recoil_spring": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:cast_iron_block": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:cast_iron_cannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:cast_iron_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:cast_iron_cannon_end": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:cast_iron_quickfiring_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:cast_iron_sliding_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:casting_sand": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:creative_autocannon_ammo_container": {
+      "kind": "variants",
+      "properties": {
+        "axis": [
+          "x",
+          "z"
+        ],
+        "state": [
+          "closed",
+          "empty",
+          "filled"
+        ]
+      }
+    },
+    "createbigcannons:drop_mortar_shell": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:finished_cannon_cast": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:fluid_shell": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:he_shell": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_bronze_autocannon_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_bronze_autocannon_recoil_spring": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_bronze_sliding_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_cast_iron_autocannon_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_cast_iron_autocannon_recoil_spring": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_cast_iron_sliding_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_nethersteel_screw_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_steel_autocannon_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_steel_autocannon_recoil_spring": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_steel_screw_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "createbigcannons:incomplete_steel_sliding_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "createbigcannons:large_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:large_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:large_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:log_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:log_cannon_end": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:medium_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:medium_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:medium_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:molten_bronze": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:molten_cast_iron": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:molten_nethersteel": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:molten_steel": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:mortar_stone": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:mortar_stone_projectile": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:nethersteel_block": {
+      "kind": "variants",
+      "properties": {}
+    },
+    "createbigcannons:nethersteel_cannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:nethersteel_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:nethersteel_screw_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "open": [
+          "closed",
+          "open",
+          "partial"
+        ]
+      }
+    },
+    "createbigcannons:powder_charge": {
+      "kind": "variants",
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      }
+    },
+    "createbigcannons:ram_head": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:screw_breech_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:shrapnel_shell": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:sliding_breech_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:small_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:small_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:small_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:smoke_shell": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:solid_shot": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:steel_autocannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "assembled": [
+          "false",
+          "true"
+        ],
+        "end": [
+          "flanged",
+          "nothing"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:steel_autocannon_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "handle": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:steel_autocannon_recoil_spring": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:steel_cannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:steel_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:steel_quickfiring_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:steel_screw_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "open": [
+          "closed",
+          "open",
+          "partial"
+        ]
+      }
+    },
+    "createbigcannons:steel_sliding_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:thick_nethersteel_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:thick_steel_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:traffic_cone": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_bronze_autocannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_bronze_autocannon_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_bronze_autocannon_recoil_spring": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_bronze_cannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_bronze_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_bronze_sliding_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_cast_iron_autocannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_cast_iron_autocannon_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_cast_iron_autocannon_recoil_spring": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_cast_iron_cannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_cast_iron_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_cast_iron_sliding_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_large_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_large_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_medium_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_medium_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_nethersteel_screw_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_small_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_small_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_steel_autocannon_barrel": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_steel_autocannon_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_steel_autocannon_recoil_spring": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_steel_screw_breech": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_steel_sliding_breech": {
+      "kind": "variants",
+      "properties": {
+        "axis_along_first": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_very_large_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_very_large_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_very_small_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:unbored_very_small_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:very_large_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:very_large_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:very_large_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:very_small_cast_mould": {
+      "kind": "multipart",
+      "properties": {
+        "sand": [
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:very_small_nethersteel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:very_small_steel_cannon_layer": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:worm_head": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createbigcannons:wrought_iron_cannon_chamber": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:wrought_iron_cannon_end": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:wrought_iron_drop_mortar_end": {
+      "kind": "variants",
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
+    },
+    "createbigcannons:yaw_controller": {
+      "kind": "variants",
+      "properties": {}
+    }
+  }
+}

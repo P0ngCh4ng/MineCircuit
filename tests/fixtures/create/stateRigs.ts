@@ -5,7 +5,7 @@ import { axisDirections, AXES, isPositive, kineticShape, type Axis, type Kinetic
 import type { CalcMode } from '../../../src/calc/calcPlugin'
 import { BlockState } from '../../../src/domain/blockState'
 import { DIRECTIONS, directionAxis, directionVector, isDirection, oppositeDirection, type Direction } from '../../../src/domain/direction'
-import { nbt } from '../../../src/domain/nbt'
+import { nbt, type RawNbt } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 import { ownStateRigs, type RigAction } from './ownStateRigs'
@@ -97,20 +97,21 @@ function partners(state: BlockState, shape: KineticShape): Map<Direction, BlockS
 }
 
 /** 真ん中に状態を置き、source の面をモーターで回し、残りの面に軸を置く。軸がつながらない面も置いて、回らないことを比べる */
-function shaftRig(state: BlockState, shape: KineticShape, source: Direction | null, dataVersion: number): BlueprintFixture {
+function shaftRig(state: BlockState, shape: KineticShape, source: Direction | null, dataVersion: number, addon?: AddonShape): BlueprintFixture {
   const fx = blueprintFixture({ size: SIZE, dataVersion })
   // 信号の強さは生データに残る。1個隣の信号ブロックは 15
-  const be = state.id.path === 'adjustable_chain_gearshift' && state.properties.powered === 'true' ? nbt.compound({ Signal: nbt.int(15) }) : undefined
+  const be = state.id.path === 'adjustable_chain_gearshift' && state.properties.powered === 'true' ? nbt.compound({ Signal: nbt.int(15) }) : addon?.nbt
   if (source) fx.place(CENTER, state, be)
   else fx.place(CENTER, state, motor(RPM))
   const mates = partners(state, shape)
   const signal = signalFace(state, shape, source, mates)
   const taken = takenFace(state)
+  const signals = addon?.signals ?? (signal ? [signal] : [])
   for (const [d, s] of mates) fx.place(step(CENTER, d), s)
-  for (const d of DIRECTIONS) if (d !== source && d !== signal && d !== taken && !mates.has(d)) shaftAt(fx, CENTER, d)
-  if (signal) fx.place(step(CENTER, signal), 'minecraft:redstone_block')
+  for (const d of DIRECTIONS) if (d !== source && !signals.includes(d) && d !== taken && !mates.has(d)) shaftAt(fx, CENTER, d)
+  for (const d of signals) fx.place(step(CENTER, d), 'minecraft:redstone_block')
   // 回す面に相手のブロックがあれば、その先から回す
-  if (source) motorAt(fx, mates.has(source) ? step(CENTER, source) : CENTER, source, motorSpeed(state, source))
+  if (source) motorAt(fx, mates.has(source) ? step(CENTER, source) : CENTER, source, addon?.rpm ?? motorSpeed(state, source))
   return fx
 }
 
@@ -135,10 +136,20 @@ function cogRig(state: BlockState, shape: KineticShape, dataVersion: number): Bl
   return fx
 }
 
+/** アドオンの回るブロックの、計算が見る形と、その状態を保つための置き方 */
+export interface AddonShape {
+  readonly shape: KineticShape
+  readonly nbt?: RawNbt
+  /** 信号を出すブロックを置く面 */
+  readonly signals?: readonly Direction[]
+  /** モーターの設定の回転数 */
+  readonly rpm?: number
+}
+
 /** 回るブロックの状態1つの試験台。軸の口ごとに1つと、歯車があればもう1つ */
-export function kineticStateRigs(state: BlockState, dataVersion: number): StateRig[] {
+export function kineticStateRigs(state: BlockState, dataVersion: number, addonFor?: (source: string) => AddonShape): StateRig[] {
   const path = state.id.path
-  const shape = kineticShape(path, state)
+  const shape = addonFor ? addonFor('').shape : kineticShape(path, state)
   if (!shape || path === 'belt' || ownLayoutReason(state)) return []
   const make = (suffix: string, how: string, build: () => BlueprintFixture): StateRig => ({
     id: `state-${slug(state.key)}--${suffix}`,
@@ -146,10 +157,10 @@ export function kineticStateRigs(state: BlockState, dataVersion: number): StateR
     title: `${state.key}：${how}`,
     build,
   })
-  const own = ownStateRigs(state, dataVersion)
+  const own = addonFor ? [] : ownStateRigs(state, dataVersion)
   if (own.length > 0) return own.map((r) => ({ ...make(r.suffix, r.how, r.build), ...(r.actions ? { actions: r.actions } : {}), ...(r.mode ? { mode: r.mode } : {}) }))
   if (OWN_SOURCE.has(path)) return [make('self', '自分で回る', () => shaftRig(state, shape, null, dataVersion))]
-  const rigs = shape.shaftFaces.map((d) => make(d, `${d} の面から回す`, () => shaftRig(state, shape, d, dataVersion)))
+  const rigs = shape.shaftFaces.map((d) => make(d, `${d} の面から回す`, () => shaftRig(state, shape, d, dataVersion, addonFor?.(d))))
   if (shape.cog !== 'none') rigs.push(make('cog', '歯車から回す', () => cogRig(state, shape, dataVersion)))
   return rigs
 }
