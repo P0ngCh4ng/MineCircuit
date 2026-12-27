@@ -13,7 +13,8 @@ import {
   stripBom,
   type ModInfo,
 } from './modMetadata'
-import { mergeItemTagFile, mergeItemTagFiles, readItemTagFile, tagFileOf, tagsOfKind, type ItemTagFiles, type TagFileSet } from './itemTags'
+import { DataFolderCollector, type DataFolders } from './dataFolders'
+import { readItemTagFile, tagFileOf, type ItemTagFiles } from './itemTags'
 import { emptyItemData, itemDataFileOf, mergeItemData, readItemDataFile, type ItemDataFiles } from './itemData'
 import type { ExtractedZip } from './partialZip'
 import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, mayBeKnownRecipe, readRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
@@ -75,6 +76,8 @@ export interface JarSummary {
    * （TP-RECIPE-DATAPACKS。#334）。古い形の保存にはない
    */
   readonly packFiles?: PackFiles
+  /** レシピとタグを、フォルダの名前（1.21 で変わった）ごとに分けたもの（TP-RECIPE-FOLDER。#376）。古い形の保存にはない */
+  readonly dataFolders?: DataFolders
 }
 
 /** zip のデータパックとしての中身（JarSummary.packFiles） */
@@ -264,10 +267,9 @@ export function scanJarContent(jar: string, content: JarContent): JarSummary {
 function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: Set<string>, depth: number): JarSummary {
   const summary = emptySummary(jar)
   const problems = summary.problems
-  // jar の中の jar のレシピ。名前の順では META-INF/ が data/ より前に来るので、外の jar のレシピを読み終えてから足す
-  const nestedRecipes: ProcessingRecipe[] = []
-  // jar の中の jar のタグ。レシピと同じく、外の jar のタグを読み終えてから足す
-  const nestedTags: TagFileSet[] = []
+  const collector = new DataFolderCollector()
+  // jar の中の jar のレシピとタグ。名前の順では META-INF/ が data/ より前に来るので、外の jar の分を読み終えてから足す
+  const nestedData: JarSummary[] = []
   // jar の中の jar の物のデータ。タグと同じく、外の jar の分のあとに足す
   const nestedItemData: (ItemDataFiles | undefined)[] = []
   const read = (name: string): string | null => (files[name] ? text(files[name]) : null)
@@ -313,7 +315,7 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
       if (!mayBeKnownRecipe(source)) continue
       try {
         const r = readRecipe(`${recipe[1]}:${recipe[2]}`, parseLenientJson(source))
-        if (r) summary.recipes.push(r)
+        if (r) collector.addRecipe(name, r)
       } catch {
         // 読めないレシピは使わない
       }
@@ -321,12 +323,10 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     }
     const tag = tagFileOf(name)
     if (tag) {
-      const tags = tagsOfKind(summary, tag.kind)
-      const id = tag.id
       // 読めないタグは問題にしない（材料のタグが分からないだけ）
       try {
         const file = readItemTagFile(parseLenientJson(text(data)))
-        if (file) tags[id] = mergeItemTagFile(Object.hasOwn(tags, id) ? tags[id] : undefined, file)
+        if (file) collector.addTag(name, tag, file)
       } catch {
         // 読めないタグは使わない
       }
@@ -345,7 +345,8 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
       const nestedName = `${jar}!/${name}`
       try {
         const nested = scan(nestedName, data, depth + 1)
-        mergeInto(summary, nested, namespaces, nestedRecipes, nestedTags)
+        mergeInto(summary, nested, namespaces)
+        nestedData.push(nested)
         summary.recipeFiles.recipes.push(...(nested.recipeFiles?.recipes ?? []))
         summary.recipeFiles.recipe.push(...(nested.recipeFiles?.recipe ?? []))
         nestedItemData.push(nested.itemData)
@@ -355,18 +356,7 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     }
   }
 
-  // 同じ ID のレシピは外の jar のもの、中の jar どうしなら先に読んだものを使う
-  const seen = new Set(summary.recipes.map((r) => r.id))
-  for (const r of nestedRecipes) {
-    if (seen.has(r.id)) continue
-    seen.add(r.id)
-    summary.recipes.push(r)
-  }
-  for (const tags of nestedTags) {
-    mergeItemTagFiles(summary.itemTags, tags.itemTags)
-    mergeItemTagFiles(summary.blockTags, tags.blockTags)
-    mergeItemTagFiles(summary.fluidTags, tags.fluidTags)
-  }
+  collector.addNested(nestedData)
   // data map のファイルは外の jar の分のあとに足す。同じ ID のエンチャントは外の jar のものを使う
   if (nestedItemData.length > 0) {
     const outer = { ...summary.itemData.enchantments }
@@ -374,20 +364,14 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     Object.assign(summary.itemData.enchantments, outer)
   }
   summary.namespaces.push(...[...namespaces].sort())
-  return summary
+  return { ...summary, ...collector.all, dataFolders: collector.folders }
 }
 
 /**
  * jar の中の jar の結果を、外の jar の結果に足す。外の jar にあるものを優先する。
- * レシピは nestedRecipes に、タグ（アイテム・ブロック・液体）は nestedTags に置き、summarize の最後に足す
+ * レシピとタグは、summarize の最後に足す（DataFolderCollector.addNested）
  */
-function mergeInto(
-  target: JarSummary,
-  nested: JarSummary,
-  namespaces: Set<string>,
-  nestedRecipes: ProcessingRecipe[],
-  nestedTags: TagFileSet[],
-): void {
+function mergeInto(target: JarSummary, nested: JarSummary, namespaces: Set<string>): void {
   target.mods.push(...nested.mods)
   for (const ns of nested.namespaces) namespaces.add(ns)
   for (const code of LANG_CODES) {
@@ -396,7 +380,5 @@ function mergeInto(
   for (const [id, def] of Object.entries(nested.blockStates)) {
     if (!(id in target.blockStates)) target.blockStates[id] = def
   }
-  nestedRecipes.push(...nested.recipes)
-  nestedTags.push(nested)
   target.problems.push(...nested.problems.map((p) => `${nested.jar}: ${p}`))
 }

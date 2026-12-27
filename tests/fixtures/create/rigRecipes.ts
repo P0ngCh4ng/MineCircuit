@@ -1,5 +1,5 @@
 // 試験台のためのレシピ（docs/create-verification.md「試験台だけのレシピ」）。データパックとしてサーバーに入れ、アプリにも読ませる。
-// 材料は、どの Mod のレシピでもその機械で使わない物を選ぶ。1.18 は `recipes/`、1.21 は `recipe/` に、版の書き方で置く。
+// 材料は、どの Mod のレシピでもその機械で使わない物を選ぶ。1.18 の `recipes/` と 1.21 の `recipe/` の両方に、版の書き方で置く。
 
 /** データパックのフォルダの名前 */
 export const RIG_PACK = 'rig-recipes'
@@ -113,13 +113,21 @@ function recipes(modern: boolean): Record<string, Json> {
   }
 }
 
-/** データパックの中のパスと JSON。modern が決まっていれば、その版が読むフォルダ（1.21 は `recipe/`、前は `recipes/`）だけに置く */
-export function rigPackFiles(modern: boolean | null = null): Record<string, unknown> {
+/** フォルダの名前で結果が変わる物（TP-RECIPE-FOLDER）。1つ目はフォルダごとに別の物になり、2つ目は 1.18、3つ目は 1.21 のタグのフォルダだけにある */
+export const FOLDER_ITEMS: readonly string[] = ['minecraft:spyglass', 'minecraft:clock', 'minecraft:compass']
+
+/** データパックの中のパスと JSON。1.18 と 1.21 のフォルダを両方持つ。ゲームは自分の版のフォルダだけを読む */
+export function rigPackFiles(): Record<string, unknown> {
   const files: Record<string, unknown> = { 'pack.mcmeta': { pack: { pack_format: 9, supported_formats: [9, 48], description: 'MineCircuit' } } }
-  for (const [folder, tags, is121] of [['recipes', 'items', false], ['recipe', 'item', true]] as const) {
-    if (modern !== null && modern !== is121) continue
-    for (const [name, json] of Object.entries(recipes(is121))) files[`data/rigs/${folder}/${name}.json`] = json
+  for (const [folder, tags, modern] of [['recipes', 'items', false], ['recipe', 'item', true]] as const) {
+    const all = {
+      ...recipes(modern),
+      folder: pressing([{ item: FOLDER_ITEMS[0] }], modern ? 'minecraft:green_dye' : 'minecraft:red_dye'),
+      folder_tag: pressing([{ tag: 'rigs:folder' }], 'minecraft:feather'),
+    }
+    for (const [name, json] of Object.entries(all)) files[`data/rigs/${folder}/${name}.json`] = json
     files[`data/rigs/tags/${tags}/pressed.json`] = { values: ['minecraft:cake'] }
+    files[`data/rigs/tags/${tags}/folder.json`] = { values: [FOLDER_ITEMS[modern ? 2 : 1]] }
   }
   return files
 }

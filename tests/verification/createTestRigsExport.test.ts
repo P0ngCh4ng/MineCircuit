@@ -5,7 +5,7 @@
 //   MINECIRCUIT_MODPACK   Modpack のフォルダ（任意）。渡すと、期待値をその Modpack の設定とレシピで計算する
 //   MINECIRCUIT_RIG_CONFIG  試験台の設定（rigConfig.ts）で計算し、サーバーに置く設定ファイルも書く（任意）。
 //                         world はワールドの設定ファイル、pack は Modpack の設定ファイル
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { describe, it } from 'vitest'
 import type { CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
@@ -156,13 +156,6 @@ async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): 
   return runs
 }
 
-/** Modpack の Minecraft が 1.21 以降か（versions/ のフォルダの名前）。分からなければ null */
-function isModernServer(): boolean | null {
-  const dir = join(MODPACK_DIR, 'versions')
-  if (!MODPACK_DIR || !existsSync(dir)) return null
-  return readdirSync(dir).some((v) => /^1\.2[1-9]/.test(v))
-}
-
 function paletteOf(bp: Blueprint): string[] {
   const ids = new Set<string>()
   for (let y = 0; y < bp.size[1]; y++) bp.forEachInLayer(y, (_, state) => ids.add(String(state.id)))
@@ -190,7 +183,7 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
   it('.nbt と手順を書き出す', { timeout: 600_000 }, async () => {
     mkdirSync(OUT, { recursive: true })
     let pack: Modpack | null = null
-    writeDataPack(OUT, RIG_PACK, rigPackFiles(isModernServer()))
+    writeDataPack(OUT, RIG_PACK, rigPackFiles())
     const configs = RIG_CONFIG ? rigConfigFiles(RIG_CONFIG, PACK_WORLD) : {}
     for (const [path, text] of Object.entries(configs)) {
       mkdirSync(dirname(join(OUT, path)), { recursive: true })

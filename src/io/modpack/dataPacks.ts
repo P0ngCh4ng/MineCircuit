@@ -8,7 +8,8 @@ import type { NbtTag } from '../../domain/nbt'
 import { FileNotFoundError, isDirectoryEntry, type FileSource } from '../fileSource'
 import { parseLenientJson } from './jarScanner'
 import { emptyItemData, itemDataFileOf, readItemDataFile, type ItemDataFiles } from './itemData'
-import { mergeItemTagFile, readItemTagFile, tagFileOf, tagsOfKind, type ItemTagFiles, type TagFileSet } from './itemTags'
+import { DataFolderCollector, type DataFolders } from './dataFolders'
+import { readItemTagFile, tagFileOf, type TagFileSet } from './itemTags'
 import type { ModInfo } from './modMetadata'
 import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, readRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
 
@@ -56,14 +57,15 @@ export interface DataFolderContent extends TagFileSet {
   readonly recipeFiles: RecipeFileIds
   /** data/<ns>/enchantment/ のエンチャントと、NeoForge の物の data map（itemData.ts。#333） */
   readonly itemData: ItemDataFiles
+  /** レシピとタグを、フォルダの名前ごとに分けたもの（TP-RECIPE-FOLDER） */
+  readonly dataFolders?: DataFolders
   readonly problems: string[]
 }
 
 /** root/data/ のレシピ（読み方の表にある種類）とタグ（アイテム・ブロック・液体）、物のデータ（エンチャント・data map）を読む */
 export async function readDataFolder(source: FileSource, root: string): Promise<DataFolderContent> {
-  const recipes: ProcessingRecipe[] = []
+  const collector = new DataFolderCollector()
   const recipeFiles = emptyRecipeFileIds()
-  const tagSet = { itemTags: {} as ItemTagFiles, blockTags: {} as ItemTagFiles, fluidTags: {} as ItemTagFiles }
   const itemData = emptyItemData()
   const problems: string[] = []
   const decoder = new TextDecoder('utf-8')
@@ -75,8 +77,7 @@ export async function readDataFolder(source: FileSource, root: string): Promise<
       const tag = tagFileOf(relative)
       if (tag) {
         const file = readItemTagFile(parseLenientJson(decoder.decode(await source.read(path))))
-        const tags = tagsOfKind(tagSet, tag.kind)
-        if (file) tags[tag.id] = mergeItemTagFile(Object.hasOwn(tags, tag.id) ? tags[tag.id] : undefined, file)
+        if (file) collector.addTag(relative, tag, file)
         return
       }
       if (itemDataFileOf(relative)) {
@@ -89,11 +90,11 @@ export async function readDataFolder(source: FileSource, root: string): Promise<
       // 読めたファイルは、読まない種類のものも数える（TP-RECIPE-ORDER。読めないファイルはゲームも読まない）
       addRecipeFileId(recipeFiles, relative)
       const recipe = readRecipe(`${m[1]}:${m[2]}`, data)
-      if (recipe) recipes.push(recipe)
+      if (recipe) collector.addRecipe(relative, recipe)
     },
     problems,
   )
-  return { recipes, recipeFiles, ...tagSet, itemData, problems }
+  return { ...collector.all, dataFolders: collector.folders, recipeFiles, itemData, problems }
 }
 
 /** データパックの置き場所 */

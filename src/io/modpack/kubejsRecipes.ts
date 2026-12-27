@@ -4,6 +4,7 @@
 
 import type { FileSource } from '../fileSource'
 import type { ItemDataFiles } from './itemData'
+import type { DataFolders } from './dataFolders'
 import type { ItemTagFiles } from './itemTags'
 import { KUBEJS_DIR } from './kubejs'
 import { readDataFolder, walkFiles } from './dataPacks'
@@ -29,6 +30,8 @@ export interface KubeJsRecipes {
   readonly recipeFiles: RecipeFileIds
   /** kubejs/data/ のエンチャントと NeoForge の物の data map（itemData.ts。#333） */
   readonly itemData: ItemDataFiles
+  /** レシピとタグを、フォルダの名前ごとに分けたもの（TP-RECIPE-FOLDER） */
+  readonly dataFolders?: DataFolders
   readonly problems: string[]
 }
 
@@ -47,6 +50,6 @@ export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecip
     },
     problems,
   )
-  const { recipes, recipeFiles, itemTags, blockTags, fluidTags, itemData } = data
-  return { recipes, scriptsChangeRecipes, itemTags, blockTags, fluidTags, recipeFiles, itemData, problems }
+  const { recipes, recipeFiles, itemTags, blockTags, fluidTags, itemData, dataFolders } = data
+  return { recipes, scriptsChangeRecipes, itemTags, blockTags, fluidTags, recipeFiles, itemData, dataFolders, problems }
 }

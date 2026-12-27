@@ -927,6 +927,7 @@ class CreateStressPlugin implements CalcPlugin {
   - レシピとタグは、jar → データパックと `kubejs/data/`（版で決まる順）の順に重ねる（`modpack.ts` の `recipeSourceOrder`）。スクリプトに渡すレシピとタグも同じ。レシピのファイルの ID は `RecipeOrderInfo.ids` に入れ、ゲームがレシピを探す順に使う。
   - 選んだワールドと読んだパック・読まなかったパックは `RecipeBook.dataPacks`（`DataPackSummary`）に持ち、計算プラグインが仮定に載せる（`calc/dataPackAssumptions.ts`）。規則は create-throughput.md の TP-RECIPE-DATAPACKS。
 - タグはアイテム・ブロック・液体の3種類を同じ形（`ItemTagFiles`。`io/modpack/itemTags.ts`）で読み、`JarSummary`・kubejs/data・スクリプトの入出力（`ScriptRunInput`・`ScriptRunOutput`）に種類ごとに持つ。`RecipeBook` は入れ子をたどって平らにした `itemTags`・`fluidTags`・`blockTags` を持つ（#310。ブロックのタグを足したので保存の版を 13 にした）。集め方の規則は [create-throughput.md](create-throughput.md)「タグの集め方」。
+- レシピとタグは、フォルダの名前（1.21 で変わった）ごとにも分けて持つ（`io/modpack/dataFolders.ts` の `DataFolders`。#376）。jar を読む時点では Minecraft の版が決まっていないので、`baseRecipeSources` で版に合う方を選ぶ。
 - タグのファイルは、外す値（Forge・NeoForge の `remove`）を頭に `!` を付けて `values` に持ち、必ずなければならない入れ子のタグを `required` に持つ（#376。jar の保存の版 `JAR_SUMMARY_FORMAT` を 23 にした）。タグごと捨てるのは、タグのファイルがすべてそろっているときだけ（TP-TAG-SOURCES）。`LoadedDataPacks.belowMods` は、Mod の jar より優先度の低いデータパックの数（Fabric だけ。TP-RECIPE-DATAPACKS）。
 - 計算の側は、規則に使うタグを Mod の場所に置く（Create は `calc/create/createBlockTags.ts`）。タグの名前は Mod ごとのものなので、共通の層には置かない。
 - `RecipeBook.tagOwners` は、タグを読んだ jar の Mod の ID（本体の jar を読めたら `minecraft`）。計算の側は、タグの namespace の Mod がここにあれば Modpack のタグだけで決め、なければ内蔵の表で補う（create-throughput.md の `TP-TAG-BLOCK`。#316）。

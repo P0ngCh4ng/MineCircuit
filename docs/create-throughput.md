@@ -367,6 +367,11 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - ID は `create:cutting/runtime_generated/compat/<namespace>/<材料>_to_<できる物>`。レシピのファイルの数（`TP-RECIPE-ORDER`）にも入れる。KubeJS のスクリプトは、これにも当てはまる。
 - Create 6.0.10 と Crafts & Additions だけのサーバーで、ゲームのログの数（157）と、作った数が同じだった。ソーで原木が剥いだ原木になることも、試験台 8 個でゲームと同じだった（2026-12-27）。板材から先とコンクリートは、ゲームで動かして比べていない。
 
+`TP-RECIPE-FOLDER` レシピとタグのフォルダの名前（#376）。1.20.6 までは `recipes/`・`tags/items/`・`tags/blocks/`・`tags/fluids/`、1.21 からは `recipe/`・`tags/item/`・`tags/block/`・`tags/fluid/`。
+
+- ゲームは自分の版のフォルダだけを読む。jar・データパック・`kubejs/data/` がもう片方のフォルダも持つときは、それを使わない（2つの版のサーバーで確かめた）。
+- Minecraft の版が分からないときは、両方を使う。
+
 `TP-RECIPE-DATAPACKS` データパック（#334）。読むのは利用者が選んだ Modpack のフォルダの中だけ。
 
 - ワールド：Modpack に `saves/` の下のワールドがあれば、画面でデータパックを読むワールドを1つ選ぶ（docs/ui.md）。既定は「読まない」。選んだワールドと読んだパックは仮定に載せる。選んでいないときも、ワールドがあれば「選んでいない」ことを仮定に載せる。

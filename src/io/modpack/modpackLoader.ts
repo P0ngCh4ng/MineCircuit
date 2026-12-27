@@ -108,7 +108,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 23
+export const JAR_SUMMARY_FORMAT = 24
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -397,7 +397,7 @@ export class ModpackLoader {
     const files = summary.packFiles
     if (!files?.meta) return 'pack.mcmeta がない'
     if (location.origin === 'openloader' && !files.data) return 'data/ がない'
-    const { recipes, itemTags, blockTags, fluidTags } = summary
+    const { recipes, itemTags, blockTags, fluidTags, dataFolders } = summary
     return {
       id,
       path,
@@ -408,6 +408,7 @@ export class ModpackLoader {
       fluidTags,
       recipeFiles: summary.recipeFiles ?? emptyRecipeFileIds(),
       itemData: summary.itemData ?? emptyItemData(),
+      ...(dataFolders ? { dataFolders } : {}),
     }
   }
 
