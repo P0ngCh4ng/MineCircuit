@@ -13,6 +13,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { compareItems, compareRig, itemsIn, lostStates, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
+import { prepareCommands } from './prepare.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -120,6 +121,9 @@ try {
     send(`setblock ${x + 1} ${y - 2} ${z} minecraft:redstone_block`)
   })
   await flush()
+  await sleep(1000)
+  for (const [i, { rig: r }] of placements.entries()) for (const command of prepareCommands(r.id, rigOrigin(i), modern)) send(command)
+  await flush()
   await sleep(settleMs)
 
   const results = []
@@ -130,6 +134,8 @@ try {
     for (const b of r.blocks) {
       const at = b.pos.map((v, k) => v + o[k]).join(' ')
       send(`execute if block ${at} ${b.id} run data get block ${at}`)
+      // 蒸気エンジンにつながった軸は、別のブロックに変わる
+      if (b.id === 'create:shaft') send(`execute if block ${at} create:powered_shaft run data get block ${at}`)
     }
     // 確かめる状態が決まっている試験台（tests/verification/stateCoverage.test.ts）は、状態が変わっていないかも見る
     for (const [k, state] of (r.states ?? []).entries()) {
