@@ -6,7 +6,7 @@
 //   eula.txt は利用者が自分で同意して置く。このスクリプトは書かない。
 // - 試験台のフォルダ：tests/verification/createTestRigsExport.test.ts が書き出したもの（.nbt と expected.json）。
 // - 用意から比較まで続けて行うのは check.mjs。
-// - 環境変数 SETTLE_SECONDS で置いてから読むまでの秒数を変えられる（1000 個を超える試験台では 30）。
+// - 環境変数 SETTLE_SECONDS で置いてから読むまでの秒数を変えられる。
 //   GAME_PORT でサーバーのポートを変えられる。2つのサーバーを同時に動かすときに要る。
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -125,10 +125,21 @@ try {
   for (const [i, { rig: r }] of placements.entries()) for (const command of prepareCommands(r.id, rigOrigin(i), modern)) send(command)
   await flush()
   await sleep(settleMs)
+  // 置いただけでは動かない試験台の操作（ハンドルを回す・風車を組み立てる）。何番目の操作かをそろえて、全部の試験台で同時に行う
+  for (let n = 0; rigs.some((r) => r.actions?.[n]); n++) {
+    let wait = 0
+    placements.forEach(({ rig: r }, i) => {
+      const a = r.actions?.[n]
+      if (!a) return
+      send(`setblock ${a.pos.map((v, k) => v + rigOrigin(i)[k]).join(' ')} ${a.block}`)
+      wait = Math.max(wait, a.wait)
+    })
+    await flush()
+    await sleep(wait * 1000)
+  }
 
-  const results = []
-  for (const [i, { rig: r, first }] of placements.entries()) {
-    if (!first) continue
+  const readRig = async (i) => {
+    const r = placements[i].rig
     const o = rigOrigin(i)
     const from = log.length
     for (const b of r.blocks) {
@@ -145,8 +156,19 @@ try {
     await flush()
     const lines = log.slice(from)
     const held = new Set((r.states ?? []).filter((_, k) => lines.some((l) => l.includes(`minecircuit-state-${i}-${k}-`))))
-    results.push({ ...compareRig(r, parseBlockData(lines, o)), states: r.states ?? [], lost: lostStates(r.states ?? [], held) })
+    return { ...compareRig(r, parseBlockData(lines, o)), states: r.states ?? [], lost: lostStates(r.states ?? [], held) }
   }
+  const firsts = placements.flatMap((p, i) => (p.first ? [i] : []))
+  const measured = new Map()
+  for (const i of firsts) measured.set(i, await readRig(i))
+  // 数が多いと、終わりの方に置いた試験台は動き始めるのが遅れる。違ったものだけ、待ってから読み直す（合わせて4回まで）
+  for (let n = 0; n < 3; n++) {
+    const late = firsts.filter((i) => measured.get(i).differ.length + measured.get(i).lost.length > 0)
+    if (late.length === 0) break
+    await sleep(5000)
+    for (const i of late) measured.set(i, await readRig(i))
+  }
+  const results = firsts.map((i) => measured.get(i))
 
   // 物を落とし、入れ物に届いたかを見る。途中の入れ物は空に戻ることがあるので、1秒ごとに読んで合わせる
   const at = (i, pos) => pos.map((v, k) => v + rigOrigin(i)[k]).join(' ')

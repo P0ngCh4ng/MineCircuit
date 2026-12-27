@@ -32,6 +32,7 @@ export interface ItemStateRig {
 const GAME_ITEMS: Readonly<Record<string, readonly string[]>> = {
   'minecraft:iron_ingot': ['minecraft:sugar_cane'], // プレス → 紙
   'minecraft:wheat': ['minecraft:terracotta'], // 石臼 → 赤い砂
+  'minecraft:potion': ['minecraft:water_bucket'], // アイテムドレイン → バケツ
   'minecraft:gravel': ['minecraft:terracotta'], // 粉砕ホイール → 赤い砂
   'minecraft:oak_log': ['create:andesite_alloy'], // ソー → シャフト
   'minecraft:flint': ['minecraft:sugar', 'minecraft:egg', 'create:cinder_flour'], // ベイスンとプレス → ブレイズケーキの素
@@ -63,6 +64,8 @@ function forGame(l: Layout, dataVersion: number): Layout {
   const filter = l.items.map((i) => FILTERS[i.item]).find((f) => f !== undefined)
   const belts = new Set(l.cells.filter((c) => c.state.id.path === 'belt').map((c) => key(c.pos)))
   const basin = l.cells.find((c) => c.state.id.path === 'basin')
+  // アイテムドレインの下の管は、設計図の外へ続くとみなすもの。ゲームでは、いくらでも受け取るクリエイティブの液体タンクへ、ポンプで抜く
+  const outlets = l.cells.filter((c) => c.state.id.path === 'fluid_pipe')
   const basinFacing = basin?.state.properties.facing
   const basinFront = basin && basinFacing && isDirection(basinFacing) && basinFacing !== 'down' ? next(next(basin.pos, basinFacing), 'down') : null
   return {
@@ -78,10 +81,13 @@ function forGame(l: Layout, dataVersion: number): Layout {
         const p = c.state.id.path
         // 横向きのベイスンは、ホッパーには出さない
         if (basin && p === 'hopper' && basin.state.properties.facing !== 'down') return depot(c.pos)
+        if (p === 'fluid_pipe') return { ...c, state: new BlockState(ResourceLocation.parse('create:mechanical_pump'), { facing: 'down', ...W }) }
         if (p === 'spout') return { ...c, nbt: spoutWater(dataVersion) }
         if (filter && (p === 'basin' || p === 'mechanical_saw')) return { ...c, nbt: nbt.compound({ ...(c.nbt ? Object.fromEntries(c.nbt.value) : {}), Filter: stack(filter, dataVersion) }) }
         return c
-      }),
+      })
+      .concat(outlets.map((c) => ({ pos: next(c.pos, 'down'), state: new BlockState(ResourceLocation.parse('create:creative_fluid_tank'), { bottom: 'true', shape: 'window', top: 'true' }) }))),
+    sources: [...l.sources, ...outlets.map((c) => ({ pos: c.pos, rpm: RPM }))],
     items: l.items.flatMap((i) => (GAME_ITEMS[i.item] ?? [i.item]).map((item) => ({ ...i, item }))),
   }
 }
@@ -89,7 +95,6 @@ function forGame(l: Layout, dataVersion: number): Layout {
 /** そのままではゲームに置けない置き方 → 理由 */
 const SKIP_LAYOUTS: readonly (readonly [RegExp, string])[] = [
   [/^扇風機/, '6つの向きを一度に確かめる置き方で、モーターを付ける場所がなく、水も流れ出す。向きごとの置き方が要る'],
-  [/^ベルトの端のアイテムドレイン/, '設計図の外のポンプで液体を抜く前提の置き方。ポンプとタンクが要る'],
 ]
 
 /** モーターを外側に足せるよう、置き方のまわりを1マス空ける */
@@ -137,7 +142,8 @@ function centerLayout(s: BlockState): Layout | null {
     const input = extracting ? back : c
     return join(cells({ pos: c, state: s }, chest(back), ...box), items('minecraft:cobblestone', input))
   }
-  const around = DIRECTIONS.filter((d) => d !== 'up').map((d) => depot(next(c, d)))
+  // 信号のブロックを横に置けるよう、スマートシュートの横は空ける
+  const around = DIRECTIONS.filter((d) => d !== 'up' && (d === 'down' || path !== 'smart_chute')).map((d) => depot(next(c, d)))
   if (path === 'chute' && facing && facing !== 'down' && isDirection(facing)) {
     // 斜めのシュートは、向きの反対側の、1段下のシュートへ流す
     const lower = next(next(c, 'down'), oppositeDirection(facing))
