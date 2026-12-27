@@ -101,6 +101,21 @@ Create の全部のブロックは、jar の `assets/create/blockstates/` に1�
 
 ベルト・粉砕ホイールのように、回りながら物も運ぶブロックは、両方で数える。抜けと表の数は `stateCoverage.test.ts` が調べる。
 
+状態ごとの試験台で合ったので、段階 D を付けた規則：
+
+| 規則 | 根拠の試験台 |
+| --- | --- |
+| `ST-AXIS-…`（回転軸と軸の口の表の全部）・`ST-LINK-SHAFT` | 回るブロックの全状態。軸の口ごとにモーターで回し、つながらない面にも軸を置いた |
+| `ST-LINK-COG`・`ST-LINK-LARGE-SMALL` | 歯車のあるブロックの全状態を、小さい歯車から回した |
+| `ST-LINK-BELT` | 掛けられるベルトの、軸・向き・ケースの全部 |
+| `ST-FACE-GEARBOX`・`ST-FACE-GEARSHIFT`・`ST-FACE-CLUTCH` | どの面からも回した。`powered=true` は信号を入れた |
+| `ST-SOURCE-CREATIVE-MOTOR`・`ST-SOURCE-WATER-WHEEL` | 全部の向き。水車は水の流れの向きも変えた |
+| `TP-BLOCK-FUNNEL-EXTRACT`・`TP-BLOCK-CHUTE` | 真ん中に置き、出る先の入れ物を比べた |
+| `TP-BLOCK-BELT-FUNNEL`・`TP-BLOCK-BELT-FUNNEL-PUSH` | ベルトの両方の進む向きと、デポの上 |
+| `TP-BLOCK-SAW`・`TP-BLOCK-CRUSHING` | ソーは両方の回る向き。粉砕ホイールは内向きと、同じ向き（処理しない） |
+
+試験台が規則の一部しか通らないものには付けない。たとえば、石臼（入れる面を変えていない）、トンネル（2 個以上の山を流していない）、スパウト（水とバケツだけ）、扇風機のレシピ（レシピのない物を焼いていない）、機械アーム（置く点が1つだけ）。
+
 まだ足りないもの：
 
 - 回るブロックの 23 状態：命令を実行している途中のシーケンスギアシフト（20）、蒸気エンジンの軸（3）。理由は `NEEDS_OWN_LAYOUT`。
