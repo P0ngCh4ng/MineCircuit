@@ -20,7 +20,7 @@ const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
 
 function row(c: StateCoverage): string {
   const part = (total: number, missing: number, rigs: number) => `${total} | ${total - missing} | ${missing} | ${rigs}`
-  return `| ${c.catalog.name} | ${part(c.kinetic.length, c.missing.size, c.rigs.length)} | ${part(c.items.length, c.itemMissing.size, c.itemRigs.length)} |`
+  return `| ${c.catalog.name} | ${part(c.kinetic.length, c.missing.size, c.rigs.length)} | ${part(c.items.length, c.itemMissing.size, c.itemRigs.length)} | ${part(c.fluids.length, c.fluidMissing.size, c.fluidRigs.length)} |`
 }
 
 /** ゲームの生データから中身を読める入れ物 */
@@ -82,6 +82,13 @@ describe('状態ごとの試験台', () => {
     })
   }
 
+  it('液体を通すブロックのすべての状態に、試験台か、ない理由がある', () => {
+    for (const c of STATE_COVERAGE) {
+      expect([...c.fluidMissing].filter(([, reason]) => reason === '')).toEqual([])
+      expect(new Set(c.fluidRigs.map((r) => r.id)).size).toBe(c.fluidRigs.length)
+    }
+  })
+
   it('書類の表の数が、数えた数と一致する', () => {
     const doc = readFileSync(join(process.cwd(), 'docs', 'create-verification.md'), 'utf8').split('\n')
     expect(STATE_COVERAGE.map((c) => doc.find((l) => l.startsWith(`| ${c.catalog.name} |`)) ?? '行がない')).toEqual(STATE_COVERAGE.map(row))
@@ -95,7 +102,7 @@ describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
       mkdirSync(dir, { recursive: true })
       const pack: CalcModpack | null = MODPACK_DIR ? await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load() : null
       const expected: unknown[] = []
-      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...c.itemRigs.map((x) => ({ ...x, actions: undefined, mode: undefined }))]) {
+      for (const r of [...c.rigs.map((x) => ({ ...x, ports: [], touch: [] })), ...[...c.itemRigs, ...c.fluidRigs].map((x) => ({ ...x, actions: undefined, mode: undefined }))]) {
         const fx = r.build()
         const bp = fx.toBlueprint()
         const result = await calc(bp, r.ports, pack, r.mode)
