@@ -75,6 +75,17 @@ describe('Create 6 が起動のときに作るレシピ（#376）', () => {
     expect(made(['a:fir_log'])).toEqual([])
   })
 
+  it('[TP-RECIPE-RUNTIME] 樹皮を剥いだものがない木では、_ のない wood・数字の入った名前・bioshroom_block を使わない', () => {
+    expect(made(['a:livingwood', 'a:livingwood_planks'])).toEqual([])
+    expect(made(['a:fir2_log', 'a:fir2_planks'])).toEqual([])
+    expect(made(['a:red_bioshroom_block', 'a:red_bioshroom_planks'])).toEqual([])
+    expect(made(['a:red_bioshroom_stem', 'a:red_bioshroom_planks'])).toHaveLength(1)
+  })
+
+  it('[TP-RECIPE-RUNTIME] stripped_ の付く名前で、木の種類の終わりのあとに残りがあれば、剥いだ木とみなさない', () => {
+    expect(made(['a:stripped_fir_log_slab', 'a:fir_log_slab', 'a:fir_planks'])).toEqual([])
+  })
+
   it('[TP-RECIPE-RUNTIME] 本体のコンクリートパウダーを洗うとコンクリートになる。Mod のものは、同じ名前でも作らない', () => {
     expect(made(['minecraft:red_concrete_powder', 'minecraft:red_concrete', 'a:red_concrete_powder', 'a:red_concrete'])).toEqual([
       'splashing minecraft:red_concrete_powder -> minecraft:red_concrete x1 0',
