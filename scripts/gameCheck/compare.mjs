@@ -1,11 +1,22 @@
 // run.mjs の、サーバーを使わない部分。ログの読み取りと、期待値との比べ方。
 
-const SPACING = 64
-const PER_ROW = 8
+/** 試験台の間を、一番大きい試験台よりこれだけ多く空ける。隣と回転や水や電線がつながらないようにする */
+const GAP = 16
 
-/** i 番目の試験台を置く位置。隣の試験台と回転や水がつながらないように離す */
-export function rigOrigin(i) {
-  return [(i % PER_ROW) * SPACING, 100, Math.floor(i / PER_ROW) * SPACING]
+/** i 番目の試験台を置く位置を返す関数を作る。間隔は、一番大きい試験台からチャンク（16）の倍数で決める */
+export function rigGrid(rigs) {
+  const largest = Math.max(1, ...rigs.map((r) => Math.max(r.size[0], r.size[2])))
+  const spacing = Math.ceil((largest + GAP) / 16) * 16
+  const perRow = Math.max(1, Math.ceil(Math.sqrt(rigs.length)))
+  return (i) => [(i % perRow) * spacing, 100, Math.floor(i / perRow) * spacing]
+}
+
+/**
+ * 確かめる状態（'create:belt[facing=east,…]'）が、ゲームに置いたあとも残っているか。残っていないものを返す。
+ * ゲームが状態を変えると、違う状態を比べたことになる。held は、その状態のブロックがあった状態の集まり
+ */
+export function lostStates(states, held) {
+  return states.filter((s) => !held.has(s))
 }
 
 /** `data get block` の出力から、試験台の中の位置 → ゲームの回転数を作る。ブロックが期待どおりの ID でなければ行が出ないので、入らない */
@@ -77,7 +88,7 @@ const NEEDS_ACTION = [
 
 /** 比べられない理由。比べられるなら null。known はサーバーに入れた Mod のブロックの ID */
 export function skipReason(rig, known) {
-  const missing = rig.palette.filter((id) => !id.startsWith('minecraft:') && !known.has(id))
+  const missing = [...new Set(rig.palette ?? rig.blocks.map((b) => b.id))].filter((id) => !id.startsWith('minecraft:') && !known.has(id))
   if (missing.length > 0) return `サーバーにないブロック：${missing.join('、')}`
   if (rig.orderDependent) return '動力源の向きがぶつかり、置く順で結果が変わる'
   return NEEDS_ACTION.find(([id]) => id.test(rig.id))?.[1] ?? null
