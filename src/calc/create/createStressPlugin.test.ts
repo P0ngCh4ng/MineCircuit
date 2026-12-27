@@ -254,6 +254,36 @@ describe('Create の応力プラグイン', () => {
     expect(placement).toEqual([{ pos: [0, 1, 0], message: `この位置は設置の規則に合いません。${TUNNEL_WITHOUT_CASING}` }])
   })
 
+  it('[ST-CONFIG-INTEGER] 応力の値が整数で書いてあれば、ゲームと同じく初期値に戻す。ほかの項目の整数は読む', () => {
+    const toml = `[kinetics]
+maxRotationSpeed = 128
+[kinetics.stressValues.v2.impact]
+rotation_speed_controller = 1
+mechanical_press = 12
+flywheel = 1.0
+[kinetics.stressValues.v2.capacity]
+water_wheel = +1_6
+`
+    const config = readCreateServerConfig(toml, 'defaultconfigs/create-server.toml')
+    expect(config.maxRotationSpeed).toBe(128)
+    expect([...config.impact]).toEqual([['flywheel', 1]])
+    expect([...config.capacity]).toEqual([])
+    expect(new CreateValueResolver(config).impact('mechanical_press')).toEqual({ value: 8, source: 'builtin' })
+  })
+
+  it('[ST-IMPACT-BELT] ベルトの応力は、長さによらず1本につき1ブロック分だけ', async () => {
+    const pack = fakePack({ 'defaultconfigs/create-server.toml': '[kinetics.stressValues.v2.impact]\nbelt = 0.5\n' })
+    const belt = (part: string) => ({ facing: 'south', slope: 'horizontal', part, casing: 'false' })
+    const bp = blueprintFixture()
+      .place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, nbt.compound({ ScrollValue: nbt.int(16) }))
+      .place([1, 0, 0], 'create:belt', belt('start'))
+      .place([1, 0, 1], 'create:belt', belt('middle'))
+      .place([1, 0, 2], 'create:belt', belt('end'))
+      .toBlueprint()
+    const result = await runCreateStress(bp, { pack, ports: [] })
+    expect(result.summary[1].value.value).toMatch(/^使用 8 SU /)
+  })
+
   it('[ST-CONFIG-TOML] Modpack の設定ファイルの値を使う', async () => {
     const pack = fakePack({ 'saves/World/serverconfig/create-server.toml': TOML })
     const result = await runCreateStress(pressLine(), { pack, ports: [] })

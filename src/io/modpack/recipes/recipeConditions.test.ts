@@ -117,6 +117,10 @@ describe('レシピの条件（#376）', () => {
     }
     expect(await ids('')).toEqual([])
     expect(await ids(`onEvent('item.tags', e => { e.add('a:t', 'minecraft:stone') })`)).toEqual(['a:x'])
+    // startup のスクリプトが足す物は登録にある。どこにもない namespace の物は数えない
+    const pack = `onEvent('item.tags', e => { e.add('a:t', 'pack:ingot') })`
+    expect(await ids(pack)).toEqual([])
+    expect(await ids(pack, [['kubejs/startup_scripts/i.js', strToU8(`onEvent('item.registry', e => { e.create('pack:ingot') })`)]])).toEqual(['a:x'])
     const openLoader = fakeJar({ files: { 'fabric.mod.json': JSON.stringify({ id: 'openloader', version: '12.0.1' }) } })
     expect(await ids('', [['mods/o.jar', openLoader], ['config/openloader/data/bad.zip', new Uint8Array([1, 2])]])).toEqual(['a:x'])
   })

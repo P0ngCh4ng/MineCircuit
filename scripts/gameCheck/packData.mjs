@@ -31,6 +31,9 @@ const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), '
 const modern = Number(setup.minecraft.split('.')[1]) >= 21
 const data = JSON.parse(readFileSync(join(resolve(dataArg), 'packData.json'), 'utf8'))
 
+/** 名前を出すだけでサーバーが止まるアイテム（Mod の不具合） */
+const CRASHING = new Set(['drinkbeer:mixed_beer'])
+
 /** jar のファイル名から取る ID の候補。登録にないものも混ざるが、ゲームが断るので数に入らない */
 function candidates() {
   const blocks = new Set(['minecraft:water', 'minecraft:lava'])
@@ -47,7 +50,7 @@ function candidates() {
   }
   for (const ids of [...Object.values(data.blockTags), ...Object.values(data.fluidTags)].flat()) blocks.add(ids)
   for (const id of [...blocks, ...Object.values(data.itemTags).flat()]) items.add(id)
-  return { blocks: [...blocks].sort(), items: [...items].sort() }
+  return { blocks: [...blocks].sort(), items: [...items].filter((id) => !CRASHING.has(id)).sort() }
 }
 const { blocks, items } = candidates()
 const fluids = new Set(['minecraft:water', 'minecraft:lava', ...Object.values(data.fluidTags).flat()])
@@ -107,7 +110,7 @@ writeFileSync(
   ].join('\n') + '\n',
 )
 
-const child = spawn(setup.java, ['-Xmx3G', ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
+const child = spawn(setup.java, [`-Xmx${process.env.GAME_MEMORY ?? '3G'}`, ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
 const log = []
 const waiters = new Set()
 createInterface({ input: child.stdout }).on('line', (line) => {
@@ -176,6 +179,21 @@ function compareTags(kind, expected, found, present) {
   return { kind, tags: KINDS[kind].tags.length, ids: present.size, compared, differ }
 }
 
+/** サーバーが送ってきたレシピの一覧と、アプリの一覧の違い */
+function compareList(list, loadErrors) {
+  const game = new Map(list.map((r) => [r.id, r.type]))
+  const app = new Map(data.recipes)
+  const types = new Set(app.values())
+  return {
+    game: game.size,
+    app: app.size,
+    onlyApp: [...app].filter(([id]) => !game.has(id) && !unreadable(id, loadErrors)),
+    otherType: [...app].filter(([id, type]) => game.has(id) && game.get(id) !== type).map(([id, type]) => [id, type, game.get(id)]),
+    onlyGame: [...game].filter(([id, type]) => types.has(type) && !app.has(id)),
+    unreadTypes: Object.entries(Object.groupBy([...game].filter(([id]) => !app.has(id)), ([, type]) => type)).map(([type, l]) => [type, l.length]),
+  }
+}
+
 try {
   await waitLine((l) => /Done \([\d.,]+s\)!/.test(l))
   const loadErrors = log.flatMap((l) => /(?:Parsing error loading recipe|Couldn't parse data file for recipe|Couldn't load tag) (\S+)/.exec(l)?.[1] ?? [])
@@ -209,18 +227,12 @@ try {
     const unread = unreadRecipes()
     recipes.count = { game: loaded.at(-1), app: data.recipes.length, unread, differ: loaded.at(-1) - data.recipes.length - unread }
   } else {
-    const list = await readRecipeList(PORT)
-    const game = new Map(list.map((r) => [r.id, r.type]))
-    const app = new Map(data.recipes)
-    const types = new Set(app.values())
-    recipes.list = {
-      game: game.size,
-      app: app.size,
-      onlyApp: [...app].filter(([id]) => !game.has(id) && !unreadable(id, loadErrors)),
-      otherType: [...app].filter(([id, type]) => game.has(id) && game.get(id) !== type).map(([id, type]) => [id, type, game.get(id)]),
-      onlyGame: [...game].filter(([id, type]) => types.has(type) && !app.has(id)),
-      unreadTypes: Object.entries(Object.groupBy([...game].filter(([id]) => !app.has(id)), ([, type]) => type)).map(([type, l]) => [type, l.length]),
-    }
+    // Mod が多いと、クライアントのふりではつなげないことがある。そのときは recipeContents.mjs で比べる
+    const list = await readRecipeList(PORT).catch((e) => {
+      recipes.listError = String(e)
+      return null
+    })
+    if (list) recipes.list = compareList(list, loadErrors)
   }
   writeFileSync(resolve(reportArg), JSON.stringify({ tags, recipes }, null, 2))
   console.log(`${setup.title}（Minecraft ${setup.minecraft}）`)
@@ -230,6 +242,10 @@ try {
   }
   console.log(`ログの Loaded N recipes：${loaded.join('、')}。アプリのレシピ ${data.recipes.length} 個、ファイル ${data.files.length} 個。読めなかったもの：${loadErrors.join('、')}`)
   if (recipes.count) console.log(`レシピの数：ゲーム ${recipes.count.game} 個、アプリ ${recipes.count.app} 個と、アプリが読まない種類 ${recipes.count.unread} 個。差 ${recipes.count.differ} 個`)
+  if (recipes.listError) {
+    console.log(`レシピの一覧は比べられなかった（${recipes.listError}）`)
+    process.exitCode = 1
+  }
   if (recipes.list) {
     const l = recipes.list
     console.log(`レシピの一覧：ゲーム ${l.game} 個、アプリ ${l.app} 個。アプリだけ ${l.onlyApp.length} 個、種類が違う ${l.otherType.length} 個、読む種類なのにゲームだけ ${l.onlyGame.length} 個`)

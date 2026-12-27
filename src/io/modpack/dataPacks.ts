@@ -11,7 +11,7 @@ import { emptyItemData, itemDataFileOf, readItemDataFile, type ItemDataFiles } f
 import { DataFolderCollector, type DataFolders } from './dataFolders'
 import { readItemTagFile, tagFileOf, type TagFileSet } from './itemTags'
 import type { ModInfo } from './modMetadata'
-import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, readRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
+import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, otherRecipe, readRecipe, type OtherRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
 
 /** ワールドのフォルダ */
 export const SAVES_DIR = 'saves'
@@ -53,6 +53,8 @@ export async function walkFiles(
 /** フォルダのデータパック（または kubejs/）の data/ を読んだ結果 */
 export interface DataFolderContent extends TagFileSet {
   readonly recipes: ProcessingRecipe[]
+  /** 読み方の表にない種類のレシピ（TP-KJS-FOR-EACH。#376） */
+  readonly otherRecipes?: OtherRecipe[]
   /** data/<ns>/recipes/（1.21 は recipe/）のレシピのファイルの ID（読まない種類のものも。TP-RECIPE-ORDER） */
   readonly recipeFiles: RecipeFileIds
   /** data/<ns>/enchantment/ のエンチャントと、NeoForge の物の data map（itemData.ts。#333） */
@@ -89,8 +91,11 @@ export async function readDataFolder(source: FileSource, root: string): Promise<
       const data = parseLenientJson(decoder.decode(await source.read(path)))
       // 読めたファイルは、読まない種類のものも数える（TP-RECIPE-ORDER。読めないファイルはゲームも読まない）
       addRecipeFileId(recipeFiles, relative)
-      const recipe = readRecipe(`${m[1]}:${m[2]}`, data)
+      const id = `${m[1]}:${m[2]}`
+      const recipe = readRecipe(id, data)
+      const other = recipe ? null : otherRecipe(id, data)
       if (recipe) collector.addRecipe(relative, recipe)
+      else if (other) collector.addOther(relative, other)
     },
     problems,
   )
@@ -339,6 +344,7 @@ export interface LoadedDataPack extends TagFileSet {
   readonly path: string
   readonly zip: boolean
   readonly recipes: readonly ProcessingRecipe[]
+  readonly otherRecipes?: readonly OtherRecipe[]
   readonly recipeFiles: RecipeFileIds
   /** エンチャントと NeoForge の物の data map（#333）。zip は jar と同じく開いて読んだもの */
   readonly itemData: ItemDataFiles

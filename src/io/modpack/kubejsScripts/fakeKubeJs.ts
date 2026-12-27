@@ -9,7 +9,9 @@ import {
   readRecipe,
   readScriptJson,
   type CraftingIngredient,
+  type OtherRecipe,
   type ProcessingRecipe,
+  type RecipeResult,
   type RecipeScriptApi,
   type RecipeScriptBuilder,
   type RecipeScriptContext,
@@ -19,9 +21,10 @@ import type { ModLoader } from '../modMetadata'
 import { CustomRecipeFilter, isMapLike, recipeFilter, type FilterEnv, type RecipeMatch } from './scriptFilters'
 import { isKubeJs6, kubejsVersionLine, registryKey, type ScriptError, type ScriptRunInput, type UnsupportedCall } from './scriptTypes'
 import { snakeCase } from './scriptRecipes'
+import { scriptJson, unwrapJson } from './scriptJson'
 import { scriptTicks, type ScriptTimeRules } from './scriptTime'
 import { isSvalInternalName } from './svalNames'
-import { ScriptFluid, ScriptItem, containsScriptFluid, fluidAmountOf, itemOf, toPlainJson, toScriptItems, toSingleId, withNamespace, withoutChance } from './scriptValues'
+import { ScriptFluid, ScriptItem, containsScriptFluid, fluidAmountOf, itemOf, toIngredientList, toPlainJson, toResults, toScriptItems, toSingleId, withNamespace, withoutChance } from './scriptValues'
 
 /** 呼ぶイベントの処理（登録したファイルと一緒に覚える） */
 interface Handler {
@@ -111,9 +114,34 @@ export const NOOP: unknown = (() => {
   return proxy
 })()
 
+/** 読み方の表にない種類のレシピを、条件と `forEachRecipe` に使う形にしたもの。結果には入れない */
+interface OtherEntry {
+  readonly recipe: ProcessingRecipe
+  readonly json: Record<string, unknown>
+}
+
+const OTHER_RESULT_KEYS = ['result', 'output', 'results', 'outputs'] as const
+const OTHER_INPUT_KEYS = ['ingredients', 'ingredient', 'input', 'inputs', 'key'] as const
+
+/**
+ * できる物と材料を、よくある項目の名前から読む（TP-KJS-FOR-EACH）。ゲームは Mod のコードが返す物を使うので、項目の名前が違えば分からない。
+ * できる物は1つ目だけ（`Recipe.getResultItem` は1つ）
+ */
+function otherEntry({ id, type, json: text }: OtherRecipe): OtherEntry {
+  const json = JSON.parse(text) as Record<string, unknown>
+  const first = <T>(keys: readonly string[], read: (v: unknown) => T[]): T[] => keys.map((k) => read(json[k])).find((v) => v.length > 0) ?? []
+  const inputs = (v: unknown): CraftingIngredient[] => toIngredientList(typeof v === 'object' && v !== null && !('item' in v) && !('tag' in v) ? Object.values(v) : v)
+  const ingredients = first(OTHER_INPUT_KEYS, inputs)
+  const results = first(OTHER_RESULT_KEYS, toResults).slice(0, 1)
+  const group = typeof json.group === 'string' && json.group !== '' ? { group: json.group } : {}
+  return { recipe: { id, type, ...flatIngredients(ingredients), ingredients, duration: 0, results, ...group }, json }
+}
+
 /** 作り物の KubeJS の状態。1回の実行につき1つ作る */
 export class FakeKubeJs {
   readonly recipes = new Map<string, ProcessingRecipe>()
+  /** 読み方の表にない種類のレシピ（TP-KJS-FOR-EACH。#376） */
+  private readonly others = new Map<string, OtherEntry>()
   readonly itemTags: ItemTagFiles
   /** ブロックのタグ（#310） */
   readonly blockTags: ItemTagFiles
@@ -160,6 +188,7 @@ export class FakeKubeJs {
 
   constructor(input: ScriptRunInput) {
     for (const r of input.recipes) this.recipes.set(r.id, r)
+    for (const r of input.otherRecipes ?? []) this.others.set(r.id, otherEntry(r))
     const copy = (tags: ItemTagFiles): ItemTagFiles =>
       Object.fromEntries(Object.entries(tags).map(([k, v]) => [k, { replace: v.replace, values: [...v.values] }]))
     this.itemTags = copy(input.itemTags)
@@ -207,6 +236,22 @@ export class FakeKubeJs {
   /** スクリプトに返す物。KubeJS 2101 なら `.withChance(…)` を受け付けない物にする */
   private scriptItem<T>(value: T): T {
     return this.noChance ? withoutChance(value) : value
+  }
+
+  /** `Ingredient.of(…)` の値に、受け付ける物の一覧（`getStacks()`・`getItemIds()`）を足す。タグは、登録にある物に開く（#376） */
+  private withStacks(value: ScriptItem | ScriptItem[]): ScriptItem | ScriptItem[] {
+    const ids = () => {
+      const all = (Array.isArray(value) ? value : [value]).flatMap((v) => (v.id.startsWith('#') ? this.tagItems(v.id.slice(1)).filter((id) => this.inRegistry('item', id)) : [v.id]))
+      return [...new Set(all)]
+    }
+    const getStacks = () => ids().map((id) => this.scriptItem(new ScriptItem(id)))
+    Object.defineProperties(value, {
+      getStacks: { value: getStacks },
+      stacks: { get: getStacks },
+      getItemIds: { value: ids },
+      itemIds: { get: ids },
+    })
+    return value
   }
 
   /** 再現しなかった呼び出しを数える */
@@ -284,8 +329,8 @@ export class FakeKubeJs {
         if (v instanceof RegExp) this.note('Ingredient.of(/正規表現/)')
         const items = toScriptItems(v)
         if (items.length === 0) return new ScriptItem('minecraft:air')
-        if (items.length === 1) return this.scriptItem(typeof count === 'number' ? items[0].withCount(count) : items[0])
-        return this.scriptItem(items)
+        const out = items.length === 1 ? (typeof count === 'number' ? items[0].withCount(count) : new ScriptItem(items[0].id, items[0].count, items[0].chance)) : items
+        return this.withStacks(this.scriptItem(out))
       },
       all: new ScriptItem('#kubejs:all'),
       none: new ScriptItem('minecraft:air'),
@@ -311,11 +356,25 @@ export class FakeKubeJs {
         return this.unsupportedValue(`Platform.${String(key)}`)
       },
     })
-    const unsupportedGlobal = (name: string) =>
+    const unsupportedGlobal = (name: string, known: Record<string, unknown> = {}, call?: (arg: unknown) => unknown) =>
       new Proxy(function unsupported() {}, {
-        get: (_t, key) => this.unsupportedValue(`${name}.${String(key)}`),
-        apply: (_t, _this, args: unknown[]) => this.unsupportedValue(`${name}(${typeof args[0] === 'string' ? args[0] : ''})`),
+        get: (target, key) => {
+          if (typeof key === 'string' && Object.hasOwn(known, key)) return known[key]
+          // 処理系は、関数を `apply` で呼ぶことがある
+          if (typeof key === 'symbol' || key === 'apply' || key === 'call' || isSvalInternalName(key)) return Reflect.get(target, key) as unknown
+          return this.unsupportedValue(`${name}.${key}`)
+        },
+        apply: (_t, _this, args: unknown[]) => call?.(args[0]) ?? this.unsupportedValue(`${name}(${typeof args[0] === 'string' ? args[0] : ''})`),
       })
+    // `new (java('com.google.gson.JsonObject'))()`。レシピの JSON を組み立てるのに使うものだけ（TP-KJS-FOR-EACH。#376）
+    const unsupportedJson = (n: string) => this.unsupportedValue(n)
+    const javaClass = (id: unknown): unknown => {
+      const empty = id === 'com.google.gson.JsonObject' ? () => ({}) : id === 'com.google.gson.JsonArray' ? () => [] : null
+      if (!empty) return null
+      return function JsonElement() {
+        return scriptJson(empty(), unsupportedJson)
+      }
+    }
     const quiet = () => undefined
     return {
       onEvent: (name: unknown, fn: unknown) => {
@@ -346,9 +405,9 @@ export class FakeKubeJs {
       global: this.sharedGlobal,
       // 1.18 の KubeJS の設定（settings.logAddedRecipes など）。読み書きだけ受け付ける
       settings: Object.create(null) as Record<string, unknown>,
-      java: unsupportedGlobal('java'),
-      Java: unsupportedGlobal('Java'),
-      Utils: unsupportedGlobal('Utils'),
+      java: unsupportedGlobal('java', {}, javaClass),
+      Java: unsupportedGlobal('Java', { loadClass: (id: unknown) => javaClass(id) ?? this.unsupportedValue('Java.loadClass') }),
+      Utils: unsupportedGlobal('Utils', { newList: () => [] }),
       JsonIO: unsupportedGlobal('JsonIO'),
       NBT: unsupportedGlobal('NBT'),
       Text: unsupportedGlobal('Text'),
@@ -563,6 +622,11 @@ export class FakeKubeJs {
     return [...this.recipes.values()].filter((r) => !this.scriptIds.has(r.id))
   }
 
+  /** targets に、読み方の表にない種類のレシピを足したもの（`forEachRecipe` などが見るもの。TP-KJS-FOR-EACH。#376） */
+  private allTargets(): ProcessingRecipe[] {
+    return [...this.targets(), ...[...this.others.values()].map((o) => o.recipe)]
+  }
+
   /** 作り物の KubeJS がレシピの読み方の表に渡す値 */
   private context(): RecipeScriptContext {
     return {
@@ -591,7 +655,8 @@ export class FakeKubeJs {
   private typedFunction({ builder, typeId }: TypedBuilder): (...args: unknown[]) => unknown {
     const fn = this.scriptFunction(builder)
     const readsJson = this.kubejs1802 || this.kubejs6 || this.kubejs2101
-    return (...args) => {
+    return (...given) => {
+      const args = given.map((v) => unwrapJson(v))
       const [only] = args
       if (readsJson && args.length === 1 && isPlainObject(only) && !this.builders.has(only)) {
         const plain = toPlainJson(only) as Record<string, unknown>
@@ -611,8 +676,8 @@ export class FakeKubeJs {
 
   /** 読み方の表の関数を、スクリプトから呼べる関数にする。作れたレシピは足し、作れなければ何もしない値を返す */
   private scriptFunction(builder: RecipeScriptBuilder): (...args: unknown[]) => unknown {
-    return (...args) => {
-      const recipe = builder(this.context(), args)
+    return (...given) => {
+      const recipe = builder(this.context(), given.map((v) => unwrapJson(v)))
       return recipe ? this.addRecipe(recipe) : NOOP
     }
   }
@@ -644,7 +709,10 @@ export class FakeKubeJs {
       },
     })
     // `Fluid.of(…)` をそのまま書いた JSON は、1802 と 2101 では Create が読めない形になり、レシピは足されない（TP-KJS-FLUIDS。#376）
-    const custom = (json: unknown) => ((this.kubejs1802 || this.kubejs2101) && containsScriptFluid(json) ? NOOP : this.addJson(toPlainJson(json)))
+    const custom = (given: unknown) => {
+      const json = unwrapJson(given)
+      return (this.kubejs1802 || this.kubejs2101) && containsScriptFluid(json) ? NOOP : this.addJson(toPlainJson(json))
+    }
     const remove = (filter: unknown) => {
       const match = this.filter(filter)
       if (!match) return
@@ -654,6 +722,7 @@ export class FakeKubeJs {
           this.removed++
         }
       }
+      for (const { recipe } of this.others.values()) if (match(recipe)) this.others.delete(recipe.id)
     }
     const replace = (which: 'input' | 'output') => (a: unknown, b: unknown, c?: unknown) => {
       // 2つの引数なら、すべてのレシピが相手（1.18 の古い書き方）
@@ -674,7 +743,7 @@ export class FakeKubeJs {
     const each = (filter: unknown, fn: unknown) => {
       const match = this.filter(filter)
       if (!match || typeof fn !== 'function') return
-      for (const r of this.targets()) if (match(r)) (fn as (r: unknown) => unknown)(this.recipeView(r))
+      for (const r of this.allTargets()) if (match(r)) (fn as (r: unknown) => unknown)(this.recipeView(r))
     }
     const methods: Record<string, unknown> = {
       recipes,
@@ -685,15 +754,15 @@ export class FakeKubeJs {
       forEachRecipe: each,
       findRecipes: (filter: unknown) => {
         const match = this.filter(filter)
-        return match ? this.targets().filter(match).map((r) => this.recipeView(r)) : []
+        return match ? this.allTargets().filter(match).map((r) => this.recipeView(r)) : []
       },
       containsRecipe: (filter: unknown) => {
         const match = this.filter(filter)
-        return match ? this.targets().some(match) : false
+        return match ? this.allTargets().some(match) : false
       },
       countRecipes: (filter: unknown) => {
         const match = this.filter(filter)
-        return match ? this.targets().filter(match).length : 0
+        return match ? this.allTargets().filter(match).length : 0
       },
     }
     // `event.customFilter(値)`（1802・KubeJS 6）。返す Java の条件は、条件に渡すとすべてに合う（TP-KJS-FILTERS。#346）
@@ -729,8 +798,17 @@ export class FakeKubeJs {
       },
       hasOutput: (...args: unknown[]) => {
         const id = match(args)
-        return id !== null && current.results.some((res) => this.itemMatches(res.item, id))
+        return id !== null && current.results.some((res) => this.outputMatches(res, id))
       },
+    }
+    // 読み方の表にない種類は、元の JSON も読める（TP-KJS-FOR-EACH。#376）
+    const other = this.others.get(r.id)
+    if (other) {
+      known.json = scriptJson(other.json, (n) => this.unsupportedValue(n))
+      known.getOriginalRecipeResult = () => {
+        const [res] = r.results
+        return this.scriptItem(res ? new ScriptItem(res.item, res.count) : new ScriptItem('minecraft:air'))
+      }
     }
     const view: unknown = new Proxy(Object.create(null) as Record<string, unknown>, {
       get: (_t, key) => {
@@ -811,7 +889,7 @@ export class FakeKubeJs {
       // その物（タグならタグの物のどれか）を受け付ける材料がある（1802 の `anyStackMatches`、KubeJS 6 の `isInput`、2101 の `IngredientComponent.matches`。#340・#342）
       hasInput: (r, id) => this.matchItems(id).some((item) => this.acceptedBy(r, item)),
       // できる物がその物（タグならタグの物のどれか）
-      hasOutput: (r, id) => r.results.some((res) => this.itemMatches(res.item, id)),
+      hasOutput: (r, id) => r.results.some((res) => this.outputMatches(res, id)),
       matchContext: (r) => this.matchContext(r),
     }
   }
@@ -823,6 +901,15 @@ export class FakeKubeJs {
       throw new Error(`レシピの条件の物「${String(x)}」が物になりません（空気・空の値は Minecraft 1.21 の KubeJS ではエラーになります）`)
     }
     return id
+  }
+
+  /**
+   * できる物が、ID かタグ（`#` 付き）に合うか。1802 の ID だけの条件は、NBT の付いたできる物に合わない
+   * （`ItemStackJS.testVanilla` が NBT も比べる。TP-KJS-FILTERS。#376）
+   */
+  private outputMatches(result: RecipeResult, idOrTag: string): boolean {
+    if (this.kubejs1802 && result.nbt && !idOrTag.startsWith('#')) return false
+    return this.itemMatches(result.item, idOrTag)
   }
 
   /** アイテムが、ID かタグ（`#` 付き）に合うか */
@@ -863,7 +950,7 @@ export class FakeKubeJs {
   }
 
   /**
-   * できる物の from（ID か、タグならタグの物）を to に置き換える（TP-KJS-REPLACE）。個数と確率は残す。
+   * できる物の from（ID か、タグならタグの物。outputMatches）を to に置き換える（TP-KJS-REPLACE）。個数と確率は残す。
    * 2101 の Create の処理のレシピ・組み立て工程（`create:processing_output`）は、個数を to の数にする（`ProcessingOutputRecipeComponent.replace`）。
    * 組み立て工程の途中の物は、KubeJS 6・2101 だけ替える。to のタグは扱わない
    */
@@ -871,10 +958,10 @@ export class FakeKubeJs {
     if (to.startsWith('#')) return r
     const matched = this.matchItems(from)
     const transit = (this.kubejs6 || this.kubejs2101) && r.transitionalItem !== undefined && matched.includes(r.transitionalItem)
-    if (!transit && !r.results.some((x) => matched.includes(x.item))) return r
+    if (!transit && !r.results.some((x) => this.outputMatches(x, from))) return r
     const createOutput = this.kubejs2101 && r.type.startsWith('create:') && r.type !== 'create:mechanical_crafting'
     const results = r.results.map((x) => {
-      if (!matched.includes(x.item)) return x
+      if (!this.outputMatches(x, from)) return x
       return createOutput && x.item !== to ? { ...x, item: to, count: toCount } : { ...x, item: to }
     })
     return { ...r, results, ...(transit ? { transitionalItem: to } : {}) }

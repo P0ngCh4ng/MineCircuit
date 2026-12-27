@@ -125,7 +125,7 @@ writeFileSync(
   ].join('\n') + '\n',
 )
 
-const child = spawn(setup.java, ['-Xmx3G', ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
+const child = spawn(setup.java, [`-Xmx${process.env.GAME_MEMORY ?? '3G'}`, ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
 const log = []
 const waiters = new Set()
 createInterface({ input: child.stdout }).on('line', (line) => {

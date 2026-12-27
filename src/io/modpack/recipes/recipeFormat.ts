@@ -67,6 +67,14 @@ export interface ProcessingRecipe {
   readonly otherwise?: ProcessingRecipe
 }
 
+/** 読み方の表にない種類のレシピ。中身は読まず、KubeJS のスクリプトが元にするときのために JSON のまま持つ（TP-KJS-FOR-EACH。#376） */
+export interface OtherRecipe {
+  readonly id: string
+  readonly type: string
+  /** レシピの JSON（空白を除いた文字） */
+  readonly json: string
+}
+
 /** 機械を名指しするレシピの中身。条件の意味は計算の側で決める（設計のルール 3） */
 export interface MachineRecipe {
   /** 機械の ID（`createastral:distillery`） */
@@ -324,8 +332,8 @@ export function addRecipeFileId(ids: RecipeFileIds, path: string): void {
 }
 
 /** レシピを ID でまとめる。同じ ID なら後のものを使う */
-export function mergeRecipes(...lists: readonly (readonly ProcessingRecipe[])[]): ProcessingRecipe[] {
-  const byId = new Map<string, ProcessingRecipe>()
+export function mergeRecipes<T extends { readonly id: string }>(...lists: readonly (readonly T[])[]): T[] {
+  const byId = new Map<string, T>()
   for (const list of lists) for (const r of list) byId.set(r.id, r)
   return [...byId.values()]
 }
@@ -504,7 +512,7 @@ export function readResults(value: unknown, weights = false, legacyNbt = false):
  * できる物に書いた NBT。1.21 は `components`（JSON の値）。1.18 の `nbt` は JSON の値か SNBT の文字で、
  * JSON の値は JSON の文字にしてから SNBT として読む（Create の `ProcessingOutput.deserialize`）。なければ・読めなければ null
  */
-function resultNbt(v: Record<string, unknown>, legacyNbt: boolean): ResultNbt | null {
+export function resultNbt(v: Record<string, unknown>, legacyNbt: boolean): ResultNbt | null {
   const read = (key: ResultNbt['key'], text: string): ResultNbt | null => {
     const tag = parseSnbtCompound(text)
     return tag ? { key, snbt: formatSnbt(tag) } : null

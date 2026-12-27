@@ -480,6 +480,41 @@ describe('ModpackLoader（KubeJS のスクリプトを動かす。#145）', () =
     expect(book.scripts).toMatchObject({ files: 2, added: 1, removed: 1, replaced: 0, errors: [], failed: null })
   })
 
+  it('[TP-KJS-FOR-EACH][TP-RECIPE-SOURCES] forEachRecipe を使うスクリプトがあれば、読み方の表にない種類のレシピも渡す。後のファイルと条件に従う', async () => {
+    const { inlineScriptRunner } = await import('./kubejsScripts/runScripts')
+    const json = (type: string, more = {}) => JSON.stringify({ type, ...more })
+    const recipe = (name: string) => `data/kitchen/recipes/${name}.json`
+    const mod = fakeJar({
+      fabricMod: { modId: 'kitchen', version: '1' },
+      files: {
+        [recipe('a')]: json('kitchen:cooking'),
+        [recipe('b')]: json('kitchen:cooking', { 'fabric:load_conditions': [{ condition: 'fabric:all_mods_loaded', values: ['absent'] }] }),
+        [recipe('c')]: json('kitchen:cooking'),
+        [recipe('d')]: json('create:milling', { ingredients: [{ item: 'a:b' }], results: [{ item: 'a:c' }] }),
+      },
+    })
+    const given = async (script: string) => {
+      const files = { [`kubejs/${recipe('c')}`]: json('kitchen:other'), [`kubejs/${recipe('d')}`]: json('kitchen:other'), 'kubejs/server_scripts/a.js': script }
+      const source = new MemoryFileSource([['mods/kitchen.jar', mod], ...Object.entries(files).map(([path, t]) => [path, new TextEncoder().encode(t)] as const)])
+      let types: unknown = null
+      const pack = await new ModpackLoader(source, {
+        scripts: (input) => {
+          types = input.otherRecipes?.map((r) => [r.id, r.type]).sort()
+          return inlineScriptRunner(input)
+        },
+      }).load()
+      // 後のファイルが別の種類なら、前のレシピは残らない
+      expect((await pack.recipeBook()).recipes).toEqual([])
+      return types
+    }
+    expect(await given(`onEvent('recipes', e => e.forEachRecipe({ type: 'kitchen:cooking' }, () => {}))`)).toEqual([
+      ['kitchen:a', 'kitchen:cooking'],
+      ['kitchen:c', 'kitchen:other'],
+      ['kitchen:d', 'kitchen:other'],
+    ])
+    expect(await given(`onEvent('recipes', e => e.remove({ id: 'x:y' }))`)).toEqual([])
+  })
+
   it('[TP-KJS-CREATE-VERSION] jar に書いた Mod の版を、スクリプトを動かすときに渡す（#338）', async () => {
     const { inlineScriptRunner } = await import('./kubejsScripts/runScripts')
     const kjsCreate = fakeJar({ neoforgeMods: [{ modId: 'kubejs_create', displayName: 'KubeJS Create', version: '2101.3.1' }] })

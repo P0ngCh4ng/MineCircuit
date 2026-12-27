@@ -116,3 +116,8 @@ export async function readScriptFolder(
 export function usesGlobal(file: KubeJsScriptFile): boolean {
   return /\bglobal\b/.test(file.text)
 }
+
+/** もとからあるレシピを調べるスクリプトか。使うときだけ、読み方の表にない種類のレシピも渡す（TP-KJS-FOR-EACH。#376） */
+export function readsRecipes(file: KubeJsScriptFile): boolean {
+  return /\b(?:forEachRecipe|findRecipes|containsRecipe|countRecipes)\b/.test(file.text)
+}

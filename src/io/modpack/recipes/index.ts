@@ -1,7 +1,7 @@
 // レシピの読み方の表（docs/design.md「レシピ（Mod ごとの読み方）」）。
 // Mod のレシピを足すときは、<mod>Recipes.ts を作って RECIPE_FORMATS に足す。ほかの共通の部分には手を入れない。
 
-import { readConditions } from './recipeConditions'
+import { meetsConditions, readConditions, type ConditionContext } from './recipeConditions'
 import { BIG_CANNONS_RECIPES, CREATE_ADDITION_RECIPES, ESTROGEN_RECIPES } from './createAddonRecipes'
 import { CREATE_RECIPES } from './createRecipes'
 import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
@@ -9,6 +9,7 @@ import { MINECRAFT_RECIPES } from './minecraftRecipes'
 import type { ItemTagFiles } from '../itemTags'
 import {
   isObject,
+  type OtherRecipe,
   type ProcessingRecipe,
   type RecipeFileIds,
   type RecipeFormat,
@@ -66,6 +67,18 @@ export function readRecipe(id: string, data: unknown): ProcessingRecipe | null {
   return recipe && conditions ? { ...recipe, conditions } : recipe
 }
 
+/** 表にない種類のレシピ JSON を、読まずに JSON のまま持つ形にする。表にある種類か、種類が書いていなければ null */
+export function otherRecipe(id: string, data: unknown): OtherRecipe | null {
+  if (!isObject(data) || typeof data.type !== 'string' || data.type === CONDITIONAL || isKnownRecipeType(data.type)) return null
+  return { id, type: data.type, json: JSON.stringify(data) }
+}
+
+/** 表にない種類のレシピを、ローダーが登録するか（TP-RECIPE-CONDITIONS） */
+export function isOtherRegistered(recipe: OtherRecipe, ctx: ConditionContext): boolean {
+  const conditions = recipe.json.includes('conditions"') ? readConditions(JSON.parse(recipe.json) as Record<string, unknown>) : null
+  return !conditions || meetsConditions({ conditions }, ctx)
+}
+
 /** 条件に合う最初のレシピを使う、包みの種類（TP-RECIPE-CONDITIONS）。Fabric でも Porting Lib が読む（Copycats+） */
 const CONDITIONAL = 'forge:conditional'
 
@@ -111,16 +124,4 @@ export function readScriptJson(ctx: RecipeScriptContext, id: string, data: unkno
   if (!found) return null
   const readJson = found.format.script?.readJson
   return withGroup(readJson ? readJson(ctx, id, found.type, data) : found.format.read(id, found.type, data), data)
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-/** 読むかもしれないレシピの JSON（中身を読む前の絞り込み）。表にある種類の ID を `"…"` で含むもの */
-const MAYBE_READ_RECIPE = new RegExp(`"(${RECIPE_TYPE_IDS.map(escapeRegExp).join('|')})"`)
-
-/** レシピ JSON の文字列が、表にある種類かもしれないか。false なら読まなくてよい */
-export function mayBeKnownRecipe(source: string): boolean {
-  return MAYBE_READ_RECIPE.test(source)
 }

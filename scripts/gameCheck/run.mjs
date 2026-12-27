@@ -71,7 +71,12 @@ writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: m
 for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(structures, `${r.id}.nbt`))
 // 試験台が使う機械の定義・レシピ・スクリプト（machineRigsExport.test.ts が書き出す）。前の回のものは残さない
 const scripts = join(server, 'kubejs')
-rmSync(scripts, { recursive: true, force: true })
+// 実物の Modpack を写したサーバー（minecircuit-server.json の ownFiles）では、Modpack 自身のスクリプトと設定をそのまま使う
+if (setup.ownFiles && ['kubejs', 'config', 'defaultconfigs'].some((dir) => existsSync(join(rigsDir, dir)))) {
+  console.error('試験台のフォルダに kubejs・config・defaultconfigs があります。実物の Modpack のファイルを書き換えるので、動かしません。')
+  process.exit(2)
+}
+if (!setup.ownFiles) rmSync(scripts, { recursive: true, force: true })
 if (existsSync(join(rigsDir, 'kubejs'))) cpSync(join(rigsDir, 'kubejs'), scripts, { recursive: true })
 // 試験台が使う設定。Mod は、足りない項目を初期値で補う。終わったら消して、次の回を初期値に戻す
 const configs = existsSync(join(rigsDir, 'config')) ? readdirSync(join(rigsDir, 'config')) : []
@@ -122,7 +127,7 @@ writeFileSync(
 )
 
 const started = Date.now()
-const child = spawn(setup.java, ['-Xmx3G', ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
+const child = spawn(setup.java, [`-Xmx${process.env.GAME_MEMORY ?? '3G'}`, ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
 const log = []
 const waiters = new Set()
 createInterface({ input: child.stdout }).on('line', (line) => {
@@ -426,7 +431,7 @@ try {
   await exited
   clearTimeout(killer)
   // 残すと、次に書き出すときに、計算がこのレシピを読む
-  rmSync(scripts, { recursive: true, force: true })
+  if (!setup.ownFiles) rmSync(scripts, { recursive: true, force: true })
   for (const name of configs) rmSync(join(server, 'config', name), { force: true })
   for (const name of defaults) rmSync(join(server, 'defaultconfigs', name), { force: true })
 }

@@ -1,5 +1,6 @@
 /* global Item, onEvent, ServerEvents -- KubeJS が用意する */
 // ゲームが読み終えたレシピの中身を、KubeJS のログに1行ずつ書き出すスクリプト。recipeContents.mjs がサーバーの server_scripts/ に置く。
+// どのレシピも、ID と種類を「KIND <ID>|<種類>」と書く。種類は RecipeType を文字にしたもの（本体は smelting・crafting など）。Create のレシピは中身も書く。
 // 行の形：RECIPE <ID>|type=<種類>|<項目>=<値>|…。持たない項目は書かない。物・液体の並びは「,」、材料の1マスの中の候補は「/」で区切る。
 // KubeJS 1802 と 2101 の両方で動くように書く。Rhino 1802 は、catch で受けたエラーを作れずに止まるので、関数があるかを先に調べる。
 // 値は文字をつなげて作る（Rhino の JSON.stringify は、Java の値と空の配列を正しく書けない）。
@@ -54,6 +55,7 @@
       var modern = typeof r.value === 'function'
       var recipe = modern ? r.value() : r
       var type = String(recipe.getType())
+      console.info('KIND ' + (modern ? r.id() : r.getId()) + '|' + type)
       // メカニカルクラフターは作業台と同じ形なので、並びを比べる道具では扱わない
       if (type.indexOf('create:') !== 0 || type === 'create:mechanical_crafting') return
       var line = 'RECIPE ' + (modern ? r.id() : r.getId()) + '|type=' + type
@@ -65,6 +67,8 @@
       n++
       console.info(line)
     })
+    // 登録にある物と液体の一覧。アプリは持たないので、比べる側が、ない物を外すのに使う（1.18.2 だけ）
+    if (typeof Item.getTypeList === 'function') console.info('ITEMS ' + each(Item.getTypeList(), ',', String))
     console.info('RECIPES ' + n)
   }
   if (typeof ServerEvents === 'undefined') onEvent('server.load', function (event) { dump(event.server.minecraftServer.getRecipeManager().getRecipes()) })

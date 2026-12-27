@@ -77,11 +77,12 @@ Create には「個体の設定値の初期値」を変える設定がない。�
 | impact | `belt` | 0 | 0.05 |
 | impact | `large_cogwheel`, `andesite_encased_large_cogwheel`, `brass_encased_large_cogwheel`, `gearbox`, `gearshift`, `clutch`, `encased_chain_drive`, `adjustable_chain_gearshift`, `sequenced_gearshift`, `display_board` | 0 | 0.1 |
 | impact | `gantry_shaft` | 0 | 0.2 |
-| impact | `flywheel`, `rotation_speed_controller` | 0 | 1 |
+| impact | `flywheel` | 0 | 1 |
 | capacity | `water_wheel` | 32 | 16 |
 | capacity | `windmill_bearing` | 512 | 1024 |
 | capacity | `hand_crank` | 8 | 10 |
 
+- `defaultconfigs/` のファイルには `rotation_speed_controller = 1` もある。整数で書いてあるので、ゲームは使わず、初期値の 0 に戻す（`ST-CONFIG-INTEGER`）。ワールドの設定ファイルでは2つとも `0.0` になっている。
 - シャフトや歯車にも小さな応力がある。長い軸や歯車の列では、合計が目に見えて変わる。
 - 色付きのバルブのハンドルは、設定ファイルに色ごとの項目（どれも 8）がある。ゲームは色ごとの項目を使わず、`copper_valve_handle` の項目を使う（`ST-CAPACITY-VALVE-HANDLE`。ソースで確かめた）。
 - `maxRotationSpeed` は 256（モーターの上限は設定ではなく、`CreativeMotorBlockEntity` の定数 256）、`disableStress` は false、中速・高速は 30・100 で、初期値のまま。
@@ -91,6 +92,8 @@ Create には「個体の設定値の初期値」を変える設定がない。�
 ### TOML の形
 
 `ST-CONFIG-TOML` 見出しの形は、Create Astral のワールドの設定ファイルで確かめた（`[kinetics.stressValues.v2.impact]`・`[kinetics.stressValues.v2.capacity]`・`[kinetics.stats]`）。実物はタブで字下げし、数は `8.0` のように小数で書く。
+
+`ST-CONFIG-INTEGER` 応力の値（`impact`・`capacity`）は、小数で書いてあるものだけを使う。整数（`= 1`）で書いてあると、ゲームは誤りとみなして初期値に戻す（型が `Double` でないため）。回転数の上限などの整数の項目には関係しない。1.18.2 の実物の Create Astral のサーバーで確かめた（#376）。
 
 ```toml
 [kinetics]
@@ -145,6 +148,8 @@ Create には「個体の設定値の初期値」を変える設定がない。�
 | 表にないもの（`powered_shaft`, `metal_girder_encased_shaft`, `gantry_carriage` など） | 0 | |
 
 `ST-MIN-SPEED` 必要回転数は `IRotate.getMinimumRequiredSpeedLevel` を上書きしているもの（`mechanical_mixer`、`display_board`）だけ。足りなくても応力は数える。機械が動かないことを `issues` に出す。
+
+`ST-IMPACT-BELT` ベルトの応力は、1本につき1ブロック分だけ。ベルトの長さによらない（`BeltBlockEntity.calculateStressApplied` は、先頭のブロックのほかでは 0 を返す）。初期値は 0 なので、Modpack が値を変えているときだけ結果に出る。Create Astral は 0.05 に変えている。以前のアプリは全部のブロックの分を足していて、10 ブロックのベルトで 10 倍になっていた。実物の Create Astral のサーバーで比べて見つけた（#376）。
 
 ### 供給（capacity、SU/RPM）と生む回転数
 
