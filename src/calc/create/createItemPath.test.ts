@@ -1266,11 +1266,14 @@ describe('物の通り道の分かれ道（#237）', () => {
     expect(sinkOf(result, '3,0,0', 'minecraft:iron_ingot')).toBe(1)
   })
 
-  it('[TP-BLOCK-DEPOT][TP-PATH-NO-RECIPE] デポの上のプレスにレシピのない物が届いたら、そこで止まる', () => {
+  it('[TP-BLOCK-DEPOT][TP-PATH-NO-RECIPE] デポの上のプレスにレシピのない物が届いたら、物は変わらずに通る。レシピが分からなければ止まる', () => {
     const fx = blueprintFixture().place([0, 0, 0], 'create:depot').place([0, 2, 0], 'create:mechanical_press', { facing: 'north' })
     const { result } = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,2,0': 64 })
     expect(at(result, '0,2,0')?.noRecipe).toEqual(['minecraft:stone'])
-    expect(at(result, '0,0,0')?.sinks).toEqual([])
+    expect(at(result, '0,2,0')?.notes).toContain('minecraft:stone のレシピがないので、物は変わらずに通る')
+    expect(sinkOf(result, '0,0,0', 'minecraft:stone')).toBe(1)
+    const unknown = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,2,0': 64 }, null)
+    expect(at(unknown.result, '0,0,0')?.sinks).toEqual([])
   })
 
   it('[TP-BLOCK-CRUSHING][TP-RECEIVE-BELT] ベルトの端からは横からでも受け取る（DirectBeltInput。#280）。粉砕ホイールがなければ止まっているとする', () => {
