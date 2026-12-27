@@ -238,8 +238,8 @@ node scripts/gameCheck/check.mjs <create-astral か atm10> "<作業用のフォ�
 
 | 環境 | 比べた試験台 | 回転の違い | 物を比べた入れ物 | 物の違い | 時間 |
 | --- | --- | --- | --- | --- | --- |
-| Create Astral（Create 0.5.1-f とアドオン5つ） | 84 | 1 個の試験台 | 99 | 1 | 142 秒 |
-| ATM10（Create 6.0.10 と Crafts & Additions 1.7.2） | 80 | 1 個の試験台 | 97 | 1 | 110 秒 |
+| Create Astral（Create 0.5.1-f とアドオン5つ） | 87 | 1 個の試験台 | 111 | 1 | 142 秒 |
+| ATM10（Create 6.0.10 と Crafts & Additions 1.7.2） | 83 | 1 個の試験台 | 109 | 1 | 109 秒 |
 
 違いの中身（直した物も残す）：
 

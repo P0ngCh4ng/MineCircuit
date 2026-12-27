@@ -9,6 +9,7 @@ import { POWER_SOURCE_RIGS } from './powerSources'
 import { PROCESSING_RIGS } from './processing'
 import { CONTAINER_RIGS } from './containers'
 import { RECIPE_RIGS } from './recipes'
+import { SPOUT_LINE_RIGS } from './spoutLines'
 import type { TestRig } from '../rigHelpers'
 
 export const CONDITION_RIGS: readonly TestRig[] = [
@@ -22,4 +23,5 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...PROCESSING_RIGS,
   ...RECIPE_RIGS,
   ...CONTAINER_RIGS,
+  ...SPOUT_LINE_RIGS,
 ]
