@@ -4,12 +4,10 @@
 
 import type { RuntimeRecipeContext, RuntimeRecipeFiles } from './recipeFormat'
 
-/** 樹皮を剥いだ木（`stripped_oak_log`） */
-const STRIPPED_PREFIX = /(\w*)??stripped_(\w*)(_log|_wood|_stem|_hyphae|_block|(?<!_)wood)()$/
-/** 樹皮を剥いだ木（`oak_log_stripped`） */
-const STRIPPED_SUFFIX = /(\w*)(_log|_wood|_stem|_hyphae|_block|(?<!_)wood)(\w*)_stripped(\w*)/
-/** 樹皮を剥いだものがない木 */
-const NOT_STRIPPED = /^(?!stripped_)([a-z_]+)(_log|_wood|_stem|_hyphae|(?<!bioshroom)_block)(([a-z_]+)(?<!_stripped))?$/
+/** 木の名前を、木の種類（`oak`）・終わり（`_log`）・残りに分ける。終わりが2つ以上あれば、後のもの */
+const WOOD_NAME = /^(\w*[^\W_])(_?wood|_(?:log|stem|hyphae|block))(\w*)$/
+/** 樹皮を剥いだものがない木。`livingwood` のような名前と、数字の入った名前は使わない */
+const PLAIN_WOOD_NAME = /^([a-z_]*[a-z])(_(?:wood|log|stem|hyphae|block))[a-z_]*$/
 
 /** 板材の名前が原木の名前と違う木 */
 const MISMATCHED_WOOD: Readonly<Record<string, string>> = {
@@ -47,14 +45,22 @@ function readWood(ns: string, path: string, items: ReadonlySet<string>): Wood | 
     const name = `${ns}:${base}${kind === 'wood' ? 'wood' : ''}`
     return { unstripped, plankBase: MISMATCHED_WOOD[name] ?? name, planks: kind.includes('block') ? 3 : 6 }
   }
-  const prefix = STRIPPED_PREFIX.exec(path)
-  if (prefix) return wood(prefix[2], prefix[3], `${ns}:${prefix[1] ?? ''}${prefix[2]}${prefix[3]}`)
-  const suffix = STRIPPED_SUFFIX.exec(path)
-  if (suffix) return wood(suffix[1], suffix[2], `${ns}:${suffix[1]}${suffix[2]}${suffix[3]}${suffix[4]}`)
+  // `stripped_oak_log`。前に付いた言葉は、剥ぐ前の木の名前にも残る
+  const mark = path.startsWith('stripped_') ? 0 : path.lastIndexOf('stripped_')
+  if (mark >= 0) {
+    const bare = path.slice(mark + 'stripped_'.length)
+    const found = WOOD_NAME.exec(bare)
+    if (found?.[3] === '') return wood(found[1], found[2], `${ns}:${path.slice(0, mark)}${bare}`)
+  }
+  // `oak_log_stripped`
+  const tail = path.lastIndexOf('_stripped')
+  const found = tail < 0 ? null : WOOD_NAME.exec(path.slice(0, tail))
+  if (found) return wood(found[1], found[2], `${ns}:${path.slice(0, tail)}${path.slice(tail + '_stripped'.length)}`)
   // 樹皮を剥いだものがあれば、板材にするのは剥いだもののほうだけ
   if (items.has(`${ns}:stripped_${path}`) || items.has(`${ns}:${path}_stripped`)) return null
-  const plain = NOT_STRIPPED.exec(path)
-  return plain ? wood(plain[1], plain[2], null) : null
+  const plain = path.startsWith('stripped_') ? null : PLAIN_WOOD_NAME.exec(path)
+  // キノコの `bioshroom_block` は、板材にしない
+  return plain && !(plain[1].endsWith('bioshroom') && plain[2] === '_block') ? wood(plain[1], plain[2], null) : null
 }
 
 /** Create 6 が起動のときに作るレシピとタグ。Create 6 がなければ空 */
