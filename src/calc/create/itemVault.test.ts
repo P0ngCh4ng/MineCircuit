@@ -92,7 +92,7 @@ describe('TP-VAULT-FORM（動き出す順）', () => {
   const ascending = (fx: BlueprintFixture) => [...vaults(fx)].sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0])
   const descending = (fx: BlueprintFixture) => ascending(fx).reverse()
 
-  it('[TP-VAULT-FORM] 一番大きい角から動くと、負の向きへ探して、数の多い角から組む（同じ数は PriorityQueue の順）', () => {
+  it('[TP-VAULT-FORM] 一番大きい角から動くと、負の向きへ探して、数の多い角から組む（同じ数の順も決まっている）', () => {
     // 幅 1 の 7 個（x）。x=6 から探すと、数 3 の角が並び、待ち行列は x=4、x=0 の順に取り出す
     const line = blueprintFixture().fill([0, 0, 0], [6, 0, 0], VAULT, props('x'))
     expect(groupsIn(line, descending(line))).toEqual([['0,0,0', '1,0,0', '2,0,0'], ['3,0,0'], ['4,0,0', '5,0,0', '6,0,0']])

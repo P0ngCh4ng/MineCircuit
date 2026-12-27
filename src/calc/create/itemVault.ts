@@ -130,53 +130,48 @@ function savedControllers(bp: Blueprint, members: readonly Vec3[]): Map<string, 
   return controllers
 }
 
-/** java.util.PriorityQueue と同じ順で取り出す、数の多い順の待ち行列（ConnectivityHandler.makeCreationQueue） */
-class CreationQueue {
-  private readonly heap: [number, Part][] = []
+/**
+ * 数の多い順に取り出す入れ物。同じ数のときの順も TP-VAULT-FORM の決まりにそろえる。
+ * 番号 i の子は 2i+1（左）と 2i+2（右）で、親の数は子の数より小さくならない。数が同じなら入れ替えない
+ */
+class LargestFirst {
+  private readonly entries: { readonly amount: number; readonly part: Part }[] = []
 
   get size(): number {
-    return this.heap.length
+    return this.entries.length
   }
 
-  // 比べ方は (one, two) -> two.amount - one.amount
-  private static cmp(a: [number, Part], b: [number, Part]): number {
-    return b[0] - a[0]
-  }
-
-  add(x: [number, Part]): void {
-    const q = this.heap
-    let k = q.length
-    q.push(x)
-    while (k > 0) {
-      const parent = (k - 1) >>> 1
-      const e = q[parent]!
-      if (CreationQueue.cmp(x, e) >= 0) break
-      q[k] = e
-      k = parent
+  /** 最後の番号に入れ、親より多い間だけ、親と入れ替える */
+  add(amount: number, part: Part): void {
+    this.entries.push({ amount, part })
+    for (let i = this.entries.length - 1; i > 0; ) {
+      const parent = Math.floor((i - 1) / 2)
+      if (!this.swapIfLarger(i, parent)) return
+      i = parent
     }
-    q[k] = x
   }
 
-  poll(): Part {
-    const q = this.heap
-    const result = q[0]!
-    const x = q.pop()!
-    const n = q.length
-    if (n > 0) {
-      let k = 0
-      const half = n >>> 1
-      while (k < half) {
-        let child = 2 * k + 1
-        let c = q[child]!
-        const right = child + 1
-        if (right < n && CreationQueue.cmp(c, q[right]!) > 0) c = q[(child = right)]!
-        if (CreationQueue.cmp(x, c) <= 0) break
-        q[k] = c
-        k = child
-      }
-      q[k] = x
+  /** 番号 0 を取り出す。最後の番号のものを 0 に移し、子の方が多い間だけ、多い方の子（同じなら左）と入れ替える */
+  takeLargest(): Part {
+    const last = this.entries.length - 1
+    ;[this.entries[0], this.entries[last]] = [this.entries[last]!, this.entries[0]!]
+    const { part } = this.entries.pop()!
+    for (let i = 0; ; ) {
+      const left = 2 * i + 1
+      const child = this.amountAt(left + 1) > this.amountAt(left) ? left + 1 : left
+      if (!this.swapIfLarger(child, i)) return part
+      i = child
     }
-    return result[1]
+  }
+
+  private amountAt(i: number): number {
+    return this.entries[i]?.amount ?? 0
+  }
+
+  private swapIfLarger(child: number, parent: number): boolean {
+    if (this.amountAt(child) <= this.amountAt(parent)) return false
+    ;[this.entries[child], this.entries[parent]] = [this.entries[parent]!, this.entries[child]!]
+    return true
   }
 }
 
@@ -218,7 +213,7 @@ class VaultFormer {
   }
 
   private formMulti(start: Part): void {
-    const queue = new CreationQueue()
+    const queue = new LargestFirst()
     const cache = new Map<string, Part | null>()
     const visited = new Set<string>()
     const minY = start.pos[1] - SEARCH_DEPTH
@@ -228,7 +223,7 @@ class VaultFormer {
       if (visited.has(key(part.pos))) continue
       visited.add(key(part.pos))
       const amount = this.tryToForm(part, cache, true)
-      if (amount > 1) queue.add([amount, part])
+      if (amount > 1) queue.add(amount, part)
       // x・y・z の負の向きの隣へ（Iterate.axes の順）
       for (const d of [
         [-1, 0, 0],
@@ -243,7 +238,7 @@ class VaultFormer {
     }
     visited.clear()
     while (queue.size > 0) {
-      const part = queue.poll()
+      const part = queue.takeLargest()
       /* v8 ignore next -- 待ち行列には同じ金庫を1度しか入れない（ゲームの処理と同じく調べておく） */
       if (visited.has(key(part.pos))) continue
       visited.add(key(part.pos))
