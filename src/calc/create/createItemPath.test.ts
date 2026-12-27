@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { blueprintFixture, type BlueprintFixture } from '../../../tests/fixtures/blueprintFixture'
-import { nbt, type NbtCompound } from '../../domain/nbt'
+import { nbt, type NbtCompound, type RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
 import { AssumptionLog } from '../assumptionLog'
@@ -363,7 +363,7 @@ describe('物の通り道', () => {
     expect(messages(log)).toContain('物は1個ずつ流れるとしたので、安山岩のトンネルは横へ分けずに素通りする')
   })
 
-  it('[TP-HOPPER] ホッパー：上の入れ物から吸い込み、8 tick 止まって facing の先へ。止まっていれば溜まる。2.5 個/秒を超えたら出す（#233）', () => {
+  it('[TP-HOPPER] ホッパー：上の入れ物から吸い込み、8 tick 止まって facing の先へ。止まっていれば、直接入れた物が溜まる。2.5 個/秒を超えたら出す（#233）', () => {
     const fx = (enabled: string) =>
       blueprintFixture({ size: [2, 2, 1] })
         .place([0, 1, 0], 'minecraft:chest', chest)
@@ -374,7 +374,7 @@ describe('物の通り道', () => {
     expect(result.moves.find((m) => m.to.join(',') === '0,0,0')).toMatchObject({ from: [0, 1, 0], seconds: 0, hold: 0.4 })
     expect(at(result, '0,0,0')?.notes).toContain('ホッパーが送れるのは 2.5 個/秒まで。届く数はこれより多い')
 
-    const off = trace(fx('false'), [port([0, 1, 0], 'minecraft:stone')]).result
+    const off = trace(fx('false'), [port([0, 0, 0], 'minecraft:stone')]).result
     expect(sinkOf(off, '0,0,0', 'minecraft:stone')).toBe(1)
     expect(at(off, '1,0,0')).toBeUndefined()
   })
@@ -1305,22 +1305,75 @@ describe('物の通り道の分かれ道（#237）', () => {
     expect(sinkOf(result, '4,0,2', 'minecraft:stripped_oak_log')).toBe(0.2)
   })
 
-  it('[TP-BLOCK-BASIN] 上に機械のないベイスンは入れ物。止まった機械なら止まる。出す先が空気なら溜まる（仮定）', () => {
+  it('[TP-BLOCK-BASIN] 上に機械のないベイスンは入れ物。止まった機械なら止まる。出す先が空気なら溜まる', () => {
     const fx = blueprintFixture()
       .place([0, 0, 0], 'create:basin', { facing: 'down' })
       .place([2, 0, 0], 'create:basin', { facing: 'down' })
       .place([2, 2, 0], 'create:mechanical_mixer')
       .place([4, 1, 0], 'create:basin', { facing: 'east' })
       .place([4, 3, 0], 'create:mechanical_press', { facing: 'north' })
-    const { result, log } = trace(
+    const { result } = trace(
       fx,
       [port([0, 0, 0], 'minecraft:stone'), port([2, 0, 0], 'minecraft:andesite', 0.1), port([4, 1, 0], 'minecraft:flint', 0.1)],
       { '4,3,0': 256 },
     )
     expect(sinkOf(result, '0,0,0', 'minecraft:stone')).toBe(1)
     expect(at(result, '2,0,0')?.notes).toContain('上の機械が止まっているので、物はここで止まる')
-    expect(at(result, '4,1,0')?.sinks).toEqual([{ item: 'minecraft:granite', rate: 0.1, source: 'assumed' }])
-    expect(messages(log)).toContain('ベイスンの出す先に入れ物がないので、できた物はベイスンに溜まるとした')
+    expect(at(result, '4,1,0')?.sinks).toEqual([expect.objectContaining({ item: 'minecraft:granite', rate: 0.1 })])
+    expect(at(result, '4,1,0')?.notes).toContain('保存した出口の向き（east）の先は、ベイスンから物を受け取らないので、できた物はベイスンに残る')
+  })
+
+  it('[TP-BASIN-SPOUT] ベイスンは、隣が空いていて、その下のブロックが受け取る向きへ出す。手で選んだ向きが先、閉じた向きには出さない', () => {
+    const run = (facing: string, place: (fx: BlueprintFixture) => void, data?: RawNbt, speeds: Record<string, number> = {}) => {
+      const fx = blueprintFixture({ size: [3, 4, 3] })
+        .place([1, 1, 1], 'create:basin', { facing }, data)
+        .place([1, 3, 1], 'create:mechanical_press', { facing: 'north' })
+      place(fx)
+      const { result } = trace(fx, [port([1, 1, 1], 'minecraft:flint', 0.1)], { '1,3,1': 256, ...speeds })
+      const spots = { east: '2,0,1', south: '1,0,2', west: '0,0,1', north: '1,0,0' }
+      const out = Object.entries(spots).find(([, p]) => (at(result, p)?.arrivals.length ?? 0) > 0)?.[0] ?? null
+      return { out, notes: at(result, '1,1,1')?.notes ?? [] }
+    }
+    const depots = (fx: BlueprintFixture) => void fx.place([2, 0, 1], 'create:depot').place([1, 0, 2], 'create:depot')
+    const names = (key: string, value: string | string[]) =>
+      nbt.compound({ [key]: typeof value === 'string' ? nbt.string(value) : nbt.list('string', value.map((v) => nbt.string(v))) })
+    // 出口なしで保存していても、出せる向きのうち、順の最後（東）へ
+    expect(run('down', depots).out).toBe('east')
+    expect(run('down', depots).notes).toContain('保存した状態（出口なし）ではなく、周りのブロックから決めた向き（east）へ出す')
+    expect(run('south', depots, names('PreferredSpoutput', 'SOUTH')).out).toBe('south')
+    // 選んだ向きに出せなければ、ほかの向きへ
+    expect(run('down', depots, names('PreferredSpoutput', 'NORTH')).out).toBe('east')
+    expect(run('down', depots, names('DisabledSpoutput', ['EAST'])).out).toBe('south')
+    expect(run('down', depots, names('DisabledSpoutput', ['EAST', 'SOUTH'])).out).toBe(null)
+    // 隣がふさがっている。保存した向きなら、形の分からないブロックは空いているとみなす
+    const blocked = (id: string, props = {}) => (fx: BlueprintFixture) => void fx.place([2, 0, 1], 'create:depot').place([2, 1, 1], id, props)
+    expect(run('down', blocked('othermod:rail')).out).toBe(null)
+    expect(run('east', blocked('othermod:rail')).out).toBe('east')
+    // 隣のファンネルは、ベイスンと反対を向いていなければ通す
+    expect(run('down', blocked('create:andesite_funnel', { facing: 'east', extracting: 'false' })).out).toBe(null)
+    expect(run('down', blocked('create:andesite_belt_funnel', { facing: 'north', shape: 'pulling' })).out).toBe('east')
+    // チェストには出さない。止まっているベルトには口を向ける
+    expect(run('east', (fx) => void fx.place([2, 0, 1], 'minecraft:chest')).out).toBe(null)
+    expect(run('east', (fx) => void fx.place([2, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: 'start' })).out).toBe('east')
+  })
+
+  it('[TP-HOPPER] 信号で止まっているホッパーは、上の入れ物から吸い込まず、放り出された物も拾わない', () => {
+    const fx = (enabled: string) =>
+      blueprintFixture()
+        .place([0, 1, 0], 'minecraft:chest')
+        .place([0, 0, 0], 'minecraft:hopper', { facing: 'down', enabled })
+        .place([2, 0, 0], 'create:mechanical_saw', { facing: 'up', axis_along_first: 'false' })
+        .place([3, 0, 0], 'minecraft:hopper', { facing: 'down', enabled })
+    const run = (enabled: string) => trace(fx(enabled), [port([0, 1, 0], 'minecraft:stone'), port([2, 0, 0], 'minecraft:oak_log')], { '2,0,0': 64 }).result
+    expect(at(run('true'), '0,0,0')?.arrivals).toHaveLength(1)
+    expect(at(run('true'), '3,0,0')?.arrivals).toHaveLength(1)
+    expect(at(run('false'), '0,0,0')).toBeUndefined()
+    expect(at(run('false'), '3,0,0')).toBeUndefined()
+    expect(sinkOf(run('false'), '0,1,0', 'minecraft:stone')).toBe(1)
+    // ベルトの端から放り出された物も拾わない
+    const line = belt(blueprintFixture({ size: [3, 1, 1] }), 0, 0, [0, 1], 'east').place([2, 0, 0], 'minecraft:hopper', { facing: 'down', enabled: 'false' })
+    const end = trace(line, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': -24, '1,0,0': -24 }).result
+    expect(at(end, '1,0,0')?.notes).toContain('ホッパー（(2, 0, 0)）はレッドストーンの信号で止まっているので、ホッパーは放り出された物を拾わない')
   })
 
   it('[TP-BLOCK-FUNNEL-INSERT] 向きのない・取り出す・信号の入った・後ろに入れ物のないファンネルでは止まる', () => {
@@ -2144,6 +2197,34 @@ describe('つながりや形が壊れているブロック（#285）', () => {
       expect(sinkOf(split, '2,0,0', 'minecraft:stone'), String(scroll)).toBe(1)
       expect(sinkOf(split, '1,0,1', 'minecraft:stone'), String(scroll)).toBe(1)
     }
+  })
+
+  it('[TP-ARM-SELECT] 物を受け取らない置く点は、順番と最初を優先なら飛ばし、必ず順番ならアームが止まる', () => {
+    const run = (scroll: number, block: string, item: string, props: Record<string, string> = {}) => {
+      const point = (at: [number, number, number], type: string, mode: string) =>
+        nbt.compound({ Type: nbt.string(type), Pos: nbt.intArray(at), Mode: nbt.string(mode) })
+      const points = [
+        point([-1, 0, 0], 'create:depot', 'TAKE'),
+        point([1, 0, 0], `create:${block}`, 'DEPOSIT'),
+        point([0, 0, 1], 'create:depot', 'DEPOSIT'),
+      ]
+      const fx = blueprintFixture()
+        .place([1, 0, 0], 'create:mechanical_arm', nbt.compound({ InteractionPoints: nbt.list('compound', points), ScrollValue: nbt.int(scroll) }))
+        .place([0, 0, 0], 'create:depot')
+        .place([2, 0, 0], `minecraft:${block}`, props)
+        .place([1, 0, 1], 'create:depot')
+      return trace(fx, [port([0, 0, 0], item)], { '1,0,0': 64 }).result
+    }
+    for (const scroll of [0, 2]) {
+      expect(sinkOf(run(scroll, 'respawn_anchor', 'minecraft:stone'), '1,0,1', 'minecraft:stone')).toBe(1)
+      expect(sinkOf(run(scroll, 'respawn_anchor', 'minecraft:glowstone', { charges: '4' }), '1,0,1', 'minecraft:glowstone')).toBe(1)
+      expect(sinkOf(run(scroll, 'composter', 'minecraft:stone'), '1,0,1', 'minecraft:stone')).toBe(1)
+    }
+    // 充填の書かれていないリスポーンアンカーは、空とみなす
+    expect(sinkOf(run(0, 'respawn_anchor', 'minecraft:glowstone'), '1,0,1', 'minecraft:glowstone')).toBe(0.5)
+    const forced = run(1, 'respawn_anchor', 'minecraft:stone')
+    expect(at(forced, '1,0,1')).toBeUndefined()
+    expect(sinkOf(forced, '0,0,0', 'minecraft:stone')).toBe(1)
   })
 
   it('[TP-TUNNEL-CASING] ケースのないベルトの上のトンネルは、ないものとしてたどる', () => {

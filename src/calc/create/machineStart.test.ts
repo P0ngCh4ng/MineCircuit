@@ -1,7 +1,7 @@
 // 機械が処理を始める条件（docs/create-throughput.md「機械が処理を始める条件」。#283）
 import { describe, expect, it } from 'vitest'
 import { blueprintFixture, state, type BlueprintFixture } from '../../../tests/fixtures/blueprintFixture'
-import { nbt, type NbtCompound } from '../../domain/nbt'
+import { nbt, type NbtCompound, type NbtTag } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { HeatRequirement, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { AssumptionLog } from '../assumptionLog'
@@ -234,6 +234,49 @@ describe('ベイスンの条件', () => {
     const outside = trace(edge, [port([0, 1, 0], 'minecraft:sand')], speeds, book(idOnly))
     expect(used(outside.result, '0,1,0')).toBe('create:mixing/clay')
     expect(messages(outside.log)).toContain('ベイスンの管が設計図の外へ続くので、レシピ create:mixing/clay の液体の材料は、外から入り続けるとした')
+  })
+
+  it('[TP-BURNER-FED] デプロイヤーが手に持つ燃料と、デプロイヤーに届く燃料で、くすぶるバーナーが熱くなる', () => {
+    const heated = { ...recipe('create:mixing/glass', 'mixing', 'minecraft:sand', 'minecraft:glass'), heat: 'heated' as const }
+    const cake = { ...heated, id: 'create:mixing/cake', heat: 'superheated' as const }
+    const hand = (item: string, more: Record<string, NbtTag> = {}) =>
+      nbt.compound({ Mode: nbt.string('USE'), Powered: nbt.byte(0), HeldItem: nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) }), ...more })
+    // 東から西を向いたデプロイヤー (2,0,0) が、バーナー (0,0,0) に手の物を使う
+    const run = (be: NbtCompound, r: ProcessingRecipe, o: { blaze?: string; burnerBe?: NbtCompound; rpm?: number; ports?: VirtualPort[]; facing?: string; tags?: Record<string, string[]> } = {}) => {
+      const fx = basinRig(burner(o.blaze ?? 'smouldering', o.burnerBe)).place([2, 0, 0], 'create:deployer', { facing: o.facing ?? 'west', axis_along_first: 'false' }, be)
+      return trace(fx, [port([0, 1, 0], 'minecraft:sand'), ...(o.ports ?? [])], { ...speeds, '2,0,0': o.rpm ?? 16 }, { ...book(r), itemTags: o.tags ?? {} })
+    }
+    const coal = run(hand('minecraft:coal'), heated)
+    expect(used(coal.result, '0,1,0')).toBe(heated.id)
+    expect(messages(coal.log)).toContain('デプロイヤーの手の minecraft:coal は燃料になり、なくならないとした')
+    expect(messages(coal.log)).toContain('ベイスンの下のブレイズバーナーに、燃料を入れ続けるとした')
+    expect(used(run(hand('minecraft:coal'), cake).result, '0,1,0')).toBeUndefined()
+    expect(used(run(hand('create:blaze_cake'), cake).result, '0,1,0')).toBe(cake.id)
+    expect(used(run(hand('a:fuel'), cake, { tags: { 'create:blaze_burner_fuel/special': ['a:fuel'] } }).result, '0,1,0')).toBe(cake.id)
+    // 止まっている・叩く設定・信号・手が空・向きが違う・ブレイズがいない・燃料の切れないバーナー
+    expect(used(run(hand('minecraft:coal'), heated, { rpm: 0 }).result, '0,1,0')).toBeUndefined()
+    expect(used(run(hand('minecraft:coal', { Mode: nbt.string('PUNCH') }), heated).result, '0,1,0')).toBeUndefined()
+    expect(used(run(hand('minecraft:coal', { Powered: nbt.byte(1) }), heated).result, '0,1,0')).toBeUndefined()
+    expect(used(run(hand('minecraft:air'), heated).result, '0,1,0')).toBeUndefined()
+    expect(used(run(hand('minecraft:coal'), heated, { facing: 'east' }).result, '0,1,0')).toBeUndefined()
+    expect(used(run(hand('minecraft:coal'), heated, { blaze: 'none' }).result, '0,1,0')).toBeUndefined()
+    expect(used(run(hand('create:blaze_cake'), cake, { blaze: 'kindled', burnerBe: fuel(0, true) }).result, '0,1,0')).toBeUndefined()
+    // 保存した燃料の方が強ければ、そのまま
+    expect(used(run(hand('minecraft:coal'), cake, { blaze: 'seething', burnerBe: fuel(2) }).result, '0,1,0')).toBe(cake.id)
+    // 手は空で、物の入口から届く。強い燃料が1つでも届けば、強く熱する
+    const empty = hand('minecraft:air')
+    expect(used(run(empty, heated, { ports: [port([2, 0, 0], 'minecraft:coal')] }).result, '0,1,0')).toBe(heated.id)
+    for (const items of [
+      ['minecraft:coal', 'create:blaze_cake'],
+      ['create:blaze_cake', 'minecraft:coal'],
+    ]) {
+      expect(used(run(empty, cake, { ports: items.map((i) => port([2, 0, 0], i)) }).result, '0,1,0')).toBe(cake.id)
+    }
+    // 扇風機の風は、燃料の入るバーナーで焼く風になる
+    const fan = blueprintFixture({ size: [4, 1, 3] }).place([0, 0, 0], 'create:encased_fan', { facing: 'east' }).place([1, 0, 0], 'create:blaze_burner', { blaze: 'smouldering', facing: 'north' })
+    const kinds = (fed: 'kindled' | null) => [...findFanCurrents(fan.toBlueprint(), () => 64, undefined, () => fed).fuelAssumedBurners]
+    expect(kinds('kindled')).toEqual([[1, 0, 0]])
+    expect(kinds(null)).toEqual([])
   })
 
   it('[TP-BASIN-FILTER] ベイスンのフィルターに、できる物が合わなければ止まる', () => {
