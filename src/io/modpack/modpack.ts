@@ -36,7 +36,8 @@ export interface ModpackProblem {
 type RecipeSource = Partial<TagFileSet> & { readonly recipes?: readonly ProcessingRecipe[] }
 
 /**
- * レシピとタグを重ねる順（優先度の低い順）。Minecraft 本体の jar → NeoForge・Forge の jar → jar（名前順）→ データパック（TP-RECIPE-DATAPACKS。#334）。
+ * レシピとタグを重ねる順（優先度の低い順）。Minecraft 本体の jar → NeoForge・Forge の jar
+ * → Mod が起動のときに作るもの（TP-RECIPE-RUNTIME）→ jar（名前順）→ データパック（TP-RECIPE-DATAPACKS。#334）。
  * kubejs/data/ は、データパックの kubejsIndex 番目の前に入れる（データパックがなければいちばん上）
  */
 function recipeSourceOrder(
@@ -51,7 +52,7 @@ function recipeSourceOrder(
 
 /**
  * スクリプトを当てはめる前のレシピとタグ（アイテム・ブロック・液体）。
- * レシピは Minecraft 本体の jar → NeoForge・Forge の jar → jar（名前順）→ データパックと kubejs/data/（recipeSourceOrder）の順に、同じ ID なら後のものを使う
+ * レシピは Minecraft 本体の jar → NeoForge・Forge の jar → Mod が起動のときに作るもの → jar（名前順）→ データパックと kubejs/data/（recipeSourceOrder）の順に、同じ ID なら後のものを使う
  * （本体の jar から読むのは、扇風機に使う料理のレシピ。#235）。
  * タグは種類ごとに、同じ順にまとめる（入れ子はたどらない。#310）
  */
@@ -61,7 +62,7 @@ export function baseRecipeSources(
   kubejsRecipes: (Pick<KubeJsRecipes, 'recipes'> & Partial<TagFileSet>) | null,
   dataPacks: Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> | null = null,
 ): { recipes: ProcessingRecipe[] } & TagFileSet {
-  const sources = recipeSourceOrder([vanilla?.assets?.summary, vanilla?.loader, ...summaries], dataPacks, kubejsRecipes)
+  const sources = recipeSourceOrder([vanilla?.assets?.summary, vanilla?.loader, vanilla?.runtime, ...summaries], dataPacks, kubejsRecipes)
   const merge = (pick: (t: Partial<TagFileSet>) => ItemTagFiles | undefined): ItemTagFiles =>
     sources.reduce<ItemTagFiles>((all, t) => {
       const tags = t ? pick(t) : undefined
@@ -92,7 +93,7 @@ export function recipeOrderInfo(
   if (!base) return { minecraft, kubejs, files: null }
   const singular = minecraft === null ? null : isAtLeast121(minecraft)
   const ids = new Set<string>()
-  for (const files of [base, vanilla?.loader?.recipeFiles, ...summaries.map((s) => s.recipeFiles), ...dataPackFiles, kubejsFiles]) {
+  for (const files of [base, vanilla?.loader?.recipeFiles, vanilla?.runtime?.recipeFiles, ...summaries.map((s) => s.recipeFiles), ...dataPackFiles, kubejsFiles]) {
     if (!files) continue
     if (singular !== false) for (const id of files.recipe) ids.add(id)
     if (singular !== true) for (const id of files.recipes) ids.add(id)

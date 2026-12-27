@@ -19,6 +19,7 @@ import { FileNotFoundError, isDirectoryEntry, type FileSource } from '../fileSou
 import { parseLenientJson, pickNames, type JarSummary, type LangTable } from './jarScanner'
 import { guessMinecraftVersion } from './minecraftVersionGuess'
 import type { ModInfo } from './modMetadata'
+import type { RuntimeRecipeSource } from './recipes'
 
 /** 本体の jar の場所 */
 export interface ClientJarLocation {
@@ -65,6 +66,8 @@ export interface VanillaLoadResult {
   readonly assets: VanillaAssets | null
   /** NeoForge・Forge の jar を読んだ結果（loaderJar.ts）。使うのはレシピとタグだけ。見つからなければ省略 */
   readonly loader?: JarSummary
+  /** Mod が起動のときに作るレシピとタグ（TP-RECIPE-RUNTIME）。jar にはない */
+  readonly runtime?: RuntimeRecipeSource
 }
 
 /** 版の名前の形（`1.20.1`、`1.21`） */

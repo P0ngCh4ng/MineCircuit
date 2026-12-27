@@ -189,6 +189,10 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-DEPLOYER-HELD': tp('kinetics/deployer/BeltDeployerCallbacks.java の activate（shouldKeepHeldItem・Unbreakable）、ItemApplicationRecipe.java（keepHeldItem・keep_held_item）、DeployerBlockEntity.java の tick（filtering.test）'),
   // レシピの読む場所
   'TP-RECIPE-SOURCES': tp('Minecraft のデータパックの読み込み（data/<ns>/recipes/、1.21 は recipe/）と KubeJS の kubejs/data/'),
+  'TP-RECIPE-RUNTIME': tp(
+    'Create 6.0.10 の foundation/data/RuntimeDataGenerator（insertIntoPack・cuttingRecipes・washingRecipes）と CommonEvents.addPackFinders。jar のクラスファイルを読んだ。画面なしのサーバーのログの数（157）と、ソーの結果',
+    ABD,
+  ),
   'TP-RECIPE-DATAPACKS': tp('Minecraft 1.18.2・1.21.1 の MinecraftServer.configurePackRepository・FolderRepositorySource、NeoForge 21.1 の ResourcePackLoader、OpenLoader 21.1.5 の OpenLoaderRepositorySource、KubeJS 1802 の ServerScriptManager・2101 の KubeFileResourcePack.findAfterModsIndex。利用者の PC の jar のクラスファイルを読んだ'),
   'TP-RECIPE-TIME-FIELD': tp('foundation/recipe（0.5.1 は ProcessingRecipeSerializer の processingTime、6.0 は processing_time）（Fabric 0.5.1-f の 730774c で確かめた）'),
   'TP-RECIPE-INGREDIENTS': tp('foundation/recipe の材料の読み方、NeoForge の CompoundIngredient（6.0）（Fabric 0.5.1-f の 730774c で確かめた）'),

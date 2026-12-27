@@ -6,6 +6,7 @@
 // deploying・item_application・sandpaper_polishing はデプロイヤー（#308。docs/create-throughput.md の TP-DEPLOYER-RECIPE）。
 // sequenced_assembly は組み立て工程。段のレシピも読む（#308。TP-SEQ-READ）。
 
+import { createRuntimeRecipes } from './createRuntimeRecipes'
 import { craftingJsonFromScript, snakeCase } from '../kubejsScripts/scriptRecipes'
 import { scriptTicks, type ScriptTimeRules } from '../kubejsScripts/scriptTime'
 import { kubejsVersionLine } from '../kubejsScripts/scriptTypes'
@@ -646,6 +647,7 @@ export const CREATE_RECIPES: RecipeFormat = {
   namespace: 'create',
   types: CREATE_RECIPE_TYPES,
   read,
+  runtime: createRuntimeRecipes,
   script: {
     builder,
     prefixedNames: true,

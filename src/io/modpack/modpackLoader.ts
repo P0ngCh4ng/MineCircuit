@@ -31,7 +31,7 @@ import { KUBEJS_DATA_DIR, KUBEJS_SERVER_DIR, readKubeJsRecipes } from './kubejsR
 import { orderScripts, readScriptFolder, usesGlobal } from './kubejsScripts/scriptFiles'
 import { kubejsFluidBucket, registryKey, type ScriptRegistry, type ScriptRunner, type ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { emptyItemData } from './itemData'
-import { emptyRecipeFileIds } from './recipes'
+import { emptyRecipeFileIds, runtimeRecipes } from './recipes'
 import { findLangPacks, hasNames, langPackFromSummary, readFolderLangPack, type LangPack, type LangPackLocation } from './langPacks'
 import { findLoaderJar, packLoader } from './loaderJar'
 import { baseRecipeSources, Modpack, type ModpackProblem } from './modpack'
@@ -184,16 +184,14 @@ function itemModelId(path: string): string | null {
 }
 
 /**
- * タグの `getObjectIds()` に使う、登録にある ID の手がかり（TP-KJS-TAGS。#344）。complete は、どの jar も読めたか（読めない jar があれば null）。
+ * タグの `getObjectIds()`（TP-KJS-TAGS。#344）と、Mod が起動のときに作るレシピ（TP-RECIPE-RUNTIME。#376）に使う、登録にある ID の手がかり。
  * vanilla は本体の jar（読めなければ null。本体の液体も登録にあるとは言えない）
  */
 export function scriptRegistryOf(
   summaries: readonly RegistrySource[],
   vanilla: RegistrySource | null,
   kubejs: Pick<KubeJsStartup, 'namespaces' | 'blocks'>,
-  complete: boolean,
-): ScriptRegistry | null {
-  if (!complete) return null
+): ScriptRegistry {
   const namespaces = new Set(['minecraft', ...kubejs.namespaces])
   const items = new Set<string>()
   const blocks = new Set<string>()
@@ -304,13 +302,17 @@ export class ModpackLoader {
     this.onProgress?.({ done: total - 1, total, fromCache, current: 'Minecraft 本体' })
     const vanilla = await this.loadVanilla(summaries, problems)
     if (vanilla.cached) fromCache++
-    const base = await this.withLoaderJar(vanilla.result, summaries, problems)
+    const withLoader = await this.withLoaderJar(vanilla.result, summaries, problems)
+    // 読めない jar があっても、ほかの jar で登録にあると分かる物からは作る
+    const known = scriptRegistryOf(summaries, withLoader.assets?.summary ?? null, kubejs)
+    const runtime = runtimeRecipes({ modVersions: modVersionsOf(summaries), items: new Set([...known.items, ...known.blocks]) })
+    const base: VanillaLoadResult = runtime.recipes.length > 0 ? { ...withLoader, runtime } : withLoader
 
     this.throwIfAborted()
     const dataPacks = await this.loadDataPacks(summaries, base, problems)
 
     this.throwIfAborted()
-    const registry = scriptRegistryOf(summaries, base.assets?.summary ?? null, kubejs, summaries.length === jars.length)
+    const registry = summaries.length === jars.length ? known : null
     const scripts = await this.runScripts(summaries, base, kubejsRecipes, dataPacks, registry, problems, () =>
       this.onProgress?.({ done: total - 1, total, fromCache, current: 'KubeJS のスクリプト' }),
     )

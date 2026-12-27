@@ -274,10 +274,13 @@ describe('ModpackLoader（jar の外の翻訳）', () => {
 
   it('zip のリソースパックは jar と同じく保存し、変わっていなければ読み直さない', async () => {
     const cache = new MemoryJarCache()
+    // zip には作った時刻が入り、作り直すと中身が変わることがあるので、1回だけ作る
+    const jar = gearJar()
+    const zip = fakeResourcePackZip({ lang: { gears: { ja_jp: { 'block.gears.gear': 'パック' } } } })
     const make = () =>
       new MemoryFileSource([
-        ['mods/a.jar', gearJar()],
-        ['resourcepacks/ja.zip', fakeResourcePackZip({ lang: { gears: { ja_jp: { 'block.gears.gear': 'パック' } } } })],
+        ['mods/a.jar', jar],
+        ['resourcepacks/ja.zip', zip],
       ])
     const first = countingScanner()
     await new ModpackLoader(make(), { cache, scan: first.scan }).load()
@@ -415,16 +418,14 @@ describe('scriptRegistryOf（#344）', () => {
   const kubejs = { namespaces: ['astral'], blocks: [{ id: 'astral:coil', textures: {} as never, model: null }] }
 
   it('[TP-KJS-TAGS] 翻訳のキー・アイテムのモデル・ブロックの状態の定義・KubeJS のブロックと、本体の液体から、登録にある ID を集める', () => {
-    expect(scriptRegistryOf([jar], vanilla, kubejs, true)).toEqual({
+    expect(scriptRegistryOf([jar], vanilla, kubejs)).toEqual({
       namespaces: ['astral', 'create', 'flywheel', 'minecraft'],
       items: ['create:shaft_item', 'create:sub.part', 'create:wrench', 'create:x.y', 'minecraft:stick'],
       blocks: ['astral:coil', 'create:a.b', 'create:shaft', 'minecraft:stone'],
       fluids: ['create:honey', 'minecraft:empty', 'minecraft:flowing_lava', 'minecraft:flowing_water', 'minecraft:lava', 'minecraft:water'],
     })
     // 本体の jar を読めなければ、本体の液体も入れない
-    expect(scriptRegistryOf([jar], null, kubejs, true)?.fluids).toEqual(['create:honey'])
-    // 読めない jar があれば null
-    expect(scriptRegistryOf([jar], vanilla, kubejs, false)).toBeNull()
+    expect(scriptRegistryOf([jar], null, kubejs).fluids).toEqual(['create:honey'])
   })
 })
 

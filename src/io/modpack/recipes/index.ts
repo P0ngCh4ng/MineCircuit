@@ -5,7 +5,15 @@ import { BIG_CANNONS_RECIPES, CREATE_ADDITION_RECIPES, ESTROGEN_RECIPES } from '
 import { CREATE_RECIPES } from './createRecipes'
 import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
-import { isObject, type ProcessingRecipe, type RecipeFormat, type RecipeScriptContext } from './recipeFormat'
+import type { ItemTagFiles } from '../itemTags'
+import {
+  isObject,
+  type ProcessingRecipe,
+  type RecipeFileIds,
+  type RecipeFormat,
+  type RecipeScriptContext,
+  type RuntimeRecipeContext,
+} from './recipeFormat'
 
 export * from './recipeFormat'
 
@@ -51,6 +59,25 @@ export function readRecipe(id: string, data: unknown): ProcessingRecipe | null {
   if (!isObject(data) || typeof data.type !== 'string') return null
   const found = lookup(data.type)
   return found ? withGroup(found.format.read(id, found.type, data), data) : null
+}
+
+/** Mod が起動のときに作るレシピとタグ（TP-RECIPE-RUNTIME）。jar から読んだものと同じ形 */
+export interface RuntimeRecipeSource {
+  readonly recipes: ProcessingRecipe[]
+  readonly recipeFiles: RecipeFileIds
+  readonly itemTags: ItemTagFiles
+}
+
+/** 読み方の表にある Mod が起動のときに作るレシピを集める */
+export function runtimeRecipes(context: RuntimeRecipeContext): RuntimeRecipeSource {
+  const files = RECIPE_FORMATS.flatMap((f) => (f.runtime ? [f.runtime(context)] : []))
+  const recipes = files.flatMap((f) => Object.entries(f.recipes))
+  const ids = recipes.map(([id]) => id)
+  return {
+    recipes: recipes.flatMap(([id, data]) => readRecipe(id, data) ?? []),
+    recipeFiles: { recipes: ids, recipe: ids },
+    itemTags: Object.fromEntries(files.flatMap((f) => Object.entries(f.itemTags).map(([tag, values]) => [tag, { replace: false, values }]))),
+  }
 }
 
 /** レシピの JSON の `group` を付ける（空でない文字のときだけ。KubeJS の条件の group に使う。TP-KJS-FILTERS。#342） */

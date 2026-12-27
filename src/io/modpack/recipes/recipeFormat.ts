@@ -265,6 +265,22 @@ export interface RecipeScriptApi {
   readJson?(ctx: RecipeScriptContext, id: string, type: string, data: Record<string, unknown>): ProcessingRecipe | null
 }
 
+/** 起動のときに作るレシピを決めるのに使うもの */
+export interface RuntimeRecipeContext {
+  /** Mod の ID → 版 */
+  readonly modVersions: Readonly<Record<string, string>>
+  /** 登録にあると分かるアイテムとブロックの ID */
+  readonly items: ReadonlySet<string>
+}
+
+/** Mod が起動のときに作るレシピとタグ（TP-RECIPE-RUNTIME） */
+export interface RuntimeRecipeFiles {
+  /** レシピの ID → 1.21 の形のレシピの JSON */
+  readonly recipes: Readonly<Record<string, unknown>>
+  /** アイテムのタグの名前 → 中の物の ID */
+  readonly itemTags: Readonly<Record<string, string[]>>
+}
+
 /** ある Mod（namespace）のレシピの読み方 */
 export interface RecipeFormat {
   /** 種類の ID の namespace（`create`・`minecraft`） */
@@ -275,6 +291,8 @@ export interface RecipeFormat {
   read(id: string, type: string, data: Record<string, unknown>): ProcessingRecipe | null
   /** 作り物の KubeJS でこの Mod のレシピを作る関数。なければスクリプトからは集めない */
   readonly script?: RecipeScriptApi
+  /** Mod が起動のときに、登録にある物から作るレシピ。jar にはない。なければ作らない */
+  runtime?(context: RuntimeRecipeContext): RuntimeRecipeFiles
 }
 
 /** jar・データパックの中のレシピのパス。1: namespace、2: recipes/ の下のパス（.json なし） */
