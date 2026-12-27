@@ -5,6 +5,7 @@ import { nbt, type RawNbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
 import { itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
+import { creativeTank } from './boilerFlow'
 import { fluidSource, spoutWithPump } from './jamsFluids'
 
 interface Line {
@@ -13,6 +14,8 @@ interface Line {
   /** デポに置く物 */
   readonly item: string
   readonly fluid?: 'minecraft:lava'
+  /** 液体の源の代わりに (4,2,z) に置くブロック */
+  readonly source?: (fx: BlueprintFixture, pos: Vec3) => void
   /** ポンプと液体の源の間 (3,2,z) に置くブロックと、まわり */
   readonly place: (fx: BlueprintFixture, z: number) => void
 }
@@ -68,11 +71,48 @@ const FILLS: readonly Line[] = [
   },
 ]
 
+/** 水の入ったブロックと、水が流れ出ないように囲むガラス */
+const wet = (id: string, properties: Record<string, string>) => (fx: BlueprintFixture, pos: Vec3): void => {
+  fluidSource(fx, pos, 'minecraft:water').place(pos, id, { ...properties, waterlogged: 'true' })
+}
+const block = (id: string, properties: Record<string, string>) => (fx: BlueprintFixture, pos: Vec3): void => void fx.place(pos, id, properties)
+const PANE = { north: 'true', south: 'true', east: 'true', west: 'false' }
+
+const OPEN_ENDS: readonly Omit<Line, 'z' | 'place'>[] = [
+  { label: '下付きのハーフブロックの横', item: BUCKET, source: wet('minecraft:stone_slab', { type: 'bottom' }) },
+  { label: '階段の固い面', item: BUCKET, source: wet('minecraft:stone_stairs', { facing: 'west', half: 'bottom', shape: 'straight' }) },
+  { label: '階段の固くない面', item: BUCKET, source: wet('minecraft:stone_stairs', { facing: 'east', half: 'bottom', shape: 'straight' }) },
+  { label: '開いたトラップドアの固い面', item: BUCKET, source: wet('minecraft:oak_trapdoor', { facing: 'east', half: 'bottom', open: 'true', powered: 'false' }) },
+  { label: '板ガラス', item: BUCKET, source: wet('minecraft:glass_pane', PANE) },
+  { label: '水の入った大釜（満杯）', item: BUCKET, source: block('minecraft:water_cauldron', { level: '3' }) },
+  { label: '水の入った大釜（2 段）', item: BUCKET, source: block('minecraft:water_cauldron', { level: '2' }) },
+  { label: '溶岩の入った大釜', item: BUCKET, source: block('minecraft:lava_cauldron', {}) },
+  { label: '蜜のたまった蜂の巣', item: 'minecraft:glass_bottle', source: block('minecraft:beehive', { facing: 'south', honey_level: '5' }) },
+  { label: '蜜の足りない蜂の巣', item: 'minecraft:glass_bottle', source: block('minecraft:beehive', { facing: 'south', honey_level: '4' }) },
+]
+
+const tank = (fluid: string, potion?: string, fabricFluid?: string) => (fx: BlueprintFixture, pos: Vec3): void => void creativeTank(fx, pos, fluid, potion, fabricFluid)
+
+const FLUIDS: readonly Omit<Line, 'z' | 'place'>[] = [
+  { label: 'バケツにハチミツ', item: BUCKET, source: tank('create:honey') },
+  { label: 'バケツにチョコレート', item: BUCKET, source: tank('create:chocolate') },
+  { label: 'バケツに牛乳', item: BUCKET, source: tank('minecraft:milk', undefined, 'milk:still_milk') },
+  { label: 'ガラス瓶にハチミツ', item: 'minecraft:glass_bottle', source: tank('create:honey') },
+  { label: 'ガラス瓶にお茶', item: 'minecraft:glass_bottle', source: tank('create:tea') },
+  { label: 'ガラス瓶に薬', item: 'minecraft:glass_bottle', source: tank('create:potion', 'minecraft:swiftness') },
+  { label: 'ガラス瓶に溶岩', item: 'minecraft:glass_bottle', source: tank('minecraft:lava') },
+]
+
+/** 3ブロックおきの列にし、間を液体の管にする */
+const inRows = (lines: readonly Omit<Line, 'z' | 'place'>[]): Line[] => lines.map((l, i) => ({ ...l, z: 1 + i * 3, place: pipe }))
+
 /** 列ごとに、西からデポとスパウト (1,_,z)、ポンプ (2,2,z)、間のブロック (3,2,z)、液体の源 (4,2,z) */
 function build(lines: readonly Line[]): BlueprintFixture {
-  const fx = rig().size([6, 5, 12])
-  for (const { z, fluid, place } of lines) {
-    fluidSource(spoutWithPump(fx, z, 'west', true), [4, 2, z], fluid ?? 'minecraft:water')
+  const fx = rig().size([6, 5, Math.max(...lines.map((l) => l.z)) + 2])
+  for (const { z, fluid, source, place } of lines) {
+    spoutWithPump(fx, z, 'west', true)
+    if (source) source(fx, [4, 2, z])
+    else fluidSource(fx, [4, 2, z], fluid ?? 'minecraft:water')
     place(fx, z)
   }
   return fx
@@ -96,4 +136,6 @@ export const SPOUT_LINE_RIGS: readonly TestRig[] = [
   lineRig('fluid-4-valve', '液体のバルブ：正の向きに回ると開き、負の向きなら閉じる。止まっていれば、そのまま', ['TP-SPOUT-VALVE', 'TP-SPOUT-FLUID'], VALVES, '1列目と3列目だけ、水入りバケツになるかを見る'),
   lineRig('fluid-5-smart-pipe', 'スマートな液体の管：フィルターに合う液体だけを通す', ['TP-SMART-FLUID-PIPE'], SMART_PIPES, '1列目と3列目だけ、水入りバケツになるかを見る'),
   lineRig('fluid-6-spout-items', 'スパウト：バケツとガラス瓶に入れ、入れられない物と、間がふさがった物には入れない', ['TP-SPOUT', 'TP-SPOUT-BUCKET', 'TP-NO-COLLISION'], FILLS, '1列目は溶岩入りバケツ、2列目は水入り瓶になり、ほかは変わらないかを見る'),
+  lineRig('fluid-7-open-end', '管の口：水浸しのブロック・大釜・蜂の巣から吸う。口に向いた面が固ければ吸わない', ['TP-PUMP-OPEN-END', 'TP-SPOUT-FLUID'], inRows(OPEN_ENDS), '2列目と4列目は、水入りバケツにならないかを見る'),
+  lineRig('fluid-8-spout-fluids', 'スパウト：ハチミツ・チョコレート・お茶・薬を、バケツと瓶に入れる', ['TP-SPOUT-BUCKET', 'TP-SPOUT', 'TP-BREWING-FLUID'], inRows(FLUIDS), '最後の列のほかは、液体の入ったバケツか瓶になるかを見る'),
 ]

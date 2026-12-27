@@ -216,6 +216,20 @@ describe('ミキサーの醸造', () => {
     }
     const first = trace(basinRig(inputTanks(water)), 'minecraft:nether_wart', book(regular))
     expect(at(first.result, '0,1,0')?.recipes[0]?.choice.recipe?.id).toBe('a:mixing/wart')
+    // 届いた物だけではそろわないふつうのレシピより、醸造が先。熱が足りず醸造できなければ、ほかの材料があるものとして、ふつうのレシピを選ぶ
+    const pair: ProcessingRecipe = {
+      ...regular,
+      id: 'a:mixing/pair',
+      items: ['minecraft:nether_wart', 'minecraft:sand'],
+      ingredients: [
+        { items: ['minecraft:nether_wart'], tags: [] },
+        { items: ['minecraft:sand'], tags: [] },
+      ],
+    }
+    const brewed = trace(basinRig(inputTanks(water)), 'minecraft:nether_wart', book(pair))
+    expect(at(brewed.result, '0,1,0')?.recipes[0]?.choice.recipe?.fluidResults).toEqual(['create:potion（minecraft:awkward・飲む瓶）'])
+    const unheated = trace(basinRig(inputTanks(water), 'smouldering'), 'minecraft:nether_wart', book(pair))
+    expect(at(unheated.result, '0,1,0')?.recipes[0]?.choice.recipe?.id).toBe('a:mixing/pair')
     const off = trace(basinRig(inputTanks(water)), 'minecraft:nether_wart', book(), { allowBrewing: false })
     expect(at(off.result, '0,1,0')?.noRecipe).toEqual(['minecraft:nether_wart'])
     const noMix = trace(basinRig(inputTanks(water)), 'minecraft:stone', book())
