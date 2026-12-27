@@ -60,8 +60,10 @@ export function itemsIn(tag) {
 export function compareItems(expected, run, itemsAt) {
   const result = { id: expected.id, compared: 0, differ: [], partial: [], notInserted: [] }
   const missed = run.drops.filter((d) => itemsAt(d.pos).length === 0)
-  result.notInserted = missed.map((d) => `${d.item}（${d.pos.join(', ')}）`)
-  if (missed.length === run.drops.length && run.containers.every((c) => itemsAt(c.pos).length === 0)) return result
+  const arrived = run.containers.some((c) => itemsAt(c.pos).length > 0)
+  // 入口が1つだけなら、先の入れ物に届いていれば、読む前に通り過ぎただけ
+  if (!arrived || run.drops.length > 1) result.notInserted = missed.map((d) => `${d.item}（${d.pos.join(', ')}）`)
+  if (!arrived && missed.length === run.drops.length) return result
   for (const c of run.containers) {
     const got = [...itemsAt(c.pos)].sort()
     result.compared++
@@ -81,22 +83,13 @@ function overloadedOf(tag) {
   return value('Stress') > value('Capacity')
 }
 
-/**
- * 人の操作が要るので、置いただけでは比べられない試験台。どちらも 0 RPM で「合った」と数えないように外す。
- * 操作（燃料・水・組み立て）をサーバーの命令で行えるようにしたら、ここから消す
- */
-const NEEDS_ACTION = [
-  [/^stress-6-|^power-[23]-/, 'ブレイズバーナーの燃料と、ボイラーの水が要る'],
-  [/^power-5-/, '風車の組み立て（右クリック）が要る'],
-]
-
 /** 比べられない理由。比べられるなら null。known はサーバーに入れた Mod のブロックの ID */
 export function skipReason(rig, known) {
   const missing = [...new Set(rig.palette ?? rig.blocks.map((b) => b.id))].filter((id) => !id.startsWith('minecraft:') && !known.has(id))
   if (missing.length > 0) return `サーバーにないブロック：${missing.join('、')}`
   if (rig.orderDependent) return '動力源どうしがぶつかり、置く順で結果が変わる'
   if (rig.intermittent) return '電気が足りないモーターが、回ったり止まったりを繰り返すので、1回の読み取りでは比べられない'
-  return NEEDS_ACTION.find(([id]) => id.test(rig.id))?.[1] ?? null
+  return null
 }
 
 /** 試験台1つを比べる。expected.blocks は {pos, id, rpm, overloaded}。breaks は、ゲームでブロックが壊れると計算が出したか */

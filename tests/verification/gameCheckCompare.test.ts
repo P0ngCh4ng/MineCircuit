@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
 import { compareItems, compareRig, itemsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
+// @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
+import { prepareCommands } from '../../scripts/gameCheck/prepare.mjs'
 
 const line = (pos: string, tag: string) => `[12:00:00] [Server thread/INFO]: ${pos} has the following block data: ${tag}`
 const rig = (blocks: { rpm: number; overloaded?: boolean }[]) => ({
@@ -57,7 +59,6 @@ describe('ゲームの値との比較', () => {
     const mods = new Set(['create:shaft'])
     expect(skipReason(rig([{ rpm: 0 }]), mods)).toBeNull()
     expect(skipReason(rig([{ rpm: 0 }]), new Set())).toContain('create')
-    expect(skipReason({ ...rig([{ rpm: 0 }]), id: 'power-5-windmill-working' }, mods)).toContain('組み立て')
     expect(skipReason({ ...rig([{ rpm: 0 }]), orderDependent: true }, mods)).toContain('置く順')
   })
 
@@ -72,6 +73,7 @@ describe('ゲームの値との比較', () => {
     const at = (m: Record<string, string[]>) => (pos: number[]) => m[pos.join()] ?? []
     expect(compareItems({ id: 'r' }, run, at({ '0,1,0': ['a:b'], '2,1,0': ['a:b'] }))).toMatchObject({ compared: 1, differ: [] })
     expect(compareItems({ id: 'r' }, run, at({ '0,1,0': ['a:b'] })).differ).toHaveLength(1)
+    expect(compareItems({ id: 'r' }, run, at({ '2,1,0': ['a:b'] }))).toMatchObject({ compared: 1, differ: [], notInserted: [] })
     expect(compareItems({ id: 'r' }, run, at({}))).toMatchObject({ compared: 0, notInserted: ['a:b（0, 1, 0）'] })
   })
 
@@ -91,5 +93,14 @@ describe('ゲームの値との比較', () => {
     expect([some.differ.length, some.partial.length]).toEqual([0, 1])
     const other = compareItems({ id: 'r' }, run, at(['a:b', 'a:d']))
     expect([other.differ.length, other.partial.length]).toEqual([1, 0])
+  })
+
+  it('設計図に入らない用意（燃料・水・組み立て）を、試験台の位置に合わせた命令にする', () => {
+    expect(prepareCommands('power-5-windmill-working', [16, 100, 32], true)).toEqual(['data merge block 18 102 34 {QueueAssembly:1b}'])
+    const steam = (modern: boolean) => prepareCommands('stress-6-steam-engine', [0, 100, 0], modern).join('\n')
+    expect(steam(true)).toContain('setblock 1 104 -2 create:creative_fluid_tank{Size:1,Height:1,TankContent:{Fluid:{id:"minecraft:water"')
+    expect(steam(false)).toContain('TankContent:{Variant:{fluid:"minecraft:water"}')
+    expect(prepareCommands('power-2-boiler-no-water', [0, 100, 0], true).join()).not.toContain('water')
+    expect(prepareCommands('stress-1-belt', [0, 100, 0], true)).toEqual([])
   })
 })
