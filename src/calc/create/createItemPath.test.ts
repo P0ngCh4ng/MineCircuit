@@ -1698,6 +1698,23 @@ describe('扇風機の処理（#235）', () => {
     expect(messages(noPack.log)).toContain('minecraft:raw_copper はファンネルのフィルターに合わないので、ファンネルは受け取らず、物はここで止まる')
   })
 
+  it('[TP-FAN-DROPPED] 空気の中を落ちてきた物も同じ。上向きのファンネルの上の物は、1つ上のマスの風には触れない', () => {
+    /** シュート (2,3,0) → 空気 → 上向きのファンネル (2,1,0) → チェスト。高さ windY に、東へ吹く扇風機と溶岩 */
+    const dropped = (windY: number) => {
+      const fx = blueprintFixture({ size: [3, 4, 1] })
+        .place([2, 3, 0], 'create:chute', { facing: 'down', shape: 'normal' })
+        .place([2, 1, 0], 'create:brass_funnel', { facing: 'up', extracting: 'false', powered: 'false' }, filterOf('minecraft:copper_ingot'))
+        .place([2, 0, 0], 'minecraft:chest', chest)
+        .place([0, windY, 0], 'create:encased_fan', { facing: 'east' })
+        .place([1, windY, 0], 'minecraft:lava', { level: '0' })
+      return trace(fx, [port([2, 3, 0], 'minecraft:raw_copper')], { [`0,${windY},0`]: 32 }, FAN_BOOK)
+    }
+    expect(sinkOf(dropped(1).result, '2,0,0', 'minecraft:copper_ingot')).toBe(1)
+    const above = dropped(2)
+    expect(sinkOf(above.result, '2,0,0', 'minecraft:copper_ingot')).toBe(0)
+    expect(messages(above.log)).toContain('minecraft:raw_copper はファンネルのフィルターに合わないので、ファンネルは受け取らず、物はここで止まる')
+  })
+
   it('[TP-FAN-DROPPED] 受け取るブロックがそのまま受け取る物は処理しない', () => {
     // フィルターに合うインゴットは、ファンネルがすぐ吸い込む
     const { result } = trace(brassMaker(), [port([1, 2, 1], 'minecraft:copper_ingot')], { '0,1,2': -32 }, FAN_BOOK)

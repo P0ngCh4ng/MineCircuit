@@ -9,6 +9,7 @@ import { describe, it } from 'vitest'
 import type { CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
 import { BROKEN_BELT_MESSAGE } from '../../src/calc/create/beltChain'
+import { TUNNEL_WITHOUT_CASING } from '../../src/calc/create/createPlacement'
 import type { VirtualPort } from '../../src/calc/virtualPort'
 import type { Blueprint } from '../../src/domain/blueprint'
 import type { Vec3 } from '../../src/domain/vec3'
@@ -67,7 +68,7 @@ interface ExpectedRig {
   readonly blocks: readonly ExpectedBlock[]
   /** 物を落として比べる回。同じ位置に2種類の物を入れる試験台は、先の物が後の物をふさがないように回を分ける */
   readonly itemRuns: readonly ItemRun[]
-  /** ゲームでは壊れて残らないと計算が出したベルトの区間 */
+  /** ゲームでは壊れて残らないと計算が出したベルトの区間とトンネル */
   readonly gone: readonly { readonly pos: Vec3; readonly id: string }[]
 }
 
@@ -150,7 +151,9 @@ function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult, runs: Item
     breaks: result.issues.some((i) => /ゲームではブロックが壊れます|は壊れます/.test(i.message)),
     blocks: expectedBlocks(bp, result),
     itemRuns: runs,
-    gone: result.issues.filter((i) => i.message === BROKEN_BELT_MESSAGE).flatMap((i) => (i.positions ?? [i.pos]).map((pos) => ({ pos, id: 'create:belt' }))),
+    gone: result.issues
+      .filter((i) => i.message === BROKEN_BELT_MESSAGE || i.message.includes(TUNNEL_WITHOUT_CASING))
+      .flatMap((i) => (i.positions ?? (i.pos ? [i.pos] : [])).map((pos) => ({ pos, id: String(bp.get(pos)?.id) }))),
   }
 }
 

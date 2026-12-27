@@ -2921,12 +2921,14 @@ class ItemTracer {
   }
 
   /**
-   * 落ちた物が受け取るブロックに断られてとどまり、そのマスか1つ上のマスが風の中なら、処理してからできた物をもう一度渡す
+   * 落ちた物が受け取るファンネルに断られてとどまり、物のある所が風の中なら、処理してからできた物をもう一度渡す
    * （TP-FAN-DROPPED）。処理したら true
    */
   private fanDropped(pos: Vec3, flow: Flow, from: Vec3 | null, face: Direction | null, carry: Carry): boolean {
     if (carry.dropVy === undefined || carry.fanDone) return false
-    const kind = fanKindOf([...this.fans.cellsAt(pos), ...this.fans.cellsAt(addVec3(pos, [0, 1, 0]))])
+    // 上向きのファンネルの面は高さ 10/16 なので、物（高さ 1/4）は1つ上のマスの風に触れない
+    const above = this.env.bp.get(pos)?.properties.facing === 'up' ? [] : this.fans.cellsAt(addVec3(pos, [0, 1, 0]))
+    const kind = fanKindOf([...this.fans.cellsAt(pos), ...above])
     if (!kind) return false
     this.arrive(pos, flow, from, carry)
     const outs = this.fanProcess(pos, kind, flow, { pos, from })
@@ -3487,7 +3489,8 @@ function fallCarry(start: Vec3, target: Vec3, below: Vec3, carry: Carry): Carry 
   const fall = throwPath(blockCenter(target), blockCenter(below), carry.dropVy ?? 0)
   const path = [...head.path, ...fall.path.slice(1).map((p) => ({ t: p.t + head.seconds, pos: p.pos }))]
   const seconds = head.seconds + fall.seconds
-  return { seconds, motion: { seconds, path }, ...(carry.moveFrom ? { moveFrom: carry.moveFrom } : {}) }
+  // 落ちた先のブロックに断られたら、そこにとどまる（TP-FAN-DROPPED）
+  return { seconds, dropVy: 0, motion: { seconds, path }, ...(carry.moveFrom ? { moveFrom: carry.moveFrom } : {}) }
 }
 
 /** 「(1, 2, 3)」 */

@@ -17,6 +17,8 @@ import { BREWING_RIGS } from './brewing'
 import { BURNER_FUEL_RIGS } from './burnerFuel'
 import { CONTAINER_RIGS } from './containers'
 import { RECIPE_RIGS } from './recipes'
+import { FAN_DROP_RIGS } from './fanDrops'
+import { COMPOST_TUNNEL_RIGS } from './compostTunnels'
 import { PACK_RECIPE_RIGS } from './packRecipes'
 import { ITEM_DRAIN_RIGS } from './itemDrains'
 import { STOPPED_RIGS } from './stopped'
@@ -34,6 +36,8 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...PROCESSING_RIGS,
   ...RECIPE_RIGS,
   ...PACK_RECIPE_RIGS,
+  ...FAN_DROP_RIGS,
+  ...COMPOST_TUNNEL_RIGS,
   ...CONTAINER_RIGS,
   ...SPOUT_LINE_RIGS,
   ...ASSEMBLY_RIGS,
