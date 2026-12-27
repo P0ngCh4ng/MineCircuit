@@ -45,7 +45,8 @@ export function rawBlockData(lines) {
 
 /** 生データの中にある物の ID（個数が 1 以上のもの）。1.21 は count と書き、順も違う。ブロック自身の id は個数を持たないので入らない */
 export function itemsIn(tag) {
-  const ids = [...tag.matchAll(/id: "([^"]+)", (?:tag: \{.*?\}, )?[Cc]ount: (\d+)|[Cc]ount: (\d+)b?, (?:Slot: \d+b, )?id: "([^"]+)"/g)]
+  // ベイスンなどのフィルターに入れた物は、中身ではない
+  const ids = [...tag.replace(/Filter: \{[^{}]*\}/g, '').matchAll(/id: "([^"]+)", (?:tag: \{.*?\}, )?[Cc]ount: (\d+)|[Cc]ount: (\d+)b?, (?:Slot: \d+b?, )?id: "([^"]+)"/g)]
     .map((m) => ({ id: m[1] ?? m[4], count: Number(m[2] ?? m[3]) }))
     .filter((x) => x.count > 0 && x.id !== 'minecraft:air')
   return [...new Set(ids.map((x) => x.id))].sort()
@@ -65,7 +66,10 @@ export function compareItems(expected, run, itemsAt) {
   if (!arrived || run.drops.length > 1) result.notInserted = missed.map((d) => `${d.item}（${d.pos.join(', ')}）`)
   if (!arrived && missed.length === run.drops.length) return result
   for (const c of run.containers) {
-    const got = [...itemsAt(c.pos)].sort()
+    // その場で処理する入れ物は、入れた物を除いて、できた物だけを比べる。入れた物が乗らなかった回は notInserted に出ている
+    const inside = itemsAt(c.pos)
+    if (c.dropped && inside.length === 0) continue
+    const got = inside.filter((id) => !c.dropped?.includes(id)).sort()
     result.compared++
     // すぐ先へ出す入れ物（passes）は、読んだときに空のことがある。余分な物だけを違いとする
     if (c.passes ? got.some((id) => !c.items.includes(id)) : got.join() !== c.items.join()) {

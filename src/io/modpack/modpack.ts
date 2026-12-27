@@ -13,9 +13,9 @@ import type { ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { kubeJsBlockAssets, type KubeJsStartup } from './kubejs'
 import type { KubeJsRecipes } from './kubejsRecipes'
 import type { LangPack } from './langPacks'
-import type { ModInfo } from './modMetadata'
+import type { ModInfo, ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
-import { mergeRecipes, type DataPackSummary, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
+import { meetsConditions, mergeRecipes, type ConditionContext, type DataPackSummary, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
 import type { LoadedDataPack, LoadedDataPacks } from './dataPacks'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
 
@@ -54,13 +54,15 @@ function recipeSourceOrder(
  * スクリプトを当てはめる前のレシピとタグ（アイテム・ブロック・液体）。
  * レシピは Minecraft 本体の jar → NeoForge・Forge の jar → Mod が起動のときに作るもの → jar（名前順）→ データパックと kubejs/data/（recipeSourceOrder）の順に、同じ ID なら後のものを使う
  * （本体の jar から読むのは、扇風機に使う料理のレシピ。#235）。
- * タグは種類ごとに、同じ順にまとめる（入れ子はたどらない。#310）
+ * タグは種類ごとに、同じ順にまとめる（入れ子はたどらない。#310）。
+ * ローダーが条件に合わないので登録しないレシピは除く（TP-RECIPE-CONDITIONS。#376）。problems は、Mod の一覧がそろっているかを見るために使う
  */
 export function baseRecipeSources(
   summaries: readonly JarSummary[],
   vanilla: VanillaLoadResult | null,
   kubejsRecipes: (Pick<KubeJsRecipes, 'recipes'> & Partial<TagFileSet>) | null,
   dataPacks: Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> | null = null,
+  problems: readonly ModpackProblem[] = [],
 ): { recipes: ProcessingRecipe[] } & TagFileSet {
   const sources = recipeSourceOrder([vanilla?.assets?.summary, vanilla?.loader, vanilla?.runtime, ...summaries], dataPacks, kubejsRecipes)
   const merge = (pick: (t: Partial<TagFileSet>) => ItemTagFiles | undefined): ItemTagFiles =>
@@ -68,11 +70,35 @@ export function baseRecipeSources(
       const tags = t ? pick(t) : undefined
       return tags ? mergeItemTagFiles(all, tags) : all
     }, {})
+  const tags = { itemTags: merge((t) => t.itemTags), blockTags: merge((t) => t.blockTags), fluidTags: merge((t) => t.fluidTags) }
+  const conditions = conditionContext(summaries, vanilla, tags, problems)
+  return { recipes: mergeRecipes(...sources.map((s) => s?.recipes ?? [])).filter((r) => meetsConditions(r, conditions)), ...tags }
+}
+
+/**
+ * レシピの条件を当てはめるのに使うもの。タグに物がなくても、KubeJS のスクリプトが足すか、本体の jar を読めていないなら、
+ * 空かどうか分からないとする
+ */
+function conditionContext(
+  summaries: readonly JarSummary[],
+  vanilla: VanillaLoadResult | null,
+  tags: TagFileSet,
+  problems: readonly ModpackProblem[],
+): ConditionContext {
+  const infos = summaries.flatMap((s) => s.mods)
+  const mods = new Set(infos.flatMap((m) => [m.modId, ...(m.provides ?? [])]))
+  const read = new Set(summaries.map((s) => s.jar))
+  const tagsComplete = Boolean(vanilla?.assets) && !mods.has('kubejs')
+  const filled = (files: Readonly<ItemTagFiles>) => {
+    const flat = flattenItemTags(files)
+    return (tag: string): boolean | null => ((flat[tag]?.length ?? 0) > 0 ? true : tagsComplete ? false : null)
+  }
   return {
-    recipes: mergeRecipes(...sources.map((s) => s?.recipes ?? [])),
-    itemTags: merge((t) => t.itemTags),
-    blockTags: merge((t) => t.blockTags),
-    fluidTags: merge((t) => t.fluidTags),
+    loaders: new Set(infos.flatMap((m): ModLoader[] => (m.loader ? [m.loader] : []))),
+    mods,
+    modsComplete: !problems.some((p) => p.jar.endsWith('.jar') && !read.has(p.jar)),
+    itemTagFilled: filled(tags.itemTags),
+    fluidTagFilled: filled(tags.fluidTags),
   }
 }
 
@@ -234,7 +260,7 @@ export class Modpack {
     this.machines = machines
     // スクリプトを動かせていれば、その結果（jar と kubejs/data/ のものにスクリプトを当てはめたもの）を使う
     const used = scripts && scripts.summary.failed === null ? scripts : null
-    const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks)
+    const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems)
     this.worlds = dataPacks?.worlds ?? []
     this.world = dataPacks?.world ?? null
     this.dataPacks = dataPacks?.packs.map((p) => p.id) ?? []
