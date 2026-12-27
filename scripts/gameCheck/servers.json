@@ -1,0 +1,29 @@
+{
+  "create-astral": {
+    "title": "Create Astral",
+    "minecraft": "1.18.2",
+    "loader": "fabric",
+    "loaderVersion": "0.20.1",
+    "java": 17,
+    "mods": {
+      "fabric-api": "0.77.0+1.18.2",
+      "create-fabric": "0.5.1-f-build.1415+mc1.18.2",
+      "createaddition": "1.18.2-20230704a",
+      "copycats": "2.2.2+mc.1.18.2-fabric",
+      "create-ender-transmission": "2.0.6-1.18.2-fabric",
+      "estrogen": "4.1.0+1.18.2-fabric",
+      "create-big-cannons": "5.5.1"
+    }
+  },
+  "atm10": {
+    "title": "ATM10（All the Mods 10）",
+    "minecraft": "1.21.1",
+    "loader": "neoforge",
+    "loaderVersion": "21.1.",
+    "java": 21,
+    "mods": {
+      "create": "6.0.10+mc1.21.1",
+      "createaddition": "neoforge-1.21.1-1.7.2"
+    }
+  }
+}

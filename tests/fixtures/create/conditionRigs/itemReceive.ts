@@ -119,7 +119,7 @@ function beltEndRig(): BlueprintFixture {
 }
 
 const BELT_REFUSES = 'はベルトから物を受け取らないので、物はここで止まるか前に放り出される（放り出された物の行き先はたどらない）'
-const BACK_FUNNEL = 'ベルトから水平のファンネルの口へは、物が入るとした（Create のソースでは入らないように読めるが、ゲームで確かめていない）'
+const BACK_FUNNEL = 'はこの向きからは受け取らないので、物はここで止まる'
 
 /** イジェクター2台。北の列はチェスト、南の列はホッパーへ、東へ 2 ブロック投げる。イジェクターの軸は南北なので、北のモーターで回す */
 function ejectorTargetRig(): BlueprintFixture {
@@ -168,25 +168,26 @@ const RECEIVE_RIGS: readonly TestRig[] = [
   {
     id: 'receive-1-belt-end',
     issue: 280,
-    title: 'ベルトの端の先のブロック：デポと上向きのファンネルにだけ入る',
+    title: 'ベルトの端の先のブロック：デポ・ホッパー・上向きのファンネルに入る',
     rules: ['TP-RECEIVE-BELT', 'TP-BLOCK-BELT', 'TP-BLOCK-FUNNEL-INSERT'],
     build: beltEndRig,
     ports: Object.entries(ROWS).map(([name, z]) => input(`input-${name}`, [1, 1, z], 'minecraft:cobblestone')),
     steps: [
       '5本のベルトは、どれも 64 RPM で西から東へ進む。端の先は北から、チェスト・ホッパー・デポ・上向きのファンネル（下にチェスト）・ベルトの方を向いた水平のファンネル（後ろにチェスト）',
       'それぞれのベルトの西の端に丸石を1個ずつ置き、端まで流す',
-      'チェストとホッパーの列：丸石が端で止まるか、前に放り出されるかを見る。チェストとホッパーに入らないことを見る',
+      'チェストの列：丸石が端で止まるか、前に放り出されるかを見る。チェストに入らないことを見る',
+      'ホッパーの列：丸石がホッパーに入ることを見る',
       'デポの列：丸石がデポに載ることを見る',
       '上向きのファンネルの列：丸石がファンネルに入り、下のチェストに入ることを見る',
-      '水平のファンネルの列：丸石が後ろのチェストに入るかを見る（アプリは入るとしている。入らなければ報告する）',
+      '水平のファンネルの列：丸石がベルトの端で止まり、後ろのチェストに入らないことを見る',
     ],
     appChecks: [
       `仮定に「minecraft:chest（(${END}, 1, ${ROWS.chest})）${BELT_REFUSES}」が出る`,
-      `仮定に「minecraft:hopper（(${END}, 1, ${ROWS.hopper})）${BELT_REFUSES}」が出る`,
+      `ホッパー（${END}, 1, ${ROWS.hopper}）のプローブの「溜まる物」が「minecraft:cobblestone 1 個/秒」`,
       `デポ（${END}, 1, ${ROWS.depot}）のプローブの「溜まる物」が「minecraft:cobblestone 1 個/秒」`,
       `上向きのファンネルの下のチェスト（${END}, 0, ${ROWS.upFunnel}）のプローブの「溜まる物」が「minecraft:cobblestone 1 個/秒」`,
-      `仮定に「${BACK_FUNNEL}」が出て、後ろのチェスト（${END + 1}, 1, ${ROWS.backFunnel}）に丸石が溜まる`,
-      '物の流れで、チェストとホッパーの列の丸石はベルトの端で止まる',
+      `水平のファンネルの列のベルトの端（${BELT_LENGTH}, 1, ${ROWS.backFunnel}）のプローブの「物の通り道」に「${BACK_FUNNEL}」が出て、後ろのチェスト（${END + 1}, 1, ${ROWS.backFunnel}）には何も届かない`,
+      '物の流れで、チェストの列の丸石はベルトの端で止まる',
     ],
     watch: [
       { pos: [BELT_LENGTH, 1, ROWS.chest], label: 'チェストの列のベルトの端' },
@@ -198,13 +199,12 @@ const RECEIVE_RIGS: readonly TestRig[] = [
     ],
     check: (r) => [
       ...expectAssumption(r, `minecraft:chest（(${END}, 1, ${ROWS.chest})）${BELT_REFUSES}`),
-      ...expectAssumption(r, `minecraft:hopper（(${END}, 1, ${ROWS.hopper})）${BELT_REFUSES}`),
       ...expectNoArrival(r, [END, 1, ROWS.chest]),
-      ...expectNoArrival(r, [END, 1, ROWS.hopper]),
+      ...expectSink(r, [END, 1, ROWS.hopper], 'minecraft:cobblestone'),
       ...expectSink(r, [END, 1, ROWS.depot], 'minecraft:cobblestone'),
       ...expectSink(r, [END, 0, ROWS.upFunnel], 'minecraft:cobblestone'),
-      ...expectAssumption(r, BACK_FUNNEL),
-      ...expectSink(r, [END + 1, 1, ROWS.backFunnel], 'minecraft:cobblestone'),
+      ...expectNote(r, [BELT_LENGTH, 1, ROWS.backFunnel], BACK_FUNNEL),
+      ...expectNoArrival(r, [END + 1, 1, ROWS.backFunnel]),
     ],
   },
   {

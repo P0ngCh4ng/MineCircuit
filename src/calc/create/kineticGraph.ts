@@ -542,7 +542,7 @@ export class KineticGraph {
       }
       const sign = Math.sign(candidates[0].x)
       if (candidates.some((c) => Math.sign(c.x) !== sign)) {
-        for (const c of candidates) addIssue(c.pos, '動力源の回転の向きがぶつかっています。ゲームではブロックが壊れます。')
+        for (const c of candidates) addIssue(c.pos, '動力源の回転の向きがぶつかっています。ゲームでは、置く順によって、ブロックが壊れるか、先に回った向きで回ります。')
         continue
       }
       let best = candidates[0]

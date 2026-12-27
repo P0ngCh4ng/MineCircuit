@@ -1094,7 +1094,7 @@ describe('KineticGraph：規則の分かれ道（#237）', () => {
         .place([0, 0, 1], 'create:water_wheel', { facing: 'south' }, nbt.compound({ FlowScore: nbt.int(-1) }))
         .toBlueprint()
       const r = evaluate(bp)
-      expect(r.issuesAt([0, 0, 0])).toContain('動力源の回転の向きがぶつかっています。ゲームではブロックが壊れます。')
+      expect(r.issuesAt([0, 0, 0])).toContain('動力源の回転の向きがぶつかっています。ゲームでは、置く順によって、ブロックが壊れるか、先に回った向きで回ります。')
       expect(r.speed([0, 0, 0])).toBe(0)
     })
 
