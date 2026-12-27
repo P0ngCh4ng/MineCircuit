@@ -1,13 +1,13 @@
 // Create のアドオン（Crafts & Additions のほか）の規則の一覧（docs/create-addons.md。#362）。rules.ts と同じ形で、rules.test.ts が一緒に調べる。
 // どの Mod もソースは読んでいない。jar のクラスファイル（javap）から読んだものは、そのクラス名を出典に書く。
 
-import type { Rule } from './rules'
+import type { Rule, Stage } from './rules'
 
 const DOC = 'create-addons.md'
 
-/** jar のクラスファイルから読んだ規則。固定のテスト（B）だけ */
-function jar(source: string): Rule {
-  return { doc: DOC, source: `jar のクラスファイル（ソース未確認）：${source}`, stages: ['B'] }
+/** jar のクラスファイルから読んだ規則。画面なしのサーバーで比べたものは D も付ける */
+function jar(source: string, stages: readonly Stage[] = ['B']): Rule {
+  return { doc: DOC, source: `jar のクラスファイル（ソース未確認）：${source}`, stages }
 }
 
 /** Mod にない、このアプリが決めた規則 */
@@ -19,13 +19,13 @@ export const ADDON_RULES: Readonly<Record<string, Rule>> = {
   'AD-NONE': app('Create Deco 1.3.3 の jar と、Create Astral の startup_scripts に、回るブロックがないことを確かめた'),
   'AD-REMOTE': app('設計図の中の、同じ remoteKey のブロックをつなぐ'),
   'AD-SUPPORTS': app('アドオンのブロックだけの設計図も計算する'),
-  'AD-CC-SHAFT': jar('Copycats+ の CopycatShaftBlock（Create の ShaftBlock を継ぐ）、setNoImpact'),
+  'AD-CC-SHAFT': jar('Copycats+ の CopycatShaftBlock（Create の ShaftBlock を継ぐ）、setNoImpact', ['B', 'D']),
   'AD-CC-COG': jar('Copycats+ の CopycatCogWheelBlock（Create の CogWheelBlock を継ぐ）、setNoImpact'),
   'AD-CC-PIPE': jar('Copycats+ の CopycatFluidPipeBlock・CopycatGlassFluidPipeBlock（Create の FluidPipeBlock・GlassFluidPipeBlock を継ぐ）'),
-  'AD-ET-ENERGY': jar('EnergyTransmitterBlock.getRotationAxis・hasShaftTowards と登録の setImpact'),
+  'AD-ET-ENERGY': jar('EnergyTransmitterBlock.getRotationAxis・hasShaftTowards と登録の setImpact', ['B', 'D']),
   'AD-ET-CHANNEL': jar('EnergyTransmitterBlockEntity.isCustomConnection・propagateRotationTo、Porting Lib の BlockEntityMixin（ForgeData）'),
   'AD-ET-OUTSIDE': app('設計図の外の送信機'),
-  'AD-ET-ITEM': jar('ItemTransmitterBlockEntity.getItemStorage・MatterTransmitterNetwork'),
+  'AD-ET-ITEM': jar('ItemTransmitterBlockEntity.getItemStorage・MatterTransmitterNetwork', ['B', 'D']),
   'AD-ET-FLUID': jar('FluidTransmitterBlockEntity.getFluidStorage・MatterTransmitterNetwork。量の抑え方と、設計図の外の扱いはこのアプリの決めごと'),
   'AD-ET-LOADER': jar('LoaderBlock.getRotationAxis・hasShaftTowards・getMinimumRequiredSpeedLevel と登録の setImpact'),
   'AD-ES-CENTRIFUGE': jar('CentrifugeBlock.getRotationAxis・isSmallCog と登録の setImpact'),
