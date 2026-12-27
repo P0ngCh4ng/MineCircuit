@@ -77,6 +77,8 @@ export interface CalcSummaryItem {
   readonly pos?: Vec3
   /** ネット一覧の行。右パネルの「まとめ」でなく「ネットワーク」のタブに出す（#157） */
   readonly network?: boolean
+  /** ゲームの値とまだ比べていない規則で出した数値。画面に「ゲームで未確認」と出す（docs/verification.md「完了の基準」） */
+  readonly unverified?: boolean
 }
 
 /**
@@ -180,6 +182,8 @@ export interface CalcResult {
   readonly links?: readonly CalcLink[]
   /** 物の動き。なければ省略 */
   readonly itemMoves?: readonly CalcItemMove[]
+  /** 物の動きの速さと止まる時間に、ゲームの値とまだ比べていない規則を使った。なければ省略 */
+  readonly itemMovesUnverified?: boolean
   /** 動力源の位置（仮の動力源を付けたブロックを含む）。なければ省略 */
   readonly sources?: readonly Vec3[]
 }

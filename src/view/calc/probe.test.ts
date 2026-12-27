@@ -219,6 +219,15 @@ describe('プローブとネットのハイライト（Create の応力で）', 
     expect(wrapper.find('[data-testid="probe-panel"]').exists()).toBe(false)
   })
 
+  it('ゲームの値とまだ比べていない数値にだけ、「ゲームで未確認」の印を出す', async () => {
+    const { tools, wrapper } = await setup()
+    tools.setTool('probe')
+    tools.click({ pos: [3, 0, 0], empty: false })
+    await flushPromises()
+    const marked = wrapper.findAll('.values li').filter((li) => li.find('.unverified').exists())
+    expect(marked.map((li) => li.find('.label').text())).toEqual(['処理時間'])
+  })
+
   it('別の設計図を開いたら強調を消す', async () => {
     const { tools, probe, session } = await setup()
     tools.setTool('probe')

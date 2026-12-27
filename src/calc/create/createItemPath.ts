@@ -14,6 +14,7 @@ import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredie
 import { letsMachineThrough } from './collision'
 import { HEAT_LEVEL_NAMES, heatBelow, heatSatisfies } from './blazeBurner'
 import { createTags, type CreateTags } from './createBlockTags'
+import { pathNumber } from './createUnverified'
 import { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue, CalcItemMove, CalcSummaryItem } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
@@ -411,16 +412,16 @@ export function lineSummary(line: LineFlow): CalcSummaryItem {
   const jams = line.jams > 0 ? `。物が止まる所が ${line.jams} か所ある（問題を見る）` : ''
   const output = `出る ${formatRate(line.outputPerMinute)} 個/分${unknown}`
   const b = line.bottleneck
-  if (!b) return { label: '生産ライン', value: resolved(`${input} → ${output}。処理する機械がない${jams}`, line.source) }
+  if (!b) return pathNumber({ label: '生産ライン', value: resolved(`${input} → ${output}。処理する機械がない${jams}`, line.source) })
   const percent = `${formatRate(b.utilization * 100)}%`
   const over = b.utilization > 1 + 1e-9
   const middle = `律速 ${b.machine} ${formatRate(b.capacityPerMinute)} 個/分のうち ${formatRate(b.arrivingPerMinute)} 個/分（${percent}${over ? '、追いつかない' : ''}）`
   const more = over || b.utilization <= 0 ? '' : `。入る数は ${formatRate(line.inputPerMinute / b.utilization)} 個/分まで増やせる`
-  return {
+  return pathNumber({
     label: '生産ライン',
     value: resolved(`${input} → ${middle} → ${output}${more}${jams}`, line.source),
     pos: [b.pos[0], b.pos[1], b.pos[2]],
-  }
+  })
 }
 
 /** 律速の機械のプローブの値 */
@@ -428,13 +429,13 @@ export function bottleneckValue(line: LineFlow): CalcSummaryItem | null {
   const b = line.bottleneck
   if (!b) return null
   const over = b.utilization > 1 + 1e-9
-  return {
+  return pathNumber({
     label: '律速',
     value: resolved(
       `生産ラインで一番忙しい機械。使用率 ${formatRate(b.utilization * 100)}%${over ? '（追いつかない）' : ''}`,
       line.source,
     ),
-  }
+  })
 }
 
 class ItemTracer {
@@ -3023,16 +3024,16 @@ function findArms(bp: Blueprint, log: AssumptionLog): ArmInfo[] {
 export function itemPathValues(record: ItemPathRecord): CalcSummaryItem[] {
   const values: CalcSummaryItem[] = []
   if (record.arrivals.length > 0) {
-    values.push({
+    values.push(pathNumber({
       label: '届く物',
       value: resolved(
         record.arrivals.map((a) => `${itemLabel(a.item, a.variant)} ${formatRate(a.rate)} 個/秒（${a.from ? posText(a.from) : '物の入口'}から）`).join('、'),
         weakest(record.arrivals.map((a) => a.source)),
       ),
-    })
+    }))
   }
   if (record.recipes.length > 0) {
-    values.push({
+    values.push(pathNumber({
       label: 'レシピ',
       value: resolved(
         record.recipes
@@ -3044,7 +3045,7 @@ export function itemPathValues(record: ItemPathRecord): CalcSummaryItem[] {
           .join('、'),
         weakest(record.recipes.flatMap((r) => [weakerSource('virtual', r.choice.duration.source), ...r.outputs.map((o) => o.source)])),
       ),
-    })
+    }))
   } else if (record.noRecipe.length > 0) {
     const items = record.noRecipe.join('、')
     const text = record.recipesUnknown
@@ -3053,13 +3054,13 @@ export function itemPathValues(record: ItemPathRecord): CalcSummaryItem[] {
     values.push({ label: 'レシピ', value: resolved(text, 'virtual') })
   }
   if (record.sinks.length > 0) {
-    values.push({
+    values.push(pathNumber({
       label: '溜まる物',
       value: resolved(
         record.sinks.map((s) => `${itemLabel(s.item, s.variant)} ${formatRate(s.rate)} 個/秒`).join('、'),
         weakest(record.sinks.map((s) => s.source)),
       ),
-    })
+    }))
   }
   if (record.notes.length > 0) {
     values.push({ label: '物の通り道', value: resolved(record.notes.join('。'), 'virtual') })

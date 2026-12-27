@@ -711,6 +711,16 @@ interface Resolved<T> {
 
 優先順に値を探す処理と出どころの記録は共通部分に置く。各プラグインは「自分の内蔵の初期値」と「どこから値を引くか」の規則だけを書く。
 
+### ゲームで未確認の数値
+
+ゲームの値とまだ比べていない規則で出した数値には、出どころとは別に印を付ける（verification.md「完了の基準」の条件 3）。出どころは値をどこから読んだかを表し、印は計算の規則を確かめたかを表す。
+
+- 印は `CalcSummaryItem.unverified`。画面は「ゲームで未確認」と出す。物の動きの表示は `CalcResult.itemMovesUnverified`。
+- どの規則が未確認かは、Mod の場所が一覧で持つ（Create は `calc/create/createUnverified.ts`、Custom Machinery は `customMachineryPlugin.ts` の `CUSTOM_MACHINERY_UNVERIFIED`）。印を付ける処理は共通の `calc/unverified.ts`。
+- 値を作る所で、使った規則の ID を渡す。どれか1つでも未確認なら印が付く。物の通り道の個数は、途中のどの機械の数でも変わるので、未確認の数の規則が1つでもあれば付ける。
+- 規則をゲームと比べたら、`tests/verification/` の規則の一覧に段階を足し、未確認の一覧から消す。片方だけを直すとテストが失敗する。
+- 動くか止まるかを変える規則は、すべて比べるまで「完了」にしないので、印は付けない。
+
 ## 設計図に入っていない情報
 
 設計図ファイルはブロックとブロックエンティティの写しなので、次の情報は原理的に入らない。
@@ -793,7 +803,7 @@ interface CalcContext {
 }
 
 interface CalcResult {
-  summary: { label: string; value: Resolved<string>; pos?: Vec3; network?: boolean }[]   // 「使用 2,048 SU / 供給 4,096 SU」。pos があれば、押すとその位置をプローブの対象にする（ネット一覧、#152）。network はネット一覧の行で、右パネルの「ネットワーク」のタブに出す（#157）
+  summary: { label: string; value: Resolved<string>; pos?: Vec3; network?: boolean; unverified?: boolean }[]   // 「使用 2,048 SU / 供給 4,096 SU」。pos があれば、押すとその位置をプローブの対象にする（ネット一覧、#152）。network はネット一覧の行で、右パネルの「ネットワーク」のタブに出す（#157）。unverified は上の「ゲームで未確認の数値」
   issues: { pos: Vec3; message: string; severity?: IssueSeverity; positions?: Vec3[] }[]  // 問題。重さは下の表（#159）。positions はまとめた問題の全ブロック（#153）
   assumptions: { pos?: Vec3; message: string }[]          // 何を仮定して計算したか
   probes?: CalcProbe[]                                    // ブロックごとの値（プローブ）

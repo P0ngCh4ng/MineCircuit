@@ -203,7 +203,7 @@ describe('プローブ（runCreateStress）', () => {
     const funnel = result.probes?.find((p) => p.pos.join() === '2,0,0')
     expect(funnel?.network).toBeUndefined()
     expect(funnel?.values).toEqual([
-      { label: '輸送量', value: { value: '2.5 個/秒（入れ物から取り出すとき。8 tick ごとに 1 個）', source: 'builtin' } },
+      { label: '輸送量', value: { value: '2.5 個/秒（入れ物から取り出すとき。8 tick ごとに 1 個）', source: 'builtin' }, unverified: true },
     ])
     expect(value(result.probes, '3,0,0', '輸送量')).toEqual({
       value: '20 個/秒（入れ物から取り出すとき。8 tick ごとに 8 個）',
@@ -361,6 +361,9 @@ describe('輸送量・処理時間の分かれ道（#237）', () => {
     )
     expect(text(kineticThroughputValues([0, 0, 0], 'create:deployer', turning(64), e), '処理時間')).toBe('20 tick（1 秒）で1回。60 回/分')
     const press = kineticThroughputValues([0, 0, 0], 'create:mechanical_press', turning(64), e)[0]!
+    // ゲームと比べていない数には印を付ける。止まっているときは数を出さないので、付けない
+    expect(press.unverified).toBe(true)
+    expect(kineticThroughputValues([0, 0, 0], 'create:mechanical_press', turning(0), e)[0]!.unverified).toBeUndefined()
     expect(press.value).toEqual({ value: '30 tick（1.5 秒）で1スタック（最大 64 個）。2,560 個/分', source: 'modpack' })
   })
 

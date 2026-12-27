@@ -162,6 +162,11 @@ export const useCalcStore = defineStore('calc', () => {
     (outcomes.value ?? []).flatMap((o) => (o.status === 'ok' ? (o.result.itemMoves ?? []) : [])),
   )
 
+  /** 物の動きに、ゲームの値とまだ比べていない規則を使ったか。表示部分の「物の流れ」に添えて出す */
+  const itemMovesUnverified = computed(() =>
+    (outcomes.value ?? []).some((o) => o.status === 'ok' && (o.result.itemMoves ?? []).length > 0 && o.result.itemMovesUnverified === true),
+  )
+
   return {
     status,
     outcomes,
@@ -175,6 +180,7 @@ export const useCalcStore = defineStore('calc', () => {
     speedLevelNotes,
     probeValueLabels,
     itemMoves,
+    itemMovesUnverified,
     setBackend,
     attach,
     setPack,
