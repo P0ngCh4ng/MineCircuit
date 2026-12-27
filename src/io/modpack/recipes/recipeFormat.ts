@@ -7,6 +7,7 @@
 import { formatSnbt, parseSnbtCompound } from '../../nbt/snbt'
 import type { ScriptRunSummary } from '../kubejsScripts/scriptTypes'
 import type { ItemDataFiles } from '../itemData'
+import type { ModLoader } from '../modMetadata'
 
 /** レシピ1つ分。IndexedDB に保存し、Worker にも送るので、ただのデータだけにする */
 export interface ProcessingRecipe {
@@ -84,6 +85,8 @@ export interface FluidIngredient {
   readonly fluids: string[]
   /** 液体のタグ（`c:milk`、`#` なし） */
   readonly fluidTags: string[]
+  /** 液体の NBT（薬の液体の種類など）。書いてあるものだけが持つ。1.18 の `nbt` は `tag`、1.21 の `components` は `components`（#376） */
+  readonly nbt?: ResultNbt
 }
 
 /** レシピの熱の条件。`heated` は熱する、`superheated` は強く熱する */
@@ -217,6 +220,10 @@ export interface RecipeScriptContext {
   readonly legacy: boolean
   /** Modpack の jar に書いた Mod の版（`kubejs_create` → `2101.3.1`）。Mod がない・版が分からなければ null（TP-KJS-CREATE-VERSION。#338） */
   modVersion(modId: string): string | null
+  /** KubeJS の jar のローダー。分からなければ null */
+  readonly loader?: ModLoader | null
+  /** 登録にあると分かる液体の ID か（TP-KJS-FLUID-FIRST。#376） */
+  isFluid?(id: string): boolean
   /**
    * スクリプトが作ったレシピの値なら、足したレシピから外して返す（1.18 の kubejs-create の `dontAdd`。TP-SEQ-READ）。
    * レシピの値でなければ null（何も外さない）
@@ -262,6 +269,8 @@ export interface RecipeScriptApi {
   methodError?(recipe: ProcessingRecipe, name: string, ctx: RecipeScriptContext): string | null
   /** jar・kubejs/data のレシピ（`forEachRecipe` で渡したもの）に値の関数を当てはめる版か（TP-KJS-SETTERS。#344）。なければ当てはめない */
   editsExisting?(recipe: ProcessingRecipe, ctx: RecipeScriptContext): boolean
+  /** スクリプトで足したレシピを、ゲームが読めるか（材料の数の上限など。TP-KJS-LIMITS）。なければ読めるとする */
+  readable?(recipe: ProcessingRecipe, ctx: RecipeScriptContext): boolean
   /**
    * スクリプトが JSON で足したレシピ（`event.custom(json)`・KubeJS 6 の引数が1つの JSON）を読む。type は types のどれか。
    * KubeJS が JSON に書き足す値（いつも書き出す初期値など。#340）を足してから読む。なければ read と同じ
@@ -388,7 +397,7 @@ export function readIngredient(value: unknown): CraftingIngredient | null {
 /**
  * 液体の材料を集める（#235）。読める形：
  * - 1.18：`{ fluid, amount }`・`{ fluidTag, amount }`
- * - 1.21：`{ type: 'neoforge:single', fluid, amount }`・`{ type: 'neoforge:tag', tag, amount }`
+ * - 1.21：`{ type: 'neoforge:single', fluid, amount }`・`{ type: 'neoforge:tag', tag, amount }`・`{ type: 'neoforge:components', fluids, components, amount }`
  */
 export function collectFluidIngredients(value: unknown, fluids: Set<string>, tags: Set<string>): void {
   if (Array.isArray(value)) {
@@ -399,6 +408,10 @@ export function collectFluidIngredients(value: unknown, fluids: Set<string>, tag
   const isFluid = 'amount' in value || 'fluid' in value || 'fluidTag' in value
   if (!isFluid) return
   if (typeof value.fluid === 'string') fluids.add(value.fluid)
+  // 1.21 の `neoforge:components`。`fluids` は ID・`#タグ`・その配列
+  for (const f of Array.isArray(value.fluids) ? (value.fluids as unknown[]) : [value.fluids]) {
+    if (typeof f === 'string') (f.startsWith('#') ? tags : fluids).add(f.replace(/^#/, ''))
+  }
   if (typeof value.fluidTag === 'string') tags.add(value.fluidTag)
   if (typeof value.tag === 'string') tags.add(value.tag)
 }
@@ -426,7 +439,8 @@ export function readFluidIngredientList(value: unknown): FluidIngredient[] {
     const fluids = new Set<string>()
     const tags = new Set<string>()
     collectFluidIngredients(v, fluids, tags)
-    if (fluids.size + tags.size > 0) out.push({ fluids: [...fluids], fluidTags: [...tags] })
+    const data = resultNbt(v, true)
+    if (fluids.size + tags.size > 0) out.push({ fluids: [...fluids], fluidTags: [...tags], ...(data ? { nbt: data } : {}) })
   }
   return out
 }
@@ -460,7 +474,7 @@ export function fluidIngredientAmount(value: unknown): number | null {
     }
     return null
   }
-  if (!isObject(value) || !('fluid' in value || 'fluidTag' in value || 'tag' in value)) return null
+  if (!isObject(value) || !('fluid' in value || 'fluids' in value || 'fluidTag' in value || 'tag' in value)) return null
   const amount = value.amount
   return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : null
 }
@@ -524,5 +538,11 @@ export function collectIngredients(value: unknown, items: Set<string>, tags: Set
     return
   }
   if (typeof value.item === 'string') items.add(value.item)
-  if (typeof value.tag === 'string') tags.add(value.tag)
+  if (typeof value.tag === 'string') tags.add(value.type === 'neoforge:block_tag' ? `${BLOCK_TAG_PREFIX}${value.tag}` : value.tag)
 }
+
+/**
+ * ブロックのタグの材料（NeoForge の `neoforge:block_tag`。Create 6.0 の泥のミキサーのレシピ。TP-RECIPE-INGREDIENTS。#376）を、
+ * アイテムのタグと区別する印。`Modpack` が、この名前のアイテムのタグに、ブロックのタグの物を入れる
+ */
+export const BLOCK_TAG_PREFIX = 'block_tag/'

@@ -69,22 +69,64 @@ describe('データパックを探す', () => {
       ['datapacks/assets/hidden.zip', new Uint8Array()],
       ['config/openloader/packs/four.zip', new Uint8Array()],
     ])
-    expect((await findOpenLoaderPacks(source)).map((p) => [p.id, p.zip])).toEqual([
+    expect((await findOpenLoaderPacks(source, '1.21.1')).packs.map((p) => [p.id, p.zip])).toEqual([
       ['openloader/datapacks/group/three.jar', true],
       ['openloader/datapacks/group/two.ZIP', true],
       ['openloader/datapacks/one', false],
       ['openloader/config/openloader/packs/four.zip', true],
     ])
-    expect(await findOpenLoaderPacks(new MemoryFileSource([]))).toEqual([])
+    expect(await findOpenLoaderPacks(new MemoryFileSource([]), '1.21.1')).toEqual({ packs: [], skipped: [] })
   })
 
-  it('[TP-RECIPE-DATAPACKS] OpenLoader のフォルダを読むのは Minecraft 1.21.1 のときだけ', () => {
+  it('[TP-RECIPE-DATAPACKS] 1.18.2 の OpenLoader は config/openloader/data/ のすぐ下だけを見る。ID は data/<名前>（#376）', async () => {
+    const source = new MemoryFileSource([
+      ['config/openloader/data/a/pack.mcmeta', META],
+      ['config/openloader/data/group/b/pack.mcmeta', META],
+      ['config/openloader/data/C.JAR', new Uint8Array()],
+      ['config/openloader/data/note.txt', new Uint8Array()],
+      ['datapacks/d/pack.mcmeta', META],
+    ])
+    expect(await findOpenLoaderPacks(source, '1.18.2')).toEqual({
+      packs: [
+        { id: 'data/C.JAR', path: 'config/openloader/data/C.JAR', zip: true, origin: 'openloader' },
+        { id: 'data/a', path: 'config/openloader/data/a', zip: false, origin: 'openloader' },
+      ],
+      skipped: [],
+    })
+  })
+
+  it('[TP-RECIPE-DATAPACKS] OpenLoader の設定：使わない・datapacks/ を見ない・追加の場所。フォルダの外の場所は読まない（#376）', async () => {
+    const ids = async (minecraft: string, options: unknown) => {
+      const source = new MemoryFileSource([
+        [`config/openloader/${minecraft === '1.18.2' ? 'advanced_options' : 'options'}.json`, typeof options === 'string' ? strToU8(options) : json(options)],
+        ['config/openloader/data/a.zip', new Uint8Array()],
+        ['config/openloader/packs/a.zip', new Uint8Array()],
+        ['datapacks/d.zip', new Uint8Array()],
+        ['extra/e.zip', new Uint8Array()],
+      ])
+      const { packs, skipped } = await findOpenLoaderPacks(source, minecraft)
+      return [...packs.map((p) => p.id), ...skipped]
+    }
+    expect(await ids('1.18.2', { dataPacks: { enabled: false } })).toEqual([])
+    expect(await ids('1.18.2', { dataPacks: { additionalFolders: ['./extra', 'C:\\packs'] } })).toEqual(['data/a.zip', 'data/e.zip', 'OpenLoader の追加の場所「C:\\packs」（Modpack のフォルダの外）'])
+    expect(await ids('1.18.2', 'こわれた')).toEqual(['data/a.zip'])
+    expect(await ids('1.21.1', { load_data_packs: { value: false } })).toEqual([])
+    expect(await ids('1.21.1', { load_datapacks_dir: { value: false }, additional_locations: { value: ['extra/e.zip', 'extra/none.zip', '../other', 3] } })).toEqual([
+      'openloader/extra/e.zip',
+      'openloader/config/openloader/packs/a.zip',
+      'OpenLoader の追加の場所「../other」（Modpack のフォルダの外）',
+    ])
+  })
+
+  it('[TP-RECIPE-DATAPACKS] OpenLoader のフォルダを読むのは Minecraft 1.21.1 と、Fabric の 1.18.2 のときだけ', () => {
     const mod = { modId: 'openloader', name: 'OpenLoader', version: '19.0.0', jar: 'o.jar' }
     expect(openLoaderSupport([], '1.21.1')).toEqual({ read: false, note: null })
     expect(openLoaderSupport([mod], '1.21.1')).toEqual({ read: true, note: null })
-    expect(openLoaderSupport([mod], '1.20.1').note).toBe('OpenLoader 19.0.0（Minecraft 1.20.1）のフォルダは読まない（調べたのは 1.21.1 のもの）')
+    expect(openLoaderSupport([{ ...mod, loader: 'fabric' }], '1.18.2')).toEqual({ read: true, note: null })
+    expect(openLoaderSupport([{ ...mod, loader: 'forge' }], '1.18.2').read).toBe(false)
+    expect(openLoaderSupport([mod], '1.20.1').note).toBe('OpenLoader 19.0.0（Minecraft 1.20.1）のフォルダは読まない（調べたのは 1.21.1 と、Fabric の 1.18.2 のもの）')
     expect(openLoaderSupport([{ ...mod, version: null }], null).note).toBe(
-      'OpenLoader（Minecraft の版が分からない）のフォルダは読まない（調べたのは 1.21.1 のもの）',
+      'OpenLoader（Minecraft の版が分からない）のフォルダは読まない（調べたのは 1.21.1 と、Fabric の 1.18.2 のもの）',
     )
   })
 })
@@ -120,6 +162,10 @@ describe('データパックの順', () => {
     expect(ordered.belowMods).toBe(1)
     expect(orderDataPacks(found, null, true).belowMods).toBe(3)
     expect(orderDataPacks(found, level, false).belowMods).toBe(0)
+    // 新しいワールドの OpenLoader のパックは、Mod の jar より上（#376）
+    const added = orderDataPacks([at('data/o', 'openloader'), ...found], null, true)
+    expect([added.packs.map((p) => p.id), added.belowMods]).toEqual([['file/a', 'file/b', 'file/new', 'data/o'], 3])
+    expect(orderDataPacks([at('data/o', 'openloader')], { enabled: ['data/o', 'Fabric Mods'], disabled: [] }, true).belowMods).toBe(1)
   })
 
   it('[TP-RECIPE-DATAPACKS] Fabric の新しいワールドでは、データパックの replace と同じ ID のレシピより、Mod の jar のものが上', async () => {

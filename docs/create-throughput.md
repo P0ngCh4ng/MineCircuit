@@ -330,9 +330,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | Modpack の `kubejs/server_scripts/` | KubeJS のスクリプト。作り物の KubeJS の上で動かし、レシピを足す・消す・置き換える操作を集めて、上の2つに当てはめる（下の「KubeJS のスクリプトのレシピ」。#145） |
 
 - `TP-RECIPE-TIME-FIELD` 処理時間の項目は、1.18 は `processingTime`、1.21（Create 6.0）は `processing_time`。どちらも書いていなければ 0。
-- `TP-RECIPE-INGREDIENTS` 材料のうち液体（`amount` を持つもの、`fluid`・`fluidTag`）は、アイテムの材料には入れない。液体を入れるレシピ（`create:filling`）と、ベイスンのレシピ（`create:mixing`・`create:compacting`。#283）は、液体の材料を別に持つ（液体の ID は `fluid`、タグは 1.18 の `fluidTag`・1.21 の `tag`）。量（`amount`）は読まない。
+- `TP-RECIPE-INGREDIENTS` 材料のうち液体（`amount` を持つもの、`fluid`・`fluidTag`）は、アイテムの材料には入れない。液体を入れるレシピ（`create:filling`）と、ベイスンのレシピ（`create:mixing`・`create:compacting`。#283）は、液体の材料を別に持つ（液体の ID は `fluid`、タグは 1.18 の `fluidTag`・1.21 の `tag`、1.21 の `neoforge:components` は `fluids`）。薬の液体の種類（1.18 の `nbt`・1.21 の `components`）も持ち、スパウトのレシピを選ぶのに使う（`TP-SPOUT`。#376）。
 - `TP-RECIPE-HEAT` ベイスンのレシピ（`create:mixing`・`create:compacting`）の熱の条件は、1.18 は `heatRequirement`、1.21 は `heat_requirement`。値は `none`・`heated`・`superheated`。書いていなければ `none`。KubeJS のスクリプトでは `.heated()`・`.superheated()`・`.heatRequirement("heated")` で付ける（#283）。
-- 材料の形は（`TP-RECIPE-INGREDIENTS`）`{ item }`・`{ tag }`・その配列のほか、NeoForge のいずれかの材料 `{ type: "neoforge:compound", ingredients: [...] }` の中も読む（Create 6.0 の Mod 連携のレシピ。`create:milling/compat/...` など、Create 6.0.10 の加工のレシピ 553 のうち 353 がこの形。2026-10-28 に確認）。1.21.2 からの文字列の形（`"minecraft:wheat"`、`"#c:crops/wheat"`）も読む。
+- 材料の形は（`TP-RECIPE-INGREDIENTS`）`{ item }`・`{ tag }`・その配列のほか、NeoForge のいずれかの材料 `{ type: "neoforge:compound", ingredients: [...] }` の中も読む（Create 6.0 の Mod 連携のレシピ。`create:milling/compat/...` など、Create 6.0.10 の加工のレシピ 553 のうち 353 がこの形。2026-10-28 に確認）。1.21.2 からの文字列の形（`"minecraft:wheat"`、`"#c:crops/wheat"`）も読む。NeoForge のブロックのタグ `{ type: "neoforge:block_tag", tag }`（泥を作るミキサーのレシピ）は、ブロックのタグにある物とする（#376）。
 - `TP-RECIPE-TYPES` 読むのは `type` が `create:milling`・`create:crushing`・`create:cutting`・`create:mixing`・`create:pressing`・`create:compacting`、スパウトとアイテムドレイン（#235）に使う `create:filling`・`create:emptying`、メカニカルクラフター（#235）とベイスン（#283。`TP-BASIN-CRAFTING`）に使う `create:mechanical_crafting`・`minecraft:crafting_shaped`・`minecraft:crafting_shapeless`、ソー（#283。`TP-SAW-STONECUTTING`）に使う `minecraft:stonecutting`、扇風機の処理（#235。下の「扇風機」）に使う `create:splashing`・`create:haunting`・`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`、デプロイヤー（#308。`TP-DEPLOYER-RECIPE`）に使う `create:deploying`・`create:item_application`・`create:sandpaper_polishing`、組み立て工程（#308。`TP-SEQ-READ`）の `create:sequenced_assembly` のものだけ。材料（`ingredients` の `item` と `tag`）と処理時間（`processingTime`）とできる物（`results`）だけを持つ。
 - `TP-RECIPE-INGREDIENT-LIST` Create の処理のレシピは、材料を `ingredients` の1つの項目ごとに1つの材料として並びも持つ（#283。同じ物を2つ使うレシピは、同じ項目を2つ書く）。項目が配列なら、そのどれかが合えばよい1つの材料。液体の材料も1つの項目ごとに分けて持つ。できる物の液体（`results` の `fluid`。1.21 は `{ id, amount }`）は、液体のできる物として別に持つ。KubeJS のスクリプトでは、材料の配列の1つが1つの材料で、`"2x minecraft:iron_nugget"` のように個数があれば、その数だけ並べる（kubejs-create 1802 の `ProcessingRecipeJS` が個数の分だけ材料を足す。2101 は処理のレシピのスキーマの `ingredients` が `sized_ingredient` を `spread` で分ける）。1902・2001 では、ミキサー・圧縮（`INGREDIENTS_UNWRAPPED`。`InputItem.unwrap`）だけが個数の分だけ並べ、ほかの種類（組み立て工程の材料も）は個数を捨てて1つの材料にする（KubeJS 6 の `RecipeJS.writeInputItem` が材料だけを書き、個数を書かない。#340）。`event.custom(json)` のミキサー・圧縮のレシピの `{ item, count }`・`{ tag, count }` も、KubeJS 6 は材料を書き直すので、個数の分だけ並べる（`InputItem.ofJson`）。
 - `TP-RECIPE-STONECUTTING` 石切台のレシピ（`minecraft:stonecutting`）は、材料が `ingredient`、できる物が `result`（1.18 は ID の文字列、1.21 は `{ id, count }`）と `count`（1.18。書いていなければ 1）。KubeJS のスクリプトでは `event.stonecutting(出る物, 材料)`。
@@ -348,6 +348,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 条件を書く項目は、Fabric は `fabric:load_conditions`、Forge は `conditions`、NeoForge は `neoforge:conditions`。Modpack のローダーの項目だけを見る。
   - 見る条件：Mod が入っているか（`mod_loaded`・`all_mods_loaded`・`any_mod_loaded`。fabric.mod.json の `provides` の名前も入っているとする）、タグに物があるか（`item_tags_populated`・`fluid_tags_populated`・`tag_empty`、Crafts & Additions の `createaddition:has_fluid_tag`）、`not`・`and`・`or`・`true`・`false`。
   - 入っていない Mod の物は登録にないので、タグに書いてあっても数えない。
+  - KubeJS のスクリプトを動かしたときは、スクリプトのあとのタグで、もう一度調べる（#376）。再現しないタグの書き方があれば、物のないタグが空かどうかは決めない。
   - `forge:conditional` は、`recipes` の項目を前から見て、条件に合う最初のレシピを使う。条件は項目ごとに書いてある。Fabric でも Porting Lib が読む（Copycats+ のレシピ）。
   - Fabric 用の jar に `mods.toml` も入っている Mod がある（Crafts & Additions）。Fabric の Mod のほうが多ければ、Fabric の Modpack とみなし、Forge の項目は見ない。
   - 分からない条件（ほかの種類、読めない jar があるときの一覧にない Mod、KubeJS が入っているか Minecraft 本体の jar を読めないときの空のタグ）があって決められなければ、使えるとみなす。
@@ -376,9 +377,11 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 
 - ワールド：Modpack に `saves/` の下のワールドがあれば、画面でデータパックを読むワールドを1つ選ぶ（docs/ui.md）。既定は「読まない」。選んだワールドと読んだパックは仮定に載せる。選んでいないときも、ワールドがあれば「選んでいない」ことを仮定に載せる。
 - ワールドのパック：`saves/<ワールド>/datapacks/` の `.zip` のファイルと、`pack.mcmeta` のあるフォルダ（`FolderRepositorySource`）。ID は `file/<名前>`。zip は中に `pack.mcmeta` がなければ使わない。
-- データパックを足す Mod：OpenLoader（Mod の ID `openloader`）があり、Minecraft 1.21.1 のときだけ読む（調べたのは NeoForge 1.21.1 の OpenLoader 21.1.5）。
-  - 探す場所は `datapacks/`、`config/openloader/packs/` の順。パックでないフォルダは中へたどる（`data`・`assets` という名前のフォルダには入らない）。
+- データパックを足す Mod：OpenLoader（Mod の ID `openloader`）があり、Minecraft 1.21.1 か、Fabric の 1.18.2 のときだけ読む（調べたのは NeoForge 1.21.1 の OpenLoader 21.1.5 と、Fabric 1.18.2 の 12.0.1。#376）。
+  - 1.21.1：探す場所は `datapacks/`、`config/openloader/packs/` の順。パックでないフォルダは中へたどる（`data`・`assets` という名前のフォルダには入らない）。
   - パックは `.zip`・`.jar`（大文字小文字は見ない）のファイルと、`pack.mcmeta` のあるフォルダ。どちらも `pack.mcmeta` と `data/` があるものだけ使う。ID は `openloader/<絶対パス>`。ワールドを選ばなくても読む（ワールドによらず、いつも入る）。
+  - 1.18.2：`config/openloader/data/` のすぐ下だけを見る。中のフォルダはたどらず、`datapacks/` も見ない。パックは `.zip`・`.jar` のファイルと、`pack.mcmeta` のあるフォルダ。ID は `data/<名前>`。
+  - 設定：1.21.1 は `config/openloader/options.json` の `load_data_packs`・`load_datapacks_dir`・`additional_locations`、1.18.2 は `advanced_options.json` の `dataPacks` の `enabled`・`additionalFolders`。読めなければ初期値を使う。追加の場所が Modpack のフォルダの外なら読まず、仮定に載せる。
   - ほかの版の OpenLoader は読まず、読まなかったことを仮定に載せる。
 - 重ねる順（優先度の低い順。`MinecraftServer.configurePackRepository`）：
   1. ワールドの `level.dat` の `Data.DataPacks.Enabled` の並び（見つかったパックだけ。OpenLoader のパックは、絶対パスの後ろが Modpack のフォルダからのパスと合うもの）。
@@ -386,7 +389,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   3. `level.dat` がなければ、どれも新しいパックとする。
 - jar との順：NeoForge・Forge では、データパックはどれも、Minecraft 本体と Mod の jar より上。
   - Fabric は、Mod の jar をまとめたパック（1.18.2 の ID は `Fabric Mods`）も `Enabled` の並びに入れる。並びでこれより前のデータパックは Mod の jar より下、あとのものは上になる。
-  - ワールドを作るときに入っていたデータパックは、`Fabric Mods` より前になる。`level.dat` がないときも、どれも下とする。あとから足したデータパックは上になる（1.18.2 のサーバーの `datapack list` で確かめた）。
+  - ワールドを作るときに入っていたデータパックは、`Fabric Mods` より前になる。`level.dat` がないときも、ワールドのパックはどれも下とする。OpenLoader のパックは、並びになければ `Fabric Mods` のあとに入り、jar より上になる（1.18.2 のサーバーで確かめた。#376）。あとから足したデータパックは上になる（1.18.2 のサーバーの `datapack list` で確かめた）。
 - `kubejs/data/` との順：1.18.2 の KubeJS（1802）は、いちばん上（`ServerScriptManager.wrapResourceManager` が最後に足す）。1.21.1 の KubeJS（2101）は、最後の zip（jar）のパックのすぐ上（`KubeFileResourcePack.findAfterModsIndex`。NeoForge の Mod の jar は数えない）。zip のパックがなければ、いちばん上。
 - 読むもの：`data/<ns>/recipes/`（1.21 は `recipe/`）のレシピ、`data/<ns>/tags/` のアイテム・ブロック・液体のタグ（`TP-TAG-SOURCES`）、物のデータ（エンチャントと NeoForge の物の data map。`TP-FILTER-ATTRIBUTE`。#333）。読み方は `kubejs/data/` と同じ。レシピのファイルの ID は `TP-RECIPE-ORDER` の数に入れる。
 - 出典：Minecraft 1.18.2・1.21.1 の `MinecraftServer`（`configurePackRepository`）・`FolderRepositorySource`・`PackRepository`・`WorldDataConfiguration`、NeoForge 21.1 の `ResourcePackLoader`、OpenLoader 21.1.5 の `OpenLoaderRepositorySource`・`PackType`・設定（`load_datapacks_dir`）、KubeJS 1802 の `ServerScriptManager`、KubeJS 2101 の `KubeFileResourcePack`。利用者の PC の jar のクラスファイルを読んだ（2026-12-01）。
@@ -652,6 +655,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 版の分からないとき：スクリプトで作ったレシピでは、`.results`・`.ingredients`・`.ingredient`・`.sequence` は何もせず、ほかは当てはめ、エラーにはしない。渡したレシピの関数は再現しない（数える）。
   - 出典：kubejs-create 1802.2.4 の `ProcessingRecipeJS`・`ItemApplicationRecipeJS`・`SequencedAssemblyRecipeJS`・`KubeJSCreatePlugin`（jar のクラスファイル）と KubeJS 1802.5.5 の `RecipeJS.save`・`RecipeEventJS.post`、kubejs-create 1902・2001 の `ProcessingRecipeSchema`・`SequencedAssemblyRecipeSchema`・`KubeJSCreatePlugin` と KubeJS 6 の `RecipeFunction`・`RecipeComponentValueFunction`・`RecipeJS.setValue`・`hasChanged`・`RecipesEventJS.post`、kubejs-create 2101.3.1 の `recipe_schema/`（`base/processing.json` の `heated`・`superheated`、`base/item_application.json` の `keepHeldItem`）と KubeJS 2101.7.2 の `KubeRecipe`
 - `TP-KJS-ITEMS` 出る物・材料には、文字列（`"minecraft:stone"`、`"3x minecraft:stone"`、`"#c:ores/iron"`）、`Item.of(id, 数)`、`.withChance(確率)`、`Ingredient.of(…)`、`CreateItem.of(id, 確率)`（1.21）、`{ item, count, chance }`、`{ tag }`、それらの配列を受け付ける。液体は、物としては見ない（下の `TP-KJS-FLUIDS`）。
+  - 2101 の `Item.of('#タグ')` はエラーになり、イベントの残りを飛ばす（#376）。
   - KubeJS 2101（Mod の ID `kubejs` の版が 2101）では、`Item.of(…)`・`Ingredient.of(…)` の物の `.withChance(…)` はエラーになる（KubeJS 2101.7.2 の `ItemStackKJS.withChance` が「Minecraft 1.21 では使えない」と投げる）。ファイルやイベントの残りは `TP-KJS-ERRORS` のとおり飛ばす（#338）。
   - KubeJS 6・kubejs-create 1902・2001（#340）：`Item.of(…).withChance(c)` の確率は、抑えずにそのまま書き出す（`ItemStackKJS.withChance`・`OutputItem.withChance`・`RecipeJS.writeOutputItem`）。処理のレシピでは 1 を超える確率は 1 と同じ（Create がいつも出す）なので 1 に抑え、組み立て工程では重みとして割る。スクリプトのオブジェクトで書いた `{ item, count, chance }` の `chance` は読まない（物と個数だけ。`OutputItem.of` と kubejs-create の `readOutputItem` が確率を読むのは Gson の `JsonObject` だけで、スクリプトのオブジェクトは `ItemStackJS.of` が物にする）。`event.custom(json)` の中の `chance` は読む。
   - kubejs-create 2101 のできる物（`create:processing_output`）の確率は 0〜1 に抑える：`CreateItem.of(物, 確率)`（確率を書かなければ 1）、`{ …, chance }`、`{ output: 物, chance }`（`KubeCreateOutput.of`・`wrapProcessingOutput` の `Mth.clamp`）。組み立て工程の重みも 1 を超えない（#338）。
@@ -661,6 +665,19 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 1.21.1（KubeJS 2101）：1000（`FluidWrapper.of`・`water`・`lava`）。
   - 1.18.2・1.19.2・1.20.1（KubeJS 1802・6）：Architectury の `FluidStack.bucketAmount()`（`FluidStackJS.of`・`UnboundFluidStackJS`・`FluidStackJS.fromJson`。1802 は共通のコードを Fabric の jar で見た）。Architectury はローダーごとの決まった数を返す：Forge は 1000、Fabric は 81000（`FluidStackHooksImpl.bucketAmount`。Architectury 4.12（1.18.2）・6.6（1.19.2）・9.2（1.20.1）のソース。#342）。ローダーは、Modpack の KubeJS（Mod の ID `kubejs`）の Mod の情報のファイルで決める（`mods.toml` は Forge、`neoforge.mods.toml` は NeoForge で 1000、`fabric.mod.json` は Fabric）。
   - ほかの Minecraft の版と、ローダーの分からないときは、量が分からないとする。量に数でないものを書いたときも同じ。
+  - 1.18.2 の Fabric（kubejs-create 1802）では、材料に書いた `Fluid.of(…)`・`Fluid.water(…)` は空の液体（`minecraft:empty`、量 0）になり、そのレシピは動かない。`{ fluid, amount }`・`{ fluidTag, amount }` で書いた液体と、できる液体は、書いたとおりになる。サーバーが読んだレシピで確かめた（#376）。Forge の 1.18.2 は確かめておらず、書いたとおりとする。
+  - `event.custom` の JSON の中に `Fluid.of(…)` をそのまま書くと、1.18.2 でも 1.21.1 でもレシピは足されない。1.18.2 の `Fluid.of(…).toJson()` は足される（#376）。
+- `TP-KJS-FLUID-FIRST` 1.21.1（kubejs-create 2101）の処理のレシピは、材料とできる物の値を、液体として先に読む（値の型が `either<液体, 物>`。#376）。
+  - 文字の `"#タグ"`・`"@Mod"`・`"/正規表現/"` と、スクリプトの正規表現は、いつも液体になる。`"2x #タグ"` は量 2、数を書かなければ 1000。物のタグのつもりで書いたレシピは、液体が要るレシピになる。
+  - ID は、登録にある液体なら液体（`"250x minecraft:water"` は量 250、`"minecraft:water"` は 1000）。ほかの ID は物。登録にある液体は、Modpack から分かるもの（`TP-KJS-TAGS` の登録の手がかり）で見る。
+  - `Ingredient.of("#タグ")`・`{ tag }`・配列の中の配列は、物のまま。組み立て工程の材料（`ingredient`）も物のまま。
+  - 液体のオブジェクト（`{ fluid, amount }`・`{ id, amount }`・`{ tag, amount }`）は、どちらとしても読めず、レシピは作られない。イベントの残りは続く。
+  - サーバーが読んだレシピの中身で確かめた。
+- `TP-KJS-LIMITS` 1.21.1 の Create は、数の上限を超えるスクリプトのレシピを読まない（`Recipe has more … than supported`。#376）。組み立て工程は、段のどれかが読めなければ読まない。
+  - 物の材料・できる物・液体の材料・できる液体の上限：石臼 1・4・0・0、粉砕 1・7・0・0、ソー 1・4・0・0、プレス 1・2・0・0、洗う・憑依 1・12・0・0、紙やすり 1・1・0・0、デプロイヤーと手で付ける 2・4・0・0、スパウト 1・1・1・0、ドレイン 1・1・0・1、ミキサーと圧縮 64・4・2・2。
+  - 処理時間を書けるのは、石臼・粉砕・ソー・ミキサー・圧縮だけ。ほかの種類に 0 でない処理時間を書いたレシピは読まない。
+  - 1.18.2 の Create は読む。
+  - 出典：Create 6.0.10 の `ProcessingRecipe.validate` と種類ごとの `getMaxInputCount` など（jar のクラスファイル）。上限を超えたレシピ 5 種類を、サーバーのログで確かめた。
   - 液体の材料（スパウト・ベイスンのレシピ）は ID とタグ、`create:emptying` のできる液体（`TP-ITEM-DRAIN-AMOUNT`・`TP-SMART-FLUID-PIPE`）は1つ目の液体の ID と量、ベイスンのレシピのできる液体（`TP-BASIN-FLUID-RESULT`）は ID を使う。
   - `event.custom(json)` の中の `Fluid.of(id, 量)` も、`{ fluid: id, amount: 量 }` にしてからファイルのレシピと同じに読む。
 - `TP-KJS-UNKNOWN-ITEM` 物の知らない項目（`.ignoreNBT()`・`.or(…)` など）は、物をそのまま返す。`Ingredient.of(/正規表現/)` は空の物にして、仮定に載せる。
@@ -716,7 +733,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
     - 登録にないとする（除く）：ID の namespace が Modpack のどこにもないもの（Mod の ID、jar の `assets/` の namespace（jar の中の jar も）、KubeJS の startup のスクリプトで登録する namespace、`minecraft` のどれでもない）。読めなかった jar があるときは、どの ID も除かない。
     - ほか（namespace はあるが、上で分からない ID）は残し、「getObjectIds で登録にあるか分からない ID」として数えて仮定に載せる。
 
-**作り物の大域。** `TP-KJS-GLOBALS` `Item`・`Ingredient`・`Fluid` のほか、`Platform.isLoaded(modId)` は Modpack の Mod の一覧で答える。`console.log` などは何もしない。`global` は全ファイルで共有するただの入れ物、`settings`（1.18）は読み書きだけを受け付ける。`java(…)`・`Java.loadClass(…)`・`Utils`・`JsonIO`、ほかの Mod が足す大域（`NativeEvents` など、どこにも書いていない名前）、イベントの知らない項目は、何もしない作り物の値を返し、名前を数えて仮定に載せる（「KubeJS のスクリプトの呼び出しのうち、アプリで再現しないもの：…」）。ただし、ホストの機能の名前（`fetch`・`eval`・`Function` など）は、作り物にせず「定義されていない」のままにする。
+**作り物の大域。** `TP-KJS-GLOBALS` `Item`・`Ingredient`・`Fluid` のほか、`Platform.isLoaded(modId)` は Modpack の Mod の一覧で答える。`Platform.isFabric()`・`isForge()`・`isNeoForge()` は、KubeJS の jar のローダーで答える（1.21.1 の NeoForge では `isForge()` も真。#376）。`console.log` などは何もしない。`global` は全ファイルで共有するただの入れ物、`settings`（1.18）は読み書きだけを受け付ける。`java(…)`・`Java.loadClass(…)`・`Utils`・`JsonIO`、ほかの Mod が足す大域（`NativeEvents` など、どこにも書いていない名前）、イベントの知らない項目は、何もしない作り物の値を返し、名前を数えて仮定に載せる（「KubeJS のスクリプトの呼び出しのうち、アプリで再現しないもの：…」）。ただし、ホストの機能の名前（`fetch`・`eval`・`Function` など）は、作り物にせず「定義されていない」のままにする。
 
 **うまく動かないとき。**
 
@@ -1080,7 +1097,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - プレスと同じく、2段下のベルトの区間の真ん中か、デポの物に液体を入れる。間の1段に当たり判定のあるブロックがあれば入れない。
 - 動き：液体を入れられる物なら、真ん中で 20 tick（`FILLING_TIME`）止まり、できた物になって進む。入れられない物は止まらずに通る（`onItemReceived` が `PASS`）。
 - できる物（`FillingBySpout.fillItem`）：
-  1. 材料の物と、スパウトの液体に合う `create:filling` のレシピ。2つ以上あれば、ゲームの順（`TP-RECIPE-ORDER`）で最初のもの（仮定に載せる）。スパウトは、物に合うレシピをできる物の翻訳キー（`getDescriptionId`）の順に並べ直してから、液体の合うものを探す（`RecipeManager.getRecipesFor`）。翻訳キーはブロックか物かで変わり、計算では分からないので、できる物が違うレシピどうしは ID の名前順にして仮定に理由を書く。
+  1. 材料の物と、スパウトの液体に合う `create:filling` のレシピ。レシピが薬の種類を書いていれば、その薬の液体だけに合う（`create:filling/glowstone` など。薬の種類が分からなければ合うとする。#376）。2つ以上あれば、ゲームの順（`TP-RECIPE-ORDER`）で最初のもの（仮定に載せる）。スパウトは、物に合うレシピをできる物の翻訳キー（`getDescriptionId`）の順に並べ直してから、液体の合うものを探す（`RecipeManager.getRecipesFor`）。翻訳キーはブロックか物かで変わり、計算では分からないので、できる物が違うレシピどうしは ID の名前順にして仮定に理由を書く。
   2. なければ、Create の決まり（`GenericItemFilling`）：バケツ（`minecraft:bucket`）は液体のバケツ（下の `TP-SPOUT-BUCKET`）。ガラス瓶（`minecraft:glass_bottle`）は、水なら `minecraft:potion`（水入り瓶）、Create のお茶（`create:tea`）なら建築家のお茶（`create:builders_tea`）、薬の液体（`create:potion`）なら瓶の種類の薬（`TP-BREWING-FLUID`）（`canFillGlassBottleInternally` が水・ポーション・お茶を受け付け、`fillItem` がお茶を `BUILDERS_TEA` にする。0.5.1 Fabric と 6.0 で同じ）。
   3. どれでもなければ、物は変わらずに通る。
 - `TP-SPOUT-BUCKET` バケツに入れた液体のバケツ（`Fluid.getBucket`。#284）：
@@ -1434,7 +1451,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | 組み立て工程の段に書いたスクリプトのレシピ（`TP-KJS-SEQ`） | kubejs-create の版（1802・1902・2001）に合わせる（#340） | 1.21.1 の kubejs-create に合わせる |
 | スクリプトのレシピの処理時間の初期値（`TP-KJS-PROCESSING-TIME`） | 1.18.2 は 100。1.19.2・1.20.1 は粉砕・ソー・石臼は 100、ほかは 0 | 粉砕・ソー・石臼は 100、ほかは 0 |
 | 起動のときに作るレシピ（`TP-RECIPE-RUNTIME`） | ない | 木を切る、コンクリートパウダーを洗う |
-| データパックを足す Mod（`TP-RECIPE-DATAPACKS`） | 調べていない（読まない） | OpenLoader 21.1.5 のフォルダを読む |
+| データパックを足す Mod（`TP-RECIPE-DATAPACKS`） | OpenLoader 12.0.1（Fabric）の `config/openloader/data/` を読む | OpenLoader 21.1.5 の `datapacks/` と `config/openloader/packs/` を読む |
 | kubejs/data/ とデータパックの順（`TP-RECIPE-DATAPACKS`） | kubejs/data/ がいちばん上 | 最後の zip のパックのすぐ上 |
 | 量を書かない液体（`TP-KJS-FLUIDS`） | Forge は 1000、Fabric は 81000（1.19.2・1.20.1 も同じ） | 1000 |
 | Mod の醸造の組み合わせ（`TP-BREWING-MODDED`） | porting_lib の `BrewingRecipeRegistry` | NeoForge の `BrewingRecipe` |
@@ -1452,7 +1469,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 液体の出どころが尽きること。行き先のうち、使う量の決まらないもの（ポータブル液体インターフェース・ほかの Mod のブロック・ホースプーリー。受け取り続けるとする。`TP-PUMP-SHARE` の c の 7・8）。
 - 暑い次元（ネザー）で、開いた口の水が消え続けること（暑い次元でないとする。`TP-PUMP-OPEN-SINK`）。
 - Mod が足したコンクリートパウダーを洗うレシピ（`TP-RECIPE-RUNTIME`）。
-- 選んでいないワールドのデータパックと、OpenLoader（1.21.1 のもの）のほかのデータパックを足す Mod のレシピ（`TP-RECIPE-DATAPACKS`）。
+- 選んでいないワールドのデータパックと、OpenLoader（1.21.1 と、Fabric の 1.18.2 のもの）のほかのデータパックを足す Mod のレシピ（`TP-RECIPE-DATAPACKS`）。
 - KubeJS のスクリプトのうち、上の「KubeJS のスクリプトのレシピ」の表にない呼び出しで作るレシピ（`forEachRecipe` でほかの種類から作るもの、Java のクラスを使うものなど）。
 - 動く仕掛け（Contraption）のドリルやハーベスター。
 
@@ -1520,7 +1537,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - ほかの Mod が足す条件の項目（`RecipeFilterParseEvent` など）は分からない（`TP-KJS-FILTERS`）。
 - Java の正規表現のうち、JavaScript に直せない書き方（`TP-KJS-FILTERS` の正規表現）は、何も消さずに仮定に載せる。ゲームでは Java が読めずにエラーになるものもある。
 - ゲームがレシピを探す順（`TP-RECIPE-ORDER`）のうち、KubeJS があるときの、表の同じ入れ物に入るレシピどうしの順（1.18.2 は読まない種類も入るすべてのレシピの表の並び、1.21.1 は並列に集めた表の順で決まる）。
-- OpenLoader の設定（`load_datapacks_dir`・追加のフォルダ）は読まず、初期値（`datapacks/` も読む）とした。1.21.1 のほかの OpenLoader の版と、ほかの Minecraft の版の OpenLoader は調べていない（`TP-RECIPE-DATAPACKS`）。
+- 1.21.1・1.18.2 のほかの OpenLoader の版と、ほかの Minecraft の版・Forge の 1.18.2 の OpenLoader は調べていない（`TP-RECIPE-DATAPACKS`）。
 - 量を書かない液体の量（`TP-KJS-FLUIDS`）は、Architectury のブランチの先（4.12・6.6・9.2）のソースで見た。KubeJS 1902.6.2・2001.6.5 が使う Architectury 6.5.82・9.1.12 そのものは見ていない（どのブランチの先も、ローダーごとに決まった数を返すだけなので、同じとした）。1.18.2 の Forge の KubeJS の jar は見ていない（共通のコードは Fabric の jar と同じとした）。
 - タグの `getObjectIds()`（`TP-KJS-TAGS`）で、namespace はあるが Modpack から登録にあるか分からない ID（翻訳もアイテムのモデルもない物、本体の jar を読めていないときの本体の ID など）は残している。KubeJS の startup のスクリプトで登録したアイテム・液体は読んでいない。本体の液体の5つは 1.18.2 の本体の jar で確かめ、ほかの版も同じとした。
 

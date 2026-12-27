@@ -14,8 +14,11 @@ import {
   MAX_INGREDIENT_COPIES,
   ScriptFluid,
   ScriptItem,
+  fluidsFirst,
   itemOf,
   rhinoDouble,
+  toFluidIngredientAmount,
+  unreadable2101,
   toFluidIngredientList,
   toFluidIngredients,
   toFluidResultAmount,
@@ -416,8 +419,9 @@ function processingBuilder(type: CreateRecipeType): RecipeScriptBuilder {
     const [outputs, inputs, time, heat, keepHeld] = args
     const rules = kubejsCreateRules(ctx)
     if (rules === 'kubejs6' && (args.length < 2 || args.length > (HELD_TYPES.includes(type) ? 5 : 4))) return null
+    if (rules === '2101' && (unreadable2101(outputs) || unreadable2101(inputs))) return null
     const base: ProcessingRecipe = { id: ctx.nextId(), type: `create:${type}`, items: [], tags: [], duration: scriptDuration(type, rules, time), results: [] }
-    const recipe = withScriptInputs(withScriptOutputs(base, type, rules, outputs), type, rules, inputs)
+    const recipe = withScriptInputs(withScriptOutputs(base, type, rules, outputs, ctx), type, rules, inputs, ctx)
     return rules === 'kubejs6' ? withKubeJs6Args(recipe, type, heat, keepHeld) : recipe
   }
 }
@@ -426,9 +430,15 @@ function processingBuilder(type: CreateRecipeType): RecipeScriptBuilder {
  * 処理のレシピのできる物を、スクリプトの値にする（作るときの1つ目の引数と `.results(…)`。TP-KJS-SETTERS）。
  * 液体を抜くレシピはできる液体と量（`Fluid.of('create:honey', 250)`。TP-KJS-FLUIDS。#322）、ベイスンのレシピはできる液体も
  */
-function withScriptOutputs(recipe: ProcessingRecipe, type: CreateRecipeType, rules: KubeJsCreateRules, outputs: unknown): ProcessingRecipe {
+function withScriptOutputs(recipe: ProcessingRecipe, type: CreateRecipeType, rules: KubeJsCreateRules, value: unknown, ctx: RecipeScriptContext): ProcessingRecipe {
+  const outputs = scriptComponents(rules, value, ctx)
   const { fluidResults: _fluids, fluidResultAmount: _amount, ...rest } = recipe
   const base = { ...rest, results: scriptResults(rules, outputs) }
+  // 2101 は、どの種類もできる液体を持つ（種類の上限を超えれば、ゲームは読まない。readable）
+  if (rules === '2101' && type !== 'emptying') {
+    const fluids = toFluidResults(outputs)
+    return fluids.length > 0 ? { ...base, fluidResults: fluids } : base
+  }
   if (type === 'emptying') return withEmptied(base, toFluidResults(outputs), toFluidResultAmount(outputs))
   const fluidResults = HEAT_TYPES.includes(type) ? toFluidResults(outputs) : []
   return fluidResults.length > 0 ? { ...base, fluidResults } : base
@@ -439,11 +449,74 @@ function withScriptOutputs(recipe: ProcessingRecipe, type: CreateRecipeType, rul
  * KubeJS 6 は、ミキサー・圧縮でなければ材料の個数を書き出さない（TP-RECIPE-INGREDIENT-LIST。#340）。
  * スパウトとベイスンのレシピは液体の材料も持つ（`Fluid.of('minecraft:water', 250)`。#235・#283）
  */
-function withScriptInputs(recipe: ProcessingRecipe, type: CreateRecipeType, rules: KubeJsCreateRules, inputs: unknown): ProcessingRecipe {
+function withScriptInputs(recipe: ProcessingRecipe, type: CreateRecipeType, rules: KubeJsCreateRules, value: unknown, ctx: RecipeScriptContext): ProcessingRecipe {
+  const inputs = emptyFluids1802(rules, scriptComponents(rules, value, ctx), ctx)
   const { fluids: _fluids, fluidTags: _tags, fluidIngredients: _list, fluidAmount: _amount, ...rest } = recipe
   const base = { ...rest, ...toIngredients(inputs), ingredients: toIngredientList(inputs, rules !== 'kubejs6' || UNWRAPPED_TYPES.includes(type)) }
-  if (!FLUID_INGREDIENT_TYPES.includes(type)) return base
-  return { ...base, ...toFluidIngredients(inputs), fluidIngredients: toFluidIngredientList(inputs) }
+  const fluidIngredients = toFluidIngredientList(inputs)
+  // 2101 は、どの種類も液体の材料を持つ（種類の上限を超えれば、ゲームは読まない。readable）
+  if (!FLUID_INGREDIENT_TYPES.includes(type)) return rules === '2101' && fluidIngredients.length > 0 ? { ...base, fluidIngredients } : base
+  const amount = toFluidIngredientAmount(inputs)
+  return { ...base, ...toFluidIngredients(inputs), fluidIngredients, ...(amount !== null ? { fluidAmount: amount } : {}) }
+}
+
+/** スクリプトの材料・できる物の値。2101 は液体を先に試す（TP-KJS-FLUID-FIRST） */
+function scriptComponents(rules: KubeJsCreateRules, value: unknown, ctx: RecipeScriptContext): unknown {
+  return rules === '2101' ? fluidsFirst(value, (id) => ctx.isFluid?.(id) ?? false) : value
+}
+
+/**
+ * Fabric の kubejs-create 1802 は、材料に書いた `Fluid.of(…)` を空の液体（`minecraft:empty`、量 0）にしてしまう（TP-KJS-FLUIDS。#376）。
+ * KubeJS が書く NBT（`id`・`amount`）と、Create の Fabric 版が読む NBT の形が違うため（`FluidIngredientHelper.toFluidIngredient`）。
+ * 空の液体はタンクに入らないので、そのレシピは動かない。`{ fluid, amount }` で書いた液体はそのまま
+ */
+function emptyFluids1802(rules: KubeJsCreateRules, inputs: unknown, ctx: RecipeScriptContext): unknown {
+  if (rules !== '1802' || ctx.loader !== 'fabric') return inputs
+  return (Array.isArray(inputs) ? inputs : [inputs]).map((v: unknown) => (v instanceof ScriptFluid ? new ScriptFluid('minecraft:empty') : v))
+}
+
+/** Create 6.0 の種類ごとの上限（`ProcessingRecipe.validate`）。duration は処理時間を書けるか */
+interface RecipeLimits {
+  readonly items: number
+  readonly results: number
+  readonly fluids?: number
+  readonly fluidResults?: number
+  readonly duration?: boolean
+}
+const BASIN_LIMITS: RecipeLimits = { items: 64, results: 4, fluids: 2, fluidResults: 2, duration: true }
+const RECIPE_LIMITS: Readonly<Record<string, RecipeLimits>> = {
+  milling: { items: 1, results: 4, duration: true },
+  crushing: { items: 1, results: 7, duration: true },
+  cutting: { items: 1, results: 4, duration: true },
+  mixing: BASIN_LIMITS,
+  compacting: BASIN_LIMITS,
+  pressing: { items: 1, results: 2 },
+  splashing: { items: 1, results: 12 },
+  haunting: { items: 1, results: 12 },
+  filling: { items: 1, results: 1, fluids: 1 },
+  emptying: { items: 1, results: 1, fluidResults: 1 },
+  deploying: { items: 2, results: 4 },
+  item_application: { items: 2, results: 4 },
+  sandpaper_polishing: { items: 1, results: 1 },
+}
+
+/**
+ * スクリプトで足したレシピを、ゲームが読めるか（TP-KJS-LIMITS。#376）。Create 6.0 は、材料・できる物の数が種類の上限を超えるレシピと、
+ * 処理時間を使わない種類に処理時間を書いたレシピを読まない（`ProcessingRecipe.validate` のエラー）。組み立て工程は、段のどれかが読めなければ読まない。
+ * 0.5.1 はログに書くだけで使うので、調べない
+ */
+function readable(recipe: ProcessingRecipe, ctx: RecipeScriptContext): boolean {
+  if (kubejsCreateRules(ctx) !== '2101') return true
+  if (recipe.sequence) return recipe.sequence.every((s) => readable(s, ctx))
+  const limits = RECIPE_LIMITS[recipe.type.slice('create:'.length)]
+  if (!limits) return true
+  return (
+    (recipe.ingredients ?? []).length <= limits.items &&
+    recipe.results.length <= limits.results &&
+    (recipe.fluidIngredients ?? []).length <= (limits.fluids ?? 0) &&
+    (recipe.fluidResults ?? []).length <= (limits.fluidResults ?? 0) &&
+    (recipe.duration === 0 || limits.duration === true)
+  )
 }
 
 /** 組み立て工程のできる物（作るときの1つ目の引数と `.results(…)`。重みを確率にする） */
@@ -467,23 +540,23 @@ function processingTypeOf(recipe: ProcessingRecipe): CreateRecipeType | null {
  * KubeJS 6・2101 では、Create の処理のレシピ・組み立て工程の値を引数と同じ読み方で替える（使えない組み合わせは methodError が投げる）。
  * ほかの版と、ほかのレシピでは何もしない
  */
-function setterMethod(change: (recipe: ProcessingRecipe, rules: KubeJsCreateRules, value: unknown) => ProcessingRecipe | null): RecipeScriptMethod {
+function setterMethod(change: (recipe: ProcessingRecipe, rules: KubeJsCreateRules, value: unknown, ctx: RecipeScriptContext) => ProcessingRecipe | null): RecipeScriptMethod {
   return (recipe, [value], ctx) => {
     if (!recipe.type.startsWith('create:')) return recipe
     const rules = kubejsCreateRules(ctx)
-    return isSchemaRules(rules) ? (change(recipe, rules, value) ?? recipe) : recipe
+    return isSchemaRules(rules) ? (change(recipe, rules, value, ctx) ?? recipe) : recipe
   }
 }
 
-const resultsSetter = setterMethod((recipe, rules, value) => {
+const resultsSetter = setterMethod((recipe, rules, value, ctx) => {
   if (recipe.type === 'create:sequenced_assembly') return { ...recipe, results: sequencedResults(rules, value) }
   const type = processingTypeOf(recipe)
-  return type ? withScriptOutputs(recipe, type, rules, value) : null
+  return type ? withScriptOutputs(recipe, type, rules, value, ctx) : null
 })
 
-const ingredientsSetter = setterMethod((recipe, rules, value) => {
+const ingredientsSetter = setterMethod((recipe, rules, value, ctx) => {
   const type = processingTypeOf(recipe)
-  return type ? withScriptInputs(recipe, type, rules, value) : null
+  return type ? withScriptInputs(recipe, type, rules, value, ctx) : null
 })
 
 const ingredientSetter = setterMethod((recipe, _rules, value) => (recipe.type === 'create:sequenced_assembly' ? withSequencedInput(recipe, value) : null))
@@ -670,6 +743,7 @@ export const CREATE_RECIPES: RecipeFormat = {
       sequence: sequenceSetter,
     },
     methodError,
+    readable,
     // jar・kubejs/data の Create のレシピも、版が分かれば値の関数で変える（TP-KJS-SETTERS。#344）
     editsExisting: (recipe, ctx) => recipe.type.startsWith('create:') && kubejsCreateRules(ctx) !== 'unconfirmed',
   },

@@ -9,6 +9,7 @@ import { expect, it } from 'vitest'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { RECIPE_TYPE_IDS } from '../../src/io/modpack/recipes'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
+import { BLOCK_TAG_PREFIX } from '../../src/io/modpack/recipes/recipeFormat'
 import { testPackFiles, TEST_PACK } from '../fixtures/tagTestPack'
 import { NodeFileSource } from './nodeFileSource'
 import { PACK_WORLD, withSaves, writeDataPack } from './testDataPack'
@@ -25,7 +26,8 @@ it.runIf(OUT !== '' && MODPACK_DIR !== '')('Modpack から読んだタグとレ�
     datapacks,
     blockTags: book.blockTags,
     fluidTags: book.fluidTags,
-    itemTags: book.itemTags,
+    // ブロックのタグの材料のためにアプリが作ったものは、ゲームのアイテムのタグにない
+    itemTags: Object.fromEntries(Object.entries(book.itemTags).filter(([tag]) => !tag.startsWith(BLOCK_TAG_PREFIX))),
     recipes: book.recipes.map((r) => [r.id, r.type]),
     readTypes: RECIPE_TYPE_IDS,
     files: book.order?.ids ?? [],

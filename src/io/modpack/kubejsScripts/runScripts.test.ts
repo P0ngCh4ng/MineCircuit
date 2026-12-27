@@ -783,7 +783,7 @@ describe('runKubeJsScripts の kubejs-create の版ごとの決まり（#338）'
       {
         'chance.js': `
           ServerEvents.recipes(e => {
-            e.recipes.create.crushing([CreateItem.of('2x minecraft:a', 5), { output: 'minecraft:b', chance: 0.5 }, { id: 'minecraft:c', chance: -1 }, { fluid: 'minecraft:water', amount: 1, chance: 1 }, 'minecraft:d'], 'minecraft:e').id('pack:ok')
+            e.recipes.create.crushing([CreateItem.of('2x minecraft:a', 5), { output: 'minecraft:b', chance: 0.5 }, { id: 'minecraft:c', chance: -1 }, 'minecraft:d'], 'minecraft:e').id('pack:ok')
             e.recipes.create.crushing([CreateItem.of(Item.of('minecraft:f', 3)), CreateItem.of('minecraft:g', 'x')], 'minecraft:e').id('pack:of')
             e.recipes.create.crushing([Ingredient.of('minecraft:h').withCount(2)], 'minecraft:e').id('pack:count')
             e.recipes.create.milling([Item.of('minecraft:a').withChance(0.5)], 'minecraft:b').id('pack:after')
@@ -1617,5 +1617,93 @@ describe('runKubeJsScripts の条件の形・関数の条件・値の関数・�
     const none = run(script, { itemTags, fluidTags, registry: null })
     expect(none.itemTags['pack:out'].values).toEqual(['minecraft:x', 'gone:y', 'pack:unknown', 'pack:sub/item'])
     expect(none.summary.unsupported).toEqual([{ name: 'getObjectIds で登録にあるか分からない ID', count: 6 }])
+  })
+})
+
+describe('runKubeJsScripts の液体を先に読む決まり・数の上限・ローダー（#376）', () => {
+  const registry = { namespaces: ['create', 'minecraft'], items: [], blocks: [], fluids: ['create:honey'] }
+  const run2101 = (body: string, over: Partial<ScriptRunInput> = {}) => run({ 's.js': `ServerEvents.recipes(e => { ${body} })` }, { modVersions: KJS_2101, registry, ...over })
+  const run1802 = (body: string, loader: ScriptRunInput['loader']) => run({ 's.js': `onEvent('recipes', e => { ${body} })` }, { modVersions: KJS_1802, loader })
+
+  it('[TP-KJS-FLUID-FIRST] 2101：文字の #タグ・@Mod・正規表現は液体のタグ。登録にある液体の ID も液体。Ingredient.of・{ tag }・ほかの ID は物', () => {
+    const out = run2101(`
+      const mix = (id, input) => e.recipes.create.mixing('minecraft:diamond', input).id(id)
+      mix('pack:tag', ['#minecraft:planks', 'minecraft:dirt'])
+      mix('pack:count', '2x #minecraft:planks')
+      mix('pack:mod', '@create')
+      mix('pack:regex', /minecraft:.*/)
+      mix('pack:water', '250x minecraft:water')
+      mix('pack:honey', 'create:honey')
+      mix('pack:item', [Ingredient.of('#minecraft:planks'), { tag: 'minecraft:logs' }, ['#minecraft:sand', 'minecraft:gravel'], '2x minecraft:dirt'])
+      e.recipes.create.mixing('minecraft:lava', 'minecraft:dirt').id('pack:result')`)
+    expect(byId(out, 'pack:tag')).toMatchObject({ fluidIngredients: [{ fluids: [], fluidTags: ['minecraft:planks'] }], fluidAmount: 1000, ingredients: [{ items: ['minecraft:dirt'], tags: [] }] })
+    expect(byId(out, 'pack:count')).toMatchObject({ fluidTags: ['minecraft:planks'], fluidAmount: 2, ingredients: [] })
+    for (const id of ['pack:mod', 'pack:regex']) expect(byId(out, id)).toMatchObject({ fluidAmount: 1000, ingredients: [] })
+    expect(byId(out, 'pack:water')).toMatchObject({ fluids: ['minecraft:water'], fluidAmount: 250 })
+    expect(byId(out, 'pack:honey')).toMatchObject({ fluids: ['create:honey'], fluidAmount: 1000 })
+    expect(byId(out, 'pack:item')).toMatchObject({ fluidIngredients: [] })
+    expect(byId(out, 'pack:item')?.ingredients?.slice(0, 3)).toEqual([
+      { items: [], tags: ['minecraft:planks'] },
+      { items: [], tags: ['minecraft:logs'] },
+      { items: ['minecraft:gravel'], tags: ['minecraft:sand'] },
+    ])
+    expect(byId(out, 'pack:result')).toMatchObject({ results: [], fluidResults: ['minecraft:lava'] })
+  })
+
+  it('[TP-KJS-FLUID-FIRST] 2101：液体のオブジェクトを書いたレシピは作られない。イベントの残りは続く', () => {
+    const out = run2101(`
+      e.recipes.create.mixing('minecraft:diamond', [{ fluid: 'minecraft:water', amount: 250 }]).id('pack:fluid')
+      e.recipes.create.mixing('minecraft:diamond', [{ tag: 'minecraft:water', amount: 250 }]).id('pack:tag')
+      e.recipes.create.mixing([{ id: 'minecraft:lava', amount: 250 }], 'minecraft:dirt').id('pack:result')
+      e.recipes.create.mixing('minecraft:diamond', 'minecraft:dirt').id('pack:after')`)
+    expect(out.recipes.filter((r) => r.id.startsWith('pack:')).map((r) => r.id)).toEqual(['pack:after'])
+  })
+
+  it('[TP-KJS-LIMITS] 2101：材料・できる物の数が上限を超えるレシピと、使わない処理時間を書いたレシピは残さない。1802 は残す', () => {
+    const out = run2101(`
+      const c = e.recipes.create
+      c.pressing(['minecraft:a', 'minecraft:b', 'minecraft:c'], 'minecraft:dirt').id('pack:results')
+      c.pressing(['minecraft:a', 'minecraft:b'], 'minecraft:dirt').id('pack:ok')
+      c.pressing('minecraft:a', 'minecraft:dirt').processingTime(50).id('pack:time')
+      c.deploying('minecraft:a', ['minecraft:a', 'minecraft:b', 'minecraft:c']).id('pack:items')
+      c.milling('minecraft:a', '#minecraft:planks').id('pack:tag')
+      c.milling([Fluid.of('minecraft:lava', 10)], 'minecraft:dirt').id('pack:fluid')
+      c.sequenced_assembly('minecraft:a', '#minecraft:planks', [c.cutting('minecraft:b', '#minecraft:planks')], 'minecraft:b').id('pack:seq')
+      c.sequenced_assembly('minecraft:a', '#minecraft:planks', [c.cutting('minecraft:b', 'minecraft:b')], 'minecraft:b').id('pack:seq_ok')`)
+    expect(out.recipes.filter((r) => r.id.startsWith('pack:')).map((r) => r.id)).toEqual(['pack:ok', 'pack:seq_ok'])
+    expect(out.summary.added).toBe(2)
+    expect(byId(run1802(`e.recipes.createPressing(['minecraft:a', 'minecraft:b', 'minecraft:c'], 'minecraft:dirt').id('pack:results')`, 'fabric'), 'pack:results')).toBeDefined()
+  })
+
+  it('[TP-KJS-FLUIDS] 1802 の Fabric：材料の Fluid.of(…) は空の液体になる。{ fluid, amount } とできる液体はそのまま。Forge はそのまま', () => {
+    const body = `
+      e.recipes.createMixing(Fluid.of('minecraft:lava', 500), [Fluid.of('minecraft:water', 250)]).id('pack:of')
+      e.recipes.createMixing('minecraft:a', [{ fluid: 'minecraft:water', amount: 250 }]).id('pack:json')`
+    const fabric = run1802(body, 'fabric')
+    expect(byId(fabric, 'pack:of')).toMatchObject({ fluids: ['minecraft:empty'], fluidResults: ['minecraft:lava'] })
+    expect(byId(fabric, 'pack:json')).toMatchObject({ fluids: ['minecraft:water'], fluidAmount: 250 })
+    expect(byId(run1802(body, 'forge'), 'pack:of')).toMatchObject({ fluids: ['minecraft:water'], fluidAmount: 250 })
+  })
+
+  it('[TP-KJS-FLUIDS] event.custom に Fluid.of(…) をそのまま書いたレシピは足されない。toJson() なら足される', () => {
+    const custom = (fluid: string) => `e.custom({ type: 'create:mixing', ingredients: [${fluid}], results: [{ item: 'minecraft:a' }] }).id('pack:c')`
+    expect(byId(run1802(custom(`Fluid.of('minecraft:water', 250)`), 'fabric'), 'pack:c')).toBeUndefined()
+    expect(byId(run1802(custom(`Fluid.of('minecraft:water', 250).toJson()`), 'fabric'), 'pack:c')).toMatchObject({ fluids: ['minecraft:water'], fluidAmount: 250 })
+    expect(byId(run2101(custom(`Fluid.of('minecraft:water', 250)`)), 'pack:c')).toBeUndefined()
+  })
+
+  it('[TP-KJS-ITEMS] 2101：Item.of(タグ) はエラーで、イベントの残りを飛ばす', () => {
+    const out = run2101(`e.recipes.create.milling('minecraft:a', Item.of('#minecraft:planks')).id('pack:x')`)
+    expect(byId(out, 'pack:x')).toBeUndefined()
+    expect(out.summary.errors).toHaveLength(1)
+  })
+
+  it('[TP-KJS-GLOBALS] Platform.isFabric・isForge・isNeoForge は、KubeJS の jar のローダーで答える', () => {
+    const answers = (loader: ScriptRunInput['loader']) =>
+      ['isFabric', 'isForge', 'isNeoForge'].filter((f) => byId(run({ 's.js': `ServerEvents.recipes(e => { if (Platform.${f}()) e.recipes.create.milling('minecraft:a', 'minecraft:b').id('pack:x') })` }, { loader }), 'pack:x'))
+    expect(answers('fabric')).toEqual(['isFabric'])
+    expect(answers('forge')).toEqual(['isForge'])
+    expect(answers('neoforge')).toEqual(['isForge', 'isNeoForge'])
+    expect(answers(null)).toEqual([])
   })
 })

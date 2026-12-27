@@ -15,12 +15,13 @@ import {
   type RecipeScriptContext,
   type RecipeScriptMethod,
 } from '../recipes'
+import type { ModLoader } from '../modMetadata'
 import { CustomRecipeFilter, isMapLike, recipeFilter, type FilterEnv, type RecipeMatch } from './scriptFilters'
 import { isKubeJs6, kubejsVersionLine, registryKey, type ScriptError, type ScriptRunInput, type UnsupportedCall } from './scriptTypes'
 import { snakeCase } from './scriptRecipes'
 import { scriptTicks, type ScriptTimeRules } from './scriptTime'
 import { isSvalInternalName } from './svalNames'
-import { ScriptFluid, ScriptItem, fluidAmountOf, itemOf, toPlainJson, toScriptItems, toSingleId, withNamespace, withoutChance } from './scriptValues'
+import { ScriptFluid, ScriptItem, containsScriptFluid, fluidAmountOf, itemOf, toPlainJson, toScriptItems, toSingleId, withNamespace, withoutChance } from './scriptValues'
 
 /** 呼ぶイベントの処理（登録したファイルと一緒に覚える） */
 interface Handler {
@@ -127,6 +128,7 @@ export class FakeKubeJs {
   private readonly modIds: ReadonlySet<string>
   /** 量を書かない液体の量（TP-KJS-FLUIDS。#334） */
   private readonly fluidBucket: number | null
+  private readonly loader: ModLoader | null
   /** Mod の版（TP-KJS-CREATE-VERSION。#338） */
   private readonly modVersions: Readonly<Record<string, string>>
   /** KubeJS 2101 の物（`.withChance(…)` がエラーになる。TP-KJS-ITEMS。#338） */
@@ -165,6 +167,7 @@ export class FakeKubeJs {
     this.fluidTags = copy(input.fluidTags)
     this.modIds = new Set(input.modIds)
     this.fluidBucket = input.fluidBucket ?? null
+    this.loader = input.loader ?? null
     this.modVersions = input.modVersions ?? {}
     const line = kubejsVersionLine(this.modVersions.kubejs)
     this.kubejs1802 = line === '1802'
@@ -264,7 +267,13 @@ export class FakeKubeJs {
     // ほかのイベントの入れ物（StartupEvents など）。登録だけ受け付けて呼ばない
     const otherEvents = new Proxy(Object.create(null) as Record<string, unknown>, { get: () => () => undefined })
     const item = {
-      of: (id: unknown, count?: unknown) => this.scriptItem(itemOf(id, count)),
+      of: (id: unknown, count?: unknown) => {
+        // 2101 はタグを物にできずエラー（TP-KJS-ITEMS。#376）
+        if (this.kubejs2101 && typeof id === 'string' && /^(?:\d+\s*x\s+)?#/i.test(id.trim())) {
+          throw new Error(`Item.of('${id}') はタグなので物にできません（Minecraft 1.21 の KubeJS ではエラーになります。Ingredient.of を使う）`)
+        }
+        return this.scriptItem(itemOf(id, count))
+      },
       empty: new ScriptItem('minecraft:air'),
       getEmpty: () => new ScriptItem('minecraft:air'),
       exists: () => true,
@@ -295,7 +304,10 @@ export class FakeKubeJs {
       get: (_t, key) => {
         if (key === 'isLoaded') return (id: unknown) => typeof id === 'string' && this.modIds.has(id)
         if (key === 'isClientEnvironment') return () => false
-        if (key === 'isForge' || key === 'isFabric' || key === 'isNeoForge') return () => false
+        // 1.21.1 の KubeJS（NeoForge）は isForge が真で、isNeoForge はない
+        if (key === 'isForge') return () => this.loader === 'forge' || this.loader === 'neoforge'
+        if (key === 'isFabric') return () => this.loader === 'fabric'
+        if (key === 'isNeoForge') return () => this.loader === 'neoforge'
         return this.unsupportedValue(`Platform.${String(key)}`)
       },
     })
@@ -353,6 +365,19 @@ export class FakeKubeJs {
     for (const h of this.tagHandlers) this.call(h, this.tagEvent(h.kind))
     this.flatTags = flattenItemTags(this.itemTags)
     for (const h of this.recipeHandlers) this.call(h, this.recipeEvent())
+    this.dropUnreadable()
+  }
+
+  /** スクリプトで足したレシピのうち、ゲームが読めずに捨てるものを外す（読み方の表の `readable`。TP-KJS-LIMITS。#376） */
+  private dropUnreadable(): void {
+    const ctx = this.context()
+    for (const id of [...this.scriptIds]) {
+      const recipe = this.recipes.get(id)
+      if (!recipe || (scriptApiOf(recipe)?.readable?.(recipe, ctx) ?? true)) continue
+      this.recipes.delete(id)
+      this.scriptIds.delete(id)
+      this.added--
+    }
   }
 
   private call(h: Handler, event: unknown): void {
@@ -546,6 +571,8 @@ export class FakeKubeJs {
       take: (v: unknown) => this.take(v),
       legacy: this.legacyEvent,
       modVersion: (modId: string) => this.modVersion(modId),
+      loader: this.loader,
+      isFluid: (id: string) => id === 'minecraft:water' || id === 'minecraft:lava' || (this.registry?.ids.fluid.has(registryKey(id)) ?? false),
       note: (name: string) => this.note(name),
     }
   }
@@ -616,7 +643,8 @@ export class FakeKubeJs {
         return b ? this.typedFunction(b) : NOOP
       },
     })
-    const custom = (json: unknown) => this.addJson(toPlainJson(json))
+    // `Fluid.of(…)` をそのまま書いた JSON は、1802 と 2101 では Create が読めない形になり、レシピは足されない（TP-KJS-FLUIDS。#376）
+    const custom = (json: unknown) => ((this.kubejs1802 || this.kubejs2101) && containsScriptFluid(json) ? NOOP : this.addJson(toPlainJson(json)))
     const remove = (filter: unknown) => {
       const match = this.filter(filter)
       if (!match) return

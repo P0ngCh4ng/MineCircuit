@@ -1,0 +1,183 @@
+// アプリが読んだ Create のレシピの中身を、ゲームが読んだものと比べる（docs/create-verification.md「スクリプトのレシピをゲームと比べる」）。
+//
+//   node scripts/gameCheck/recipeContents.mjs <サーバーのフォルダ> <書き出しのフォルダ> <報告の .json>
+//
+// - 書き出しのフォルダ：tests/verification/scriptRecipesExport.test.ts が書き出したもの。中の files/（スクリプトとデータパック）をサーバーに写す。
+// - サーバーには KubeJS と kubejs-create が要る（servers.json の Mod）。ゲームの中身は recipeDump.js が KubeJS のログに書く。
+// - ID のないレシピ（KubeJS が名前を決めるもの）は、ID を外して中身だけを比べる。
+import { spawn } from 'node:child_process'
+import { copyFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+
+const [serverArg, dataArg, reportArg] = process.argv.slice(2)
+if (!serverArg || !dataArg || !reportArg) {
+  console.error('使い方: node scripts/gameCheck/recipeContents.mjs <サーバーのフォルダ> <書き出しのフォルダ> <報告の .json>')
+  process.exit(2)
+}
+const server = resolve(serverArg)
+const TIMEOUT_MS = 600_000
+const WORLD = 'minecircuit-check'
+const PORT = Number(process.env.GAME_PORT ?? 25565)
+if (!existsSync(join(server, 'eula.txt'))) {
+  console.error('eula.txt がありません。Minecraft の利用規約に利用者が同意してから置いてください。')
+  process.exit(2)
+}
+const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
+const app = JSON.parse(readFileSync(join(resolve(dataArg), 'recipes.json'), 'utf8'))
+const namespaces = new Set(['minecraft', ...app.mods])
+
+/** ゲームと違うと分かっていて、そのままにするもの（docs/create-verification.md に理由を書く） */
+const KNOWN = {
+  '1.18.2': ['check:seq/empty'],
+}
+
+/** 写すフォルダ。書き出しの files/ の下 → サーバー */
+const COPIED = { kubejs: 'kubejs', datapacks: 'datapacks', extra_packs: 'extra_packs', 'config/openloader': 'config/openloader', 'saves/check': WORLD }
+const removeCopied = () => {
+  for (const to of Object.values(COPIED)) rmSync(join(server, to), { recursive: true, force: true })
+}
+removeCopied()
+for (const [from, to] of Object.entries(COPIED)) {
+  const path = join(resolve(dataArg), 'files', from)
+  if (existsSync(path)) cpSync(path, join(server, to), { recursive: true })
+}
+copyFileSync(fileURLToPath(new URL('./recipeDump.js', import.meta.url)), join(server, 'kubejs', 'server_scripts', 'recipe_dump.js'))
+writeFileSync(
+  join(server, 'server.properties'),
+  [
+    `level-name=${WORLD}`,
+    'level-type=flat',
+    'generator-settings={"layers":[],"biome":"minecraft:the_void"}',
+    'generate-structures=false',
+    'online-mode=false',
+    'server-ip=127.0.0.1',
+    `server-port=${PORT}`,
+    'max-tick-time=-1',
+    'view-distance=2',
+  ].join('\n') + '\n',
+)
+
+const list = (s) => (s ? s.split(',') : [])
+const sorted = (ids) => [...new Set(ids)].sort()
+
+/** recipeDump.js の1行を、項目の表にする */
+function parse(line) {
+  const [id, ...fields] = line.split('|')
+  return { id, ...Object.fromEntries(fields.map((f) => [f.slice(0, f.indexOf('=')), f.slice(f.indexOf('=') + 1)])) }
+}
+
+/** 比べる形。ゲームとアプリのどちらも、この形にそろえる */
+function normal({ id, type, ingredients, time, results, heat, fluids, fluidResults, keepHeldItem, loops, transitionalItem, steps }) {
+  const seq = type === 'create:sequenced_assembly'
+  const basin = type === 'create:mixing' || type === 'create:compacting'
+  // 組み立て工程は重み ÷ 合計、ほかは 1 を超える確率を 1 にする
+  const total = results.reduce((s, r) => s + r.chance, 0)
+  const chance = (c) => Math.round((seq ? c / total : Math.min(1, Math.max(0, c))) * 1e4) / 1e4
+  return {
+    id: id.startsWith('kubejs:') || id.startsWith('create:kjs') ? '（KubeJS が決めた ID）' : id,
+    type,
+    ingredients: ingredients.map(sorted),
+    results: results.map((r) => `${r.id}*${r.count}@${chance(r.chance)}`),
+    ...(seq ? { loops, transitionalItem, steps } : { time, fluidResults }),
+    // 熱はベイスンのレシピだけが使う
+    ...(basin ? { heat } : {}),
+    ...(basin || type === 'create:filling' ? { fluids: fluids.map(sorted) } : {}),
+    ...(type === 'create:deploying' || type === 'create:item_application' ? { keepHeldItem } : {}),
+  }
+}
+
+/** 流れる液体は、源と同じに受け付けるので、並べない */
+const still = (ids) => (ids.every((id) => id.includes(':flowing_')) ? ids.map((id) => id.replace(':flowing_', ':')) : ids.filter((id) => !id.includes(':flowing_')))
+
+function gameRecipe(r) {
+  const amounts = (s) => list(s).map((f) => ({ ids: f.slice(0, f.lastIndexOf('*')).split('/').filter((id) => id !== ''), amount: Number(f.slice(f.lastIndexOf('*') + 1)) }))
+  const cells = (s) => list(s).map((c) => (c === '-' ? [] : c.split('/')))
+  const fluids = amounts(r.fluids)
+  const fluidResults = amounts(r.fluidResults)
+  return {
+    ...normal({
+      ...r,
+      ingredients: cells(r.ingredient ?? r.ingredients),
+      time: Number(r.time),
+      results: list(r.results).map((o) => {
+        const [, id, count, chance] = /^(.*)\*(\d+)@(.*)$/.exec(o)
+        return { id, count: Number(count), chance: Number(chance) }
+      }),
+      fluids: fluids.map((f) => still(f.ids)),
+      fluidResults: fluidResults.map((f) => still(f.ids)[0]),
+      keepHeldItem: r.keepHeldItem === 'true',
+      loops: Number(r.loops),
+      steps: list(r.steps),
+    }),
+    amounts: { fluidAmount: fluids[0]?.amount, fluidResultAmount: fluidResults[0]?.amount },
+  }
+}
+
+/** 繰り返しを書かない組み立て工程の、Create の初期値（TP-SEQ-READ） */
+const DEFAULT_LOOPS = { '1.18.2': 5, '1.21.1': 1 }
+/** 入っていない Mod の物は登録にないので、タグに書いてあっても外す */
+const installed = (ids) => ids.filter((id) => namespaces.has(id.slice(0, id.indexOf(':'))))
+/** 動くことのないレシピ。材料に当てはまる物がない（空のタグ）か、組み立て工程の途中の物がない。ゲームになくてもよい */
+const idle = (r) => [...r.ingredients, ...(r.fluids ?? [])].some((ids) => installed(ids).length === 0) || (r.type === 'create:sequenced_assembly' && !r.transitionalItem)
+
+const appRecipe = (r) => ({
+  ...normal({
+    ...r,
+    ingredients: r.ingredients.map(installed),
+    fluids: (r.fluids ?? []).map((f) => still(installed(f))),
+    fluidResults: r.fluidResults.map((id) => still([id])[0]),
+    loops: r.loops ?? DEFAULT_LOOPS[setup.minecraft],
+  }),
+  amounts: { fluidAmount: r.fluidAmount, fluidResultAmount: r.fluidResultAmount },
+})
+
+const child = spawn(setup.java, ['-Xmx3G', ...setup.launch], { cwd: server, stdio: ['pipe', 'pipe', 'inherit'] })
+const log = []
+const game = []
+let finish
+const dumped = new Promise((r) => (finish = r))
+createInterface({ input: child.stdout }).on('line', (line) => {
+  log.push(line)
+  const m = /: RECIPE (.*)$/.exec(line)
+  if (m) game.push(parse(m[1]))
+  if (/: RECIPES \d+$/.test(line)) finish()
+})
+const exited = new Promise((r) => child.on('exit', (code) => r(code)))
+const killer = setTimeout(() => child.kill('SIGKILL'), TIMEOUT_MS)
+
+try {
+  await Promise.race([dumped, exited.then((code) => Promise.reject(new Error(`サーバーが終わりました（終了コード ${code}）`)))])
+  const known = new Set(KNOWN[setup.minecraft] ?? [])
+  const inGame = new Set(game.map((r) => r.id))
+  const group = (recipes) => Map.groupBy(recipes.filter((r) => !known.has(r.id)), (r) => r.id)
+  // ID を決めていない同じ中身のレシピは、1802 では同じ ID になって1つにまとまる。重なりは数えない
+  const distinct = (l) => (l.length > 0 && !l[0].id.includes(':') ? [...new Map(l.map((r) => [JSON.stringify(r), r])).values()] : l)
+  const [ofGame, ofApp] = [group(game.map(gameRecipe)), group(app.recipes.filter((r) => !idle(r) || inGame.has(r.id)).map(appRecipe))]
+  const differ = []
+  let compared = 0
+  for (const id of sorted([...ofGame.keys(), ...ofApp.keys()])) {
+    const [g, a] = [ofGame.get(id) ?? [], ofApp.get(id) ?? []].map((l) => distinct(l).map(({ amounts, ...r }) => ({ text: JSON.stringify(r), amounts })).sort((x, y) => (x.text < y.text ? -1 : 1)))
+    compared += g.length
+    // 液体の量は、アプリが持つものだけ比べる
+    const same = g.length === a.length && g.every((r, k) => r.text === a[k].text && Object.entries(a[k].amounts).every(([key, v]) => v === undefined || v === r.amounts[key]))
+    if (!same) differ.push({ id, game: g, app: a })
+  }
+  writeFileSync(resolve(reportArg), JSON.stringify({ compared, differ }, null, 2))
+  console.log(`${setup.title}（Minecraft ${setup.minecraft}）：Create のレシピ ${compared} 個の中身を比べた。違うもの ${differ.length} 個`)
+  for (const d of differ) {
+    console.log(`- ${d.id}`)
+    for (const [who, l] of [['ゲーム', d.game], ['アプリ', d.app]]) console.log(`  ${who}：${l.map((r) => `${r.text} ${JSON.stringify(r.amounts)}`).join('\n          ') || 'ない'}`)
+  }
+  if (differ.length > 0) process.exitCode = 1
+} catch (e) {
+  console.error(String(e))
+  console.error(log.slice(-40).join('\n'))
+  process.exitCode = 2
+} finally {
+  if (child.exitCode === null) child.stdin.write('stop\n')
+  await exited
+  clearTimeout(killer)
+  removeCopied()
+}

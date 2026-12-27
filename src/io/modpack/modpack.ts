@@ -17,7 +17,7 @@ import type { KubeJsRecipes } from './kubejsRecipes'
 import type { LangPack } from './langPacks'
 import type { ModInfo, ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
-import { BUILTIN_MODS, mergeRecipes, registeredRecipe, type ConditionContext, type DataPackSummary, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
+import { BLOCK_TAG_PREFIX, BUILTIN_MODS, mergeRecipes, registeredRecipe, type ConditionContext, type DataPackSummary, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
 import type { LoadedDataPacks } from './dataPacks'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
 
@@ -69,7 +69,7 @@ export function baseRecipeSources(
   summaries: readonly JarSummary[],
   vanilla: VanillaLoadResult | null,
   kubejsRecipes: (Pick<KubeJsRecipes, 'recipes'> & Partial<TagFileSet> & { readonly dataFolders?: DataFolders }) | null,
-  dataPacks: (Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> & Partial<Pick<LoadedDataPacks, 'skipped' | 'belowMods'>>) | null = null,
+  dataPacks: (Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> & Partial<Pick<LoadedDataPacks, 'unread' | 'belowMods'>>) | null = null,
   problems: readonly ModpackProblem[] = [],
 ): { recipes: ProcessingRecipe[] } & TagFileSet {
   const version = vanilla?.status.version ?? null
@@ -104,16 +104,25 @@ function jarsComplete(summaries: readonly JarSummary[], problems: readonly Modpa
 function tagsComplete(
   summaries: readonly JarSummary[],
   vanilla: VanillaLoadResult | null,
-  dataPacks: Partial<Pick<LoadedDataPacks, 'skipped'>> | null,
+  dataPacks: Partial<Pick<LoadedDataPacks, 'unread'>> | null,
+  problems: readonly ModpackProblem[],
+): boolean {
+  return !summaries.some((s) => s.mods.some((m) => m.modId === 'kubejs')) && tagFilesComplete(summaries, vanilla, dataPacks, problems)
+}
+
+/** タグのファイルに、読めていないものがないか（スクリプトが足すタグは見ない） */
+function tagFilesComplete(
+  summaries: readonly JarSummary[],
+  vanilla: VanillaLoadResult | null,
+  dataPacks: Partial<Pick<LoadedDataPacks, 'unread'>> | null,
   problems: readonly ModpackProblem[],
 ): boolean {
   const mods = summaries.flatMap((s) => s.mods)
   return (
     Boolean(vanilla?.assets) &&
     (packLoader(mods) === null || vanilla?.loader !== undefined) &&
-    !mods.some((m) => m.modId === 'kubejs') &&
     jarsComplete(summaries, problems) &&
-    (dataPacks?.skipped ?? []).length === 0
+    !dataPacks?.unread
   )
 }
 
@@ -179,6 +188,29 @@ export function modpackItemData(
   const packs: readonly (ItemDataFiles | undefined)[] = (dataPacks?.packs ?? []).map((p) => p.itemData)
   const ordered = layered([vanilla?.assets?.summary.itemData], summaries.map((s) => s.itemData), packs, kubejs, dataPacks)
   return ordered.reduce<ItemDataFiles>((all, d) => mergeItemData(all, d), emptyItemData())
+}
+
+/**
+ * スクリプトを動かしたあとに、もう一度レシピの条件を当てはめる（TP-RECIPE-CONDITIONS。#376）。動かす前は、スクリプトが足すかもしれないので、
+ * 物がないタグを空と決められない。ゲームは、スクリプトのタグのイベントのあとのタグで条件を調べる。
+ * スクリプトのタグの書き方に再現しなかったものがあれば、決められないままにする
+ */
+function registeredAfterScripts(
+  scripts: ScriptRunOutput,
+  summaries: readonly JarSummary[],
+  vanilla: VanillaLoadResult | null,
+  dataPacks: LoadedDataPacks | null,
+  problems: readonly ModpackProblem[],
+): ProcessingRecipe[] {
+  const known = !scripts.summary.unsupported.some((u) => u.name.startsWith('タグ'))
+  const conditions = conditionContext(summaries, scripts, problems, known && tagFilesComplete(summaries, vanilla, dataPacks, problems))
+  return scripts.recipes.flatMap((r) => registeredRecipe(r, conditions) ?? [])
+}
+
+/** ブロックのタグの材料（BLOCK_TAG_PREFIX）を、同じ ID のアイテムのタグにする。レシピが使うものだけ */
+function blockTagItems(recipes: readonly ProcessingRecipe[], blockTags: Readonly<Record<string, readonly string[]>>): Record<string, readonly string[]> {
+  const used = new Set(recipes.flatMap((r) => r.tags.filter((t) => t.startsWith(BLOCK_TAG_PREFIX))))
+  return Object.fromEntries([...used].map((t) => [t, blockTags[t.slice(BLOCK_TAG_PREFIX.length)] ?? []]))
 }
 
 /** 1.21 以降の版か（レシピのフォルダが `recipe/`） */
@@ -299,6 +331,8 @@ export class Modpack {
     const used = scripts && scripts.summary.failed === null ? scripts : null
     const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems)
     const complete = tagsComplete(summaries, vanilla, dataPacks, problems)
+    const recipes = used ? registeredAfterScripts(used, summaries, vanilla, dataPacks, problems) : sources.recipes
+    const blockTags = flattenItemTags(sources.blockTags, complete)
     this.worlds = dataPacks?.worlds ?? []
     this.world = dataPacks?.world ?? null
     this.dataPacks = dataPacks?.packs.map((p) => p.id) ?? []
@@ -308,11 +342,11 @@ export class Modpack {
         ? { world: dataPacks.world, worlds: dataPacks.worlds.length, packs: this.dataPacks, skipped: dataPacks.skipped }
         : null
     this.recipes = {
-      recipes: sources.recipes,
+      recipes,
       scriptsChangeRecipes: used ? false : (kubejsRecipes?.scriptsChangeRecipes ?? false),
-      itemTags: flattenItemTags(sources.itemTags, complete),
+      itemTags: { ...flattenItemTags(sources.itemTags, complete), ...blockTagItems(recipes, blockTags) },
       fluidTags: flattenItemTags(sources.fluidTags, complete),
-      blockTags: flattenItemTags(sources.blockTags, complete),
+      blockTags,
       tagOwners: [...new Set([...(base ? ['minecraft'] : []), ...mods.map((m) => m.modId)])].sort(),
       order: recipeOrderInfo(
         vanilla,
