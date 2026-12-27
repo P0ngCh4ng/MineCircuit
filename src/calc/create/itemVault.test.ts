@@ -132,7 +132,7 @@ describe('TP-VAULT-FORM（動き出す順）', () => {
 describe('TP-VAULT-SAVED', () => {
   const last = (p: Vec3): Vec3 => [p[0] + 100, p[1] + 64, p[2] - 50]
 
-  it('[TP-VAULT-SAVED] 生データの組を使う。Controller と LastKnownPos の差で controller を探す', () => {
+  it('[TP-VAULT-SAVED] 保存された組が組み直した組と同じなら、仮定に載せない。Controller と LastKnownPos の差で controller を探す', () => {
     // 3 個を 1 組（controller は x=0）
     const fx = blueprintFixture()
       .place([0, 0, 0], VAULT, props('x'), controllerNbt(last([0, 0, 0]), 1, 3))
@@ -142,13 +142,13 @@ describe('TP-VAULT-SAVED', () => {
     expect(assumptionOf(fx, [2, 0, 0])).toBeNull()
   })
 
-  it('[TP-VAULT-SAVED] 組み直すと別の組になるなら、仮定に載せる', () => {
+  it('[TP-VAULT-SAVED] 保存された組と違っても、組み直した組を使い、仮定に載せる', () => {
     // 2 個がそれぞれ 1 組（Controller が自分と同じ位置の金庫も controller）
     const fx = blueprintFixture()
       .place([0, 0, 1], VAULT, props('z'), controllerNbt(last([0, 0, 1]), 1, 1))
       .place([0, 0, 2], VAULT, props('z'), nbt.compound({ ...Object.fromEntries(controllerNbt(last([0, 0, 2]), 1, 1).value), Controller: pos3(last([0, 0, 2])) }))
-    expect(groupsOf(fx, [0, 0, 1])).toEqual([['0,0,1'], ['0,0,2']])
-    expect(assumptionOf(fx, [0, 0, 1])).toBe('金庫は生データの組（2 組）とした。置く位置が保存した位置と違うと、ゲームは組み直し、別の組（1 組）になることがある')
+    expect(groupsOf(fx, [0, 0, 1])).toEqual([['0,0,1', '0,0,2']])
+    expect(assumptionOf(fx, [0, 0, 1])).toBe('金庫は、設計図に保存された組（2 組）でなく、ゲームが置いたあとに組み直す組（1 組）とした。保存した元の所では、物の行き先が違うことがある')
   })
 
   it('[TP-VAULT-SAVED] 生データが足りないか合わなければ、ゲームの組み方で組む', () => {

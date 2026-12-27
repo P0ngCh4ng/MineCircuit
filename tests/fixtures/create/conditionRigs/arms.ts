@@ -4,7 +4,8 @@
 import { nbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
-import { itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
+import { expectRpm, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
+import { barrel, hopper } from './containers'
 import { burner, mixer } from './processing'
 
 type PointMode = 'TAKE' | 'DEPOSIT'
@@ -91,6 +92,29 @@ function fuelRig(): BlueprintFixture {
   return fx
 }
 
+/** 石臼で2つの物（1つ目が赤、2つ目が緑の染料。rigRecipes.ts）ができる物を挽き、アームが、フィルターの付いたファンネルへ置く */
+const FIRSTS: readonly { readonly z: number; readonly label: string; readonly filters: readonly string[] }[] = [
+  { z: 2, label: '置く先は1つ目の物だけ', filters: ['minecraft:red_dye'] },
+  { z: 8, label: '置く先は2つ目の物だけ', filters: ['minecraft:green_dye'] },
+  { z: 14, label: '置く先は1つ目の物と2つ目の物', filters: ['minecraft:green_dye', 'minecraft:red_dye'] },
+]
+
+function firstItemRig(): BlueprintFixture {
+  const fx = rig().size([5, 4, 17])
+  for (const { z, filters } of FIRSTS) {
+    const sides = [northOf(z), southOf(z)].slice(0, filters.length)
+    arm(fx, z, 0, [[takeAt(z), 'TAKE', 'create:millstone'], ...sides.map((p): Point => [p, 'DEPOSIT', FUNNEL])])
+    sides.forEach((p, i) => {
+      barrel(fx, [p[0], p[1] - 1, p[2]])
+      const filter = nbt.compound({ id: nbt.string(filters[i]!), Count: nbt.byte(1) })
+      fx.place(p, 'create:brass_funnel', { facing: 'up', extracting: 'false', powered: 'false', ...W }, nbt.compound({ id: nbt.string('create:funnel'), Filter: filter, FilterAmount: nbt.int(64) }))
+    })
+    fx.place(takeAt(z), 'create:millstone', {}).place([1, 0, z], 'create:creative_motor', { facing: 'up' }, motor(128))
+    hopper(fx, [1, 2, z])
+  }
+  return fx
+}
+
 export const ARM_RIGS: readonly TestRig[] = [
   {
     id: 'arm-1-select',
@@ -118,5 +142,16 @@ export const ARM_RIGS: readonly TestRig[] = [
     steps: ['デポに、1列目は石炭、2列目はブレイズケーキを置く', 'ベイスンに、1列目は板チョコ、2列目は丸石を入れる', '1列目はチョコレートの液体、2列目は溶岩ができるかを見る'],
     watch: FUELS.map(({ z, fuel }) => ({ pos: [1, 1, z] as Vec3, label: `燃料は ${fuel}` })),
     check: () => [],
+  },
+  {
+    id: 'arm-3-first-item',
+    issue: 376,
+    title: '機械アーム：Fabric では、入れ物の最初の物を置けないと、次の物も取らない',
+    rules: ['TP-ARM-FIRST-ITEM'],
+    build: firstItemRig,
+    ports: FIRSTS.map(({ z }) => ({ ...itemInput([1, 2, z], 'minecraft:conduit', 0.1), id: `mill-${z}` })),
+    steps: ['石臼の上のホッパーにコンジットを入れる', '1列目の樽に赤の染料、3列目の樽に緑と赤の染料が入るかを見る', '2列目の樽は、Fabric では空のまま、NeoForge では緑の染料が入るかを見る'],
+    watch: FIRSTS.map(({ z, label }) => ({ pos: takeAt(z), label })),
+    check: (r) => FIRSTS.flatMap(({ z }) => expectRpm(r, takeAt(z), 128)),
   },
 ]

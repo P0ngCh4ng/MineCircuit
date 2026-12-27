@@ -27,6 +27,8 @@ function recipes(modern: boolean): Record<string, Json> {
     // 手で作るだけのレシピと、そうでないレシピ
     mixed_manual_only: shapeless(['minecraft:loom', 'minecraft:composter'], 'minecraft:feather'),
     mixed: shapeless(['minecraft:grindstone', 'minecraft:smoker'], 'minecraft:stick'),
+    // 必ずできる物が2つ（TP-ARM-FIRST-ITEM）
+    mill_two: { type: 'create:milling', ingredients: [{ item: 'minecraft:conduit' }], results: [...made('minecraft:red_dye'), ...made('minecraft:green_dye')], processingTime: 50, processing_time: 50 },
     // 名前で除くのは作業台のレシピだけ
     create_manual_only: { type: 'create:mixing', ingredients: [{ item: 'minecraft:cauldron' }, { item: 'minecraft:anvil' }], results: made('minecraft:flint') },
   }
