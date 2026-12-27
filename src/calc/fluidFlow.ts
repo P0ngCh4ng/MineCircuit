@@ -1,7 +1,7 @@
-// 液体の広がりと流れの向き（Minecraft 本体の FlowingFluid）。Mod によらない。
+// 液体の広がりと流れの向き。Mod によらない。
 // 規則は docs/create-stress.md「水車の水の流れ」の ST-FLUID-SPREAD・ST-FLUID-FLOW。
 import type { Blueprint } from '../domain/blueprint'
-import { HORIZONTAL_DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../domain/direction'
+import { HORIZONTAL_DIRECTIONS, directionVector, type Direction } from '../domain/direction'
 import { addVec3, type Vec3 } from '../domain/vec3'
 
 export type FluidKind = 'water' | 'lava'
@@ -19,17 +19,26 @@ const MAX_TICKS = 2_000_000
 
 const DOWN: Vec3 = [0, -1, 0]
 const UP: Vec3 = [0, 1, 0]
+const WEST_EAST_NORTH_SOUTH: readonly Vec3[] = [
+  [-1, 0, 0],
+  [1, 0, 0],
+  [0, 0, -1],
+  [0, 0, 1],
+]
 
 function key(p: Vec3): string {
   return `${p[0]},${p[1]},${p[2]}`
 }
 
-function dropOff(kind: FluidKind): number {
-  return kind === 'water' ? 1 : 2
+/** 液体ごとの広がり方（ST-FLUID-SPREAD）。loss は1マス横へ進むと減る量、search は下へ落ちられる所を探す遠さ */
+const SPREAD_RULES: Readonly<Record<FluidKind, { readonly loss: number; readonly search: number }>> = {
+  water: { loss: 1, search: 4 },
+  lava: { loss: 2, search: 2 },
 }
 
-function slopeFindDistance(kind: FluidKind): number {
-  return kind === 'water' ? 4 : 2
+/** 4つの横の隣の位置 */
+function sidesOf(pos: Vec3): Vec3[] {
+  return HORIZONTAL_DIRECTIONS.map((dir) => addVec3(pos, directionVector(dir)))
 }
 
 function sameCell(a: FluidCell | null, b: FluidCell | null): boolean {
@@ -128,36 +137,23 @@ export class FluidField {
   flow(pos: Vec3): Vec3 {
     const cell = this.at(pos)
     if (!cell) return [0, 0, 0]
-    const own = cell.amount / 9
-    let x = 0
-    let z = 0
-    for (const dir of HORIZONTAL_DIRECTIONS) {
-      const step = directionVector(dir)
-      const n = addVec3(pos, step)
-      const nf = this.at(n)
-      if (nf && nf.kind !== cell.kind) continue
-      let diff = 0
-      if (nf) {
-        diff = own - nf.amount / 9
-      } else if (this.cellKind(n) !== 'solid') {
-        const below = this.at(addVec3(n, DOWN))
-        if (below && below.kind === cell.kind) diff = own - (below.amount / 9 - 8 / 9)
-      }
-      x += step[0] * diff
-      z += step[2] * diff
-    }
-    let v: Vec3 = [x, 0, z]
-    if (cell.falling) {
-      const wall = HORIZONTAL_DIRECTIONS.some((dir) => {
-        const n = addVec3(pos, directionVector(dir))
-        return this.solidFace(n, cell.kind) || this.solidFace(addVec3(n, UP), cell.kind)
-      })
-      if (wall) {
-        const u = normalize(v)
-        v = [u[0], u[1] - 6, u[2]]
-      }
-    }
-    return normalize(v)
+    // 高さは 1/9 ブロックを単位にした整数。向きだけを使うので、単位は結果に関わらない
+    const [west, east, north, south] = WEST_EAST_NORTH_SOUTH.map((d) => this.surfaceBeside(addVec3(pos, d), cell)) as [number, number, number, number]
+    const [x, , z] = normalize([west - east, 0, north - south])
+    return cell.falling && this.touchesWall(pos, cell.kind) ? normalize([x, -6, z]) : [x, 0, z]
+  }
+
+  /** cell の横の隣 side の液面の高さ。1段下にあれば 8 低い。流れに関わらない隣は、cell と同じ高さとする */
+  private surfaceBeside(side: Vec3, cell: FluidCell): number {
+    const beside = this.at(side)
+    if (beside) return beside.kind === cell.kind ? beside.amount : cell.amount
+    const lower = this.cellKind(side) === 'solid' ? null : this.at(addVec3(side, DOWN))
+    return lower?.kind === cell.kind ? lower.amount - 8 : cell.amount
+  }
+
+  /** 横の隣か、その1つ上に、固いブロックがあるか */
+  private touchesWall(pos: Vec3, kind: FluidKind): boolean {
+    return [pos, addVec3(pos, UP)].some((level) => sidesOf(level).some((side) => this.solidFace(side, kind)))
   }
 
   private cellKind(pos: Vec3): CellKind {
@@ -174,7 +170,7 @@ export class FluidField {
     return this.bp.locate(pos) !== null
   }
 
-  /** 横から液体を受け止める面か（isSolidFace）。同じ液体を持つマスは受け止めない */
+  /** 横から液体を受け止める固いブロックか。同じ液体を持つマスは受け止めない */
   private solidFace(pos: Vec3, kind: FluidKind): boolean {
     return this.cellKind(pos) === 'solid' && this.at(pos)?.kind !== kind
   }
@@ -188,96 +184,85 @@ export class FluidField {
     return f !== null && f.kind === kind && f.source
   }
 
-  /** from から dir の隣へ、同じ液体の水源でなく、液体を入れられる（canPassThrough）。next は from の dir の隣 */
-  private canPassThrough(from: Vec3, dir: Direction, next: Vec3, kind: FluidKind): boolean {
-    if (this.sideBarrier?.(this.bp, from, dir)) return false
-    return !this.isSource(next, kind) && this.canHold(next)
+  /** pos から横へ、kind の液体が進める隣。止められる向き・同じ液体の水源・液体を入れられないブロックは除く */
+  private waysOut(pos: Vec3, kind: FluidKind): Vec3[] {
+    return HORIZONTAL_DIRECTIONS.filter((dir) => !this.sideBarrier?.(this.bp, pos, dir))
+      .map((dir) => addVec3(pos, directionVector(dir)))
+      .filter((side) => this.canHold(side) && !this.isSource(side, kind))
   }
 
-  /** pos の下が、同じ液体か、液体を入れられる所（isWaterHole） */
-  private isHole(pos: Vec3, kind: FluidKind): boolean {
+  /** pos から下へ落ちられるか（下が同じ液体か、液体を入れられる所） */
+  private drains(pos: Vec3, kind: FluidKind): boolean {
     const below = addVec3(pos, DOWN)
-    return this.at(below)?.kind === kind || this.canHold(below)
+    return this.canHold(below) || this.at(below)?.kind === kind
   }
 
-  /** 空いていて、液体を入れられる（canSpreadTo） */
-  private canSpreadTo(pos: Vec3): boolean {
-    return this.at(pos) === null && this.canHold(pos)
+  private sourcesBeside(pos: Vec3, kind: FluidKind): number {
+    return sidesOf(pos).filter((side) => this.isSource(side, kind)).length
   }
 
-  /** pos に入るはずの液体（getNewLiquid） */
-  private newLiquid(pos: Vec3, kind: FluidKind): FluidCell | null {
-    let most = 0
-    let sources = 0
-    for (const dir of HORIZONTAL_DIRECTIONS) {
-      const f = this.at(addVec3(pos, directionVector(dir)))
-      if (!f || f.kind !== kind) continue
-      if (f.source) sources++
-      most = Math.max(most, f.amount)
-    }
-    if (kind === 'water' && sources >= 2) {
-      const below = addVec3(pos, DOWN)
-      if (this.cellKind(below) === 'solid' || this.isSource(below, kind)) return sourceCell(kind)
+  /** まわりの液体から決まる、pos の液体（水源でないマス）。入ってこなければ null */
+  private incoming(pos: Vec3, kind: FluidKind): FluidCell | null {
+    if (kind === 'water' && this.sourcesBeside(pos, kind) >= 2) {
+      const floor = addVec3(pos, DOWN)
+      if (this.cellKind(floor) === 'solid' || this.isSource(floor, kind)) return sourceCell(kind)
     }
     if (this.at(addVec3(pos, UP))?.kind === kind) return flowing(kind, 8, true)
-    const amount = most - dropOff(kind)
-    return amount <= 0 ? null : flowing(kind, amount, false)
+    const beside = sidesOf(pos).map((side) => this.at(side))
+    const amount = Math.max(0, ...beside.map((f) => (f?.kind === kind ? f.amount : 0))) - SPREAD_RULES[kind].loss
+    return amount > 0 ? flowing(kind, amount, false) : null
   }
 
-  private sourceNeighbors(pos: Vec3, kind: FluidKind): number {
-    return HORIZONTAL_DIRECTIONS.filter((dir) => this.isSource(addVec3(pos, directionVector(dir)), kind)).length
-  }
-
-  /** 下へ落ちられる所までの近さ（getSlopeDistance）。なければ 1000 */
-  private slopeDistance(pos: Vec3, distance: number, from: Direction, kind: FluidKind): number {
-    let best = 1000
-    for (const dir of HORIZONTAL_DIRECTIONS) {
-      if (dir === from) continue
-      const next = addVec3(pos, directionVector(dir))
-      if (!this.canPassThrough(pos, dir, next, kind)) continue
-      if (this.isHole(next, kind)) return distance
-      if (distance < slopeFindDistance(kind)) {
-        best = Math.min(best, this.slopeDistance(next, distance + 1, oppositeDirection(dir), kind))
+  /**
+   * pos から横へ広がる先。下へ落ちられる所に一番近い隣だけで、どこにもなければ進める隣の全部。
+   * pos から1マスずつ広げて探す。マスごとに、一番近い道の最初の1歩（ways の番号）を持ち、
+   * 落ちられる所に初めて届いたところで、その1歩を返す
+   */
+  private sideTargets(pos: Vec3, kind: FluidKind): Vec3[] {
+    const ways = this.waysOut(pos, kind)
+    const seen = new Set([key(pos)])
+    let ring = new Map(ways.map((p, i) => [key(p), { pos: p, first: new Set([i]) }]))
+    for (let distance = 0; distance <= SPREAD_RULES[kind].search && ring.size > 0; distance++) {
+      const reached = new Set<number>()
+      for (const [k, cell] of ring) {
+        seen.add(k)
+        if (this.drains(cell.pos, kind)) for (const i of cell.first) reached.add(i)
       }
-    }
-    return best
-  }
-
-  /** 横に広がる向きと、そこに入る液体（getSpread） */
-  private spreadTargets(pos: Vec3, kind: FluidKind): [Vec3, FluidCell | null][] {
-    let best = 1000
-    let result: [Vec3, FluidCell | null][] = []
-    for (const dir of HORIZONTAL_DIRECTIONS) {
-      const next = addVec3(pos, directionVector(dir))
-      if (!this.canPassThrough(pos, dir, next, kind)) continue
-      const distance = this.isHole(next, kind) ? 0 : this.slopeDistance(next, 1, oppositeDirection(dir), kind)
-      if (distance < best) result = []
-      if (distance <= best) {
-        result.push([next, this.newLiquid(next, kind)])
-        best = distance
+      if (reached.size > 0) return ways.filter((_, i) => reached.has(i))
+      const outer: typeof ring = new Map()
+      for (const cell of ring.values()) {
+        for (const next of this.waysOut(cell.pos, kind)) {
+          const k = key(next)
+          if (seen.has(k)) continue
+          const known = outer.get(k)
+          if (known) for (const i of cell.first) known.first.add(i)
+          else outer.set(k, { pos: next, first: new Set(cell.first) })
+        }
       }
+      ring = outer
     }
-    return result
+    return ways
   }
 
-  /** 広げる。変わったマスを返す */
-  private spread(pos: Vec3, cell: FluidCell, changed: Vec3[]): void {
+  /** pos の液体を、下と横の空いたマスへ広げる */
+  private pour(pos: Vec3, cell: FluidCell, changed: Vec3[]): void {
+    const { kind } = cell
     const below = addVec3(pos, DOWN)
-    if (this.canSpreadTo(below)) {
-      // 真上（pos）に液体があるので、下に入るのは必ず落ちる液体
-      this.put(below, flowing(cell.kind, 8, true), changed)
-      if (this.sourceNeighbors(pos, cell.kind) >= 3) this.spreadToSides(pos, cell, changed)
-    } else if (cell.source || !this.isHole(pos, cell.kind)) {
-      this.spreadToSides(pos, cell, changed)
+    const falls = this.isFree(below)
+    // 真上（pos）に液体があるので、下に入るのは必ず落ちる液体
+    if (falls) this.put(below, flowing(kind, 8, true), changed)
+    const sideways = falls ? this.sourcesBeside(pos, kind) >= 3 : cell.source || !this.drains(pos, kind)
+    // 落ちる液体は、水でも溶岩でも横へ出られる。ほかは、減らすと残らない量なら出ない
+    if (!sideways || (!cell.falling && cell.amount <= SPREAD_RULES[kind].loss)) return
+    for (const side of this.sideTargets(pos, kind)) {
+      const liquid = this.isFree(side) ? this.incoming(side, kind) : null
+      if (liquid) this.put(side, liquid, changed)
     }
   }
 
-  private spreadToSides(pos: Vec3, cell: FluidCell, changed: Vec3[]): void {
-    const amount = cell.falling ? 7 : cell.amount - dropOff(cell.kind)
-    if (amount <= 0) return
-    for (const [next, liquid] of this.spreadTargets(pos, cell.kind)) {
-      if (liquid && this.canSpreadTo(next)) this.put(next, liquid, changed)
-    }
+  /** 空いていて、液体を入れられるか */
+  private isFree(pos: Vec3): boolean {
+    return this.at(pos) === null && this.canHold(pos)
   }
 
   /** 液体を置く。設計図の外は数えない */
@@ -287,23 +272,15 @@ export class FluidField {
     changed.push(pos)
   }
 
-  /** 1マスを調べ直す（FlowingFluid.tick） */
-  private tick(pos: Vec3, changed: Vec3[]): void {
-    const k = key(pos)
-    let cell = this.at(pos)
-    /* v8 ignore next -- 調べ直す順番に入れるのは液体のあるマスだけで、液体が消えるのは自分のマスを調べ直すときだけ */
-    if (!cell) return
-    // 水源（水浸しのブロック・泡の柱を含む）は変わらず、広がるだけ
-    if (!cell.source) {
-      const next = this.newLiquid(pos, cell.kind)
-      if (!sameCell(next, cell)) {
-        if (next) this.cells.set(k, next)
-        else this.cells.delete(k)
-        changed.push(pos)
-        cell = next
-      }
+  /** 液体のある1マスを調べ直す。水源（水浸しのブロック・泡の柱を含む）は変わらず、広がるだけ */
+  private revisit(pos: Vec3, cell: FluidCell, changed: Vec3[]): void {
+    const now = cell.source ? cell : this.incoming(pos, cell.kind)
+    if (!sameCell(now, cell)) {
+      if (now) this.cells.set(key(pos), now)
+      else this.cells.delete(key(pos))
+      changed.push(pos)
     }
-    if (cell) this.spread(pos, cell, changed)
+    if (now) this.pour(pos, now, changed)
   }
 
   /** 落ち着くまで調べ直す。変わったマスの近く（横に5・上下に2）だけをもう一度調べる */
@@ -323,7 +300,10 @@ export class FluidField {
       const pos = queue[i]
       queued.delete(key(pos))
       const changed: Vec3[] = []
-      this.tick(pos, changed)
+      const cell = this.at(pos)
+      /* v8 ignore next -- 順番に入れるのは液体のあるマスだけで、液体が消えるのは自分のマスを調べ直すときだけ */
+      if (!cell) continue
+      this.revisit(pos, cell, changed)
       for (const c of changed) {
         for (let dy = -2; dy <= 2; dy++) {
           for (let dx = -5; dx <= 5; dx++) {
