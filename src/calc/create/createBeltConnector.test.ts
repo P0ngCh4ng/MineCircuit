@@ -155,6 +155,18 @@ describe('敷くベルト（#248）', () => {
     expect(plan(bp, [0, 0, 0], [3, 0, 0]).segments.map((s) => s.after.state?.properties['waterlogged'])).toEqual(['true', 'true', 'false', 'false'])
   })
 
+  it('[PL-BELT-WATER] 海草と泡の柱は waterlogged を持たないが、水の源を含むので、区間は waterlogged=true', () => {
+    for (const block of ['minecraft:seagrass', 'minecraft:tall_seagrass', 'minecraft:bubble_column']) {
+      const bp = shaft(shaft(blueprintFixture({ size: [3, 1, 1] }), [0, 0, 0], 'z'), [2, 0, 0], 'z').place([1, 0, 0], block).toBlueprint()
+      expect(plan(bp, [0, 0, 0], [2, 0, 0]).segments.map((s) => s.after.state?.properties['waterlogged'])).toEqual(['false', 'true', 'false'])
+    }
+  })
+
+  it('[PL-BELT-BETWEEN] ライトは壊せないブロックなので、間にあるとつなげない', () => {
+    const bp = shaft(shaft(blueprintFixture({ size: [3, 1, 1] }), [0, 0, 0], 'z'), [2, 0, 0], 'z').place([1, 0, 0], 'minecraft:light', { level: '15' }).toBlueprint()
+    expect(planBeltConnection(bp, [0, 0, 0], [2, 0, 0])).toContain('ブロックがあります')
+  })
+
   it('[PL-BELT-NBT][PL-BELT-NBT-ORIGIN] 生データ：Controller は始めの区間の設計図の中の位置、Length・Index・IsController・Casing・Covered', () => {
     const fx = (dataVersion: number) => shaft(shaft(blueprintFixture({ size: [3, 1, 1], dataVersion }), [2, 0, 0], 'z'), [0, 0, 0], 'z').toBlueprint()
     const old = plan(fx(2975), [2, 0, 0], [0, 0, 0]).segments
