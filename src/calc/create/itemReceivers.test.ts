@@ -477,6 +477,26 @@ describe('Fabric 0.5.1 との違い（#280）', () => {
     expect(trace(fx('create:depot', 'create:depot', {}), wheat, speeds, book).log.filter((m) => m.startsWith('Fabric の機械アーム'))).toEqual([])
     const anchor = trace(fx('create:respawn_anchor', 'minecraft:respawn_anchor', { charges: '0' }), wheat, speeds, book).log
     expect(anchor).toContain(message('create:wheat_flour'))
+
+    // 最初の枠に残る小麦粉をどこにも置けないと、種も取らない
+    const seedsOnly = nbt.compound({ Filter: nbt.compound({ id: nbt.string('minecraft:wheat_seeds'), Count: nbt.byte(1) }) })
+    const seeds = () => fx('create:funnel', 'create:brass_funnel', { facing: 'west', extracting: 'false', powered: 'false' }, seedsOnly)
+    const got = (f: ReturnType<typeof seeds>, b = book) => at(trace(f, wheat, speeds, b).result, '3,0,0')?.arrivals.map((x) => x.item) ?? []
+    const blocked = trace(seeds(), wheat, speeds, book)
+    expect(at(blocked.result, '3,0,0')).toBeUndefined()
+    expect(sinkOf(blocked.result, '0,0,0', 'minecraft:wheat_seeds')).toBeGreaterThan(0)
+    expect(at(blocked.result, '1,0,0')?.notes).toContain('先にできる create:wheat_flour をどこにも置けないので、minecraft:wheat_seeds も取らない')
+    expect(got(seeds().dataVersion(3955))).toEqual(['minecraft:wheat_seeds'])
+    // 上のファンネルが小麦粉を取り出すなら、最初の枠は空く
+    expect(got(seeds().place([0, 1, 0], 'create:andesite_funnel', { facing: 'up', extracting: 'true', powered: 'false' }))).toEqual(['minecraft:wheat_seeds'])
+    // 上のファンネルが種だけを取り出すなら、アームは止まったまま、種はファンネルから出る
+    const above = seeds().place([0, 1, 0], 'create:brass_funnel', { facing: 'up', extracting: 'true', powered: 'false' }, seedsOnly)
+    expect(got(above)).toEqual([])
+    expect(at(trace(above, wheat, speeds, book).result, '0,1,0')?.arrivals.map((x) => x.item)).toEqual(['minecraft:wheat_seeds'])
+    // 1つ目が確率でできる物なら、並びは決まらない
+    const [mill] = book.recipes
+    const [flour, seed] = mill!.results
+    expect(got(seeds(), { ...book, recipes: [{ ...mill!, results: [{ ...flour!, chance: 0.5 }, seed!] }] })).toEqual(['minecraft:wheat_seeds'])
   })
 
   it('[TP-BLOCK-COMPOSTER] コンポスターは上の面からだけ受け取り、堆肥にする。機械アームは上から入れる', () => {

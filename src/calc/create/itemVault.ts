@@ -1,5 +1,5 @@
 // つながった金庫の組（docs/create-throughput.md の TP-BLOCK-VAULT・TP-VAULT-SAVED・TP-VAULT-FORM）。
-// 生データに組があればそれを使い、なければゲームの組み方（ConnectivityHandler.formMulti）をなぞる。
+// ゲームは置いたあとに組み直すので、ゲームの組み方（ConnectivityHandler.formMulti）をなぞる。生データの組は、違いを知らせるためだけに読む。
 
 import type { Blueprint } from '../../domain/blueprint'
 import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
@@ -362,13 +362,13 @@ export function vaultLayout(bp: Blueprint, pos: Vec3): VaultLayout {
   const members = component(bp, pos)
   const formed = formVaultGroups(bp, members, members)
   const formedCount = new Set(formed.values()).size
-  const saved = savedControllers(bp, members)
-  if (saved) {
-    const groups = toGroups(members, (p) => saved.get(key(p))!)
-    const assumption = sameGroups(groups, formed)
+  const controllers = savedControllers(bp, members)
+  if (controllers) {
+    const saved = toGroups(members, (p) => controllers.get(key(p))!)
+    const assumption = sameGroups(saved, formed)
       ? null
-      : `金庫は生データの組（${new Set(groups.values()).size} 組）とした。置く位置が保存した位置と違うと、ゲームは組み直し、別の組（${formedCount} 組）になることがある`
-    return { groups, assumption }
+      : `金庫は、設計図に保存された組（${new Set(saved.values()).size} 組）でなく、ゲームが置いたあとに組み直す組（${formedCount} 組）とした。保存した元の所では、物の行き先が違うことがある`
+    return { groups: formed, assumption }
   }
   const assumption =
     formedCount > 1

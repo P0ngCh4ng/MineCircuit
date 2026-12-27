@@ -477,6 +477,8 @@ interface EmitOptions {
   readonly beltFunnelAbove?: boolean
   /** いくつもの枠を持つ入れ物か（TP-ARM-FIRST-ITEM） */
   readonly multiSlot?: boolean
+  /** 入れ物の最初の枠に必ず残る、先にできる物（TP-ARM-FIRST-ITEM） */
+  readonly behind?: Flow
   /** 下の面から取り出すものだけ（TP-COMPOSTER-OUTPUT） */
   readonly bottomOnly?: boolean
 }
@@ -1753,7 +1755,14 @@ class ItemTracer {
       return
     }
     const outs = this.process(pos, 'milling', flow, 'millstone', rpm, { pos, from })
-    for (const out of outs ?? []) this.emit(pos, out, { chuteBelow: true, multiSlot: true })
+    const first = outs && this.firstResult(pos, flow, outs)
+    for (const out of outs ?? []) this.emit(pos, out, { chuteBelow: true, multiSlot: true, ...(first && first !== out ? { behind: first } : {}) })
+  }
+
+  /** 石臼 pos が flow を挽いてできた outs のうち、必ず最初の枠に入る物。レシピの1つ目が確率でできる物なら、決まらないので undefined（TP-ARM-FIRST-ITEM） */
+  private firstResult(pos: Vec3, flow: Flow, outs: readonly Flow[]): Flow | undefined {
+    const first = this.record(pos).recipes.find((r) => sameInput(r, flow))?.choice.recipe?.results[0]
+    return outs.find((o) => o.item === first?.item && first.chance >= 1)
   }
 
   /**
@@ -2510,7 +2519,19 @@ class ItemTracer {
     }
     // ラージチェストはもう片方の半分（TP-BLOCK-DOUBLE-CHEST）、金庫はつながった金庫（TP-BLOCK-VAULT）に付いたものからも出す
     for (const p of this.inventoryParts(pos)) dests.push(...this.containerOutputs(p, flow, opts.multiSlot === true, opts.bottomOnly === true))
-    return dests
+    return opts.behind ? this.withoutBlockedArms(pos, flow, dests, opts.behind) : dests
+  }
+
+  /**
+   * Fabric の機械アームは、最初の枠の first をどこにも置けないと、後ろの枠の flow も取らない（TP-ARM-FIRST-ITEM）。
+   * ほかのもの（下のシュート・ファンネル・別のアーム）が first を取り出すなら、最初の枠は空くので、取るとする
+   */
+  private withoutBlockedArms(pos: Vec3, flow: Flow, dests: Destination[], first: Flow): Destination[] {
+    if (createVersionOf(this.env.bp) !== '0.5.1') return dests
+    const byArm = (d: Destination) => d.carry.moveFrom !== undefined
+    if (this.takeOuts(pos, first, { chuteBelow: true, multiSlot: true }).some((d) => !byArm(d) || this.armDepositTakes(d.to, first))) return dests
+    for (const d of dests) if (byArm(d)) this.note(d.via!, `先にできる ${first.item} をどこにも置けないので、${flow.item} も取らない`)
+    return dests.filter((d) => !byArm(d))
   }
 
   /**

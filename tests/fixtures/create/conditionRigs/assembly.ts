@@ -2,12 +2,15 @@
 // 規則は docs/create-throughput.md の `TP-SEQ-STEP`・`TP-SEQ-RESULT`・`TP-DEPLOYER-HELD`・`TP-CRAFTER-RECIPE`・`TP-VAULT-FORM`。
 
 import type { VirtualPort } from '../../../../src/calc/virtualPort'
-import { nbt, type RawNbt } from '../../../../src/domain/nbt'
+import { nbt, type NbtTag, type RawNbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
-import { handInventory, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
+import { expectRpm, handInventory, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
 import { barrel, hopper } from './containers'
 import { eastBelt } from './jamsFluids'
+
+/** 位置の生データを int 配列で書く版（1.20.5 から） */
+const POS_AS_INT_ARRAY = 3837
 
 const input = (id: string, pos: Vec3, item: string): VirtualPort => ({ ...itemInput(pos, item, 0.1), id })
 const stack = (item: string): RawNbt => nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) })
@@ -115,6 +118,27 @@ function crafterTakerRig(): BlueprintFixture {
   return fx
 }
 
+/** 横に並べたクラフター2台（板材2枚で感圧板、1枚でボタン）の、信号が入ったままのもの。signal は渡す側の東に置く */
+const SIGNAL_CRAFTERS: readonly { readonly z: number; readonly label: string; readonly both: boolean; readonly signal: boolean }[] = [
+  { z: 1, label: '信号が入ったまま。両方に材料', both: true, signal: true },
+  { z: 5, label: '信号が入ったまま。東だけに材料', both: false, signal: true },
+  { z: 9, label: '信号なし。東だけに材料', both: false, signal: false },
+]
+
+function crafterSignalRig(): BlueprintFixture {
+  const fx = rig().size([5, 5, 12])
+  for (const { z, both, signal } of SIGNAL_CRAFTERS) {
+    fx.place([1, 2, z], 'create:mechanical_crafter', { facing: 'north', pointing: 'down', ...W })
+      .place([2, 2, z], 'create:mechanical_crafter', { facing: 'north', pointing: 'right', ...W })
+      .place([1, 3, z], 'create:cogwheel', { axis: 'z', ...W })
+      .place([1, 3, z - 1], 'create:creative_motor', { facing: 'south' }, motor(128))
+    if (signal) fx.place([3, 2, z], 'minecraft:redstone_block', {})
+    for (const x of both ? [1, 2] : [2]) hopper(fx, [x, 2, z + 1], 'north')
+    barrel(fx, [1, 1, z])
+  }
+  return fx
+}
+
 /** 金庫の並び。cells は金庫の位置、from の上から入れ、to の下から出す */
 const VAULTS: readonly { readonly z: number; readonly label: string; readonly cells: readonly Vec3[]; readonly from: Vec3; readonly to: Vec3 }[] = [
   { z: 1, label: '2×2×2', cells: box(1, 3, 1, 2, 2, 2), from: [1, 4, 1], to: [2, 3, 2] },
@@ -136,6 +160,34 @@ function vaultFormRig(): BlueprintFixture {
     for (const c of cells) fx.place(c, 'create:item_vault', { axis: 'x', large: 'false' })
     hopper(fx, [from[0], from[1] + 1, from[2]])
     barrel(hopper(fx, [to[0], to[1] - 1, to[2]]), [to[0], to[1] - 2, to[2]])
+  }
+  return fx
+}
+
+/**
+ * 4個の列の金庫と、生データに保存された組（first は1つ目の組の長さ）。ゲームが組み直すと 3個 + 1個になる。
+ * from は入れる金庫、to は出す金庫（0始まり）
+ */
+const SAVED_VAULTS: readonly { readonly z: number; readonly label: string; readonly first: number; readonly from: number; readonly to: number }[] = [
+  { z: 1, label: '保存は 1個 + 3個。1個目から2個目へ', first: 1, from: 0, to: 1 },
+  { z: 4, label: '保存は 1個 + 3個。2個目から4個目へ', first: 1, from: 1, to: 3 },
+  { z: 7, label: '保存は 3個 + 1個。1個目から3個目へ', first: 3, from: 0, to: 2 },
+  { z: 10, label: '保存は 3個 + 1個。3個目から4個目へ', first: 3, from: 2, to: 3 },
+]
+
+function vaultSavedRig(dataVersion = 0): BlueprintFixture {
+  // 保存した所の座標。置く所とは違う
+  const world = (x: number, z: number): NbtTag =>
+    dataVersion >= POS_AS_INT_ARRAY ? nbt.intArray([1000 + x, 80, 1000 + z]) : nbt.compound({ X: nbt.int(1000 + x), Y: nbt.int(80), Z: nbt.int(1000 + z) })
+  const fx = rig().size([6, 7, 12])
+  for (const { z, first, from, to } of SAVED_VAULTS) {
+    for (let i = 0; i < 4; i++) {
+      const head = i < first ? 0 : first
+      const group: Record<string, NbtTag> = i === head ? { Size: nbt.int(1), Length: nbt.int(head === 0 ? first : 4 - first) } : { Controller: world(1 + head, z) }
+      fx.place([1 + i, 3, z], 'create:item_vault', { axis: 'x', large: 'false' }, nbt.compound({ id: nbt.string('create:item_vault'), LastKnownPos: world(1 + i, z), ...group }))
+    }
+    hopper(fx, [1 + from, 4, z])
+    barrel(hopper(fx, [1 + to, 2, z]), [1 + to, 1, z])
   }
   return fx
 }
@@ -199,6 +251,17 @@ export const ASSEMBLY_RIGS: readonly TestRig[] = [
     check: () => [],
   },
   {
+    id: 'recipe-15-crafter-signal',
+    issue: 376,
+    title: 'メカニカルクラフター：入ったままの信号では、材料の足りない組は組み立てを始めない',
+    rules: ['TP-CRAFTER-SIGNAL'],
+    build: crafterSignalRig,
+    ports: SIGNAL_CRAFTERS.flatMap(({ z, both }) => (both ? [1, 2] : [2]).map((x) => input(`plank-${x}-${z}`, [x, 2, z + 1], 'minecraft:oak_planks'))),
+    steps: ['ホッパーごとにオークの板材を入れる', '1列目の樽だけに感圧板が入り、ほかの樽は空のまま（ボタンが入らない）かを見る'],
+    watch: SIGNAL_CRAFTERS.map(({ z, label }) => ({ pos: [2, 2, z] as Vec3, label })),
+    check: (r) => SIGNAL_CRAFTERS.flatMap(({ z }) => expectRpm(r, [1, 2, z], -128)),
+  },
+  {
     id: 'container-7-vault-form',
     issue: 376,
     title: '金庫：2×2×2 と 3×3×2 は1つの組。幅 1 の列は3個までが1つの組',
@@ -207,6 +270,17 @@ export const ASSEMBLY_RIGS: readonly TestRig[] = [
     ports: VAULTS.map(({ z, from }) => input(`dirt-${z}`, [from[0], from[1] + 1, from[2]], 'minecraft:dirt')),
     steps: ['4つの上のホッパーに土を入れる', '3番目の並びのほかは、下の樽に土が入るかを見る'],
     watch: VAULTS.map(({ from, label }) => ({ pos: from, label })),
+    check: () => [],
+  },
+  {
+    id: 'container-9-vault-saved',
+    issue: 376,
+    title: '金庫：保存された組が、組み直した組と違うとき',
+    rules: ['TP-VAULT-SAVED'],
+    build: vaultSavedRig,
+    ports: SAVED_VAULTS.map(({ z, from }) => input(`dirt-${z}`, [1 + from, 4, z], 'minecraft:dirt')),
+    steps: ['4つの上のホッパーに土を入れる', '1列目と3列目の下の樽だけに土が入るかを見る'],
+    watch: SAVED_VAULTS.map(({ z, from, label }) => ({ pos: [1 + from, 3, z] as Vec3, label })),
     check: () => [],
   },
 ]

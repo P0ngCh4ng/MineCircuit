@@ -12,6 +12,7 @@ import type { CalcModpack, CalcResult } from '../../src/calc/calcPlugin'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
 import { BROKEN_BELT_MESSAGE } from '../../src/calc/create/beltChain'
 import { TUNNEL_WITHOUT_CASING } from '../../src/calc/create/createPlacement'
+import { VAULT, vaultLayout } from '../../src/calc/create/itemVault'
 import type { VirtualPort } from '../../src/calc/virtualPort'
 import type { Blueprint } from '../../src/domain/blueprint'
 import type { Vec3 } from '../../src/domain/vec3'
@@ -111,6 +112,22 @@ function stays(result: CalcResult, pos: Vec3): boolean {
   return result.probes?.find((p) => p.pos.join() === pos.join())?.values.some((v) => v.label === '溜まる物') ?? false
 }
 
+/** ゲームは、つながった金庫の中身を組の1つ目（座標の一番小さい金庫）だけに書く。計算が挙げた物も、そこへまとめる */
+function mergeVaults(bp: Blueprint, containers: { pos: Vec3; id: string; items: string[]; passes?: true }[]): void {
+  const sum = (p: Vec3) => p[0] + p[1] + p[2]
+  for (const c of containers) {
+    if (c.id !== VAULT) continue
+    const group = vaultLayout(bp, c.pos).groups.get(c.pos.join(','))!
+    const head = group.reduce((a, b) => (sum(b) < sum(a) ? b : a))
+    if (head.join() === c.pos.join()) continue
+    const to = containers.find((x) => x.pos.join() === head.join())!
+    to.items = [...new Set([...to.items, ...c.items])].sort()
+    c.items = []
+    if (c.passes) to.passes = true
+    delete c.passes
+  }
+}
+
 async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): Promise<ItemRun[]> {
   const runs: ItemRun[] = []
   for (const ports of splitPorts(rig.ports?.filter((p) => p.items?.item) ?? [], bp)) {
@@ -133,6 +150,7 @@ async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): 
         containers.push({ pos: [...pos], id, items: [...new Set(items)].sort(), ...(passes ? { passes: true as const } : {}) })
       })
     }
+    mergeVaults(bp, containers)
     runs.push({ drops: ports.map((p) => ({ pos: p.pos, item: p.items!.item!, ...(rig.dropCount ? { count: rig.dropCount } : {}) })), containers })
   }
   return runs
