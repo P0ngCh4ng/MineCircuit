@@ -221,9 +221,9 @@ function resultLines(checks: readonly PlantCheck[]): string[] {
       // 分かっている違いだけなら、「違った」に数えない
       ...(known
         ? [
-            `execute if score ${bad} mc matches 1 if score d${c.number} mc matches 1 run ${add('known')}`,
-            `execute if score ${bad} mc matches 1 if score d${c.number} mc matches 1 run ${say('yellow', `分かっている違い：${c.number} 番 ${c.title}。${known}`)}`,
-            `execute if score ${bad} mc matches 1 if score d${c.number} mc matches 1 run scoreboard players set ${bad} mc 0`,
+            `execute if score ${bad} mc matches 1..${known.count} if score ${bad} mc = d${c.number} mc run ${add('known')}`,
+            `execute if score ${bad} mc matches 1..${known.count} if score ${bad} mc = d${c.number} mc run ${say('yellow', `分かっている違い：${c.number} 番 ${c.title}。${known.reason}`)}`,
+            `execute if score ${bad} mc matches 1..${known.count} if score ${bad} mc = d${c.number} mc run scoreboard players set ${bad} mc 0`,
           ]
         : []),
       `execute if score ${bad} mc matches 1.. run ${add('ng')}`,
@@ -245,9 +245,10 @@ function resultLines(checks: readonly PlantCheck[]): string[] {
   return lines
 }
 
-/** 計算とゲームが違うと分かっている区画（docs/create-verification.md の表）。物の行き先の違いが1つだけのとき、「違った」と分けて出す */
-const KNOWN: Readonly<Record<string, string>> = {
-  'recipe-1-basin-crafting': '計算は、足りない材料もあるとみなす。実物の Create Astral の雪玉だけのベイスンは、計算では ae2 のケーブルができ、ゲームでは何もできない',
+/** 計算とゲームが違うと分かっている区画（docs/create-verification.md の表）。違いが物の行き先の count 個以内のとき、「違った」と分けて出す */
+const KNOWN: Readonly<Record<string, { readonly count: number; readonly reason: string }>> = {
+  ...Object.fromEntries(['recipe-11-brewing', 'start-7-burner-fuel', 'arm-2-burner-fuel'].map((id) => [id, { count: 2, reason: '実物の Create Astral では、丸石を強く熱して混ぜるレシピが2つあり、溶岩になるか黒石になるかが起動ごとに変わる' }])),
+  'recipe-1-basin-crafting': { count: 1, reason: '計算は、足りない材料もあるとみなす。実物の Create Astral の雪玉だけのベイスンは、計算では ae2 のケーブルができ、ゲームでは何もできない' },
 }
 
 /** 出口に届く物のうち、名前の翻訳が block. で始まるもの */
