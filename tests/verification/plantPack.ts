@@ -201,7 +201,7 @@ function flowResultLines(c: PlantCheck): string[] {
 }
 
 function resultLines(checks: readonly PlantCheck[]): string[] {
-  const lines = ['scoreboard players set ok mc 0', 'scoreboard players set ng mc 0']
+  const lines = ['scoreboard players set ok mc 0', 'scoreboard players set ng mc 0', 'scoreboard players set known mc 0']
   for (const c of checks.filter((x) => x.id.startsWith('factory-'))) {
     c.flow!.outputs.forEach((o, k) =>
       Object.entries(o.rates).forEach(([item, rate], n) =>
@@ -213,10 +213,19 @@ function resultLines(checks: readonly PlantCheck[]): string[] {
   }
   for (const c of checks) {
     const bad = `r${c.number}`
+    const known = KNOWN[c.id]
     lines.push(
       `scoreboard players set ${bad} mc 0`,
       ...['s', 'd', ...(c.flow ? ['f'] : [])].map((k) => `scoreboard players operation ${bad} mc += ${k}${c.number} mc`),
       `execute if score ${bad} mc matches 0 run ${add('ok')}`,
+      // 分かっている違いだけなら、「違った」に数えない
+      ...(known
+        ? [
+            `execute if score ${bad} mc matches 1 if score d${c.number} mc matches 1 run ${add('known')}`,
+            `execute if score ${bad} mc matches 1 if score d${c.number} mc matches 1 run ${say('yellow', `分かっている違い：${c.number} 番 ${c.title}。${known}`)}`,
+            `execute if score ${bad} mc matches 1 if score d${c.number} mc matches 1 run scoreboard players set ${bad} mc 0`,
+          ]
+        : []),
       `execute if score ${bad} mc matches 1.. run ${add('ng')}`,
       `execute if score ${bad} mc matches 1.. run tellraw @a ${JSON.stringify([
         { text: `違う：${c.number} 番 ${c.title}（回転 `, color: 'red', clickEvent: { action: 'run_command', value: `/function ${NS}:go/${c.number}` }, hoverEvent: { action: 'show_text', contents: 'クリックすると、その区画へ移動する' } },
@@ -230,10 +239,15 @@ function resultLines(checks: readonly PlantCheck[]): string[] {
     )
   }
   lines.push(
-    `tellraw @a ${JSON.stringify([{ text: '[MineCircuit] 終わり。合った区画 ', color: 'green' }, { score: { name: 'ok', objective: 'mc' } }, { text: ' 個、違った区画 ' }, { score: { name: 'ng', objective: 'mc' } }, { text: ' 個' }])}`,
+    `tellraw @a ${JSON.stringify([{ text: '[MineCircuit] 終わり。合った区画 ', color: 'green' }, { score: { name: 'ok', objective: 'mc' } }, { text: ' 個、違った区画 ' }, { score: { name: 'ng', objective: 'mc' } }, { text: ' 個、分かっている違い ' }, { score: { name: 'known', objective: 'mc' } }, { text: ' 個' }])}`,
     'scoreboard players set done mc 1',
   )
   return lines
+}
+
+/** 計算とゲームが違うと分かっている区画（docs/create-verification.md の表）。物の行き先の違いが1つだけのとき、「違った」と分けて出す */
+const KNOWN: Readonly<Record<string, string>> = {
+  'recipe-1-basin-crafting': '計算は、足りない材料もあるとみなす。実物の Create Astral の雪玉だけのベイスンは、計算では ae2 のケーブルができ、ゲームでは何もできない',
 }
 
 /** 出口に届く物のうち、名前の翻訳が block. で始まるもの */

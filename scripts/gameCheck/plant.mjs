@@ -77,8 +77,8 @@ try {
   for (const l of log.filter((x) => /Failed to load function/.test(x))) throw new Error(l)
   await run(['function minecircuit:start'])
   while (!(await scores(['done'])).get('done')) await new Promise((r) => setTimeout(r, 5000))
-  const got = await scores(['ok', 'ng', ...checks.flatMap((c) => ['r', 's', 'd', 'f'].map((k) => k + c.number))])
-  console.log(`${setup.title}：合った区画 ${got.get('ok')} 個、違った区画 ${got.get('ng')} 個`)
+  const got = await scores(['ok', 'ng', 'known', ...checks.flatMap((c) => ['r', 's', 'd', 'f'].map((k) => k + c.number))])
+  console.log(`${setup.title}：合った区画 ${got.get('ok')} 個、違った区画 ${got.get('ng')} 個、分かっている違い ${got.get('known')} 個`)
   for (const c of checks) {
     if (got.get(`r${c.number}`) === 0) continue
     console.log(`- ${c.number} 番 ${c.id}：回転 ${got.get(`s${c.number}`)}、物 ${got.get(`d${c.number}`)}、個数 ${got.get(`f${c.number}`) ?? 0}`)

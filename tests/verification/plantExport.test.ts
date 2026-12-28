@@ -94,6 +94,6 @@ describe('全部を試せる設計図', () => {
     write('plant.nbt', bytes)
     write('pack/data/minecircuit/structures/plant.nbt', bytes)
     for (const [path, text] of Object.entries(plantPackFiles(checks, bp.size, (pos) => String(bp.get(pos)?.id)))) write(`pack/${path}`, text)
-    write('plant.json', JSON.stringify(checks))
+    write('plant.json', JSON.stringify(checks, null, 1))
   })
 })
