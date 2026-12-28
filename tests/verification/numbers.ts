@@ -125,7 +125,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createThroughput.ts#deployerSpeed': [game([2, 8, 512], ['TP-DEPLOYER-TIME'])],
   'createThroughput.ts#deployerCycleTicks': [game([2], ['TP-DEPLOYER-TIME'])],
   'createThroughput.ts#pressCycleTicks': [game([2], ['TP-PRESS-TIME'])],
-  'createThroughput.ts#beltEntryTicks': [game([2], ['TP-BELT-ENTRY'])],
+  'createThroughput.ts#BELT_ENTRY': [game([510, 480, 604.8], ['TP-BELT-ENTRY'], '進む長さ（ブロック）× 480。1 + 1/16、1、1 + 0.26（BeltBlockEntity.tryInsertingFromSide の beltPosition）')],
   'createThroughput.ts#effectiveDuration': [game([100], ['TP-MIXER-TIME'], 'ミキサーの時間が 0 以下のレシピは 100 として扱う')],
   'createThroughput.ts#kineticThroughputValues': [game([2, 2], ['TP-MIXER-TIME'], 'ミキサーのレシピは2つ下のバサンの中身で決まる')],
   'createThroughput.ts#perMinuteOf': [math([60], PER_MINUTE)],

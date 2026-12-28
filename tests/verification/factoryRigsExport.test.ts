@@ -21,7 +21,7 @@ import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScript
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { readBlueprint } from '../../src/io/readers/readBlueprint'
 import { NbtBlueprintWriter } from '../../src/io/writers/nbtBlueprintWriter'
-import { FACTORY_RIGS } from '../fixtures/create/factoryRigs'
+import { FACTORY_RIGS, mixablePorts } from '../fixtures/create/factoryRigs'
 import { RATE_RIGS } from '../fixtures/create/rateRigs'
 import type { FactoryRig } from '../fixtures/create/lineParts'
 import { expectedBlocks } from './expectedBlocks'
@@ -94,10 +94,13 @@ describe('実際に使う規模の設計図', () => {
     mkdirSync(OUT, { recursive: true })
     const pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load()
     const modern = pack.mods.find((m) => m.modId === 'create')?.version?.startsWith('6.') ?? false
+    const recipes = await pack.recipeBook()
     const expected: object[] = []
     for (const f of [...FACTORY_RIGS, ...RATE_RIGS]) {
       for (const [suffix, make] of RATE_RIGS.includes(f) ? ([['', open]] as const) : ([['', open], ['-turned', turned]] as const)) {
-        const { bp, ports } = await make(f)
+        const made = await make(f)
+        const { bp } = made
+        const ports = mixablePorts(made.ports, recipes)
         writeFileSync(join(OUT, `${f.id}${suffix}.nbt`), await new NbtBlueprintWriter().write(bp))
         // サーバーは読み込むときに自分の版の形へ直すので、計算もその版の規則で行う
         const own = modern ? new Blueprint(bp.name, bp.format, DATA_VERSION_1_21_1, bp.regions) : bp

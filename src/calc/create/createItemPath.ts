@@ -832,7 +832,7 @@ class ItemTracer {
     const axis = directionAxis(facing)
     const [positive, negative] = axisDirections(axis)
     const move = rpm < 0 !== (axis === 'x') ? negative : positive
-    const loaded = this.beltLoad(pos, flow, this.entryTicks(pos, from))
+    const loaded = this.beltLoad(pos, flow, this.entryTicks(pos, from, move))
     if (loaded) this.walkBelt(this.beltSegments(pos, state, move), 0, loaded, move, carry.moveFrom ?? from)
   }
 
@@ -941,8 +941,10 @@ class ItemTracer {
   }
 
   /** from からベルトの区間 seg へ、次の物を載せられるまでの tick（TP-BELT-ENTRY） */
-  private entryTicks(seg: Vec3, from: Vec3 | null): number {
-    const ticks = beltEntryTicks(this.rpm(seg))
+  private entryTicks(seg: Vec3, from: Vec3 | null, move: Direction): number {
+    const behind = from !== null && posKey(addVec3(from, directionVector(move))) === posKey(seg)
+    const belt6 = behind && this.env.bp.get(from)?.id.toString() === 'create:belt' && createVersionOf(this.env.bp) !== '0.5.1'
+    const ticks = beltEntryTicks(this.rpm(seg), belt6 ? 'belt6' : behind ? 'behind' : 'side')
     return from && this.isChute(from) ? Math.max(CHUTE_PASS_TICKS, ticks + CHUTE_TO_BELT_TICKS) : ticks
   }
 
@@ -3062,7 +3064,7 @@ class ItemTracer {
       return null
     }
     const lump = this.lumpAfter(machine, flow)
-    return lump === undefined ? outs : outs.map((o) => ({ ...o, lump: Math.min(STACK_SIZE, lump * Math.max(...recipe.results.filter((r) => r.item === o.item).map((r) => r.count))) }))
+    return lump === undefined ? outs : outs.map((o) => ({ ...o, lump: Math.min(STACK_SIZE, lump * lumpOf(recipe, o.item)) }))
   }
 
   /** レシピの液体が、ベイスンのタンクに1回分しか入らないか（TP-MIXER-REFILL） */
@@ -3399,6 +3401,13 @@ function deployerHeldItem(be: NbtCompound | null): HeldItem | '' | null {
 /** 風のうち、処理する種類のある最初のもの。なければ null */
 function fanKindOf(cells: readonly FanCell[]): FanProcessingKind | null {
   return cells.find((c) => c.kind !== null)?.kind ?? null
+}
+
+/** レシピ1回でできる item の、1つの山の個数。同じ物が2行以上あれば1つの山にまとまるので、できたときの平均にする（TP-LUMP） */
+function lumpOf(recipe: ProcessingRecipe, item: string): number {
+  const rows = recipe.results.filter((r) => r.item === item)
+  const never = rows.reduce((p, r) => p * (1 - Math.min(1, r.chance)), 1)
+  return rows.length === 1 ? rows[0]!.count : rows.reduce((n, r) => n + r.count * Math.min(1, r.chance), 0) / (1 - never)
 }
 
 /** 粉砕ホイールが lump 個を1回で処理したときに出る、2種類目からの物の数の平均（TP-CRUSHING-OUTLET） */

@@ -613,9 +613,9 @@ node scripts/gameCheck/run.mjs "<サーバーのフォルダ>" "<書き出すフ
 | `factory-2-brass` 真鍮の板 | 熱したベイスンのミキサー、ベルトの上のプレス | 真鍮の板 |
 | `factory-3-bread` パン工場 | ボイラーと蒸気エンジン、石臼、ポンプで水を送るミキサー、扇風機 | パン、種 |
 | `factory-4-wood` 製材と仕分け | ソー2台、機械アームで3つのチェストへ | 板材 |
-| `factory-5-cogs` 大歯車の組み立て | デプロイヤー2台 | 大歯車 |
+| `factory-5-casing` 原木に安山岩合金と丈夫な板を付ける | デプロイヤー2台 | 安山岩ケーシング（実物の Create Astral では鉄道ケーシング） |
 
-- 機械1台ずつの試験台（`tests/fixtures/create/rateRigs.ts`）26 個。処理できるより多くの物を流し、プレス・デプロイヤー・ミキサー・圧縮・粉砕ホイール・石臼・ソー・機械アーム・ファンネル・ベルトの、1分あたりの数を回転数を変えて測る。
+- 機械1台ずつの試験台（`tests/fixtures/create/rateRigs.ts`）34 個。処理できるより多くの物を流し、プレス・デプロイヤー・ミキサー・圧縮・粉砕ホイール・石臼・ソー・機械アーム・ファンネル・ベルトの、1分あたりの数を回転数を変えて測る。
 
 比べ方：
 
@@ -646,7 +646,53 @@ node scripts/gameCheck/run.mjs "<サーバーのフォルダ>" "<書き出すフ
 | ベルトのファンネルの「ちょうど N 個」を見ていなかった | `TP-EXACT-AMOUNT` |
 | 落ちる物が扇風機の風で流されることを知らせなかった | `TP-FALL-WIND` |
 
+2026-12-28 に、実物の Create Astral で動かして見つけて直した誤り：
+
+| 誤り | 規則 |
+| --- | --- |
+| ベルトに次の物を載せられる間隔が、32 RPM で 17 tick だった。ゲームは 16 tick。物が始まる位置を入れて数え直した | `TP-BELT-ENTRY` |
+| Create 6 のベルトからベルトへ渡す間隔が短すぎた。物は 0.26 ブロック手前から始まる | `TP-BELT-ENTRY` |
+| 同じ物が2行あるレシピ（鉱石の粉砕）で、できた物を1個ずつ運ぶとしていた。ゲームは1つの山で運ぶ | `TP-LUMP` |
+
+直したあとの結果（1枚に並べた 165 区画）：
+
+| 環境 | 合った区画 | 違い |
+| --- | --- | --- |
+| Create Astral（Create に関わる Mod 14 個） | 165 | 0 |
+| 実物の Create Astral | 161 | 4。どれも分かっている違い |
+
+実物の4つの違い：`recipe-1-basin-crafting` の雪玉（上の「実物の Create Astral で比べる」）と、丸石を強く熱して混ぜる3区画（`recipe-11-brewing`・`start-7-burner-fuel`・`arm-2-burner-fuel`）。丸石に合うレシピが2つあり、溶岩になる回と黒石になる回があった。起動ごとに変わるとみているが、仕組みは確かめていない。アプリは仮定に載せている（`TP-RECIPE-ORDER`）。データパックは、この4つを「分かっている違い」と分けて出す。
+
+銅と亜鉛から真鍮を作るレシピがない Modpack では、混ぜる材料をアメジストの欠片に替えて比べる（`mixablePorts`）。
+
 残っている違い：上流が詰まっているときの副産物の数（[create-throughput.md](create-throughput.md)「未確認事項」）。パン工場の最初の形で見つけた。石臼がミキサーより速いと、ゲームでは種がほとんど出てこない。計算は「処理が追いつきません」と出すが、種の数は多いままになる。設計図は、詰まらない速さに変えて比べた。
+
+### 1つの設計図で全部を試す
+
+生産ライン 5 つ、機械ごとの試験台、動く・止まるの試験台を、1枚の設計図に並べる（`tests/fixtures/create/plant.ts`）。人がゲームで1回だけ見れば済むようにするためと、大きな設計図でもアプリの計算が変わらないことを確かめるため。
+
+- 並べるときは、アプリの「コピー」と「貼る」を使う。区画の間は 10 ブロック空け、番号と題名の看板を立てる。
+- 1枚で計算した回転と物の流れが、区画ごとに計算したときと同じかを、いつものテストで見る（`tests/verification/plantExport.test.ts`）。
+- 入れない試験台：試験台だけのレシピが要る 5 つ、置く順や時によって結果が変わる 2 つ、Create 6 だけのもの。
+
+ゲームでは、Minecraft 1.18.2 のデータパックとして置く（`tests/verification/plantPack.ts`）。ワールドの `datapacks` フォルダに入れ、`/reload` のあと `/function minecircuit:start` を打つ。次のことを関数が行う。
+
+1. 空中（10000, 200, 10000）に設計図を置き、燃料と水と材料を入れる。
+2. 回転数と応力を読み、計算と比べる。比べ方は `run.mjs` と同じ。
+3. 物を落とし、届く先を比べる。違った区画だけ、合わせて 3 回まで落とし直す。
+4. 物を 4 分流してから、次の 4 分で出口に届いた数を数え、計算と比べる。
+5. 合った区画と違った区画の数、違った区画の番号をチャットに出す。番号をクリックすると、そこへ移動する。`/function minecircuit:go/<番号>` でも移動できる。
+
+書き出しと、渡す前の確かめ（サーバーで同じ関数を動かす）：
+
+```
+export MINECIRCUIT_MODPACK="<サーバーのフォルダ>" MINECIRCUIT_RIGS_OUT="<フォルダ1>" MINECIRCUIT_FACTORIES_OUT="<フォルダ2>" MINECIRCUIT_PLANT_OUT="<フォルダ3>"
+npx vitest run tests/verification/createTestRigsExport.test.ts tests/verification/factoryRigsExport.test.ts
+npx vitest run tests/verification/plantExport.test.ts
+node scripts/gameCheck/plant.mjs "<サーバーのフォルダ>" "<フォルダ3>"
+```
+
+期待値は、書き出したときの Modpack の設定とレシピで決まる。人に渡すものは、その人の Modpack の実物で書き出す。
 
 ### 実在の設計図で確かめる（C）
 

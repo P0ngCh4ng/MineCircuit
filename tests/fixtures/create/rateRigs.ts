@@ -22,8 +22,8 @@ function overBelt(machine: Place, rpm: number, beltRpm: number, stacks = 0): Blu
 
 const press: Place = (fx, pos) => fx.place(pos, 'create:mechanical_press', { facing: 'north' })
 
-/** 板材を上のチェストから補うデプロイヤー */
-const planker: Place = (fx, [x, y, z]) => chest(chute(deployer(fx, [x, y, z], 'minecraft:oak_planks'), [x, y + 1, z]), [x, y + 2, z])
+/** 安山岩合金を上のチェストから補うデプロイヤー。樹皮を剥いだ原木 → 安山岩ケーシング */
+const caser: Place = (fx, [x, y, z]) => chest(chute(deployer(fx, [x, y, z], 'create:andesite_alloy'), [x, y + 1, z]), [x, y + 2, z])
 
 /** ベルトから 64 個ずつベイスンに入れ、2段上のプレスで圧縮し、下のベルトへ出す。鉄塊 9 個 → 鉄インゴット */
 function compactor(rpm: number): BlueprintFixture {
@@ -77,6 +77,37 @@ function armLine(rpm: number, stacks: boolean): BlueprintFixture {
   return creativeMotor(cog(fx, [7, 1, 3], 'y'), [7, 0, 3], 'up', rpm)
 }
 
+/** 速いベルトから、遅いベルトへまっすぐ渡す */
+function beltToBelt(rpm: number): BlueprintFixture {
+  const fx = rig().size([10, 7, 5])
+  feed(belt(fx, [1, 1, 2], [3, 1, 2]), [2, 2, 2], 'south')
+  creativeMotor(fx, [1, 1, 3], 'north', 128)
+  creativeMotor(belt(fx, [4, 1, 2], [7, 1, 2]), [4, 1, 3], 'north', rpm)
+  return chest(chute(fx, [8, 1, 2]), [8, 0, 2])
+}
+
+/** チェストからシュートで、ベルトに落とす */
+function chuteToBelt(rpm: number): BlueprintFixture {
+  const fx = rig().size([10, 7, 5])
+  creativeMotor(belt(fx, [1, 1, 2], [7, 1, 2]), [1, 1, 3], 'north', rpm)
+  chest(chute(fx, [2, 2, 2]), [2, 3, 2])
+  return chest(chute(fx, [8, 1, 2]), [8, 0, 2])
+}
+
+/** 粉砕ホイールへ鉱石を1個ずつ入れ、できた物をベルトで受ける。同じ物が2つできるレシピで、1つの山にまとまるかを見る */
+function oreToBelt(rpm: number): BlueprintFixture {
+  const fx = rig().size([12, 9, 6])
+  fx.place([4, 3, 2], 'create:crushing_wheel', { axis: 'z' })
+    .place([5, 3, 2], 'create:crushing_wheel_controller', { facing: 'down', valid: 'true' })
+    .place([6, 3, 2], 'create:crushing_wheel', { axis: 'z' })
+  creativeMotor(fx, [4, 3, 3], 'north', 256)
+  creativeMotor(fx, [6, 3, 3], 'north', -256)
+  feed(belt(chute(chute(fx, [5, 5, 2]), [5, 4, 2]), [1, 5, 2], [4, 5, 2]), [2, 6, 2], 'south')
+  creativeMotor(fx, [1, 5, 3], 'north', 128)
+  creativeMotor(belt(chute(fx, [5, 2, 2]), [5, 1, 2], [9, 1, 2]), [9, 1, 3], 'north', rpm)
+  return chest(chute(fx, [10, 1, 2]), [10, 0, 2])
+}
+
 /** 銅と亜鉛から真鍮。ベイスンの東西から 64 個ずつ入れる */
 function mixer(rpm: number): BlueprintFixture {
   const fx = rig().size([12, 7, 8])
@@ -104,8 +135,8 @@ const crush = (rpm: number, single: boolean): FactoryRig => ({
 const deploy = (rpm: number, beltRpm: number): FactoryRig => ({
   id: `rate-deployer-${rpm}-belt-${beltRpm}`,
   title: `ベルトの上のデプロイヤー ${rpm} RPM、ベルト ${beltRpm} RPM`,
-  build: () => overBelt(planker, rpm, beltRpm),
-  ports: [input(FIRST, 'create:shaft'), input([5, 5, 2], 'minecraft:oak_planks')],
+  build: () => overBelt(caser, rpm, beltRpm),
+  ports: [input(FIRST, 'minecraft:stripped_oak_log'), input([5, 5, 2], 'create:andesite_alloy')],
 })
 const pressing = (rpm: number, beltRpm: number, stacks: boolean): FactoryRig =>
   belts(`rate-press-${rpm}-belt-${beltRpm}${stacks ? '-stack' : ''}`, `ベルトの上のプレス ${rpm} RPM、ベルト ${beltRpm} RPM${stacks ? '、まとめて' : ''}`, () => overBelt(press, rpm, beltRpm, stacks ? 64 : 0), 'minecraft:iron_ingot', stacks ? STACKS : undefined)
@@ -145,4 +176,8 @@ export const RATE_RIGS: readonly FactoryRig[] = [
   belts('rate-funnel-1', '安山岩のファンネルからベルトへ', () => overBelt((fx) => fx, 16, 256), 'minecraft:cobblestone', STACKS),
   belts('rate-funnel-4', '真鍮のファンネル（4 個まで）からベルトへ', () => overBelt((fx) => fx, 16, 256, 4), 'minecraft:cobblestone', STACKS),
   belts('rate-belt-16', 'ベルト 16 RPM', () => overBelt((fx) => fx, 16, 16), 'minecraft:cobblestone'),
+  ...[32, 48].map((rpm) => belts(`rate-belt-${rpm}`, `ベルト ${rpm} RPM`, () => overBelt((fx) => fx, 16, rpm), 'minecraft:cobblestone')),
+  ...[28, 32, 64].map((rpm) => belts(`rate-belt-to-belt-${rpm}`, `ベルト 128 RPM から ${rpm} RPM へ渡す`, () => beltToBelt(rpm), 'minecraft:cobblestone')),
+  ...[32, 48].map((rpm) => ({ id: `rate-chute-belt-${rpm}`, title: `シュートからベルト ${rpm} RPM へ`, build: () => chuteToBelt(rpm), ports: [input([2, 3, 2], 'minecraft:cobblestone', STACKS)], batch: { 'minecraft:cobblestone': 64 } })),
+  { id: 'rate-crusher-ore-belt-16', title: '粉砕ホイールで鉱石を砕き、16 RPM のベルトで受ける', build: () => oreToBelt(16), ports: [input([2, 6, 1], 'minecraft:iron_ore')], chance: ['create:crushed_raw_iron', 'create:experience_nugget', 'minecraft:cobblestone'] },
 ]

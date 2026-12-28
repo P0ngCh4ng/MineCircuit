@@ -138,11 +138,16 @@ export function beltGapTicks(rpm: number): number {
 }
 
 /**
- * ファンネル・シュート・機械が、ベルトの同じ所に次の物を載せられるまでの tick。前の物が1ブロックを超えて進むまで待つ。
- * 載せた物は次の tick から動くので、1 tick 足す
+ * ベルトに載せた物が、次の物を載せられるまでに進む長さ × 480（TP-BELT-ENTRY）。
+ * side：横と上から。区間の真ん中より 1/16 ブロック手前から始まる。behind：進む向きの後ろ（ソーなど）から。区間の端から始まる。
+ * belt6：Create 6 で、まっすぐ前のベルトから。端より 0.26 ブロック手前から始まる
  */
-export function beltEntryTicks(rpm: number): number {
-  return Math.floor(BELT_BLOCK / Math.abs(rpm)) + 2
+const BELT_ENTRY = { side: 510, behind: 480, belt6: 604.8 }
+export type BeltEntry = keyof typeof BELT_ENTRY
+
+/** ベルトの同じ所に次の物を載せられるまでの tick。前の物が、載せた所から1ブロックを超えて進むまで待つ */
+export function beltEntryTicks(rpm: number, entry: BeltEntry = 'side'): number {
+  return Math.floor(BELT_ENTRY[entry] / Math.abs(rpm)) + 1
 }
 
 /**
