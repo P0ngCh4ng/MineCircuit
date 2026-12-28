@@ -1,6 +1,8 @@
 // 実際に使う規模の設計図（docs/verification.md「完了の基準」の条件 4）。何台もの機械をつないだ生産ラインを、画面なしのサーバーで続けて動かして比べる。
 // 試験台（testRigs.ts）は規則を1つずつ確かめる。ここは、規則を組み合わせたときに合うかを確かめる。
 
+import type { VirtualPort } from '../../../src/calc/virtualPort'
+import type { RecipeBook } from '../../../src/io/modpack/recipes'
 import type { BlueprintFixture } from '../blueprintFixture'
 import { creativeTank } from './conditionRigs/boilerFlow'
 import { burner } from './conditionRigs/processing'
@@ -107,13 +109,13 @@ function woodLine(): BlueprintFixture {
   return creativeMotor(cog(fx, [17, 2, 4], 'y'), [17, 1, 4], 'up', 128)
 }
 
-/** 5：シャフト → デプロイヤー2台が板材を付けて、歯車、大歯車。デプロイヤーの板材は、上のチェストからシュートで入れる */
-function cogLine(): BlueprintFixture {
+/** 5：樹皮を剥いだ原木 → デプロイヤー2台が安山岩合金と丈夫な板を付けて、安山岩ケーシング、鉄道ケーシング。付ける物は、上のチェストからシュートで入れる */
+function casingLine(): BlueprintFixture {
   const fx = rig().size([15, 8, 7])
   feed(belt(fx, [1, 1, 3], [12, 1, 3]), [2, 2, 3], 'south')
   creativeMotor(fx, [1, 1, 4], 'north', 32)
-  for (const x of [5, 9]) {
-    deployer(fx, [x, 3, 3], 'minecraft:oak_planks')
+  for (const [x, item] of [[5, 'create:andesite_alloy'], [9, 'create:sturdy_sheet']] as const) {
+    deployer(fx, [x, 3, 3], item)
     chest(chute(fx, [x, 4, 3]), [x, 5, 3])
   }
   creativeMotor(fx, [5, 3, 4], 'north', 128)
@@ -121,15 +123,25 @@ function cogLine(): BlueprintFixture {
   return chest(chute(fx, [13, 1, 3]), [13, 0, 3])
 }
 
+/**
+ * 混ぜる材料を、Modpack のレシピにある物に替える。銅と亜鉛から真鍮を作れない Modpack（Create Astral の実物）では、亜鉛の代わりにアメジストの欠片を使う
+ */
+export function mixablePorts(ports: readonly VirtualPort[], recipes: RecipeBook | null | undefined): readonly VirtualPort[] {
+  const mixing = recipes?.recipes.filter((r) => r.type === 'create:mixing' && r.items.length + r.tags.length === 2 && !r.fluidAmount) ?? []
+  const brass = mixing.some((r) => r.results.some((o) => o.item === 'create:brass_ingot'))
+  if (brass || !mixing.some((r) => r.items.includes('minecraft:amethyst_shard'))) return ports
+  return ports.map((p) => (p.items?.item === 'create:zinc_ingot' ? { ...p, items: { item: 'minecraft:amethyst_shard' } } : p))
+}
+
 export const FACTORY_RIGS: readonly FactoryRig[] = [
   { id: 'factory-1-ore', title: '鉄の原石を砕き、扇風機で焼く。経験値の粒を分ける', build: oreLine, ports: [input([2, 6, 1], 'minecraft:raw_iron')], chance: ['create:experience_nugget'] },
-  { id: 'factory-2-brass', title: '銅と亜鉛を混ぜて真鍮にし、板に押す', build: brassLine, ports: [input([2, 3, 3], 'minecraft:copper_ingot'), input([10, 3, 3], 'create:zinc_ingot')] },
+  { id: 'factory-2-brass', title: '銅ともう1つの材料を熱して混ぜ、プレスに通す', build: brassLine, ports: [input([2, 3, 3], 'minecraft:copper_ingot'), input([10, 3, 3], 'create:zinc_ingot')] },
   { id: 'factory-3-bread', title: '蒸気エンジンで動くパン工場', build: breadLine, ports: [input([8, 4, 9], 'minecraft:wheat')], chance: ['minecraft:wheat_seeds', 'minecraft:bread'] },
   { id: 'factory-4-wood', title: '原木を板材に切り、機械アームで3つのチェストに分ける', build: woodLine, ports: [input([2, 3, 3], 'minecraft:oak_log')], batch: { 'minecraft:oak_planks': 64 } },
   {
-    id: 'factory-5-cogs',
-    title: 'デプロイヤー2台で、シャフトを大歯車に組み立てる',
-    build: cogLine,
-    ports: [input([2, 2, 2], 'create:shaft'), input([5, 5, 3], 'minecraft:oak_planks'), input([9, 5, 3], 'minecraft:oak_planks')],
+    id: 'factory-5-casing',
+    title: 'デプロイヤー2台で、原木に安山岩合金と丈夫な板を順に付ける',
+    build: casingLine,
+    ports: [input([2, 2, 2], 'minecraft:stripped_oak_log'), input([5, 5, 3], 'create:andesite_alloy'), input([9, 5, 3], 'create:sturdy_sheet')],
   },
 ]

@@ -206,7 +206,7 @@ function resultLines(checks: readonly PlantCheck[]): string[] {
     c.flow!.outputs.forEach((o, k) =>
       Object.entries(o.rates).forEach(([item, rate], n) =>
         lines.push(
-          `tellraw @a ${JSON.stringify([{ text: `${c.number} 番 ${c.title}：` }, { translate: `${item.startsWith('minecraft:') && !BLOCK_ITEMS.has(item) ? 'item' : item.startsWith('minecraft:') ? 'block' : 'item'}.${item.replace(':', '.')}` }, { text: ' ゲーム ' }, { score: { name: total(c, k, n), objective: 'mc' } }, { text: ` 個、計算 ${(rate * COUNT_MINUTES).toFixed(0)} 個（${COUNT_MINUTES} 分）` }])}`,
+          `tellraw @a ${JSON.stringify([{ text: `${c.number} 番 ${c.title}：` }, { translate: `${BLOCK_ITEMS.has(item) ? 'block' : 'item'}.${item.replace(':', '.')}` }, { text: ' ゲーム ' }, { score: { name: total(c, k, n), objective: 'mc' } }, { text: ` 個、計算 ${(rate * COUNT_MINUTES).toFixed(0)} 個（${COUNT_MINUTES} 分）` }])}`,
         ),
       ),
     )
@@ -237,7 +237,7 @@ function resultLines(checks: readonly PlantCheck[]): string[] {
 }
 
 /** 出口に届く物のうち、名前の翻訳が block. で始まるもの */
-const BLOCK_ITEMS = new Set(['minecraft:oak_planks'])
+const BLOCK_ITEMS = new Set(['minecraft:oak_planks', 'create:railway_casing'])
 
 /** データパックのファイル。structure（plant.nbt）は別に置く */
 export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: (pos: Vec3) => string): Record<string, string> {

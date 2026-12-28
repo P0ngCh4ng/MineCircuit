@@ -46,8 +46,10 @@ const sink = (r: ItemPathResult, pos: string, item: string) => (at(r, pos)?.sink
 const issues = (r: ItemPathResult) => r.issues.map((i) => i.message)
 
 describe('運ぶブロックが送れる数', () => {
-  it('[TP-BELT-ENTRY][TP-LUMP][TP-TRANSPORT-LIMIT] ベルトへは ⌊480 / 回転数⌋ + 2 tick ごとに1つの山を載せられ、超えた分は運ばれない', () => {
-    expect([16, 128, 256].map(beltEntryTicks)).toEqual([32, 5, 3])
+  it('[TP-BELT-ENTRY][TP-LUMP][TP-TRANSPORT-LIMIT] ベルトへは 前の物が1ブロック進むごとに1つの山を載せられ、超えた分は運ばれない', () => {
+    expect([16, 32, 128, 256].map((rpm) => beltEntryTicks(rpm))).toEqual([32, 16, 4, 2])
+    expect([28, 32].map((rpm) => beltEntryTicks(rpm, 'behind'))).toEqual([18, 16])
+    expect([28, 32, 64].map((rpm) => beltEntryTicks(rpm, 'belt6'))).toEqual([22, 19, 10])
     const { result } = trace(line('andesite'), [port([1, 1, 0], 'minecraft:stone', 2)], beltSpeeds(16))
     expect(sink(result, '5,0,1', 'minecraft:stone')).toBeCloseTo(37.5)
     expect(issues(result)).toEqual([
