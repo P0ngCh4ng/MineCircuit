@@ -119,24 +119,57 @@ const KNOWN_INVENTORIES = new Set([
   'minecraft:brewing_stand',
   'minecraft:crafter',
   'create:item_vault',
+  'create:stock_ticker',
 ])
 
 /** 入れ物か（TP-BLOCK-INVENTORY）。表にあるブロックと、ブロックエンティティのあるブロック */
 export function isInventory(state: BlockState, hasBlockEntity: boolean): boolean {
   const id = state.id.toString()
-  return hasBlockEntity || KNOWN_INVENTORIES.has(id) || /^minecraft:(\w+_)?shulker_box$/.test(id)
+  return hasBlockEntity || KNOWN_INVENTORIES.has(id) || /^(minecraft:(\w+_)?shulker_box|create:\w+_toolbox)$/.test(id)
 }
 
-/** 物の入れ物を持たないブロック（ブロックエンティティがあっても）。燃料・充填は機械アームなどが別の口で入れる */
-const NO_STORAGE = new Set(['create:blaze_burner', 'minecraft:respawn_anchor'])
+/** 物の入れ物を持たないブロック（ブロックエンティティがあっても）。充填は機械アームなどが別の口で入れる */
+const NO_STORAGE = new Set(['minecraft:respawn_anchor'])
+
+/**
+ * Create のブロックのうち、入れ物の口を持つもの（0.5.1 の `getItemStorage`、6.0 の `registerCapabilities`）。色の付くもの（ツールボックス・ポストボックス）は名前で見る。
+ * ほかの Create のブロック（ケース・ブレイズバーナーなど）は、後ろから物を入れられない
+ */
+const CREATE_STORAGE = new Set([
+  'andesite_tunnel',
+  'basin',
+  'belt',
+  'brass_tunnel',
+  'chute',
+  'creative_crate',
+  'crushing_wheel_controller',
+  'deployer',
+  'depot',
+  'item_drain',
+  'item_vault',
+  'mechanical_crafter',
+  'mechanical_saw',
+  'millstone',
+  'package_frogport',
+  'packager',
+  'portable_storage_interface',
+  'repackager',
+  'schematicannon',
+  'smart_chute',
+  'stock_ticker',
+  'track_station',
+  'weighted_ejector',
+])
+const COLORED_STORAGE = /_(toolbox|postbox)$/
 
 /**
  * ファンネル・ベルトのファンネルが後ろのブロックに物を入れられるか（入れ物の口を持つか。TP-BLOCK-INVENTORY）。
- * Create のブロック（ブレイズバーナーを除く）・ホッパー・コンポスター（TP-BLOCK-COMPOSTER）と、入れ物
+ * Create は表（CREATE_STORAGE）にあるもの、ほかはホッパー・コンポスター（TP-BLOCK-COMPOSTER）と、入れ物
  */
 export function hasItemStorage(state: BlockState, hasBlockEntity: boolean): boolean {
   const id = state.id.toString()
   if (NO_STORAGE.has(id)) return false
-  if (state.id.namespace === 'create' || id === 'minecraft:hopper' || id === 'minecraft:composter') return true
+  if (state.id.namespace === 'create') return CREATE_STORAGE.has(state.id.path) || COLORED_STORAGE.test(state.id.path)
+  if (id === 'minecraft:hopper' || id === 'minecraft:composter') return true
   return isInventory(state, hasBlockEntity)
 }

@@ -1140,21 +1140,23 @@ describe('物の通り道・物の動きの規則ごとの確かめ（#237）', 
     expect(messages(log)).toEqual(['minecraft:stone は入れ物でないので、物を受け取らない'])
   })
 
-  it('[TP-BLOCK-UNKNOWN][TP-FAN] 表にない Create のブロック（扇風機・鳩時計）は、そこで止めて仮定に載せる（#235）', () => {
-    const fx = blueprintFixture()
-      .place([0, 0, 0], 'create:encased_fan', { facing: 'up' })
-      .place([2, 0, 0], 'create:cuckoo_clock', { facing: 'north' })
-    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:stone'), port([2, 0, 0], 'minecraft:stone')], {
-      '0,0,0': 64,
-      '2,0,0': 64,
-    })
-    for (const [pos, id] of [
-      ['0,0,0', 'create:encased_fan'],
-      ['2,0,0', 'create:cuckoo_clock'],
-    ] as const) {
-      expect(rateOf(result, pos, 'minecraft:stone')).toBe(1)
-      expect(at(result, pos)?.sinks).toEqual([])
-      expect(messages(log)).toContain(`${id} に届いた物の行き先は扱わないので、物はここで止まるとした`)
+  it('[TP-BLOCK-UNKNOWN][TP-BLOCK-INVENTORY] 表にない Create のブロック：入れ物の口を持つもの（概略図砲）はそこで止めて仮定に載せ、持たないもの（扇風機・鳩時計）は受け取らない（#235・#376）', () => {
+    const ids = { '0,0,0': 'create:schematicannon', '2,0,0': 'create:encased_fan', '4,0,0': 'create:cuckoo_clock' }
+    const fx = blueprintFixture().place([0, 0, 0], ids['0,0,0'], {}).place([2, 0, 0], ids['2,0,0'], { facing: 'up' }).place([4, 0, 0], ids['4,0,0'], { facing: 'north' })
+    const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:stone'), port([2, 0, 0], 'minecraft:stone'), port([4, 0, 0], 'minecraft:stone')], { '2,0,0': 64, '4,0,0': 64 })
+    expect(rateOf(result, '0,0,0', 'minecraft:stone')).toBe(1)
+    expect(at(result, '0,0,0')?.sinks).toEqual([])
+    expect(messages(log)).toContain('create:schematicannon に届いた物の行き先は扱わないので、物はここで止まるとした')
+    for (const pos of ['2,0,0', '4,0,0'] as const) {
+      expect(rateOf(result, pos, 'minecraft:stone')).toBe(0)
+      expect(messages(log)).toContain(`${ids[pos]} は入れ物でないので、物を受け取らない`)
+    }
+  })
+
+  it('[TP-BLOCK-INVENTORY] ツールボックスとストックティッカーは、受け取った物を下のシュートから出す（#376）', () => {
+    for (const id of ['create:red_toolbox', 'create:stock_ticker']) {
+      const fx = blueprintFixture().place([0, 2, 0], id, { facing: 'north' }).place([0, 1, 0], 'create:chute', { facing: 'down', shape: 'normal' }).place([0, 0, 0], 'minecraft:chest', {})
+      expect(rateOf(trace(fx, [port([0, 2, 0], 'minecraft:stone')], {}).result, '0,0,0', 'minecraft:stone')).toBe(1)
     }
   })
 
@@ -2589,13 +2591,13 @@ describe('物が止まる所（#282）', () => {
     const bucket = trace(fx, [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,0': -24, '1,0,0': -24 }).result
     expect(sinkOf(bucket, '3,0,0', 'minecraft:bucket')).toBe(0)
     expect(issueAt(bucket, '2,0,0')).toEqual([
-      '物がここで止まり、ベルトが詰まります。アイテムドレインのタンク（1500 mB）から液体を抜く管がないので、タンクが満杯になると、物はドレインの真ん中で止まる',
+      '物がここで止まり、ベルトが詰まります。アイテムドレインのタンク（1500 mB）から液体を抜く管がないので、タンクが満杯になると、物はドレインの真ん中で止まる（タンクが空なら、先に 1 個を処理する）',
     ])
     const stone = trace(fx, [port([0, 0, 0], 'minecraft:stone')], { '0,0,0': -24, '1,0,0': -24 }).result
     expect(sinkOf(stone, '3,0,0', 'minecraft:stone')).toBe(1)
     expect(stone.issues).toEqual([])
     // 管があっても、ドレインから吸う回っているポンプがなければ、液体は運び出されず止まる（TP-ITEM-DRAIN-RATE。#305）
-    const noPump = '物がここで止まり、ベルトが詰まります。アイテムドレインの管に、ドレインから吸う回っているポンプがない（ポンプがない・止まっている・向きが逆・遠すぎる）ので、抜いた液体は運び出されず、タンク（1500 mB）が満杯になると、物はドレインの真ん中で止まる'
+    const noPump = '物がここで止まり、ベルトが詰まります。アイテムドレインの管に、ドレインから吸う回っているポンプがない（ポンプがない・止まっている・向きが逆・遠すぎる）ので、抜いた液体は運び出されず、タンク（1500 mB）が満杯になると、物はドレインの真ん中で止まる（タンクが空なら、先に 1 個を処理する）'
     const speeds = { '0,0,0': -24, '1,0,0': -24, '2,0,1': 64 }
     for (const [id, props] of [
       ['create:fluid_pipe', outletPipe],

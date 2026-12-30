@@ -367,6 +367,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | Minecraft 本体の jar の `data/minecraft/recipes/`（1.21 は `recipe/`） | 扇風機に使う料理のレシピ（かまど・溶鉱炉・燻製器）と、メカニカルクラフターに使う作業台のレシピ（#235）。同じ ID なら Mod の jar を優先 |
 | Mod の jar の `data/<namespace>/recipes/`（1.21 は `recipe/`） | Mod が持つレシピ |
 | Create 6 が起動のときに作るもの | 木を切るレシピと、コンクリートパウダーを洗うレシピ（下の `TP-RECIPE-RUNTIME`。#376）。jar にはない |
+| Compressor が起動のときに作るもの | 同じブロック 9 個を圧縮する作業台のレシピと、戻すレシピ（下の `TP-RECIPE-RUNTIME`。#376）。jar にはない |
 | Modpack の `kubejs/data/<namespace>/recipes/` | KubeJS のデータパックで足したレシピ。同じ ID なら jar より優先 |
 | 選んだワールドの `saves/<ワールド>/datapacks/`、データパックを足す Mod のフォルダ | データパック（下の `TP-RECIPE-DATAPACKS`。#334）。同じ ID なら jar より優先。kubejs/data/ との順は版で決まる |
 | Modpack の `kubejs/server_scripts/` | KubeJS のスクリプト。作り物の KubeJS の上で動かし、レシピを足す・消す・置き換える操作を集めて、上の2つに当てはめる（下の「KubeJS のスクリプトのレシピ」。#145） |
@@ -374,7 +375,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-RECIPE-TIME-FIELD` 処理時間の項目は、1.18 は `processingTime`、1.21（Create 6.0）は `processing_time`。どちらも書いていなければ 0。
 - `TP-RECIPE-INGREDIENTS` 材料のうち液体（`amount` を持つもの、`fluid`・`fluidTag`）は、アイテムの材料には入れない。液体を入れるレシピ（`create:filling`）と、ベイスンのレシピ（`create:mixing`・`create:compacting`。#283）は、液体の材料を別に持つ（液体の ID は `fluid`、タグは 1.18 の `fluidTag`・1.21 の `tag`、1.21 の `neoforge:components` は `fluids`）。薬の液体の種類（1.18 の `nbt`・1.21 の `components`）も持ち、スパウトのレシピを選ぶのに使う（`TP-SPOUT`。#376）。
 - `TP-RECIPE-HEAT` ベイスンのレシピ（`create:mixing`・`create:compacting`）の熱の条件は、1.18 は `heatRequirement`、1.21 は `heat_requirement`。値は `none`・`heated`・`superheated`。書いていなければ `none`。KubeJS のスクリプトでは `.heated()`・`.superheated()`・`.heatRequirement("heated")` で付ける（#283）。
-- 材料の形は（`TP-RECIPE-INGREDIENTS`）`{ item }`・`{ tag }`・その配列のほか、NeoForge のいずれかの材料 `{ type: "neoforge:compound", ingredients: [...] }` の中も読む（Create 6.0 の Mod 連携のレシピ。`create:milling/compat/...` など、Create 6.0.10 の加工のレシピ 553 のうち 353 がこの形。2026-10-28 に確認）。1.21.2 からの文字列の形（`"minecraft:wheat"`、`"#c:crops/wheat"`）も読む。NeoForge のブロックのタグ `{ type: "neoforge:block_tag", tag }`（泥を作るミキサーのレシピ）は、ブロックのタグにある物とする（#376）。
+- 材料の形は（`TP-RECIPE-INGREDIENTS`）`{ item }`・`{ tag }`・その配列のほか、NeoForge のいずれかの材料 `{ type: "neoforge:compound", ingredients: [...] }` の中も読む（Create 6.0 の Mod 連携のレシピ。`create:milling/compat/...` など、Create 6.0.10 の加工のレシピ 553 のうち 353 がこの形。2026-10-28 に確認）。1.21.2 からの文字列の形（`"minecraft:wheat"`、`"#c:crops/wheat"`）も読む。`{ item }` の ID に namespace がなければ（`book`）、`minecraft:` とする（できる物も同じ。#376）。NeoForge のブロックのタグ `{ type: "neoforge:block_tag", tag }`（泥を作るミキサーのレシピ）は、ブロックのタグにある物とする（#376）。
 - `TP-RECIPE-TYPES` 読むのは `type` が `create:milling`・`create:crushing`・`create:cutting`・`create:mixing`・`create:pressing`・`create:compacting`、スパウトとアイテムドレイン（#235）に使う `create:filling`・`create:emptying`、メカニカルクラフター（#235）とベイスン（#283。`TP-BASIN-CRAFTING`）に使う `create:mechanical_crafting`・`minecraft:crafting_shaped`・`minecraft:crafting_shapeless`、ソー（#283。`TP-SAW-STONECUTTING`）に使う `minecraft:stonecutting`、扇風機の処理（#235。下の「扇風機」）に使う `create:splashing`・`create:haunting`・`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`、デプロイヤー（#308。`TP-DEPLOYER-RECIPE`）に使う `create:deploying`・`create:item_application`・`create:sandpaper_polishing`、組み立て工程（#308。`TP-SEQ-READ`）の `create:sequenced_assembly` のものだけ。材料（`ingredients` の `item` と `tag`）と処理時間（`processingTime`）とできる物（`results`）だけを持つ。
 - `TP-RECIPE-TYPES` Create の処理のレシピで、できる物を `results` でなく `result` に書いたものは読まない。ゲームも読めずに飛ばす（#376）。
 - `TP-RECIPE-TYPES` 同じ ID のレシピが、上のデータパックや `kubejs/data` で別の種類になっていれば、下のものは使わない。上のものが読まない種類でも同じ（#376）。
@@ -395,9 +396,47 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - KubeJS のスクリプトを動かしたときは、スクリプトのあとのタグで、もう一度調べる（#376）。再現しないタグの書き方があれば、物のないタグが空かどうかは決めない。
   - `forge:conditional` は、`recipes` の項目を前から見て、条件に合う最初のレシピを使う。条件は項目ごとに書いてある。Fabric でも Porting Lib が読む（Copycats+ のレシピ）。
   - Fabric 用の jar に `mods.toml` も入っている Mod がある（Crafts & Additions）。Fabric の Mod のほうが多ければ、Fabric の Modpack とみなし、Forge の項目は見ない。
-  - 分からない条件（ほかの種類、読めない jar があるときの一覧にない Mod、KubeJS が入っているか Minecraft 本体の jar を読めないときの空のタグ）があって決められなければ、使えるとみなす。
+  - Mod の設定で決まる条件（#376）。Modpack のフォルダの設定ファイルを読む。読むのは、その Mod が入っているときだけ。
+
+    | 条件の種類 | 設定の名前を書く項目 | 設定ファイル |
+    | --- | --- | --- |
+    | `createdeco:config` | `config` | `config/createdeco-common.toml` |
+    | `dustrial_decor:config_enabled` | `config` | `config/dustrial_decor.json` |
+    | `tconstruct:config` | `prop` | `config/tconstruct-common.toml` |
+
+    - 設定の値は `true` か `false` だけ。TOML も JSON も、名前が同じ最初の行の値を使う。TOML の見出し（`[general]` など）は見ない。
+    - `tconstruct:config` は、条件に書く名前と設定ファイルの名前が違う。`gravel_to_flint` → `addGravelToFlintRecipe`、`cheaper_netherite_alloy` → `cheaperNetheriteAlloy`、`wither_bone_conversion` → `witherBoneConversion`、`slime_recipe_fix` → `slimeRecipeFix`、`glass_recipe_fix` → `glassRecipeFix`。ほかの名前は、そのまま設定ファイルで探す。
+    - 設定ファイルか、その名前の行がなければ、分からない条件として扱う（次の項目）。ただし、Mod の初期値が `false` と分かっている設定（Create Deco の `can_press_coins`、Dustrial Decor の `enableVerticalSlabs`）は `false` とする。ゲームを一度起動した Modpack には、設定ファイルがある。
+  - 分からない条件（ほかの種類、設定ファイルで決められない条件、読めない jar があるときの一覧にない Mod、KubeJS が入っているか Minecraft 本体の jar を読めないときの空のタグ）があって決められなければ、使えるとみなす。
   - 同じ ID のレシピを重ねたあと、残ったものの条件を見る（上に重ねたファイルが条件に合わなければ、下のレシピも使われない）。
   - KubeJS のスクリプトの `event.custom` で足したレシピの条件は見ない。
+- `TP-RECIPE-UNKNOWN-ITEM` 登録にない物を材料かできる物に書いたレシピは使わない（#376）。KubeJS のスクリプトが物を置き換えることがあるので、スクリプトのあとに調べる。
+  - 材料は、どれか1つでも登録になければ使わない。いくつかの物のどれかでよい材料でも同じ。ゲームは、その材料を読めずにレシピごと捨てる。
+  - 物が登録にあるかは、ID の namespace で見る。次のどれかなら、あるとみなす：`minecraft` など本体とローダーの名前（`BUILTIN_MODS`）、入っている Mod の ID と `provides` の名前、Mod の jar の `assets/` の namespace、KubeJS の startup のスクリプトが物を登録する namespace。
+  - 読めない jar があれば、どの物もあるとみなす。
+  - 見ないもの：液体、タグの名前、組み立て工程の途中の物と段の中の物。
+  - 限界：Mod が入っていても、その Mod がその物を登録していないことは見つけられない（例：`astralgenerators:fusion_glass` は名前がファイルにあるが、ゲームには登録されていない）。
+  - Create の処理のレシピのできる物が登録にないとき、ゲームはそれを空気として読み、レシピを残す（0.5.1 と 6.0 の `ProcessingOutput`）。アプリはレシピごと使わない。
+- `TP-RECIPE-SUBSTITUTES` Yttr の、代わりに使える物（#376）。材料が物を名指ししていれば、代わりの物も受け付ける（例：`minecraft:iron_ingot` の材料に `yttr:ultrapure_iron`）。
+  - `data/<namespace>/yttr_substitutes.json` を、jar・データパック・`kubejs/data/` から読む。左が代わりの物、右が元の物。名前の終わりの `?`（登録になくてもよい印）は外して読む。
+  - ファイルは下から順に重ねる。元の物が同じなら、上のファイルの物を使う。
+  - 足すのは、材料に書いた物だけ。タグの材料・できる物・Custom Machinery のレシピには足さない。並びのあるレシピはマスごとに、組み立て工程は段の中の材料にも足す。
+  - `TP-RECIPE-UNKNOWN-ITEM` で除いたあとに足す。代わりの物が登録にあるかは見ない。
+  - 同じ namespace のファイルは、一番上のパックの1つだけを使う。`replace` は見ない。材料に `"yttr:no_substitution": true` と書いてあれば、足さない（Yttr 7.626 のクラスファイルで読んだ）。
+- `TP-RECIPE-CRAFTING-KINDS` 作業台のレシピと同じ書き方で、同じに動くほかの Mod の種類は、作業台のレシピとして使う（#376）。
+
+  | 種類 | 使い方 |
+  | --- | --- |
+  | `travelersbackpack:backpack_shaped`・`mantle:crafting_shaped_retextured`・`computercraft:turtle`・`yttr:lamp_crafting` | `minecraft:crafting_shaped` |
+  | `travelersbackpack:backpack_shapeless` | `minecraft:crafting_shapeless` |
+  | `reborncore:padded` | まわりに空きがなければ `minecraft:crafting_shaped` |
+
+  - `reborncore:padded` は、まわりの空きも照合する。まわりに空きだけの行か列があれば、読まない種類として扱う。メカニカルクラフターは、置いた物の範囲だけを照合するので作れない。
+  - KubeJS のスクリプトには、元の種類のまま渡す（条件の `type` が元の種類に合う）。スクリプトのあとで、本体の種類に替える。置き換えは `TP-KJS-REPLACE`。
+  - できる物に材料の NBT を写すことなどは、計算が使わないので見ない。
+- `TP-RECIPE-FLUID-AMOUNT` 液体の量は整数で読み、端数を切り捨てる（#376。0.5.1 の `FluidIngredient.deserialize`・`FluidHelper.deserializeFluidStack`）。JSON のレシピの `amount` も、スクリプトの `Fluid.of(液体, 量)`・`.withAmount(量)`・`{ fluid, amount }` も同じ。
+  - 1 より小さい値と、数でない値は読まない。量を書いていないレシピと同じに扱い、レシピは残す。
+  - Custom Machinery のレシピは、JSON の量を書いてあるまま持つ。スクリプトの `Fluid.of` の量が読めなければ、そのレシピを作らない。
 - KubeJS のスクリプト（`kubejs/server_scripts/`）で足した・変えたレシピは、スクリプトを動かして集める（下の「KubeJS のスクリプトのレシピ」）。手元の Create Astral は、Create の処理のレシピのほとんどをスクリプトで足している（2026-10-29 に確認。石臼 約 49・粉砕 約 77・ソー 約 49・ミキサー 約 361・プレス 約 14・圧縮 約 97。`kubejs/data/` のレシピ JSON は 52 個だけ）。
 
 `TP-RECIPE-RUNTIME` Create 6 が起動のときに作るレシピ（#376）。Create 6 は、登録にあるアイテムの名前からレシピを作り、データパックとして足す（`RuntimeDataGenerator`）。jar にはないので、同じ規則で作る。Create 0.5.1 にはない。できる物が登録になければ作らない。
@@ -413,6 +452,11 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - コンクリートパウダーを洗う（`create:splashing`）と、コンクリート 1個。ゲームはブロックのクラスで選ぶ。クラスはファイルから分からないので、`minecraft:<色>_concrete_powder` だけを作る。Mod のコンクリートパウダーのものは作らない。
 - 登録にあるかは、翻訳のキー・アイテムのモデル・ブロックの状態の定義で見る（`TP-KJS-TAGS` と同じ手がかり）。
 - ID は `create:cutting/runtime_generated/compat/<namespace>/<材料>_to_<できる物>`。レシピのファイルの数（`TP-RECIPE-ORDER`）にも入れる。KubeJS のスクリプトは、これにも当てはまる。
+- Compressor（Fabric）が入っていれば、圧縮のレシピも作る（#376。Create の版によらない）。材料は、安山岩・玄武岩・ブラックストーン・深層岩の丸石・丸石・深層岩・閃緑岩・土・エンドストーン・花崗岩・砂利・ネザーラック・砂・石の 14 種類。
+  - 圧縮する（`minecraft:crafting_shaped`）：同じブロック 9 個（3×3）→ 1段上のブロック 1 個。8 段まで。
+  - 戻す（`minecraft:crafting_shapeless`）：1個 → 1段下のブロック 9 個。
+  - ブロックの ID は `compressor:<段>compressed_<材料>`。段は、1段目が空で、`double_`・`triple_`・`quadruple_`・`quintuple_`・`sextuple_`・`septuple_`・`octuple_` と続く。レシピの ID は、圧縮がブロックと同じ、戻すほうは終わりに `_sl` が付く。
+  - Compressor 0.2.0 をゲームに入れ、読み込まれたレシピの中身で確かめた。
 - Create 6.0.10 と Crafts & Additions だけのサーバーで、ゲームのログの数（157）と、作った数が同じだった。ソーで原木が剥いだ原木になることも、試験台 8 個でゲームと同じだった（2026-12-27）。板材から先とコンクリートは、ゲームで動かして比べていない。
 
 `TP-RECIPE-FOLDER` レシピとタグのフォルダの名前（#376）。1.20.6 までは `recipes/`・`tags/items/`・`tags/blocks/`・`tags/fluids/`、1.21 からは `recipe/`・`tags/item/`・`tags/block/`・`tags/fluid/`。
@@ -446,8 +490,8 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 1. `TP-RECIPE-BY-PATH` 物の入口からたどって、その機械に届く物が分かれば（下の「物の通り道」）、それを材料に持つレシピを使う。
 2. `TP-RECIPE-BY-CONTENTS` 1 で決まらず、機械の生データに入っている物（入れ物の中身）があれば、それを材料に持つレシピを使う。
 3. `TP-RECIPE-TAGS` 材料は、アイテムの ID とタグの両方で照らす。タグは jar・kubejs/data の `data/<ns>/tags/items/`（1.21 は `tags/item/`）を読み、入れ子のタグをたどって平らにしたもの。`replace: true` のファイルは前のファイルの中身を捨てる。KubeJS のスクリプトのタグのイベントで足した・消したものも当てはめる（下の「KubeJS のスクリプトのレシピ」）。集め方は下の「タグの集め方」。
-4. `TP-RECIPE-TIE` 材料に合うレシピが2つ以上あれば、ゲームがレシピを探す順（下の `TP-RECIPE-ORDER`）で最初のものを使い、仮定に載せる。順が分からなければ ID の名前順で最初のものを使い、分からない理由を仮定に書く。
-   ベイスンのレシピは、材料の数の多い順に並べ、同じ数なら ID の名前順（`TP-BASIN-ORDER`）。ソーは合うレシピを順に使う（`TP-SAW-FILTER`）。
+4. `TP-RECIPE-TIE` 材料に合うレシピが2つ以上あれば、ゲームがレシピを探す順（下の `TP-RECIPE-ORDER`）で最初のものを使い、仮定に載せる。順が分からなければ ID の名前順で最初のものを使い、分からない理由を仮定に書く。サーバーの起動ごとに変わりうるなら、計算結果の「問題」にも警告を出す（下の `TP-RECIPE-VARIES`）。
+   ベイスンのレシピは、材料の数の多い順に並べ（`TP-BASIN-ORDER`）、同じ数なら、`TP-RECIPE-VARIES` で順が決まるものはその順、ほかは ID の名前順。ソーは合うレシピを順に使う（`TP-SAW-FILTER`）。
 5. `TP-RECIPE-FALLBACK` 1〜4 で決まらなければ、その種類のレシピの処理時間の範囲（最短〜最長）を出し、時間はCreate のコードの初期値（石臼・粉砕 100、ソー 50、ミキサー 100 として r = 1）で計算する。初期値を使ったことを仮定に載せる。プレス・圧縮は処理時間を使わないので、仮定には「レシピが分からない」とだけ書く。
 6. `TP-RECIPE-NO-PACK` Modpack がなければ、5 の初期値だけで計算する。
 
@@ -469,16 +513,51 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 表の作り方は Java の `HashMap`（JDK 17・21 で同じ）のとおり：入れた数が大きさの 0.75 倍を超えると倍にし、入れ物の中を2つに分ける（並びは残る）。1つの入れ物に 9 つ以上集まると、表の大きさが 64 未満なら表を倍にし、64 以上なら入れ物を木にする（`treeifyBin`）。木の中はハッシュ、同じなら `ResourceLocation` の大小で並べ、新しい項目は親のすぐ後ろにつなぎ、根を先頭に移す（`putTreeVal`・`moveRootToFront`）。表を倍にして分けた木は、6 つ以下なら木をやめる（`split`）。
   - 確かめ方：同じキーを JDK 17 と JDK 21 の `HashMap` に入れた `keySet()` の並びと、アプリの並びを比べた（同じ入れ物に 12 個・木にした入れ物・同じハッシュのキー 16 個・木と分けが混ざるもの・3000 個のキー。どれも一致）。アプリの並べ方は、上の決まりだけを元に自前で組んでいて、JDK のコードは写していない。乱数で作った 3600 組のキーでも、JDK 21 の並びとすべて一致した（2026-12-27）。
 - 順が分からないときは、ID の名前順で最初のものを使い、仮定に理由を書く：
-  - KubeJS があって、選ぶレシピのうち2つが同じ入れ物に入るとき。1.18.2 の KubeJS は、すべてのレシピの表（読まない種類も入り、その数が分からない）の並びで種類ごとの表に入れ直す。1.21.1 の KubeJS は、並列に集めた表から入れ直すので、入れた順が決まらない。表の大きさが 64 未満で1つの入れ物に 9 つ以上集まるとき（入れた順で表の大きさが変わる）も分からないとする。
+  - KubeJS があって、選ぶレシピのうち2つが同じ入れ物に入るとき。1.18.2 の KubeJS は、すべてのレシピの表（読まない種類も入り、その数が分からない）の並びで種類ごとの表に入れ直す。1.21.1 の KubeJS は、並列に集めた表から入れ直すので、入れた順が決まらない（ファイルのレシピとスクリプトのレシピなら、ファイルのレシピが先。`TP-RECIPE-VARIES`）。表の大きさが 64 未満で1つの入れ物に 9 つ以上集まるとき（入れた順で表の大きさが変わる）も分からないとする。
   - KubeJS がなくても、レシピのファイルの ID の一覧がない（保存した古い読み込みの結果）とき、選ぶレシピがその一覧にないとき。
-  - KubeJS のスクリプトが ID を決めずに足したレシピ（ゲームでは JSON から作るハッシュの ID になる。アプリの ID は `TP-KJS-IDS`）。
+  - KubeJS のスクリプトが ID を決めずに足したレシピ（アプリの ID は `TP-KJS-IDS`）。ゲームの ID は、1.18.2 では JSON の MD5 から作る（`UtilsJS.getUniqueId`・`JsonIO.getJsonHashBytes`。同じ中身なら起動が違っても同じ）。1.21.1 では、できる物の ID など、種類ごとに決めた項目から作り（`RecipeSchema.buildUniqueId`。なければ JSON から）、同じ ID がもうあれば `_2`・`_3` を付ける（`RecipesKubeEvent.takeId`）。並列に付けるので、できる物が同じレシピが2つ以上あると、どれに付くかが起動ごとに変わった（12 組のうち 11 組。選ばれるレシピは変わらなかった）。
   - 1.18.2 の KubeJS で、作業台のレシピ（読まない特別なレシピの種類も `minecraft:crafting` の同じ一覧に入るので、数が分からない）。
   - KubeJS があって、スクリプトを動かしていない・動かせなかったとき。Minecraft の版が分からない・本体の jar を読めていないとき。1.18 と 1.21・1.21.1 のほかの版（調べていない）。
   - 順を決める値のないレシピの一覧（Modpack から作っていないもの）では、名前順にしたことだけを書く。
-- 数に入らないもの（ゲームと順がずれることがある）：選んでいないワールドのデータパック、読まない版の OpenLoader の分、ほかのデータパックを足す Mod の分、1.18.2 の KubeJS の種類ごとの数のうち読めずに捨てたレシピ、作り物の KubeJS が再現しない呼び出しで足し・消すレシピ。
+- 数に入らないもの（ゲームと順がずれることがある）：選んでいないワールドのデータパック、読まない版の OpenLoader の分、ほかのデータパックを足す Mod の分、1.18.2 の KubeJS の種類ごとの数のうち読めずに捨てたレシピ、作り物の KubeJS が再現しない呼び出しで足し・消すレシピ。1.21.1 の KubeJS のスクリプトが、ファイルのレシピを消してから同じ ID で足し直したもの（ファイルのレシピとして扱う）。
 - 使う所：粉砕・石臼・プレス・扇風機・デプロイヤー（`TP-DEPLOYER-RECIPE`）・組み立て工程（`TP-SEQ-STEP`）・メカニカルクラフター（作業台、なければ `create:mechanical_crafting`）・アイテムドレイン・スパウト（`TP-SPOUT`）。
-- 使わない所：ベイスン（`TP-BASIN-ORDER`）とソー（`TP-SAW-FILTER`）。
+- 使わない所：ソー（`TP-SAW-FILTER`）。ベイスン（`TP-BASIN-ORDER`）は、1.21.1 で材料の組が同じレシピどうしだけに使う（`TP-RECIPE-VARIES`）。
 - 出典：Minecraft 1.18.2・1.21.1 の `RecipeManager`（`apply`・`getRecipeFor`・`getAllRecipesFor`・`getRecipesFor`・`getRecipes`）・`SimpleJsonResourceReloadListener`・`ResourceLocation`（`hashCode`・`compareTo`）・`MultiPackResourceManager`（`listResources`）、Java の `HashMap`（JDK 17・21。`putVal`・`resize`・`treeifyBin`・`TreeNode`）、KubeJS 1802 の `RecipeManagerMixin`・`RecipeEventJS`、KubeJS 2101 の `RecipeManagerMixin`・`RecipesKubeEvent`、NeoForge 21.1 の `RecipeManager`。利用者の PC の jar のクラスファイルを読んだ（2026-11-30）。
+
+`TP-RECIPE-VARIES` どのレシピになるかが、サーバーの起動ごとに変わりうる場合（#376）。候補のできる物（個数・確率・液体も）が違えば、機械の位置を付けて「問題」に警告を出す。「決まっているが、アプリには順が分からない」場合（`TP-RECIPE-ORDER`）は、仮定に載せるだけにする。
+
+- 変わりうるのは、次の3つだけ。
+
+  | 版 | 機械 | 条件 | 仕組み |
+  | --- | --- | --- | --- |
+  | 1.18.2（KubeJS の有無によらない） | ベイスン | 材料の数が同じ | `RecipeManager.getRecipes` が、すべてのレシピを `HashSet` に集める（`Collectors.toSet`）。レシピは `hashCode` を持たないので、並びはオブジェクトの同一性のハッシュで決まり、起動ごとに変わる。`BasinOperatingBlockEntity.getMatchingRecipes` は、`RecipeFinder` でこの並びから集め、材料の数だけで並べ替える |
+  | 1.21.1（KubeJS の有無によらない） | ベイスン | 材料の数が同じで、材料の組（`RecipeTrie` の `AbstractRecipe.ingredients`。タグは中身の物の集まり。液体の材料も入る）が違う | `RecipeTrie` は材料に番号を付け、番号でたどる順にレシピを出す。1つのレシピに新しい材料が2つ以上あると、番号は `HashSet` の並び（物の同一性のハッシュ）の順に付くので、起動ごとに変わる |
+  | 1.21.1 で KubeJS のスクリプトがレシピを変える | ベイスンとソーのほか、`TP-RECIPE-ORDER` を使う機械。ベイスンは材料の組が同じとき | 表の同じ入れ物に入るレシピのうち、ファイルのレシピどうしか、スクリプトが足したレシピどうし | `RecipesKubeEvent.applyChanges` が、表を空にして、ファイルのレシピ、スクリプトのレシピの順に入れ直す。どちらも `parallelStream` で `ConcurrentHashMap` に集めてから入れるので、同じ入れ物の中の順は、並列の処理の進み方で変わる |
+
+- 順が決まるもの：
+  - 1.21.1 のベイスンで、材料の組が同じレシピどうし。木の同じ場所に、レシピの表の順で入る。アプリは `TP-RECIPE-ORDER` の順で選ぶ。
+  - 1.21.1 の KubeJS で、同じ入れ物に入るファイルのレシピとスクリプトのレシピ。ファイルのレシピが先。アプリもこの順で選ぶ。
+  - 1.18.2 の KubeJS（1802）の、ベイスンとソーのほかの機械。ID も入れる順も決まった処理で決まる（`RecipeEventJS.post`。並列の処理はない）。同じ入れ物に入るものの順は、アプリには分からない。
+- ソーは、合うレシピを順に全部使う（`TP-SAW-FILTER`）ので、警告を出さない。1.18.2 では、始まる順が起動ごとに変わる。
+- ベイスンでは、届いた物だけで材料が全部そろうレシピどうしのときだけ警告を出す。そろわないレシピは、ほかの材料で決まる。
+- 1.21.1 のベイスンで材料の組が違うものは、いつも変わるとは限らない。番号の付き方は、ベイスンが使うすべてのレシピとその順で決まり、アプリでは再現しないので、どれも「変わることがある」とする。
+- 警告を出すのは、物の通り道で届いた物を処理する機械だけ。生データの中身だけでレシピを決めた機械と、液体の機械（アドオン）には出さない。
+- ゲームで確かめた結果（2026-12-30）。同じ材料に合うレシピの組を種類ごとに 6 組ずつ足し、サーバーを起動し直して、先に選ばれるレシピが変わった組を数えた。「同じ入れ物」の組は、ID のハッシュが同じになる名前で作った。
+
+  | 版 | 起動 | 比べた順 | 変わった組 |
+  | --- | --- | --- | --- |
+  | 1.18.2、KubeJS なし | 5 回 | ベイスン | 24 組のうち 23 組 |
+  | 1.18.2、KubeJS あり | 6 回 | ベイスン | 60 組のうち 60 組 |
+  | 1.18.2、KubeJS あり | 6 回 | 種類ごとの表（石臼・混合） | 108 組のうち 0 組。ID も毎回同じ |
+  | 1.21.1、KubeJS なし | 5 回 | ベイスン、材料の組が同じ | 12 組のうち 0 組 |
+  | 1.21.1、KubeJS なし | 5 回 | ベイスン、材料の組が違う | 12 組のうち 2 組 |
+  | 1.21.1、KubeJS あり | 8 回 | 種類ごとの表（石臼・混合）、同じ入れ物のファイルどうし | 12 組のうち 8 組 |
+  | 1.21.1、KubeJS あり | 8 回 | 同、同じ入れ物のスクリプトどうし | 12 組のうち 6 組 |
+  | 1.21.1、KubeJS あり | 8 回 | 同、同じ入れ物のファイルとスクリプト | 12 組のうち 0 組。毎回ファイルのレシピが先 |
+  | 1.21.1、KubeJS あり | 8 回 | 同、違う入れ物 | 72 組のうち 0 組 |
+  | 1.21.1、KubeJS あり | 8 回 | ベイスン、材料の組が違う | 12 組のうち 4 組 |
+  | 1.21.1、KubeJS あり | 8 回 | ベイスン、材料の組が同じ | 48 組のうち 6 組。どれも同じ入れ物のファイルどうしかスクリプトどうしで、種類ごとの表の順と同じ |
+- 出典：上の `TP-RECIPE-ORDER` のもの、Create 0.5.1-f と 6.0.10 の `BasinOperatingBlockEntity`・`RecipeFinder`、6.0.10 の `RecipeTrie`・`RecipeTrieFinder`・`IntArrayTrie`・`AbstractVariant`、KubeJS 1802.5.5 の `RecipeEventJS`・`RecipeJS`・`UtilsJS`・`JsonIO`、KubeJS 2101.7.2 の `RecipesKubeEvent`・`KubeRecipe`・`RecipeSchema`・`RecipeManagerMixin`。サーバーの jar のクラスファイルを読んだ（2026-12-30）。
 
 ### タグの集め方（#127・#310）
 
@@ -586,7 +665,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 計算では：隣のマスの当たり判定は `TP-NO-COLLISION` の表で決める。保存した向きの隣だけは、表にないブロックでも空いているとみなす。
 - `TP-BASIN-FILTER` ベイスンのフィルター（生データの `Filter`）に、レシピのできる物（最初の結果）が合うこと（`TP-FILTER` と同じ照らし方）。できる物が液体だけのレシピは、フィルターを液体で照らす（`BasinRecipe.match`）。計算では液体のフィルターを照らせないので、フィルターがあれば合うとして仮定に載せる。
 - `TP-BASIN-FLUID-RESULT` できる物が液体だけのレシピ（`results` が液体だけ）は、届いた物を使い、液体をベイスンの出口のタンクに入れる。物の通り道はそこで終わり、プローブにできる液体を書く。液体の行き先（管・スパウトなど）は、この版ではたどらない。
-- `TP-BASIN-ORDER` 使えるレシピが2つ以上あれば、材料（アイテムの材料。液体は数えない）の数の多い順に並べて最初のものを使う（`BasinOperatingBlockEntity.getMatchingRecipes`）。同じ数なら、ゲームの順は決まっていない（起動ごとに変わりうる）ので、ID の名前順で最初のものを使い、仮定に載せる（`TP-RECIPE-TIE`）。0.5.1 は、候補を `RecipeManager.getRecipes()`（1.18.2 ではすべてのレシピを `HashSet` に集めたもので、並びはレシピのオブジェクトの同一性のハッシュで決まる）から集める（`RecipeFinder`）。6.0 は、材料の物のハッシュ（同一性）で作った木（`RecipeTrie`）から集める。どちらも並べ替えは同じ数のものの順を変えない。材料の数は `TP-RECIPE-INGREDIENT-LIST` の並びの数（作業台のレシピは `TP-BASIN-CRAFTING` の数え方）。
+- `TP-BASIN-ORDER` 使えるレシピが2つ以上あれば、材料（アイテムの材料。液体は数えない）の数の多い順に並べて最初のものを使う（`BasinOperatingBlockEntity.getMatchingRecipes`）。同じ数なら、ゲームの順は起動ごとに変わりうるので、ID の名前順で最初のものを使い、仮定に載せる（`TP-RECIPE-TIE`）。できる物が違えば「問題」にも出す（`TP-RECIPE-VARIES`）。1.21.1 で材料の組が同じレシピどうしは、レシピの表の順（`TP-RECIPE-ORDER`）で決まる。0.5.1 は、候補を `RecipeManager.getRecipes()`（1.18.2 ではすべてのレシピを `HashSet` に集めたもので、並びはレシピのオブジェクトの同一性のハッシュで決まる）から集める（`RecipeFinder`）。6.0 は、材料の物のハッシュ（同一性）で作った木（`RecipeTrie`）から集める。どちらも並べ替えは同じ数のものの順を変えない。材料の数は `TP-RECIPE-INGREDIENT-LIST` の並びの数（作業台のレシピは `TP-BASIN-CRAFTING` の数え方）。
 - `TP-BASIN-COUNT` 届いた物が、レシピのいくつの材料に合うか（k）を数え、1回の処理で k 個使うとする（2×2 の圧縮なら 4 個で1回）。できる物の数と処理できる数（1分あたり、届く物の個数）は、k で割り・掛けて出す。並びを読めないレシピは k = 1。
 - `TP-BASIN-SUPPLIED` 2種類以上の物が届くベイスンでは、届く物だけで物の材料が全部そろうレシピを先に選ぶ（#376）。ゲームは、材料が全部そろったレシピだけを使う（`BasinRecipe.apply`）。 そろうレシピが2つ以上あれば、`TP-BASIN-ORDER` の順で前のレシピが、いちばん足りない材料がなくなるまで使う。残りの材料でそろえば、次のレシピも作る。
   - 選ぶ順は `TP-BASIN-ORDER`。そろうレシピがどれも条件（熱・液体・フィルター）に合わなければ、処理せず、物はここで止まる。
@@ -768,9 +847,10 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
       - `x` の旗 → `\` の付かない空白と、`#` から行の終わりまでを除く（文字の組の中も。`\Q…\E` の中は除かない）。
     - 直せない書き方（途中の旗・`(?i:…)`、`\p{…}`・`\h`・`\v`・`\R`・`\G`・`\e`・`\a`・`\x{…}` など Java だけの書き方、文字の組の入れ子と `&&`、空の文字の組 `[]`、数の指定でない `{`、ほか JavaScript で読めないもの）は、何も消さずに仮定に載せる（ゲームでは KubeJS がエラーにするものも含む）。
 - `TP-KJS-IDS` 操作は呼ばれた順に当てはめる。ID を決めずに足したレシピの ID は `kubejs:script/<ファイルのパス（.js なし）>/<その中の番号>` にする。ゲームの ID（1.18・1.19 は `<種類の namespace>:kjs_<…>`、1.20.1 は `<種類の namespace>:kjs/<…>`。`<…>` はレシピの JSON から作るハッシュか、できる物の ID。KubeJS 6 の `RecipeJS.getOrCreateId`）とは違うので、こうしたレシピがゲームのレシピの一覧のどこに入るかは分からない（`TP-RECIPE-ORDER`）。
-- `TP-KJS-REPLACE` 置き換え（どの版も。#340・#342）：材料は、元の物（タグなら、タグの物のどれか）を受け付ける材料を、材料ごと先の物に替える（元のアイテムを含むタグの材料も、ほかの物も受け付ける材料も替わる。1802 の `RecipeJS.replaceInput` の `anyStackMatches`、KubeJS 6 の `InputItem.replaceInput`、2101 の `IngredientKJS.matches`・`replaceThisWith`）。材料の並び（`TP-RECIPE-INGREDIENT-LIST`）も同じに替える。物のないタグは何も替えない。相手は jar・kubejs/data のレシピだけ（`TP-KJS-FILTERS`）。2つの引数の古い書き方（`event.replaceInput(元, 先)`）は、すべてのレシピが相手。
+- `TP-KJS-REPLACE` 置き換え（どの版も。#340・#342）：材料は、元の物（タグなら、タグの物のどれか）を受け付ける材料を、材料ごと先の物に替える（元のアイテムを含むタグの材料も、ほかの物も受け付ける材料も替わる。1802 の `RecipeJS.replaceInput` の `anyStackMatches`、KubeJS 6 の `InputItem.replaceInput`、2101 の `IngredientKJS.matches`・`replaceThisWith`）。材料の並び（`TP-RECIPE-INGREDIENT-LIST`）も同じに替える。並びのあるレシピ（作業台・メカニカルクラフター）は、マスごとに替える（#376）。先の物は配列でもよく、替えた材料は配列のどれかを受け付ける。物のないタグは何も替えない。相手は jar・kubejs/data のレシピだけ（`TP-KJS-FILTERS`）。2つの引数の古い書き方（`event.replaceInput(元, 先)`）は、すべてのレシピが相手。
   - できる物は、元の物（タグなら、タグの物）と同じ物を先の物に替える。個数と確率は残す（1802 の `replaceOutput` の `withCount`・`withChance`、KubeJS 6 の `OutputItem.replaceOutput`、2101 の本体の物の `ItemStackKJS.replaceThisWith`）。
   - 2101 の Create のレシピのできる物（`create:processing_output`。機械で作るレシピと組み立て工程）は、確率を残し、個数は先の物の数にする（`ProcessingOutputRecipeComponent.replace`。`'minecraft:x'` なら 1 個）。
+  - 作業台のレシピと同じに動くほかの Mod の種類（`TP-RECIPE-CRAFTING-KINDS`。#376）：KubeJS 1802 は、形のないレシピの材料（`ingredients`）を替え、形のあるレシピの材料（`key`）は替えない。できる物は、どちらも替える。KubeJS 6・2101 は、材料もできる物も替えない。版が分からないときも替えない。
   - 組み立て工程の途中の物も、KubeJS 6・2101 では置き換える（スキーマの `transitionalItem`・`transitional_item` はできる物の値）。1802 は置き換えない（`SequencedAssemblyRecipeJS` のできる物の並びに入らない）。
 - `TP-KJS-FOR-EACH` `event.forEachRecipe`・`event.findRecipes` は、すべての種類のレシピを渡す。読まない種類（Farmer's Delight の料理など）も、元の JSON（`json`）とできる物（`getOriginalRecipeResult()`）を読めるので、それを元に作るレシピが集まる（#376）。読まない種類のできる物は、`result`・`results`・`output` などのよくある項目から探す。先に消したレシピは渡さない。以前のアプリは読む種類だけを渡していて、実物の Create Astral で約 7,600 個のレシピが抜けていた。どの版も jar・kubejs/data のレシピだけを渡す（`TP-KJS-FILTERS`）。渡したレシピは `getId()`・`getType()`・`getMod()`・`getGroup()`・`getPath()`・`getOrCreateId()`・`id`・`type`・`group` を読め、`hasInput(ctx, 物)`・`hasOutput(ctx, 物)`（条件の `input`・`output` と同じ。引数の最後の物を見る）を呼べ、Create のレシピなら値の関数（`TP-KJS-SETTERS`）で変えられる（#344）。ほかの項目は何もしない値にして数える。
 
@@ -813,9 +893,17 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-PATH-BATCH` 粉砕ホイールの「処理できる数」は、届くまとまり（`TP-LUMP`）で計算する。分からなければ、64 個まとめて入れたときの値を使う。
 - `TP-LUMP` 物が一度に何個まとまって動くかの上限を、物の流れと一緒に持つ。ファンネルが取り出したら `TP-FUNNEL-RATE` の1回の数、シュートが取り出したら 16 個、機械アームが取り出したら 64 個まで。機械でできた物は、処理した数 × レシピの個数。同じ物がレシピに2行以上あれば（鉄鉱石の粉砕など）、できた分が1つの山にまとまるので、できたときの個数の平均を掛ける。石臼とベイスンの中に溜まってから取り出す物は 64 個。物の入口の物と、投げた物は分からないので、下の `TP-TRANSPORT-LIMIT` で抑えない。
 - `TP-TRANSPORT-LIMIT` 運ぶブロックが送れる数で、物の流れを抑える。ベルトは `TP-BELT-ENTRY`・`TP-BELT-RATE`、ファンネルは `TP-FUNNEL-RATE`、機械アームは `TP-ARM-RATE` の、まとまりの大きさでの数。超えた分は先へ進まず、計算の問題に「運びきれません」と出す。
-- `TP-TRANSPORT-SHARE` 運びきれないブロックに2つ以上の流れが来るなら、どの流れも同じ割合で減らす。前の計算での合計を使って計算し直し、割合が変わらなくなるまで続ける（12 回まで）。
+- `TP-TRANSPORT-SHARE` 運びきれないブロックに2つ以上の流れが来るなら、どの流れも同じ割合で減らす。前の計算での合計を使って計算し直し、割合が変わらなくなるまで続ける（40 回まで）。
 - `TP-SAW-BULK` ソーの「処理できる数」は、設定の `recipes.bulkCutting` が false（初期値）なら1個ずつ、true なら 64 個まとめて入れたときの値を使う。ソーの中の入れ物は、false なら1つの枠に1個しか入らない（`SawBlockEntity` の `withSlotLimit(!bulkCutting)`、`ProcessingInventory.getSlotLimit`。#282）。
 - `TP-PATH-OVERFLOW` 機械に届く数が、その機械の処理できる数（「機械の処理時間」の1分あたりの数）を超えたら、計算の問題に「処理が追いつかない」と出す。超えた分は処理されず、できる物の数は処理できる数から計算する。
+- `TP-JAM-BYPRODUCT` 1回の処理で2種類以上の物ができる機械で、片方の物の先が追いつかないとき（#376）。追いつかない物は機械の中にたまる。石臼は、できた物の枠のどれかが上限（64 個）になると挽かない。だから、続けて動かすと機械全体が遅くなり、ほかの物も同じ割合に減る。
+  - 1.21.1 の石臼だけは違う。枠の上限が 99 で、物は 64 個までしか重ならないので、いっぱいでも挽き続け、入らない物は消える。先の枠の物（レシピに先に書いてある物）が先に取り出される。同じファンネルやシュートで取り出すなら、先の物の行き先が追いつかないとき、後の物は出てこない。追いつくときは、取り出せる数の余りだけ出る。後の物が詰まっても、先の物は減らない。別のもの（ほかのファンネルなど）で取り出す物と、機械アームで取り出す物は減らさない。レシピの1つ目が確率でできる物なら、枠の順が決まらないので減らさない。
+  - ほかの割合：追いつかない物の（先へ進めた数）÷（できるはずの数）。2種類以上が追いつかなければ、小さい方。割合が変わらなくなるまで計算し直す（`TP-TRANSPORT-SHARE` と同じ回数まで）。
+  - 両方の物が同じファンネルやベルトを通るなら、そこで減る分は数えない（`TP-TRANSPORT-SHARE` で両方が減っているため）。
+  - 途中に、1種類の物だけを作る機械があれば、その先が追いつかない分も数える。2種類以上を作る機械があれば、そこから先は数えない。
+  - 追いつかない物そのものの数は減らさない。「処理が追いつきません」「運びきれません」は、今までどおり追いつかない所に出る。
+  - 減らした機械には、減った割合を書く。
+  - 止まる石臼でも、動かし始めは違う。追いつかない物が先の枠にあると、ファンネルはそれを先に取り出す。もう一方の物は、枠が 64 個になって機械が止まるまで、ほとんど出てこない。計算は、そのあとの、続けて動かしたときの数を出す。
 
 ### ブロックごとの規則
 
@@ -850,7 +938,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | 下の節 | 重さ付きイジェクター・トンネル・ホッパー・スパウト・アイテムドレイン | — | 下の「物の動き（#233）」の「足すブロック」 |
 | `TP-BLOCK-DEPLOYER-HAND` | デプロイヤーの手（機械アーム・ファンネルなどが入れたとき。#251） | どの面からでも | 生データの `Mode` が `USE`（なければ `USE`）なら、手の物を2つ先（`pos + 2 × facing`）のブロックに使う。そこがブレイズバーナーなら、燃料として渡す（`TP-BLOCK-BLAZE-BURNER`）。ほかのブロックに使ったときの結果と、`PUNCH` は扱わず、そこで止めて仮定に載せる。生データの `Powered` が `true`（信号が入っている）なら動かず、物は手に残る（`TP-PATH-REDSTONE`。#281）。1回の動作で1個使うので、処理できる数は `TP-DEPLOYER-TIME` の1分あたりの回数（`DeployerBlockEntity.activate`・`tick` の `redstoneLocked`、`BlazeBurnerBlock.use`） |
 | `TP-BLOCK-BLAZE-BURNER` | ブレイズバーナー（`create:blaze_burner`） | 入れ物を持たないので、燃料を入れられるのは機械アームとデプロイヤーだけ（物の入口からも入れる）。ファンネル・シュート・ベルトからは受け取らない（#280） | 燃やすので、物はそこでなくなる。先へ送らず、溜まる物にも出る数にも入れない。ゲームでは、燃料でない物は受け取らず（デプロイヤーの手に残る）、燃える時間が 500 tick 以下になるまで次を受け取らない（`tryUpdateFuel`）。計算では燃料になるかと燃える時間を調べないので、届く物は全部燃やすとして仮定に載せる |
-| `TP-BLOCK-UNKNOWN` | 表にない Create のブロック | — | そこで止め、仮定に載せる |
+| `TP-BLOCK-UNKNOWN` | 表にない Create のブロック | 入れ物の口を持つもの（`TP-BLOCK-INVENTORY`）だけ。持たないもの（ケース・扇風機など）は受け取らない | そこで止め、仮定に載せる |
 
 - `TP-VAULT-SAVED` 設計図に保存された金庫の組は、計算に使わない。ゲームでは、置いた位置が保存した位置（`LastKnownPos`）と違うと、金庫は組を外して `TP-VAULT-FORM` で組み直す（`ItemVaultBlockEntity.tick` の `onPositionChanged`。0.5.1 と 6.0 のサーバーで確かめた）。保存された組は、組み直した組と違うことを仮定に載せるためだけに読む。読み方：controller でない金庫は `Controller`（controller の位置）と `LastKnownPos`（自分の位置）を持ち、どちらもワールドの座標なので、差（`Controller` − `LastKnownPos`）を設計図の中の自分の位置に足して controller を探す。controller は `Controller` を持たない（か、自分の位置と同じ）金庫で、`Size`（幅）と `Length`（長さ）を持つ。組の範囲は controller から正の向きに、`axis=x` なら x に長さ・y と z に幅、`axis=z` なら z に長さ・x と y に幅（`ItemVaultBlockEntity.initCapability`）。つながった金庫のどれかの生データが足りないか合わない（controller が見つからない、向きが違う、範囲の外にいる）ときは、比べない。
 - `TP-VAULT-FORM` 金庫は、ゲームの組み方（`ConnectivityHandler.formMulti`）をなぞって組む。どの金庫も1つずつの組から始め、順に1つずつ、まだ controller で組み直しを待っている金庫から組み方を探す（ゲームでは、ブロックエンティティが動き出す順。計算では y・z・x の小さい順とし、組が2つ以上に分かれるつながりは仮定に載せる）。
@@ -871,7 +959,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `TP-JAM-BELT-FUNNEL` | ベルトのファンネル（ベルトの区間の1段上で、`facing` が進む向きの逆、`shape` が `pushing` でない） | `powered=true`、フィルター（`TP-FILTER`）に合わない、後ろ（`facing` の反対側）が入れ物の口を持たない（ブロックがない、石など。`TP-BLOCK-INVENTORY`）。物はファンネルの前（区間の真ん中）で止まる。横を向いたファンネル（`pulling`）は、同じ条件でも物を止めずに通す | `kinetics/belt/transport/BeltFunnelInteractionHandler.java`（`checkForFunnels`。`blocking` なら `return true`） |
 | `TP-JAM-DEPLOYER` | デプロイヤー（ベルト・デポの2段上、`facing=down`、回っている） | 生データの手の物（`HeldItem`）が空。叩く設定（`Mode` が `PUNCH`）と、レッドストーンの信号（生データの `Powered`）が入っているときは、物を処理せずに通す。信号で通したときは仮定に載せる（`TP-PATH-REDSTONE`。叩く設定は設計図の中の設定なので載せない。#281）。生データがないか `HeldItem` がなければ、手の物が分からないので、物は通るとして仮定に載せる。手の物がフィルターに合わないときも、手が空になるので止まる（`TP-DEPLOYER-HELD`）。手の物があるときのレシピは `TP-DEPLOYER-RECIPE` | `kinetics/deployer/BeltDeployerCallbacks.java`（`onItemReceived`・`whenItemHeld`。手が空なら `HOLD`）、`DeployerBlockEntity.java`（`read`） |
 | `TP-JAM-SPOUT` | スパウト（`TP-SPOUT`） | 液体を入れられる物（`create:filling` のレシピの材料、バケツ、ガラス瓶）で、タンクが空で、液体を足す管（`TP-SPOUT-FLUID` の 2）もない。またはタンクの液体の量が、1回に入れる量（レシピの液体の `amount`）より少なく、管もない。生データがなく管もなければ、液体が分からないので、物は変わらずに通るとして仮定に載せる。管がなく、タンクの液体が足りるときは、入れられる数をプローブに書き、液体は足りるとして仮定に載せる | `fluids/spout/SpoutBlockEntity.java`（`onItemReceived`・`whenItemHeld`。タンクが空か量が足りなければ `HOLD`）、`fluids/spout/FillingBySpout.java`（`canItemBeFilled`・`getRequiredAmountForItem`） |
-| `TP-JAM-DRAIN` | アイテムドレイン（`TP-ITEM-DRAIN`） | 液体を抜ける物で、ドレインの上以外の面に、液体を抜く管（つながる面がドレインを向いた液体の管・ポンプ・開いたバルブ）がない。タンク（1500 mB）が満杯になると、物は真ん中で待ち続ける。管があれば、液体は管から抜けるとして仮定に載せる | `fluids/drain/ItemDrainBlockEntity.java`（`SmartFluidTankBehaviour.single(this, 1500)`、`continueProcessing`。満杯なら `processingTicks = FILLING_TIME` に戻して待つ） |
+| `TP-JAM-DRAIN` | アイテムドレイン（`TP-ITEM-DRAIN`） | 液体を抜ける物で、ドレインの上以外の面に、液体を抜く管（つながる面がドレインを向いた液体の管・ポンプ・開いたバルブ）がない。管があっても、吸うポンプがない・行き先がどれも受け取らないときは同じ（`TP-ITEM-DRAIN-RATE`）。タンク（1500 mB）に1個分の液体が入らなくなると、物は真ん中で待ち続ける。計算は、流し続けたときの結果として、1個目から先へ進まないとする。空のタンクで先に処理する数（1500 ÷ 1個から抜く量（mB）の切り捨て。水入りバケツは 1 個）は、問題の文に書く。抜く量が分からなければ書かない（#376） | `fluids/drain/ItemDrainBlockEntity.java`（`SmartFluidTankBehaviour.single(this, 1500)`、`continueProcessing`。満杯なら `processingTicks = FILLING_TIME` に戻して待つ） |
 
 - `TP-TAKE-FIRST` デポとベイスンは、処理の前の物も取り出せる。上に機械（デポはプレス・デプロイヤー・スパウト、ベイスンはミキサー・プレス・ふた）があっても、取り出すファンネル・機械アームと、ベイスンの真下のシュート・ホッパーのうち、その物を通すものがあれば、処理しないまま先へ出す。
   - 根拠：`logistics/depot/DepotItemHandler.java` の `extractItem` は、処理中かを調べない。`processing/basin/BasinBlockEntity.java` の `itemCapability` は、入る側と出る側の両方を口に出す。Create Astral（0.5.1-f）と ATM10（6.0.10）のサーバーに置いて、材料のまま出ることを確かめた（2026-12-27）。
@@ -940,9 +1028,14 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 拾う：ベルト（縦・横向きのベルトを除く。`BeltBlock.entityInside` が `canTransportObjects` でなければ何もしない）・デポ・重さ付きイジェクター・シュート・スマートシュート・石臼・粉砕ホイールの中心・ソー・ベイスン・アイテムドレイン・ファンネル（入れるもの）・ホッパー。
 - ほかのブロック（チェスト・金庫・ブレイズバーナー・石など）は拾わず、物はその上に残る。計算では、そこで止める。
 
-入れ物（`TP-BLOCK-INVENTORY`）：次のブロックと、生データ（ブロックエンティティ）のあるブロック。それ以外（石など）は入れ物でないので、シュートの出口・ファンネルの後ろ・ホッパーの先にあっても物を受け取らない。ファンネル・ベルトのファンネルの後ろでは、入れ物のほかに、Create のブロック（ブレイズバーナーを除く）・ホッパー・コンポスター（`TP-BLOCK-COMPOSTER`）にも入れられる（入れ物の口を持つ）。ブレイズバーナーとリスポーンアンカーは入れ物の口を持たない（Fabric は `ItemStorage.SIDED` で口を探す。Fabric 0.5.1-f で確かめた）。
+入れ物（`TP-BLOCK-INVENTORY`）：次のブロックと、生データ（ブロックエンティティ）のあるブロック。それ以外（石など）は入れ物でないので、シュートの出口・ファンネルの後ろ・ホッパーの先にあっても物を受け取らない。ファンネル・ベルトのファンネルの後ろでは、入れ物のほかに、入れ物の口を持つ Create のブロック（下の一覧）・ホッパー・コンポスター（`TP-BLOCK-COMPOSTER`）にも入れられる。ほかの Create のブロック（ケース・ブレイズバーナーなど）とリスポーンアンカーは入れ物の口を持たない（Fabric は `ItemStorage.SIDED`、NeoForge は `Capabilities.ItemHandler.BLOCK` で口を探す）。
 
-- `minecraft:chest`・`trapped_chest`・`barrel`・`dispenser`・`dropper`・`furnace`・`blast_furnace`・`smoker`・`brewing_stand`・`crafter`・シュルカーボックス（色付きを含む）、`create:item_vault`
+- `minecraft:chest`・`trapped_chest`・`barrel`・`dispenser`・`dropper`・`furnace`・`blast_furnace`・`smoker`・`brewing_stand`・`crafter`・シュルカーボックス（色付きを含む）、`create:item_vault`・`create:stock_ticker`・ツールボックス（`create:…_toolbox`）
+
+入れ物の口を持つ Create のブロック（0.5.1 は `getItemStorage`、6.0 は `registerCapabilities` のあるブロックエンティティ）：
+
+- `andesite_tunnel`・`brass_tunnel`・`basin`・`belt`・`chute`・`smart_chute`・`creative_crate`・`crushing_wheel_controller`・`deployer`・`depot`・`item_drain`・`item_vault`・`mechanical_crafter`・`mechanical_saw`・`millstone`・`stock_ticker`・`weighted_ejector`・ツールボックス（`_toolbox`）
+- 決まった物だけを受け取るもの：`packager`・`repackager`・`package_frogport`・ポストボックス（`_postbox`）は荷物、`track_station` は時刻表、`schematicannon` は火薬と置くブロック、`portable_storage_interface` は動く仕掛けとつながっている間だけ
 
 例（テスト）：`src/calc/create/itemReceivers.test.ts`。
 
@@ -1215,9 +1308,14 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
     | トラップドア（`_trapdoor`、タグ `minecraft:trapdoors`） | 閉じていれば（`open=false`）、`half=bottom` は下、`top` は上。開いていれば `facing` の反対の面 |
     | はしご（`ladder`。Create の金属のはしご `_ladder` も） | `facing` の反対の面 |
     | 雪（`snow`） | `layers` が 2 以上なら下（`layers=1` は当たり判定がない） |
-    | 焚き火（`campfire`・`soul_campfire`）・スカルクセンサー（`sculk_sensor`・`calibrated_sculk_sensor`）・スカルクシュリーカー（`sculk_shrieker`） | 下 |
-    | マングローブの根（`mangrove_roots`）・銅の格子（`copper_grate` の仲間）・バリア（`barrier`） | 全部の面 |
-    | ほかの水浸しにできるブロック（柵・塀・板ガラス・鉄格子・鎖・ランタン・チェスト・看板・足場・レール・ろうそく・Create の軸や歯車など）、置き換えられるブロック | なし |
+    | 焚き火（`campfire`・`soul_campfire`）・スカルクセンサー（`sculk_sensor`・`calibrated_sculk_sensor`）・スカルクシュリーカー（`sculk_shrieker`）・Create の座席（`_seat`）・列車の駅（`track_station`）・線路（`track`。坂の `shape` の `ae`・`an`・`as`・`aw` を除く） | 下 |
+    | コピーキャットのパネル（`copycat_panel`） | `facing` の反対の面（`facing` がなければ下） |
+    | マングローブの根（`mangrove_roots`）・銅の格子（`copper_grate` の仲間）・バリア（`barrier`）・Create のカートの組み立て機（`cart_assembler`）・台車（`small_bogey`・`large_bogey`）・ローラー（`mechanical_roller`） | 全部の面 |
+    | ピストンの頭（`mechanical_piston_head`） | `facing` の面 |
+    | 列車の操縦席（`controls`）・仕掛けの操作盤（`contraption_controls`） | 6.0 は `facing` の反対の面、0.5.1 はなし |
+    | ファクトリーゲージ（`factory_gauge`。6.0） | 付いた面（`face=floor` は下、`ceiling` は上、`wall` は `facing` の反対） |
+    | 足場（`scaffolding`。Create の金属の足場 `_scaffolding` も） | 上 |
+    | ほかの水浸しにできるブロック（柵・塀・板ガラス・鉄格子・鎖・ランタン・チェスト・看板・レール・ろうそく・Create の軸や歯車など）、置き換えられるブロック | なし |
 
   - Minecraft と Create でない Mod のブロックは、液体を出し入れするかがソースなしでは分からないので、4 の液体を出し入れするブロック（`TP-PUMP-PRESSURE` の 2）とみなす。ただし、Mod の液体のブロック（`fluidBlock`）と、タグ `minecraft:leaves` のブロック、ハーフブロック・階段・トラップドア（名前の終わりかタグ）は、液体を出し入れしないとして、3・5 で決める（#332）。
 
@@ -1345,7 +1443,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   2. 材料に合う `create:emptying` のレシピ。2つ以上あれば ID の名前順で最初のもの（仮定に載せる）。
   3. なければ、液体の入った物：液体のバケツ（ID が `_bucket` で終わるもの。空のバケツと粉雪のバケツ `powder_snow_bucket` を除く）は、空のバケツ（`minecraft:bucket`）。
   4. どれでもなければ、物は変わらず、止まらずに通り抜ける。
-- 抜いた液体はドレインのタンク（1500 mB。Fabric は 121500 droplet）に入り、管で運ばれる。抜く管がなければ、タンクが満杯になって止まる（`TP-JAM-DRAIN`）。計算では、管の先の液体の行き先はたどらない。
+- 抜いた液体はドレインのタンク（1500 mB。Fabric は 121500 droplet）に入り、管で運ばれる。抜く管がなければ、タンクが満杯になって止まる（`TP-JAM-DRAIN`）。管の先は、次の規則でたどる。
 - `TP-ITEM-DRAIN-RATE` 抜いた液体を運び出す量（#305・#315）：管の液体は、ポンプの圧力でだけ動く（`TP-SPOUT-PUMP`）。ドレインから管をたどり、ドレインから離れる向きに押す（ドレインの側から吸う）回っているポンプが R ブロック以内にあれば、運び出す。
   - 運び出す量は、ドレインの隣の口（ドレインにつながる管・ポンプの面。ドレインが液体の出どころ）ごとに、その口の圧力（`TP-PUMP-PRESSURE`）で取り出す量（`TP-PUMP-FLOW`）の合計。ただし、口ごとに、吸ったポンプの先の行き先が受け取る量（`TP-PUMP-SHARE` の c の合計）までしか取り出さない（ゲームは、行き先に入った分だけ取り出す。#322）。
   - 行き先が受け取る量で抑えるのは、行き先がすべて c の決まるもの（抜くポンプのない・あるタンクとドレイン、開いた口・行き止まり・届く距離の端は 0）のときだけ。受け取り続ける行き先（クリエイティブの流体タンク、受け取り続けるとした行き先）があるか、ポンプの先の管が設計図の外へ続くときは抑えない。
@@ -1498,10 +1596,12 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | 醸造の組み合わせ（`TP-BREWING-MIX`） | Minecraft 1.18.2 の `PotionBrewing.bootStrap` | Minecraft 1.21.1 の `PotionBrewing.addVanillaMixes`（そよ風・浸食などが増える） |
 | 薬の液体の生データ（`TP-BREWING-FLUID`） | 液体の NBT の `Potion`・`Bottle` | `components` の `minecraft:potion_contents`・`create:potion_fluid_bottle_type` |
 | ゲームがレシピを探す順（`TP-RECIPE-ORDER`） | Minecraft 1.18.2。KubeJS があれば種類ごとの表（その種類の数で決まる） | Minecraft 1.21.1。KubeJS があっても、すべてのレシピの表 |
-| ベイスンの同じ材料の数のレシピの順（`TP-BASIN-ORDER`） | `getRecipes()` の `HashSet`（決まらない） | `RecipeTrie`（決まらない） |
+| ベイスンの同じ材料の数のレシピの順（`TP-BASIN-ORDER`） | `getRecipes()` の `HashSet`（決まらない） | `RecipeTrie`（決まらない。材料の組が同じならレシピの表の順。`TP-RECIPE-VARIES`） |
 | 組み立て工程の段に書いたスクリプトのレシピ（`TP-KJS-SEQ`） | kubejs-create の版（1802・1902・2001）に合わせる（#340） | 1.21.1 の kubejs-create に合わせる |
 | スクリプトのレシピの処理時間の初期値（`TP-KJS-PROCESSING-TIME`） | 1.18.2 は 100。1.19.2・1.20.1 は粉砕・ソー・石臼は 100、ほかは 0 | 粉砕・ソー・石臼は 100、ほかは 0 |
-| 起動のときに作るレシピ（`TP-RECIPE-RUNTIME`） | ない | 木を切る、コンクリートパウダーを洗う |
+| 石臼の、できた物の枠がいっぱいのとき（`TP-JAM-BYPRODUCT`） | 止まる | 1.21.1 は止まらず、入らない物が消える（1.20.1 は、枠の上限が 64 なので止まるとした） |
+| Create が起動のときに作るレシピ（`TP-RECIPE-RUNTIME`） | ない | 木を切る、コンクリートパウダーを洗う |
+| スクリプトの置き換えと、作業台のレシピと同じに動くほかの Mod の種類（`TP-KJS-REPLACE`） | KubeJS 1802 は、形のあるレシピの材料のほかを替える。1902・2001 は何も替えない | 何も替えない |
 | データパックを足す Mod（`TP-RECIPE-DATAPACKS`） | OpenLoader 12.0.1（Fabric）の `config/openloader/data/` を読む | OpenLoader 21.1.5 の `datapacks/` と `config/openloader/packs/` を読む |
 | kubejs/data/ とデータパックの順（`TP-RECIPE-DATAPACKS`） | kubejs/data/ がいちばん上 | 最後の zip のパックのすぐ上 |
 | 量を書かない液体（`TP-KJS-FLUIDS`） | Forge は 1000、Fabric は 81000（1.19.2・1.20.1 も同じ） | 1000 |
@@ -1565,9 +1665,9 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 
 ## 未確認事項
 
+- 詰まった石臼から、機械アームで取り出す物の数（`TP-JAM-BYPRODUCT`）。ゲームで比べたのは、ファンネルで取り出すときだけ。
 - ふさがれたホッパーが物を拾わなくなった Minecraft の版（`TP-HOPPER-COVERED`）。1.18.2 と 1.21.1 の間。1.20.1 では、どちらか分からない。
 - 「ちょうど N 個」のフィルターを使うスマートシュート。計算は、N 個そろわなくても取り出すとしている。
-- 上流が詰まっているときの、副産物の数。石臼などの中から取り出すファンネルは、先の枠の物から出す。主な物が詰まって溜まっていると、後ろの枠の副産物は、主な物がなくなるまで出てこない。計算は、詰まっていても処理できる数のとおりに副産物が出るとしている。「処理が追いつきません」と出た設計図の、その上流の副産物の数は、実際より多く出る。
 - シュートに1個ずつ続けて入れたときの上限（7 tick に1個の見込み）。計算は、シュートでは物の流れを抑えない。
 - デポに届く物のまとまりの数。計算しないので、`TP-EXACT-AMOUNT` で N 個を持てるデポは、N 個で届くとして仮定に載せる。
 - ソーがベルトの上の物を処理するときの時間（ベルトの処理は別の経路）。
@@ -1586,7 +1686,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 - 確率が 0 以下・`NaN` のときの Create の書き出し（`POSITIVE_FLOAT`）は確かめていない（出ないものとする。`TP-KJS-ITEMS`）。`Item.of(物, 個数)` に文字の個数や 0 以下の個数を書いたときも確かめていない。
 - ほかの Mod が足す条件の項目（`RecipeFilterParseEvent` など）は分からない（`TP-KJS-FILTERS`）。
 - Java の正規表現のうち、JavaScript に直せない書き方（`TP-KJS-FILTERS` の正規表現）は、何も消さずに仮定に載せる。ゲームでは Java が読めずにエラーになるものもある。
-- ゲームがレシピを探す順（`TP-RECIPE-ORDER`）のうち、KubeJS があるときの、表の同じ入れ物に入るレシピどうしの順（1.18.2 は読まない種類も入るすべてのレシピの表の並び、1.21.1 は並列に集めた表の順で決まる）。
+- ゲームがレシピを探す順（`TP-RECIPE-ORDER`）のうち、1.18.2 の KubeJS があるときの、表の同じ入れ物に入るレシピどうしの順（読まない種類も入るすべてのレシピの表の並びで決まる。起動ごとには変わらない）と、スクリプトが ID を決めずに足したレシピの順。
 - 1.21.1・1.18.2 のほかの OpenLoader の版と、ほかの Minecraft の版・Forge の 1.18.2 の OpenLoader は調べていない（`TP-RECIPE-DATAPACKS`）。
 - 量を書かない液体の量（`TP-KJS-FLUIDS`）は、Architectury のブランチの先（4.12・6.6・9.2）のソースで見た。KubeJS 1902.6.2・2001.6.5 が使う Architectury 6.5.82・9.1.12 そのものは見ていない（どのブランチの先も、ローダーごとに決まった数を返すだけなので、同じとした）。1.18.2 の Forge の KubeJS の jar は見ていない（共通のコードは Fabric の jar と同じとした）。
 - タグの `getObjectIds()`（`TP-KJS-TAGS`）で、namespace はあるが Modpack から登録にあるか分からない ID（翻訳もアイテムのモデルもない物、本体の jar を読めていないときの本体の ID など）は残している。KubeJS の startup のスクリプトで登録したアイテム・液体は読んでいない。本体の液体の5つは 1.18.2 の本体の jar で確かめ、ほかの版も同じとした。

@@ -459,7 +459,7 @@ describe('ModpackLoader（KubeJS のスクリプトを動かす。#145）', () =
       ['mods/create.jar', createJar()],
       ['kubejs/startup_scripts/units.js', strToU8('global.time = 30')],
       ['kubejs/startup_scripts/blocks.js', strToU8('throw new Error("動かさない")')],
-      ['kubejs/server_scripts/r.js', strToU8("onEvent('recipes', (e) => { e.recipes.createMilling('x:a', 'x:b').processingTime(global.time) })")],
+      ['kubejs/server_scripts/r.js', strToU8("onEvent('recipes', (e) => { e.recipes.createMilling('minecraft:gravel', 'minecraft:flint').processingTime(global.time) })")],
     ])
     const book = await (await new ModpackLoader(source, { scripts: inlineScriptRunner }).load()).recipeBook()
     expect(book.recipes.find((r) => r.id === 'kubejs:script/r/1')?.duration).toBe(30)

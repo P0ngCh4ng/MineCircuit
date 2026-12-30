@@ -6,8 +6,10 @@ import { flattenItemTags, REMOVE, type ItemTagFiles, type TagKind } from '../ite
 import {
   RECIPE_FORMATS,
   SCRIPT_RECIPE_ID_PREFIX,
+  isBorrowedCrafting,
   readRecipe,
   readScriptJson,
+  type CraftingGrid,
   type CraftingIngredient,
   type OtherRecipe,
   type ProcessingRecipe,
@@ -24,7 +26,7 @@ import { snakeCase } from './scriptRecipes'
 import { scriptJson, unwrapJson } from './scriptJson'
 import { scriptTicks, type ScriptTimeRules } from './scriptTime'
 import { isSvalInternalName } from './svalNames'
-import { ScriptFluid, ScriptItem, containsScriptFluid, fluidAmountOf, itemOf, toIngredientList, toPlainJson, toResults, toScriptItems, toSingleId, withNamespace, withoutChance } from './scriptValues'
+import { ScriptFluid, ScriptItem, containsScriptFluid, fluidAmountOf, itemOf, toIngredientList, toIngredients, toPlainJson, toResults, toScriptItems, toSingleId, withNamespace, withoutChance } from './scriptValues'
 
 /** 呼ぶイベントの処理（登録したファイルと一緒に覚える） */
 interface Handler {
@@ -733,7 +735,7 @@ export class FakeKubeJs {
       if (!match || !fromId || !toId) return
       for (const r of this.targets()) {
         if (!match(r)) continue
-        const next = which === 'input' ? this.replaceInput(r, fromId, toId) : this.replaceOutput(r, fromId, toId, itemOf(to).count)
+        const next = which === 'input' ? this.replaceInput(r, fromId, toIngredients(to)) : this.replaceOutput(r, fromId, toId, itemOf(to).count)
         if (next !== r) {
           this.recipes.set(r.id, next)
           this.replacedIds.add(r.id)
@@ -938,14 +940,24 @@ export class FakeKubeJs {
    * （どの版も。1802 の `anyStackMatches`、KubeJS 6 の `InputItem.replaceInput`、2101 の `IngredientKJS.matches`。#340・#342）。
    * 変わらなければ同じものを返す
    */
-  private replaceInput(r: ProcessingRecipe, from: string, to: string): ProcessingRecipe {
-    const toIng: CraftingIngredient = to.startsWith('#') ? { items: [], tags: [to.slice(1)] } : { items: [to], tags: [] }
+  private replaceInput(r: ProcessingRecipe, from: string, toIng: CraftingIngredient): ProcessingRecipe {
+    // KubeJS の表にない種類は、1802 では `ingredients` などの決まった項目だけを替え（形のあるレシピの `key` は替えない）、KubeJS 6 と 2101 では何も替えない
+    if (isBorrowedCrafting(r.type) && (!this.kubejs1802 || r.grid?.rows)) return r
     const tagItems = (t: string) => this.tagItems(t)
     const matched = this.matchItems(from)
     const hit = (ing: CraftingIngredient) => matched.some((item) => accepts(ing, item, tagItems))
+    const swap = (ing: CraftingIngredient) => (hit(ing) ? toIng : ing)
+    // 並びのあるレシピ（作業台・メカニカルクラフター）は、マスごとに替える
+    if (r.grid) {
+      const { grid } = r
+      const cellsOf = (g: CraftingGrid) => (g.rows ? g.rows.flat().flatMap((cell) => cell ?? []) : g.ingredients)
+      if (!cellsOf(grid).some(hit)) return r
+      const next = { ...grid, rows: grid.rows?.map((row) => row.map((cell) => cell && swap(cell))) ?? null, ingredients: grid.ingredients.map(swap) }
+      return { ...r, ...flatIngredients(cellsOf(next)), grid: next }
+    }
     if (!r.ingredients) return hit(r) ? { ...r, ...toIng } : r
     if (!r.ingredients.some(hit)) return r
-    const ingredients = r.ingredients.map((ing) => (hit(ing) ? toIng : ing))
+    const ingredients = r.ingredients.map(swap)
     return { ...r, ...flatIngredients(ingredients), ingredients }
   }
 
@@ -955,7 +967,7 @@ export class FakeKubeJs {
    * 組み立て工程の途中の物は、KubeJS 6・2101 だけ替える。to のタグは扱わない
    */
   private replaceOutput(r: ProcessingRecipe, from: string, to: string, toCount: number): ProcessingRecipe {
-    if (to.startsWith('#')) return r
+    if (to.startsWith('#') || (isBorrowedCrafting(r.type) && !this.kubejs1802)) return r
     const matched = this.matchItems(from)
     const transit = (this.kubejs6 || this.kubejs2101) && r.transitionalItem !== undefined && matched.includes(r.transitionalItem)
     if (!transit && !r.results.some((x) => this.outputMatches(x, from))) return r

@@ -175,6 +175,8 @@ export interface CraftMatch {
   readonly count: number
   /** 2つ以上のとき、どれを使ったか（「…ので、」に続ける。TP-RECIPE-ORDER） */
   readonly pick: string
+  /** どれになるかがサーバーの起動ごとに変わりうる候補（TP-RECIPE-VARIES）。変わらなければ空 */
+  readonly varies: readonly ProcessingRecipe[]
   /** クラフターごとに使う物（slots と同じ順） */
   readonly items: readonly string[]
   /** 並びを使わず、材料の数と種類だけで決めた */
@@ -275,7 +277,7 @@ export function matchCrafting(slots: readonly CrafterSlot[], book: RecipeBook): 
       found.map((f) => f.recipe),
     )
     const first = found.find((f) => f.recipe === order.recipes[0])
-    if (first) return { recipe: first.recipe, count: found.length, pick: orderChoiceText(order), items: first.items, unordered: !ordered }
+    if (first) return { recipe: first.recipe, count: found.length, pick: orderChoiceText(order), varies: order.varies, items: first.items, unordered: !ordered }
   }
   return null
 }

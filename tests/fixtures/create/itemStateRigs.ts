@@ -49,7 +49,7 @@ const FILTERS: Readonly<Record<string, string>> = {
 }
 
 /** 物の生データ。1.20.5 から count（int）、それより前は Count（byte） */
-const stack = (id: string, dataVersion: number): RawNbt =>
+export const itemStack = (id: string, dataVersion: number): RawNbt =>
   nbt.compound({ id: nbt.string(id), ...(dataVersion < INT_ARRAY_POS_DATA_VERSION ? { Count: nbt.byte(1) } : { count: nbt.int(1) }) })
 
 /** 水 1 バケツの、タンク1つ分の生データ。0.5.1（Fabric）は 81000 が 1 バケツ */
@@ -85,7 +85,7 @@ function forGame(l: Layout, dataVersion: number): Layout {
         if (basin && p === 'hopper' && basin.state.properties.facing !== 'down') return depot(c.pos)
         if (p === 'fluid_pipe') return { ...c, state: new BlockState(ResourceLocation.parse('create:mechanical_pump'), { facing: 'down', ...W }) }
         if (p === 'spout') return { ...c, nbt: spoutWater(dataVersion) }
-        if (filter && (p === 'basin' || p === 'mechanical_saw')) return { ...c, nbt: nbt.compound({ ...(c.nbt ? Object.fromEntries(c.nbt.value) : {}), Filter: stack(filter, dataVersion) }) }
+        if (filter && (p === 'basin' || p === 'mechanical_saw')) return { ...c, nbt: nbt.compound({ ...(c.nbt ? Object.fromEntries(c.nbt.value) : {}), Filter: itemStack(filter, dataVersion) }) }
         return c
       })
       .concat(outlets.map((c) => ({ pos: next(c.pos, 'down'), state: new BlockState(ResourceLocation.parse('create:creative_fluid_tank'), { bottom: 'true', shape: 'window', top: 'true' }) }))),
@@ -315,10 +315,16 @@ export function itemStateRigs(state: BlockState, dataVersion: number): { readonl
   return { rigs, reason: rigs.length ? '' : reason }
 }
 
+/** 水を入れたクリエイティブの液体タンクの生データ */
+export const creativeWaterTank = (dataVersion: number): RawNbt => nbt.compound({ TankContent: bucketOfWater(dataVersion), Size: nbt.int(1), Height: nbt.int(1) })
+
+/** 水入りバケツだけを通す、真鍮のファンネルの生データ */
+export const waterBucketFilter = (dataVersion: number): RawNbt =>
+  nbt.compound({ Filter: itemStack('minecraft:water_bucket', dataVersion), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) })
+
 /** 液体を通すブロックの、状態1つの試験台。作れなければ理由 */
 export function fluidStateRigs(state: BlockState, dataVersion: number): { readonly rigs: ItemStateRig[]; readonly reason: string } {
-  const water = nbt.compound({ TankContent: bucketOfWater(dataVersion), Size: nbt.int(1), Height: nbt.int(1) })
-  const layouts = fluidLayouts(state, water, nbt.compound({ Filter: stack('minecraft:water_bucket', dataVersion), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) }))
+  const layouts = fluidLayouts(state, creativeWaterTank(dataVersion), waterBucketFilter(dataVersion))
   if (typeof layouts === 'string') return { rigs: [], reason: layouts }
   const rigs = layouts.map(({ name, layout }, i): ItemStateRig => ({
     id: `fluid-${slug(state.key)}--${i}`,
@@ -372,7 +378,7 @@ export function filterAmountRigs(dataVersion: number): ItemStateRig[] {
 
 /** 扇風機の風で加工する試験台 */
 export function fanStateRigs(dataVersion: number): ItemStateRig[] {
-  const only = (item: string): RawNbt => nbt.compound({ Filter: stack(item, dataVersion), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) })
+  const only = (item: string): RawNbt => nbt.compound({ Filter: itemStack(item, dataVersion), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) })
   return fanLayouts(only).map((l) => ({
     id: `fan-${l.name}`,
     states: l.states,

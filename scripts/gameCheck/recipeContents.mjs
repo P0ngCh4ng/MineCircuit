@@ -11,6 +11,7 @@ import { copyFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync }
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { appOther, byScript, compareOthers, gameOther, knownOther } from './otherRecipes.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -105,6 +106,10 @@ function normal({ id, type, ingredients, time, results, heat, fluids, fluidResul
   }
 }
 
+/** 中身の順。同じ中身なら液体の量の順 */
+const sortKey = (r) => `${r.text} ${r.amounts.fluidAmount} ${r.amounts.fluidResultAmount}`
+const byText = (x, y) => (sortKey(x) < sortKey(y) ? -1 : 1)
+
 /** 流れる液体は、源と同じに受け付けるので、並べない */
 const still = (ids) => (ids.every((id) => id.includes(':flowing_')) ? ids.map((id) => id.replace(':flowing_', ':')) : ids.filter((id) => !id.includes(':flowing_')))
 
@@ -145,6 +150,8 @@ const appRecipe = (r) => ({
   ...normal({
     ...r,
     ingredients: r.ingredients.map((ids) => installed(ids)),
+    // 登録にない物を出すレシピは、ゲームでは何も出さない。Mod が登録しない物は、jar を読んでも見分けられない
+    results: r.results.map((x) => (registered && !registered.has(x.id) ? { id: 'minecraft:air', count: 0, chance: 1 } : x)),
     fluids: (r.fluids ?? []).map((f) => still(installedFluids(f))),
     fluidResults: r.fluidResults.map((id) => still([id])[0]),
     loops: r.loops ?? DEFAULT_LOOPS[setup.minecraft],
@@ -152,8 +159,6 @@ const appRecipe = (r) => ({
   amounts: { fluidAmount: r.fluidAmount, fluidResultAmount: r.fluidResultAmount },
 })
 
-/** スクリプトのレシピは、ID を KubeJS とアプリがそれぞれ決めるので、数だけを比べる */
-const byScript = (id) => /^kubejs:(?:script|custom_machine)\/|^[a-z0-9_.-]+:kjs[_/]/.test(id)
 /** アプリの種類の ID を、ゲームが書き出す種類の名前にする。作業台のレシピは、形のあるなしを見分けずに書き出される */
 function gameType(type) {
   if (type.startsWith('minecraft:crafting_')) return 'crafting'
@@ -168,11 +173,30 @@ const KIND_NAMES = {
 }
 /** Custom Machinery の種類は名前を持たず、クラスの名前で書き出される */
 const kindOf = (text) => (/\bcustommachinery\b/.test(text) && !text.includes(':') ? 'custommachinery:custom_machine' : (KIND_NAMES[text] ?? text.replace(/^minecraft:/, '')))
-/** Create のほかの、アプリが読む種類のレシピがあるかどうか。種類ごとに、違う ID と、スクリプトのレシピの数の違いを返す */
+/** Create のほかの種類のレシピの中身を比べる。ゲームが書き出していなければ null */
+function compareOtherContents() {
+  if (otherLines.length === 0 || !app.others) return null
+  // 物のないタグが材料にあるレシピは、ゲームでも作れない。ゲームの行では空きのマスと見分けられないので、比べない
+  const emptyTag = new Set(app.others.filter((r) => r.emptyTag).map((r) => r.id))
+  const { compared, onlyGame, onlyApp } = compareOthers(
+    otherLines.filter((r) => !emptyTag.has(r.id)).map((r) => gameOther(r, kindOf)),
+    app.others.map((r) => appOther(r, gameType, installed)).filter((t) => t !== null),
+  )
+  const all = [...onlyGame.map((t) => ['game', JSON.parse(t)]), ...onlyApp.map((t) => ['app', JSON.parse(t)])]
+  const differ = []
+  const explained = {}
+  for (const [side, r] of all) {
+    const why = knownOther(side, r, setup.minecraft)
+    if (why) explained[why] = (explained[why] ?? 0) + 1
+    else differ.push({ side, recipe: r })
+  }
+  return { compared, differ, explained }
+}
+/** Create のほかの、アプリが読む種類のレシピがあるかどうか（中身を比べられないときだけ）。種類ごとに、違う ID と、スクリプトのレシピの数の違いを返す */
 function compareKinds() {
   const of = (list, type) => [...new Set(list.filter(([id, t]) => t === type && !known.has(id)).map(([id]) => id))]
   const inApp = app.kinds.map(([id, type]) => [id, gameType(type)])
-  const types = app.readTypes.filter((type) => !type.startsWith('create:') || type === 'create:mechanical_crafting')
+  const types = otherLines.length > 0 && app.others ? [] : app.readTypes.filter((type) => !type.startsWith('create:') || type === 'create:mechanical_crafting')
   return [...new Set(types.map(gameType))].map((type) => {
     const [g, a] = [of(kinds, type), of(inApp, type)]
     const [gameIds, appIds] = [new Set(g), new Set(a)]
@@ -192,12 +216,16 @@ const log = []
 const game = []
 /** ゲームのすべてのレシピの [ID, 種類] */
 const kinds = []
+/** Create のほかの種類のレシピの中身 */
+const otherLines = []
 let finish
 const dumped = new Promise((r) => (finish = r))
 createInterface({ input: child.stdout }).on('line', (line) => {
   log.push(line)
   const m = /: RECIPE (.*)$/.exec(line)
   if (m) game.push(parse(m[1]))
+  const otherLine = /: OTHER (.*)$/.exec(line)
+  if (otherLine) otherLines.push(parse(otherLine[1]))
   const kind = /: KIND (.*)\|(.*)$/.exec(line)
   if (kind) kinds.push([kind[1], kindOf(kind[2])])
   const items = /: ITEMS (.*)$/.exec(line)
@@ -217,14 +245,15 @@ try {
   const differ = []
   let compared = 0
   for (const id of sorted([...ofGame.keys(), ...ofApp.keys()])) {
-    const [g, a] = [ofGame.get(id) ?? [], ofApp.get(id) ?? []].map((l) => distinct(l).map(({ amounts, ...r }) => ({ text: JSON.stringify(r), amounts })).sort((x, y) => (x.text < y.text ? -1 : 1)))
+    const [g, a] = [ofGame.get(id) ?? [], ofApp.get(id) ?? []].map((l) => distinct(l).map(({ amounts, ...r }) => ({ text: JSON.stringify(r), amounts })).sort(byText))
     compared += g.length
     // 液体の量は、アプリが持つものだけ比べる
     const same = g.length === a.length && g.every((r, k) => r.text === a[k].text && Object.entries(a[k].amounts).every(([key, v]) => v === undefined || v === r.amounts[key]))
     if (!same) differ.push({ id, game: g, app: a })
   }
   const others = compareKinds()
-  writeFileSync(resolve(reportArg), JSON.stringify({ compared, differ, kinds: others }, null, 2))
+  const contents = compareOtherContents()
+  writeFileSync(resolve(reportArg), JSON.stringify({ compared, differ, kinds: others, contents }, null, 2))
   console.log(`${setup.title}（Minecraft ${setup.minecraft}）：Create のレシピ ${compared} 個の中身を比べた。違うもの ${differ.length} 個`)
   for (const d of differ) {
     console.log(`- ${d.id}`)
@@ -234,6 +263,12 @@ try {
     const same = k.onlyGame.length + k.onlyApp.length === 0 && k.scripts[0] === k.scripts[1]
     if (!same) process.exitCode = 1
     if (k.game + k.app > 0) console.log(`${k.type}：ゲーム ${k.game} 個、アプリ ${k.app} 個${same ? '' : `。ゲームだけ ${k.onlyGame.length} 個（${k.onlyGame.slice(0, 5).join('、')}）、アプリだけ ${k.onlyApp.length} 個（${k.onlyApp.slice(0, 5).join('、')}）、スクリプトのレシピの数 ${k.scripts.join(' と ')}`}`)
+  }
+  if (contents) {
+    console.log(`Create のほかのレシピ ${contents.compared} 個の中身を比べた。違うもの ${contents.differ.length} 個`)
+    for (const [why, n] of Object.entries(contents.explained)) console.log(`- 分かっている違い ${n} 個：${why}`)
+    for (const d of contents.differ.slice(0, 40)) console.log(`- ${d.side === 'game' ? 'ゲームだけ' : 'アプリだけ'}：${JSON.stringify(d.recipe).slice(0, 400)}`)
+    if (contents.differ.length > 0) process.exitCode = 1
   }
   if (differ.length > 0) process.exitCode = 1
 } catch (e) {

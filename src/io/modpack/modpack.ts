@@ -17,7 +17,7 @@ import type { KubeJsRecipes } from './kubejsRecipes'
 import type { LangPack } from './langPacks'
 import type { ModInfo, ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
-import { BLOCK_TAG_PREFIX, BUILTIN_MODS, isOtherRegistered, mergeRecipes, registeredRecipe, type ConditionContext, type DataPackSummary, type OtherRecipe, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
+import { asCrafting, BLOCK_TAG_PREFIX, BUILTIN_MODS, isOtherRegistered, mergeRecipes, registeredRecipe, type ConditionConfigs, type ConditionContext, type CraftingIngredient, type DataPackSummary, type OtherRecipe, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
 import type { LoadedDataPacks } from './dataPacks'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
 
@@ -89,7 +89,7 @@ export function baseRecipeSources(
   const removes = packLoader(summaries.flatMap((s) => s.mods)) !== null
   const read = (pick: (t: Partial<TagFileSet>) => ItemTagFiles | undefined) => (removes ? merge(pick) : withoutRemovals(merge(pick)))
   const tags = { itemTags: read((t) => t.itemTags), blockTags: read((t) => t.blockTags), fluidTags: read((t) => t.fluidTags) }
-  const conditions = conditionContext(summaries, tags, problems, tagsComplete(summaries, vanilla, dataPacks, problems), startupNamespaces)
+  const conditions = conditionContext(summaries, tags, problems, tagsComplete(summaries, vanilla, dataPacks, problems), startupNamespaces, vanilla?.configs)
   // 同じ ID のファイルは後のものだけを使う。種類が違っても同じ（TP-RECIPE-SOURCES）
   const files = mergeRecipes<ProcessingRecipe | OtherRecipe>(...sources.map((s) => [...(s?.recipes ?? []), ...(s?.otherRecipes ?? [])]))
   return {
@@ -134,6 +134,21 @@ function tagFilesComplete(
   )
 }
 
+/**
+ * 物の ID の Mod が入っているか。入っていない Mod の物は登録にないので、タグに書いてあっても数えない。
+ * KubeJS の startup のスクリプトが足す物は登録にある。読めない jar があれば、どれも入っているとみなす
+ */
+function installedIds(summaries: readonly JarSummary[], problems: readonly ModpackProblem[], startupNamespaces: readonly string[]): (id: string) => boolean {
+  if (!jarsComplete(summaries, problems)) return () => true
+  const installed = new Set([
+    ...BUILTIN_MODS,
+    ...summaries.flatMap((s) => [...s.namespaces, ...s.mods.flatMap((m) => [m.modId, ...(m.provides ?? [])])]),
+    ...startupNamespaces,
+  ])
+  // namespace のない ID は、本体の物
+  return (id) => !id.includes(':') || installed.has(id.slice(0, id.indexOf(':')))
+}
+
 /** レシピの条件を当てはめるのに使うもの。complete は、タグのファイルがそろっているか。そろっていなければ、物がないタグは空かどうか分からないとする */
 function conditionContext(
   summaries: readonly JarSummary[],
@@ -141,15 +156,14 @@ function conditionContext(
   problems: readonly ModpackProblem[],
   complete: boolean,
   startupNamespaces: readonly string[],
+  configs: ConditionConfigs = {},
 ): ConditionContext {
   const infos = summaries.flatMap((s) => s.mods)
   // Fabric の Modpack では、mods.toml も入れてある jar があっても、Forge の項目は読まれない
   const loaders = packLoader(infos) === null ? infos.filter((m) => m.loader === 'fabric') : infos
   const mods = new Set(infos.flatMap((m) => [m.modId, ...(m.provides ?? [])]))
   const modsComplete = jarsComplete(summaries, problems)
-  // 入っていない Mod の物は登録にないので、タグに書いてあっても数えない。KubeJS の startup のスクリプトが足す物は登録にある
-  const installed = new Set([...BUILTIN_MODS, ...mods, ...startupNamespaces, ...summaries.flatMap((s) => s.namespaces)])
-  const registered = (id: string) => !modsComplete || installed.has(id.slice(0, id.indexOf(':')))
+  const registered = installedIds(summaries, problems, startupNamespaces)
   const filled = (files: Readonly<ItemTagFiles>) => {
     const flat = flattenItemTags(files, complete)
     return (tag: string): boolean | null => (flat[tag]?.some(registered) ? true : complete ? false : null)
@@ -160,6 +174,7 @@ function conditionContext(
     modsComplete,
     itemTagFilled: filled(tags.itemTags),
     fluidTagFilled: filled(tags.fluidTags),
+    configs,
   }
 }
 
@@ -218,8 +233,29 @@ function registeredAfterScripts(
   startupNamespaces: readonly string[],
 ): ProcessingRecipe[] {
   const known = !scripts.summary.unsupported.some((u) => u.name.startsWith('タグ'))
-  const conditions = conditionContext(summaries, scripts, problems, known && tagFilesComplete(summaries, vanilla, dataPacks, problems), startupNamespaces)
+  const conditions = conditionContext(summaries, scripts, problems, known && tagFilesComplete(summaries, vanilla, dataPacks, problems), startupNamespaces, vanilla?.configs)
   return scripts.recipes.flatMap((r) => registeredRecipe(r, conditions) ?? [])
+}
+
+/**
+ * 物を名指しする材料に、代わりに使える物を足す（Yttr の Substitutes。TP-RECIPE-SUBSTITUTES）。タグの材料には足さない。
+ * 機械を名指しするレシピ（Custom Machinery）は、材料の読み方が違うので変えない
+ */
+function withSubstitutes(r: ProcessingRecipe, substitutes: Readonly<Record<string, string>> | undefined): ProcessingRecipe {
+  if (!substitutes || r.machine) return r
+  const extended = (items: string[], keep: ReadonlySet<string> = new Set()) => [...new Set(items.flatMap((id) => (Object.hasOwn(substitutes, id) && !keep.has(id) ? [id, substitutes[id]!] : [id])))]
+  const swap = <T extends CraftingIngredient>(ing: T): T => (ing.exact ? ing : { ...ing, items: extended(ing.items) })
+  // 代わりの物を足さない印のある材料だけに出てくる物
+  const all = [...(r.ingredients ?? []), ...(r.grid?.ingredients ?? []), ...(r.grid?.rows ?? []).flat()].flatMap((ing) => ing ?? [])
+  const open = new Set(all.filter((ing) => !ing.exact).flatMap((ing) => ing.items))
+  const exact = new Set(all.filter((ing) => ing.exact).flatMap((ing) => ing.items.filter((id) => !open.has(id))))
+  return {
+    ...r,
+    items: extended(r.items, exact),
+    ...(r.ingredients ? { ingredients: r.ingredients.map(swap) } : {}),
+    ...(r.grid ? { grid: { ...r.grid, rows: r.grid.rows?.map((row) => row.map((c) => c && swap(c))) ?? null, ingredients: r.grid.ingredients.map(swap) } } : {}),
+    ...(r.sequence ? { sequence: r.sequence.map((s) => withSubstitutes(s, substitutes)) } : {}),
+  }
 }
 
 /** ブロックのタグの材料（BLOCK_TAG_PREFIX）を、同じ ID のアイテムのタグにする。レシピが使うものだけ */
@@ -347,7 +383,14 @@ export class Modpack {
     const startupNamespaces = kubejs?.namespaces ?? []
     const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems, startupNamespaces)
     const complete = tagsComplete(summaries, vanilla, dataPacks, problems)
-    const recipes = used ? registeredAfterScripts(used, summaries, vanilla, dataPacks, problems, startupNamespaces) : sources.recipes
+    const conditional = used ? registeredAfterScripts(used, summaries, vanilla, dataPacks, problems, startupNamespaces) : sources.recipes
+    // 登録にない物を書いたレシピは、ゲームが読めずに捨てる（TP-RECIPE-UNKNOWN-ITEM）。スクリプトが物を置き換えることがあるので、スクリプトのあとに調べる
+    const installed = installedIds(summaries, problems, startupNamespaces)
+    const itemData = modpackItemData(vanilla, summaries, kubejsRecipes?.itemData, dataPacks)
+    const substitutes = itemData.substitutes && Object.assign({}, ...Object.values(itemData.substitutes)) as Record<string, string> | undefined
+    const recipes = conditional
+      .filter((r) => [...r.items, ...r.results.map((x) => x.item)].every(installed))
+      .map((r) => withSubstitutes(asCrafting(r), substitutes))
     const blockTags = flattenItemTags(sources.blockTags, complete)
     this.worlds = dataPacks?.worlds ?? []
     this.world = dataPacks?.world ?? null
@@ -370,7 +413,7 @@ export class Modpack {
         kubejsRecipes?.recipeFiles,
         (dataPacks?.packs ?? []).map((p) => p.recipeFiles),
       ),
-      itemData: modpackItemData(vanilla, summaries, kubejsRecipes?.itemData, dataPacks),
+      itemData,
       ...(scripts ? { scripts: scripts.summary } : {}),
       ...(packSummary ? { dataPacks: packSummary } : {}),
     }

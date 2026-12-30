@@ -507,4 +507,53 @@ const MOUNTS: readonly AddonRuleRig[] = [
   mountRig('cast_iron', 3, 3, 'south', 'assembled'),
 ]
 
-export const ADDON_RULE_RIGS: readonly AddonRuleRig[] = [...TRANSMITTERS, ...CENTRIFUGES, ...MILLS, ...COILS, ...MELTS, ...BOILERS, ...MOUNTS, ...copycatPipes()]
+// ---- 大砲のドリル ----
+
+const DRILL: Vec3 = [4, 1, 3]
+/** ドリルと、大砲を回すベアリングの速さ。遅くして、比べる間に穴が開き終わらないようにする */
+const DRILL_RPM = 4
+
+/**
+ * 大砲のドリル：ベアリングで回る大砲のブロック1つに、1マス離れたドリルが穴を開ける。weight は、その材料の1ブロックの重さ。
+ * 穴を開けている間に足される応力は、ドリルが別のネットワークに入り直したときに数えられる。
+ * join は、穴を開けている間に、同じ速さで回っているモーターを軸でつなぐ向き。北につなぐとドリルが相手のネットワークに入り直し、
+ * 南につなぐと相手がドリルのネットワークに入る（ゲームで見た動き）。null ならつながない
+ */
+function drillRig(block: string, weight: number, join: 'north' | 'south' | null): AddonRuleRig {
+  const side = join ?? 'north'
+  const other = oppositeDirection(side)
+  const counted = join === 'north'
+  const place = (saved: boolean) => (): BlueprintFixture => {
+    const water: Record<string, NbtTag> = { FluidContent: nbt.compound({ Variant: nbt.compound({ fluid: nbt.string('minecraft:water') }), Amount: nbt.long(81000n) }) }
+    const network: Record<string, NbtTag> = saved && counted ? { Network: nbt.compound({ AddedStress: nbt.float(8 + weight) }) } : {}
+    const fx = rig()
+      .size([9, 4, 7])
+      .place(DRILL, `${CBC}:cannon_drill`, { facing: 'west', axis_along_first: 'false', state: saved ? 'moving' : 'retracted' }, nbt.compound({ id: nbt.string(`${CBC}:cannon_drill`), ...water, ...network }))
+    for (let i = 1; i <= 3; i++) fx.place(go(DRILL, 'east', i), 'create:piston_extension_pole', { facing: 'west', ...W })
+    fx.place(go(DRILL, 'west', 2), `${CBC}:${block}`, { facing: 'west' }).place(go(DRILL, 'west', 3), 'create:mechanical_bearing', { facing: 'east' })
+    spin(fx, go(DRILL, 'west', 4), 'east', DRILL_RPM)
+    // モーターの回転数は、向きが北なら符号が逆になる
+    const turn = (pos: Vec3, facing: Direction) => spin(fx, pos, facing, facing === 'north' ? -DRILL_RPM : DRILL_RPM)
+    turn(go(DRILL, other), side)
+    if (join) turn(go(DRILL, side, 2), other)
+    if (join && saved) fx.place(go(DRILL, side), 'create:shaft', { axis: 'z', ...W })
+    return fx
+  }
+  return {
+    id: `bc-drill-${block}-${join ?? 'alone'}`,
+    title: `大砲のドリル：${block} に穴を開けている間${join ? `、${join} に別のネットワークをつなぐ` : ''}`,
+    rules: ['AD-BC-DRILL'],
+    build: place(false),
+    saved: place(true),
+    actions: join ? [{ pos: go(DRILL, side), block: 'create:shaft[axis=z]', wait: 1 }] : [],
+  }
+}
+
+const DRILLS: readonly AddonRuleRig[] = [
+  drillRig('unbored_cast_iron_cannon_barrel', 3, 'north'),
+  drillRig('unbored_bronze_cannon_barrel', 2, 'north'),
+  drillRig('unbored_cast_iron_cannon_barrel', 3, 'south'),
+  drillRig('unbored_cast_iron_cannon_barrel', 3, null),
+]
+
+export const ADDON_RULE_RIGS: readonly AddonRuleRig[] = [...TRANSMITTERS, ...CENTRIFUGES, ...MILLS, ...COILS, ...MELTS, ...BOILERS, ...MOUNTS, ...DRILLS, ...copycatPipes()]

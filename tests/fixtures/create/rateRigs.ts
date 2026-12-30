@@ -2,9 +2,10 @@
 // 入口からは処理できるより多くの物を流し、出口のチェストに1分あたり何個届くかを、画面なしのサーバーで数える。
 
 import type { Vec3 } from '../../../src/domain/vec3'
+import { nbt } from '../../../src/domain/nbt'
 import type { BlueprintFixture } from '../blueprintFixture'
 import { burner } from './conditionRigs/processing'
-import { arm, belt, chest, chute, cog, creativeMotor, deployer, feed, feedStacks, input, saw, STACKS, type FactoryRig } from './lineParts'
+import { arm, belt, chest, chute, cog, creativeMotor, deployer, feed, feedStacks, input, saw, sort, STACKS, type FactoryRig } from './lineParts'
 import { rig, W } from './rigHelpers'
 
 type Place = (fx: BlueprintFixture, pos: Vec3) => BlueprintFixture
@@ -129,6 +130,34 @@ function chuteChain(): BlueprintFixture {
   return feed(feed(fx, [2, 3, 2], 'south'), [3, 3, 2], 'south')
 }
 
+/**
+ * 必ず 2 種類できる石臼（rigRecipes.ts の mill_two）の先で、slow の物だけを遅いベルトに運ばせる（TP-JAM-BYPRODUCT）。もう一方は途中でチェストへ取り込む。
+ * apart なら、2 つの物を石臼から別々のファンネルで取り出す
+ */
+function jammedMill(slow: string, other: string, apart: boolean): BlueprintFixture {
+  const fx = rig().size([17, 6, 5])
+  const take = (pos: Vec3, facing: string, item: string) => {
+    const data = nbt.compound({ id: nbt.string('create:funnel'), Filter: nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) }), FilterAmount: nbt.int(1), UpTo: nbt.byte(1), TransferCooldown: nbt.int(0) })
+    return fx.place(pos, 'create:brass_belt_funnel', { facing, shape: 'retracted', powered: 'false', ...W }, data)
+  }
+  chest(chute(fx.place([6, 2, 2], 'create:millstone', {}), [6, 3, 2]), [6, 4, 2])
+  creativeMotor(fx, [6, 1, 2], 'up', 128)
+  creativeMotor(belt(fx, [7, 1, 2], [11, 1, 2]), [11, 1, 3], 'north', 128)
+  creativeMotor(belt(fx, [12, 1, 2], [15, 1, 2]), [15, 1, 3], 'north', 16)
+  chest(chute(fx, [16, 1, 2]), [16, 0, 2])
+  if (!apart) return sort(fx.place([7, 2, 2], 'create:andesite_belt_funnel', { facing: 'east', shape: 'retracted', powered: 'false', ...W }), [9, 2, 2], 'south', other)
+  take([7, 2, 2], 'east', slow)
+  take([5, 2, 2], 'west', other)
+  creativeMotor(belt(fx, [2, 1, 2], [5, 1, 2]), [2, 1, 3], 'north', -128)
+  return chest(chute(fx, [1, 1, 2]), [1, 0, 2])
+}
+const jammed = (id: string, title: string, slow: string, other: string, apart: boolean): FactoryRig => ({
+  id: `rate-jam-${id}`,
+  title,
+  build: () => jammedMill(slow, other, apart),
+  ports: [input([6, 4, 2], 'minecraft:conduit')],
+})
+
 const FIRST: Vec3 = [2, 2, 1]
 const belts = (id: string, title: string, build: () => BlueprintFixture, item: string, rate?: number): FactoryRig => ({ id, title, build, ports: [input(FIRST, item, rate)] })
 const crush = (rpm: number, single: boolean): FactoryRig => ({
@@ -188,4 +217,11 @@ export const RATE_RIGS: readonly FactoryRig[] = [
   ...[32, 48].map((rpm) => ({ id: `rate-chute-belt-${rpm}`, title: `シュートからベルト ${rpm} RPM へ`, build: () => chuteToBelt(rpm), ports: [input([2, 3, 2], 'minecraft:cobblestone', STACKS)], batch: { 'minecraft:cobblestone': 64 } })),
   { id: 'rate-crusher-ore-belt-16', title: '粉砕ホイールで鉱石を砕き、16 RPM のベルトで受ける', build: () => oreToBelt(16), ports: [input([2, 6, 1], 'minecraft:iron_ore')], chance: ['create:crushed_raw_iron', 'create:experience_nugget', 'minecraft:cobblestone'] },
   { id: 'rate-chute-chain', title: 'シュート2つに、1個ずつ続けて入れる', build: chuteChain, ports: [input([2, 3, 1], 'minecraft:cobblestone'), input([3, 3, 1], 'minecraft:cobblestone')] },
+]
+
+/** 上流が詰まる設計図（TP-JAM-BYPRODUCT）。試験台のためのレシピが要るので、1つの設計図で全部を試すもの（plant.ts）には入れない */
+export const JAM_RIGS: readonly FactoryRig[] = [
+  jammed('main', '石臼の1つ目の物が、遅いベルトで詰まる', 'minecraft:red_dye', 'minecraft:green_dye', false),
+  jammed('second', '石臼の2つ目の物が、遅いベルトで詰まる', 'minecraft:green_dye', 'minecraft:red_dye', false),
+  jammed('apart', '石臼の2つの物を別々に取り出し、片方が遅いベルトで詰まる', 'minecraft:red_dye', 'minecraft:green_dye', true),
 ]

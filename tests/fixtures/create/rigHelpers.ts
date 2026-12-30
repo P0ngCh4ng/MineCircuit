@@ -26,6 +26,8 @@ export interface TestRig {
   readonly ports?: readonly VirtualPort[]
   /** 画面なしのサーバーで、物の入口に一度に落とす数。なければ 1。2×2 のレシピのように、1個では足りない試験台だけ */
   readonly dropCount?: number
+  /** 物が詰まる試験台で、詰まる前に届く物。計算は流し続けたときの結果（届かない）を出すので、問題の文に出る数から試験台に書く */
+  readonly beforeJam?: readonly { readonly pos: Vec3; readonly item: string }[]
   /** ゲームですること */
   readonly steps: readonly string[]
   /** MineCircuit で開いたときに見ること（アプリの表示の確かめ）。なければ期待値の表だけ */

@@ -5,6 +5,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CAPACITY, DEFAULT_IMPACT } from '../../src/calc/create/createDefaults'
 import { isKineticBlock } from '../../src/calc/create/kineticBlocks'
+import { isInventory } from '../../src/calc/create/itemReceivers'
+import { BlockState } from '../../src/domain/blockState'
+import { ResourceLocation } from '../../src/domain/resourceLocation'
 import { ALL_BLOCK_IDS, blockEntityTypes, CATALOGS } from './createBlockCatalog'
 import { ITEM_PATH_ROLES } from './itemPathRoles'
 
@@ -155,8 +158,11 @@ describe('物の通り道', () => {
       const role = ITEM_PATH_ROLES[type]
       if (!role) continue
       for (const id of ids) {
-        const inCode = itemPathSource.includes(`'${id}'`)
+        // ただの入れ物は、入れ物の表（itemReceivers.ts）にある
+        const stores = isInventory(new BlockState(ResourceLocation.parse(id), {}), false)
+        const inCode = stores || itemPathSource.includes(`'${id}'`)
         const expected = role.role === 'traced' || role.role === 'inventory'
+        if (stores !== (role.role === 'inventory')) wrong.push(`${id}（${type}）は、入れ物の表と役割が合わない`)
         if (expected && !inCode) wrong.push(`${id}（${type}）はたどる表なのに、コードにない`)
         if (!expected && inCode && !MENTIONED_ONLY.has(id)) wrong.push(`${id}（${type}）は ${role.role} なのに、コードにある`)
       }

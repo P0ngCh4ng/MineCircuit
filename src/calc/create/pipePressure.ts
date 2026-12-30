@@ -172,7 +172,7 @@ export function pipeFaces(state: BlockState): Direction[] | null {
 }
 
 /** Create の液体を出し入れするブロックが、side の面で管を受けるか（`getFluidStorage`） */
-function createHandler(state: BlockState, side: Direction): boolean {
+export function createHandler(state: BlockState, side: Direction): boolean {
   switch (state.id.path) {
     case 'fluid_tank':
     case 'creative_fluid_tank':

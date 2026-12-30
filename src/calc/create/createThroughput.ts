@@ -7,12 +7,13 @@ import type { NbtTag, RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { type CreateRecipeKind } from './createRecipeTypes'
-import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientCount, isBasinKind, machineRecipes, type RecipeSettings } from './machineRecipes'
+import { DEFAULT_RECIPE_SETTINGS, ingredientCount, isBasinKind, machineRecipes, type RecipeSettings } from './machineRecipes'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcSummaryItem } from '../calcPlugin'
 import { nbtNumber } from '../nbtValues'
 import { resolved, type Provenance, type Resolved } from '../provenance'
 import { gameRecipeOrder, orderChoiceText, unknownOrder, type RecipeOrder } from '../recipeOrder'
+import { basinOrder } from './basinOrder'
 import { createNumber } from './createUnverified'
 import type { CreateValueResolver } from './createValueResolver'
 import { formatNumber, weakerSource } from './kineticGraph'
@@ -386,6 +387,8 @@ export interface RecipeChoice {
   readonly recipe: ProcessingRecipe | null
   /** レシピを決めた材料（アイテムの ID）。決まらなければ null */
   readonly item: string | null
+  /** どのレシピになるかがサーバーの起動ごとに変わりうるとき、その候補（TP-RECIPE-VARIES） */
+  readonly varies?: readonly ProcessingRecipe[]
 }
 
 /** ミキサーのレシピの処理時間 0（書いていない）は 100（r = 1）として扱う */
@@ -405,7 +408,7 @@ function recipeDuration(type: CreateRecipeKind, recipe: ProcessingRecipe): numbe
 }
 
 /** 決めたレシピ1つの RecipeChoice（処理時間はレシピのもの） */
-export function recipeChoice(type: CreateRecipeKind, recipe: ProcessingRecipe, item: string, assumption: string | null = null): RecipeChoice {
+export function recipeChoice(type: CreateRecipeKind, recipe: ProcessingRecipe, item: string, assumption: string | null = null, varies: readonly ProcessingRecipe[] = []): RecipeChoice {
   const d = recipeDuration(type, recipe)
   return {
     duration: resolved(d, 'modpack', recipe.id),
@@ -413,6 +416,7 @@ export function recipeChoice(type: CreateRecipeKind, recipe: ProcessingRecipe, i
     assumption,
     recipe,
     item,
+    ...(varies.length > 0 ? { varies } : {}),
   }
 }
 
@@ -438,11 +442,11 @@ export function chooseRecipe(
   const basin = isBasinKind(type)
   for (const item of itemIds) {
     const accepted = recipes.filter((r) => recipeAccepts(r, item, book))
-    // ベイスン（TP-BASIN-ORDER）とソー（TP-SAW-FILTER）は、ゲームの順が決まっていないか、順に使うので、名前順のまま
-    const order = basin || type === 'cutting' ? null : gameRecipeOrder(book, accepted)
-    const matches = order ? order.recipes : basin ? accepted.sort(byIngredientCount) : unknownOrder(accepted, null).recipes
+    // ベイスンは材料の数の多い順（TP-BASIN-ORDER）。ソーは合うレシピを順に使う（TP-SAW-FILTER）ので、名前順のまま
+    const order = basin ? basinOrder(book, accepted, [item]) : type === 'cutting' ? unknownOrder(accepted, null) : gameRecipeOrder(book, accepted)
+    const matches = order.recipes
     const match = matches[0]
-    if (match) return recipeChoice(type, match, item, tieAssumption(name, item, matches, basin, order))
+    if (match) return recipeChoice(type, match, item, tieAssumption(name, item, matches, basin, order), order.varies)
   }
   const fallback = DEFAULT_RECIPE_DURATION[type]
   let range = ''
@@ -473,17 +477,17 @@ export function chooseRecipe(
 }
 
 /**
- * 合うレシピが2つ以上のときの仮定（TP-RECIPE-TIE）。ベイスンは材料の多いものを使い、同じ数のものが2つ以上のときだけ名前順にする
+ * 合うレシピが2つ以上のときの仮定（TP-RECIPE-TIE）。ベイスンは材料の多いものを使い、同じ数のものが2つ以上のときだけ order の最初にする
  * （TP-BASIN-ORDER）。ほかは order（ゲームがレシピを探す順。TP-RECIPE-ORDER）の最初。1つなら null
  */
-function tieAssumption(name: string, item: string, matches: readonly ProcessingRecipe[], basin: boolean, order: RecipeOrder | null): string | null {
+function tieAssumption(name: string, item: string, matches: readonly ProcessingRecipe[], basin: boolean, order: RecipeOrder): string | null {
   const match = matches[0]!
   if (matches.length === 1) return null
-  if (!basin) return `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、${order ? orderChoiceText(order) : `ID の名前順で最初の ${match.id} を使った`}`
+  if (!basin) return `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、${orderChoiceText(order)}`
   const count = ingredientCount(match)
   const ties = matches.filter((r) => ingredientCount(r) === count).length
   return ties > 1
-    ? `${name}の材料 ${item} に合うレシピが ${matches.length} つあり、材料の数が最も多い（${count} 個）ものが ${ties} つあるので、ID の名前順で最初の ${match.id} を使った`
+    ? `${name}の材料 ${item} に合うレシピが ${matches.length} つあり、材料の数が最も多い（${count} 個）ものが ${ties} つあるので、${orderChoiceText(order)}`
     : `${name}の材料 ${item} に合うレシピが ${matches.length} つあるので、材料の数が最も多い（${count} 個）${match.id} を使った（ほかの材料がそろわなければ、ゲームは次のレシピを使う）`
 }
 

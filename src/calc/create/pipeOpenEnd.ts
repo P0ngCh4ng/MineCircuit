@@ -43,10 +43,12 @@ const CAULDRONS: Readonly<Record<CreateVersion, ReadonlySet<string>>> = {
   '0.5.1': new Set(['cauldron', 'water_cauldron', 'lava_cauldron', 'powder_snow_cauldron']),
 }
 
-/** 下の面だけが固いブロック（焚き火・スカルクセンサー・スカルクシュリーカー） */
-const BOTTOM_SOLID = new Set(['campfire', 'soul_campfire', 'sculk_sensor', 'calibrated_sculk_sensor', 'sculk_shrieker'])
-/** 全部の面が固い、水浸しにできるブロック（マングローブの根・バリア。銅の格子は名前で見る） */
-const FULL_SOLID = new Set(['mangrove_roots', 'barrier'])
+/** 下の面だけが固いブロック（焚き火・スカルクセンサー・スカルクシュリーカー・Create の列車の駅。Create の座席と線路は shapeOf で見る） */
+const BOTTOM_SOLID = new Set(['campfire', 'soul_campfire', 'sculk_sensor', 'calibrated_sculk_sensor', 'sculk_shrieker', 'track_station'])
+/** 全部の面が固い、水浸しにできるブロック（マングローブの根・バリア・Create のカートの組み立て機・台車・ローラー。銅の格子は名前で見る） */
+const FULL_SOLID = new Set(['mangrove_roots', 'barrier', 'cart_assembler', 'small_bogey', 'large_bogey', 'mechanical_roller'])
+/** 操縦席と、仕掛けの操作盤 */
+const CONTROL_SEATS = new Set(['controls', 'contraption_controls'])
 const COPPER_GRATE = /^(waxed_)?(exposed_|weathered_|oxidized_)?copper_grate$/
 
 /** facing のプロパティの向き。なければ null */
@@ -64,12 +66,17 @@ function isShape(path: string, id: string, suffix: string, tag: 'minecraft:slabs
  * 当たり判定が覆う面（`BlockHelper.hasBlockSolidSide`。葉は固くない）。表とタグで決まらなければ null。
  * tags は本体のブロックのタグ（`minecraft:slabs` など。#332）。なければ名前の終わりだけで決める
  */
-function shapeOf(state: BlockState, tags?: CreateTags): readonly Direction[] | null {
+function shapeOf(state: BlockState, tags: CreateTags | undefined, version: CreateVersion): readonly Direction[] | null {
   const path = state.id.path
   const id = state.id.toString()
   const p = state.properties
   if (FULL_SOLID.has(path) || COPPER_GRATE.test(path)) return DIRECTIONS
-  if (BOTTOM_SOLID.has(path)) return ['down']
+  // 線路は、坂（ae・an・as・aw）だけ板の形が違う
+  if (BOTTOM_SOLID.has(path) || path.endsWith('_seat') || (path === 'track' && !p.shape?.startsWith('a'))) return ['down']
+  // コピーキャットのパネルは、facing の反対の面に付いた板。facing がなければゲームの初期値の上
+  if (path === 'copycat_panel') return [oppositeDirection(facingOf(state) ?? 'up')]
+  // 足場は、上に立てる板だけを当たり判定とみる（本体と、Create の金属の足場 `_scaffolding`）
+  if (path.endsWith('scaffolding')) return ['up']
   if (path === 'snow') return Number(p.layers ?? '1') >= 2 ? ['down'] : []
   // 葉はどの面も固くない（hasBlockSolidSide は BlockTags.LEAVES を除く）
   if (tags?.block('minecraft:leaves', id)) return []
@@ -88,6 +95,11 @@ function shapeOf(state: BlockState, tags?: CreateTags): readonly Direction[] | n
     if (p.open === 'true') return facing ? [oppositeDirection(facing)] : []
     return [p.half === 'top' ? 'up' : 'down']
   }
+  if (path === 'mechanical_piston_head') return facing ? [facing] : []
+  // 6.0 の操縦席と操作盤は、背の高い当たり判定を別に持つ。0.5.1 は見た目の形のまま
+  if (CONTROL_SEATS.has(path)) return facing && version === '6.0' ? [oppositeDirection(facing)] : []
+  // ファクトリーゲージは、付いた面に板がある
+  if (path === 'factory_gauge') return p.face === 'floor' ? ['down'] : p.face === 'ceiling' ? ['up'] : facing ? [oppositeDirection(facing)] : []
   if (path.endsWith('ladder')) return facing ? [oppositeDirection(facing)] : []
   return null
 }
@@ -96,8 +108,8 @@ function shapeOf(state: BlockState, tags?: CreateTags): readonly Direction[] | n
  * 当たり判定が side の面をすき間なく覆うか（`BlockHelper.hasBlockSolidSide`。葉は固くない）。
  * 表にないブロックは固くないとみなす（このアプリの決めごと。開いた口になりうるのは置き換えられるか水浸しにできるブロックだけ）
  */
-export function solidFaces(state: BlockState, tags?: CreateTags): readonly Direction[] {
-  return shapeOf(state, tags) ?? []
+export function solidFaces(state: BlockState, tags?: CreateTags, version: CreateVersion = '6.0'): readonly Direction[] {
+  return shapeOf(state, tags, version) ?? []
 }
 
 /**
@@ -132,7 +144,7 @@ export function isOpenEndBlock(state: BlockState, side: Direction, version: Crea
   // 蜂の巣（honey_level）と大釜
   if (state.properties.honey_level !== undefined || (vanilla && CAULDRONS[version].has(state.id.path))) return true
   // 面が固ければ開いた口でない。扇風機を通すブロックは固さを見ない
-  if (solidFaces(state, tags).includes(side) && !tags.block('create:fan_transparent', id)) return false
+  if (solidFaces(state, tags, version).includes(side) && !tags.block('create:fan_transparent', id)) return false
   return replaceable(state, tags) || state.properties.waterlogged !== undefined
 }
 

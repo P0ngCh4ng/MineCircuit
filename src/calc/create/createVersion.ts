@@ -13,3 +13,14 @@ const DATA_VERSION_1_20_1 = 3465
 export function createVersionOf(bp: Blueprint): CreateVersion {
   return bp.dataVersion < DATA_VERSION_1_20_1 ? '0.5.1' : '6.0'
 }
+
+/** 1.21 の DataVersion */
+const DATA_VERSION_1_21 = 3953
+
+/**
+ * 石臼が、できた物の枠がいっぱいでも止まらないか（TP-JAM-BYPRODUCT）。石臼は、枠の物の数が枠の上限と同じときだけ止まる。
+ * NeoForge 1.21.1 では枠の上限が 99 で、物は 64 個までしか重ならないので、止まらない
+ */
+export function millstoneSpills(bp: Blueprint): boolean {
+  return bp.dataVersion >= DATA_VERSION_1_21
+}

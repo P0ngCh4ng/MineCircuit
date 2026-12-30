@@ -193,6 +193,31 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
     expect(out.summary).toMatchObject({ removed: 1, replaced: 1 })
   })
 
+  it('[TP-KJS-REPLACE] 並びのあるレシピは、マスごとに材料を替える。先の物は配列でもよい（#376）', () => {
+    const shaped = (id: string, type: string) => readRecipe(id, { type, pattern: ['AB', ' A'], key: { A: { item: 'a:x' }, B: { item: 'a:y' } }, result: { item: 'a:z' } })!
+    const recipes = [
+      shaped('a:shaped', 'minecraft:crafting_shaped'),
+      readRecipe('a:loose', { type: 'minecraft:crafting_shapeless', ingredients: [{ item: 'a:x' }, { item: 'a:y' }], result: { item: 'a:z' } })!,
+      shaped('a:other', 'computercraft:turtle'),
+      readRecipe('a:bag', { type: 'travelersbackpack:backpack_shapeless', ingredients: [{ item: 'a:x' }], result: { item: 'a:z' } })!,
+      readRecipe('a:none', { type: 'minecraft:crafting_shapeless', ingredients: [{ item: 'a:y' }], result: { item: 'a:z' } })!,
+    ]
+    const after = (line: string, modVersions: Record<string, string>) => run({ 'a.js': `onEvent('recipes', event => { ${line} })` }, { recipes, modVersions })
+    const script = `event.replaceInput({}, 'a:x', ['a:p', 'a:q'])`
+    const out = after(script, KJS_1802)
+    const cells = byId(out, 'a:shaped')!.grid!.rows!.map((row) => row.map((c) => c?.items ?? null))
+    expect(cells).toEqual([[['a:p', 'a:q'], ['a:y']], [null, ['a:p', 'a:q']]])
+    expect(byId(out, 'a:shaped')!.items).toEqual(['a:p', 'a:q', 'a:y'])
+    expect(byId(out, 'a:loose')!.grid!.ingredients.map((i) => i.items)).toEqual([['a:p', 'a:q'], ['a:y']])
+    // KubeJS の表にない種類は、1802 では key を替えず ingredients を替える。ほかの版では替えない
+    expect(byId(out, 'a:other')!.items).toEqual(['a:x', 'a:y'])
+    expect(byId(out, 'a:bag')!.items).toEqual(['a:p', 'a:q'])
+    expect(out.summary.replaced).toBe(3)
+    expect(byId(after(script, KJS_2101), 'a:bag')!.items).toEqual(['a:x'])
+    const results = (modVersions: Record<string, string>) => byId(after(`event.replaceOutput({}, 'a:z', 'a:w')`, modVersions), 'a:bag')!.results[0].item
+    expect([results(KJS_1802), results(KJS_2101)]).toEqual(['a:w', 'a:z'])
+  })
+
   it('[TP-KJS-FILTERS][TP-KJS-REPLACE] 1802 の output は、NBT の付いたできる物に合わない。タグなら合う。ほかの版は NBT を見ない（#376）', () => {
     const recipes = [
       readRecipe('a:plain', { type: 'create:milling', ingredients: [{ item: 'a:x' }], results: [{ item: 'a:sword' }] })!,
@@ -747,6 +772,27 @@ describe('runKubeJsScripts の液体の量（#322）', () => {
     expect(byId(out, 'pack:none')).not.toHaveProperty('fluidResultAmount')
     expect(byId(out, 'pack:json')).toMatchObject({ fluidResults: ['create:honey'], fluidResultAmount: 100 })
     expect(byId(out, 'pack:json21')).toMatchObject({ fluidResults: ['create:honey'], fluidResultAmount: 50 })
+  })
+
+  it('[TP-RECIPE-FLUID-AMOUNT] スクリプトの液体の量も端数を切り捨てる。1 より小さい値と数でない値は、量がないものとして扱う（#376）', () => {
+    const amounts = (amount: string) => {
+      const out = run({
+        'amount.js': `
+          onEvent('recipes', e => {
+            e.recipes.createFilling('x:full', ['x:jar', Fluid.of('x:jam', ${amount})]).id('pack:of')
+            e.recipes.createFilling('x:full', ['x:jar', { fluid: 'x:jam', amount: ${amount} }]).id('pack:object')
+            e.recipes.createEmptying(['x:jar', Fluid.of('x:jam').withAmount(${amount})], 'x:full').id('pack:with')
+            e.recipes.createEmptying(['x:jar', { fluid: 'x:jam', amount: ${amount} }], 'x:full').id('pack:result')
+            e.custom({ type: 'create:filling', ingredients: [{ item: 'x:jar' }, { fluid: 'x:jam', amount: ${amount} }], results: [{ item: 'x:full' }] }).id('pack:json')
+          })
+        `,
+      })
+      expect(out.summary).toMatchObject({ added: 5, errors: [] })
+      return [...['of', 'object', 'json'].map((id) => byId(out, `pack:${id}`)?.fluidAmount), ...['with', 'result'].map((id) => byId(out, `pack:${id}`)?.fluidResultAmount)]
+    }
+    expect(amounts('250')).toEqual([250, 250, 250, 250, 250])
+    expect(amounts('81000 / 7')).toEqual([11571, 11571, 11571, 11571, 11571])
+    for (const amount of ['0.9', '0', "'250'"]) expect(amounts(amount)).toEqual([undefined, undefined, undefined, undefined, undefined])
   })
 
   it('[TP-KJS-FLUIDS] event.custom のドレインのレシピ：1.18 の { fluid, amount }・1.21 の { id, amount }・Fluid.of の量', () => {

@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { compareFlow, compareItems, compareLoaded, compareMotors, compareRig, countsIn, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
+import { compareFlow, compareItems, compareLoaded, compareMotors, compareRig, compareWater, countsIn, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 import { prepareCommands } from './prepare.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
@@ -243,9 +243,20 @@ try {
       const p = r.statePositions[k]
       send(`execute if block ${p.map((v, n) => v + o[n]).join(' ')} ${state} run say minecircuit-state-${i}-${k}-`)
     }
+    // 水を送ったブロック（tests/fixtures/create/inertStateRigs.ts）
+    const world = (p) => p.map((v, n) => v + o[n])
+    if (r.water) {
+      for (const p of r.water.tanks) send(`data get block ${world(p).join(' ')}`)
+      if (r.water.waterlogged !== null) send(`execute if block ${world(r.water.pos).join(' ')} ${r.water.id}[waterlogged=true] run say minecircuit-water-${i}-`)
+    }
     await flush()
     const lines = log.slice(from)
     const compared = compareRig(r, parseBlockData(lines, o))
+    if (r.water) {
+      const data = rawBlockData(lines)
+      compared.compared += r.water.waterlogged === null ? 1 : 2
+      compared.differ.push(...compareWater(r.water, lines.some((l) => l.includes(`minecircuit-water-${i}-`)), r.water.tanks.flatMap((p) => data.get(world(p).join()) ?? [])))
+    }
     if (r.loader) {
       const chunk = [0, 2].map((k) => Math.floor((r.loader.pos[k] + o[k]) / 16))
       const start = log.length
@@ -341,7 +352,7 @@ try {
   const readItems = async () => {
     const from = log.length
     for (const [i, { run }] of placements.entries()) {
-      for (const pos of run ? [...run.drops, ...run.containers].map((x) => x.pos) : []) send(`data get block ${at(i, pos)}`)
+      for (const pos of run ? [...run.drops.flatMap((d) => (d.through ? [d.pos, d.through] : [d.pos])), ...run.containers.map((c) => c.pos)] : []) send(`data get block ${at(i, pos)}`)
     }
     await flush()
     for (const [pos, tag] of rawBlockData(log.slice(from))) {

@@ -15,7 +15,6 @@ export type ItemPathRole =
 const traced = { role: 'traced' } as const
 const none = { role: 'no-items' } as const
 const todo = (reason: string) => ({ role: 'todo', reason }) as const
-const confirm = todo('ゲームで物を受け取るか、まだ確かめていない（#237 の D）')
 
 export const ITEM_PATH_ROLES: Readonly<Record<string, ItemPathRole>> = {
   // ---- たどる ----
@@ -40,6 +39,8 @@ export const ITEM_PATH_ROLES: Readonly<Record<string, ItemPathRole>> = {
   spout: traced,
   weighted_ejector: traced,
   item_vault: { role: 'inventory' },
+  stock_ticker: { role: 'inventory' },
+  toolbox: { role: 'inventory' },
 
   // ---- まだたどらない ----
   encased_fan: todo('扇風機の処理（洗う・焼く・燻す）は #235'),
@@ -51,10 +52,7 @@ export const ITEM_PATH_ROLES: Readonly<Record<string, ItemPathRole>> = {
   package_frogport: todo('フロッグポート（6.0）は荷物を受け渡す。荷物の流れは扱わない'),
   package_postbox: todo('ポストボックス（6.0）は荷物を受け渡す。荷物の流れは扱わない'),
   schematicannon: todo('概略図砲は火薬と置くブロックを受け取って使う'),
-  item_hatch: confirm,
-  portable_storage_interface: confirm,
-  stock_ticker: confirm,
-  toolbox: confirm,
+  portable_storage_interface: todo('動く仕掛けとつながっている間だけ、物を受け渡す。つながっていなければ受け取らない（ゲームで確かめた）'),
 
   // ---- 物を扱わない ----
   adjustable_chain_gearshift: none,
@@ -94,6 +92,7 @@ export const ITEM_PATH_ROLES: Readonly<Record<string, ItemPathRole>> = {
   gearshift: none,
   glass_fluid_pipe: none,
   hand_crank: none,
+  item_hatch: { role: 'no-items', reason: '入れ物に付け、プレイヤーが手で物を入れる。ホッパーやファンネルからは受け取らない（ゲームで確かめた）' },
   harvester: { role: 'no-items', reason: '動く仕掛けの部品。止まっているときは何もしない' },
   hose_pulley: none,
   large_water_wheel: none,

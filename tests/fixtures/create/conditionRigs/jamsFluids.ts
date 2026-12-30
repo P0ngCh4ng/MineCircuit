@@ -338,6 +338,7 @@ export const JAM_FLUID_RIGS: readonly TestRig[] = [
     rules: ['TP-JAM-SPOUT', 'TP-JAM-DRAIN', 'TP-JAM'],
     build: spoutDrainRig,
     ports: [input('bottle', [1, 1, 1], 'minecraft:glass_bottle'), input('water-bucket', [1, 1, 4], 'minecraft:water_bucket')],
+    beforeJam: [{ pos: [5, 1, 4], item: 'minecraft:bucket' }],
     steps: [
       '北のデポにガラス瓶を置く。スパウトが何もせず、瓶がデポに残るかを見る（スパウトにポンプも管もない）',
       '南のベルトの西の端に、水入りバケツを1個ずつ置く。1個目は空のバケツになって東のデポに出るかを見る',
@@ -345,7 +346,7 @@ export const JAM_FLUID_RIGS: readonly TestRig[] = [
     ],
     appChecks: [
       `問題に「${JAM}${SPOUT_JAM}」が、スパウト (1, 3, 1) に出る`,
-      `問題に「${JAM}アイテムドレインのタンク（1500 mB）から液体を抜く管がないので、タンクが満杯になると、物はドレインの真ん中で止まる」が、(4, 1, 4) に出る`,
+      `問題に「${JAM}アイテムドレインのタンク（1500 mB）から液体を抜く管がないので、タンクが満杯になると、物はドレインの真ん中で止まる（タンクが空なら、先に 1 個を処理する）」が、(4, 1, 4) に出る`,
       '東のデポ (5, 1, 4) に物が溜まらない（アプリは1個目から止まるとする。ゲームでは2個目で止まる）',
     ],
     watch: [
@@ -354,7 +355,7 @@ export const JAM_FLUID_RIGS: readonly TestRig[] = [
     ],
     check: (r) => [
       ...expectIssueAt(r, [1, 3, 1], SPOUT_JAM),
-      ...expectIssueAt(r, [4, 1, 4], 'アイテムドレインのタンク（1500 mB）から液体を抜く管がない'),
+      ...expectIssueAt(r, [4, 1, 4], '物はドレインの真ん中で止まる（タンクが空なら、先に 1 個を処理する）'),
     ],
   },
   {

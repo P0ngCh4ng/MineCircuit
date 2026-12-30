@@ -130,7 +130,7 @@ describe('Modpack', () => {
       recipes: [cooking('minecraft:copper_ingot', 'minecraft:copper_ingot'), cooking('minecraft:glass', 'minecraft:glass')],
     })
     const pack = new Modpack(
-      [summary('a.jar', { recipes: [cooking('minecraft:glass', 'a:glass')] })],
+      [summary('a.jar', { recipes: [cooking('minecraft:glass', 'minecraft:tinted_glass')] })],
       null,
       [],
       [],
@@ -143,7 +143,7 @@ describe('Modpack', () => {
     const book = await pack.recipeBook()
     expect(Object.fromEntries(book.recipes.map((r) => [r.id, r.results[0]?.item]))).toEqual({
       'minecraft:copper_ingot': 'minecraft:copper_ingot',
-      'minecraft:glass': 'a:glass',
+      'minecraft:glass': 'minecraft:tinted_glass',
     })
   })
 

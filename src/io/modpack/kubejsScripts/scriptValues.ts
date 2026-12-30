@@ -1,7 +1,7 @@
 // スクリプトの中の物の書き方（`"3x minecraft:stone"`、`Item.of(…).withChance(…)` など）を、レシピのデータに直す。
 // docs/create-throughput.md「KubeJS のスクリプトのレシピ」。
 
-import { resultNbt, type CraftingIngredient, type FluidIngredient, type RecipeResult } from '../recipes/recipeFormat'
+import { resultNbt, wholeAmount, type CraftingIngredient, type FluidIngredient, type RecipeResult } from '../recipes/recipeFormat'
 import { isSvalInternalName } from './svalNames'
 
 /** KubeJS 2101 の `.withChance(…)` のエラー（`ItemStackKJS.withChance` の文を短くしたもの） */
@@ -101,7 +101,7 @@ export class ScriptFluid {
 
 /** 液体の量。正の有限の数でなければ null */
 export function fluidAmountOf(v: unknown): number | null {
-  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null
+  return wholeAmount(v)
 }
 
 /**

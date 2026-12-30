@@ -19,6 +19,20 @@ export function lostStates(states, held) {
   return states.filter((s) => !held.has(s))
 }
 
+/**
+ * 水を送ったブロックを比べる。water は {pos, id, waterlogged, tanks, filled}。
+ * waterlogged は、計算で水浸しになるか（水浸しにできないブロックは null）。filled は、tanks のどれかの中に水が入るか。
+ * soaked はゲームで水浸しになったか、tags は tanks の生データの文（生データのないブロックは入らない）
+ */
+export function compareWater(water, soaked, tags) {
+  const at = `${water.id}（${water.pos.join(', ')}）`
+  const differ = []
+  if (water.waterlogged !== null && soaked !== water.waterlogged) differ.push(`${at}：水浸しは、ゲーム ${soaked}、計算 ${water.waterlogged}`)
+  const filled = tags.some((t) => t.includes('"minecraft:water"'))
+  if (filled !== water.filled) differ.push(`${at}：中の水は、ゲーム ${filled ? 'あり' : 'なし'}、計算 ${water.filled ? 'あり' : 'なし'}`)
+  return differ
+}
+
 /** `data get block` の出力から、試験台の中の位置 → ゲームの回転数を作る。ブロックが期待どおりの ID でなければ行が出ないので、入らない */
 export function parseBlockData(lines, origin) {
   const out = new Map()
@@ -117,7 +131,8 @@ export function itemsIn(tag) {
     if (id === undefined || count === undefined) return c.children.forEach(visit)
     if (Number(count) > 0 && id !== 'minecraft:air') ids.add(id)
   }
-  visit(compoundsOf(tag))
+  // パッケージャーの LastSummary は、隣の入れ物の中身を数えた写し
+  visit(compoundsOf(tag.replace(listOf(tag, 'LastSummary'), '')))
   return [...ids].sort()
 }
 
@@ -140,7 +155,7 @@ const RATE_TOLERANCE = 0.05
 
 /**
  * 物を流し続けた設計図の、出口の入れ物1つを比べる。output は {pos, rates: {物: 1分あたりの個数}}、before と after は countsIn の結果、minutes は間の時間。
- * 種類は、測り終えたときに入っている物で比べる。chance の物は確率で決まるので、個数のばらつき（標準偏差の3倍）も許す
+ * none は、何も届かないことを確かめる入れ物。種類は、測り終えたときに入っている物で比べる。chance の物は確率で決まるので、個数のばらつき（標準偏差の3倍）も許す
  */
 export function compareFlow(output, before, after, minutes) {
   const at = `(${output.pos.join(', ')})`
@@ -157,7 +172,7 @@ export function compareFlow(output, before, after, minutes) {
     else if (!(item in output.rates)) differ.push(`${at} に、計算にない ${item} が届いた`)
     else if (Math.abs(game - calc) > slack) differ.push(`${at} の ${item}：ゲーム ${game.toFixed(1)} 個/分、計算 ${calc.toFixed(1)} 個/分`)
   }
-  if (rows.length === 0) differ.push(`${at} に何も届かない。計算でも届かないので、設計図を直す`)
+  if (rows.length === 0 && !output.none) differ.push(`${at} に何も届かない。計算でも届かないので、設計図を直す`)
   return { rows, differ }
 }
 
@@ -169,7 +184,8 @@ export function compareFlow(output, before, after, minutes) {
  */
 export function compareItems(expected, run, itemsAt) {
   const result = { id: expected.id, compared: 0, differ: [], partial: [], notInserted: [] }
-  const missed = run.drops.filter((d) => itemsAt(d.pos).length === 0)
+  // refused は、受け取らないブロックの前のファンネルに落とした物。ファンネルにも入らないのが正しい。through は、入口のすぐ先のホッパー
+  const missed = run.drops.filter((d) => !d.refused && itemsAt(d.pos).length === 0 && (!d.through || itemsAt(d.through).length === 0))
   const arrived = run.containers.some((c) => itemsAt(c.pos).length > 0)
   // 入口が1つだけなら、先の入れ物に届いていれば、読む前に通り過ぎただけ
   if (!arrived || run.drops.length > 1) result.notInserted = missed.map((d) => `${d.item}（${d.pos.join(', ')}）`)

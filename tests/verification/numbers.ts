@@ -136,8 +136,9 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createThroughput.ts#ceil': [app([1e-9], TOLERANCE)],
 
   // 物の通り道（createItemPath.ts・fanCurrent.ts・itemFilter.ts・mechanicalCrafter.ts・spoutDrain.ts）
-  'createItemPath.ts#MAX_LOAD_PASSES': [app([12], '運びきれないときに計算し直す回数の上限', ['TP-TRANSPORT-SHARE'])],
+  'createItemPath.ts#MAX_LOAD_PASSES': [app([40], '運びきれないときに計算し直す回数の上限', ['TP-TRANSPORT-SHARE'])],
   'createItemPath.ts#ItemTracer.transport': [math([60], PER_MINUTE)],
+  'createItemPath.ts#ItemTracer.madeAt': [math([100], PERCENT)],
   'createItemPath.ts#ItemTracer.drainsTank': [math([2], 'タンクに2回分が入るか')],
   'createItemPath.ts#MAX_PATH_STEPS': [app([256], 'たどる場所の数の上限（止まらない道を打ち切る）', ['TP-PATH-LOOP'])],
   'createItemPath.ts#DEPOT_SLOTS': [game([9], ['TP-EXACT-AMOUNT'], 'デポの枠（置いた物の1つと、できた物の8つ）')],
@@ -161,6 +162,8 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createItemPath.ts#ItemTracer.applyFluidProcess': [math([60], PER_MINUTE)],
   'createItemPath.ts#FAN_PROCESSING_TICKS': [game([151], ['TP-FAN-RECIPE'])],
   'createItemPath.ts#ARM_PREFER_FIRST': [game([2], ['TP-ARM-SELECT'], '置く先の選び方「最初を優先」の ScrollValue')],
+  'spoutDrain.ts#DRAIN_TANK_MB': [game([1500], ['TP-JAM-DRAIN'], 'アイテムドレインのタンクの量（mB）')],
+  'beltChain.ts#SEARCH_LIMIT': [game([1000], ['ST-LINK-BELT-CHAIN'], 'ベルトの前と次の区間をたどる回数の上限')],
   'beltChain.ts#MIN_BELT_LENGTH': [game([2], ['ST-LINK-BELT-CHAIN'], 'ゲームが壊さないベルトの区間の数の下限')],
   'createItemPath.ts#BRASS_TUNNEL_TICKS': [game([10], ['TP-BRASS-TUNNEL'])],
   'createItemPath.ts#MAX_TUNNEL_GROUP': [app([8], '真鍮のトンネルの組を探す、横の数の上限', ['TP-BRASS-TUNNEL'])],
@@ -180,6 +183,8 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'itemVault.ts#LargestFirst.add': [math([2], '上の番号（TP-VAULT-FORM の番号の付け方）')],
   'itemVault.ts#LargestFirst.takeLargest': [math([2], '下の番号 2i + 1（TP-VAULT-FORM の番号の付け方）')],
   'itemVault.ts#VaultFormer.tryWidth': [math([2], '座標の z の添字')],
+  'byproduct.ts#EPSILON': [app([1e-9], TOLERANCE, ['TP-JAM-BYPRODUCT'])],
+  'createVersion.ts#DATA_VERSION_1_21': [app([3953], '1.21 の DataVersion。これ以降の石臼は、できた物があふれても止まらない', ['TP-JAM-BYPRODUCT'])],
   'createVersion.ts#DATA_VERSION_1_20_1': [app([3465], '1.20.1 の DataVersion。これより前は Create 0.5.1、これ以降は 6.0 とみなす', ['TP-VERSION'])],
   'blazeBurner.ts#FUEL_SPECIAL': [game([2], ['TP-BURNER-HEAT'], 'FuelType.SPECIAL の順（ブレイズケーキ）')],
   'createItemPath.ts#ARM_ARC_HEIGHT':[app([1.5], '機械アームが運ぶ弧の高さ（見た目）', ['TP-MOTION-ARM'])],

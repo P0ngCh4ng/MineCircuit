@@ -8,7 +8,7 @@
 // 最後に Minecraft 本体の jar を、Modpack のフォルダと利用者が選んだゲームのフォルダから探して読む（vanillaAssets.ts）。
 
 import type { AssetLocation } from '../assets/modpackAssetReader'
-import { isDirectoryEntry, type FileSource, type FileStat } from '../fileSource'
+import { FileNotFoundError, isDirectoryEntry, type FileSource, type FileStat } from '../fileSource'
 import { isWantedJarEntry, scanJarContent, type JarContent, type JarSummary } from './jarScanner'
 import { readMachineAppearances } from './customMachinery'
 import { KUBEJS_STARTUP_DIR, readKubeJsStartup, type KubeJsStartup } from './kubejs'
@@ -31,7 +31,7 @@ import { KUBEJS_DATA_DIR, KUBEJS_SERVER_DIR, readKubeJsRecipes } from './kubejsR
 import { orderScripts, readScriptFolder, readsRecipes, usesGlobal } from './kubejsScripts/scriptFiles'
 import { kubejsFluidBucket, registryKey, type ScriptRegistry, type ScriptRunner, type ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { emptyItemData } from './itemData'
-import { emptyRecipeFileIds, runtimeRecipes } from './recipes'
+import { conditionConfigPaths, emptyRecipeFileIds, runtimeRecipes, type ConditionConfigs } from './recipes'
 import { findLangPacks, hasNames, langPackFromSummary, readFolderLangPack, type LangPack, type LangPackLocation } from './langPacks'
 import { findLoaderJar, packLoader } from './loaderJar'
 import { baseRecipeSources, Modpack, type ModpackProblem } from './modpack'
@@ -108,7 +108,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 26
+export const JAR_SUMMARY_FORMAT = 28
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -306,7 +306,7 @@ export class ModpackLoader {
     // 読めない jar があっても、ほかの jar で登録にあると分かる物からは作る
     const known = scriptRegistryOf(summaries, withLoader.assets?.summary ?? null, kubejs)
     const runtime = runtimeRecipes({ modVersions: modVersionsOf(summaries), items: new Set([...known.items, ...known.blocks]) })
-    const base: VanillaLoadResult = runtime.recipes.length > 0 ? { ...withLoader, runtime } : withLoader
+    const base: VanillaLoadResult = { ...withLoader, ...(runtime.recipes.length > 0 ? { runtime } : {}), configs: await this.conditionConfigs(summaries) }
 
     this.throwIfAborted()
     const dataPacks = await this.loadDataPacks(summaries, base, problems)
@@ -396,6 +396,19 @@ export class ModpackLoader {
       }
     }
     return { worlds, world, packs, kubejsIndex: kubejsDataIndex(packs, minecraft), belowMods, skipped, unread }
+  }
+
+  /** レシピの条件が見る Mod の設定ファイルを読む（TP-RECIPE-CONDITIONS）。ないものは入れない */
+  private async conditionConfigs(summaries: readonly JarSummary[]): Promise<ConditionConfigs> {
+    const configs: Record<string, string> = {}
+    for (const path of conditionConfigPaths(new Set(summaries.flatMap((s) => s.mods.map((m) => m.modId))))) {
+      try {
+        configs[path] = new TextDecoder('utf-8').decode(await this.source.read(path))
+      } catch (e) {
+        if (!(e instanceof FileNotFoundError)) throw e
+      }
+    }
+    return configs
   }
 
   /** データパック1つを読む。データパックとして使われないものなら理由 */
