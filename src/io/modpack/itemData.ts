@@ -52,10 +52,8 @@ export interface ItemDataFiles {
   readonly enchantments: Record<string, number | null>
   /** data map の ID（`neoforge:furnace_fuels`）→ ファイルの並び（読み込みの順） */
   readonly dataMaps: Record<string, DataMapFile[]>
-  /** 物の ID → 代わりに使える物（Yttr の `data/<ns>/yttr_substitutes.json`。TP-RECIPE-SUBSTITUTES）。ファイルがなければ持たない */
-  substitutes?: Record<string, string>
-  /** substitutes が、先に読んだファイルの中身を捨てる（`replace`） */
-  replaceSubstitutes?: true
+  /** ファイル（`data/<ns>/yttr_substitutes.json`）→ 物の ID → 代わりに使える物（Yttr。TP-RECIPE-SUBSTITUTES）。ファイルがなければ持たない */
+  substitutes?: Record<string, Record<string, string>>
 }
 
 export function emptyItemData(): ItemDataFiles {
@@ -139,8 +137,7 @@ export function readItemDataFile(into: ItemDataFiles, path: string, data: unknow
     // 名前の終わりの `?` は、物が登録になくてもよい印
     const name = (id: string) => withNamespace(id.replace(/\?$/, ''))
     if (!isObject(data)) return
-    if (data.replace === true) into.replaceSubstitutes = true
-    for (const [to, from] of Object.entries(data)) if (typeof from === 'string') (into.substitutes ??= {})[name(from)] = name(to)
+    ;(into.substitutes ??= {})[path] = Object.fromEntries(Object.entries(data).flatMap(([to, from]) => (typeof from === 'string' ? [[name(from), name(to)]] : [])))
     return
   }
   const map = readDataMap(file.id, data)
@@ -151,7 +148,8 @@ export function readItemDataFile(into: ItemDataFiles, path: string, data: unknow
 export function mergeItemData(target: ItemDataFiles, later: ItemDataFiles | undefined): ItemDataFiles {
   if (!later) return target
   Object.assign(target.enchantments, later.enchantments)
-  if (later.substitutes) target.substitutes = { ...(later.replaceSubstitutes ? {} : target.substitutes), ...later.substitutes }
+  // ゲームは、同じ場所のファイルのうち一番上のパックのものだけを使う
+  if (later.substitutes) target.substitutes = { ...target.substitutes, ...later.substitutes }
   for (const [id, files] of Object.entries(later.dataMaps)) (target.dataMaps[id] ??= []).push(...files)
   return target
 }

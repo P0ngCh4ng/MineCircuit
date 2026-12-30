@@ -119,12 +119,13 @@ const KNOWN_INVENTORIES = new Set([
   'minecraft:brewing_stand',
   'minecraft:crafter',
   'create:item_vault',
+  'create:stock_ticker',
 ])
 
 /** 入れ物か（TP-BLOCK-INVENTORY）。表にあるブロックと、ブロックエンティティのあるブロック */
 export function isInventory(state: BlockState, hasBlockEntity: boolean): boolean {
   const id = state.id.toString()
-  return hasBlockEntity || KNOWN_INVENTORIES.has(id) || /^minecraft:(\w+_)?shulker_box$/.test(id)
+  return hasBlockEntity || KNOWN_INVENTORIES.has(id) || /^(minecraft:(\w+_)?shulker_box|create:\w+_toolbox)$/.test(id)
 }
 
 /** 物の入れ物を持たないブロック（ブロックエンティティがあっても）。充填は機械アームなどが別の口で入れる */

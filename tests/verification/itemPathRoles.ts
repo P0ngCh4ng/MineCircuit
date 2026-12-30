@@ -39,6 +39,8 @@ export const ITEM_PATH_ROLES: Readonly<Record<string, ItemPathRole>> = {
   spout: traced,
   weighted_ejector: traced,
   item_vault: { role: 'inventory' },
+  stock_ticker: { role: 'inventory' },
+  toolbox: { role: 'inventory' },
 
   // ---- まだたどらない ----
   encased_fan: todo('扇風機の処理（洗う・焼く・燻す）は #235'),
@@ -51,8 +53,6 @@ export const ITEM_PATH_ROLES: Readonly<Record<string, ItemPathRole>> = {
   package_postbox: todo('ポストボックス（6.0）は荷物を受け渡す。荷物の流れは扱わない'),
   schematicannon: todo('概略図砲は火薬と置くブロックを受け取って使う'),
   portable_storage_interface: todo('動く仕掛けとつながっている間だけ、物を受け渡す。つながっていなければ受け取らない（ゲームで確かめた）'),
-  stock_ticker: todo('ストックティッカー（6.0）は、支払いの物を持つ入れ物。物を受け取り、取り出せる（ゲームで確かめた）'),
-  toolbox: todo('ツールボックスは入れ物。物を受け取り、取り出せる（ゲームで確かめた）'),
 
   // ---- 物を扱わない ----
   adjustable_chain_gearshift: none,

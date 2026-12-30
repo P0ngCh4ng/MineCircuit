@@ -180,6 +180,10 @@ describe('ゲームの値との比較', () => {
     expect(go({ 'a:b': 50 }, 107, { batch: { 'a:b': 8 } })).toEqual([])
     expect(go({ 'a:b': 50 }, 120, { chance: ['a:b'] })).toEqual([])
     expect(go({}, 100)).toEqual(['(1, 2, 3) に、計算にない a:b が届いた'])
+    // 何も届かない入れ物は、そうなると確かめるもの（none）だけを合ったとする
+    const empty = (more = {}) => compareFlow({ pos: [1, 2, 3], rates: {}, ...more }, new Map(), new Map(), 2).differ
+    expect(empty()).toEqual(['(1, 2, 3) に何も届かない。計算でも届かないので、設計図を直す'])
+    expect(empty({ none: true })).toEqual([])
     expect(go({ 'a:b': 50, 'a:c': 1 }, 100)).toEqual(['(1, 2, 3) に a:c が届かない。計算は 1.0 個/分'])
   })
 

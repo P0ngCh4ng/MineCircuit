@@ -22,10 +22,12 @@ import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { readBlueprint } from '../../src/io/readers/readBlueprint'
 import { NbtBlueprintWriter } from '../../src/io/writers/nbtBlueprintWriter'
 import { FACTORY_RIGS, mixablePorts } from '../fixtures/create/factoryRigs'
-import { RATE_RIGS } from '../fixtures/create/rateRigs'
+import { JAM_RIGS, RATE_RIGS } from '../fixtures/create/rateRigs'
+import { RIG_PACK, rigPackFiles } from '../fixtures/create/rigRecipes'
 import type { FactoryRig } from '../fixtures/create/lineParts'
 import { expectedBlocks } from './expectedBlocks'
 import { NodeFileSource } from './nodeFileSource'
+import { PACK_WORLD, withSaves, writeDataPack } from './testDataPack'
 
 const OUT = process.env.MINECIRCUIT_FACTORIES_OUT ?? ''
 const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
@@ -79,7 +81,7 @@ function burners(bp: Blueprint) {
 const calculate = (bp: Blueprint, pack: CalcModpack | null, ports: readonly VirtualPort[]) => runCreateStress(bp, { pack, ports: [...ports], mode: 'running' })
 
 describe('実際に使う規模の設計図', () => {
-  it.each([...FACTORY_RIGS, ...RATE_RIGS])('$id：全部の機械が回る。90° 回しても、結果は同じ', async (f) => {
+  it.each([...FACTORY_RIGS, ...RATE_RIGS, ...JAM_RIGS])('$id：全部の機械が回る。90° 回しても、結果は同じ', async (f) => {
     const [plain, rotated] = [await open(f), await turned(f)]
     const [a, b] = [await calculate(plain.bp, null, plain.ports), await calculate(rotated.bp, null, rotated.ports)]
     expect(a.rotations!.filter((r) => r.rpm === 0 || r.overloaded).map((r) => r.pos)).toEqual([])
@@ -92,12 +94,14 @@ describe('実際に使う規模の設計図', () => {
 
   it.skipIf(!OUT)('.nbt と期待値を書き出す', { timeout: 600_000 }, async () => {
     mkdirSync(OUT, { recursive: true })
-    const pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load()
+    writeDataPack(OUT, RIG_PACK, rigPackFiles())
+    const source = withSaves(new NodeFileSource(MODPACK_DIR), new NodeFileSource(OUT))
+    const pack = await new ModpackLoader(source, { scripts: inlineScriptRunner, world: PACK_WORLD }).load()
     const modern = pack.mods.find((m) => m.modId === 'create')?.version?.startsWith('6.') ?? false
     const recipes = await pack.recipeBook()
     const expected: object[] = []
-    for (const f of [...FACTORY_RIGS, ...RATE_RIGS]) {
-      for (const [suffix, make] of RATE_RIGS.includes(f) ? ([['', open]] as const) : ([['', open], ['-turned', turned]] as const)) {
+    for (const f of [...FACTORY_RIGS, ...RATE_RIGS, ...JAM_RIGS]) {
+      for (const [suffix, make] of !FACTORY_RIGS.includes(f) ? ([['', open]] as const) : ([['', open], ['-turned', turned]] as const)) {
         const made = await make(f)
         const { bp } = made
         const ports = mixablePorts(made.ports, recipes)
@@ -117,7 +121,7 @@ describe('実際に使う規模の設計図', () => {
           flow: {
             inputs: ports.map((p) => ({ pos: p.pos, item: p.items!.item! })),
             burners: burners(bp),
-            outputs: outputs(own, result, ports).map((o) => ({ ...o, chance: f.chance, batch: f.batch })),
+            outputs: outputs(own, result, ports).map((o) => ({ ...o, chance: f.chance, batch: f.batch, ...(JAM_RIGS.includes(f) && Object.keys(o.rates).length === 0 ? { none: true } : {}) })),
           },
         })
       }

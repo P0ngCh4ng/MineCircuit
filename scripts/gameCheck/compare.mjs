@@ -155,7 +155,7 @@ const RATE_TOLERANCE = 0.05
 
 /**
  * 物を流し続けた設計図の、出口の入れ物1つを比べる。output は {pos, rates: {物: 1分あたりの個数}}、before と after は countsIn の結果、minutes は間の時間。
- * 種類は、測り終えたときに入っている物で比べる。chance の物は確率で決まるので、個数のばらつき（標準偏差の3倍）も許す
+ * none は、何も届かないことを確かめる入れ物。種類は、測り終えたときに入っている物で比べる。chance の物は確率で決まるので、個数のばらつき（標準偏差の3倍）も許す
  */
 export function compareFlow(output, before, after, minutes) {
   const at = `(${output.pos.join(', ')})`
@@ -172,7 +172,7 @@ export function compareFlow(output, before, after, minutes) {
     else if (!(item in output.rates)) differ.push(`${at} に、計算にない ${item} が届いた`)
     else if (Math.abs(game - calc) > slack) differ.push(`${at} の ${item}：ゲーム ${game.toFixed(1)} 個/分、計算 ${calc.toFixed(1)} 個/分`)
   }
-  if (rows.length === 0) differ.push(`${at} に何も届かない。計算でも届かないので、設計図を直す`)
+  if (rows.length === 0 && !output.none) differ.push(`${at} に何も届かない。計算でも届かないので、設計図を直す`)
   return { rows, differ }
 }
 

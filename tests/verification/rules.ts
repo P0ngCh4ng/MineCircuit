@@ -314,6 +314,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   // 物が止まる所（#282）
   'TP-JAM': tpApp('このアプリの表示（止まる所を問題に出す）'),
   'TP-JAM-BELT-FUNNEL': tp('kinetics/belt/transport/BeltFunnelInteractionHandler.java の checkForFunnels（blocking。後ろの入れ物は Fabric の ItemStorage.SIDED。6.0 と Fabric 0.5.1-f（730774c）で確かめた）', ABD),
+  'TP-JAM-BYPRODUCT': tp('kinetics/millstone/MillstoneBlockEntity.java の tick（できた物の枠のどれかが上限なら挽かない）。詰まった石臼から届く物の数を、生産ラインの設計図（rateRigs.ts の JAM_RIGS）で比べた', ABD),
   'TP-JAM-DEPLOYER': tp('kinetics/deployer/BeltDeployerCallbacks.java の onItemReceived・whenItemHeld、DeployerBlockEntity.java の read（HeldItem・Powered・Mode）', ABD),
   'TP-JAM-SPOUT': tp('fluids/spout/SpoutBlockEntity.java の onItemReceived・whenItemHeld、FillingBySpout.java の canItemBeFilled・getRequiredAmountForItem', ABD),
   'TP-JAM-DRAIN': tp('fluids/drain/ItemDrainBlockEntity.java の addBehaviours（1500 mB）・continueProcessing', ABD),

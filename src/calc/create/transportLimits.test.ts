@@ -36,7 +36,7 @@ function line(funnel: string, data?: NbtCompound): BlueprintFixture {
 }
 const beltSpeeds = (rpm: number) => ({ '1,0,1': -rpm, '2,0,1': -rpm, '3,0,1': -rpm, '4,0,1': -rpm })
 
-function trace(fx: BlueprintFixture, ports: VirtualPort[], speeds: Record<string, number>, over: { extractionTimer?: number; bulkPressing?: boolean } = {}) {
+function trace(fx: BlueprintFixture, ports: VirtualPort[], speeds: Record<string, number>, over: { extractionTimer?: number; bulkPressing?: boolean; recipes?: RecipeBook } = {}) {
   const log = new AssumptionLog()
   const result = traceItemPaths(ports, { bp: fx.toBlueprint(), recipes: BOOK, log, rpmAt: (p) => speeds[p.join()] ?? null, bulkPressing: false, bulkCutting: false, ...over })
   return { result, messages: log.list().map((a) => a.message) }
@@ -208,5 +208,105 @@ describe('落ちる物と風', () => {
       '落ちる物が扇風機の風で流されます。(3, 2, 1) を、扇風機 (0, 2, 1) の風が通っています。風の当たらない所へ移すか、間を空けずにベルトやシュートで受けてください。',
     ])
     expect(run(5)).toEqual([])
+  })
+
+  describe('[TP-JAM-BYPRODUCT] 2種類できる石臼の、片方の物の先が追いつかないとき', () => {
+    const RED = 'minecraft:red_dye'
+    const GREEN = 'minecraft:green_dye'
+    const filter = (item: string) => nbt.compound({ Filter: nbt.compound({ id: nbt.string(item), Count: nbt.byte(1) }), FilterAmount: nbt.int(1), UpTo: nbt.byte(1) })
+    /** 石臼 (0,1,1) → ベルト x = 1..4 → (3,1,1) で sorted をチェスト (3,1,0) へ → next (5,0,1)。next がなければデポ */
+    function mill(sorted: string): BlueprintFixture {
+      return line('andesite')
+        .place([0, 1, 1], 'create:millstone')
+        .place([1, 1, 1], 'create:andesite_belt_funnel', { facing: 'east', shape: 'retracted', powered: 'false' })
+        .place([3, 1, 1], 'create:brass_belt_funnel', { facing: 'south', shape: 'pulling', powered: 'false' }, filter(sorted))
+        .place([3, 1, 0], 'minecraft:chest', {}, chest)
+    }
+    const slowBelt = (fx: BlueprintFixture) => ['start', 'end'].reduce((f, part, i) => f.place([5 + i, 0, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part, casing: 'false' }), fx)
+    const speeds = { ...beltSpeeds(256), '0,1,1': 256 }
+    const slowSpeeds = { ...speeds, '5,0,1': -16, '6,0,1': -16 }
+    const mixed = (...more: ProcessingRecipe[]) => ({ ...BOOK, recipes: [recipe('x:two', 'milling', 'minecraft:conduit', [out(RED), out(GREEN)], 50), ...more] })
+    const feed = (rate: number) => [port([0, 1, 1], 'minecraft:conduit', rate)]
+    const notes = (r: ItemPathResult) => at(r, '0,1,1')!.notes
+
+    it('追いつけば減らさない', () => {
+      const { result } = trace(mill(GREEN), feed(0.2), speeds, { recipes: mixed() })
+      expect(sink(result, '3,1,0', GREEN)).toBeCloseTo(12)
+      expect(sink(result, '5,0,1', RED)).toBeCloseTo(12)
+      expect(notes(result)).toEqual([])
+    })
+
+    it.each([[RED, GREEN], [GREEN, RED]])('先のベルトが遅ければ、もう一方の物も、そのベルトが運べる数になる（%s が詰まる）', (slow, sorted) => {
+      const { result } = trace(slowBelt(mill(sorted)), feed(1), slowSpeeds, { recipes: mixed() })
+      const carried = at(result, '5,0,1')!.capacityPerMinute!
+      expect(carried).toBeLessThan(40)
+      expect(at(result, '5,0,1')!.arrivals.map((a) => a.item)).toEqual([slow])
+      expect(sink(result, '3,1,0', sorted)).toBeCloseTo(carried, 4)
+      expect(notes(result).join()).toMatch(new RegExp(`^一緒にできる物の先が追いつかず、たまって機械が遅くなる。${sorted} のできる数は \\S+% に減る$`))
+      expect(issues(result).some((m) => m.startsWith('ベルトで運びきれません'))).toBe(true)
+    })
+
+    it('同じファンネルで2つとも減ったときは、二重に減らさない', () => {
+      const { result } = trace(mill(GREEN), feed(2), speeds, { recipes: mixed() })
+      expect(sink(result, '3,1,0', GREEN)).toBeCloseTo(1200 / 9 / 2)
+      expect(sink(result, '5,0,1', RED)).toBeCloseTo(1200 / 9 / 2)
+      expect(notes(result)).toEqual([])
+    })
+
+    it('先の機械が追いつかないときも減らす', () => {
+      const dry = recipe('x:dry', 'milling', RED, [out('minecraft:brick')], 1000)
+      const { result } = trace(mill(GREEN).place([5, 0, 1], 'create:millstone'), feed(1), { ...speeds, '5,0,1': 16 }, { recipes: mixed(dry) })
+      expect(sink(result, '3,1,0', GREEN)).toBeCloseTo(at(result, '5,0,1')!.capacityPerMinute!, 4)
+      expect(issues(result).some((m) => m.includes('追いつきません'))).toBe(true)
+    })
+
+    it('1種類だけ作る機械の先が追いつかないときは、材料の数に直して減らす', () => {
+      const quick = recipe('x:quick', 'pressing', RED, [out('minecraft:brick', 2)])
+      const { result } = trace(slowBelt(mill(GREEN)).place([2, 2, 1], 'create:mechanical_press', { facing: 'north' }), feed(0.7), { ...slowSpeeds, '2,2,1': 256 }, { recipes: mixed(quick) })
+      const bricks = at(result, '5,0,1')!.capacityPerMinute!
+      expect(bricks / 2).toBeLessThan(42)
+      expect(sink(result, '3,1,0', GREEN)).toBeCloseTo(bricks / 2, 4)
+    })
+
+    describe('1.21.1 の石臼は、できた物があふれても止まらず、先の枠の物から取り出される', () => {
+      const modern = (fx: BlueprintFixture) => fx.dataVersion(3955)
+
+      it('1つ目の物が詰まれば、同じファンネルで取り出す2つ目の物は出てこない', () => {
+        const { result } = trace(modern(slowBelt(mill(GREEN))), feed(1), slowSpeeds, { recipes: mixed() })
+        expect(sink(result, '3,1,0', GREEN)).toBe(0)
+        expect(notes(result)).toEqual([`石臼からは、先の枠の物が先に取り出される。先の枠の物がたまるので、${GREEN} は、できる数の 0% しか出てこない。中にあふれた物は消える`])
+      })
+
+      it('2つ目の物が詰まっても、1つ目の物は減らない', () => {
+        const { result } = trace(modern(slowBelt(mill(RED))), feed(1), slowSpeeds, { recipes: mixed() })
+        expect(sink(result, '3,1,0', RED)).toBeCloseTo(60)
+      })
+
+      it('ファンネルが運びきれなければ、2つ目の物は、1つ目の物の余りだけ出る', () => {
+        const ran = (rate: number) => trace(modern(mill(GREEN)), feed(rate), speeds, { recipes: mixed() }).result
+        const some = ran(1.5)
+        expect(sink(some, '5,0,1', RED)).toBeCloseTo(90)
+        expect(sink(some, '3,1,0', GREEN)).toBeCloseTo(1200 / 9 - 90)
+        const none = ran(2.5)
+        expect(sink(none, '5,0,1', RED)).toBeCloseTo(1200 / 9)
+        expect(sink(none, '3,1,0', GREEN)).toBe(0)
+      })
+
+      it('別のファンネルで取り出す物は減らない', () => {
+        const apart = modern(
+          slowBelt(mill(GREEN))
+            .place([1, 1, 1], 'create:brass_belt_funnel', { facing: 'east', shape: 'retracted', powered: 'false' }, filter(RED))
+            .place([0, 1, 0], 'create:brass_funnel', { facing: 'north', extracting: 'true', powered: 'false' }, filter(GREEN)),
+        )
+        const { result } = trace(apart, feed(1), slowSpeeds, { recipes: mixed() })
+        expect(notes(result)).toEqual([])
+      })
+
+      it('レシピの1つ目が確率でできる物なら、枠の順が決まらないので減らさない', () => {
+        const { result } = trace(modern(slowBelt(mill(GREEN))), feed(1), slowSpeeds, { recipes: { ...BOOK, recipes: [recipe('x:maybe', 'milling', 'minecraft:conduit', [out(RED, 1, 0.9), out(GREEN)], 50)] } })
+        expect(sink(result, '3,1,0', GREEN)).toBeCloseTo(60)
+        expect(notes(result)).toEqual([])
+      })
+    })
   })
 })

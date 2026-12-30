@@ -87,14 +87,15 @@ describe('レシピの条件（#376）', () => {
     expect(fabric(absent, context({ modsComplete: false }))).toBe(true)
   })
 
-  it('[TP-RECIPE-CONDITIONS] Mod の設定で決まる条件は、設定ファイルの値で決める。ファイルや項目がなければ登録する', () => {
+  it('[TP-RECIPE-CONDITIONS] Mod の設定で決まる条件は、設定ファイルの値で決める。ファイルや項目がなければ、初期値が false のもののほかは登録する', () => {
     const toml = '#General Settings\n[general]\n\t#allow coin recipe\n\tcan_press_coins = false\n\tother = true\n'
     const deco = (config: string) => ({ condition: 'createdeco:config', config })
     const set = (configs: Record<string, string>) => context({ configs })
     expect(fabric(deco('can_press_coins'), set({ 'config/createdeco-common.toml': toml }))).toBe(false)
     expect(fabric(deco('other'), set({ 'config/createdeco-common.toml': toml }))).toBe(true)
     expect(fabric(deco('none'), set({ 'config/createdeco-common.toml': toml }))).toBe(true)
-    expect(fabric(deco('can_press_coins'))).toBe(true)
+    expect(fabric(deco('can_press_coins'))).toBe(false)
+    expect(fabric(deco('other'))).toBe(true)
     const json = set({ 'config/dustrial_decor.json': '{\n  "note": "true: false",\n  "enableVerticalSlabs": false\n}' })
     expect(fabric({ condition: 'dustrial_decor:config_enabled', config: 'enableVerticalSlabs' }, json)).toBe(false)
     // 条件に書く名前と、設定ファイルの項目の名前が違う Mod
@@ -107,7 +108,8 @@ describe('レシピの条件（#376）', () => {
     const coin = { type: 'create:pressing', ingredients: [{ item: 'minecraft:iron_nugget' }], results: [{ item: 'createdeco:iron_coin' }], 'fabric:load_conditions': [{ condition: 'createdeco:config', config: 'can_press_coins' }] }
     const jar = fakeJar({ files: { 'fabric.mod.json': JSON.stringify({ id: 'createdeco', version: '1' }), 'data/createdeco/recipes/coin.json': JSON.stringify(coin) } })
     const count = async (files: [string, Uint8Array][]) => (await (await new ModpackLoader(new MemoryFileSource([['mods/deco.jar', jar], ...files])).load()).recipeBook()).recipes.length
-    expect(await count([])).toBe(1)
+    expect(await count([])).toBe(0)
+    expect(await count([['config/createdeco-common.toml', strToU8('[general]\n\tcan_press_coins = true\n')]])).toBe(1)
     expect(await count([['config/createdeco-common.toml', strToU8('[general]\n\tcan_press_coins = false\n')]])).toBe(0)
   })
 
@@ -144,6 +146,11 @@ describe('レシピの条件（#376）', () => {
       'data/a/recipes/seq.json': JSON.stringify({ type: 'create:sequenced_assembly', ingredient: { item: 'a:x' }, transitionalItem: { item: 'a:y' }, loops: 1, results: [{ item: 'a:y' }], sequence: [{ type: 'create:deploying', ingredients: [{ item: 'a:y' }, { item: 'a:x' }], results: [{ item: 'a:y' }] }] }),
       'data/a/tags/items/t.json': JSON.stringify({ values: ['a:x'] }),
     }
+    const exact = { item: 'a:x', 'yttr:no_substitution': true }
+    Object.assign(files, {
+      'data/a/recipes/exact.json': JSON.stringify({ type: 'create:milling', ingredients: [exact], results: [{ item: 'a:y' }] }),
+      'data/a/recipes/half.json': JSON.stringify({ type: 'minecraft:crafting_shapeless', ingredients: [exact, { item: 'a:x' }], result: { item: 'a:y' } }),
+    })
     const jar = fakeJar({ files: { 'fabric.mod.json': JSON.stringify({ id: 'a', version: '1' }), ...files } })
     const book = async (more: [string, Uint8Array][] = []) => (await new ModpackLoader(new MemoryFileSource([['mods/a.jar', jar], ...more])).load()).recipeBook()
     const { recipes } = await book()
@@ -153,9 +160,12 @@ describe('レシピの条件（#376）', () => {
     expect(of('a:mix').ingredients?.map((i) => i.items)).toEqual([['a:x', 'a:pure'], ['a:y']])
     expect(of('a:grid').grid?.rows?.map((row) => row.map((c) => c?.items ?? null))).toEqual([[['a:x', 'a:pure'], null], [['a:x', 'a:pure'], ['a:x', 'a:pure']]])
     expect(JSON.stringify(of('a:seq').sequence)).toContain('a:pure')
-    // あとから読むファイルの replace は、先のファイルの中身を捨てる
+    // 足さない印のある材料
+    expect(of('a:exact')).toMatchObject({ items: ['a:x'], ingredients: [{ items: ['a:x'] }] })
+    expect(of('a:half').grid?.ingredients.map((i) => i.items)).toEqual([['a:x'], ['a:x', 'a:pure']])
+    // 同じ場所のファイルは、一番上のものだけを使う
     const kube = fakeJar({ files: { 'fabric.mod.json': JSON.stringify({ id: 'kubejs', version: '1802.5.5-build.569' }) } })
-    const replaced = await book([['mods/kubejs.jar', kube], ['kubejs/data/a/yttr_substitutes.json', strToU8(JSON.stringify({ replace: true, 'a:other': 'a:y' }))]])
+    const replaced = await book([['mods/kubejs.jar', kube], ['kubejs/data/a/yttr_substitutes.json', strToU8(JSON.stringify({ 'a:other': 'a:y' }))]])
     expect(replaced.recipes.find((r) => r.id === 'a:mill')?.items).toEqual(['a:x'])
   })
 

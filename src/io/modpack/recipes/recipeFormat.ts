@@ -104,6 +104,8 @@ export type HeatRequirement = 'heated' | 'superheated'
 export interface CraftingIngredient {
   readonly items: string[]
   readonly tags: string[]
+  /** 代わりに使える物を足さない（Yttr の `yttr:no_substitution`。TP-RECIPE-SUBSTITUTES）。書いてあるものだけが持つ */
+  readonly exact?: true
 }
 
 /** 作業台などのレシピの材料の並び（docs/create-throughput.md `TP-RECIPE-CRAFTING`） */
@@ -404,7 +406,8 @@ export function readIngredient(value: unknown): CraftingIngredient | null {
   const items = new Set<string>()
   const tags = new Set<string>()
   collectIngredients(value, items, tags)
-  return items.size + tags.size > 0 ? { items: [...items], tags: [...tags] } : null
+  const exact = isObject(value) && value['yttr:no_substitution'] === true
+  return items.size + tags.size > 0 ? { items: [...items], tags: [...tags], ...(exact ? { exact } : {}) } : null
 }
 
 /**

@@ -106,6 +106,7 @@ import {
   matchCrafting,
   type CrafterSlot,
 } from './mechanicalCrafter'
+import { madeShares, type MadeGroup, type MadePass } from './byproduct'
 import { crushingSetup } from './crushingWheel'
 import { FAN_PROCESSING_NAMES, findFanCurrents, type FanCell, type FanCurrents, type FanProcessingKind } from './fanCurrent'
 import { arcPath, blockCenter, ejectorPath, throwPath, type MotionPath } from './itemMotion'
@@ -121,7 +122,7 @@ import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
 import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './itemReceivers'
-import { createVersionOf, type CreateVersion } from './createVersion'
+import { createVersionOf, millstoneSpills, type CreateVersion } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
 import { itemLabel } from './itemVariant'
@@ -163,19 +164,9 @@ interface MadeBy {
   readonly per: number
   /** 一緒にできた物がたまって減らした割合。1 なら減らしていない */
   readonly scale: number
+  /** まだ機械の中にある（どこも通っていない） */
+  readonly inside: boolean
 }
-
-/** 2種類以上の物ができた処理の、できた物1つの記録（TP-JAM-BYPRODUCT）。数は個/秒 */
-interface MadeRecord {
-  readonly pos: Vec3
-  /** 減らす前の、できる数 */
-  rate: number
-  /** 通った場所 → 追いつかずに残った数 */
-  readonly left: Map<string, number>
-}
-
-/** 処理（MadeBy の group）→ できた物 → 減らす割合 */
-type Slowdowns = ReadonlyMap<string, ReadonlyMap<string, number>>
 
 /** 届く物1つ分 */
 export interface ItemArrival {
@@ -410,17 +401,16 @@ export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv):
   // 運びきれないブロックでは、来る物を同じ割合で減らす。来る数は、前の計算の値を使う（TP-TRANSPORT-SHARE）
   let loads: TransportLoads = new Map()
   // 一緒にできた物がたまって機械が遅くなる割合も、前の計算の値を使う（TP-JAM-BYPRODUCT）
-  let slow: Slowdowns = new Map()
+  let made: MadeGroups = new Map()
   for (let pass = 1; ; pass++) {
     const log = new AssumptionLog()
-    const tracer: ItemTracer = new ItemTracer({ ...env, log }, draws, basins, fed, loads, slow)
+    const tracer: ItemTracer = new ItemTracer({ ...env, log }, draws, basins, fed, loads, made)
     const result = tracePorts(ports, tracer, log)
     const next: FluidDraws = tracer.fluidDraws()
     const settled = !tracer.askedDemand || (draws !== null && sameDraws(draws, next))
     const basinsSettled = sameBasins(basins, tracer.basinArrivals)
     const fedSettled = [...tracer.burnerFuels].every(([pos, heat]) => tracer.fedAt(pos) === 'seething' || tracer.fedAt(pos) === heat)
-    const slowNext = tracer.slowdowns()
-    const loadsSettled = (sameLoads(loads, tracer.transportLoads) && sameSlowdowns(slow, slowNext)) || pass >= MAX_LOAD_PASSES
+    const loadsSettled = (sameLoads(loads, tracer.transportLoads) && sameMade(made, tracer.made)) || pass >= MAX_LOAD_PASSES
     if (((settled && basinsSettled && fedSettled) || pass >= limit) && loadsSettled) {
       if (!settled) {
         env.log.add(
@@ -434,7 +424,7 @@ export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv):
     basins = tracer.basinArrivals
     fed = tracer.burnerFuels
     loads = tracer.transportLoads
-    slow = slowNext
+    made = tracer.made
   }
 }
 
@@ -442,16 +432,23 @@ export function traceItemPaths(ports: readonly VirtualPort[], env: ItemPathEnv):
 type TransportLoads = ReadonlyMap<string, number>
 
 /** 運びきれないブロックで減らす割合を決めるために、物の通り道を計算する回数の上限（TP-TRANSPORT-SHARE） */
-const MAX_LOAD_PASSES = 12
+const MAX_LOAD_PASSES = 40
 
 /** 運びきれないブロックが同じで、減らす割合も同じか */
 function sameLoads(prior: TransportLoads, now: TransportLoads): boolean {
   return [...now].every(([pos, load]) => Math.abs(Math.max(1, load) - Math.max(1, prior.get(pos) ?? 1)) <= EPSILON)
 }
 
-/** 機械が遅くなる割合が同じか（TP-JAM-BYPRODUCT）。前の計算にないものは 1 */
-function sameSlowdowns(prior: Slowdowns, now: Slowdowns): boolean {
-  return [...now].every(([group, items]) => [...items].every(([name, scale]) => Math.abs(scale - (prior.get(group)?.get(name) ?? 1)) <= EPSILON))
+/** 2種類以上の物ができた処理（位置とレシピ）→ 記録（TP-JAM-BYPRODUCT） */
+type MadeGroups = ReadonlyMap<string, MadeGroup>
+
+/** できた物を減らす割合が、使った記録と新しい記録で同じか。前の計算にないものは 1 */
+function sameMade(prior: MadeGroups, now: MadeGroups): boolean {
+  return [...now].every(([key, group]) => {
+    const before = prior.get(key)
+    const used = before && madeShares(before)
+    return [...madeShares(group)].every(([name, share]) => Math.abs(share - (used?.get(name) ?? 1)) <= EPSILON)
+  })
 }
 
 /** ブレイズバーナーの位置 → 入れた燃料の熱（TP-BURNER-FED） */
@@ -610,8 +607,8 @@ class ItemTracer {
   private readonly transportUsed = new Map<string, number>()
   /** 運ぶブロックの位置 → 来た物の数の、送れる数に対する割合（TP-TRANSPORT-SHARE） */
   readonly transportLoads = new Map<string, number>()
-  /** 2種類以上の物ができた処理 → できた物 → 記録（TP-JAM-BYPRODUCT） */
-  private readonly made = new Map<string, Map<string, MadeRecord>>()
+  /** この計算で、2種類以上の物ができた処理（TP-JAM-BYPRODUCT） */
+  readonly made = new Map<string, MadeGroup>()
   /** メカニカルクラフターの入力のまとめ役ごとに、届いた物（TP-CRAFTER） */
   private readonly crafterInputs = new Map<string, Flow[]>()
   /** 材料が届いたクラフターの組（最後の1台の位置）。処理したものは true */
@@ -649,7 +646,7 @@ class ItemTracer {
     private readonly priorBasins: BasinArrivals | null = null,
     priorFed: BurnerFuels | null = null,
     private readonly priorLoads: TransportLoads = new Map(),
-    private readonly priorSlow: Slowdowns = new Map(),
+    private readonly priorMade: MadeGroups = new Map(),
   ) {
     this.arms = findArms(env.bp, env.log)
     this.belts = beltChains(env.bp, env.log)
@@ -847,8 +844,12 @@ class ItemTracer {
       case 'minecraft:respawn_anchor':
         return this.respawnAnchor(pos, state, flow, from, carry)
       default:
-        if (state.id.namespace === 'create' && !CREATE_INVENTORIES.has(id)) {
-          // 扇風機・メカニカルクラフターなど、この版で扱わないブロック（「扱わないもの」）
+        if (state.id.namespace === 'create' && !isInventory(state, false)) {
+          if (!this.insertable(pos)) {
+            this.refuse(pos, `${id} は入れ物でないので、物を受け取らない`)
+            return
+          }
+          // 荷物の流れのブロックなど、この版で扱わないもの（「扱わないもの」）
           this.arrive(pos, flow, from, carry)
           this.stop(pos, `${id} に届いた物の行き先は扱わないので、物はここで止まるとした`, true)
           return
@@ -977,7 +978,7 @@ class ItemTracer {
     const rate = Math.min(share, Math.max(0, 1 - used) * perSecond)
     this.transportUsed.set(key, used + rate / perSecond)
     const over = flow.rate > rate + EPSILON
-    const made = this.passed(pos, flow, rate, over ? rate : (1 - used) * perSecond)
+    const made = this.passed(pos, flow, rate, over ? rate : (1 - used) * perSecond, perSecond, name === ARM_NAME ? `${key}|${flow.item}` : key)
     if (over || always) {
       const rec = this.record(pos)
       rec.machine = TRANSPORT
@@ -989,47 +990,56 @@ class ItemTracer {
   }
 
   /**
-   * flow が pos を通り、out だけ先へ進む（TP-JAM-BYPRODUCT）。room は pos がこの流れを受け取れる数。
-   * 減らす前の数（flow.rate / scale）で来たときに残る数を記録し、先へ進む流れの印を返す
+   * flow が pos を通り、out だけ先へ進む（TP-JAM-BYPRODUCT）。room は pos がこの流れを受け取れる数、capacity は pos が受け取れる数の全部。
+   * 減らす前の数（flow.rate / scale）で来たときに残る数を記録し、先へ進む流れの印を返す。taker は、機械から取り出すものの名前
    */
-  private passed(pos: Vec3, flow: Flow, out: number, room: number): { made?: MadeBy } {
+  private passed(pos: Vec3, flow: Flow, out: number, room: number, capacity: number, taker = posKey(pos)): { made?: MadeBy } {
     const m = flow.made
     if (!m) return {}
     const want = flow.rate / m.scale
     const got = Math.min(want, room)
-    const { left } = this.made.get(m.group)!.get(m.name)!
-    left.set(posKey(pos), (left.get(posKey(pos)) ?? 0) + (want - got) * m.per)
-    return { made: { ...m, scale: got > EPSILON ? out / got : 1 } }
+    const { passes, takers } = this.made.get(m.group)!.items.get(m.name)!
+    if (m.inside) takers.add(taker)
+    const pass = passes.get(posKey(pos)) ?? { want: 0, left: 0, capacity: capacity * m.per }
+    pass.want += want * m.per
+    pass.left += (want - got) * m.per
+    passes.set(posKey(pos), pass)
+    return { made: { ...m, scale: got > EPSILON ? out / got : 1, inside: false } }
   }
 
   /**
-   * pos で flow から outs ができた（processed は処理した flow の数、進み方は went）。2種類以上できたなら、一緒にできた物がたまって
-   * 機械が遅くなる分だけ減らし、印を付ける（TP-JAM-BYPRODUCT）。1種類なら、材料の印を引き継ぐ
+   * pos で flow から outs ができた（processed は処理した flow の数、went は材料の印）。2種類以上できたなら、一緒にできた物が
+   * 残って減る分だけ減らし、印を付ける（TP-JAM-BYPRODUCT）。1種類なら、材料の印を引き継ぐ。ordered は、書いてある順に機械の枠に入るか
    */
-  private madeAt(pos: Vec3, recipe: string, outs: readonly ItemOutput[], processed: number, went: { made?: MadeBy }): Flow[] {
+  private madeAt(pos: Vec3, recipe: string, outs: readonly ItemOutput[], processed: number, went: { made?: MadeBy }, ordered: boolean): Flow[] {
     if (outs.length === 1) return outs.map((o) => ({ ...o, ...(went.made ? { made: { ...went.made, per: (went.made.per * processed) / o.rate } } : {}) }))
-    const group = `${posKey(pos)}|${recipe}`
-    const records = this.made.get(group) ?? new Map<string, MadeRecord>()
-    this.made.set(group, records)
-    return outs.map((o, i) => {
-      const name = `${i}|${itemLabel(o.item, o.variant)}`
-      const rec = records.get(name) ?? { pos, rate: 0, left: new Map<string, number>() }
+    const spills = this.env.bp.get(pos)?.id.toString() === 'create:millstone' && millstoneSpills(this.env.bp)
+    if (spills && !ordered) return outs.map((o) => ({ ...o }))
+    const key = `${posKey(pos)}|${recipe}`
+    const prior = this.priorMade.get(key)
+    const shares = prior && madeShares(prior)
+    const group: MadeGroup = this.made.get(key) ?? { spills, items: new Map() }
+    this.made.set(key, group)
+    return outs.flatMap((o, i) => {
+      const label = itemLabel(o.item, o.variant)
+      const name = `${i}|${label}`
+      const scale = shares?.get(name) ?? 1
+      const none = scale * o.rate <= EPSILON
+      // 出てこない物はたどれないので、前の計算で通った場所を使い続ける
+      const rec = group.items.get(name) ?? { rate: 0, passes: none ? prior!.items.get(name)!.passes : new Map<string, MadePass>(), takers: none ? prior!.items.get(name)!.takers : new Set<string>() }
       rec.rate += o.rate
-      records.set(name, rec)
-      const scale = this.priorSlow.get(group)?.get(name) ?? 1
-      if (scale < 1 - EPSILON) this.note(pos, `一緒にできる物の先が追いつかず、たまって機械が遅くなる。${itemLabel(o.item, o.variant)} のできる数は ${formatRate(scale * 100)}% に減る`)
-      return { ...o, rate: o.rate * scale, made: { group, name, per: 1, scale } }
+      group.items.set(name, rec)
+      if (scale < 1 - EPSILON) {
+        const percent = formatRate(scale * 100)
+        this.note(
+          pos,
+          spills
+            ? `石臼からは、先の枠の物が先に取り出される。先の枠の物がたまるので、${label} は、できる数の ${percent}% しか出てこない。中にあふれた物は消える`
+            : `一緒にできる物の先が追いつかず、たまって機械が遅くなる。${label} のできる数は ${percent}% に減る`,
+        )
+      }
+      return none ? [] : [{ ...o, rate: o.rate * scale, made: { group: key, name, per: 1, scale, inside: true } }]
     })
-  }
-
-  /** 一緒にできた物の、先へ進めた割合（TP-JAM-BYPRODUCT）。自分も通る場所で残った分は、自分もそこで減るので数えない */
-  slowdowns(): Slowdowns {
-    const share = (own: MadeRecord, other: MadeRecord): number => {
-      const left = [...other.left].reduce((sum, [pos, n]) => ({ all: sum.all + n, own: sum.own + (own.left.has(pos) ? n : 0) }), { all: 0, own: 0 })
-      const reached = other.rate - left.own
-      return reached > EPSILON ? (other.rate - left.all) / reached : 1
-    }
-    return new Map([...this.made].map(([group, records]) => [group, new Map([...records].map(([name, own]) => [name, Math.min(1, ...[...records.values()].filter((o) => o !== own).map((o) => share(own, o)))]))]))
   }
 
   /** from からベルトの区間 seg へ、次の物を載せられるまでの tick（TP-BELT-ENTRY） */
@@ -1616,9 +1626,10 @@ class ItemTracer {
     if (limited) this.reportLimit(pos, limit)
     rec.capacityPerMinute = limited ? limit.perMinute : FLUID_PROCESS_PER_MINUTE
     rec.capacitySource = limited ? weakerSource(proc.choice.duration.source, limit.source) : proc.choice.duration.source
-    const room = rec.capacityPerMinute / 60 - rec.processedRate
+    const capacity = rec.capacityPerMinute / 60
+    const room = capacity - rec.processedRate
     const processed = Math.max(0, Math.min(flow.rate, room))
-    const went = this.passed(pos, flow, processed, room)
+    const went = this.passed(pos, flow, processed, room, capacity)
     rec.processedRate += processed
     if (processed <= EPSILON) return []
     const source = weakerSource(flow.source, rec.capacitySource)
@@ -1632,7 +1643,7 @@ class ItemTracer {
     } else {
       rec.recipes.push({ type: proc.type, ...inputOf(flow), ...assemblyOf(step), choice: proc.choice, outputs: kept.map((o) => ({ ...o })) })
     }
-    return this.madeAt(pos, proc.recipe.id, kept, processed, went)
+    return this.madeAt(pos, proc.recipe.id, kept, processed, went, true)
   }
 
   /**
@@ -2899,7 +2910,7 @@ class ItemTracer {
       // 最初を優先（TP-ARM-SELECT）なら、受け取る点のうち並びの最初へ全部
       for (const dep of arm.select === ARM_PREFER_FIRST ? targets.slice(0, 1) : targets) {
         const motion = arcPath(blockCenter(pos), over, blockCenter(dep), ticks / TICKS_PER_SECOND)
-        dests.push({ to: dep, face: null, via: arm.pos, from: arm.pos, carry: { seconds: motion.seconds, motion, moveFrom: pos }, load: { name: '機械アーム', amount: STACK_SIZE, ticks: armRoundTripTicks(this.rpm(arm.pos))! } })
+        dests.push({ to: dep, face: null, via: arm.pos, from: arm.pos, carry: { seconds: motion.seconds, motion, moveFrom: pos }, load: { name: ARM_NAME, amount: STACK_SIZE, ticks: armRoundTripTicks(this.rpm(arm.pos))! } })
       }
     }
     return dests
@@ -3156,7 +3167,7 @@ class ItemTracer {
     const capacityPerSecond = rec.capacityPerMinute === null ? Infinity : rec.capacityPerMinute / 60
     const room = capacityPerSecond - rec.processedRate
     const processed = Math.max(0, Math.min(flow.rate, room))
-    const went = this.passed(pos, flow, processed, room)
+    const went = this.passed(pos, flow, processed, room, capacityPerSecond)
     rec.processedRate += processed
     if (processed <= EPSILON) return null
     // 物の流れの表示で、処理する1回分だけ止まる
@@ -3182,7 +3193,7 @@ class ItemTracer {
       return null
     }
     const lump = this.lumpAfter(machine, flow)
-    const flows = this.madeAt(pos, recipe.id, outs, processed, went)
+    const flows = this.madeAt(pos, recipe.id, outs, processed, went, recipe.results[0]!.chance >= 1)
     return lump === undefined ? flows : flows.map((o) => ({ ...o, lump: Math.min(STACK_SIZE, lump * lumpOf(recipe, o.item)) }))
   }
 
@@ -3702,11 +3713,11 @@ function weakest(sources: readonly Provenance[]): Provenance {
 
 // ---- 小さな関数 ----
 
+/** 機械アームは、先の枠の物を置けなければ後ろの枠の物を取る（6.0）。取り出すものとして、物ごとに分けて数える（TP-JAM-BYPRODUCT） */
+const ARM_NAME = '機械アーム'
 const BELT_SLOPES = new Set(['horizontal', 'upward', 'downward'])
 const FUNNELS = new Set(['create:andesite_funnel', 'create:brass_funnel'])
 const BELT_FUNNELS = new Set(['create:andesite_belt_funnel', 'create:brass_belt_funnel'])
-/** Create のブロックのうち、ただの入れ物とみなすもの */
-const CREATE_INVENTORIES = new Set(['create:item_vault'])
 
 const ALL_OFFSETS: readonly Vec3[] = [
   [0, -1, 0],

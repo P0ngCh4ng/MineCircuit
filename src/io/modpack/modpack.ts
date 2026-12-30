@@ -145,7 +145,8 @@ function installedIds(summaries: readonly JarSummary[], problems: readonly Modpa
     ...summaries.flatMap((s) => [...s.namespaces, ...s.mods.flatMap((m) => [m.modId, ...(m.provides ?? [])])]),
     ...startupNamespaces,
   ])
-  return (id) => installed.has(id.slice(0, id.indexOf(':')))
+  // namespace のない ID は、本体の物
+  return (id) => !id.includes(':') || installed.has(id.slice(0, id.indexOf(':')))
 }
 
 /** レシピの条件を当てはめるのに使うもの。complete は、タグのファイルがそろっているか。そろっていなければ、物がないタグは空かどうか分からないとする */
@@ -242,11 +243,15 @@ function registeredAfterScripts(
  */
 function withSubstitutes(r: ProcessingRecipe, substitutes: Readonly<Record<string, string>> | undefined): ProcessingRecipe {
   if (!substitutes || r.machine) return r
-  const extended = (items: string[]) => [...new Set(items.flatMap((id) => (Object.hasOwn(substitutes, id) ? [id, substitutes[id]!] : [id])))]
-  const swap = <T extends CraftingIngredient>(ing: T): T => ({ ...ing, items: extended(ing.items) })
+  const extended = (items: string[], keep: ReadonlySet<string> = new Set()) => [...new Set(items.flatMap((id) => (Object.hasOwn(substitutes, id) && !keep.has(id) ? [id, substitutes[id]!] : [id])))]
+  const swap = <T extends CraftingIngredient>(ing: T): T => (ing.exact ? ing : { ...ing, items: extended(ing.items) })
+  // 代わりの物を足さない印のある材料だけに出てくる物
+  const all = [...(r.ingredients ?? []), ...(r.grid?.ingredients ?? []), ...(r.grid?.rows ?? []).flat()].flatMap((ing) => ing ?? [])
+  const open = new Set(all.filter((ing) => !ing.exact).flatMap((ing) => ing.items))
+  const exact = new Set(all.filter((ing) => ing.exact).flatMap((ing) => ing.items.filter((id) => !open.has(id))))
   return {
     ...r,
-    items: extended(r.items),
+    items: extended(r.items, exact),
     ...(r.ingredients ? { ingredients: r.ingredients.map(swap) } : {}),
     ...(r.grid ? { grid: { ...r.grid, rows: r.grid.rows?.map((row) => row.map((c) => c && swap(c))) ?? null, ingredients: r.grid.ingredients.map(swap) } } : {}),
     ...(r.sequence ? { sequence: r.sequence.map((s) => withSubstitutes(s, substitutes)) } : {}),
@@ -382,9 +387,10 @@ export class Modpack {
     // 登録にない物を書いたレシピは、ゲームが読めずに捨てる（TP-RECIPE-UNKNOWN-ITEM）。スクリプトが物を置き換えることがあるので、スクリプトのあとに調べる
     const installed = installedIds(summaries, problems, startupNamespaces)
     const itemData = modpackItemData(vanilla, summaries, kubejsRecipes?.itemData, dataPacks)
+    const substitutes = itemData.substitutes && Object.assign({}, ...Object.values(itemData.substitutes)) as Record<string, string> | undefined
     const recipes = conditional
       .filter((r) => [...r.items, ...r.results.map((x) => x.item)].every(installed))
-      .map((r) => withSubstitutes(asCrafting(r), itemData.substitutes))
+      .map((r) => withSubstitutes(asCrafting(r), substitutes))
     const blockTags = flattenItemTags(sources.blockTags, complete)
     this.worlds = dataPacks?.worlds ?? []
     this.world = dataPacks?.world ?? null
