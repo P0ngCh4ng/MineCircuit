@@ -13,6 +13,8 @@ import {
   orderChoiceText,
   recipeFileReadOrder,
   resourceLocationHash,
+  recipeTableVersion,
+  RecipeVariesIssues,
   unknownOrder,
 } from './recipeOrder'
 
@@ -64,10 +66,10 @@ describe('gameRecipeOrder', () => {
   })
 
   it('[TP-RECIPE-ORDER] 1つ以下ならそのまま。Modpack に順を決める値がなければ名前順で、文は前のまま', () => {
-    expect(gameRecipeOrder(null, [a])).toEqual({ recipes: [a], known: true, reason: null })
-    expect(gameRecipeOrder(book(undefined), [])).toEqual({ recipes: [], known: true, reason: null })
+    expect(gameRecipeOrder(null, [a])).toEqual({ recipes: [a], known: true, reason: null, varies: [] })
+    expect(gameRecipeOrder(book(undefined), [])).toEqual({ recipes: [], known: true, reason: null, varies: [] })
     const none = gameRecipeOrder(book(undefined), [b, a])
-    expect(none).toEqual({ recipes: [a, b], known: false, reason: null })
+    expect(none).toEqual({ recipes: [a, b], known: false, reason: null, varies: [] })
     expect(orderChoiceText(none)).toBe('ID の名前順で最初の pack:milling/a を使った')
     expect(orderChoiceText(none, '前の文')).toBe('前の文')
   })
@@ -225,5 +227,53 @@ describe('gameRecipeOrder（同じ入れ物の中の順。#334）', () => {
     expect(gameRecipeOrder(book(info), [recipe(keys[0]!), recipe(keys[1]!)]).reason).toBe(
       '表の1つの入れ物に 9 つ以上集まり、入れた順で表の大きさが変わる',
     )
+  })
+})
+
+describe('起動ごとに変わりうる順（TP-RECIPE-VARIES）', () => {
+  // `an` と `c0` は String.hashCode が同じなので、いつも同じ入れ物に入る
+  const [an, c0, bAn, bC0] = ['p:an', 'p:c0', 'p:an_an', 'p:an_c0'].map((id) => recipe(id)) as [ProcessingRecipe, ProcessingRecipe, ProcessingRecipe, ProcessingRecipe]
+  const scripts = { files: 1, added: 2, removed: 0, replaced: 0, unsupported: [], errors: [], failed: null }
+  const v121 = (files: string[]): RecipeOrderInfo => ({ minecraft: '1.21.1', kubejs: true, files: 3000, ids: files })
+
+  it('[TP-RECIPE-VARIES] 1.21.1 の KubeJS：同じ入れ物の、ファイルどうし・スクリプトどうしは変わる。ファイルとスクリプトなら、ファイルが先', () => {
+    const both = gameRecipeOrder(book(v121(['p:an', 'p:c0']), [], { scripts }), [c0, an])
+    expect(both.known).toBe(false)
+    expect(both.varies.map((r) => r.id)).toEqual(['p:an', 'p:c0'])
+    expect(gameRecipeOrder(book(v121([]), [], { scripts }), [c0, an]).varies).toHaveLength(2)
+    const mixed = gameRecipeOrder(book(v121(['p:c0']), [], { scripts }), [an, c0])
+    expect(mixed).toMatchObject({ known: true, reason: null, varies: [] })
+    expect(ids(mixed)).toEqual(['p:c0', 'p:an'])
+    // ファイルが2つ以上なら、その中で変わる
+    const three = gameRecipeOrder(book(v121(['p:an_an', 'p:c0_an']), [], { scripts }), [bAn, bC0, recipe('p:c0_an')])
+    expect(three.varies.map((r) => r.id)).toEqual(['p:an_an', 'p:c0_an'])
+  })
+
+  it('[TP-RECIPE-VARIES] 1.18.2 の KubeJS・ID の一覧がない・レシピを変えるスクリプトがないなら、分からないだけ', () => {
+    const only = (order: RecipeOrderInfo, extra: Partial<RecipeBook> = { scripts }) =>
+      expect(gameRecipeOrder(book(order, [an, c0], extra), [an, c0])).toMatchObject({ known: false, varies: [], reason: expect.stringContaining('同じ入れ物') as string })
+    only({ ...v121(['p:an', 'p:c0']), minecraft: '1.18.2' })
+    only({ minecraft: '1.21.1', kubejs: true, files: 3000 })
+    only(v121(['p:an', 'p:c0']), {})
+    only(v121(['p:an', 'p:c0']), { scripts: { ...scripts, added: 0 } })
+  })
+
+  it('一覧の作り方を調べてある版', () => {
+    expect(['1.18.2', '1.21', '1.21.1', '1.21.2', '1.20.1', '2.18', null, undefined].map(recipeTableVersion)).toEqual(['1.18', '1.21.1', '1.21.1', null, null, null, null, null])
+  })
+
+  it('[TP-RECIPE-VARIES] 問題：できる物が違うときだけ、同じ機械・同じ材料で1つ。できる物の書き方', () => {
+    const made = (id: string, results: ProcessingRecipe['results'], fluidResults?: string[]): ProcessingRecipe => ({ ...recipe(id), results, ...(fluidResults ? { fluidResults } : {}) })
+    const x = made('a:x', [{ item: 'a:x', count: 2, chance: 1 }, { item: 'a:y', count: 1, chance: 0.125 }], ['a:lava'])
+    const none = made('a:none', [])
+    const issues = new RecipeVariesIssues()
+    issues.add(undefined, 'a:in', [0, 0, 0])
+    issues.add([x, { ...x, id: 'a:x2' }], 'a:in', [0, 0, 0])
+    expect(issues.list()).toEqual([])
+    issues.add([x, none], 'a:in', [0, 0, 0])
+    issues.add([x, none], 'a:in', [0, 0, 0])
+    issues.add([x, none], 'a:other', [0, 0, 0])
+    expect(issues.list()).toHaveLength(2)
+    expect(issues.list()[0]).toMatchObject({ pos: [0, 0, 0], severity: 'warning', message: expect.stringContaining('（a:x ×2・a:y（12.5%）・a:lava / なし）') as string })
   })
 })

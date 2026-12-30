@@ -32,6 +32,8 @@ export interface SeqStep {
   readonly written: RecipeResult | undefined
   /** 合う組み立て工程が2つ以上あったときの仮定の文。なければ null */
   readonly tie: string | null
+  /** どの組み立て工程になるかがサーバーの起動ごとに変わりうる候補（TP-RECIPE-VARIES）。変わらなければ空 */
+  readonly varies: readonly ProcessingRecipe[]
 }
 
 /** 繰り返しの数 */
@@ -118,5 +120,6 @@ export function sequencedStep(
     variant: done ? undefined : seqVariant(a.recipe.id, next),
     written: stepRecipe.results[0],
     tie,
+    varies: order.varies,
   }
 }

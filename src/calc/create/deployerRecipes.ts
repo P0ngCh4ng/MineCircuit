@@ -21,6 +21,8 @@ export interface DeployerPick {
   readonly recipe: ProcessingRecipe
   /** 合うレシピが2つ以上あったときの仮定の文。なければ null */
   readonly tie: string | null
+  /** どれになるかがサーバーの起動ごとに変わりうる候補（TP-RECIPE-VARIES）。変わらなければ空 */
+  readonly varies: readonly ProcessingRecipe[]
   /** 組み立て工程の段のレシピなら、その段（TP-SEQ-STEP） */
   readonly step?: SeqStep
 }
@@ -36,7 +38,7 @@ function first(kind: DeployerRecipeKind, matches: ProcessingRecipe[], item: stri
   if (!recipe) return null
   const tie =
     matches.length > 1 ? `デプロイヤーの下の物 ${item} と手の物 ${held} に合うレシピが ${matches.length} つあるので、${orderChoiceText(order)}` : null
-  return { kind, recipe, tie }
+  return { kind, recipe, tie, varies: order.varies }
 }
 
 /**

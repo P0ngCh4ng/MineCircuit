@@ -5,6 +5,8 @@
 // Java の HashMap（JDK 17・21 で同じ）の入れ方（9 つ以上集まったときの木、表を大きくしたときの分け方）と同じ動きになるように組んで決める（#334）。
 // ここには Mod の名前を出さない。
 
+import type { Vec3 } from '../domain/vec3'
+import type { CalcIssue } from './calcPlugin'
 import { SCRIPT_RECIPE_ID_PREFIX, type ProcessingRecipe, type RecipeBook, type RecipeOrderInfo } from '../io/modpack/recipes'
 
 /** ゲームがレシピを探す順に並べた結果 */
@@ -15,6 +17,11 @@ export interface RecipeOrder {
   readonly known: boolean
   /** 順が分からない理由。Modpack に順を決める値がない（書類の手で作ったレシピなど）なら null */
   readonly reason: string | null
+  /**
+   * 最初になるレシピがサーバーの起動ごとに変わりうるとき、その候補（2つ以上。TP-RECIPE-VARIES）。
+   * 決まっているが、アプリには分からない（known が false）だけなら空
+   */
+  readonly varies: readonly ProcessingRecipe[]
 }
 
 /** Java の `String.hashCode`（UTF-16 の単位ごとに 31 倍して足す。32bit で桁あふれ） */
@@ -267,7 +274,7 @@ function byId(a: ProcessingRecipe, b: ProcessingRecipe): number {
 
 /** 順が分からないときの結果（ID の名前順） */
 export function unknownOrder(candidates: readonly ProcessingRecipe[], reason: string | null): RecipeOrder {
-  return { recipes: [...candidates].sort(byId), known: false, reason }
+  return { recipes: [...candidates].sort(byId), known: false, reason, varies: [] }
 }
 
 /** 作業台のレシピの種類（ゲームでは、読まない特別な種類も同じ `minecraft:crafting` の表に入る） */
@@ -280,6 +287,15 @@ function versionParts(version: string): number[] {
   return version.split('.').map(Number)
 }
 
+/** レシピの一覧の作り方を調べてある版（1.18 と、1.21・1.21.1）。ほかの版と、版が分からないときは null */
+export function recipeTableVersion(minecraft: string | null | undefined): '1.18' | '1.21.1' | null {
+  if (!minecraft) return null
+  const [major, minor, patch = 0] = versionParts(minecraft)
+  if (major !== 1) return null
+  if (minor === 18) return '1.18'
+  return minor === 21 && patch <= 1 ? '1.21.1' : null
+}
+
 /** 探す表の作り方 */
 interface RecipeTable {
   /** 表の大きさ */
@@ -288,6 +304,8 @@ interface RecipeTable {
   readonly keys: readonly string[]
   /** 同じ入れ物の中の順が分からない理由。分かれば null（すべてのレシピの ID と入れた順が分かる） */
   readonly sameBucket: string | null
+  /** 表を空にして、ファイルのレシピ、スクリプトが足したレシピの順に、それぞれ並列に入れ直した（1.21.1 の KubeJS。TP-RECIPE-VARIES） */
+  readonly refilled?: boolean
 }
 
 /** 探す表。分からなければ理由 */
@@ -295,10 +313,8 @@ function recipeTable(book: RecipeBook, candidates: readonly ProcessingRecipe[]):
   const info = book.order!
   if (info.minecraft === null) return 'Minecraft の版が分からない'
   if (info.files === null) return 'Minecraft 本体の jar を読めていないので、レシピの数が分からない'
-  const [major, minor, patch = 0] = versionParts(info.minecraft)
-  const v118 = major === 1 && minor === 18
-  const v121 = major === 1 && minor === 21 && patch <= 1
-  if (!v118 && !v121) return `Minecraft ${info.minecraft} の順は調べていない`
+  const version = recipeTableVersion(info.minecraft)
+  if (version === null) return `Minecraft ${info.minecraft} の順は調べていない`
   const fileIds = info.ids ?? []
   // KubeJS がなければ、すべてのレシピのファイルを読む順に1つの表に入れた並び（1.18.2・1.21.1 とも）
   if (!info.kubejs) {
@@ -306,13 +322,16 @@ function recipeTable(book: RecipeBook, candidates: readonly ProcessingRecipe[]):
     return { capacity: hashMapCapacity(info.files), keys: fileIds, sameBucket }
   }
   if (book.scriptsChangeRecipes) return 'KubeJS のスクリプトを動かしていないので、レシピの数が分からない'
-  if (v121) {
+  if (version === '1.21.1') {
     // 1.21.1 の KubeJS は、表を空にしてから入れ直す（大きさは小さくならない）。入れ直す順は、並列に集めた表の順で決まらない
-    const final = info.files - (book.scripts?.removed ?? 0) + (book.scripts?.added ?? 0)
+    const { added = 0, removed = 0, replaced = 0 } = book.scripts ?? {}
+    const final = info.files - removed + added
     return {
       capacity: hashMapCapacity(Math.max(info.files, final)),
       keys: fileIds,
       sameBucket: 'KubeJS は表を空にして、並列に集めたレシピを入れ直すので、入れた順が決まらない',
+      // レシピを変えるスクリプトがなければ、KubeJS は表を入れ直さない
+      refilled: info.ids !== undefined && added + removed + replaced > 0,
     }
   }
   // 1.18.2 の KubeJS は、種類ごとの表を作り直す。大きさはその種類のレシピの数で決まる。入れる順は、すべてのレシピの表
@@ -344,7 +363,7 @@ function fileTableOrder(info: RecipeOrderInfo, ids: readonly string[]): Readonly
  * 順が分からなければ ID の名前順にして、理由を付ける。1つ以下なら、そのまま分かったものとする
  */
 export function gameRecipeOrder(book: RecipeBook | null, candidates: readonly ProcessingRecipe[]): RecipeOrder {
-  if (candidates.length <= 1) return { recipes: [...candidates], known: true, reason: null }
+  if (candidates.length <= 1) return inOrder([...candidates])
   if (!book?.order) return unknownOrder(candidates, null)
   const script = candidates.find((r) => r.id.startsWith(SCRIPT_RECIPE_ID_PREFIX))
   if (script) return unknownOrder(candidates, `${script.id} は KubeJS のスクリプトが ID を決めずに足したレシピで、ゲームでの ID（中身から作る）が分からない`)
@@ -356,7 +375,7 @@ export function gameRecipeOrder(book: RecipeBook | null, candidates: readonly Pr
     const index = fileTableOrder(info, info.ids!)
     const missing = candidates.find((r) => !index.has(r.id))
     if (missing) return unknownOrder(candidates, `${missing.id} がレシピのファイルの一覧にない`)
-    return { recipes: [...candidates].sort((a, b) => index.get(a.id)! - index.get(b.id)!), known: true, reason: null }
+    return inOrder([...candidates].sort((a, b) => index.get(a.id)! - index.get(b.id)!))
   }
   const capacity = table.capacity
   if (capacity < MIN_TREEIFY_CAPACITY && largestBucket(table.keys, capacity) > 8) {
@@ -365,10 +384,51 @@ export function gameRecipeOrder(book: RecipeBook | null, candidates: readonly Pr
   const keyed = [...candidates].sort(byId).map((r) => ({ r, bucket: hashMapBucket(resourceLocationHash(r.id), capacity) }))
   keyed.sort((a, b) => a.bucket - b.bucket)
   const [first, second] = [keyed[0]!, keyed[1]!]
-  if (first.bucket === second.bucket) {
-    return unknownOrder(candidates, `${first.r.id} と ${second.r.id} が表の同じ入れ物に入り、その中の順が分からない（${table.sameBucket}）`)
+  const recipes = keyed.map((k) => k.r)
+  if (first.bucket !== second.bucket) return inOrder(recipes)
+  const unknown = unknownOrder(candidates, `${first.r.id} と ${second.r.id} が表の同じ入れ物に入り、その中の順が分からない（${table.sameBucket}）`)
+  if (!table.refilled) return unknown
+  // ファイルのレシピを全部入れてから、スクリプトが足したレシピを入れる。同じ組の中の順は、並列の処理の進み方で変わる
+  const head = keyed.filter((k) => k.bucket === first.bucket).map((k) => k.r)
+  const files = head.filter((r) => info.ids!.includes(r.id))
+  const varies = files.length > 0 ? files : head
+  if (varies.length > 1) return { ...unknown, varies }
+  return inOrder([varies[0]!, ...recipes.filter((r) => r !== varies[0])])
+}
+
+/** ゲームの順が分かったときの結果 */
+function inOrder(recipes: ProcessingRecipe[]): RecipeOrder {
+  return { recipes, known: true, reason: null, varies: [] }
+}
+
+/** できる物の書き方（`minecraft:lava`、`minecraft:gravel ×2（50%）`）。できる物がなければ「なし」 */
+function resultText(recipe: ProcessingRecipe): string {
+  const items = recipe.results.map((r) => `${r.item}${r.count === 1 ? '' : ` ×${r.count}`}${r.chance === 1 ? '' : `（${Math.round(r.chance * 1000) / 10}%）`}`)
+  return [...items, ...(recipe.fluidResults ?? [])].join('・') || 'なし'
+}
+
+/**
+ * どのレシピになるかがサーバーの起動ごとに変わりうる機械の「問題」（TP-RECIPE-VARIES）。
+ * できる物が同じなら載せない。同じ機械・同じ材料では1つだけ
+ */
+export class RecipeVariesIssues {
+  private readonly issues = new Map<string, CalcIssue>()
+
+  /** 位置 pos の機械で、material（材料の ID か、材料の説明）に合うレシピのうち varies（RecipeOrder.varies）のどれになるかが変わる */
+  add(varies: readonly ProcessingRecipe[] | undefined, material: string, pos: Vec3): void {
+    const results = [...new Set((varies ?? []).map(resultText))]
+    const key = `${pos.join(',')}|${material}`
+    if (results.length < 2 || this.issues.has(key)) return
+    this.issues.set(key, {
+      pos: [pos[0], pos[1], pos[2]],
+      severity: 'warning',
+      message: `${material.replace(/([!-~])$/, '$1 ')}に合うレシピが${varies!.length}つあり、どれになるかはサーバーを起動するたびに変わることがあります（${results.join(' / ')}）。1つを残してほかのレシピを消すか、材料を変えてください。`,
+    })
   }
-  return { recipes: keyed.map((k) => k.r), known: true, reason: null }
+
+  list(): CalcIssue[] {
+    return [...this.issues.values()]
+  }
 }
 
 /**

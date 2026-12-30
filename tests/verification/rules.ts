@@ -242,6 +242,10 @@ export const RULES: Readonly<Record<string, Rule>> = {
     'Minecraft 1.18.2・1.21.1 の RecipeManager（apply・getRecipeFor・getAllRecipesFor・getRecipesFor・getRecipes）・SimpleJsonResourceReloadListener・ResourceLocation（hashCode・compareTo）・MultiPackResourceManager.listResources、Java の HashMap（JDK 17・21 の putVal・resize・treeifyBin・TreeNode。JDK の HashMap と並びを比べた）、KubeJS 1802（RecipeManagerMixin・RecipeEventJS.post）と 2101（RecipesKubeEvent）。利用者の PC の jar のクラスファイルを読んだ',
     ABD,
   ),
+  'TP-RECIPE-VARIES': tp(
+    'Minecraft 1.18.2 の RecipeManager.getRecipes（HashSet）、Create 0.5.1-f・6.0.10 の BasinOperatingBlockEntity.getMatchingRecipes・RecipeFinder、6.0.10 の RecipeTrie・IntArrayTrie、KubeJS 1802 の RecipeEventJS.post と 2101 の RecipesKubeEvent（applyChanges・takeId）。サーバーの jar のクラスファイルを読み、サーバーを何回も起動して比べた',
+    ABD,
+  ),
   'TP-RECIPE-FALLBACK': tpApp('このアプリの仮定（初期値は MillstoneBlockEntity・CrushingWheelControllerBlockEntity・SawBlockEntity・MechanicalMixerBlockEntity）'),
   'TP-RECIPE-NO-PACK': tpApp('このアプリの仮定（Modpack なし）'),
   // 機械が処理を始める条件（#283）
