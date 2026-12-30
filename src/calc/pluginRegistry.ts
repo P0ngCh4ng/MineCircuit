@@ -71,6 +71,15 @@ export class PluginRegistry {
     return null
   }
 
+  /** state の代わりに書き出す状態。最初に答えたプラグインのもの。どれも答えなければ null */
+  exportState(state: BlockState): BlockState | null {
+    for (const p of this.plugins.values()) {
+      const r = p.exportState?.(state) ?? null
+      if (r) return r
+    }
+    return null
+  }
+
   /** つなぐツール。プラグインの順に並べる（#266） */
   connectTools(): ConnectToolDef[] {
     return [...this.plugins.values()].flatMap((p) => p.connectTools ?? [])

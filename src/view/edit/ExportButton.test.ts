@@ -207,11 +207,26 @@ describe('exportMessages', () => {
     expect(exportNotices(summary, '足りない')).toEqual(['足りない'])
   })
 
+  it('キャノンで置けない軸は、ファイルの中だけで替えて、替えたことを出す', async () => {
+    const session = createDocumentSession()
+    session.setBlueprint(blueprintFixture({ size: [1, 1, 1], name: 'engine.nbt' }).place([0, 0, 0], 'create:powered_shaft', { axis: 'x' }).toBlueprint())
+    const sink = new MemoryFileSink()
+    const { sink: watched, saved } = watchSave(sink)
+    const wrapper = mountWith(session, watched)
+    await wrapper.find('[data-action="export"]').trigger('click')
+    await saved
+    await flushPromises()
+    const reread = await readBlueprint('engine.nbt', sink.files.get('engine.nbt') ?? new Uint8Array())
+    expect(reread.get([0, 0, 0])?.key).toBe('create:shaft[axis=x]')
+    expect(session.current.value?.blueprint.get([0, 0, 0])?.key).toBe('create:powered_shaft[axis=x]')
+    expect(wrapper.find('[data-testid="export-message"]').text()).toContain('create:powered_shaft（1 個）は、スキーマティキャノンで置けないので、create:shaft に替えました。')
+  })
+
   it('結果とエラーの文', () => {
-    expect(exportResultMessage({ status: 'cancelled', fileName: 'a.nbt', byteLength: 10 })).toBe(
+    expect(exportResultMessage({ status: 'cancelled', fileName: 'a.nbt', byteLength: 10, replaced: [] })).toBe(
       '書き出しをやめました。ファイルは保存していません。',
     )
-    expect(exportResultMessage({ status: 'saved', fileName: 'a.nbt', byteLength: 3000 })).toBe('"a.nbt"（3 KB）を書き出しました。')
+    expect(exportResultMessage({ status: 'saved', fileName: 'a.nbt', byteLength: 3000, replaced: [] })).toBe('"a.nbt"（3 KB）を書き出しました。')
     expect(exportErrorMessage(new BlueprintWriteError('一致しませんでした。'))).toBe('一致しませんでした。')
   })
 })

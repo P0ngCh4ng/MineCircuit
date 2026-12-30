@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { planBeltConnection } from '../../src/calc/create/createBeltConnector'
+import { createExportState } from '../../src/calc/create/createStressPlugin'
 import { transformCreateBlockEntity, transformCreateState } from '../../src/calc/create/createTransform'
 import { BlockState } from '../../src/domain/blockState'
 import type { Blueprint } from '../../src/domain/blueprint'
@@ -16,6 +17,7 @@ import { replaceCells } from '../../src/edit/editCommand'
 import { EditHistory } from '../../src/edit/editHistory'
 import { transformRegion } from '../../src/edit/regionTransform'
 import { transformVanillaState } from '../../src/edit/stateTransform'
+import { replaceForExport } from '../../src/io/writers/replaceForExport'
 import { NbtBlueprintWriter } from '../../src/io/writers/nbtBlueprintWriter'
 import { blueprintFixture } from '../fixtures/blueprintFixture'
 import { motor, W } from '../fixtures/create/rigHelpers'
@@ -100,11 +102,11 @@ function source({ name, modern, dataVersion }: (typeof VERSIONS)[number]): { bp:
     .place([15, 1, 10], 'create:steam_engine', { face: 'wall', facing: 'south', ...W })
     .place([15, 1, 12], 'create:shaft', { axis: 'x', ...W })
   watch([15, 1, 12], 'create:shaft', ['EnginePos', 'id'])
-  // 保存された powered_shaft の EnginePos は、軸からエンジンを引いた位置
+  // 保存された powered_shaft は、アプリの書き出しがふつうの軸に替える。印刷すると、エンジンが元に戻す
   fx.place([6, 1, 9], 'create:fluid_tank', { bottom: 'true', top: 'true', shape: 'window', light_level: '0' }, nbt.compound({ id: nbt.string('create:fluid_tank'), Size: nbt.int(1), Height: nbt.int(1) }))
     .place([6, 1, 10], 'create:steam_engine', { face: 'wall', facing: 'south', ...W })
     .place([6, 1, 12], 'create:powered_shaft', { axis: 'x', ...W }, nbt.compound({ id: nbt.string('create:powered_shaft'), Direction: nbt.int(1), EnginePos: rel([0, 0, 2]), EnginePower: nbt.float(0) }))
-  watch([6, 1, 12], 'create:powered_shaft', ['EnginePos'])
+  watch([6, 1, 12], 'create:powered_shaft', ['EnginePos', 'id'])
 
   // 回っている軸。Source は隣の動力のワールド座標
   const turning = (from: Vec3) => nbt.compound({ id: nbt.string('create:simple_kinetic'), Speed: nbt.float(64), Source: world(from) })
@@ -140,6 +142,8 @@ function source({ name, modern, dataVersion }: (typeof VERSIONS)[number]): { bp:
 const ROTATIONS = ['NONE', 'CLOCKWISE_90', 'CLOCKWISE_180', 'COUNTERCLOCKWISE_90'] as const
 const MIRRORS: readonly (readonly [MirrorAxis, string])[] = [['none', 'NONE'], ['x', 'FRONT_BACK'], ['z', 'LEFT_RIGHT']]
 
+const written = (bp: Blueprint) => new NbtBlueprintWriter().write(replaceForExport(bp, createExportState).blueprint)
+
 const cellsOf = (bp: Blueprint): { pos: Vec3; state: string }[] => {
   const out: { pos: Vec3; state: string }[] = []
   for (let y = 0; y < bp.size[1]; y++) bp.forEachInLayer(y, (pos, state) => void out.push({ pos: [...pos], state: state.key }))
@@ -153,7 +157,7 @@ describe('回した生データの書き出し', () => {
       const dir = join(OUT, v.name)
       if (OUT) {
         mkdirSync(dir, { recursive: true })
-        writeFileSync(join(dir, 'source.nbt'), await new NbtBlueprintWriter().write(source(v).bp))
+        writeFileSync(join(dir, 'source.nbt'), await written(source(v).bp))
       }
       for (const [mirror, mirrorName] of MIRRORS) {
         for (const [q, rotation] of ROTATIONS.entries()) {
@@ -170,7 +174,7 @@ describe('回した生データの書き出し', () => {
           const moved = watched.map((w) => ({ ...w, from: w.pos, pos: addVec3(transformVector(t, w.pos), shift) }))
           for (const w of moved) expect(bp.get(w.pos)?.id.toString()).toBe(w.id)
           const file = `case-${cases.length}.nbt`
-          if (OUT) writeFileSync(join(dir, file), await new NbtBlueprintWriter().write(bp))
+          if (OUT) writeFileSync(join(dir, file), await written(bp))
           cases.push({ file, rotation, mirror: mirrorName, shift, size: bp.size, cells: cellsOf(bp), watched: moved })
         }
       }

@@ -228,6 +228,7 @@ class NbtBlueprintWriter implements BlueprintWriter {}
 - 一番上の階層は、読み込んだときの生データ（`extra`）を元にする。`size`・`palette`・`blocks` だけを作り直し、`entities`・`DataVersion`・Modが足した項目はそのまま残す
 - パレットは、使っている状態だけで作り直す
 - 既存ブロックの生データ（nbt）はそのまま書く。新しく置いたブロックには書かない
+- ゲームのスキーマティキャノンで置けないブロックは、ファイルの中だけで置けるブロックに替える（`replaceForExport`。何を替えるかは `CalcPlugin.exportState` が答える）。Create は `powered_shaft`（蒸気エンジンが回している軸）を `shaft` に替える。向きと水浸しは残し、生データは付けない。エンジンが置いたあとに元のブロックへ変え、生データも入れ直す。開いている設計図は変えず、替えた数を書き出しの結果に出す
 - 書き出した直後に読み直し、ブロックの配置と状態が元と一致するか確かめる。一致しなければ保存しない
 - 新規作成の設計図は `DataVersion` を持たないので、対象のModpackのバージョンから決める。Modpackがなければ利用者に選んでもらう
   - 新規作成の画面で Minecraft のバージョンを選び、その正式版の `DataVersion` を設計図に入れる（`domain/minecraftVersion.ts` の一覧）。書き出しではそれを書く
@@ -866,6 +867,7 @@ Mod の場所を import してよいのは、Mod の場所の中と、次の登�
 | --- | --- | --- |
 | 置くときの向き・置けるか・置き方の補助・足りない状態・基本の部品・範囲の回転と反転 | `CalcPlugin` の `orientForPlacement` ほか（上） | `view/edit/placementRules.ts` が `PluginRegistry` に聞く |
 | 画面から変えられる設定 | `CalcPlugin.blockSettings(state)` → `BlockSettings \| null` | 右パネルの設定（`BlockSettingsEditor`）。`PluginRegistry.blockSettings` に聞く |
+| 書き出すときに替えるブロック | `CalcPlugin.exportState(state)` → `BlockState \| null` | 書き出し（`ExportButton`）。`PluginRegistry.exportState` に聞く |
 | つなぐツール | `CalcPlugin.connectTools`（`ConnectToolDef[]`） | ツールバー。`view/tools/connectTool.ts` が共通の動きを持つ |
 | 部品のモデルの表 | `PartialModelTable`（ブロックの ID → 選び方） | `io/assets/partialModels.ts` が登録した表を引く（下の「部品のモデルの表」） |
 | 回転の色分け・力の流れ・物の流れ | `CalcResult` の `rotations`・`links`・`itemMoves` | 表示部分。Mod によらない形で渡す（`CalcRotation` の符号と段階は上） |

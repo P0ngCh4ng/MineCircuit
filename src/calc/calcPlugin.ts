@@ -228,6 +228,11 @@ export interface CalcPlugin {
    * 知らないブロックや、変えられる設定がなければ null
    */
   blockSettings?(state: BlockState): BlockSettings | null
+  /**
+   * state の代わりに .nbt へ書き出す状態（任意）。ゲームのスキーマティキャノンで置けないブロックを、置けるブロックに替える。
+   * 替えないなら null。開いている設計図は変わらない（docs/design.md「BlueprintWriter」）
+   */
+  exportState?(state: BlockState): BlockState | null
   /** つなぐツール（任意。#266）。ツールバーに足す（docs/design.md「Mod ごとのものを足す口」） */
   readonly connectTools?: readonly ConnectToolDef[]
   /** Modpack がないときの棚に出す基本の部品（任意。#162）。既定の状態と、アプリで書いた短い名前 */

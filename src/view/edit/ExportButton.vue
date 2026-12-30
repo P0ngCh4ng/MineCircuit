@@ -13,6 +13,7 @@ import { useDocumentSession } from '../document/documentSession'
 import { createBlueprintSink } from '../platform/fileAccess'
 import ModalDialog from '../shell/ModalDialog.vue'
 import { useKeyboardShortcuts } from '../tools/useKeyboardShortcuts'
+import { stateForExport } from './placementRules'
 import { exportErrorMessage, exportNotices, exportResultMessage } from './exportMessages'
 
 const props = withDefaults(defineProps<{ createSink?: () => FileSink }>(), {
@@ -63,7 +64,7 @@ async function run(): Promise<void> {
   try {
     // 書き出しの途中の変更は書き出していないので、始めたときの回数で印を付ける（#150）
     const at = doc.history.changeCount
-    const result = await exportBlueprint(doc.blueprint, props.createSink())
+    const result = await exportBlueprint(doc.blueprint, props.createSink(), { replace: stateForExport })
     if (result.status !== 'cancelled') session.markExported(doc, at)
     message.value = { text: exportResultMessage(result), error: false }
   } catch (e) {

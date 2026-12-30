@@ -31,7 +31,8 @@ export function exportNotices(summary: ExportSummary, missingModsNotice: string 
 export function exportResultMessage(result: ExportResult): string {
   if (result.status === 'cancelled') return '書き出しをやめました。ファイルは保存していません。'
   const kb = Math.max(1, Math.round(result.byteLength / 1024)).toLocaleString('ja-JP')
-  return `"${result.fileName}"（${kb} KB）を書き出しました。`
+  const replaced = result.replaced.map((r) => `${r.from}（${r.count.toLocaleString('ja-JP')} 個）は、スキーマティキャノンで置けないので、${r.to} に替えました。`)
+  return `"${result.fileName}"（${kb} KB）を書き出しました。${replaced.join('')}`
 }
 
 /** 書き出せなかったときの文 */
