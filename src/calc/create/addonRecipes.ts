@@ -30,5 +30,6 @@ export function chooseAddonRecipe(
     assumption: order.recipes.length > 1 ? `${machine.name}の材料 ${item} に合うレシピが ${order.recipes.length} つあるので、${orderChoiceText(order)}` : null,
     recipe,
     item,
+    varies: order.varies,
   }
 }

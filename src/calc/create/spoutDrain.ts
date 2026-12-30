@@ -925,6 +925,7 @@ function fromRecipes(
       assumption: null,
       recipe: match,
       item,
+      varies: order.varies,
     },
     assumption:
       matches.length > 1 ? `${machine}の材料 ${item} に合うレシピが ${matches.length} つあるので、${orderChoiceText(order)}` : null,

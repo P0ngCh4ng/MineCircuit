@@ -27,7 +27,7 @@ describe('deployerRecipe', () => {
       expect(pick?.recipe.id).toBe('x:a')
       expect(pick?.tie).toBe('デプロイヤーの下の物 minecraft:stone と手の物 minecraft:stick に合うレシピが 2 つあるので、ID の名前順で最初の x:a を使った')
     }
-    expect(deployerRecipe('minecraft:stone', 'minecraft:stick', book(a), '6.0')).toEqual({ kind: 'deploying', recipe: a, tie: null })
+    expect(deployerRecipe('minecraft:stone', 'minecraft:stick', book(a), '6.0')).toEqual({ kind: 'deploying', recipe: a, tie: null, varies: [] })
     expect(deployerRecipe('minecraft:dirt', 'minecraft:stick', book(a), '6.0')).toBeNull()
   })
 

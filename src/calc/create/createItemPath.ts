@@ -17,6 +17,8 @@ import { BLAZE_BURNER, fuelHeat, HEAT_LEVEL_NAMES, heatBelow, heatSatisfies, typ
 import { createTags, type CreateTags } from './createBlockTags'
 import { pathNumber } from './createUnverified'
 import { AssumptionLog } from '../assumptionLog'
+import { RecipeVariesIssues } from '../recipeOrder'
+import { basinOrder } from './basinOrder'
 import type { CalcIssue, CalcItemMove, CalcSummaryItem } from '../calcPlugin'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtPos, nbtString } from '../nbtValues'
 import { resolved, type Provenance } from '../provenance'
@@ -616,6 +618,8 @@ class ItemTracer {
   private readonly crafterGroups = new Map<string, { readonly final: Vec3; done: boolean }>()
   /** 物が止まる所（位置|理由 → 問題。TP-JAM） */
   private readonly jams = new Map<string, CalcIssue>()
+  /** どのレシピになるかがサーバーの起動ごとに変わりうる機械（TP-RECIPE-VARIES） */
+  private readonly varies = new RecipeVariesIssues()
   /** 落ちる物が風で流される所（TP-FALL-WIND） */
   private readonly winds = new Map<string, CalcIssue>()
   /** この計算で決まった、スパウト・ベイスンが使う液体の量（TP-PUMP-DEMAND の 3） */
@@ -755,7 +759,7 @@ class ItemTracer {
         })
       }
     }
-    issues.push(...this.jams.values(), ...this.winds.values())
+    issues.push(...this.jams.values(), ...this.winds.values(), ...this.varies.list())
     const byKey = this.records
     return {
       records,
@@ -1509,6 +1513,7 @@ class ItemTracer {
     if (match.count > 1) {
       this.env.log.add(`メカニカルクラフターの材料の並びに合うレシピが ${match.count} つあるので、${match.pick}`, final)
     }
+    this.varies.add(match.varies, 'メカニカルクラフターの材料の並び', final)
     if (match.unordered) {
       this.env.log.add('入力をつないだクラフターに2種類以上の物が届くので、並びは分からず、材料の数と種類だけでレシピを決めた', final)
     }
@@ -1598,6 +1603,7 @@ class ItemTracer {
     step?: SeqStep,
   ): Flow[] {
     if (proc.assumption) this.env.log.add(proc.assumption, pos)
+    this.varies.add(proc.choice.varies, flow.item, pos)
     if (this.env.recipes?.scriptsChangeRecipes) {
       this.env.log.add('KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない')
     }
@@ -1733,7 +1739,7 @@ class ItemTracer {
     if (isDeployer) return this.deployerAbove(mpos, base, flow, baseFrom, rpm)
     // 組み立て工程の段のレシピを先に使う（TP-SEQ-STEP。プレスは段のレシピの材料を調べない）
     const step = sequencedStep(flow.item, flow.variant, 'pressing', this.env.recipes, createVersionOf(this.env.bp))
-    const picked = step ? recipeChoice('pressing', step.recipe, flow.item, step.tie) : undefined
+    const picked = step ? recipeChoice('pressing', step.recipe, flow.item, step.tie, step.varies) : undefined
     const outs = this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom }, undefined, picked, step ?? undefined, false, this.gapOver(base))
     if (outs === null && this.record(mpos).noRecipe.includes(flow.item) && this.env.recipes) {
       // ゲームのプレスは、レシピのない物を止めない（BeltPressingCallbacks.onItemReceived の PASS。TP-PATH-NO-RECIPE）
@@ -1796,7 +1802,7 @@ class ItemTracer {
       this.env.log.add(`管で送る ${fluid} の中身が ${variants.length} 種類あるので、名前順で最初の ${itemLabel(fluid, variants[0])} が入るとした`, mpos)
     }
     const proc: FluidProcess | null = step
-      ? { type: 'filling', choice: recipeChoice('filling', step.recipe, item), recipe: step.recipe, assumption: step.tie, drained: null }
+      ? { type: 'filling', choice: recipeChoice('filling', step.recipe, item, null, step.varies), recipe: step.recipe, assumption: step.tie, drained: null }
       : fillItem(item, fluid, book, variants[0])
     if (!proc) {
       if (!book) {
@@ -1875,7 +1881,7 @@ class ItemTracer {
         const second = r.ingredients?.[1]
         return ingredientAccepts(first, flow.item, book) && second !== undefined && ingredientAccepts(second, held.id, book)
       })
-      return s ? { kind: 'deploying', recipe: s.recipe, tie: s.tie, step: s } : null
+      return s ? { kind: 'deploying', recipe: s.recipe, tie: s.tie, varies: s.varies, step: s } : null
     }
     const pick = deployerRecipe(flow.item, held.id, book, createVersionOf(this.env.bp), seq)
     if (!pick) {
@@ -1884,7 +1890,7 @@ class ItemTracer {
       return 'pass'
     }
     this.deployerUsesHeld(mpos, held, pick.recipe)
-    const choice = recipeChoice(pick.kind, pick.recipe, flow.item, pick.tie)
+    const choice = recipeChoice(pick.kind, pick.recipe, flow.item, pick.tie, pick.varies)
     return this.process(mpos, pick.kind, flow, 'deployer', rpm, { pos: base, from: baseFrom }, undefined, choice, pick.step, false, this.gapOver(base))
   }
 
@@ -2086,7 +2092,7 @@ class ItemTracer {
     const step = sequencedStep(item, flow.variant, 'cutting', book, createVersionOf(this.env.bp))
     const written = step?.written
     if (step && (!filter || (written !== undefined && this.filterPasses(filter, resultFilterItem(written), pos)))) {
-      return this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, holdAt, undefined, recipeChoice('cutting', step.recipe, item, step.tie), step)
+      return this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, holdAt, undefined, recipeChoice('cutting', step.recipe, item, step.tie, step.varies), step)
     }
     const all = machineRecipes(book, 'cutting', this.settings)
       .filter((r) => recipeAccepts(r, item, book))
@@ -2230,13 +2236,17 @@ class ItemTracer {
     if (!arriving || arriving.size < MIXED_ITEMS) return null
     const book = this.env.recipes
     const items = [...arriving.keys()]
-    const complete = machineRecipes(book, type, this.settings)
-      .filter((r) => ingredientsSupplied(r, items, book))
-      .sort(byIngredientCount)
+    const complete = basinOrder(
+      book,
+      machineRecipes(book, type, this.settings).filter((r) => ingredientsSupplied(r, items, book)),
+      items,
+    ).recipes
     const own = complete.filter((r) => recipeAccepts(r, flow.item, book))
     if (own.length === 0) return null
     const usable = complete.filter((r) => gate.reject(r) === null)
-    if (!own.some((r) => usable.includes(r))) return { shares: null, reason: gate.reject(own[0]!)! }
+    const mine = own.filter((r) => usable.includes(r))
+    if (mine.length === 0) return { shares: null, reason: gate.reject(own[0]!)! }
+    this.varies.add(basinOrder(book, mine, items).varies, flow.item, pos)
     return { shares: shareBasinItems(usable, arriving, book), arriving }
   }
 
@@ -3113,6 +3123,7 @@ class ItemTracer {
       return null
     }
     if (choice.assumption) this.env.log.add(choice.assumption, pos)
+    this.varies.add(choice.varies, flow.item, pos)
     for (const n of addon?.notes ?? []) this.env.log.add(n, pos)
     gate?.accepted(recipe)
     // デプロイヤーのレシピの2つ目の材料は手の物で、合うことを確かめてある（TP-DEPLOYER-RECIPE）
@@ -3302,6 +3313,7 @@ class ItemTracer {
       return []
     }
     if (choice.assumption) this.env.log.add(choice.assumption, pos)
+    this.varies.add(choice.varies, item, pos)
     const rec = this.record(pos)
     const source = weakerSource(flow.source, choice.duration.source)
     const outs: ItemOutput[] = []
