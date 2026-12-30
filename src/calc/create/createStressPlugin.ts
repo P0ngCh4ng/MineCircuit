@@ -1,6 +1,8 @@
 // Create の応力の計算プラグイン（docs/create-stress.md、docs/design.md「例：Createの応力プラグイン」）。
 // 輸送量と処理時間（docs/create-throughput.md）もプローブに出す。
 
+import { BlockState } from '../../domain/blockState'
+import { ResourceLocation } from '../../domain/resourceLocation'
 import type { Blueprint } from '../../domain/blueprint'
 import type { Vec3 } from '../../domain/vec3'
 import type { ScriptRunSummary } from '../../io/modpack/kubejsScripts/scriptTypes'
@@ -87,11 +89,17 @@ export function createStressPlugin(addons: readonly CreateKineticAddon[] = []): 
     placementHelper,
     completeState: completeCreateState,
     blockSettings: createBlockSettings,
+    exportState: createExportState,
     connectTools: [CREATE_BELT_TOOL],
     basicBlocks: CREATE_BASIC_BLOCKS,
     transformState: (state, t) => transformCreateState(state, t) ?? transformAddonState(addons, state, t),
     transformBlockEntity: transformCreateBlockEntity,
   }
+}
+
+/** 蒸気エンジンの軸（powered_shaft）はアイテムがなく、キャノンが置けない。ふつうの軸なら置けて、エンジンが元のブロックに変える */
+export function createExportState(state: BlockState): BlockState | null {
+  return state.id.toString() === 'create:powered_shaft' ? new BlockState(ResourceLocation.parse('create:shaft'), state.properties) : null
 }
 
 export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: readonly CreateKineticAddon[] = []): Promise<CalcResult> {

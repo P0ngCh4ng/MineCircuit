@@ -8,12 +8,15 @@ import { BlueprintReadError } from '../readers/blueprintReader'
 import { BlueprintWriteError, type BlueprintWriter } from './blueprintWriter'
 import { compareBlueprints } from './compareBlueprints'
 import { NbtBlueprintWriter } from './nbtBlueprintWriter'
+import { replaceForExport, type ExportReplacer, type ReplacedBlocks } from './replaceForExport'
 
 export interface ExportOptions {
   /** 既定は NbtBlueprintWriter */
   writer?: BlueprintWriter
   /** 保存先を選ぶ画面に最初に出す名前。省略すると exportFileName() */
   fileName?: string
+  /** 書き出すファイルの中だけで、ブロックを替える。省略すると替えない */
+  replace?: ExportReplacer
 }
 
 export interface ExportResult {
@@ -21,20 +24,24 @@ export interface ExportResult {
   fileName: string
   /** 書き出したファイルの大きさ（バイト、gzip 済み） */
   byteLength: number
+  /** 替えて書き出したブロック */
+  replaced: readonly ReplacedBlocks[]
 }
 
 /**
  * 設計図を書き出して sink に保存する。
+ * options.replace があれば、替えた写しを書き出す（bp は変えない）。
  * 書き出した直後に読み直し、配置・状態・生データ・エンティティ・知らない項目が元と一致しなければ、
  * 保存せずに BlueprintWriteError を投げる（message は画面に出せる日本語）。
  */
 export async function exportBlueprint(bp: Blueprint, sink: FileSink, options: ExportOptions = {}): Promise<ExportResult> {
   const writer = options.writer ?? new NbtBlueprintWriter()
   const fileName = options.fileName ?? exportFileName(bp.name, writer.extension)
-  const bytes = await writer.write(bp)
-  await verifyWritten(bp, bytes, writer)
+  const { blueprint, replaced } = options.replace ? replaceForExport(bp, options.replace) : { blueprint: bp, replaced: [] }
+  const bytes = await writer.write(blueprint)
+  await verifyWritten(blueprint, bytes, writer)
   const status = await sink.save(fileName, bytes)
-  return { status, fileName, byteLength: bytes.length }
+  return { status, fileName, byteLength: bytes.length, replaced }
 }
 
 /**

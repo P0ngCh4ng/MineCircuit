@@ -50,6 +50,11 @@ export function blockSettingsFor(state: BlockState): BlockSettings | null {
   return registry.blockSettings(state)
 }
 
+/** state の代わりに .nbt へ書き出す状態。替えないなら null */
+export function stateForExport(state: BlockState): BlockState | null {
+  return registry.exportState(state)
+}
+
 /** 計算プラグインのつなぐツール（#266）。ツールバーに足す */
 export function connectTools(): ConnectToolDef[] {
   return registry.connectTools()

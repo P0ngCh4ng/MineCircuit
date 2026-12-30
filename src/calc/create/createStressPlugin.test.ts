@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blueprintFixture } from '../../../tests/fixtures/blueprintFixture'
+import { blueprintFixture, state } from '../../../tests/fixtures/blueprintFixture'
 import { nbt } from '../../domain/nbt'
 import type { CalcModpack } from '../calcPlugin'
 import { MemoryFileSource } from '../../io/memoryFileSource'
@@ -363,6 +363,12 @@ describe('応力の規則の分かれ道（#237）', () => {
     expect((await loadCreateConfig(pack)).config?.path).toBe('defaultconfigs/create-server.toml')
     const noList: CalcModpack = { hasNamespace: () => true, config: pack.config }
     expect((await loadCreateConfig(noList)).config?.path).toBe('defaultconfigs/create-server.toml')
+  })
+
+  it('蒸気エンジンの軸は、書き出すときにふつうの軸へ替える。ほかは替えない', () => {
+    const registry = createBuiltinRegistry()
+    expect(registry.exportState(state('create:powered_shaft[axis=x,waterlogged=false]'))?.key).toBe('create:shaft[axis=x,waterlogged=false]')
+    expect(registry.exportState(state('create:shaft[axis=x]'))).toBeNull()
   })
 
   it('[ST-CONFIG-SEARCH] 設定ファイルが複数あれば、使ったものを仮定に載せる', async () => {
