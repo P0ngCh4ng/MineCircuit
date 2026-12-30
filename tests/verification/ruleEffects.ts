@@ -29,6 +29,7 @@ export const NUMBER_RULES: Readonly<Record<string, string>> = {
   'TP-ARM-RATE': AMOUNT,
   'TP-FUNNEL-RATE': AMOUNT,
   'TP-CHUTE-RATE': AMOUNT,
+  'TP-CHUTE-PASS': AMOUNT,
   'TP-PRESS-TIME': TIME,
   'TP-MIXER-TIME': TIME,
   'TP-MIXER-REFILL': TIME,

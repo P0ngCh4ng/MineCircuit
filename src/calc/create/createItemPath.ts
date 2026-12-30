@@ -29,8 +29,11 @@ import {
   beltSpeed,
   CHUTE_AMOUNT,
   CHUTE_GRAVITY_SPEED,
+  CHUTE_CHAIN_TICKS,
+  CHUTE_HOLD_TICKS,
   CHUTE_PASS_TICKS,
   CHUTE_TO_BELT_TICKS,
+  CHUTE_TO_CRUSHER_TICKS,
   chooseRecipe,
   deployerCycleTicks,
   exactFunnelAmount,
@@ -50,6 +53,7 @@ import {
   STACK_SIZE,
   TICKS_PER_SECOND,
   type RecipeChoice,
+  type CrusherWaits,
 } from './createThroughput'
 import { DEFAULT_LOGISTICS } from './createDefaults'
 import { maxStackSize } from './vanillaItems'
@@ -1863,11 +1867,22 @@ class ItemTracer {
       facing && isDirection(facing) && directionAxis(facing) !== 'y'
         ? addVec3(below, directionVector(oppositeDirection(facing)))
         : below
+    const passed = fan ? { ...flow, source: 'assumed' as const } : this.chuteLoad(pos, target, flow, from)
     // 重力で 4 マス/秒。下が空気なら、下向き 0.25 ブロック/tick で放り出す
-    this.handOff(pos, target, fan ? { ...flow, source: 'assumed' } : flow, 'up', null, {
+    this.handOff(pos, target, passed, 'up', null, {
       seconds: distance(pos, target) / CHUTE_GRAVITY_SPEED,
       dropVy: CHUTE_DROP_VY,
     })
+  }
+
+  /** シュートが受け取れる間隔で抑える（TP-CHUTE-PASS）。山の大きさが分からなければ抑えない */
+  private chuteLoad(pos: Vec3, target: Vec3, flow: Flow, from: Vec3 | null): Flow {
+    if (flow.lump === undefined) return flow
+    const fromChute = from !== null && this.isChute(from)
+    // 上の入れ物から自分で取り出すときは、取り出す 1 tick が加わる
+    const pulls = from !== null && posKey(addVec3(from, [0, -1, 0])) === posKey(pos) && !/funnel$|controller$/.test(String(this.env.bp.get(from)?.id))
+    const ticks = fromChute || this.isChute(target) ? CHUTE_CHAIN_TICKS : pulls ? CHUTE_PASS_TICKS : CHUTE_HOLD_TICKS
+    return this.transport(pos, flow, 'シュート', (flow.lump * TICKS_PER_SECOND) / ticks, false)
   }
 
   /** 石臼。できた物は下のシュート・取り出すファンネル・機械アームで先へ */
@@ -1925,17 +1940,21 @@ class ItemTracer {
         ? 'milling'
         : 'crushing'
     const below = addVec3(pos, [0, -1, 0])
-    const outs = this.process(pos, type, flow, 'crushing_wheel', setup.rpm, { pos, from }, undefined, undefined, undefined, false, this.outletTicks(below))
+    const outs = this.process(pos, type, flow, 'crushing_wheel', setup.rpm, { pos, from }, undefined, undefined, undefined, false, this.crusherWaits(below, from))
     // できた物は下へ放り出す
     const fall = throwPath(blockCenter(pos), blockCenter(below), 0)
     for (const out of outs ?? []) this.handOff(pos, below, out, 'up', null, { seconds: fall.seconds, dropVy: 0, motion: fall }, 'throw')
   }
 
-  /** 粉砕ホイールの下の pos が、1つの物を受け取ってから次の物を受け取るまでの tick（TP-CRUSHING-OUTLET）。待たないなら 0 */
-  private outletTicks(pos: Vec3): number {
-    if (this.isChute(pos)) return CHUTE_PASS_TICKS
-    const rpm = this.env.bp.get(pos)?.id.toString() === 'create:belt' ? this.rpm(pos) : 0
-    return rpm === 0 ? 0 : beltEntryTicks(rpm)
+  /** 粉砕ホイールが、上の from から次の物を受け取る待ちと、下の below が物を受け取る待ち（TP-CRUSHING-OUTLET） */
+  private crusherWaits(below: Vec3, from: Vec3 | null): Omit<CrusherWaits, 'kinds'> {
+    const entry = from !== null && this.isChute(from) ? CHUTE_TO_CRUSHER_TICKS : 1
+    if (this.isChute(below)) {
+      return { entry, outlet: CHUTE_HOLD_TICKS, hold: this.isChute(addVec3(below, [0, -1, 0])) ? CHUTE_CHAIN_TICKS : CHUTE_HOLD_TICKS }
+    }
+    const rpm = this.env.bp.get(below)?.id.toString() === 'create:belt' ? this.rpm(below) : 0
+    const ticks = rpm === 0 ? 0 : beltEntryTicks(rpm)
+    return { entry, outlet: ticks, hold: ticks }
   }
 
   /**
@@ -2972,7 +2991,7 @@ class ItemTracer {
     picked?: RecipeChoice,
     step?: SeqStep,
     supplied = false,
-    beltGap = 0,
+    gap: number | Omit<CrusherWaits, 'kinds'> = 0,
   ): Flow[] | null {
     const book = this.env.recipes
     const addon = typeof type === 'string' ? null : type
@@ -2999,7 +3018,7 @@ class ItemTracer {
         rec.recipesUnknown = true
         this.env.log.add('Modpack のレシピがないので、機械でできる物が分からず、物の通り道は機械で止まる')
         // 処理できる数は、プローブの「処理時間」と同じく Create の初期値で出す（律速に使う。#168）
-        rec.capacityPerMinute = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting, flow.lump, machine === 'crushing_wheel' ? 0 : beltGap)
+        rec.capacityPerMinute = machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting, flow.lump, ...gapArgs(gap, 1))
         rec.capacitySource = choice.duration.source
         /* v8 ignore next -- Modpack がないとき、chooseRecipe は必ず「レシピが分からない」の仮定を返す */
         if (choice.assumption) this.env.log.add(choice.assumption, pos)
@@ -3018,8 +3037,7 @@ class ItemTracer {
     const uses = deployer ? 1 : ingredientUses(recipe, flow.item, book)
     if (uses > 1) this.note(pos, `レシピ ${recipe.id} は ${flow.item} を ${uses} 個使うので、届く ${uses} 個ごとに1回処理する`)
     const addonTicks = addon?.cycleTicks(recipe, rpm)
-    const gap = machine === 'crushing_wheel' ? beltGap * extraKinds(recipe, flow.lump) : beltGap
-    const plainCycles = addonTicks !== undefined ? perMinuteOf(addonTicks) : machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting, flow.lump, gap)
+    const plainCycles = addonTicks !== undefined ? perMinuteOf(addonTicks) : machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting, flow.lump, ...gapArgs(gap, kindsOf(recipe, flow.lump)))
     // 行き先として使う量は、送る量で抑えない数で記録する（TP-PUMP-DEMAND の 3）
     gate?.draw(recipe, flow.rate, (Number(plainCycles) * uses) / 60, uses)
     // ベイスンは、管で送る液体の量でも抑える（TP-BASIN-FLUID-RATE）
@@ -3410,13 +3428,18 @@ function lumpOf(recipe: ProcessingRecipe, item: string): number {
   return rows.length === 1 ? rows[0]!.count : rows.reduce((n, r) => n + r.count * Math.min(1, r.chance), 0) / (1 - never)
 }
 
-/** 粉砕ホイールが lump 個を1回で処理したときに出る、2種類目からの物の数の平均（TP-CRUSHING-OUTLET） */
-function extraKinds(recipe: ProcessingRecipe, lump = STACK_SIZE): number {
+/** 粉砕ホイールが lump 個を1回で処理したときに出る、物の種類の数の平均（TP-CRUSHING-OUTLET）。出ない回も1種類と数える */
+function kindsOf(recipe: ProcessingRecipe, lump = STACK_SIZE): number {
   const missing = new Map<string, number>()
   for (const r of recipe.results) missing.set(r.item, (missing.get(r.item) ?? 1) * (1 - Math.min(1, r.chance)) ** lump)
   let kinds = 0
   for (const m of missing.values()) kinds += 1 - m
-  return Math.max(0, kinds - 1)
+  return Math.max(1, kinds)
+}
+
+/** machineCapacityPerMinute に渡す待ち。数ならベルトの上の機械、そうでなければ粉砕ホイール */
+function gapArgs(gap: number | Omit<CrusherWaits, 'kinds'>, kinds: number): [number, CrusherWaits?] {
+  return typeof gap === 'number' ? [gap] : [0, { ...gap, kinds }]
 }
 
 function addOutput(list: ItemOutput[], flow: ItemOutput): void {

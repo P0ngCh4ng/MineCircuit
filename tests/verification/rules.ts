@@ -175,6 +175,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-FILTER': tp('logistics/filter/FilterItemStack.java の ListFilterItemStack.test・shouldRespectNBT、FilterItem.testDirect（6.0 と Fabric 0.5.1-f（730774c）で確かめた。中の物のない一覧は版で違う）', ABD),
   'TP-FILTER-ATTRIBUTE': tp('0.5.1 は logistics/filter/FilterItemStack.java の AttributeFilterItemStack・ItemAttribute.java（Fabric 0.5.1-f（730774c）で確かめた）。6.0 は FilterItemStack.java・AttributeFilterWhitelistMode.java・item/filter/attribute/（InTagAttribute・AddedByAttribute・AllItemAttributeTypes）・AllDataComponents.java', ABD),
   'TP-CHUTE-RATE': tp('logistics/chute/ChuteBlockEntity.java の getItemMotion'),
+  'TP-CHUTE-PASS': tp('logistics/chute/ChuteBlockEntity.java の tick・handleDownwardOutput', ABD),
   // 機械の処理時間
   'TP-PRESS-TIME': tp('kinetics/press/PressingBehaviour.java の CYCLE・getRunningTickSpeed（Fabric 0.5.1-f の 730774c で確かめた）', ABD),
   'TP-MIXER-TIME': tp('kinetics/mixer/MechanicalMixerBlockEntity.java の tick（Fabric 0.5.1-f の 730774c で確かめた）', ABD),

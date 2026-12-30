@@ -33,6 +33,12 @@ const ARM_RECHECK_TICKS = 11
 export const CHUTE_AMOUNT = 16
 /** シュートが、入れた物を下へ出して、次の物を受け取れるまでの tick（1 tick に 0.2 ブロック） */
 export const CHUTE_PASS_TICKS = 7
+/** 上から渡された物を下へ出すまで、シュートが次の物を受け取れない tick（TP-CHUTE-PASS） */
+export const CHUTE_HOLD_TICKS = 6
+/** シュートが2つ以上つながっているときの、次の物を受け取るまでの tick。下が空くのを真ん中で待つので長くなる */
+export const CHUTE_CHAIN_TICKS = 8
+/** シュートの真ん中で待っている物が、下の粉砕ホイールが空いてから入るまでの tick */
+export const CHUTE_TO_CRUSHER_TICKS = 2
 /** シュートの真ん中で待っている物が、下のベルトが空いてから載るまでの tick */
 export const CHUTE_TO_BELT_TICKS = 2
 /** ミキサーの、下ろす・上げる動きの tick */
@@ -256,10 +262,22 @@ export function crushingTicks(rpm: number, duration: number, count: number): num
   return ticks
 }
 
-/** 材料が続くときに、粉砕ホイールが count 個にかける tick。出し終えた次の tick に次の物が入る。outlet は、2種類目からの物が出るのを待つ tick */
-function crusherRepeatTicks(rpm: number, duration: number, count: number, outlet: number): number | null {
+/** 粉砕ホイールに物が入り、出ていくまでの待ち（TP-CRUSHING-OUTLET）。kinds は、1回に出る物の種類の数の平均 */
+export interface CrusherWaits {
+  /** 前の物が出てから、次の物が入るまでの tick */
+  readonly entry: number
+  /** 2種類目からの物が、前の物が進むのを待つ tick */
+  readonly outlet: number
+  /** 下のブロックが、1種類を受け取るのに最低でもかかる tick */
+  readonly hold: number
+  readonly kinds: number
+}
+const CRUSHER_FREE: CrusherWaits = { entry: 1, outlet: 0, hold: 0, kinds: 1 }
+
+/** 材料が続くときに、粉砕ホイールが count 個にかける tick */
+function crusherRepeatTicks(rpm: number, duration: number, count: number, w: CrusherWaits): number | null {
   const ticks = crushingTicks(rpm, duration, count)
-  return ticks === null ? null : ticks + 1 + outlet
+  return ticks === null ? null : Math.max(ticks + w.entry + w.outlet * (w.kinds - 1), w.hold * w.kinds)
 }
 
 /** ソーが count 個のスタックを処理し終えるまでの tick */
@@ -495,6 +513,7 @@ export function machineCapacityPerMinute(
   bulkCutting = false,
   lump = STACK_SIZE,
   beltGap = 0,
+  crusher = CRUSHER_FREE,
 ): number | null {
   const per = (ticks: number | null, count = 1): number | null => (ticks === null ? null : perMinuteOf(ticks) * count)
   switch (path) {
@@ -508,7 +527,7 @@ export function machineCapacityPerMinute(
     case 'millstone':
       return per(millstoneTicks(rpm, duration))
     case 'crushing_wheel':
-      return per(crusherRepeatTicks(rpm, duration, lump, beltGap), lump)
+      return per(crusherRepeatTicks(rpm, duration, lump, crusher), lump)
     case 'mechanical_saw':
       // ソーは設定の bulkCutting が false なら1個ずつ（TP-SAW-BULK）
       return bulkCutting ? per(sawTicks(rpm, duration, STACK_SIZE), STACK_SIZE) : per(sawTicks(rpm, duration, 1))
