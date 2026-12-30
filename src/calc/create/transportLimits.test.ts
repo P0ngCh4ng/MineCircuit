@@ -145,11 +145,46 @@ describe('続けて動かしたときの機械', () => {
     const cap = (fx: BlueprintFixture, speeds = {}) =>
       at(trace(fx, [port([5, 3, 1], 'minecraft:raw_iron', 2)], { '4,1,1': -64, '6,1,1': 64, ...speeds }).result, '5,1,1')!.capacityPerMinute
     const once = crushingTicks(64, 100, 1)! + 1
-    expect(cap(wheels('create:chute', { facing: 'down' }))).toBeCloseTo(1200 / (once + 0.75 * 7))
+    expect(cap(wheels('create:chute', { facing: 'down' }))).toBeCloseTo(1200 / (once + 0.75 * 6))
+    // 上がシュートなら、真ん中で待っていた物が落ちるのに 2 tick。下がシュート2つなら、1種類に 8 tick は要る
+    const fed = (chutes: number) => {
+      const fx = blueprintFixture({ size: [9, 9, 3] })
+        .place([4, 3, 1], 'create:crushing_wheel', { axis: 'z' })
+        .place([5, 3, 1], 'create:crushing_wheel_controller', { facing: 'down' })
+        .place([6, 3, 1], 'create:crushing_wheel', { axis: 'z' })
+        .place([5, 4, 1], 'create:chute', { facing: 'down' })
+        .place([5, 5, 1], 'create:andesite_funnel', { facing: 'down', extracting: 'true', powered: 'false' })
+        .place([5, 6, 1], 'minecraft:chest', {}, chest)
+        .place([5, 2, 1], 'create:chute', { facing: 'down' })
+      if (chutes === 2) fx.place([5, 1, 1], 'create:chute', { facing: 'down' })
+      return at(trace(fx, [port([5, 6, 1], 'minecraft:raw_iron', 2)], { '4,3,1': -64, '6,3,1': 64 }).result, '5,3,1')!.capacityPerMinute
+    }
+    expect(fed(1)).toBeCloseTo(1200 / (once + 1 + 0.75 * 6))
+    expect(fed(2)).toBeCloseTo(1200 / Math.max(once + 1 + 0.75 * 6, 1.75 * 8))
     const belt = { facing: 'east', slope: 'horizontal', part: 'start', casing: 'false' }
-    expect(cap(wheels('create:belt', belt), { '5,0,1': -16 })).toBeCloseTo(1200 / (once + 0.75 * 32))
+    expect(cap(wheels('create:belt', belt), { '5,0,1': -16 })).toBeCloseTo(1200 / (1.75 * 32))
     expect(cap(wheels('create:belt', belt), { '5,0,1': 0 })).toBeCloseTo(1200 / once)
     expect(cap(wheels('minecraft:chest'))).toBeCloseTo(1200 / once)
+  })
+
+  it('[TP-CHUTE-PASS] シュートは、1つの山を渡し終えるまで次を受け取らない', () => {
+    // 256 RPM のベルトに、ファンネル2つで載せて、端からシュートに落とす
+    const drop = (chutes: number) => {
+      const fx = blueprintFixture({ size: [5, 6, 3] }).place([4, 0, 1], 'minecraft:chest', {}, chest)
+      for (let i = 0; i < chutes; i++) fx.place([4, 1 + i, 1], 'create:chute', { facing: 'down' })
+      ;[1, 2, 3].forEach((x, i) => fx.place([x, chutes, 1], 'create:belt', { facing: 'east', slope: 'horizontal', part: ['start', 'middle', 'end'][i]!, casing: 'false' }))
+      const ports = [1, 2].map((x) => {
+        fx.place([x, chutes + 1, 0], 'minecraft:chest', {}, chest).place([x, chutes + 1, 1], 'create:andesite_belt_funnel', { facing: 'south', shape: 'pushing', powered: 'false' })
+        return port([x, chutes + 1, 0], 'minecraft:cobblestone', 10)
+      })
+      const speeds = Object.fromEntries([1, 2, 3].map((x) => [`${x},${chutes},1`, -256]))
+      return sink(trace(fx, ports, speeds).result, '4,0,1', 'minecraft:cobblestone')
+    }
+    expect(drop(1)).toBeCloseTo(1200 / 6)
+    expect(drop(2)).toBeCloseTo(1200 / 8)
+    // 真上の入れ物からは 16 個ずつ、7 tick ごとに取り出す
+    const pull = blueprintFixture({ size: [1, 3, 1] }).place([0, 0, 0], 'minecraft:chest', {}, chest).place([0, 1, 0], 'create:chute', { facing: 'down' }).place([0, 2, 0], 'minecraft:chest', {}, chest)
+    expect(sink(trace(pull, [port([0, 2, 0], 'minecraft:cobblestone', 100)], {}).result, '0,0,0', 'minecraft:cobblestone')).toBeCloseTo((16 * 1200) / 7)
   })
 
   it('[TP-MIXER-REFILL] 液体が1回分しか入らないミキサーは、毎回上げ下ろしし、溜まるのも待つ', () => {

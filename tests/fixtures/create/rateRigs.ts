@@ -122,6 +122,13 @@ function mixer(rpm: number): BlueprintFixture {
   return chest(chute(fx, [10, 1, 4]), [10, 0, 4])
 }
 
+/** ファンネル2つで載せた速いベルトから、つながったシュート2つに落とす（TP-CHUTE-PASS） */
+function chuteChain(): BlueprintFixture {
+  const fx = chest(chute(chute(rig().size([7, 5, 5]), [5, 2, 2]), [5, 1, 2]), [5, 0, 2])
+  creativeMotor(belt(fx, [1, 2, 2], [4, 2, 2]), [1, 2, 3], 'north', 256)
+  return feed(feed(fx, [2, 3, 2], 'south'), [3, 3, 2], 'south')
+}
+
 const FIRST: Vec3 = [2, 2, 1]
 const belts = (id: string, title: string, build: () => BlueprintFixture, item: string, rate?: number): FactoryRig => ({ id, title, build, ports: [input(FIRST, item, rate)] })
 const crush = (rpm: number, single: boolean): FactoryRig => ({
@@ -130,7 +137,7 @@ const crush = (rpm: number, single: boolean): FactoryRig => ({
   build: () => crushers(rpm, single),
   ports: [single ? input([2, 7, 1], 'minecraft:raw_iron') : input([5, 5, 2], 'minecraft:raw_iron', STACKS)],
   chance: ['create:experience_nugget'],
-  batch: { 'create:crushed_raw_iron': 64, 'create:experience_nugget': 64 },
+  ...(single ? {} : { batch: { 'create:crushed_raw_iron': 64, 'create:experience_nugget': 64 } }),
 })
 const deploy = (rpm: number, beltRpm: number): FactoryRig => ({
   id: `rate-deployer-${rpm}-belt-${beltRpm}`,
@@ -180,4 +187,5 @@ export const RATE_RIGS: readonly FactoryRig[] = [
   ...[28, 32, 64].map((rpm) => belts(`rate-belt-to-belt-${rpm}`, `ベルト 128 RPM から ${rpm} RPM へ渡す`, () => beltToBelt(rpm), 'minecraft:cobblestone')),
   ...[32, 48].map((rpm) => ({ id: `rate-chute-belt-${rpm}`, title: `シュートからベルト ${rpm} RPM へ`, build: () => chuteToBelt(rpm), ports: [input([2, 3, 2], 'minecraft:cobblestone', STACKS)], batch: { 'minecraft:cobblestone': 64 } })),
   { id: 'rate-crusher-ore-belt-16', title: '粉砕ホイールで鉱石を砕き、16 RPM のベルトで受ける', build: () => oreToBelt(16), ports: [input([2, 6, 1], 'minecraft:iron_ore')], chance: ['create:crushed_raw_iron', 'create:experience_nugget', 'minecraft:cobblestone'] },
+  { id: 'rate-chute-chain', title: 'シュート2つに、1個ずつ続けて入れる', build: chuteChain, ports: [input([2, 3, 1], 'minecraft:cobblestone'), input([3, 3, 1], 'minecraft:cobblestone')] },
 ]
