@@ -96,6 +96,29 @@ describe('ベルトの並び（ST-LINK-BELT-CHAIN）', () => {
     expect(r.chains.issues).toHaveLength(1)
   })
 
+  it('[ST-LINK-BELT-CHAIN] 2つの区間から同じ区間をたどっても、壊れるのは1回だけ', () => {
+    // 輪の途中の区間は、前からも次からもたどられる
+    const cells: Vec3[] = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [1, 1, 0],
+      [1, 2, 0],
+      [2, 1, 0],
+    ]
+    const r = run(
+      blueprintFixture({ size: [3, 3, 1] })
+        .place(cells[0]!, belt('east', 'middle', 'upward'))
+        .place(cells[1]!, belt('east', 'middle', 'downward'))
+        .place(cells[2]!, belt('east', 'pulley', 'vertical'))
+        .place(cells[3]!, belt('west', 'middle', 'upward'))
+        .place(cells[4]!, belt('west', 'middle', 'downward')),
+    )
+    expect(r.chains.issues).toHaveLength(1)
+    const positions = r.chains.issues[0]!.positions!
+    expect(positions).toHaveLength(cells.length)
+    expect(positions).toEqual(expect.arrayContaining(cells))
+  })
+
   it('[ST-LINK-BELT-CHAIN] 次へ進んで start に戻る並びは、輪のまま組み立つ。start を先に調べれば壊れない', () => {
     const r = run(
       blueprintFixture({ size: [3, 1, 1] })

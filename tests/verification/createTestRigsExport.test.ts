@@ -128,6 +128,18 @@ function mergeVaults(bp: Blueprint, containers: { pos: Vec3; id: string; items: 
   }
 }
 
+/**
+ * ラージチェストは2つで1つの入れ物（TP-BLOCK-DOUBLE-CHEST）で、物は片方の枠から入る。計算は入れた側に届くとするので、
+ * 先へ出ていく物は、もう片方で見つかってもよいとする
+ */
+function mergeDoubleChests(bp: Blueprint, containers: { pos: Vec3; id: string; items: string[]; passes?: true }[]): void {
+  const half = (pos: Vec3) => ['left', 'right'].includes(bp.get(pos)?.properties.type ?? '')
+  for (const c of containers.filter((x) => x.passes && half(x.pos))) {
+    const other = containers.find((x) => !x.passes && half(x.pos) && x.pos[1] === c.pos[1] && Math.abs(x.pos[0] - c.pos[0]) + Math.abs(x.pos[2] - c.pos[2]) === 1)
+    if (other) Object.assign(other, { items: c.items, passes: true })
+  }
+}
+
 async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): Promise<ItemRun[]> {
   const runs: ItemRun[] = []
   for (const ports of splitPorts(rig.ports?.filter((p) => p.items?.item) ?? [], bp)) {
@@ -152,6 +164,7 @@ async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): 
       })
     }
     mergeVaults(bp, containers)
+    mergeDoubleChests(bp, containers)
     runs.push({ drops: ports.map((p) => ({ pos: p.pos, item: p.items!.item!, ...(rig.dropCount ? { count: rig.dropCount } : {}) })), containers })
   }
   return runs
