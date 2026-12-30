@@ -940,9 +940,14 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 拾う：ベルト（縦・横向きのベルトを除く。`BeltBlock.entityInside` が `canTransportObjects` でなければ何もしない）・デポ・重さ付きイジェクター・シュート・スマートシュート・石臼・粉砕ホイールの中心・ソー・ベイスン・アイテムドレイン・ファンネル（入れるもの）・ホッパー。
 - ほかのブロック（チェスト・金庫・ブレイズバーナー・石など）は拾わず、物はその上に残る。計算では、そこで止める。
 
-入れ物（`TP-BLOCK-INVENTORY`）：次のブロックと、生データ（ブロックエンティティ）のあるブロック。それ以外（石など）は入れ物でないので、シュートの出口・ファンネルの後ろ・ホッパーの先にあっても物を受け取らない。ファンネル・ベルトのファンネルの後ろでは、入れ物のほかに、Create のブロック（ブレイズバーナーを除く）・ホッパー・コンポスター（`TP-BLOCK-COMPOSTER`）にも入れられる（入れ物の口を持つ）。ブレイズバーナーとリスポーンアンカーは入れ物の口を持たない（Fabric は `ItemStorage.SIDED` で口を探す。Fabric 0.5.1-f で確かめた）。
+入れ物（`TP-BLOCK-INVENTORY`）：次のブロックと、生データ（ブロックエンティティ）のあるブロック。それ以外（石など）は入れ物でないので、シュートの出口・ファンネルの後ろ・ホッパーの先にあっても物を受け取らない。ファンネル・ベルトのファンネルの後ろでは、入れ物のほかに、入れ物の口を持つ Create のブロック（下の一覧）・ホッパー・コンポスター（`TP-BLOCK-COMPOSTER`）にも入れられる。ほかの Create のブロック（ケース・ブレイズバーナーなど）とリスポーンアンカーは入れ物の口を持たない（Fabric は `ItemStorage.SIDED`、NeoForge は `Capabilities.ItemHandler.BLOCK` で口を探す）。
 
 - `minecraft:chest`・`trapped_chest`・`barrel`・`dispenser`・`dropper`・`furnace`・`blast_furnace`・`smoker`・`brewing_stand`・`crafter`・シュルカーボックス（色付きを含む）、`create:item_vault`
+
+入れ物の口を持つ Create のブロック（0.5.1 は `getItemStorage`、6.0 は `registerCapabilities` のあるブロックエンティティ）：
+
+- `andesite_tunnel`・`brass_tunnel`・`basin`・`belt`・`chute`・`smart_chute`・`creative_crate`・`crushing_wheel_controller`・`deployer`・`depot`・`item_drain`・`item_vault`・`mechanical_crafter`・`mechanical_saw`・`millstone`・`stock_ticker`・`weighted_ejector`・ツールボックス（`_toolbox`）
+- 決まった物だけを受け取るもの：`packager`・`repackager`・`package_frogport`・ポストボックス（`_postbox`）は荷物、`track_station` は時刻表、`schematicannon` は火薬と置くブロック、`portable_storage_interface` は動く仕掛けとつながっている間だけ
 
 例（テスト）：`src/calc/create/itemReceivers.test.ts`。
 
@@ -1215,9 +1220,14 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
     | トラップドア（`_trapdoor`、タグ `minecraft:trapdoors`） | 閉じていれば（`open=false`）、`half=bottom` は下、`top` は上。開いていれば `facing` の反対の面 |
     | はしご（`ladder`。Create の金属のはしご `_ladder` も） | `facing` の反対の面 |
     | 雪（`snow`） | `layers` が 2 以上なら下（`layers=1` は当たり判定がない） |
-    | 焚き火（`campfire`・`soul_campfire`）・スカルクセンサー（`sculk_sensor`・`calibrated_sculk_sensor`）・スカルクシュリーカー（`sculk_shrieker`） | 下 |
-    | マングローブの根（`mangrove_roots`）・銅の格子（`copper_grate` の仲間）・バリア（`barrier`） | 全部の面 |
-    | ほかの水浸しにできるブロック（柵・塀・板ガラス・鉄格子・鎖・ランタン・チェスト・看板・足場・レール・ろうそく・Create の軸や歯車など）、置き換えられるブロック | なし |
+    | 焚き火（`campfire`・`soul_campfire`）・スカルクセンサー（`sculk_sensor`・`calibrated_sculk_sensor`）・スカルクシュリーカー（`sculk_shrieker`）・Create の座席（`_seat`）・列車の駅（`track_station`）・線路（`track`。坂の `shape` の `ae`・`an`・`as`・`aw` を除く） | 下 |
+    | コピーキャットのパネル（`copycat_panel`） | `facing` の反対の面（`facing` がなければ下） |
+    | マングローブの根（`mangrove_roots`）・銅の格子（`copper_grate` の仲間）・バリア（`barrier`）・Create のカートの組み立て機（`cart_assembler`）・台車（`small_bogey`・`large_bogey`）・ローラー（`mechanical_roller`） | 全部の面 |
+    | ピストンの頭（`mechanical_piston_head`） | `facing` の面 |
+    | 列車の操縦席（`controls`）・仕掛けの操作盤（`contraption_controls`） | 6.0 は `facing` の反対の面、0.5.1 はなし |
+    | ファクトリーゲージ（`factory_gauge`。6.0） | 付いた面（`face=floor` は下、`ceiling` は上、`wall` は `facing` の反対） |
+    | 足場（`scaffolding`。Create の金属の足場 `_scaffolding` も） | 上 |
+    | ほかの水浸しにできるブロック（柵・塀・板ガラス・鉄格子・鎖・ランタン・チェスト・看板・レール・ろうそく・Create の軸や歯車など）、置き換えられるブロック | なし |
 
   - Minecraft と Create でない Mod のブロックは、液体を出し入れするかがソースなしでは分からないので、4 の液体を出し入れするブロック（`TP-PUMP-PRESSURE` の 2）とみなす。ただし、Mod の液体のブロック（`fluidBlock`）と、タグ `minecraft:leaves` のブロック、ハーフブロック・階段・トラップドア（名前の終わりかタグ）は、液体を出し入れしないとして、3・5 で決める（#332）。
 

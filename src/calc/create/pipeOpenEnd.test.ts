@@ -34,6 +34,25 @@ describe('液体の管の開いた口（#322）', () => {
     expect(solidFaces(state('minecraft:mangrove_roots'))).toHaveLength(6)
     expect(solidFaces(state('minecraft:waxed_weathered_copper_grate'))).toHaveLength(6)
     expect(solidFaces(state('minecraft:oak_fence'))).toEqual([])
+    expect(solidFaces(state('minecraft:scaffolding[bottom=false]'))).toEqual(['up'])
+    expect(solidFaces(state('create:brass_scaffolding[bottom=true]'))).toEqual(['up'])
+    for (const id of ['cart_assembler[rail_shape=north_south]', 'small_bogey[axis=x]', 'large_bogey[axis=z]', 'mechanical_roller[facing=north]']) {
+      expect(solidFaces(state(`create:${id}`))).toHaveLength(6)
+    }
+    expect(solidFaces(state('create:mechanical_piston_head[facing=up,type=normal]'))).toEqual(['up'])
+    expect(solidFaces(state('create:mechanical_piston_head'))).toEqual([])
+    for (const id of ['controls', 'contraption_controls']) {
+      expect(solidFaces(state(`create:${id}[facing=east]`))).toEqual(['west'])
+      expect(solidFaces(state(`create:${id}[facing=east]`), undefined, '0.5.1')).toEqual([])
+      expect(solidFaces(state(`create:${id}`))).toEqual([])
+    }
+    for (const id of ['white_seat', 'track_station', 'track[shape=xo]', 'track[shape=cr_d]', 'track', 'copycat_panel', 'copycat_panel[facing=up]']) {
+      expect(solidFaces(state(`create:${id}`))).toEqual(['down'])
+    }
+    expect(solidFaces(state('create:track[shape=ae]'))).toEqual([])
+    expect(solidFaces(state('create:copycat_panel[facing=north]'))).toEqual(['south'])
+    const gauge = (props: string) => solidFaces(state(`create:factory_gauge[${props}]`))
+    expect(['face=floor,facing=east', 'face=ceiling,facing=east', 'face=wall,facing=east', 'face=wall'].map(gauge)).toEqual([['down'], ['up'], ['west'], []])
   })
 
   it('[TP-PUMP-OPEN-END] 置き換えられるブロック・水浸しにできるブロックは開いた口。固い面に向けば開いた口でない（扇風機を通すブロックは除く）', () => {

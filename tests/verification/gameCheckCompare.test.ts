@@ -1,7 +1,7 @@
 // scripts/gameCheck/compare.mjs（ゲームの値と期待値の比べ方）のテスト。サーバーは使わない。
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
-import { compareFlow, compareItems, compareLoaded, compareMotors, compareRig, countsIn, itemsIn, madeFluidsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
+import { compareFlow, compareItems, compareLoaded, compareMotors, compareRig, compareWater, countsIn, itemsIn, madeFluidsIn, parseBlockData, lostStates, rawBlockData, rigGrid, skipReason } from '../../scripts/gameCheck/compare.mjs'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
 import { prepareCommands } from '../../scripts/gameCheck/prepare.mjs'
 
@@ -102,6 +102,11 @@ describe('ゲームの値との比較', () => {
     expect(itemsIn(`{Items: [{components: {"minecraft:custom_name": '{"text":"it\\'s {"}'}, count: 1, Slot: 0b, id: "minecraft:stick"}]}`)).toEqual(['minecraft:stick'])
   })
 
+  it('パッケージャーが隣の入れ物の中身を数えた写しは、中の物と数えない', () => {
+    const tag = '{HeldBox: {id: "create:cardboard_package_10x8", count: 1}, LastSummary: [{item_stack: {id: "a:b", count: 1}, count: 3}], Active: 1b}'
+    expect(itemsIn(tag)).toEqual(['create:cardboard_package_10x8'])
+  })
+
   it('届いた物を比べる。どこにも入らなかった回は比べない', () => {
     const run = { drops: [{ pos: [0, 1, 0], item: 'a:b' }], containers: [{ pos: [2, 1, 0], id: 'minecraft:chest', items: ['a:b'] }] }
     const at = (m: Record<string, string[]>) => (pos: number[]) => m[pos.join()] ?? []
@@ -113,6 +118,29 @@ describe('ゲームの値との比較', () => {
     const inPlace = { drops: [{ pos: [0, 1, 0], item: 'a:b' }], containers: [{ pos: [0, 1, 0], id: 'create:depot', items: ['a:c'], dropped: ['a:b'] }] }
     expect(compareItems({ id: 'r' }, inPlace, at({ '0,1,0': ['a:b', 'a:c'] }))).toMatchObject({ compared: 1, differ: [] })
     expect(compareItems({ id: 'r' }, inPlace, at({ '0,1,0': ['a:b'] })).differ).toHaveLength(1)
+  })
+
+  it('受け取らないブロックの前のファンネルに入らないのは正しい。入口のホッパーに見えた物は、入れたと数える', () => {
+    const drop = { pos: [0, 2, 0], item: 'a:b', id: 'minecraft:chest' }
+    const containers = [{ pos: [0, 0, 0], id: 'x', items: [] }]
+    const at = (has: Record<string, string[]>) => (pos: number[]) => has[pos.join()] ?? []
+    const run = (more: object) => ({ drops: [{ ...drop, ...more }], containers })
+    expect(compareItems({ id: 'r' }, run({}), at({}))).toMatchObject({ compared: 0, notInserted: ['a:b（0, 2, 0）'] })
+    expect(compareItems({ id: 'r' }, run({ refused: true }), at({}))).toMatchObject({ compared: 1, differ: [], notInserted: [] })
+    expect(compareItems({ id: 'r' }, run({ refused: true }), at({ '0,0,0': ['a:b'] })).differ).toHaveLength(1)
+    expect(compareItems({ id: 'r' }, run({ through: [0, 1, 0] }), at({ '0,1,0': ['a:b'] }))).toMatchObject({ compared: 1, notInserted: [] })
+    expect(compareItems({ id: 'r' }, run({ through: [0, 1, 0] }), at({}))).toMatchObject({ compared: 0, notInserted: ['a:b（0, 2, 0）'] })
+  })
+
+  it('水を送ったブロックが、水浸しになったかと、水を受け取ったかを比べる', () => {
+    const water = (waterlogged: boolean | null, filled: boolean) => ({ pos: [0, 0, 0], id: 'x', waterlogged, tanks: [[0, 0, 0]], filled })
+    const wet = '{TankContent: {Variant: {fluid: "minecraft:water"}, Amount: 81000L}}'
+    expect(compareWater(water(true, false), true, [])).toEqual([])
+    expect(compareWater(water(false, false), true, [])).toHaveLength(1)
+    // 水浸しにできないブロックは、水浸しを比べない
+    expect(compareWater(water(null, true), false, ['{}', wet])).toEqual([])
+    expect(compareWater(water(null, false), false, [wet])).toHaveLength(1)
+    expect(compareWater(water(null, true), false, ['{}'])).toHaveLength(1)
   })
 
   it('ベイスンの出口のタンクの液体を読む。入口のタンクと空のタンクは読まない', () => {
