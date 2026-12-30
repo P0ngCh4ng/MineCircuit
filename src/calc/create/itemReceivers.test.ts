@@ -645,9 +645,9 @@ describe('Fabric 0.5.1 との違い（#280）', () => {
     expect(['horizontal', 'upward', 'downward', 'vertical', 'sideways'].map((slope) => picksUpDropped(s(slope)))).toEqual([true, true, true, false, false])
   })
 
-  it('[TP-BLOCK-INVENTORY] hasItemStorage：ファンネルの後ろに入れられるのは、入れ物・Create のブロック・ホッパー・コンポスター。ブレイズバーナーとリスポーンアンカーと石は入れられない', () => {
+  it('[TP-BLOCK-INVENTORY] hasItemStorage：ファンネルの後ろに入れられるのは、入れ物・Create の入れ物の口を持つブロック・ホッパー・コンポスター。ケース・ブレイズバーナー・リスポーンアンカー・石は入れられない', () => {
     const s = (id: string) => blueprintFixture().place([0, 0, 0], id).toBlueprint().get([0, 0, 0])!
-    const ids = ['minecraft:chest', 'create:depot', 'minecraft:hopper', 'minecraft:composter', 'create:blaze_burner', 'minecraft:respawn_anchor', 'minecraft:stone']
-    expect(ids.map((id) => hasItemStorage(s(id), id === 'create:blaze_burner'))).toEqual([true, true, true, true, false, false, false])
+    const ids = ['minecraft:chest', 'create:depot', 'minecraft:hopper', 'minecraft:composter', 'create:white_toolbox', 'create:andesite_casing', 'create:blaze_burner', 'minecraft:respawn_anchor', 'minecraft:stone']
+    expect(ids.map((id) => hasItemStorage(s(id), id === 'create:blaze_burner'))).toEqual([true, true, true, true, true, false, false, false, false])
   })
 })

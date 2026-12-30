@@ -2,6 +2,7 @@
 import type { BlockState } from '../../src/domain/blockState'
 import { isKineticBlock } from '../../src/calc/create/kineticBlocks'
 import { FLUID_BLOCKS } from '../fixtures/create/fluidStateRigs'
+import { inertStateRig, type InertStateRig } from '../fixtures/create/inertStateRigs'
 import { beltItemRigs, fanStateRigs, filterAmountRigs, fluidStateRigs, itemStateRigs, type ItemStateRig } from '../fixtures/create/itemStateRigs'
 import { beltStateRigs, kineticStateRigs, ownLayoutReason, type StateRig } from '../fixtures/create/stateRigs'
 import { CATALOGS, stateCombinations, type Catalog } from './createBlockCatalog'
@@ -11,6 +12,9 @@ import { tracedBlocks } from './itemPathCompare'
 const DATA_VERSIONS: Readonly<Record<string, number>> = { 'create-0.5.1-fabric': 2975, 'create-6.0.10': 3955 }
 
 const path = (id: string) => id.slice('create:'.length)
+
+/** 版ごとの DataVersion */
+export const dataVersionOf = (c: Catalog): number => DATA_VERSIONS[c.name]!
 
 /** 比べる状態。水の有無（waterlogged）は、ない方だけにする */
 export function statesToCompare(c: Catalog, id: string): BlockState[] {
@@ -59,6 +63,37 @@ export function stateCoverage(c: Catalog): StateCoverage {
   const fluidRigs = piped.flatMap((m) => m.rigs)
   const fluidMissing = new Map(piped.filter((m) => m.rigs.length === 0).map((m) => [m.s.key, m.reason]))
   return { catalog: c, rigs, kinetic, missing, items, itemRigs, itemMissing, fluids, fluidRigs, fluidMissing, nbtRigs: filterAmountRigs(dataVersion), fanRigs: fanStateRigs(dataVersion) }
+}
+
+/** 回らない・物を運ばない・液体を通さないブロックの、状態と試験台 */
+export interface InertCoverage {
+  readonly catalog: Catalog
+  readonly states: readonly BlockState[]
+  readonly rigs: readonly InertStateRig[]
+  readonly missing: ReadonlyMap<string, string>
+}
+
+/** 上の3種類（回る・物を運ぶ・液体を通す）のどれにも入らないブロック */
+export function inertBlocks(c: Catalog): string[] {
+  const traced = new Set(tracedBlocks())
+  return Object.keys(c.blocks).filter((id) => !isKineticBlock(path(id)) && !traced.has(id) && !FLUID_BLOCKS.has(id))
+}
+
+/** shift を変えると、水とモーターを付ける面が変わる */
+export function inertCoverage(c: Catalog, shift = 0): InertCoverage {
+  const states: BlockState[] = []
+  const rigs: InertStateRig[] = []
+  const missing = new Map<string, string>()
+  inertBlocks(c).forEach((id, n) => {
+    statesToCompare(c, id).forEach((s, i) => {
+      states.push(s)
+      // 似た形のブロック（石材の階段など）で、水とモーターを付ける面を変える
+      const made = inertStateRig(s, dataVersionOf(c), n + i + shift)
+      if (typeof made === 'string') missing.set(s.key, made)
+      else rigs.push(made)
+    })
+  })
+  return { catalog: c, states, rigs, missing }
 }
 
 export const STATE_COVERAGE: readonly StateCoverage[] = CATALOGS.map(stateCoverage)
