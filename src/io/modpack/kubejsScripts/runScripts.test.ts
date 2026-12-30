@@ -193,6 +193,31 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
     expect(out.summary).toMatchObject({ removed: 1, replaced: 1 })
   })
 
+  it('[TP-KJS-REPLACE] 並びのあるレシピは、マスごとに材料を替える。先の物は配列でもよい（#376）', () => {
+    const shaped = (id: string, type: string) => readRecipe(id, { type, pattern: ['AB', ' A'], key: { A: { item: 'a:x' }, B: { item: 'a:y' } }, result: { item: 'a:z' } })!
+    const recipes = [
+      shaped('a:shaped', 'minecraft:crafting_shaped'),
+      readRecipe('a:loose', { type: 'minecraft:crafting_shapeless', ingredients: [{ item: 'a:x' }, { item: 'a:y' }], result: { item: 'a:z' } })!,
+      shaped('a:other', 'computercraft:turtle'),
+      readRecipe('a:bag', { type: 'travelersbackpack:backpack_shapeless', ingredients: [{ item: 'a:x' }], result: { item: 'a:z' } })!,
+      readRecipe('a:none', { type: 'minecraft:crafting_shapeless', ingredients: [{ item: 'a:y' }], result: { item: 'a:z' } })!,
+    ]
+    const after = (line: string, modVersions: Record<string, string>) => run({ 'a.js': `onEvent('recipes', event => { ${line} })` }, { recipes, modVersions })
+    const script = `event.replaceInput({}, 'a:x', ['a:p', 'a:q'])`
+    const out = after(script, KJS_1802)
+    const cells = byId(out, 'a:shaped')!.grid!.rows!.map((row) => row.map((c) => c?.items ?? null))
+    expect(cells).toEqual([[['a:p', 'a:q'], ['a:y']], [null, ['a:p', 'a:q']]])
+    expect(byId(out, 'a:shaped')!.items).toEqual(['a:p', 'a:q', 'a:y'])
+    expect(byId(out, 'a:loose')!.grid!.ingredients.map((i) => i.items)).toEqual([['a:p', 'a:q'], ['a:y']])
+    // KubeJS の表にない種類は、1802 では key を替えず ingredients を替える。ほかの版では替えない
+    expect(byId(out, 'a:other')!.items).toEqual(['a:x', 'a:y'])
+    expect(byId(out, 'a:bag')!.items).toEqual(['a:p', 'a:q'])
+    expect(out.summary.replaced).toBe(3)
+    expect(byId(after(script, KJS_2101), 'a:bag')!.items).toEqual(['a:x'])
+    const results = (modVersions: Record<string, string>) => byId(after(`event.replaceOutput({}, 'a:z', 'a:w')`, modVersions), 'a:bag')!.results[0].item
+    expect([results(KJS_1802), results(KJS_2101)]).toEqual(['a:w', 'a:z'])
+  })
+
   it('[TP-KJS-FILTERS][TP-KJS-REPLACE] 1802 の output は、NBT の付いたできる物に合わない。タグなら合う。ほかの版は NBT を見ない（#376）', () => {
     const recipes = [
       readRecipe('a:plain', { type: 'create:milling', ingredients: [{ item: 'a:x' }], results: [{ item: 'a:sword' }] })!,

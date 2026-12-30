@@ -161,6 +161,8 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'createItemPath.ts#ItemTracer.applyFluidProcess': [math([60], PER_MINUTE)],
   'createItemPath.ts#FAN_PROCESSING_TICKS': [game([151], ['TP-FAN-RECIPE'])],
   'createItemPath.ts#ARM_PREFER_FIRST': [game([2], ['TP-ARM-SELECT'], '置く先の選び方「最初を優先」の ScrollValue')],
+  'spoutDrain.ts#DRAIN_TANK_MB': [game([1500], ['TP-JAM-DRAIN'], 'アイテムドレインのタンクの量（mB）')],
+  'beltChain.ts#SEARCH_LIMIT': [game([1000], ['ST-LINK-BELT-CHAIN'], 'ベルトの前と次の区間をたどる回数の上限')],
   'beltChain.ts#MIN_BELT_LENGTH': [game([2], ['ST-LINK-BELT-CHAIN'], 'ゲームが壊さないベルトの区間の数の下限')],
   'createItemPath.ts#BRASS_TUNNEL_TICKS': [game([10], ['TP-BRASS-TUNNEL'])],
   'createItemPath.ts#MAX_TUNNEL_GROUP': [app([8], '真鍮のトンネルの組を探す、横の数の上限', ['TP-BRASS-TUNNEL'])],

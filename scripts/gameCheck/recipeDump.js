@@ -42,6 +42,36 @@
     ['transitionalItem', 'getTransitionalItem', item],
     ['steps', 'getSequence', function (v) { return each(v, ',', function (s) { return String(s.getRecipe().getType()) }) }],
   ]
+  // Create のほかの、アプリが読む種類（作業台・精錬・石切り・アドオンの機械・Custom Machinery）
+  var OTHERS = /^(?:minecraft:)?(?:smelting|blasting|smoking|crafting|stonecutting)$|^create:mechanical_crafting$|createaddition|^(?:rolling|charging|liquid_burning)$|^estrogen:centrifuging$|^createbigcannons:melting$|custommachinery/
+  function requirement(q) {
+    return String(q.getType().getId ? q.getType().getId() : q.getType()) + '@' + String(q.getMode()).toLowerCase()
+  }
+  function other(recipe, id, type, access) {
+    var line = 'OTHER ' + id + '|type=' + type
+    if (typeof recipe.getMachineId === 'function' || typeof recipe.getMachine === 'function') {
+      line += '|machine=' + String(typeof recipe.getMachineId === 'function' ? recipe.getMachineId() : recipe.getMachine())
+      line += '|time=' + recipe.getRecipeTime() + '|priority=' + recipe.getPriority() + '|requirements=' + each(recipe.getRequirements(), ',', requirement)
+      return line
+    }
+    var ingredients = recipe.getIngredients()
+    // Crafts & Additions の充電は、材料を ingredient だけに持つ（getIngredients は空）
+    var single = ingredients.isEmpty() ? (typeof recipe.getIngredient === 'function' ? recipe.getIngredient() : recipe.ingredient) : null
+    var result = access === null ? recipe.getResultItem() : recipe.getResultItem(access)
+    line += '|ingredients=' + (single ? ingredient(single) : each(ingredients, ',', ingredient)) + '|result=' + (result.isEmpty() ? '' : item(result) + '*' + result.getCount())
+    if (typeof recipe.getWidth === 'function') line += '|size=' + recipe.getWidth() + 'x' + recipe.getHeight()
+    if (typeof recipe.getCookingTime === 'function') line += '|time=' + recipe.getCookingTime()
+    // Create の処理と同じ形のもの（アドオンの機械）は、できる物と液体も書く
+    if (typeof recipe.getRollableResults === 'function') {
+      FIELDS.forEach(function (f) {
+        if (/^(?:time|results|fluids|fluidResults)$/.test(f[0])) line += '|' + f[0] + '=' + f[2](recipe[f[1]]())
+      })
+    }
+    if (typeof recipe.getFluidIngredient === 'function') line += '|fluids=' + FLUID_INGREDIENT(recipe.getFluidIngredient())
+    if (typeof recipe.getEnergy === 'function') line += '|energy=' + recipe.getEnergy()
+    if (typeof recipe.getBurnTime === 'function') line += '|time=' + recipe.getBurnTime()
+    return line
+  }
   function FLUID_INGREDIENT(f) {
     if (typeof f.getMatchingFluidStacks === 'function') return each(f.getMatchingFluidStacks(), '/', fluid) + '*' + f.getRequiredAmount()
     var ids = []
@@ -49,15 +79,15 @@
     for (var k = 0; k < stacks.length; k++) ids.push(fluid(stacks[k]))
     return ids.join('/') + '*' + f.amount()
   }
-  function dump(recipes) {
+  function dump(recipes, access) {
     var n = 0
     recipes.forEach(function (r) {
       var modern = typeof r.value === 'function'
       var recipe = modern ? r.value() : r
       var type = String(recipe.getType())
       console.info('KIND ' + (modern ? r.id() : r.getId()) + '|' + type)
-      // メカニカルクラフターは作業台と同じ形なので、並びを比べる道具では扱わない
-      if (type.indexOf('create:') !== 0 || type === 'create:mechanical_crafting') return
+      if (OTHERS.test(type)) return console.info(other(recipe, modern ? r.id() : r.getId(), type, access))
+      if (type.indexOf('create:') !== 0) return
       var line = 'RECIPE ' + (modern ? r.id() : r.getId()) + '|type=' + type
       FIELDS.forEach(function (f) {
         if (typeof recipe[f[1]] === 'function') line += '|' + f[0] + '=' + f[2](recipe[f[1]]())
@@ -71,6 +101,6 @@
     if (typeof Item.getTypeList === 'function') console.info('ITEMS ' + each(Item.getTypeList(), ',', String))
     console.info('RECIPES ' + n)
   }
-  if (typeof ServerEvents === 'undefined') onEvent('server.load', function (event) { dump(event.server.minecraftServer.getRecipeManager().getRecipes()) })
-  else ServerEvents.loaded(function (event) { dump(event.server.getRecipeManager().getRecipes()) })
+  if (typeof ServerEvents === 'undefined') onEvent('server.load', function (event) { dump(event.server.minecraftServer.getRecipeManager().getRecipes(), null) })
+  else ServerEvents.loaded(function (event) { dump(event.server.getRecipeManager().getRecipes(), event.server.registryAccess()) })
 })()

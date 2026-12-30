@@ -34,7 +34,7 @@ export const ADDON_RULES: Readonly<Record<string, Rule>> = {
   'AD-BC-STRESS': jar('CBCBlocks（CBCDefaultStress.setImpact）・CBCCfgStress', ['B', 'D']),
   'AD-BC-AXIS': jar('CannonLoaderBlock・CannonDrillBlock・CannonBuilderBlock・SlidingBreechBlock（Create の DirectionalAxisKineticBlock を継ぐ）', ['B', 'D']),
   'AD-BC-SCREW': jar('ScrewBreechBlock.getRotationAxis・hasShaftTowards', ['B', 'D']),
-  'AD-BC-DRILL': jar('AbstractCannonDrillBlockEntity.calculateStressApplied'),
+  'AD-BC-DRILL': jar('AbstractCannonDrillBlockEntity.calculateStressApplied', ['B', 'D']),
   'AD-BC-MOUNT': jar('CannonMountBlock.getRotationAxis・hasShaftTowards、CannonMountBlockEntity.calculateStressApplied', ['B', 'D']),
   'AD-BC-YAW': jar('YawControllerBlock.hasShaftTowards、YawControllerBlockEntity.calculateStressApplied', ['B', 'D']),
   'AD-BC-MELTING': jar('BasinFoundryBlockEntity（Create の BasinOperatingBlockEntity を継ぐ）・MeltingRecipe', ['B', 'D']),

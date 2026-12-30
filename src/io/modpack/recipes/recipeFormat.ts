@@ -394,6 +394,11 @@ export function readCraftingRecipe(
   return { id, type, items: [...items], tags: [...tags], duration: 0, results, grid }
 }
 
+/** namespace のない ID（`book`）は、ゲームが `minecraft:` として読む */
+function withDefaultNamespace(id: string): string {
+  return id.includes(':') ? id : `minecraft:${id}`
+}
+
 /** 1マス分の材料を読む。読めなければ null */
 export function readIngredient(value: unknown): CraftingIngredient | null {
   const items = new Set<string>()
@@ -465,12 +470,17 @@ export function readFluidResults(value: unknown): string[] {
   return out
 }
 
+/** 液体の量。ゲームは整数で読むので、端数を切り捨てる（TP-RECIPE-FLUID-AMOUNT）。1 より小さい値と、数でない値は null */
+export function wholeAmount(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 1 ? Math.trunc(v) : null
+}
+
 /** できる液体の量（1つ目の液体の `amount`。`EmptyingRecipe.getResultingFluid`）。なければ null（#315） */
 export function fluidResultAmount(value: unknown): number | null {
   if (!Array.isArray(value)) return null
   const first = value.find((v) => isObject(v) && ('amount' in v || 'fluid' in v))
   const amount = isObject(first) ? first.amount : null
-  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : null
+  return wholeAmount(amount)
 }
 
 /** 液体の材料の量（最初に見つかった液体の材料の `amount`）。なければ null（#282） */
@@ -484,7 +494,7 @@ export function fluidIngredientAmount(value: unknown): number | null {
   }
   if (!isObject(value) || !('fluid' in value || 'fluids' in value || 'fluidTag' in value || 'tag' in value)) return null
   const amount = value.amount
-  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : null
+  return wholeAmount(amount)
 }
 
 /**
@@ -503,7 +513,8 @@ export function readResults(value: unknown, weights = false, legacyNbt = false):
     // weights なら、確率を 1 で抑えない（組み立て工程のできる物の重み。#308）
     const chance = typeof v.chance === 'number' && Number.isFinite(v.chance) && v.chance >= 0 ? (weights ? v.chance : Math.min(v.chance, 1)) : 1
     const nbt = resultNbt(v, legacyNbt)
-    results.push(nbt ? { item, count, chance, nbt } : { item, count, chance })
+    const id = withDefaultNamespace(item)
+    results.push(nbt ? { item: id, count, chance, nbt } : { item: id, count, chance })
   }
   return results
 }
@@ -545,7 +556,7 @@ export function collectIngredients(value: unknown, items: Set<string>, tags: Set
     collectIngredients(value.ingredients ?? value.children, items, tags)
     return
   }
-  if (typeof value.item === 'string') items.add(value.item)
+  if (typeof value.item === 'string') items.add(withDefaultNamespace(value.item))
   if (typeof value.tag === 'string') tags.add(value.type === 'neoforge:block_tag' ? `${BLOCK_TAG_PREFIX}${value.tag}` : value.tag)
 }
 

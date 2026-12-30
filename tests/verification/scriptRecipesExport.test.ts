@@ -55,6 +55,26 @@ function contents(r: ProcessingRecipe, book: RecipeBook): Record<string, unknown
   }
 }
 
+/** Create のほかの種類（作業台・精錬・石切り・アドオンの機械・Custom Machinery）の中身。空きのマスは空の並び。物のないタグの材料があれば emptyTag */
+function otherContents(r: ProcessingRecipe, book: RecipeBook): Record<string, unknown> {
+  const item = (i: CraftingIngredient | null) => (i ? expand(i.items, i.tags, book.itemTags) : [])
+  const rows = r.grid?.rows
+  return {
+    id: r.id,
+    type: r.type,
+    ingredients: rows ? rows.flat().map(item) : (r.grid?.ingredients ?? r.ingredients ?? (r.items.length + r.tags.length > 0 ? [{ items: r.items, tags: r.tags }] : [])).map(item),
+    ...(rows ? { size: `${rows[0]!.length}x${rows.length}` } : {}),
+    ...((rows?.flat() ?? r.grid?.ingredients ?? r.ingredients ?? []).some((i) => i && item(i).length === 0) ? { emptyTag: true } : {}),
+    results: r.results.map(({ item: id, count, chance }) => ({ id, count, chance })),
+    time: r.duration,
+    fluids: r.fluidIngredients?.map((f) => expand(f.fluids, f.fluidTags, book.fluidTags ?? {})),
+    fluidAmount: r.fluidAmount,
+    fluidResults: r.fluidResults,
+    energy: r.energy,
+    ...(r.machine ? { machine: r.machine.id, priority: r.machine.priority, requirements: r.machine.requirements.map((q) => `${String(q.type)}@${String(q.mode ?? '')}`) } : {}),
+  }
+}
+
 it.runIf(OUT !== '' && MODPACK_DIR !== '')('スクリプトを当てはめたレシピの中身を書き出す', { timeout: 600_000 }, async () => {
   const setup = JSON.parse(readFileSync(join(MODPACK_DIR, 'minecircuit-server.json'), 'utf8')) as { minecraft: string }
   const line = setup.minecraft === '1.18.2' ? '1802' : '2101'
@@ -71,6 +91,8 @@ it.runIf(OUT !== '' && MODPACK_DIR !== '')('スクリプトを当てはめたレ
   const pack = await new ModpackLoader(source, { scripts: inlineScriptRunner, ...(OWN_SCRIPTS ? {} : { world: CHECK_WORLD }) }).load()
   const book = await pack.recipeBook()
   expect(book.scripts?.files).toBeDefined()
-  const recipes = book.recipes.filter((r) => r.type.startsWith('create:') && r.type !== 'create:mechanical_crafting').map((r) => contents(r, book))
-  writeFileSync(join(OUT, 'recipes.json'), JSON.stringify({ summary: book.scripts, dataPacks: book.dataPacks, problems: pack.problems, mods: pack.namespaces, kinds: book.recipes.map((r) => [r.id, r.type]), readTypes: RECIPE_TYPE_IDS, recipes }, null, 1))
+  const isCreate = (r: ProcessingRecipe) => r.type.startsWith('create:') && r.type !== 'create:mechanical_crafting'
+  const recipes = book.recipes.filter(isCreate).map((r) => contents(r, book))
+  const others = book.recipes.filter((r) => !isCreate(r)).map((r) => otherContents(r, book))
+  writeFileSync(join(OUT, 'recipes.json'), JSON.stringify({ summary: book.scripts, dataPacks: book.dataPacks, problems: pack.problems, mods: pack.namespaces, kinds: book.recipes.map((r) => [r.id, r.type]), readTypes: RECIPE_TYPE_IDS, recipes, others }, null, 1))
 })

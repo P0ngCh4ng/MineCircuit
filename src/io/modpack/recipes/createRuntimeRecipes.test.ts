@@ -99,6 +99,16 @@ describe('Create 6 が起動のときに作るレシピ（#376）', () => {
     expect(made(items, {})).toEqual([])
   })
 
+  it('[TP-RECIPE-RUNTIME] Compressor があれば、同じブロック 9 個を1つにするレシピと、戻すレシピを 8 段まで作る', () => {
+    const recipes = runtimeRecipes({ modVersions: { compressor: '0.2.0' }, items: new Set() }).recipes
+    const of = (id: string) => recipes.find((r) => r.id === id)!
+    expect(recipes).toHaveLength(14 * 8 * 2)
+    expect(of('compressor:compressed_dirt')).toMatchObject({ type: 'minecraft:crafting_shaped', items: ['minecraft:dirt'], results: [{ item: 'compressor:compressed_dirt', count: 1 }] })
+    expect(of('compressor:octuple_compressed_dirt').items).toEqual(['compressor:septuple_compressed_dirt'])
+    expect(of('compressor:compressed_dirt_sl')).toMatchObject({ type: 'minecraft:crafting_shapeless', results: [{ item: 'minecraft:dirt', count: 9 }] })
+    expect(runtimeRecipes({ modVersions: {}, items: new Set() }).recipes).toEqual([])
+  })
+
   it('[TP-RECIPE-RUNTIME] Modpack を読むと、jar にある物から作ったレシピがレシピの一覧に入る', async () => {
     const model = (name: string) => [`assets/a/models/item/${name}.json`, '{}'] as const
     const jar = (version: string) =>

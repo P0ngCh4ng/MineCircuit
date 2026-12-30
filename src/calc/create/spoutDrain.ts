@@ -812,6 +812,15 @@ export function drainedAmount(proc: FluidProcess, unit: FluidUnit): number | nul
   return proc.recipe.fluidResultAmount ?? null
 }
 
+/** アイテムドレインのタンクに入る量（mB。ItemDrainBlockEntity） */
+const DRAIN_TANK_MB = 1500
+
+/** 抜いた液体が運び出されないドレインが、タンクが満杯になるまでに処理する数の文（TP-JAM-DRAIN）。抜く量が分からなければ空 */
+export function drainedBeforeFull(proc: FluidProcess, unit: FluidUnit): string {
+  const amount = drainedAmount(proc, unit)
+  return amount ? `（タンクが空なら、先に ${Math.floor(DRAIN_TANK_MB / toMb(amount, unit))} 個を処理する）` : ''
+}
+
 /** 生データの `InputTanks` の液体（ベイスンの入れる側のタンク。TP-BASIN-FLUID）。名前順 */
 /** ベイスンの生データの入るタンク（`InputTanks`）の液体と、その区別（TP-BREWING-FLUID。#308） */
 export function inputTankFluidVariants(be: RawNbt | null): { readonly fluid: string; readonly variant?: string }[] {

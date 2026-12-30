@@ -272,7 +272,7 @@ export class KineticGraph {
     let fluids: FluidField | null = null
     const wheel: WheelContext = { bp, mode, fluids: () => (fluids ??= new FluidField(bp, undefined, waterWheelSideBarrier)) }
 
-    // ベルトの並び（ST-LINK-BELT-CHAIN）。壊れる区間はノードにしない
+    // ベルトの並び（ST-LINK-BELT-CHAIN）。壊れる区間はノードにせず、残るシャフトをノードにする
     const belts = beltChains(bp, log)
     issues.push(...belts.issues)
 
@@ -281,7 +281,14 @@ export class KineticGraph {
       region.forEachBlock((x, y, z, state, be) => {
         const pos = addVec3([x, y, z], region.offset)
         const key = posKey(pos)
-        if (byPos.has(key) || bp.locate(pos)?.region !== region || belts.isBroken(pos)) return
+        if (byPos.has(key) || bp.locate(pos)?.region !== region ) return
+        // 壊れるベルトは、残るシャフトだけを数える
+        if (belts.isBroken(pos)) {
+          const shaft = belts.shaftAt(pos)
+          if (!shaft) return
+          state = shaft
+          be = null
+        }
         if (CONTRAPTION_ANCHORS.has(state.id.toString())) log.add(CONTRAPTION_NOTE, pos)
         const node = makeNode(pos, state, be, values, log, mediumSpeed, issues, running, addons, wheel)
         if (!node) return

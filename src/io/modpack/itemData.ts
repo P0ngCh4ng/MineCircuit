@@ -8,6 +8,9 @@ const ENCHANTMENT_PATH = /^data\/([^/]+)\/enchantment\/(.+)\.json$/
 /** 物の data map のファイル */
 const ITEM_DATA_MAP_PATH = /^data\/([^/]+)\/data_maps\/item\/(.+)\.json$/
 
+/** Yttr の、代わりに使える物のファイル（代わりの物 → 元の物） */
+const SUBSTITUTES_PATH = /^data\/[^/]+\/yttr_substitutes\.json$/
+
 /** 燃料の data map（値は燃える時間） */
 export const FURNACE_FUELS = 'neoforge:furnace_fuels'
 /** 堆肥の data map（値は段が上がる確率） */
@@ -49,6 +52,10 @@ export interface ItemDataFiles {
   readonly enchantments: Record<string, number | null>
   /** data map の ID（`neoforge:furnace_fuels`）→ ファイルの並び（読み込みの順） */
   readonly dataMaps: Record<string, DataMapFile[]>
+  /** 物の ID → 代わりに使える物（Yttr の `data/<ns>/yttr_substitutes.json`。TP-RECIPE-SUBSTITUTES）。ファイルがなければ持たない */
+  substitutes?: Record<string, string>
+  /** substitutes が、先に読んだファイルの中身を捨てる（`replace`） */
+  replaceSubstitutes?: true
 }
 
 export function emptyItemData(): ItemDataFiles {
@@ -56,7 +63,8 @@ export function emptyItemData(): ItemDataFiles {
 }
 
 /** 物のデータのファイルか。そうならその種類と ID */
-export function itemDataFileOf(path: string): { kind: 'enchantment' | 'dataMap'; id: string } | null {
+export function itemDataFileOf(path: string): { kind: 'enchantment' | 'dataMap' | 'substitutes'; id: string } | null {
+  if (SUBSTITUTES_PATH.test(path)) return { kind: 'substitutes', id: path }
   const e = ENCHANTMENT_PATH.exec(path)
   if (e) return { kind: 'enchantment', id: `${e[1]}:${e[2]}` }
   const m = ITEM_DATA_MAP_PATH.exec(path)
@@ -127,6 +135,14 @@ export function readItemDataFile(into: ItemDataFiles, path: string, data: unknow
     if (max !== undefined) into.enchantments[file.id] = max
     return
   }
+  if (file.kind === 'substitutes') {
+    // 名前の終わりの `?` は、物が登録になくてもよい印
+    const name = (id: string) => withNamespace(id.replace(/\?$/, ''))
+    if (!isObject(data)) return
+    if (data.replace === true) into.replaceSubstitutes = true
+    for (const [to, from] of Object.entries(data)) if (typeof from === 'string') (into.substitutes ??= {})[name(from)] = name(to)
+    return
+  }
   const map = readDataMap(file.id, data)
   if (map) (into.dataMaps[file.id] ??= []).push(map)
 }
@@ -135,6 +151,7 @@ export function readItemDataFile(into: ItemDataFiles, path: string, data: unknow
 export function mergeItemData(target: ItemDataFiles, later: ItemDataFiles | undefined): ItemDataFiles {
   if (!later) return target
   Object.assign(target.enchantments, later.enchantments)
+  if (later.substitutes) target.substitutes = { ...(later.replaceSubstitutes ? {} : target.substitutes), ...later.substitutes }
   for (const [id, files] of Object.entries(later.dataMaps)) (target.dataMaps[id] ??= []).push(...files)
   return target
 }

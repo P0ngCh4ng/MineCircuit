@@ -146,6 +146,7 @@ async function itemRuns(rig: TestRig, bp: Blueprint, pack: CalcModpack | null): 
         }
         if (!CONTAINERS.has(id)) return
         const items = (result.itemMoves ?? []).filter((m) => m.to.join() === at && m.from.join() !== at).map((m) => m.item)
+        items.push(...(rig.beforeJam ?? []).filter((b) => b.pos.join() === at).map((b) => b.item))
         const passes = items.length > 0 && !stays(result, pos)
         containers.push({ pos: [...pos], id, items: [...new Set(items)].sort(), ...(passes ? { passes: true as const } : {}) })
       })
@@ -175,7 +176,8 @@ function expectedRig(rig: TestRig, bp: Blueprint, result: CalcResult, runs: Item
     itemRuns: runs,
     gone: result.issues
       .filter((i) => i.message === BROKEN_BELT_MESSAGE || i.message.includes(TUNNEL_WITHOUT_CASING))
-      .flatMap((i) => (i.positions ?? (i.pos ? [i.pos] : [])).map((pos) => ({ pos, id: String(bp.get(pos)?.id) }))),
+      .flatMap((i) => (i.positions ?? (i.pos ? [i.pos] : [])).map((pos) => ({ pos, id: String(bp.get(pos)?.id) })))
+      .filter(({ pos }) => !result.rotations?.some((r) => r.pos.join() === pos.join())),
   }
 }
 

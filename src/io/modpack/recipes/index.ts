@@ -3,6 +3,7 @@
 
 import { meetsConditions, readConditions, type ConditionContext } from './recipeConditions'
 import { BIG_CANNONS_RECIPES, CREATE_ADDITION_RECIPES, ESTROGEN_RECIPES } from './createAddonRecipes'
+import { COMPRESSOR_RECIPES } from './compressorRecipes'
 import { CREATE_RECIPES } from './createRecipes'
 import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
@@ -18,6 +19,7 @@ import {
 } from './recipeFormat'
 
 export * from './recipeFormat'
+export { conditionConfigPaths, type ConditionConfigs } from './configConditions'
 export { BUILTIN_MODS, registeredRecipe, type ConditionContext } from './recipeConditions'
 
 /** 読むレシピの Mod ごとの読み方。namespace が重ならないようにする */
@@ -28,6 +30,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   CREATE_ADDITION_RECIPES,
   ESTROGEN_RECIPES,
   BIG_CANNONS_RECIPES,
+  COMPRESSOR_RECIPES,
 ]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))
@@ -40,8 +43,45 @@ export function recipeFormat(namespace: string): RecipeFormat | null {
 /** 表にある種類の ID（`create:milling`、`minecraft:smelting`） */
 export const RECIPE_TYPE_IDS: readonly string[] = RECIPE_FORMATS.flatMap((f) => f.types.map((t) => `${f.namespace}:${t}`))
 
+/** Reborn Core（TechReborn）の、まわりの空きを除かないレシピ。空きがなければ、作業台のレシピと同じ */
+const PADDED = 'reborncore:padded'
+
+/**
+ * まわりの空きも照合するレシピで、まわりに空きだけの行か列があるか。
+ * メカニカルクラフターは置いた物の範囲だけを照合するので、このレシピを作れない。表にない種類として扱う
+ */
+function isUncraftable(data: Record<string, unknown>): boolean {
+  if (data.type !== PADDED) return false
+  const rows = Array.isArray(data.pattern) ? data.pattern.map(String) : []
+  return [rows[0], rows.at(-1), rows.map((r) => r[0]).join(''), rows.map((r) => r.at(-1)).join('')].some((line) => !line?.trim())
+}
+
+/**
+ * 作業台のレシピと同じ書き方で、同じに動く、ほかの Mod の種類（TP-RECIPE-CRAFTING-KINDS）→ 本体の種類の名前。
+ * できる物に材料の NBT を写すなどの違いは、計算が使わない
+ */
+const CRAFTING_KINDS: Readonly<Record<string, 'crafting_shaped' | 'crafting_shapeless'>> = {
+  'travelersbackpack:backpack_shaped': 'crafting_shaped',
+  'travelersbackpack:backpack_shapeless': 'crafting_shapeless',
+  'mantle:crafting_shaped_retextured': 'crafting_shaped',
+  'computercraft:turtle': 'crafting_shaped',
+  'yttr:lamp_crafting': 'crafting_shaped',
+  [PADDED]: 'crafting_shaped',
+}
+
+/** 作業台のレシピと同じに動く、ほかの Mod の種類か */
+export function isBorrowedCrafting(type: string): boolean {
+  return Object.hasOwn(CRAFTING_KINDS, type)
+}
+
+/** 作業台のレシピと同じに動く種類を、本体の種類にする。スクリプトは元の種類で探すので、スクリプトのあとに替える */
+export function asCrafting(recipe: ProcessingRecipe): ProcessingRecipe {
+  return isBorrowedCrafting(recipe.type) ? { ...recipe, type: `minecraft:${CRAFTING_KINDS[recipe.type]}` } : recipe
+}
+
 /** 種類の ID が表にあれば、その読み方と短い名前 */
 function lookup(typeId: string): { format: RecipeFormat; type: string } | null {
+  if (isBorrowedCrafting(typeId)) return { format: MINECRAFT_RECIPES, type: CRAFTING_KINDS[typeId]! }
   const i = typeId.indexOf(':')
   if (i < 0) return null
   const format = recipeFormat(typeId.slice(0, i))
@@ -61,7 +101,7 @@ export function isKnownRecipeType(typeId: string): boolean {
 export function readRecipe(id: string, data: unknown): ProcessingRecipe | null {
   if (!isObject(data) || typeof data.type !== 'string') return null
   if (data.type === CONDITIONAL) return readConditional(id, data)
-  const found = lookup(data.type)
+  const found = isUncraftable(data) ? null : lookup(data.type)
   const recipe = found ? withGroup(found.format.read(id, found.type, data), data) : null
   const conditions = readConditions(data)
   return recipe && conditions ? { ...recipe, conditions } : recipe
@@ -69,7 +109,7 @@ export function readRecipe(id: string, data: unknown): ProcessingRecipe | null {
 
 /** 表にない種類のレシピ JSON を、読まずに JSON のまま持つ形にする。表にある種類か、種類が書いていなければ null */
 export function otherRecipe(id: string, data: unknown): OtherRecipe | null {
-  if (!isObject(data) || typeof data.type !== 'string' || data.type === CONDITIONAL || isKnownRecipeType(data.type)) return null
+  if (!isObject(data) || typeof data.type !== 'string' || data.type === CONDITIONAL || (isKnownRecipeType(data.type) && !isUncraftable(data))) return null
   return { id, type: data.type, json: JSON.stringify(data) }
 }
 
@@ -114,7 +154,9 @@ export function runtimeRecipes(context: RuntimeRecipeContext): RuntimeRecipeSour
 
 /** レシピの JSON の `group` を付ける（空でない文字のときだけ。KubeJS の条件の group に使う。TP-KJS-FILTERS。#342） */
 function withGroup(recipe: ProcessingRecipe | null, data: Record<string, unknown>): ProcessingRecipe | null {
-  return recipe && typeof data.group === 'string' && data.group !== '' ? { ...recipe, group: data.group } : recipe
+  // 作業台のレシピと同じに動く種類は、書いてある種類のまま持つ（asCrafting）
+  const typed = recipe && isBorrowedCrafting(String(data.type)) ? { ...recipe, type: String(data.type) } : recipe
+  return typed && typeof data.group === 'string' && data.group !== '' ? { ...typed, group: data.group } : typed
 }
 
 /** スクリプトが JSON で足したレシピを読む（`event.custom(json)`）。読み方の表の `script.readJson` があればそれで読む（#340） */

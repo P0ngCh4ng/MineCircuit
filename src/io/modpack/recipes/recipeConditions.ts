@@ -3,6 +3,7 @@
 // 条件は jar を読むときに書いてあるまま残し、Mod とタグがそろってから当てはめる。
 
 import type { ModLoader } from '../modMetadata'
+import { configCondition, type ConditionConfigs } from './configConditions'
 import { isObject, type ProcessingRecipe } from './recipeFormat'
 
 /** 条件を書く項目と、それを読むローダー。ほかのローダーの項目は、そのローダーでは読まれない */
@@ -24,6 +25,8 @@ export interface ConditionContext {
   /** タグに物があるか。分からなければ null */
   readonly itemTagFilled: (tag: string) => boolean | null
   readonly fluidTagFilled: (tag: string) => boolean | null
+  /** 条件が見る Mod の設定ファイル */
+  readonly configs: ConditionConfigs
 }
 
 /** レシピの JSON から条件を取り出す。なければ null */
@@ -63,6 +66,8 @@ function anyOf(list: unknown, test: (v: unknown) => boolean | null): boolean | n
 function evaluate(raw: unknown, ctx: ConditionContext): boolean | null {
   if (!isObject(raw)) return null
   const type = String(raw.condition ?? raw.type)
+  const setting = configCondition(type, raw, ctx.configs)
+  if (setting !== undefined) return setting
   const loaded = (id: unknown): boolean | null => (BUILTIN_MODS.includes(String(id)) || ctx.mods.has(String(id)) ? true : ctx.modsComplete ? false : null)
   switch (type.slice(type.indexOf(':') + 1)) {
     case 'mod_loaded':

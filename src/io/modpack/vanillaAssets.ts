@@ -19,7 +19,7 @@ import { FileNotFoundError, isDirectoryEntry, type FileSource } from '../fileSou
 import { parseLenientJson, pickNames, type JarSummary, type LangTable } from './jarScanner'
 import { guessMinecraftVersion } from './minecraftVersionGuess'
 import type { ModInfo } from './modMetadata'
-import type { RuntimeRecipeSource } from './recipes'
+import type { ConditionConfigs, RuntimeRecipeSource } from './recipes'
 
 /** 本体の jar の場所 */
 export interface ClientJarLocation {
@@ -68,6 +68,8 @@ export interface VanillaLoadResult {
   readonly loader?: JarSummary
   /** Mod が起動のときに作るレシピとタグ（TP-RECIPE-RUNTIME）。jar にはない */
   readonly runtime?: RuntimeRecipeSource
+  /** レシピの条件が見る Mod の設定ファイル（TP-RECIPE-CONDITIONS） */
+  readonly configs?: ConditionConfigs
 }
 
 /** 版の名前の形（`1.20.1`、`1.21`） */

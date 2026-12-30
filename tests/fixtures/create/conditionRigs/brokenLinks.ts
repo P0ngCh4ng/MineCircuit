@@ -95,7 +95,7 @@ function armRig(): BlueprintFixture {
 
 const BELT_APP_CHECKS = [
   `問題に「${BROKEN_BELT_MESSAGE}」が出て（つながったまとまりごとに1つ）、ベルトの区間がすべて印の付いた位置に入るかを見る`,
-  'ベルトの区間に回転数が出ないかを見る（壊れる区間は回転のつながりに入れない）',
+  'ベルトの区間に回転数が出るのは、シャフトになって残る区間だけかを見る',
   `物の入口の区間に「${STOP_NOTE}」が出て、物が東へ進まないかを見る`,
 ]
 
@@ -109,8 +109,7 @@ export const BROKEN_LINK_RIGS: readonly TestRig[] = [
     ports: [itemInput([1, 1, 2], 'minecraft:cobblestone', 1)],
     steps: [
       'ゲームでは作れない形。設計図を置いた直後に、西と東の区間が壊れて落ちるかを見る',
-      '壊れたあと、軸の口のあった両端の区間がシャフトになるかを見る',
-      '西のモーターを回したまま、東のシャフトが回らないかを見る',
+      '壊れたあと、両端の区間とも、シャフトにならずに消えるかを見る（自分から壊れた区間は残らない）',
     ],
     appChecks: BELT_APP_CHECKS,
     watch: [{ pos: [1, 1, 3], label: 'モーター' }],
@@ -132,7 +131,7 @@ export const BROKEN_LINK_RIGS: readonly TestRig[] = [
     ports: [itemInput([1, 1, 2], 'minecraft:cobblestone', 1)],
     steps: [
       'ゲームでは作れない形。設計図を置いた直後に、1区間だけのベルトが壊れて落ちるかを見る',
-      '壊れたあと、その区間がシャフトになり、モーターで回るかを見る',
+      '壊れたあと、その区間がシャフトにならずに消えるかを見る',
     ],
     appChecks: BELT_APP_CHECKS,
     watch: [{ pos: [1, 1, 3], label: 'モーター' }],
@@ -148,7 +147,7 @@ export const BROKEN_LINK_RIGS: readonly TestRig[] = [
     ports: [itemInput([1, 1, 2], 'minecraft:cobblestone', 1)],
     steps: [
       'ゲームでは作れない形（真ん中の区間が西を向く）。設計図を置いた直後に、3区間とも壊れて落ちるかを見る',
-      '壊れたあと、両端の区間がシャフトになるかを見る',
+      '壊れたあと、両端の区間のうち、巻き込まれて壊れた区間だけがシャフトになるかを見る',
     ],
     appChecks: BELT_APP_CHECKS,
     watch: [{ pos: [1, 1, 3], label: 'モーター' }],

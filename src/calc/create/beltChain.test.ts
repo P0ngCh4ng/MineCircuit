@@ -96,15 +96,57 @@ describe('ベルトの並び（ST-LINK-BELT-CHAIN）', () => {
     expect(r.chains.issues).toHaveLength(1)
   })
 
-  it('[ST-LINK-BELT-CHAIN] 次へ進んで start に戻る並びは、そこで止める。戻れない区間があれば、まとめて壊れる', () => {
+  it('[ST-LINK-BELT-CHAIN] 次へ進んで start に戻る並びは、輪のまま組み立つ。start を先に調べれば壊れない', () => {
     const r = run(
       blueprintFixture({ size: [3, 1, 1] })
         .place([0, 0, 0], belt('east', 'start'))
         .place([1, 0, 0], belt('west', 'middle')),
     )
+    expect(r.chains.chains).toEqual([
+      [
+        [0, 0, 0],
+        [1, 0, 0],
+      ],
+    ])
+    expect(r.chains.issues).toEqual([])
+  })
+
+  it('[ST-LINK-BELT-CHAIN] 巻き込まれて壊れた区間は、軸の口があればシャフトになる。先に壊れた区間と途中の区間は残らない', () => {
+    const r = run(
+      blueprintFixture({ size: [6, 2, 1] })
+        .place([1, 0, 0], belt('east', 'middle'))
+        .place([2, 0, 0], belt('east', 'pulley'))
+        .place([3, 0, 0], belt('east', 'end'))
+        .place([5, 0, 0], belt('north', 'middle', 'vertical'))
+        .place([5, 1, 0], belt('north', 'end', 'sideways')),
+    )
+    expect(r.chains.shaftAt([1, 0, 0])).toBeNull()
+    expect(r.chains.shaftAt([2, 0, 0])).toMatchObject({ properties: { axis: 'z', waterlogged: 'false' } })
+    expect(r.chains.shaftAt([3, 0, 0])?.properties.axis).toBe('z')
+    expect(r.chains.shaftAt([5, 0, 0])).toBeNull()
+  })
+
+  it('[ST-LINK-BELT-CHAIN] 残るシャフトの軸は、横倒しのベルトなら縦、南北に進むベルトなら東西', () => {
+    const r = run(
+      blueprintFixture({ size: [4, 1, 3] })
+        .place([0, 0, 0], belt('south', 'middle', 'sideways'))
+        .place([0, 0, 1], belt('south', 'end', 'sideways'))
+        .place([2, 0, 0], belt('south', 'middle'))
+        .place([2, 0, 1], belt('south', 'end')),
+    )
+    expect(r.chains.shaftAt([0, 0, 1])?.properties.axis).toBe('y')
+    expect(r.chains.shaftAt([2, 0, 1])?.properties.axis).toBe('x')
+  })
+
+  it('[ST-LINK-BELT-CHAIN] 先頭の区間が1区間だけで壊れたら、残った区間をもう一度調べて壊す', () => {
+    const r = run(
+      blueprintFixture({ size: [3, 1, 1] })
+        .place([0, 0, 0], belt('west', 'pulley'))
+        .place([1, 0, 0], belt('east', 'start')),
+    )
     expect(broken(r, [0, 0, 0])).toBe(true)
     expect(broken(r, [1, 0, 0])).toBe(true)
-    expect(r.chains.chains).toEqual([])
+    expect(r.chains.shaftAt([0, 0, 0])).toBeNull()
   })
 
   it('[ST-LINK-BELT-CHAIN] 向き（facing）のないベルトは並びにならず、壊れる。前の区間が設計図の外なら仮定に載せる', () => {
