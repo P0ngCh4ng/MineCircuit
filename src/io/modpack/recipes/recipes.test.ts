@@ -309,6 +309,19 @@ describe('readRecipe', () => {
     expect(readRecipe('x:mixing/jam', { type: 'create:mixing', ingredients: [{ item: 'x:berry' }], results: [{ fluid: 'x:jam', amount: 250 }] })).not.toHaveProperty('fluidResultAmount')
   })
 
+  it('[TP-RECIPE-FLUID-AMOUNT] 液体の量は端数を切り捨てる。1 より小さい値と数でない値は、量がないものとして扱う（#376）', () => {
+    const amounts = (amount: unknown) => [
+      readRecipe('x:filling', { type: 'create:filling', ingredients: [{ item: 'x:jar' }, { fluid: 'x:jam', amount }], results: [{ item: 'x:full' }] })?.fluidAmount,
+      readRecipe('x:emptying', { type: 'create:emptying', ingredients: [{ item: 'x:full' }], results: [{ item: 'x:jar' }, { fluid: 'x:jam', amount }] })?.fluidResultAmount,
+    ]
+    expect(amounts(250)).toEqual([250, 250])
+    expect(amounts(20250.9)).toEqual([20250, 20250])
+    expect(amounts(1)).toEqual([1, 1])
+    for (const amount of [0.9, 0, -5, '250', null]) expect(amounts(amount)).toEqual([undefined, undefined])
+    // 量を読めなくても、レシピと液体は残る
+    expect(readRecipe('x:mixing', { type: 'create:mixing', ingredients: [{ fluid: 'x:jam', amount: 0.5 }], results: [{ item: 'x:a' }] })).toMatchObject({ fluids: ['x:jam'], results: [{ item: 'x:a' }] })
+  })
+
   it('[TP-RECIPE-TYPES] 料理のレシピ（#235）：材料は ingredient、できる物は result（1.18 は文字列、1.21 は { id, count }）。cookingtime は読まない', () => {
     expect(
       readRecipe('minecraft:copper_ingot_from_smelting_raw_copper', {

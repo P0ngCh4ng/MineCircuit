@@ -200,11 +200,27 @@ export const RULES: Readonly<Record<string, Rule>> = {
   // レシピの読む場所
   'TP-RECIPE-SOURCES': tp('Minecraft のデータパックの読み込み（data/<ns>/recipes/、1.21 は recipe/）と KubeJS の kubejs/data/', ABD),
   'TP-RECIPE-RUNTIME': tp(
-    'Create 6.0.10 の foundation/data/RuntimeDataGenerator（insertIntoPack・cuttingRecipes・washingRecipes）と CommonEvents.addPackFinders。jar のクラスファイルを読んだ。画面なしのサーバーのログの数（157）と、ソーの結果',
+    'Create 6.0.10 の foundation/data/RuntimeDataGenerator（insertIntoPack・cuttingRecipes・washingRecipes）と CommonEvents.addPackFinders。jar のクラスファイルを読んだ。画面なしのサーバーのログの数（157）と、ソーの結果。Compressor 0.2.0 のものは、サーバーが読んだレシピの中身（scripts/gameCheck/recipeContents.mjs。#376）',
     ABD,
   ),
   'TP-RECIPE-CONDITIONS': tp(
-    'Fabric API の ResourceConditions（fabric-resource-conditions-api-v1）、NeoForge 21.1 の ICondition・ModLoadedCondition・TagEmptyCondition。条件の書き方は、Create Astral と ATM10 の Mod の jar にあるレシピの JSON で確かめた',
+    'Fabric API の ResourceConditions（fabric-resource-conditions-api-v1）、NeoForge 21.1 の ICondition・ModLoadedCondition・TagEmptyCondition。条件の書き方は、Create Astral と ATM10 の Mod の jar にあるレシピの JSON で確かめた。Mod の設定で決まる条件は、Create Deco 1.3.3・Dustrial Decor 0.5・Hephaestus 3.5.2 の設定ファイルと jar のクラスファイル（#376）',
+    ABD,
+  ),
+  'TP-RECIPE-UNKNOWN-ITEM': tp(
+    'Minecraft の材料の読み方（登録にない物はエラー）と、Create 0.5.1-f の ProcessingOutput.deserialize（登録にない物は空気）。サーバーが読んだレシピの中身を書き出して比べた（scripts/gameCheck/recipeContents.mjs。#376）。ID の namespace で見分けるのは、このアプリの決めごと',
+    ABD,
+  ),
+  'TP-RECIPE-SUBSTITUTES': tp(
+    'Yttr 7.626 の Substitutes・MixinIngredient・MixinIngredientStackEntry（jar のクラスファイル）と data/yttr/yttr_substitutes.json。サーバーが読んだレシピの中身を書き出して比べた（scripts/gameCheck/recipeContents.mjs。#376）',
+    ABD,
+  ),
+  'TP-RECIPE-CRAFTING-KINDS': tp(
+    'Create Astral の Mod（Travelers Backpack・Mantle・CC: Restitched・Yttr・Reborn Core）の、作業台で使うレシピの種類。サーバーが読んだレシピの種類・並び・できる物を書き出して比べた（scripts/gameCheck/recipeContents.mjs。#376）',
+    ABD,
+  ),
+  'TP-RECIPE-FLUID-AMOUNT': tp(
+    'Create 0.5.1-f の FluidIngredient.deserialize・FluidHelper.deserializeFluidStack（amount を整数で読む）。サーバーが読んだレシピの中身を書き出して比べた（scripts/gameCheck/recipeContents.mjs。#376）',
     ABD,
   ),
   'TP-RECIPE-DATAPACKS': tp('Minecraft 1.18.2・1.21.1 の MinecraftServer.configurePackRepository・FolderRepositorySource、NeoForge 21.1 の ResourcePackLoader、OpenLoader 21.1.5・12.0.1 の OpenLoaderRepositorySource、KubeJS 1802 の ServerScriptManager・2101 の KubeFileResourcePack.findAfterModsIndex。利用者の PC の jar のクラスファイルを読んだ', ABD),
@@ -264,7 +280,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-KJS-SEQ': tp('kubejs-create 1802 の SequencedAssemblyRecipeJS.create、KubeJS 1802 の RecipeJS.dontAdd・RecipeFunction（Create Astral の jar のクラスファイル）。kubejs-create 2101.3.1 の recipe_schema/sequenced_assembly.json、KubeJS 2101.7.2 の NestedRecipeComponent・RecipesKubeEvent.applyChanges・RecipeSchema.constructors・KubeRecipe.initValues（#338）。kubejs-create 1902・2001 の SequencedAssemblyRecipeSchema、KubeJS 1902.6.2・2001.6.5 の NestedRecipeComponent・RecipesEventJS.addedRecipeRemoveCheck・RecipeSchema.constructors・RecipeJS.initValues・RecipeTypeFunction（#340）', ABD),
   'TP-KJS-CREATE-VERSION': tpApp('このアプリの作り物の KubeJS（jar の kubejs_create・kubejs の版の頭の4桁で、kubejs-create の決まりを選ぶ。#338）'),
   'TP-KJS-PROCESSING-TIME': tp('kubejs-create 1802 の ProcessingRecipeJS、1902・2001 の ProcessingRecipeSchema（PROCESSING_TIME_REQUIRED の alwaysWrite）と KubeJS 1902.6.2・2001.6.5 の RecipeJS.initValues・RecipeSchema.deserialize（#340）、2101 の recipe_schema/base/processing_with_time.json と KubeJS 2101.7.2 の KubeRecipe.initValues（#338）'),
-  'TP-KJS-REPLACE': tpApp('このアプリの作り物の KubeJS（replaceInput・replaceOutput）。KubeJS 6 は KubeJS 1902.6.2・2001.6.5 の RecipeComponent.replaceInput・SingleItemMatch・IngredientMatch（#340）。1802 は RecipeJS.replaceInput・replaceOutput、2101 は IngredientKJS・ItemStackKJS と kubejs-create main の ProcessingOutputRecipeComponent.replace（#342）'),
+  'TP-KJS-REPLACE': tpApp('このアプリの作り物の KubeJS（replaceInput・replaceOutput）。KubeJS 6 は KubeJS 1902.6.2・2001.6.5 の RecipeComponent.replaceInput・SingleItemMatch・IngredientMatch（#340）。1802 は RecipeJS.replaceInput・replaceOutput、2101 は IngredientKJS・ItemStackKJS と kubejs-create main の ProcessingOutputRecipeComponent.replace（#342）。KubeJS の表にない種類と、並びのあるレシピは、サーバーが読んだレシピの中身で確かめた（#376）'),
   'TP-KJS-TIME': tp('KubeJS 1902.6.2・2001.6.5 の UtilsJS.getTemporalAmount・getTickDuration・TimeComponent、KubeJS 2101.7.2 の TimeJS.readTemporalAmount・TickDuration・TimeComponent、kubejs-create 1802 の ProcessingRecipeJS.processingTime（#342）'),
   'TP-KJS-SETTERS': tp('KubeJS 1902.6.2・2001.6.5 の RecipeFunction・RecipeComponentValueFunction、KubeJS 2101.7.2 の KubeRecipe、kubejs-create 1802 の ProcessingRecipeJS（#342）', ABD),
   'TP-KJS-FOR-EACH': tpApp('このアプリの作り物の KubeJS（forEachRecipe・findRecipes）'),

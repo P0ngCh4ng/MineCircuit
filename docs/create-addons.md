@@ -18,7 +18,7 @@ Create の上に作られた Mod（アドオン）のうち、Create Astral に�
 
 Create Astral の Mod を全部調べた（Create の回転のクラスを継ぐブロックを探した）。回るブロックを足しているのは、この4つと Crafts & Additions・Custom Machinery Create だけ。Steam 'n' Rails・Create Deco・Create: Interiors・CC:C Bridge に回るブロックはない。Create Deco 1.3.3 には、液体の管や物を運ぶブロックもない。
 
-**規則 ID。** `AD-` で始まる ID を付ける。一覧は `tests/verification/createAddonRules.ts`。どの規則もソースとの照合（A）はない。固定のテスト（B）があり、動くか止まるかを変える規則は、`AD-BC-DRILL` のほかをゲームの値とも比べた（D。create-verification.md「アドオンの規則をゲームと比べる」）。
+**規則 ID。** `AD-` で始まる ID を付ける。一覧は `tests/verification/createAddonRules.ts`。どの規則もソースとの照合（A）はない。固定のテスト（B）があり、動くか止まるかを変える規則は、どれもゲームの値とも比べた（D。create-verification.md「アドオンの規則をゲームと比べる」）。
 
 ## 応力の値の出どころ
 
@@ -78,7 +78,7 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 
 - `AD-BC-AXIS` 装填機・ドリル・組み立て機・スライド式の砲尾（`*_sliding_breech`）：軸は `facing` と `axis_along_first` で決まる（Create のデプロイヤーと同じ）。軸の口は両側。
 - `AD-BC-SCREW` ねじ式の砲尾（`*_screw_breech`）：軸は `facing` の軸。軸の口は `facing` の面だけ。
-- `AD-BC-DRILL` ドリルは、穴を開けている間だけ、材料の分の応力が足される。生データの `Network` の `AddedStress`（足したあとの値）が初期値より大きければ、それを使う。穴を開けている間の値は、ゲームと比べていない。
+- `AD-BC-DRILL` ドリルは、穴を開けている間だけ、材料の分の応力が足される。生データの `Network` の `AddedStress`（足したあとの値）が初期値より大きければ、それを使う。ゲームで足されるのは、穴を開けている途中で、ドリルが別のネットワークにつなぎ直されたときだけ。足されるのは、開けているブロックの重さ（鋳鉄は 3、青銅は 2）で、応力は 11 と 10 になる。つなぎ直さなければ 8 のまま。2026-12-30 に Create Astral のサーバーで比べた（create-verification.md「アドオンの規則をゲームと比べる」）。
 - `AD-BC-MOUNT` 砲台（`cannon_mount`）：軸は水平で、`facing` に垂直。軸の口は両側。大砲を組み立てていなければ、応力は 0。組み立てていれば（`Running`）大砲の重さで、生データの `Network` の `AddedStress` を使う。なければ 0 とみなし、仮定に載せる。ゲームでも、組み立てただけでは 0 のままで、ネットワークを作り直したときに重さが入る（動力源を置き直すなど）。
 - `AD-BC-YAW` 旋回の台（`yaw_controller`）：軸は y、軸の口は下だけ。応力は、真上の砲台と同じ。
 - `AD-BC-TRANSFORM` 範囲を 90° か 270° 回すと、`axis_along_first` が入れ替わる。反転と 180° では変わらない。`facing` は共通の規則で変わる。

@@ -774,6 +774,27 @@ describe('runKubeJsScripts の液体の量（#322）', () => {
     expect(byId(out, 'pack:json21')).toMatchObject({ fluidResults: ['create:honey'], fluidResultAmount: 50 })
   })
 
+  it('[TP-RECIPE-FLUID-AMOUNT] スクリプトの液体の量も端数を切り捨てる。1 より小さい値と数でない値は、量がないものとして扱う（#376）', () => {
+    const amounts = (amount: string) => {
+      const out = run({
+        'amount.js': `
+          onEvent('recipes', e => {
+            e.recipes.createFilling('x:full', ['x:jar', Fluid.of('x:jam', ${amount})]).id('pack:of')
+            e.recipes.createFilling('x:full', ['x:jar', { fluid: 'x:jam', amount: ${amount} }]).id('pack:object')
+            e.recipes.createEmptying(['x:jar', Fluid.of('x:jam').withAmount(${amount})], 'x:full').id('pack:with')
+            e.recipes.createEmptying(['x:jar', { fluid: 'x:jam', amount: ${amount} }], 'x:full').id('pack:result')
+            e.custom({ type: 'create:filling', ingredients: [{ item: 'x:jar' }, { fluid: 'x:jam', amount: ${amount} }], results: [{ item: 'x:full' }] }).id('pack:json')
+          })
+        `,
+      })
+      expect(out.summary).toMatchObject({ added: 5, errors: [] })
+      return [...['of', 'object', 'json'].map((id) => byId(out, `pack:${id}`)?.fluidAmount), ...['with', 'result'].map((id) => byId(out, `pack:${id}`)?.fluidResultAmount)]
+    }
+    expect(amounts('250')).toEqual([250, 250, 250, 250, 250])
+    expect(amounts('81000 / 7')).toEqual([11571, 11571, 11571, 11571, 11571])
+    for (const amount of ['0.9', '0', "'250'"]) expect(amounts(amount)).toEqual([undefined, undefined, undefined, undefined, undefined])
+  })
+
   it('[TP-KJS-FLUIDS] event.custom のドレインのレシピ：1.18 の { fluid, amount }・1.21 の { id, amount }・Fluid.of の量', () => {
     const out = run({
       'custom.js': `

@@ -138,6 +138,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   // 物の通り道（createItemPath.ts・fanCurrent.ts・itemFilter.ts・mechanicalCrafter.ts・spoutDrain.ts）
   'createItemPath.ts#MAX_LOAD_PASSES': [app([12], '運びきれないときに計算し直す回数の上限', ['TP-TRANSPORT-SHARE'])],
   'createItemPath.ts#ItemTracer.transport': [math([60], PER_MINUTE)],
+  'createItemPath.ts#ItemTracer.madeAt': [math([100], PERCENT)],
   'createItemPath.ts#ItemTracer.drainsTank': [math([2], 'タンクに2回分が入るか')],
   'createItemPath.ts#MAX_PATH_STEPS': [app([256], 'たどる場所の数の上限（止まらない道を打ち切る）', ['TP-PATH-LOOP'])],
   'createItemPath.ts#DEPOT_SLOTS': [game([9], ['TP-EXACT-AMOUNT'], 'デポの枠（置いた物の1つと、できた物の8つ）')],
