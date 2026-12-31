@@ -35,6 +35,7 @@ export const HEPHAESTUS_RULES: Readonly<Record<string, Rule>> = {
   'HP-CAST': hp('smeltery/block/entity/CastingBlockEntity.java（initNewCasting・serverTick）'),
   'HP-TAG-RESULT': hp('Mantle の recipe/helper/TagPreference.java'),
   'HP-RECIPE-READ': hp('library/recipe/melting・alloying・fuel・casting の各 Serializer'),
+  'HP-FUEL-KJS': hp('library/recipe/fuel/MeltingFuelLookup.java・MeltingFuel.java'),
   'HP-RECIPE-KJS': hp('KubeJS 1802 の動き（サーバーで確かめた）'),
   'HP-RECIPE-CONDITIONS': hp('library/json/TagDifferencePresentCondition.java・TagIntersectionPresentCondition.java'),
   'HP-RECIPE-PICK': hp('smeltery/block/entity/module/MeltingModule.java（findRecipe）', AB),

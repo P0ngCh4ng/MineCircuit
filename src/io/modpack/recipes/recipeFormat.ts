@@ -406,6 +406,8 @@ export interface RecipeFormat {
   readonly namespace: string
   /** 読む種類（namespace を外した名前） */
   readonly types: readonly string[]
+  /** スクリプトで消しても残る種類。Mod が、読んだレシピをその場で自分の表に入れ、先に入ったものを使い続ける（Hephaestus の燃料） */
+  readonly staysWhenRemoved?: readonly string[]
   /** レシピ JSON を読む。type は types のどれか。読めなければ null */
   read(id: string, type: string, data: Record<string, unknown>): ProcessingRecipe | null
   /** 作り物の KubeJS でこの Mod のレシピを作る関数。なければスクリプトからは集めない */
