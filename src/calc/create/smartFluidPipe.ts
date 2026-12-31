@@ -9,6 +9,7 @@ import type { RecipeBook } from '../../io/modpack/recipes'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import { recipeAccepts } from './createThroughput'
 import { recipesOfKind } from './createRecipeTypes'
+import { canCapacity, savedCanFluid } from './fluidCans'
 import { bucketFluids, POTION_FLUID, stillFluid } from './fluidIds'
 import { parsePotionFluidVariant, potionFluidVariant, type BottleType } from './itemVariant'
 import { directionAxis, type Axis } from './kineticBlocks'
@@ -122,7 +123,7 @@ type Emptied = { readonly fluids: readonly string[]; readonly variant?: string; 
 
 /**
  * 物から抜く液体（`GenericItemEmptying.emptyItem` の順。TP-ITEM-DRAIN）：ポーションは薬の液体（水の飲む瓶は水）、
- * `create:emptying` のレシピの1つ目のできる液体、液体のバケツはその液体。抜けなければ 'none'、決まらなければ 'unknown'
+ * `create:emptying` のレシピの1つ目のできる液体、缶は入っている液体（TP-FLUID-CAN）、液体のバケツはその液体。抜けなければ 'none'、決まらなければ 'unknown'
  */
 function emptiedFluid(id: string, stack: NbtCompound, book: RecipeBook | null): Emptied {
   const bottle = Object.hasOwn(POTION_BOTTLES, id) ? POTION_BOTTLES[id]! : null
@@ -140,6 +141,10 @@ function emptiedFluid(id: string, stack: NbtCompound, book: RecipeBook | null): 
       const fluid = match.fluidResults?.[0]
       return fluid ? { fluids: [fluid], assumed: false } : 'unknown'
     }
+  }
+  if (canCapacity(id) !== null) {
+    const fluid = savedCanFluid(stack)
+    return fluid === null ? 'none' : { fluids: [stillFluid(fluid)], assumed: false }
   }
   const bucket = bucketFluids(id)
   if (bucket) return bucket

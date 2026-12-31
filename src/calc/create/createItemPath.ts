@@ -91,6 +91,7 @@ import {
   type SpoutFluid,
 } from './spoutDrain'
 import type { PipedSupply, PipeNote } from './pipePressure'
+import { canCapacity, savedCanFluid } from './fluidCans'
 import { bucketFluids, MILK_FLUID, POTION_FLUID, stillFluid } from './fluidIds'
 import {
   CRAFTER_ID,
@@ -127,7 +128,7 @@ import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './
 import { createVersionOf, millstoneSpills, type CreateVersion } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
-import { itemLabel } from './itemVariant'
+import { itemLabel, parseCanVariant } from './itemVariant'
 import { deployerRecipe, type DeployerPick } from './deployerRecipes'
 import { sequencedStep, type SeqStep } from './sequencedAssembly'
 import { brewingMixOf, isBrewingFluid, type BrewingFluid } from './potionBrewing'
@@ -1354,7 +1355,7 @@ class ItemTracer {
    */
   private drain(pos: Vec3, flow: Flow, from: Vec3 | null, face: Direction | null, carry: Carry): void {
     this.arrive(pos, flow, from, carry)
-    const proc = emptyItem(flow.item, this.env.recipes)
+    const proc = emptyItem(flow.item, this.env.recipes, canFluidOf(flow))
     if (!proc && !this.env.recipes) {
       this.env.log.add(`Modpack のレシピがないので、アイテムドレインで ${flow.item} から液体を抜けるか分からず、物は変わらないとした`, pos)
     }
@@ -1817,12 +1818,12 @@ class ItemTracer {
     }
     const proc: FluidProcess | null = step
       ? { type: 'filling', choice: recipeChoice('filling', step.recipe, item, null, step.varies), recipe: step.recipe, assumption: step.tie, drained: null }
-      : fillItem(item, fluid, book, variants[0])
+      : fillItem(item, fluid, book, variants[0], canFluidOf(flow))
     if (!proc) {
       if (!book) {
         this.env.log.add(noBook, mpos)
         this.recordDraw(mpos, [fluid], flow.rate, 1, null)
-      } else this.note(mpos, `${item} には ${fluid} を入れられないので、物は変わらずに通る`)
+      } else this.note(mpos, `${itemLabel(item, flow.variant)} には ${fluid} を入れられないので、物は変わらずに通る`)
       return 'pass'
     }
     // 行き先として使う量（TP-PUMP-DEMAND の 3）：届く物のうちスパウトが入れられる数まで × 1回に入れる量
@@ -1835,6 +1836,10 @@ class ItemTracer {
       const need = requiredFluidAmount(proc, fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos)))
       if (need !== null && sf.amount !== null) {
         if (sf.amount < need && !sf.offEdge) {
+          if (canCapacity(item) !== null) {
+            this.note(mpos, `タンクの液体（${sf.amount}）が缶に入る量（${need}）より少ないので、缶は空のまま、止まらずに通る`)
+            return 'pass'
+          }
           this.jam(mpos, `スパウトのタンクの液体の量（${sf.amount}）が、1回に入れる量（${need}）より少なく、回っているポンプが管で補給しないので、下の物はスパウトの下で止まる`)
           return null
         }
@@ -1844,6 +1849,9 @@ class ItemTracer {
         `スパウトのタンクの ${fluid} を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。${blocked}${offEdge}`,
         mpos,
       )
+    }
+    if (!step && canCapacity(item) !== null) {
+      this.env.log.add('スパウトは、缶が来るまでに缶1個分の液体をためているとした。ゲームでは、足りないときに来た缶は、空のまま通る', mpos)
     }
     // 管で送られる液体の量で、1分に入れられる数を抑える（TP-SPOUT-RATE）
     const supplied = sf.supply[fluid]
@@ -3622,6 +3630,11 @@ function filterItemOf(f: Variantable): FilterItem {
   return { id: f.item, variant: f.variant, ...(f.nbt ? { stack: f.nbt.stack } : {}) }
 }
 
+/** 缶に入っている液体（TP-FLUID-CAN）。スパウトで入れたものは区別、レシピでできたものは NBT で分かる。空なら null */
+function canFluidOf(f: Variantable): string | null {
+  return parseCanVariant(f.variant) ?? savedCanFluid(f.nbt?.stack)
+}
+
 /** 区別と NBT を写す（区別のない物は variant を、NBT の分からない物は nbt を持たせない） */
 function variantOf(f: { readonly variant?: string; readonly nbt?: KnownItemNbt }): { variant?: string; nbt?: KnownItemNbt } {
   return { ...(f.variant === undefined ? {} : { variant: f.variant }), ...(f.nbt === undefined ? {} : { nbt: f.nbt }) }
@@ -3782,7 +3795,7 @@ function travelSeconds(distance: number, speed: number): number {
 }
 
 /**
- * アイテムドレインが抜く液体（TP-SMART-PIPE-DRAIN の 2）。ポーションは薬の液体、液体のバケツはその液体（表にあるもの。牛乳は版で決まる）、
+ * アイテムドレインが抜く液体（TP-SMART-PIPE-DRAIN の 2）。ポーションは薬の液体、液体のバケツはその液体（表にあるもの。牛乳は版で決まる）、缶は入っている液体、
  * レシピはできる液体の1つ目。決まらなければ null
  */
 function drainedFluid(proc: FluidProcess, item: string, version: CreateVersion): DrainedFluid | null {
@@ -3792,6 +3805,7 @@ function drainedFluid(proc: FluidProcess, item: string, version: CreateVersion):
     if (!b || b.assumed) return null
     return { fluid: b.fluids.length > 1 ? MILK_FLUID[version] : b.fluids[0]! }
   }
+  if (proc.drained !== null) return { fluid: proc.drained.fluid }
   const first = proc.recipe.fluidResults?.[0]
   return first === undefined ? null : { fluid: stillFluid(first) }
 }

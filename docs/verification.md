@@ -40,7 +40,7 @@
 | 規則 | 動くか止まるかを変える | 比べた（C か D） | 試験台があり、まだ比べていない | 試験台がない | 動くか止まるかを変えない |
 | --- | --- | --- | --- | --- | --- |
 | 回転と応力（ST） | 91 | 91 | 0 | 0 | 1 |
-| 物の流れと処理時間（TP） | 135 | 135 | 0 | 0 | 40 |
+| 物の流れと処理時間（TP） | 136 | 136 | 0 | 0 | 40 |
 | 設計図の回転と反転（TF） | 19 | 19 | 0 | 0 | 6 |
 | 置き方（PL） | 15 | 15 | 0 | 0 | 6 |
 | アドオンと Custom Machinery（CA・AD・CM） | 64 | 64 | 0 | 0 | 1 |
@@ -53,7 +53,7 @@
 | 入れ物の Mod（CT） | 12 | 12 | 0 | 0 | 0 |
 | 溶岩が固まる所（CG） | 11 | 11 | 0 | 0 | 0 |
 | Farmer's Delight（FD） | 16 | 16 | 0 | 0 | 0 |
-| 合計 | 492 | 488 | 0 | 4 | 57 |
+| 合計 | 493 | 489 | 0 | 4 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -254,6 +254,17 @@ TypeScript の構文木を読んで次を調べる。
 | Project Table Refabricated | [Erdragh/ProjectTableRefabricated](https://github.com/Erdragh/ProjectTableRefabricated) のタグ `1.0.3-build.100+mc1.18.2` | 1.0.3 |
 | CobbleGen | [null2264/CobbleGen](https://github.com/null2264/CobbleGen) のタグ `v5.3.4` | commit `98738ac` |
 | Farmer's Delight | [newhoryzon/farmers-delight-fabric](https://github.com/newhoryzon/farmers-delight-fabric) のタグ `1.18.2-1.2.5` | commit `241b8f4` |
+| More Fluid Cans | [MikoTheBoi/morefluidcans](https://github.com/MikoTheBoi/morefluidcans) | commit `e9b6d5c`（1.0.2） |
+| Milk Lib | [TropheusJ/milk-lib](https://github.com/TropheusJ/milk-lib) の `1.18` ブランチ | commit `3e37af3` |
+| Catwalks Inc. | [Reoseah/catwalks-incorporated](https://github.com/Reoseah/catwalks-incorporated) のタグ `1.18.2` | commit `fc7f115`（1.3.0） |
+| Doodads | [ReillyGregorio/doodads](https://github.com/ReillyGregorio/doodads) の `1.18` ブランチ | commit `f84c27b` |
+| Campanion | [terraformersmc/campanion](https://github.com/terraformersmc/campanion) のタグ `v3.0.3` | commit `4dd892b` |
+| Phonos | [FoundationGames/phonos](https://github.com/FoundationGames/phonos) の `1.18.2` ブランチ | commit `d303c38`（0.3+1.18.2） |
+| CC:C Bridge | [tweaked-programs/cccbridge](https://github.com/tweaked-programs/cccbridge) のタグ `v1.5.1-1.18.2` | commit `4a2d26a` |
+| Create: Steam 'n Rails | [Layers-of-Railways/railway](https://github.com/Layers-of-Railways/railway) の `1.18/dev` ブランチ | commit `c448fd1`（1.4.4。Create Astral の jar は 1.4.8） |
+| Peripheralium | [SirEdvin/Peripheralium](https://github.com/SirEdvin/Peripheralium) の `1.18` ブランチ | commit `ee70992`（0.4.23-pre.1。Create Astral の jar は 0.4.22） |
+| Unlimited Peripheral Works | [SirEdvin/UnlimitedPeripheralWorks](https://github.com/SirEdvin/UnlimitedPeripheralWorks) の `1.18` ブランチ | commit `42e2113` |
+| st'ructure tools | [ProjectET/BuildingGadgets-Fabric](https://github.com/ProjectET/BuildingGadgets-Fabric) の `1.18-fabric` ブランチ | commit `1daba53`（1.0.22） |
 | Sense（Astral Generators が使う） | [tobynguyen27/sense](https://github.com/tobynguyen27/sense) の `legacy` ブランチ | commit `c5a9631` |
 | Minecraft・NeoForge・Fabric API | 利用者の PC の jar（Modpack のフォルダ）のクラスファイルとデータ | Minecraft 1.18.2・1.21.1、NeoForge 21.1、Fabric API 1.6.4 |
 

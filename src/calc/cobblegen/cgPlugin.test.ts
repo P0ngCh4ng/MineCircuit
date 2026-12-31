@@ -145,6 +145,12 @@ describe('溶岩が固まる所', () => {
     expect([await noted(['ad_astra']), await noted([])]).toEqual([true, false])
   })
 
+  it('Doodads の portable_nether があれば、溶岩の流れ方が変わることを仮定に載せる', async () => {
+    const noted = (r: { notes: readonly string[] }) => r.notes.some((n) => n.includes('portable_nether'))
+    expect(noted(await run(waterGenerator().place([0, 0, 0], 'doodads:portable_nether')))).toBe(true)
+    expect(noted(await run(waterGenerator()))).toBe(false)
+  })
+
   it('[CG-ORDER] でたらめに並べた形も、ゲームで比べた結果と同じ', async () => {
     const rules = await loadHardenRules(null)
     const letters: Readonly<Record<string, string>> = { 'minecraft:lava': 'L', 'minecraft:water': 'w', 'minecraft:stone': 'S', 'minecraft:cobblestone': 'C', 'minecraft:obsidian': 'O', 'minecraft:basalt': 'B' }
