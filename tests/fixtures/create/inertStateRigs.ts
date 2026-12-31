@@ -782,10 +782,11 @@ export function swapInert(rig: InertStateRig, fx: BlueprintFixture): void {
 
 const slug = (s: string): string => s.replace(/^create:/, '').replace(/[^a-z0-9_]+/g, '-').replace(/-+$/, '')
 
-/** Copycats+ の状態が、置いたあとも残るまわりのブロック（相対の位置）。回転・反転の比べで使う（tests/verification/transformExport.test.ts） */
-export function copycatHeldBy(s: BlockState, dataVersion: number): readonly { readonly offset: Vec3; readonly state: BlockState }[] {
-  if (s.id.namespace !== 'copycats' || addonStateReason(s) !== null) return []
-  if (s.id.path === 'copycat_fluid_pipe') {
+/** Create と Copycats+ の状態が、置いたあとも残るまわりのブロック（相対の位置）。回転・反転の比べで使う（transformHolds.ts） */
+export function heldBy(s: BlockState, dataVersion: number): readonly { readonly offset: Vec3; readonly state: BlockState }[] {
+  const { namespace, path } = s.id
+  if (namespace !== 'create' && (namespace !== 'copycats' || addonStateReason(s) !== null)) return []
+  if (path === 'copycat_fluid_pipe') {
     return DIRECTIONS.filter((d) => yes(s, d)).map((d) => ({ offset: vec(d), state: block('create:glass_fluid_pipe', { axis: directionAxis(d), alt: 'false', ...W }) }))
   }
   const { cells, faces } = base(ZERO_IN_BOX, s, aroundOf(s, dataVersion))

@@ -68,6 +68,10 @@ export const NUMBER_RULES: Readonly<Record<string, string>> = {
 /** 数を出さない規則（見た目・置く操作の補助）→ 理由。結果は設計図に見えているので、印は付けない */
 export const LOOK_RULES: Readonly<Record<string, string>> = {
   'TF-TANK-WINDOW': 'タンクの窓の見た目だけを決める',
+  'TF-GIRDER': '桁の横のつながりの見た目だけを決める',
+  'TF-PILLAR': '並べた柱のつながりの見た目だけを決める',
+  'TF-TUNNEL-SIDE': 'トンネルの横の出口の見た目だけを決める。物の行き先は、まわりのベルトとトンネルで決まる',
+  'TF-WHEEL-EXTENSION': '並んだ大きな水車の、つなぎ目の見た目だけを決める',
   'TF-NBT-DISPLAY-LINK': '表示板に文字を送る先だけを決める。機械は動かさない',
   'PL-HELPER-ORDER': HELPER,
   'PL-HELPER-SMALL': HELPER,

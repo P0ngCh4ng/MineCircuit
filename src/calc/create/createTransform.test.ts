@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { state } from '../../../tests/fixtures/blueprintFixture'
 import type { BlockTransform, MirrorAxis, QuarterTurns } from '../../domain/blockTransform'
 import { boxFromCorners } from '../../domain/box'
+import type { Direction } from '../../domain/direction'
 import { nbt } from '../../domain/nbt'
 import { transformCreateBlockEntity, transformCreateState } from './createTransform'
 
@@ -227,8 +228,16 @@ describe('回転・反転の規則ごとの確かめ（#237）', () => {
     expect(['xo', 'pd', 'an', 'ae', 'cr_pdx'].map((s) => track(s, turn(2)))).toEqual(['xo', 'pd', 'as', 'aw', 'cr_pdx'])
     expect(['xo', 'pd', 'an', 'ae', 'cr_pdx', 'cr_pdz'].map((s) => track(s, mirror('x')))).toEqual(['xo', 'nd', 'an', 'aw', 'cr_ndx', 'cr_ndz'])
     expect(['zo', 'nd', 'an', 'ae', 'cr_ndx'].map((s) => track(s, mirror('z')))).toEqual(['zo', 'pd', 'as', 'ae', 'cr_pdx'])
-    // 真ん中で交わる線路と、ポータルの線路は変わらない
-    expect(['cr_o', 'cr_d', 'te', 'none'].map((s) => track(s, turn(1)))).toEqual(['cr_o', 'cr_d', 'te', 'none'])
+    // 真ん中で交わる線路は変わらない
+    expect(['cr_o', 'cr_d', 'none'].map((s) => track(s, turn(1)))).toEqual(['cr_o', 'cr_d', 'none'])
+    // ポータルの線路は、ポータルのある向きへ回す（ゲームは変えず、線路が消える。#376）
+    const portals = ['tn', 'te', 'ts', 'tw']
+    expect([turn(1), turn(2), mirror('x'), mirror('z')].map((t) => portals.map((s) => track(s, t)))).toEqual([
+      ['te', 'ts', 'tw', 'tn'],
+      ['ts', 'tw', 'tn', 'te'],
+      ['tn', 'tw', 'ts', 'te'],
+      ['ts', 'te', 'tn', 'tw'],
+    ])
   })
 
   it('[TF-CONTROLLER-RAIL] トロッコの組み立て機の backwards も、コントローラーレールと同じに変える（#237）', () => {
@@ -249,9 +258,70 @@ describe('回転・反転の規則ごとの確かめ（#237）', () => {
     expect(props('create:encased_chain_drive', chain, turn(1))).toEqual({ axis: 'z', axis_along_first: 'true', part: 'end' })
   })
 
-  it('[TF-UNHANDLED] 桁は、Create 独自のプロパティを変えない', () => {
+  it('[TF-GIRDER] 桁の横のつながり（x・z）は、90° の奇数回で入れ替わり、180° と反転では変わらない（ゲームに置いて確かめた値。#376）', () => {
     const girder = { axis: 'y', x: 'true', z: 'false', top: 'false', bottom: 'false', waterlogged: 'false' }
-    expect(props('create:metal_girder', girder, turn(1))).toEqual(girder)
+    expect(props('create:metal_girder', girder, turn(1))).toEqual({ ...girder, x: 'false', z: 'true' })
+    expect(props('create:metal_girder', { ...girder, axis: 'x' }, turn(3))).toEqual({ ...girder, axis: 'z', x: 'false', z: 'true' })
+    for (const t of [turn(2), mirror('x'), mirror('z')]) expect(props('create:metal_girder', girder, t)).toEqual(girder)
+    // プロパティの欠けた桁は、あるものだけを変える
+    expect(props('create:metal_girder', { axis: 'x', x: 'true' }, turn(1))).toEqual({ axis: 'z', x: 'true' })
+    expect(props('create:metal_girder', { axis: 'x', z: 'true' }, turn(1))).toEqual({ axis: 'z', z: 'true' })
+  })
+
+  it('[TF-PILLAR] 柱のつながりは、名前の指す向きが軸で変わる（ゲームに置いて確かめた値。#376）', () => {
+    const joined = (axis: string, name: string, t: BlockTransform) => {
+      const p = props('create:andesite_pillar', { axis, north: 'false', south: 'false', east: 'false', west: 'false', [name]: 'true' }, t)!
+      return `${p.axis} ${['north', 'south', 'east', 'west'].filter((d) => p[d] === 'true').join()}`
+    }
+    const names = ['north', 'south', 'east', 'west']
+    const all = (axis: string, t: BlockTransform) => names.map((n) => joined(axis, n, t))
+    // 立てた柱は、名前どおりに回る
+    expect(all('y', turn(1))).toEqual(['y east', 'y west', 'y south', 'y north'])
+    // axis=x の east・west は上と下。右回りで axis=z になると、上は west、下は east。north は東へ移り、axis=z の名前では north
+    expect(all('x', turn(1))).toEqual(['z north', 'z south', 'z west', 'z east'])
+    expect(all('z', turn(1))).toEqual(['x south', 'x north', 'x west', 'x east'])
+    expect(all('x', turn(2))).toEqual(['x south', 'x north', 'x east', 'x west'])
+    expect(all('z', mirror('x'))).toEqual(['z south', 'z north', 'z east', 'z west'])
+    expect(all('x', mirror('x'))).toEqual(['x north', 'x south', 'x east', 'x west'])
+    expect(props('create:andesite_pillar', { axis: 'x' }, turn(1))).toEqual({ axis: 'z' })
+  })
+
+  it('[TF-TUNNEL-SIDE] トンネルの横の出口（t_left・t_right）は、横のベルトのある側へ移る（ゲームに置いて確かめた値。#376）', () => {
+    const tunnel = (axis: string, shape: string, t: BlockTransform) => {
+      const p = props('create:andesite_tunnel', { axis, shape }, t)!
+      return `${p.axis} ${p.shape}`
+    }
+    const all = (t: BlockTransform) => ['x', 'z'].map((axis) => tunnel(axis, 't_left', t))
+    expect(all(turn(1))).toEqual(['z t_left', 'x t_right'])
+    expect(all(turn(2))).toEqual(['x t_right', 'z t_right'])
+    expect(all(turn(3))).toEqual(['z t_right', 'x t_left'])
+    expect(all(mirror('x'))).toEqual(['x t_left', 'z t_right'])
+    expect(all(mirror('z'))).toEqual(['x t_right', 'z t_left'])
+    expect(tunnel('x', 't_right', turn(2))).toBe('x t_left')
+    // 横の出口のない形は変わらない。向きの分からないトンネルも変えない
+    expect(tunnel('x', 'cross', turn(2))).toBe('x cross')
+    expect(props('create:brass_tunnel', { shape: 't_left' }, turn(2))).toEqual({ shape: 't_left' })
+  })
+
+  it('[TF-WHEEL-EXTENSION] 2つ並んだ大きな水車は、軸の負の側に相手がいる方だけが extension=true になる（ゲームに置いて確かめた値。#376）', () => {
+    const wheel = (axis: string, extension: string) => state('create:large_water_wheel', { axis, extension })
+    /** 相手のいる向き at の水車を変換したあとの状態 */
+    const pair = (axis: string, at: Direction, extension: string, t: BlockTransform) =>
+      transformCreateState(wheel(axis, extension), t, (d) => (d === at ? wheel(axis, 'false') : null))!.properties
+    expect(pair('x', 'west', 'true', turn(1))).toEqual({ axis: 'z', extension: 'true' })
+    expect(pair('x', 'west', 'true', turn(2))).toEqual({ axis: 'x', extension: 'false' })
+    expect(pair('x', 'east', 'false', turn(2))).toEqual({ axis: 'x', extension: 'true' })
+    expect(pair('z', 'north', 'true', mirror('z'))).toEqual({ axis: 'z', extension: 'false' })
+    expect(pair('y', 'down', 'true', turn(1))).toEqual({ axis: 'y', extension: 'true' })
+    // 隣が大きな水車でなければ false。隣が分からなければ変えない
+    expect(transformCreateState(wheel('x', 'true'), turn(2), () => state('create:shaft', { axis: 'x' }))!.properties.extension).toBe('false')
+    expect(props('create:large_water_wheel', { axis: 'x', extension: 'true' }, turn(2))).toEqual({ axis: 'x', extension: 'true' })
+    expect(transformCreateState(state('create:large_water_wheel', {}), turn(2), () => null)!.properties).toEqual({})
+  })
+
+  it('[TF-UNHANDLED] レッドストーンリクエスターは、向きのプロパティのほかを変えない', () => {
+    const requester = { axis: 'x', powered: 'true' }
+    expect(props('create:redstone_requester', requester, turn(1))).toEqual({ axis: 'z', powered: 'true' })
   })
 
   it('[TF-NBT-CRAFTER] クラフターのつながった入口（ConnectedInput の Data）を回す', () => {
