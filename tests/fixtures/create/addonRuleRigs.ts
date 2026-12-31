@@ -431,10 +431,8 @@ const MELTS: readonly AddonRuleRig[] = [
 ]
 
 /** 幅1・高さ8のボイラーと、エンジン2台。液体のバーナーの熱が 1 なら 32 RPM、2 なら 64 RPM */
-const BOILERS: readonly AddonRuleRig[] = [
-  { name: 'normal', fluid: 'create:honey' },
-  { name: 'super', fluid: 'create:chocolate' },
-].map(({ name, fluid: burned }) => ({
+/** 液体のバーナーで熱するボイラー。burned は燃やす液体 */
+export const liquidBoiler = (name: 'normal' | 'super', burned: string): AddonRuleRig => ({
   id: `boiler-liquid-${name}`,
   title: `ボイラー：液体のバーナーに ${burned} を送る`,
   rules: ['AD-CA-BURNER', 'AD-CA-BURNING'],
@@ -452,7 +450,8 @@ const BOILERS: readonly AddonRuleRig[] = [
     }
     return fx
   },
-}))
+})
+const BOILERS: readonly AddonRuleRig[] = [liquidBoiler('normal', 'create:honey'), liquidBoiler('super', 'create:chocolate')]
 
 // ---- 砲台 ----
 

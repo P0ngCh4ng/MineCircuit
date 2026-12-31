@@ -9,15 +9,12 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs
 import { prepareCommands } from '../../scripts/gameCheck/prepare.mjs'
-import type { CalcResult } from '../../src/calc/calcPlugin'
 import { runCreateStress } from '../../src/calc/create/createStressPlugin'
-import type { Blueprint } from '../../src/domain/blueprint'
 import { addVec3, subVec3, type Vec3 } from '../../src/domain/vec3'
 import { readBlueprint } from '../../src/io/readers/readBlueprint'
 import { NbtBlueprintWriter } from '../../src/io/writers/nbtBlueprintWriter'
-import { copyRegion } from '../../src/edit/regionClip'
-import { blueprintFixture } from '../fixtures/blueprintFixture'
-import { buildPlant, type PlantPart } from '../fixtures/create/plant'
+import { buildPlant } from '../fixtures/create/plant'
+import { alone, describePart } from './plantParts'
 import { PLANT_AT, plantPackFiles, type PlantCheck } from './plantPack'
 
 const OUT = process.env.MINECIRCUIT_PLANT_OUT ?? ''
@@ -28,28 +25,6 @@ const EXPECTED = [process.env.MINECIRCUIT_RIGS_OUT, process.env.MINECIRCUIT_FACT
  * 物が届いても届かなくても合ったことにし、ほかの物が届いたときだけ違いにする
  */
 const FIRST_ONLY: Readonly<Record<string, readonly string[]>> = { 'jam-3-spout-drain': ['minecraft:bucket'] }
-
-const lastOf = (p: PlantPart): Vec3 => subVec3(addVec3(p.origin, p.size), [1, 1, 1])
-
-/** 区画だけを切り出した設計図 */
-function alone(bp: Blueprint, p: PlantPart): Blueprint {
-  const fx = blueprintFixture({ size: p.size, dataVersion: bp.dataVersion })
-  for (const { pos, cell } of copyRegion(bp, { min: p.origin, max: lastOf(p) }).cells) {
-    if (cell.blockEntity) fx.place(pos, cell.state!, cell.blockEntity)
-    else fx.place(pos, cell.state!)
-  }
-  return fx.toBlueprint()
-}
-
-/** 区画の中の回転と物の流れを、区画の中の座標で書いたもの */
-function describePart(result: CalcResult, p: PlantPart, origin: Vec3): string[] {
-  const at = (pos: Vec3): string => subVec3(pos, origin).join()
-  const inside = (pos: Vec3): boolean => pos.every((v, k) => v >= origin[k]! && v < origin[k]! + p.size[k]!)
-  return [
-    ...(result.rotations ?? []).filter((r) => inside(r.pos)).map((r) => `${at(r.pos)} ${r.rpm} ${r.overloaded}`),
-    ...(result.itemMoves ?? []).filter((m) => inside(m.from)).map((m) => `${at(m.from)} > ${at(m.to)} ${m.item} ${m.rate.toFixed(4)}`),
-  ].sort()
-}
 
 describe('全部を試せる設計図', () => {
   it('1枚に並べて一度に計算しても、区画ごとに計算したときと同じ', { timeout: 120_000 }, async () => {
