@@ -118,7 +118,7 @@ describe('Astral Generators の量', () => {
   it('[AG-TURBINE] 蒸気タービンの合計を出す', async () => {
     const r = await run((b) => b.structure(AT, 'turbine', { swap: standardPorts('turbine', 'industrial') }))
     expect(r.summary.map((s) => s.label)).toEqual(['蒸気タービンが使う蒸気', '蒸気タービンが作る電気'])
-    expect(Object.keys(r.probe(AT))).toEqual(['作る電気（平均）', '使う蒸気（平均）'])
+    expect(Object.keys(r.probe(AT))).toEqual(['作る電気（平均）', '使う蒸気（平均）', '出る水'])
   })
 
   it('[AG-CONFIG] 設定ファイルの数を使い、ないか数でなければ初期値を使う', async () => {

@@ -17,10 +17,14 @@ export interface BoilerRate {
   readonly steam: number
 }
 
+/** その熱のときに、1 tick に使う水（droplet）。沸く熱より低ければ 0（AG-BOILER） */
+export function waterAtHeat(values: AgValues, heat: number): number {
+  return heat < values.get('waterBoilingPoint') ? 0 : Math.max(0, Math.trunc(values.get('idealWaterConsumption') * (heat / MAX_HEAT)))
+}
+
 /** 熱が上がりきったあとの量（AG-BOILER）。水の入口と蒸気の出口の大きさで頭打ちになる */
 export function boilerRate(values: AgValues, waterSize: number, steamSize: number): BoilerRate {
-  if (values.get('waterBoilingPoint') > MAX_HEAT) return { water: 0, steam: 0 }
-  const water = Math.max(0, Math.min(Math.trunc(values.get('idealWaterConsumption')), waterSize))
+  const water = Math.min(waterAtHeat(values, MAX_HEAT), waterSize)
   return { water, steam: Math.min(water * values.get('steamExpansionRatio'), steamSize) }
 }
 
@@ -31,23 +35,31 @@ export interface TurbineRate {
   readonly energy: number
 }
 
+export interface TurbineStep extends TurbineRate {
+  readonly rotor: number
+}
+
+/** 1 tick 分（AG-TURBINE）。steam は入口にある蒸気、room は電気の出口の空き */
+export function turbineStep(values: AgValues, before: number, steam: number, room: number): TurbineStep {
+  const rotor = before > 0 ? before - Math.max(1, Math.trunc(before * values.get('dragCoefficient'))) : before
+  const energy = rotor > 0 ? Math.min(Math.trunc(rotor * values.get('energyMultiplier')), room) : 0
+  const used = rotor <= MAX_ROTOR && energy < room ? Math.min(steam, Math.trunc(values.get('maxSteamIntake'))) : 0
+  return { rotor: rotor + Math.trunc(used * values.get('acceleratorFactor')), steam: used, energy }
+}
+
 /**
  * 落ち着いたあとの量の平均（AG-TURBINE）。蒸気は 1 tick に steam まで届き、作った電気はすぐ運び出されるとみなす。
  * 回転数は整数で、同じ値に戻ったら、そこからは同じことを繰り返す
  */
 export function turbineRate(values: AgValues, steam: number, energySize: number): TurbineRate {
-  const intake = Math.min(steam, Math.trunc(values.get('maxSteamIntake')))
-  const gain = Math.trunc(intake * values.get('acceleratorFactor'))
   const seen = new Map<number, number>()
   const history: TurbineRate[] = []
   let rotor = 0
   while (!seen.has(rotor)) {
     seen.set(rotor, history.length)
-    if (rotor > 0) rotor -= Math.max(1, Math.trunc(rotor * values.get('dragCoefficient')))
-    const energy = rotor > 0 ? Math.min(Math.trunc(rotor * values.get('energyMultiplier')), energySize) : 0
-    const takes = rotor <= MAX_ROTOR && energy < energySize
-    if (takes) rotor += gain
-    history.push({ steam: takes ? intake : 0, energy })
+    const step = turbineStep(values, rotor, steam, energySize)
+    rotor = step.rotor
+    history.push(step)
   }
   const loop = history.slice(seen.get(rotor))
   const mean = (key: keyof TurbineRate): number => loop.reduce((s, x) => s + x[key], 0) / loop.length

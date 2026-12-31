@@ -155,7 +155,7 @@ function turbine(r: Report, m: Machine, size: (k: PortKind) => number): void {
   r.total.steamUsed += rate.steam
   r.total.energy += rate.energy
   r.log.add('蒸気タービンに蒸気が足りるだけ届き、作った電気が全部運び出されるとみなした')
-  r.probes.push({ pos: m.pos, values: [r.value('作る電気（平均）', `${number(rate.energy)} E/t`), r.value('使う蒸気（平均）', flow(rate.steam))] })
+  r.probes.push({ pos: m.pos, values: [r.value('作る電気（平均）', `${number(rate.energy)} E/t`), r.value('使う蒸気（平均）', flow(rate.steam)), r.value('出る水', flow(Math.min(Math.trunc(r.values.get('maxSteamIntake')), size('fluidOutput'))))] })
 }
 
 const ASSEMBLER_PROBLEMS = {
