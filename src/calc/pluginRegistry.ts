@@ -8,7 +8,7 @@ import type { Direction } from '../domain/direction'
 import type { RawNbt } from '../domain/nbt'
 import type { Vec3 } from '../domain/vec3'
 import type { BlockEntityTransform } from '../edit/regionTransform'
-import { transformVanillaState } from '../edit/stateTransform'
+import { transformVanillaState, type MovedNeighbor } from '../edit/stateTransform'
 import type { BlockSettings } from './blockSettings'
 import type { CalcMode, CalcModpack, CalcPlugin, CalcResult, EarlierResult } from './calcPlugin'
 import type { ConnectToolDef } from './connectTool'
@@ -104,9 +104,9 @@ export class PluginRegistry {
   }
 
   /** 範囲の回転・反転でのブロック状態。最初に答えたプラグインのもの。どれも答えなければバニラの規則 */
-  transformState(state: BlockState, t: BlockTransform): BlockState {
+  transformState(state: BlockState, t: BlockTransform, near?: MovedNeighbor): BlockState {
     for (const p of this.plugins.values()) {
-      const r = p.transformState?.(state, t) ?? null
+      const r = p.transformState?.(state, t, near) ?? null
       if (r) return r
     }
     return transformVanillaState(state, t)

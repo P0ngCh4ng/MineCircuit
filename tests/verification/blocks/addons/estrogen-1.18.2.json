@@ -1,38 +1,149 @@
 {
-  "source": "HhIJW8n1-Estrogen-4.1.0+1.18.2-fabric.jar",
+  "source": "Estrogen-4.1.0+1.18.2-fabric.jar",
   "namespace": "estrogen",
   "blocks": {
-    "estrogen:blank_lava": {
-      "kind": "variants",
-      "properties": {}
-    },
     "estrogen:centrifuge": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "blockEntityId": "estrogen:centrifuge",
+      "solid": "dunswe"
     },
-    "estrogen:filtrated_horse_urine": {
-      "kind": "variants",
-      "properties": {}
+    "estrogen:filtrated_horse_urine_block": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
-    "estrogen:horse_urine": {
-      "kind": "variants",
-      "properties": {}
+    "estrogen:horse_urine_block": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
-    "estrogen:liquid_estrogen": {
-      "kind": "variants",
-      "properties": {}
+    "estrogen:liquid_estrogen_block": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
-    "estrogen:molten_amethyst": {
-      "kind": "variants",
-      "properties": {}
+    "estrogen:molten_amethyst_block": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
-    "estrogen:molten_slime": {
-      "kind": "variants",
-      "properties": {}
+    "estrogen:molten_slime_block": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
-    "estrogen:testosterone_mixture": {
-      "kind": "variants",
-      "properties": {}
+    "estrogen:testosterone_mixture_block": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     }
   }
 }

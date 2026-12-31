@@ -31,7 +31,9 @@ describe('ゲームの値との比較', () => {
   })
 
   it('ゲームで変わった状態を見つける', () => {
-    expect(lostStates(['a:b[x=1]', 'a:b[x=2]'], new Set(['a:b[x=1]']))).toEqual(['a:b[x=2]'])
+    expect(lostStates(['a:b[x=1]', 'a:b[x=2]'], new Set([0]))).toEqual(['a:b[x=2]'])
+    // 同じ状態を2か所に置いて、片方だけが変わった
+    expect(lostStates(['a:b[x=1]', 'a:b[x=1]'], new Set([0]))).toEqual(['a:b[x=1]'])
   })
 
   it('回転数と過負荷を読む。Speed がなければ 0', () => {

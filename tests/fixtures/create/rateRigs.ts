@@ -4,9 +4,11 @@
 import type { Vec3 } from '../../../src/domain/vec3'
 import { nbt } from '../../../src/domain/nbt'
 import type { BlueprintFixture } from '../blueprintFixture'
+import { creativeTank } from './conditionRigs/boilerFlow'
 import { burner } from './conditionRigs/processing'
 import { arm, belt, chest, chute, cog, creativeMotor, deployer, feed, feedStacks, input, saw, sort, STACKS, type FactoryRig } from './lineParts'
 import { rig, W } from './rigHelpers'
+import { FILLS } from './rigRecipes'
 
 type Place = (fx: BlueprintFixture, pos: Vec3) => BlueprintFixture
 
@@ -218,6 +220,24 @@ export const RATE_RIGS: readonly FactoryRig[] = [
   { id: 'rate-crusher-ore-belt-16', title: '粉砕ホイールで鉱石を砕き、16 RPM のベルトで受ける', build: () => oreToBelt(16), ports: [input([2, 6, 1], 'minecraft:iron_ore')], chance: ['create:crushed_raw_iron', 'create:experience_nugget', 'minecraft:cobblestone'] },
   { id: 'rate-chute-chain', title: 'シュート2つに、1個ずつ続けて入れる', build: chuteChain, ports: [input([2, 3, 1], 'minecraft:cobblestone'), input([3, 3, 1], 'minecraft:cobblestone')] },
 ]
+
+/** ベルトの上のスパウト。クリエイティブのタンクの水を、ポンプ1台で真上から入れる */
+const fill = (mb: number, pumpRpm: number, beltRpm: number): FactoryRig => ({
+  id: `rate-spout-${mb}-pump-${pumpRpm}-belt-${beltRpm}`,
+  title: `スパウト 1回 ${mb} mB、ポンプ ${pumpRpm} RPM、ベルト ${beltRpm} RPM`,
+  build: () => {
+    const fx = rig().size([10, 8, 5])
+    feed(belt(fx, [1, 1, 2], [7, 1, 2]), [2, 2, 2], 'south')
+    creativeMotor(fx, [1, 1, 3], 'north', beltRpm)
+    fx.place([5, 3, 2], 'create:spout').place([5, 4, 2], 'create:mechanical_pump', { facing: 'down', ...W })
+    creativeMotor(cog(fx, [6, 4, 2], 'y'), [6, 3, 2], 'up', pumpRpm)
+    return chest(chute(creativeTank(fx, [5, 5, 2]), [8, 1, 2]), [8, 0, 2])
+  },
+  ports: [input(FIRST, FILLS[mb]![0])],
+})
+
+/** スパウトの速さの試験台（TP-SPOUT-RATE）。試験台のためのレシピが要る */
+export const SPOUT_RIGS: readonly FactoryRig[] = [fill(1000, 32, 128), fill(1000, 64, 32), fill(1000, 256, 32), fill(1000, 256, 128), fill(800, 64, 64), fill(250, 64, 32), fill(250, 256, 128)]
 
 /** 上流が詰まる設計図（TP-JAM-BYPRODUCT）。試験台のためのレシピが要るので、1つの設計図で全部を試すもの（plant.ts）には入れない */
 export const JAM_RIGS: readonly FactoryRig[] = [

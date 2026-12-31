@@ -5,6 +5,7 @@ import type { Blueprint } from '../domain/blueprint'
 import { EMPTY_CELL, type CellValue, type RawEntity } from '../domain/blockVolume'
 import { isPureTranslation, transformBox, transformPoint, transformPos, type BlockTransform } from '../domain/blockTransform'
 import { boxContains, forEachInBox, type Box } from '../domain/box'
+import { directionVector } from '../domain/direction'
 import { addVec3, subVec3, type Vec3 } from '../domain/vec3'
 import type { CellChange, EditCommand, EntityChange } from './editCommand'
 import {
@@ -142,6 +143,7 @@ export function pasteClip(bp: Blueprint, clip: BlueprintClip, at: Vec3, t: Block
 
   // 書く中身。向きと生データの中の座標を変える
   const states = opts.states ?? transformVanillaState
+  const clipStates = new Map(clip.cells.map((c) => [c.pos.join(','), c.cell.state]))
   let unresolved = 0
   const changes: CellChange[] = []
   for (const { pos: from, cell } of clip.cells) {
@@ -149,7 +151,7 @@ export function pasteClip(bp: Blueprint, clip: BlueprintClip, at: Vec3, t: Block
     const pos = addVec3(to, shift)
     let after = cell
     if (cell.state !== null) {
-      const state = isPureTranslation(tt) ? cell.state : states(cell.state, tt)
+      const state = isPureTranslation(tt) ? cell.state : states(cell.state, tt, (d) => clipStates.get(addVec3(from, directionVector(d)).join(',')) ?? null)
       let blockEntity = cell.blockEntity
       if (blockEntity && opts.blockEntity) {
         const result = opts.blockEntity(cell.state, blockEntity, tt, from, pos, source)

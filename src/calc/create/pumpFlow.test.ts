@@ -8,6 +8,7 @@ import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { AssumptionLog } from '../assumptionLog'
 import type { VirtualPort } from '../virtualPort'
 import { traceItemPaths, type ItemPathEnv, type ItemPathResult } from './createItemPath'
+import { spoutCycleTicks, spoutRefillTicks } from './spoutDrain'
 import { recipeTypeId, type CreateRecipeKind } from './createRecipeTypes'
 
 /** 1.21.1 の DataVersion（6.0。生データのないタンクの量は mB） */
@@ -75,15 +76,36 @@ describe('スパウト（TP-SPOUT-RATE）', () => {
     expect(result.issues.map((i) => i.message)[0]).toContain('処理が追いつきません')
   })
 
-  it('[TP-SPOUT-RATE] 送る量が足りれば 60 個/分（20 tick に1個）。それより多く届いた分は処理されない', () => {
+  it('[TP-SPOUT-RATE] 送る量が足りれば 21 tick に1個。それより多く届いた分は処理されない', () => {
     const { result, log } = trace(rig(forgeEmpty), [port([0, 0, 0], 'minecraft:dirt', 2)], { '1,2,0': 64 }, grass(250))
-    expect(at(result, '0,2,0')?.capacityPerMinute).toBe(60)
+    expect(at(result, '0,2,0')?.capacityPerMinute).toBeCloseTo(1200 / 21)
     expect(at(result, '0,2,0')?.notes).toEqual([])
-    expect(sinkOf(result, '0,0,0', 'minecraft:grass_block')).toBe(1)
+    expect(sinkOf(result, '0,0,0', 'minecraft:grass_block')).toBeCloseTo(20 / 21)
     expect(messages(log)).not.toContain('スパウトへ送る液体の出どころは尽きないとした')
     // 2つ目の物の入口の分は、もう処理できない
     const twice = trace(rig(forgeEmpty), [port([0, 0, 0], 'minecraft:dirt'), port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 64 }, grass(250))
-    expect(sinkOf(twice.result, '0,0,0', 'minecraft:grass_block')).toBe(1)
+    expect(sinkOf(twice.result, '0,0,0', 'minecraft:grass_block')).toBeCloseTo(20 / 21)
+  })
+
+  it('[TP-SPOUT-RATE] 液体を使うまでの間に溜められない分だけ、次の物が遅れる（ゲームで測った値）', () => {
+    // 1回の量・1 tick に届く量・ベルトが物の間を詰める tick・ゲームの 個/分
+    const measured = [
+      [1000, 16, 4, 15.4],
+      [1000, 32, 15, 25.6],
+      [1000, 128, 15, 38.7],
+      [1000, 128, 4, 52.1],
+      [800, 32, 8, 35.3],
+      [250, 32, 15, 38.7],
+      [250, 128, 4, 57.1],
+    ] as const
+    for (const [need, perTick, gap, rate] of measured) {
+      const mine = 1200 / Math.max(spoutCycleTicks(gap), spoutRefillTicks(need, perTick))
+      expect(Math.abs(mine - rate) / rate, `${need} mB・${perTick} mB/tick`).toBeLessThan(0.01)
+    }
+    // バケツ1杯：入れるまでの 15 tick は溜められないので、15 + 1000 ÷ 32
+    const { result } = trace(rig(forgeEmpty), [port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 64 }, grass(1000))
+    expect(at(result, '0,2,0')?.capacityPerMinute).toBeCloseTo(1200 / (15 + 32))
+    expect(at(result, '0,2,0')?.notes).toEqual(['スパウトのタンクは、液体を入れるまで次の分を溜められないので、1分に 26 回まで'])
   })
 
   it('[TP-SPOUT-RATE][TP-PUMP-FLOW] Fabric（0.5.1）は量を droplet で数える。タンクの生データがなければ版で決める', () => {
@@ -103,17 +125,17 @@ describe('スパウト（TP-SPOUT-RATE）', () => {
     expect(at(tee.result, '0,2,0')?.capacitySource).toBe('builtin')
     expect(at(tee.result, '0,2,0')?.notes).toEqual(['ポンプが送る液体は 40 mB/秒（管の分かれ目で圧力が分かれた量）。1回に 250 mB 使うので、1分に 9.6 回まで'])
     const unknown = trace(rig(forgeEmpty), [port([0, 0, 0], 'minecraft:dirt')], {}, grass(250))
-    expect(at(unknown.result, '0,2,0')?.capacityPerMinute).toBe(60)
+    expect(at(unknown.result, '0,2,0')?.capacityPerMinute).toBeCloseTo(1200 / 21)
     expect(messages(unknown.log)).toContain('ポンプの回転数が分からないので、回っているとした')
     // ポンプが止まっていて、タンクの水だけで入れる
     const tank = nbt.compound({
       Tanks: nbt.list('compound', [nbt.compound({ TankContent: nbt.compound({ FluidName: nbt.string('minecraft:water'), Amount: nbt.int(1000) }) })]),
     })
     const own = trace(rig(tank), [port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 0 }, grass(250))
-    expect(at(own.result, '0,2,0')?.capacityPerMinute).toBe(60)
+    expect(at(own.result, '0,2,0')?.capacityPerMinute).toBeCloseTo(1200 / 21)
     // 1回の量の分からないレシピも抑えない
     const noAmount = trace(rig(forgeEmpty), [port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 8 }, book(recipe('x:fill', 'filling', 'minecraft:dirt', 'minecraft:grass_block', { fluids: ['minecraft:water'], fluidTags: [] })))
-    expect(at(noAmount.result, '0,2,0')?.capacityPerMinute).toBe(60)
+    expect(at(noAmount.result, '0,2,0')?.capacityPerMinute).toBeCloseTo(1200 / 21)
   })
 
   it('[TP-PUMP-FLOW][TP-PUMP-SHARE] 押す側の行き先が2つ以上なら、受け取り続ける行き先とは等しく分けて仮定に載せる。満杯になるタンクの分はスパウトへ回る', () => {
@@ -151,7 +173,7 @@ describe('スパウト（TP-SPOUT-RATE）', () => {
       .place([3, 2, 0], 'minecraft:water', { level: '0' })
     const jar = recipe('x:empty_jar', 'emptying', 'x:jar', 'x:empty')
     const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 256 }, book(jar, ...grass(250).recipes))
-    expect(at(result, '0,2,0')?.capacityPerMinute).toBe(60)
+    expect(at(result, '0,2,0')?.capacityPerMinute).toBeCloseTo(1200 / 21)
     expect(messages(log)).toContain('スマートな液体の管のフィルター x:jar から抜く液体が決まらない（Modpack のレシピがない・レシピに液体が書いていない）ので、液体を通すとした')
   })
 })
@@ -182,7 +204,7 @@ describe('アイテムドレイン（TP-ITEM-DRAIN-RATE）', () => {
     expect(at(neo.result, '0,0,0')?.capacityPerMinute).toBeCloseTo(38.4)
     // 速いポンプなら 60 個/分
     const fast = trace(rig(), [port([0, 0, 0], 'minecraft:water_bucket')], { '0,0,1': 256 }, null)
-    expect(at(fast.result, '0,0,0')?.capacityPerMinute).toBe(60)
+    expect(at(fast.result, '0,0,0')?.capacityPerMinute).toBeCloseTo(60)
   })
 
   it('[TP-ITEM-DRAIN-RATE][TP-PUMP-SHARE] 抜いた液体は、行き先が受け取る分だけ運び出す。液体を抜くポンプのないタンクへ送れば、ドレインは止まる', () => {
@@ -257,7 +279,7 @@ describe('アイテムドレイン（TP-ITEM-DRAIN-RATE）', () => {
 
   it('[TP-ITEM-DRAIN-RATE] 回転数の分からないポンプでは抑えず、回っているとして仮定に載せる', () => {
     const { result, log } = trace(rig(), [port([0, 0, 0], 'minecraft:water_bucket')], {}, null)
-    expect(at(result, '0,0,0')?.capacityPerMinute).toBe(60)
+    expect(at(result, '0,0,0')?.capacityPerMinute).toBeCloseTo(60)
     expect(messages(log)).toEqual(['ポンプの回転数が分からないので、回っているとした', 'アイテムドレインで抜いた液体は、つながった管から抜けるとした'])
   })
 })

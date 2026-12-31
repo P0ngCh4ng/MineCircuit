@@ -100,7 +100,7 @@ describe('Create Big Cannons の回るブロック（#362）', () => {
     // 応力のプラグインが、アドオンの規則に渡す。規則のないアドオンは null（共通の規則で変える）
     const plugin = BUILTIN_PLUGINS[0]!()
     expect(plugin.transformState?.(loader, t(1))?.properties.axis_along_first).toBe('false')
-    expect(plugin.transformState?.(state('copycats:copycat_shaft', { axis: 'x' }), t(1))).toBeNull()
+    expect(plugin.transformState?.(state('estrogen:centrifuge', { axis: 'x' }), t(1))).toBeNull()
   })
 
   it('[AD-SUPPORTS] Create のブロックがなくても、アドオンのブロックがあれば計算する', () => {

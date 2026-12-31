@@ -4,7 +4,7 @@
 import type { BlockState } from '../../domain/blockState'
 import { Blueprint } from '../../domain/blueprint'
 import { addVec3, type Vec3 } from '../../domain/vec3'
-import type { CreateAddonFluidMachine, CreateAddonItemMachine, CreateAddonTables, SharedStorageKind } from './createAddons'
+import type { CreateAddonContact, CreateAddonFluidMachine, CreateAddonItemMachine, CreateAddonTables, SharedStorageKind } from './createAddons'
 
 const key = (p: Vec3): string => p.join(',')
 
@@ -19,6 +19,8 @@ export class AddonBlueprint extends Blueprint {
   private readonly shared: Readonly<Record<SharedStorageKind, ReadonlyMap<string, readonly Vec3[]>>>
   /** 液体の機械 */
   readonly fluidMachines: readonly PlacedFluidMachine[]
+  /** 計算で扱わない動きのあるブロックの ID → その動き（AD-CONTACT） */
+  readonly unhandled: ReadonlyMap<string, string>
 
   constructor(
     bp: Blueprint,
@@ -28,6 +30,7 @@ export class AddonBlueprint extends Blueprint {
     const groups = new Map<string, Vec3[]>()
     const shared = { item: new Map<string, readonly Vec3[]>(), fluid: new Map<string, readonly Vec3[]>() }
     const machines: PlacedFluidMachine[] = []
+    const unhandled = new Map<string, string>()
     for (const region of bp.regions) {
       region.forEachBlock((x, y, z, state) => {
         const table = tables.get(state.id.namespace)
@@ -36,6 +39,8 @@ export class AddonBlueprint extends Blueprint {
         const be = this.blockEntityAt(pos)
         const machine = table.fluidMachine?.(state, be)
         if (machine) machines.push({ pos, machine })
+        const reason = table.contact?.(state)?.unhandled
+        if (reason) unhandled.set(state.id.toString(), reason)
         const storage = table.sharedStorage?.(state, be)
         if (!storage) return
         const name = `${state.id.namespace}|${storage.kind}|${storage.key}`
@@ -47,6 +52,7 @@ export class AddonBlueprint extends Blueprint {
     }
     this.shared = shared
     this.fluidMachines = machines
+    this.unhandled = unhandled
   }
 
   override get(pos: Vec3): BlockState | null {
@@ -57,6 +63,13 @@ export class AddonBlueprint extends Blueprint {
   /** pos の入れ物と中身を共有する位置（自分を含む）。共有しないブロックなら null（AD-ET-STORAGE） */
   sharedParts(pos: Vec3, kind: SharedStorageKind): readonly Vec3[] | null {
     return this.shared[kind].get(key(pos)) ?? null
+  }
+
+  /** pos のブロックの、ファンネル・管から見た形（AD-CONTACT）。表が答えないブロックと、Create のブロックと同じに扱うブロックは null */
+  contactAt(pos: Vec3): CreateAddonContact | null {
+    const state = super.get(pos)
+    const table = state && this.tables.get(state.id.namespace)
+    return (table && !table.asCreate?.(state) && table.contact?.(state)) || null
   }
 
   /** pos のブロックが、物を処理するアドオンの機械なら、その規則 */

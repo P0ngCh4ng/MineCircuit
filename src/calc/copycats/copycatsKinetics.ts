@@ -5,6 +5,8 @@ import { BlockState } from '../../domain/blockState'
 import type { Direction } from '../../domain/direction'
 import { ResourceLocation } from '../../domain/resourceLocation'
 import { resolved } from '../provenance'
+import { copycatContact } from './copycatsContact'
+import { transformCopycatState } from './copycatsTransform'
 
 const SHAFT_FACES: Readonly<Record<string, readonly Direction[]>> = {
   x: ['east', 'west'],
@@ -49,5 +51,6 @@ export function copycatsAsCreate(state: BlockState): BlockState | null {
 
 export const COPYCATS_KINETICS = {
   namespace: 'copycats',
-  load: async () => ({ notes: [] as readonly string[], block: copycatsKineticBlock, asCreate: copycatsAsCreate }),
+  load: async () => ({ notes: [] as readonly string[], block: copycatsKineticBlock, asCreate: copycatsAsCreate, contact: copycatContact }),
+  transformState: transformCopycatState,
 }

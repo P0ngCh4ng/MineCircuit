@@ -265,7 +265,7 @@ try {
       compared.compared++
       compared.differ.push(...compareLoaded(r.loader, chunk, log.slice(start)))
     }
-    const held = new Set((r.states ?? []).filter((_, k) => lines.some((l) => l.includes(`minecircuit-state-${i}-${k}-`))))
+    const held = new Set((r.states ?? []).flatMap((_, k) => (lines.some((l) => l.includes(`minecircuit-state-${i}-${k}-`)) ? [k] : [])))
     return { ...compared, states: r.states ?? [], lost: lostStates(r.states ?? [], held) }
   }
   const firsts = placements.flatMap((p, i) => (p.first ? [i] : []))
@@ -306,7 +306,8 @@ try {
     const world = (i, pos) => pos.map((v, k) => v + rigOrigin(i)[k])
     const refill = () => {
       for (const f of flows) {
-        for (const { pos, item } of f.inputs) for (let slot = 0; slot < 27; slot++) send(`item replace block ${world(f.i, pos).join(' ')} container.${slot} with ${item} 64`)
+        // 64 個重ならない物（バケツなど）は、64 個の命令が断られるので、16 個のまま残る
+        for (const { pos, item } of f.inputs) for (let slot = 0; slot < 27; slot++) for (const n of [16, 64]) send(`item replace block ${world(f.i, pos).join(' ')} container.${slot} with ${item} ${n}`)
         for (const { pos, level } of f.burners) send(`data merge block ${world(f.i, pos).join(' ')} {fuelLevel:${level},burnTimeRemaining:10000}`)
       }
     }

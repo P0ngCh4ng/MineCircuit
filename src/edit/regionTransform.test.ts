@@ -203,6 +203,19 @@ describe('transformRegion（回す・反転する）', () => {
     return result
   }
 
+  it('向きを変える関数に、一緒に動く隣のブロックを渡す。範囲の外の隣は渡さない', () => {
+    const bp = blueprintFixture({ size: [3, 1, 3] }).place([0, 0, 1], 'minecraft:stone').place([1, 0, 1], 'create:shaft[axis=x]').place([2, 0, 1], 'minecraft:dirt').toBlueprint()
+    const near: (string | undefined)[] = []
+    const box = boxFromCorners([0, 0, 0], [1, 0, 1])
+    check(bp, box, rotationAbout(box, 2), {
+      states: (s, _t, at) => {
+        if (s.id.path === 'shaft') near.push(at?.('west')?.key, at?.('east')?.key, at?.('north')?.key)
+        return s
+      },
+    })
+    expect(near).toEqual(['minecraft:stone', undefined, undefined])
+  })
+
   // 3×1×3。中心は [1,0,1]。東に x 軸のシャフト、北に north 向きのファンネル
   function cross() {
     return blueprintFixture({ size: [3, 1, 3] })

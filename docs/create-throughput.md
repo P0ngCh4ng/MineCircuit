@@ -293,6 +293,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 
 - プレス：H + G − 1 tick で1個（H は `TP-PRESS-TIME`）。
 - デプロイヤー：E + max(E, G) tick で1個（E は `TP-DEPLOYER-TIME`）。縮む間に次の物が来る。
+- アドオンの機械（Crafts & Additions のテスラコイル）：T + G tick で1個（T は処理の tick。`AD-CA-CHARGING`）。
 - 出典：`content/kinetics/belt/behaviour/BeltProcessingBehaviour.java`、`content/kinetics/press/BeltPressingCallbacks.java`、`content/kinetics/deployer/BeltDeployerCallbacks.java`
 
 ### 組み立て工程（`create:sequenced_assembly`。#308）
@@ -1359,7 +1360,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 計算では、行き先のスパウト・ベイスン（送る量を数える行き先でないもの）の c を、上から順に決める：
     1. スパウトの2段下が、物に入れる先（ベルト・デポ・重さ付きイジェクターで、間の1段が機械を通す）でなければ、物に液体を入れない。土・大釜は一度入れれば終わるので、0。6.0 の耕地は、乾くとまた入れる（乾くのは乱数で決まる）ので、受け取り続けるとし、仮定に載せる。Minecraft と Create でない Mod のブロック（Tinkers' Construct の鋳造台・Botania の花の祭壇など、ブロックへ入れる決まりを持ちうる）は、受け取り続けるとし、仮定に載せる。
     2. ベイスンの2段上がミキサー・プレスでなければ、液体を使わないので 0。
-    3. 物の通り道の計算（「物の通り道」）では、物が届いて処理する量から決める。スパウトは、届く物のうち液体を入れる数（1秒に1個まで。`TP-SPOUT-RATE`）× 1回に入れる量（`TP-SPOUT-RATE` の量）。スパウトが使う液体（`TP-SPOUT-FLUID`）と違う液体は 0。ベイスンは、届く物で処理する回数（機械が処理できる数まで。送る量では抑えない）× 1つ目の液体の材料の量（`TP-BASIN-FLUID-RATE`）。その液体の材料に合う液体ごとに数える。届く物がなければ 0。量を書かないレシピ・2つ目からの液体の材料に合う液体は、決まらないので受け取り続けるとし、仮定に載せる。
+    3. 物の通り道の計算（「物の通り道」）では、物が届いて処理する量から決める。スパウトは、届く物のうち液体を入れる数（`TP-SPOUT-RATE` の速さまで）× 1回に入れる量（`TP-SPOUT-RATE` の量）。スパウトが使う液体（`TP-SPOUT-FLUID`）と違う液体は 0。ベイスンは、届く物で処理する回数（機械が処理できる数まで。送る量では抑えない）× 1つ目の液体の材料の量（`TP-BASIN-FLUID-RATE`）。その液体の材料に合う液体ごとに数える。届く物がなければ 0。量を書かないレシピ・2つ目からの液体の材料に合う液体は、決まらないので受け取り続けるとし、仮定に載せる。
        - 届く物の数は、送る量で抑えた上流の機械によって変わる。1回目は行き先の機械を受け取り続けるとして計算し、そこで決まった量で2回目を計算する。量が変わらなくなるまで繰り返す（4回まで。それでも変わるときは、最後の量を使い、仮定に載せる）。
        - 量の単位は、そのブロックの生データのタンクの形で決め（`TP-PUMP-FLOW` の 6）、mB にして分ける。
     4. 回転の計算（ボイラーの水 `ST-RUN-BOILER-WATER-FLOW`）では、届く物が分からないので、1・2 で決まらないものは受け取り続けるとし、仮定に載せる。
@@ -1395,8 +1396,25 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
     4. 表にない Mod の液体（0.5.1 でタグ `c:milk` に入る、ほかの Mod の牛乳も）は、置ける形があるとし、開いた口の行き先にあるときは仮定に載せる。
     5. 液体が分からない（アイテムドレインから抜く液体が決まらない）ときは、開いた口は受け取らないとする（今までどおり）。
   - 出典：`fluids/OpenEndedPipe.java`（`provideFluidToSpace`・`OpenEndFluidHandler.fill`、0.5.1 は `insert`・`EFFECT_HANDLERS`）、`AllOpenPipeEffectHandlers.java`（6.0）、`AllFluids.java`（`virtualFluid`）、`foundation/fluid/FluidHelper.java`（`hasBlockState`）、`infrastructure/config/CFluids.java`（`pipesPlaceFluidSourceBlocks`）、0.5.1 の `Create.java`（`Milk.enableMilkFluid`）。Create 6.0 と 0.5.1（Fabric。`730774c`）のソースで確かめた。
-- `TP-SPOUT-RATE` スパウトが1分に液体を入れられる数（#305）：min(1200 ÷ 20 = 60 個、送る量（1分あたり）÷ 1回に入れる量)。管から送られるとき（`TP-PUMP-FLOW`）だけ送る量で抑える。1回に入れる量は、レシピがあればレシピの `amount`、Create の決まりで入れるなら、バケツは 1 バケツ（1000 mB、Fabric は 81000 droplet）、ガラス瓶は瓶1本（250 mB、Fabric は 27000 droplet。`GenericItemFilling.getRequiredAmountForItem`・`PotionFluidHandler.getRequiredAmountForFilledBottle`。#332）。1回に入れる量（レシピに `amount` がない）が分からないとき、送る量が分からないとき、タンクの中身だけで入れるとき（`TP-SPOUT-REFILL`）は 60 個。スパウトは律速の機械に入る（`TP-BOTTLENECK-MACHINES`）。処理できる数を超えて届いた物は、スパウトの下で待つ（処理されない分は先へ流れない）。
-  - 例：64 RPM のポンプ（1 tick に 32 mB）で水入り瓶（Forge は 250 mB）を作ると、32 × 1200 ÷ 250 = 153.6 個/分なので 60 個/分。8 RPM（1 tick に 4 mB）なら 4 × 1200 ÷ 250 = 19.2 個/分。
+- `TP-SPOUT-RATE` スパウトが1分に液体を入れられる数（#305・#376）。1200 ÷ 次の 2 つの tick の大きいほう：
+  - 入れる動きの tick：15 + max(6, ベルトが物の間を詰める tick + 1)。スパウトは、入れ始めて 15 tick で液体を使い、その 6 tick あとに次の物を始められる。ベルトの上では、次の物が来るまでの間（`TP-BELT-MACHINE-GAP`）も待つ。デポの上なら 21 tick で、約 57.1 個/分。
+  - タンクに 1 回分が溜まるまでの tick。管から送られるとき（`TP-PUMP-FLOW`）だけ数える。1回に入れる量を need、1 tick に届く量を p とする。タンクは 1000 mB。
+    - 1000 − need が 15 × p 以上なら、need ÷ p。
+    - 少なければ、15 + (need − (1000 − need)) ÷ p の切り上げ。液体を使うまでの 15 tick に、タンクの空きの分しか溜まらないため。バケツ（1000 mB）では空きがなく、この間は少しも溜まらない。
+  - 1回に入れる量は、レシピがあればレシピの `amount`、Create の決まりで入れるなら、バケツは 1 バケツ（1000 mB、Fabric は 81000 droplet）、ガラス瓶は瓶1本（250 mB、Fabric は 27000 droplet。`GenericItemFilling.getRequiredAmountForItem`・`PotionFluidHandler.getRequiredAmountForFilledBottle`。#332）。
+  - 1回に入れる量（レシピに `amount` がない）が分からないとき、送る量が分からないとき、タンクの中身だけで入れるとき（`TP-SPOUT-REFILL`）は、入れる動きの tick だけで決める。
+  - スパウトは律速の機械に入る（`TP-BOTTLENECK-MACHINES`）。処理できる数を超えて届いた物は、スパウトの下で待つ（処理されない分は先へ流れない）。
+  - 例：64 RPM のポンプ（1 tick に 32 mB）とデポで水入り瓶（Forge は 250 mB）を作ると、溜まるのは 7.8 tick なので、21 tick に 1 個。8 RPM（1 tick に 4 mB）なら 62.5 tick に 1 個で、19.2 個/分。
+  - ゲームで測った値（個/分。1.18.2 と 1.21.1 で同じ）：
+    | 1回の量 | ポンプ | ベルト | ゲーム | 計算 |
+    | --- | --- | --- | --- | --- |
+    | 1000 mB | 32 RPM | 128 RPM | 15.4 | 15.4 |
+    | 1000 mB | 64 RPM | 32 RPM | 25.6 | 25.5 |
+    | 1000 mB | 256 RPM | 32 RPM | 38.7 | 38.7 |
+    | 1000 mB | 256 RPM | 128 RPM | 52.1 | 52.2 |
+    | 800 mB | 64 RPM | 64 RPM | 35.3 | 35.3 |
+    | 250 mB | 64 RPM | 32 RPM | 38.7 | 38.7 |
+    | 250 mB | 256 RPM | 128 RPM | 57.1 | 57.1 |
 - `TP-SPOUT-REFILL` スパウトのタンクの中身と補給：
   - スパウトのタンクは、液体を入れるたびに減る。空になると、液体を入れられる物はスパウトの下で止まる（`whenItemHeld` は、タンクが空なら `HOLD`）。続けて入れるには、ポンプで管から補給され続ける必要がある。
   - 計算では、生データのタンクに液体があればその液体を使う。そのうえで、回っているポンプが管でスパウトに液体を送っていなければ、「タンクの中身を使い切ると止まる」と仮定に載せる（物は止めずに、入れ続けるとして計算する）。

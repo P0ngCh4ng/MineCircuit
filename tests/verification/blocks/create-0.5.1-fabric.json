@@ -166,6 +166,10 @@
           "false",
           "true"
         ],
+        "powered": [
+          "false",
+          "true"
+        ],
         "visible": [
           "false",
           "true"
@@ -303,6 +307,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -312,6 +332,16 @@
         "bottom": [
           "false",
           "true"
+        ],
+        "distance": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
         ]
       }
     },
@@ -350,6 +380,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -532,7 +578,21 @@
     },
     "create:blaze_burner": {
       "kind": "variants",
-      "properties": {},
+      "properties": {
+        "blaze": [
+          "fading",
+          "kindled",
+          "none",
+          "seething",
+          "smouldering"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
       "blockEntity": [
         {
           "type": "blaze_heater",
@@ -714,6 +774,10 @@
           "false",
           "true"
         ],
+        "powered": [
+          "false",
+          "true"
+        ],
         "visible": [
           "false",
           "true"
@@ -850,6 +914,16 @@
         "bottom": [
           "false",
           "true"
+        ],
+        "distance": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
         ]
       }
     },
@@ -975,6 +1049,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -1015,7 +1105,26 @@
     },
     "create:chocolate": {
       "kind": "variants",
-      "properties": {}
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      }
     },
     "create:chute": {
       "kind": "variants",
@@ -1208,6 +1317,24 @@
           "false",
           "true"
         ],
+        "power": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
         "shape": [
           "ascending_east",
           "ascending_north",
@@ -1316,6 +1443,10 @@
           "false",
           "true"
         ],
+        "powered": [
+          "false",
+          "true"
+        ],
         "visible": [
           "false",
           "true"
@@ -1350,6 +1481,16 @@
         "bottom": [
           "false",
           "true"
+        ],
+        "distance": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
         ]
       }
     },
@@ -1471,7 +1612,16 @@
     },
     "create:copycat_panel": {
       "kind": "variants",
-      "properties": {},
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
       "blockEntity": [
         {
           "type": "copycat",
@@ -1482,7 +1632,18 @@
     },
     "create:copycat_step": {
       "kind": "variants",
-      "properties": {},
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ]
+      },
       "blockEntity": [
         {
           "type": "copycat",
@@ -1591,6 +1752,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -1642,6 +1819,14 @@
     "create:crushing_wheel_controller": {
       "kind": "variants",
       "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
         "valid": [
           "false",
           "true"
@@ -1717,21 +1902,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -1777,21 +1967,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -1837,21 +2032,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -1897,21 +2097,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -1957,21 +2162,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2017,21 +2227,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2077,21 +2292,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2137,21 +2357,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2197,21 +2422,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2257,21 +2487,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2317,21 +2552,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2377,21 +2617,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2437,21 +2682,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2497,21 +2747,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2557,21 +2812,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2617,21 +2877,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2677,21 +2942,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2737,21 +3007,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2797,21 +3072,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2857,21 +3137,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2917,21 +3202,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -2977,21 +3267,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -3037,21 +3332,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -3097,21 +3397,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -3157,21 +3462,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -3217,21 +3527,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -3277,21 +3592,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -3337,21 +3657,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -3479,6 +3804,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -3531,6 +3872,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -3598,6 +3955,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -3989,6 +4362,10 @@
           "false",
           "true"
         ],
+        "powered": [
+          "false",
+          "true"
+        ],
         "visible": [
           "false",
           "true"
@@ -4037,6 +4414,10 @@
           "top"
         ],
         "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
           "false",
           "true"
         ]
@@ -4171,6 +4552,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -4413,7 +4810,26 @@
     },
     "create:honey": {
       "kind": "variants",
-      "properties": {}
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      }
     },
     "create:horizontal_framed_glass": {
       "kind": "variants",
@@ -4951,6 +5367,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -5397,10 +5829,17 @@
     "create:metal_girder": {
       "kind": "multipart",
       "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ],
         "bottom": [
+          "false",
           "true"
         ],
         "top": [
+          "false",
           "true"
         ],
         "x": [
@@ -5421,9 +5860,11 @@
           "z"
         ],
         "bottom": [
+          "false",
           "true"
         ],
         "top": [
+          "false",
           "true"
         ]
       },
@@ -5451,7 +5892,12 @@
     },
     "create:minecart_anchor": {
       "kind": "variants",
-      "properties": {}
+      "properties": {
+        "axis": [
+          "x",
+          "z"
+        ]
+      }
     },
     "create:mysterious_cuckoo_clock": {
       "kind": "variants",
@@ -5583,6 +6029,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -5950,21 +6412,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6010,21 +6477,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6070,21 +6542,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6130,21 +6607,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6190,21 +6672,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6250,21 +6737,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6310,21 +6802,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6370,21 +6867,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6430,21 +6932,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6490,21 +6997,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6550,21 +7062,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6610,21 +7127,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6670,21 +7192,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -6730,21 +7257,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -7310,6 +7842,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -7324,6 +7872,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -7444,21 +8008,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -7504,21 +8073,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -7584,21 +8158,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -7644,21 +8223,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -7704,21 +8288,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -7764,21 +8353,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -7824,21 +8418,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -7884,21 +8483,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -7944,21 +8548,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -8004,21 +8613,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -8068,21 +8682,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -8128,21 +8747,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -8188,21 +8812,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -8248,21 +8877,26 @@
       "properties": {
         "east": [
           "low",
+          "none",
           "tall"
         ],
         "north": [
           "low",
+          "none",
           "tall"
         ],
         "south": [
           "low",
+          "none",
           "tall"
         ],
         "up": [
+          "false",
           "true"
         ],
         "west": [
           "low",
+          "none",
           "tall"
         ]
       }
@@ -8668,7 +9302,12 @@
     },
     "create:track_station": {
       "kind": "variants",
-      "properties": {},
+      "properties": {
+        "assembling": [
+          "false",
+          "true"
+        ]
+      },
       "blockEntity": [
         {
           "type": "track_station",
@@ -8695,6 +9334,10 @@
           "right"
         ],
         "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
           "false",
           "true"
         ],
@@ -8727,6 +9370,10 @@
         "open": [
           "false",
           "true"
+        ],
+        "powered": [
+          "false",
+          "true"
         ]
       }
     },
@@ -8737,6 +9384,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -8765,6 +9428,22 @@
           "x",
           "y",
           "z"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
         ]
       }
     },
@@ -8843,7 +9522,16 @@
     },
     "create:water_wheel_structure": {
       "kind": "variants",
-      "properties": {}
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
     },
     "create:waxed_copper_shingle_slab": {
       "kind": "variants",
@@ -9466,5 +10154,6 @@
       "properties": {}
     }
   },
-  "createSource": "Fabricators-of-Create/create 80ecefb（AllBlocks.java・BuilderTransformers.java・AllBlockEntityTypes.java。kinetic は KineticBlockEntity を継ぐクラス）"
+  "createSource": "Fabricators-of-Create/create 80ecefb（AllBlocks.java・BuilderTransformers.java・AllBlockEntityTypes.java。kinetic は KineticBlockEntity を継ぐクラス）",
+  "statesSource": "create-fabric-0.5.1-f-build.1415+mc1.18.2.jar"
 }

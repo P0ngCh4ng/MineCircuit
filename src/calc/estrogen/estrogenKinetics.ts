@@ -45,7 +45,17 @@ export function estrogenFluidMachine(state: BlockState) {
   } as const
 }
 
+/** 液体のブロックの名前の終わり。残りが液体の名前 */
+const FLUID_BLOCK = /_block$/
+
+/** ファンネル・管から見た形（AD-ES-PORTS）。遠心分離機に口はなく、残りは液体のブロック */
+export function estrogenContact(state: BlockState) {
+  const { namespace, path } = state.id
+  const fluid = FLUID_BLOCK.test(path) && state.properties.level !== undefined ? { fluidBlock: `${namespace}:${path.replace(FLUID_BLOCK, '')}` } : {}
+  return { items: false, fluids: NO_FACES, solid: NO_FACES, ...fluid }
+}
+
 export const ESTROGEN_KINETICS = {
   namespace: 'estrogen',
-  load: async () => ({ notes: [] as readonly string[], block: estrogenKineticBlock, fluidMachine: estrogenFluidMachine }),
+  load: async () => ({ notes: [] as readonly string[], block: estrogenKineticBlock, fluidMachine: estrogenFluidMachine, contact: estrogenContact }),
 }

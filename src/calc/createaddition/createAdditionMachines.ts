@@ -2,7 +2,7 @@
 // Create に渡すアドオンの表と同じ形（docs/design.md「アドオンの表」）。規則は Fabric 1.18.2 版だけで確かめた。
 
 import type { BlockState } from '../../domain/blockState'
-import { directionAxis, type Direction } from '../../domain/direction'
+import { DIRECTIONS, directionAxis, oppositeDirection, type Direction } from '../../domain/direction'
 import type { ProcessingRecipe } from '../../io/modpack/recipes'
 import { caFacing } from './createAdditionBlocks'
 import type { CaValues } from './createAdditionValues'
@@ -24,7 +24,8 @@ function rollingMill(facing: Direction, duration: number) {
     kinetic: true,
     cycleTicks: (_recipe: ProcessingRecipe, rpm: number): number => {
       const step = Math.min(512, Math.max(1, Math.floor(Math.abs(rpm) / 16)))
-      return Math.max(1, Math.ceil(duration / step))
+      // 次の物は、できた物を出した次の tick に入る
+      return Math.max(1, Math.ceil(duration / step)) + 1
     },
     ejectTo: (rpm: number): Direction => {
       if (directionAxis(facing) === 'x') return rpm >= 0 ? 'south' : 'north'
@@ -67,4 +68,30 @@ export function caFluidMachine(state: BlockState, values: CaValues) {
     heat: (recipe: ProcessingRecipe) => (recipe.heat === 'superheated' ? 'seething' : 'kindled'),
     perTick: (recipe: ProcessingRecipe) => (recipe.duration > 0 ? { used: (BURN_AMOUNT * BURN_TIME_DIVISOR) / recipe.duration, made: 0 } : null),
   } as const
+}
+
+const NO_FACES: readonly Direction[] = []
+const FLUID_BLOCKS: ReadonlySet<string> = new Set(['bioethanol', 'seed_oil'])
+/** 1.21.1 の版で、計算に入れない機械（AD-CA-VERSION）→ 画面に出す文 */
+const NEW_VERSION_UNHANDLED: Readonly<Record<string, string>> = {
+  rolling_mill: '1.21.1 の版の圧延機は、物の計算に入れない',
+  tesla_coil: '1.21.1 の版のテスラコイルは、物の計算に入れない',
+  liquid_blaze_burner: '1.21.1 の版の液体のバーナーは、液体と熱の計算に入れない',
+  electric_pump: '電動ポンプは、液体の計算に入れない',
+}
+
+/** ファンネル・管から見た形（AD-CA-PORTS）。電気の口は電気の計算（powerNetwork.ts）で決める */
+export function caContact(state: BlockState, values: CaValues) {
+  const { path } = state.id
+  const facing = caFacing(state)
+  const unhandled = values.profile === 'fabric-1.18' ? undefined : NEW_VERSION_UNHANDLED[path]
+  // 電動ポンプは管とつながる。先へは送らないとし、口が開いているとはみなさない
+  const pump = path === 'electric_pump' && facing ? [facing, oppositeDirection(facing)] : NO_FACES
+  return {
+    items: path === 'rolling_mill',
+    fluids: path === 'liquid_blaze_burner' ? DIRECTIONS : pump,
+    solid: NO_FACES,
+    ...(FLUID_BLOCKS.has(path) ? { fluidBlock: state.id.toString() } : {}),
+    ...(unhandled !== undefined ? { unhandled } : {}),
+  }
 }

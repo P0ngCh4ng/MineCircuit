@@ -60,6 +60,8 @@ node scripts/extractBlockIds.mjs <Create の jar> create tests/verification/bloc
 node scripts/extractCreateSource.mjs <Create のソースの src/main/java> tests/verification/blocks/<名前>.json "<リポジトリ> <コミット>"
 ```
 
+jar の blockstates には、見た目を変えないプロパティがない。そのあとに、ゲームに聞いた結果（`scripts/gameCheck/blockDump.mjs`）を `scripts/mergeBlockStates.mjs` で書き足す。手順は docs/create-verification.md。
+
 配布物に入るライブラリのライセンスの一覧（`src/view/licenses/thirdPartyLicenses.txt`。アプリの「ライセンス」で出す）は、npm か Rust の依存を変えたら作り直す。古いままだとテストが失敗する。Rust の `cargo` が要る。
 
 ```

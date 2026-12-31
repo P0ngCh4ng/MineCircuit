@@ -247,6 +247,36 @@ const slug = (s: string): string => s.replace(/^create:/, '').replace(/[^a-z0-9_
 const turn = (quarterTurns: 1 | 3): BlockTransform => ({ translate: [0, 0, 0], quarterTurns, mirror: 'none', pivot: [4, 0, 4] })
 
 /**
+ * 粉砕ホイールの中心の、下向きでない状態の置き方。
+ * valid=true の向きは、2つのホイールの並びと回る向きで決まる（CrushingWheelBlock.updateControllers）。
+ * 水平の向きは、計算が物の行き先を扱わない（TP-CRUSHING-FACING）ので、物は入れず、回転と状態だけを比べる。
+ * valid=false は、両側にホイールがあると下向きに直される。ホイールのない中心だけを置く
+ */
+function crushingCenter(s: BlockState): Layout {
+  const facing = s.properties.facing as Direction
+  const [c, below]: Vec3[] = [[4, 2, 4], [4, 1, 4]]
+  if (s.properties.valid === 'false') return join(cells({ pos: c!, state: s }, depot(below!)), items('minecraft:gravel', c!))
+  const wheel = (axis: string): BlockState => new BlockState(ResourceLocation.parse('create:crushing_wheel'), { axis })
+  const pair = (axis: string, side: Direction, sign: 1 | -1): Layout => ({
+    cells: [
+      { pos: next(c!, oppositeDirection(side)), state: wheel(axis) },
+      { pos: next(c!, side), state: wheel(axis) },
+      { pos: c!, state: s },
+    ],
+    items: [],
+    sources: [
+      { pos: next(c!, oppositeDirection(side)), rpm: sign * RPM },
+      { pos: next(c!, side), rpm: -sign * RPM },
+    ],
+  })
+  if (facing === 'up') return join(pair('z', 'east', 1), cells(depot(below!)), items('minecraft:gravel', c!))
+  return directionAxis(facing) === 'x' ? pair('y', 'south', facing === 'east' ? 1 : -1) : pair('y', 'east', facing === 'north' ? 1 : -1)
+}
+
+/** 熱の強さが変わらないように、クリエイティブの燃料の印を付けたブレイズバーナーの生データ（BlazeBurnerBlockEntity.tick） */
+const HELD_HEAT = nbt.compound({ isCreative: nbt.byte(1) })
+
+/**
  * 状態がゲームでそのまま残る向きに、置き方を組む。
  * ベルトのファンネルは、pushing・pulling がベルトの進む向きに垂直なときだけ、extended・retracted が平行なときだけ残る。
  * トンネルの axis は、下のベルトの向きになる。置き方のベルトは x の向きなので、合わない状態は置き方ごとまわす。
@@ -266,6 +296,10 @@ function layoutsFor(def: LayoutDef, s: BlockState, dataVersion: number): Layout[
     if (shape !== 'straight') return '見た目だけの形で、まわりのベルトとトンネルからゲームが決める。計算は読まない'
     alongZ = axis === 'z'
   }
+  if (path === 'blaze_burner' && s.properties.blaze !== 'none') {
+    return def.build(s).map((l) => ({ ...l, cells: l.cells.map((c) => (c.state === s ? { ...c, nbt: HELD_HEAT } : c)) }))
+  }
+  if (path === 'crushing_wheel_controller' && s.properties.facing !== 'down') return [crushingCenter(s)]
   if (path === 'crushing_wheel_controller' && s.properties.valid === 'false') {
     // 2つのホイールが同じ向きに回るか、止まっているときの状態（ゲームの CrushingWheelBlock.updateControllers）
     return def.build(s).map((l) => ({ ...l, sources: l.sources.map((x) => ({ ...x, rpm: Math.abs(x.rpm) })) }))

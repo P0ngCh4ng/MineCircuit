@@ -33,5 +33,6 @@ export const CUSTOM_MACHINERY_RULES: Readonly<Record<string, Rule>> = {
   'CM-STRESS-SIDES': jar('ContraptionMachineComponent・SideConfig・RelativeSide'),
   'CM-STRESS-IN': jar('ContraptionRequirement（INPUT）'),
   'CM-STRESS-OUT': jar('ContraptionRequirement（OUTPUT）'),
+  'CM-PORTS': app('機械の定義で変わる口を、どの面にもあるとみなす。使い道は計算しない'),
   'CM-SAVED': app('見方と、生データの status'),
 }

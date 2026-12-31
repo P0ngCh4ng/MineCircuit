@@ -42,15 +42,21 @@ async function calcWithAddons(bp: Blueprint, pack: CalcModpack | null = null): P
 
 /** 物を入れる位置と、入れ物ごとに届くと計算した物 */
 function itemRun(bp: Blueprint, result: CalcResult, ports: readonly VirtualPort[], touch: readonly (Vec3 | null)[]) {
-  const drops = ports.map((p, i) => ({ pos: p.pos, item: p.items!.item!, id: String(bp.get(p.pos)?.id), ...(touch[i] ? { touch: touch[i] } : {}) }))
+  const moves = result.itemMoves ?? []
+  const drops = ports.map((p, i) => {
+    const id = String(bp.get(p.pos)?.id)
+    // 処理しない粉砕ホイールの中心は、物を中に入れない。物は中心の上に残るか、はじかれる。下のデポに届かないことを比べる
+    const refused = id === 'create:crushing_wheel_controller' && !moves.some((m) => m.from.join() === p.pos.join())
+    return { pos: p.pos, item: p.items!.item!, id, ...(refused ? { refused } : {}), ...(touch[i] ? { touch: touch[i] } : {}) }
+  })
   const containers: { pos: Vec3; id: string; items: string[]; passes?: true }[] = []
   for (let y = 0; y < bp.size[1]; y++) {
     bp.forEachInLayer(y, (pos, state) => {
       const at = pos.join()
       if (!CONTAINERS.has(String(state.id)) || drops.some((d) => d.pos.join() === at)) return
-      const got = (result.itemMoves ?? []).filter((m) => m.to.join() === at && m.from.join() !== at).map((m) => m.item)
+      const got = moves.filter((m) => m.to.join() === at && m.from.join() !== at).map((m) => m.item)
       // すぐ先へ出す入れ物は、中を読んだときに空のことがある。余分な物が届いていないかだけを比べる
-      const passes = (result.itemMoves ?? []).some((m) => m.from.join() === at && m.to.join() !== at)
+      const passes = moves.some((m) => m.from.join() === at && m.to.join() !== at)
       containers.push({ pos: [...pos], id: String(state.id), items: [...new Set(got)].sort(), ...(passes ? { passes: true as const } : {}) })
     })
   }

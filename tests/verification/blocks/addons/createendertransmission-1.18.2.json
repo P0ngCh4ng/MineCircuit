@@ -1,13 +1,13 @@
 {
-  "source": "wtW8g4TG-createendertransmission-2.0.6-1.18.2-fabric.jar",
+  "source": "createendertransmission-2.0.6-1.18.2-fabric.jar",
   "namespace": "createendertransmission",
   "blocks": {
     "createendertransmission:chunk_loader": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "blockEntityId": "createendertransmission:chunk_loader",
+      "solid": "dunswe"
     },
     "createendertransmission:energy_transmitter": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -17,15 +17,24 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createendertransmission:energy_transmitter",
+      "solid": "dunswe"
     },
     "createendertransmission:fluid_transmitter": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "blockEntityId": "createendertransmission:fluid_transmitter",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
     },
     "createendertransmission:item_transmitter": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "blockEntityId": "createendertransmission:item_transmitter",
+      "ports": {
+        "item": "dunswe"
+      }
     }
   }
 }

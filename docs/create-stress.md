@@ -762,12 +762,16 @@ Create の `KineticNetwork.calculateCapacity` は、動力源の **生む回転�
 | `TF-CHAIN-DRIVE` | `part`・`axis`・`axis_along_first`（`encased_chain_drive`・`adjustable_chain_gearshift`） | つながる向きの軸（`axis` と `axis_along_first` から決まる）と `axis` を回し、`axis_along_first` を決め直す。つながる向きの正の端が負になれば start ↔ end | つながる向きの軸と反転の軸が同じなら start ↔ end |
 | `TF-TANK-WINDOW` | `shape` の `window_ne` など（`fluid_tank`） | 右回りごとに ne → se → sw → nw → ne | x の反転で ne ↔ nw・se ↔ sw、z の反転で ne ↔ se・nw ↔ sw |
 | `TF-CHASSIS-STICKY` | `sticky_top`・`sticky_bottom`（まっすぐなシャーシ）、`sticky_north` など（放射状のシャーシ） | 貼る面を、回した先の面へ移す。`sticky_top` は `axis` の正の端。放射状は、`axis=y` なら名前どおり、`x`・`z` なら `sticky_north`・`sticky_south` が上下、`sticky_east`・`sticky_west` が残りの水平の軸（`axis=x` は南・北、`axis=z` は東・西） | 同じ面の読み方で、反転した先の面へ移す |
-| `TF-TRACK-SHAPE` | `shape`（列車の線路 `track`。`TrackShape`） | 右回りごとに xo ↔ zo、pd ↔ nd、an → ae → as → aw → an、cr_pdx ↔ cr_ndz、cr_ndx ↔ cr_pdz。ポータルの線路（te・tn・ts・tw）は変えない | pd ↔ nd、cr_pdx ↔ cr_ndx、cr_pdz ↔ cr_ndz。x の反転で ae ↔ aw、z の反転で an ↔ as |
+| `TF-TRACK-SHAPE` | `shape`（列車の線路 `track`。`TrackShape`） | 右回りごとに xo ↔ zo、pd ↔ nd、an → ae → as → aw → an、cr_pdx ↔ cr_ndz、cr_ndx ↔ cr_pdz。ポータルの線路は tn → te → ts → tw → tn（ゲームは変えない。下） | pd ↔ nd、cr_pdx ↔ cr_ndx、cr_pdz ↔ cr_ndz。x の反転で ae ↔ aw・te ↔ tw、z の反転で an ↔ as・tn ↔ ts |
 | `TF-CONTROLLER-RAIL` | `backwards`（`controller_rail`・`cart_assembler`） | 180° なら入れ替える。90° では、z 向きのレールを左回り、または x 向きを右回りにしたとき入れ替える | z 向きのレールを z の反転、x 向きを x の反転で入れ替える |
+| `TF-GIRDER` | `x`・`z`（`metal_girder` の横のつながり） | 90° の奇数回で入れ替える | 変えない |
+| `TF-PILLAR` | `north`・`east`・`south`・`west`（`andesite_pillar` などの柱のつながり） | つながりを、回した先の面へ移す。名前の指す面は軸で変わる。`axis=y` は名前どおり。`axis=x` は `east` が上、`west` が下。`axis=z` は `north` が東、`south` が西、`east` が下、`west` が上 | 同じ読み方で、反転した先の面へ移す |
+| `TF-TUNNEL-SIDE` | `shape` の `t_left`・`t_right`（`andesite_tunnel`・`brass_tunnel`） | 横の出口のある側を回し、名前を決め直す。`t_left` は、軸の正の向き（east・south）から見て右回りの側（`axis=x` なら south、`axis=z` なら west） | 同じ読み方で、反転した側の名前にする |
+| `TF-WHEEL-EXTENSION` | `extension`（`large_water_wheel`） | 一緒に動く隣のうち、回した先で軸の負の側（west・down・north）に来るものが大きな水車なら true、ほかは false | 同じ |
 
-上の規則は、ゲームに回転・反転して置いた結果と比べてある（create-verification.md「回転・反転をゲームと比べる」）。次は、ゲームと違うと分かっていて、アプリは向きを正しく回す：ベイスンの `facing`（ゲームは変えない）、0.5.1 の鐘の `facing`（ゲームは変えない）、1.18.2 のまっすぐなレールの 180°（本体の不具合で 90° 回る）。
+上の規則は、ゲームに回転・反転して置いた結果と比べてある（create-verification.md「回転・反転をゲームと比べる」）。次は、ゲームと違うと分かっていて、アプリは向きを正しく回す：ベイスン・粉砕ホイールの中心・大きい水車のまわりの部品の `facing` と、トロッコの台（`minecart_anchor`）の `axis`（ゲームは変えない）、0.5.1 の鐘の `facing`（ゲームは変えない）、1.18.2 のまっすぐなレールの 180°（本体の不具合で 90° 回る）、ポータルにつながる線路の `shape`（ゲームは変えず、回した先にポータルがない線路は消える）。
 
-`TF-UNHANDLED` 扱わないもの（向きのプロパティだけをバニラの規則で変える）：桁（`girder` の `x`・`z`）、カードボードの包み、6.0 のレッドストーンリクエスターなど。
+`TF-UNHANDLED` 扱わないもの（向きのプロパティだけをバニラの規則で変える）：カードボードの包み、6.0 のレッドストーンリクエスターなど。
 
 ### 生データの中の位置
 

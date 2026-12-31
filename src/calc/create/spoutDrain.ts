@@ -157,7 +157,7 @@ export function toMb(amount: number, unit: FluidUnit): number {
 const TICKS_PER_SECOND = 20
 const TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND
 
-/** スパウト・ドレインが1分に液体を入れる・抜く数の上限（1200 tick ÷ FILLING_TICKS。TP-SPOUT-RATE・TP-ITEM-DRAIN-RATE） */
+/** ドレインが1分に液体を抜く数の上限（1200 tick ÷ FILLING_TICKS。TP-ITEM-DRAIN-RATE）。スパウトは spoutCycleTicks */
 export const FLUID_PROCESS_PER_MINUTE = TICKS_PER_MINUTE / FILLING_TICKS
 
 /** 管で送られる液体の量で決まる、1分に処理できる数（TP-PUMP-FLOW） */
@@ -171,6 +171,30 @@ export interface PipedRate {
 /** 1 tick に perTick mB 届く液体で、1回に need（単位は unit）ずつ使うとき、1分に処理できる数（TP-PUMP-FLOW） */
 export function pipedRate(perTick: number, need: number, unit: FluidUnit): PipedRate {
   return { perMinute: (perTick * perMb(unit) * TICKS_PER_MINUTE) / need, mbPerSecond: perTick * TICKS_PER_SECOND }
+}
+
+/** スパウトが、液体を使うまでの tick（SpoutBlockEntity.whenItemHeld は、残りが 5 tick のときに入れる） */
+export const SPOUT_FILL_AT = 15
+/** 液体を入れ終えてから、次の物に取りかかれるまでの tick */
+export const SPOUT_AFTER_FILL = 6
+/** スパウトのタンク（mB） */
+const SPOUT_TANK = 1000
+
+/**
+ * スパウトが続けて入れるときの、1回の tick（TP-SPOUT-RATE）。beltGap は、ベルトの上で次の物が着くまでの tick（デポなら 0）。
+ * 入れた物を離してから、次の物は beltGap + 1 tick で始まる
+ */
+export function spoutCycleTicks(beltGap: number): number {
+  return SPOUT_FILL_AT + Math.max(SPOUT_AFTER_FILL, beltGap + 1)
+}
+
+/**
+ * スパウトのタンクが次の1回分まで溜まるのを待つときの、1回の tick（TP-SPOUT-RATE）。need は1回に入れる量、perTick は管で届く量（どちらも mB）。
+ * 入れ始めてから液体を使うまでの間は、タンクの空きの分しか溜まらない
+ */
+export function spoutRefillTicks(need: number, perTick: number): number {
+  const room = SPOUT_TANK - need
+  return room >= SPOUT_FILL_AT * perTick ? need / perTick : SPOUT_FILL_AT + Math.ceil((need - room) / perTick)
 }
 
 /** 量の文（`250 mB`、`20250 droplet`） */
@@ -226,6 +250,9 @@ function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction, hosePulleyRange: 
   if (id === 'create:hose_pulley') return hosePulleyFluid(bp, pos, s, entered, hosePulleyRange, speed?.(pos) ?? null)
   const own = worldFluid(s)
   if (own) return own
+  // アドオンの液体のブロックの水源（AD-CONTACT）
+  const addon = addonView(bp)?.contactAt(pos)?.fluidBlock
+  if (addon !== undefined) return s.properties.level === '0' ? addon : null
   // 満杯の蜂の巣はハチミツを出す。水の入った大釜は、6.0 では満杯のときだけ吸える（VanillaFluidTargets.drainBlock）
   if (s.properties.honey_level === FULL_HONEY) return 'create:honey'
   if (id === 'minecraft:water_cauldron') return createVersionOf(bp) === '0.5.1' || s.properties.level === FULL_CAULDRON ? 'minecraft:water' : null
@@ -646,7 +673,7 @@ export function spoutFluid(
     const supply = pressure.supplyFrom(faceList(f), isDestination, (pipe) => filterTest(pipe, f, v).pass, f)
     // 出どころの入れ物に入る量より多くは送れない
     const inflow = [...linkedRates].filter(([k]) => linkedFluids.get(k) === f).reduce((sum, [, rate]) => sum + rate, 0)
-    return supply && !ownFluids.has(f) && inflow < supply.perTick ? { ...supply, perTick: inflow } : supply
+    return supply && !ownFluids.has(f) && inflow < supply.perTick ? { ...supply, perTick: inflow, pipePerTick: supply.perTick } : supply
   }
   const rest = {
     candidates,

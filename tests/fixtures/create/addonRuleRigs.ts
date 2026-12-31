@@ -68,7 +68,7 @@ export function addonRuleFiles(): Map<string, string> {
 
 // ---- 部品 ----
 
-const go = (pos: Vec3, d: Direction, n = 1): Vec3 => {
+export const go = (pos: Vec3, d: Direction, n = 1): Vec3 => {
   const v = directionVector(d)
   return addVec3(pos, [v[0] * n, v[1] * n, v[2] * n])
 }
@@ -76,13 +76,13 @@ const spin = (fx: BlueprintFixture, pos: Vec3, facing: Direction, rpm: number): 
 const TANK = { bottom: 'true', top: 'true', shape: 'window', light_level: '0' }
 
 /** 1ブロックの液体タンク。中身は 8 バケツか、空 */
-function tank(fx: BlueprintFixture, pos: Vec3, content: string | null): BlueprintFixture {
+export function tank(fx: BlueprintFixture, pos: Vec3, content: string | null): BlueprintFixture {
   const inside: Record<string, NbtTag> = content === null ? {} : { TankContent: nbt.compound({ Variant: nbt.compound({ fluid: nbt.string(content) }), Amount: nbt.long(648000n) }) }
   return fx.place(pos, 'create:fluid_tank', TANK, nbt.compound({ id: nbt.string('create:fluid_tank'), Size: nbt.int(1), Height: nbt.int(1), ...inside }))
 }
 
 /** pos に置いて toward へ送るポンプと、side の側から回す歯車とモーター。モーターは吸う側に置く */
-function pump(fx: BlueprintFixture, pos: Vec3, toward: Direction, side: Direction, rpm = 64): BlueprintFixture {
+export function pump(fx: BlueprintFixture, pos: Vec3, toward: Direction, side: Direction, rpm = 64): BlueprintFixture {
   const cog = go(pos, side)
   const back = oppositeDirection(toward)
   const positive = toward === 'east' || toward === 'south' || toward === 'up'
@@ -90,7 +90,7 @@ function pump(fx: BlueprintFixture, pos: Vec3, toward: Direction, side: Directio
   return spin(fx, go(cog, back), toward, positive ? rpm : -rpm)
 }
 
-const pipe = (...open: Direction[]) => ({
+export const pipe = (...open: Direction[]) => ({
   ...Object.fromEntries((['north', 'south', 'east', 'west', 'up', 'down'] as const).map((d) => [d, String(open.includes(d))])),
   ...W,
 })
@@ -139,7 +139,7 @@ const ET = 'createendertransmission'
 /** 送信機の組。null は設定していないもの */
 type Key = readonly [channel: number, password: string] | null
 
-function transmitter(fx: BlueprintFixture, pos: Vec3, kind: 'energy' | 'item' | 'fluid', key: Key, facing: Direction = 'east'): BlueprintFixture {
+export function transmitter(fx: BlueprintFixture, pos: Vec3, kind: 'energy' | 'item' | 'fluid', key: Key, facing: Direction = 'east'): BlueprintFixture {
   const id = `${ET}:${kind}_transmitter`
   const data: Record<string, NbtTag> = key === null ? {} : { ForgeData: nbt.compound({ channel: nbt.int(key[0]), password: nbt.string(key[1]) }) }
   return fx.place(pos, id, kind === 'energy' ? { facing } : {}, nbt.compound({ id: nbt.string(id), ...data }))

@@ -15,7 +15,7 @@ import {
   type BlockTransform,
 } from '../domain/blockTransform'
 import { boxContains, forEachInBox, type Box } from '../domain/box'
-import { DIRECTIONS, type Direction } from '../domain/direction'
+import { DIRECTIONS, directionVector, type Direction } from '../domain/direction'
 import type { NbtTag, RawNbt } from '../domain/nbt'
 import { addVec3, subVec3, type Vec3 } from '../domain/vec3'
 import type { CellChange, EditCommand, EntityChange, RegionResize, Relocation } from './editCommand'
@@ -132,11 +132,12 @@ export function transformRegion(bp: Blueprint, box: Box, t: BlockTransform, opts
 
   // 行き先に書く中身。向きと生データの中の座標を変える
   const states = opts.states ?? transformVanillaState
+  const movedNeighbor = (pos: Vec3): BlockState | null => (boxContains(box, pos) ? cellOf(bp, pos).state : null)
   let unresolved = 0
   const transformCell = (from: Vec3, to: Vec3): CellValue => {
     const cell = cellOf(bp, from)
     if (cell.state === null || isPureTranslationWithoutHooks(t, opts)) return cell
-    const state = isPureTranslation(t) ? cell.state : states(cell.state, t)
+    const state = isPureTranslation(t) ? cell.state : states(cell.state, t, (d) => movedNeighbor(addVec3(from, directionVector(d))))
     let blockEntity = cell.blockEntity
     if (blockEntity && opts.blockEntity) {
       const result = opts.blockEntity(cell.state, blockEntity, t, from, to, box)

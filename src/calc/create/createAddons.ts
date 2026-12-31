@@ -76,6 +76,22 @@ export interface CreateAddonFluidMachine {
   heat?(recipe: ProcessingRecipe): 'kindled' | 'seething'
 }
 
+/** ファンネル・ホッパー・管から見た、アドオンのブロック（#376。AD-CONTACT） */
+export interface CreateAddonContact {
+  /** 物の入れ物の口があるか */
+  readonly items: boolean
+  /** 液体を出し入れする口がある面 */
+  readonly fluids: readonly Direction[]
+  /** 当たり判定がすき間なく覆う面。水浸しにできるブロックが、管の開いた口になるかを決めるのに使う */
+  readonly solid: readonly Direction[]
+  /** 液体のブロックなら、その液体の ID。省略は液体のブロックでない */
+  readonly fluidBlock?: string
+  /** 計算で扱わない動き（画面に出す）。省略は、扱わない動きがない */
+  readonly unhandled?: string
+  /** 扱わない動きがあっても、入った物はそのまま持ち、取り出せるか。省略は、物の行き先も扱わない */
+  readonly keepsItems?: boolean
+}
+
 /** Modpack を読んだあとの表 */
 export interface CreateAddonKineticTable {
   /** 表を作るときに仮定したこと（設定ファイルがないので内蔵の初期値を使った、など） */
@@ -89,6 +105,11 @@ export interface CreateAddonKineticTable {
   settle?(rpmAt: (pos: Vec3) => number | null, mode: CalcMode): boolean
   /** 物・液体の通り道の計算で、Create のどのブロックと同じに扱うか（#364。Copycats+ の管）。省略・null は同じに扱わない */
   asCreate?(state: BlockState): BlockState | null
+  /**
+   * ファンネル・管から見た形（AD-CONTACT）。省略・null のブロックは、ほかの Mod のブロックと同じに決める
+   * （生データがあれば入れ物、液体はどの面からも出し入れする）
+   */
+  contact?(state: BlockState): CreateAddonContact | null
   /** 離れていても中身を共有する入れ物なら、種類と、同じなら共有する文字列（#364。Ender Transmission の送信機） */
   sharedStorage?(state: BlockState, be: RawNbt | null): { readonly kind: SharedStorageKind; readonly key: string } | null
   /** 物を処理する機械なら、その規則（#364） */
