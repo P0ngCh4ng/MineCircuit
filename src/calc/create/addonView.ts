@@ -4,7 +4,7 @@
 import type { BlockState } from '../../domain/blockState'
 import { Blueprint } from '../../domain/blueprint'
 import { addVec3, type Vec3 } from '../../domain/vec3'
-import type { CreateAddonContact, CreateAddonFluidMachine, CreateAddonItemMachine, CreateAddonTables, SharedStorageKind } from './createAddons'
+import type { CreateAddonContact, CreateAddonFluidMachine, CreateAddonItemMachine, CreateAddonItemRoute, CreateAddonTables, SharedStorageKind } from './createAddons'
 
 const key = (p: Vec3): string => p.join(',')
 
@@ -63,6 +63,12 @@ export class AddonBlueprint extends Blueprint {
   /** pos の入れ物と中身を共有する位置（自分を含む）。共有しないブロックなら null（AD-ET-STORAGE） */
   sharedParts(pos: Vec3, kind: SharedStorageKind): readonly Vec3[] | null {
     return this.shared[kind].get(key(pos)) ?? null
+  }
+
+  /** pos の入れ物に入れた item の行き先。表が答えなければ null（その入れ物だけに入る） */
+  itemRouteAt(pos: Vec3, item: string): CreateAddonItemRoute | null {
+    const state = super.get(pos)
+    return (state && this.tables.get(state.id.namespace)?.itemRoute?.(pos, item)) ?? null
   }
 
   /** pos のブロックの、ファンネル・管から見た形（AD-CONTACT）。表が答えないブロックと、Create のブロックと同じに扱うブロックは null */

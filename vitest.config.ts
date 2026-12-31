@@ -29,6 +29,8 @@ export default mergeConfig(
           'src/calc/hephaestus/**/*.ts',
           // Extractinator（docs/extractinator.md）
           'src/calc/extractinator/**/*.ts',
+          // Extended Drawers（docs/extended-drawers.md）
+          'src/calc/extendeddrawers/**/*.ts',
           'src/calc/energyFlow.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 

@@ -2531,8 +2531,10 @@ class ItemTracer {
     return rpm < 0 !== (axis === 'x') ? negative : positive
   }
 
-  /** pos と1つの入れ物になる位置（pos を含む）。ラージチェスト（TP-BLOCK-DOUBLE-CHEST）とつながった金庫（TP-BLOCK-VAULT）、中身を共有する入れ物（AD-ET-ITEM） */
-  private inventoryParts(pos: Vec3): readonly Vec3[] {
+  /** pos と1つの入れ物になる位置（pos を含む）。ラージチェスト（TP-BLOCK-DOUBLE-CHEST）とつながった金庫（TP-BLOCK-VAULT）、中身を共有する入れ物（AD-ET-ITEM）、つながったドロワー（ED-PORTS） */
+  private inventoryParts(pos: Vec3, item: string): readonly Vec3[] {
+    const route = addonView(this.env.bp)?.itemRouteAt(pos, item)
+    if (route) return route.outlets
     const shared = addonView(this.env.bp)?.sharedParts(pos, 'item')
     if (shared) return shared
     const partner = this.chestPartner(pos)
@@ -2629,6 +2631,12 @@ class ItemTracer {
       this.refuse(pos, `${id} は入れ物でないので、物を受け取らない`)
       return
     }
+    const route = addon?.itemRouteAt(pos, flow.item)
+    if (route?.refused !== undefined) {
+      this.refuse(pos, route.refused)
+      return
+    }
+    for (const note of route?.notes ?? []) this.env.log.add(note, pos)
     this.arrive(pos, flow, from, carry)
     this.emit(pos, { ...flow, lump: STACK_SIZE }, { chuteBelow: true })
   }
@@ -2769,11 +2777,11 @@ class ItemTracer {
     const bp = this.env.bp
     if (opts.chuteBelow) {
       // つながった入れ物（ラージチェスト・金庫・中身を共有する送信機）は、どの部分の下のシュートも取り出す
-      for (const part of this.inventoryParts(pos)) {
+      for (const part of this.inventoryParts(pos, flow.item)) {
         const below = addVec3(part, [0, -1, 0])
         const s = bp.get(below)
         // スマートシュートが受け取らないなら、取り出さずに溜まる（TP-BLOCK-SMART-CHUTE）
-        if (s && (s.id.toString() === 'create:chute' || this.smartChuteAccepts(below, s, flow))) {
+        if (s && (s.id.toString() === 'create:chute' || this.smartChuteAccepts(below, s, flow)) && !this.behindOther(below, part, flow.item)) {
           dests.push({ to: below, face: 'up', via: null, from: part, carry: INSTANT, load: { name: 'シュート', amount: CHUTE_AMOUNT } })
         }
       }
@@ -2795,7 +2803,7 @@ class ItemTracer {
       }
     }
     // ラージチェストはもう片方の半分（TP-BLOCK-DOUBLE-CHEST）、金庫はつながった金庫（TP-BLOCK-VAULT）に付いたものからも出す
-    for (const p of this.inventoryParts(pos)) dests.push(...this.containerOutputs(p, flow, opts.multiSlot === true, opts.bottomOnly === true))
+    for (const p of this.inventoryParts(pos, flow.item)) dests.push(...this.containerOutputs(p, flow, opts.multiSlot === true, opts.bottomOnly === true))
     return opts.behind ? this.withoutBlockedArms(pos, flow, dests, opts.behind) : dests
   }
 
@@ -2830,7 +2838,7 @@ class ItemTracer {
       // 押し出すベルトのファンネル：取り出して真下のベルト・デポに置く（移動しない受け渡し）
       const beltFacing = s && BELT_FUNNELS.has(s.id.toString()) ? horizontalFacing(s) : null
       if (s && beltFacing && equalsVec3(addVec3(n, directionVector(oppositeDirection(beltFacing))), pos) && this.beltFunnelPushing(n, s)) {
-        if (this.blockFilterPasses(n, filterItemOf(item)) && this.exactAmountTaken(n, pos, item)) {
+        if (this.blockFilterPasses(n, filterItemOf(item)) && this.exactAmountTaken(n, pos, item) && !this.behindOther(n, pos, item.item)) {
           dests.push({ to: addVec3(n, [0, -1, 0]), face: 'up', via: n, from: n, carry: INSTANT, load: this.funnelLoad(n, s) })
         }
         continue
@@ -2841,7 +2849,7 @@ class ItemTracer {
       if (!facing || !isDirection(facing)) continue
       if (!equalsVec3(addVec3(n, directionVector(oppositeDirection(facing))), pos)) continue
       if (!this.blockFilterPasses(n, filterItemOf(item))) continue
-      if (!this.exactAmountTaken(n, pos, item)) continue
+      if (!this.exactAmountTaken(n, pos, item) || this.behindOther(n, pos, item.item)) continue
       if (facing === 'up') {
         // 口の前に置く。前が空気なら放り出す
         dests.push({ to: addVec3(n, directionVector(facing)), face: oppositeDirection(facing), via: n, from: n, carry: { seconds: 0, dropVy: 0 }, load: this.funnelLoad(n, s) })
@@ -2866,6 +2874,15 @@ class ItemTracer {
     }
     dests.push(...this.armDestinations(pos, item, multiSlot))
     return dests
+  }
+
+  /** 入れ物 pos の item より先に別の物があり、フィルターのないファンネル・シュート taker では取り出せないか（ED-FIRST） */
+  private behindOther(taker: Vec3, pos: Vec3, item: string): boolean {
+    const reason = addonView(this.env.bp)?.itemRouteAt(pos, item)?.needsFilter
+    const filter = nbtString(nbtCompound(this.env.bp.blockEntityAt(taker), 'Filter'), 'id') ?? 'minecraft:air'
+    if (reason === undefined || filter !== 'minecraft:air') return false
+    this.note(taker, reason)
+    return true
   }
 
   /** 取り出すファンネル n が一度に運ぶ数と間隔（TP-FUNNEL-RATE） */
