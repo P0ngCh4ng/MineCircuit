@@ -32,6 +32,8 @@ const PREPARE = [
   [/^power-2-boiler-working$|^power-3-/, [replaceEngine([2, 1, 1], 'east'), supplyWater]],
   [/^power-2-boiler-no-water$/, [replaceEngine([2, 1, 1], 'east')]],
   [/^power-5-/, [assembleWindmill]],
+  // アドオンの液体のバーナーのボイラー（addonRuleRigs.ts）。水と燃料は設計図の中のポンプが送る
+  [/^boiler-liquid-/, [replaceEngine([4, 3, 3], 'east'), replaceEngine([4, 8, 3], 'east')]],
 ]
 
 /** 試験台を置いたあとに送る命令。用意がいらなければ空。origin は試験台を置いた位置、modern は 1.21 か */

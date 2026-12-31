@@ -1,7 +1,7 @@
 // 全部を試せる1つの設計図（docs/create-verification.md「1つの設計図で全部を試す」）。
 // 生産ライン（factoryRigs.ts）、機械ごとの試験台（rateRigs.ts）、動く・止まるの試験台（testRigs.ts）を、アプリの「コピー」と「貼る」で1枚に並べる。
 
-import { transformCreateBlockEntity } from '../../../src/calc/create/createTransform'
+import { createBuiltinRegistry } from '../../../src/calc/builtinPlugins'
 import type { VirtualPort } from '../../../src/calc/virtualPort'
 import { translation } from '../../../src/domain/blockTransform'
 import type { Blueprint } from '../../../src/domain/blueprint'
@@ -14,7 +14,7 @@ import { FACTORY_RIGS } from './factoryRigs'
 import { RATE_RIGS } from './rateRigs'
 import { RIG_DATA_VERSION, TEST_RIGS, type TestRig } from './testRigs'
 
-export type PlantKind = 'factory' | 'rate' | 'rule'
+export type PlantKind = 'factory' | 'rate' | 'rule' | 'electric' | 'machine'
 
 export interface PlantPart {
   /** 1 から始まる番号。看板に書く */
@@ -57,11 +57,11 @@ function signNbt(number: number, title: string) {
   })
 }
 
-interface Item extends Omit<PlantPart, 'number' | 'origin'> {
+export interface PlantItem extends Omit<PlantPart, 'number' | 'origin' | 'size'> {
   readonly build: () => Blueprint
 }
 
-function plantItems(dataVersion: number): Item[] {
+function createItems(dataVersion: number): PlantItem[] {
   const lines = (kind: PlantKind, rigs: typeof FACTORY_RIGS) =>
     rigs.map((r) => ({ id: r.id, title: r.title, kind, ports: r.ports, source: null, build: () => r.build().toBlueprint() }))
   const rules = TEST_RIGS.filter((r) => !r.onlyCreate6 && !OWN_RECIPES.has(r.id) && !UNSTABLE.has(r.id)).map((r) => ({
@@ -72,15 +72,15 @@ function plantItems(dataVersion: number): Item[] {
     source: r,
     build: () => r.build(dataVersion).toBlueprint(),
   }))
-  return [...lines('factory', FACTORY_RIGS), ...lines('rate', RATE_RIGS), ...rules].map((item) => ({ ...item, size: item.build().size }))
+  return [...lines('factory', FACTORY_RIGS), ...lines('rate', RATE_RIGS), ...rules]
 }
 
 /** 列に詰めて並べる。種類ごとに新しい列から始める */
-function layOut(items: readonly Item[]): PlantPart[] {
+function layOut(items: readonly (PlantItem & { readonly size: Vec3 })[], row: number): PlantPart[] {
   const parts: PlantPart[] = []
   let [x, z, depth] = [0, 2, 0]
   items.forEach((item, i) => {
-    if (x > 0 && (x + item.size[0] > ROW || item.kind !== items[i - 1]!.kind)) {
+    if (x > 0 && (x + item.size[0] > row || item.kind !== items[i - 1]!.kind)) {
       z += depth + GAP
       ;[x, depth] = [0, 0]
     }
@@ -91,9 +91,12 @@ function layOut(items: readonly Item[]): PlantPart[] {
   return parts
 }
 
-export function buildPlant(): { bp: Blueprint; parts: readonly PlantPart[] } {
-  const items = plantItems(RIG_DATA_VERSION)
-  const parts = layOut(items)
+const registry = createBuiltinRegistry()
+
+/** 区画を1枚に並べる。items を渡さなければ、Create の全部。row は1列の長さの目安 */
+export function buildPlant(items: readonly PlantItem[] = createItems(RIG_DATA_VERSION), row = ROW): { bp: Blueprint; parts: readonly PlantPart[] } {
+  const built = items.map((item) => item.build())
+  const parts = layOut(items.map((item, i) => ({ ...item, size: built[i]!.size })), row)
   const size = [0, 1, 2].map((a) => Math.max(...parts.map((p) => p.origin[a]! + p.size[a]!))) as unknown as Vec3
   const fx = blueprintFixture({ size, name: 'plant.nbt', dataVersion: RIG_DATA_VERSION })
   // 看板は、区画の北西の角の手前。北から読む
@@ -101,9 +104,8 @@ export function buildPlant(): { bp: Blueprint; parts: readonly PlantPart[] } {
   const bp = fx.toBlueprint()
   const history = new EditHistory(bp)
   parts.forEach((p, i) => {
-    const from = items[i]!.build()
-    const clip = copyRegion(from, { min: [0, 0, 0], max: [p.size[0] - 1, p.size[1] - 1, p.size[2] - 1] })
-    const r = pasteClip(bp, clip, p.origin, translation([0, 0, 0]), { overwrite: false, blockEntity: transformCreateBlockEntity })
+    const clip = copyRegion(built[i]!, { min: [0, 0, 0], max: [p.size[0] - 1, p.size[1] - 1, p.size[2] - 1] })
+    const r = pasteClip(bp, clip, p.origin, translation([0, 0, 0]), { overwrite: false, blockEntity: (...args) => registry.transformBlockEntity(...args) })
     if (!r.ok) throw new Error(`${p.id}：${r.reason}`)
     history.apply(r.command)
   })

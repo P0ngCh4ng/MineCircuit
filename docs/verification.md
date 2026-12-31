@@ -83,7 +83,7 @@
 ### まだ足りないもの（2026-12-30）
 
 - Create 6.0（ATM10）は、規則と設計図と、ブロックの全部の状態をゲームと比べて合った。完了とするかは、まだ決めていない。
-- アドオン（Copycats+・Ender Transmission・Estrogen・Big Cannons・Crafts & Additions）と Custom Machinery は、条件 1〜4 の比較を済ませた。完了とするかは、まだ決めていない。
+- アドオン（Copycats+・Ender Transmission・Estrogen・Big Cannons・Crafts & Additions）と Custom Machinery は、条件 1〜4 の比較を済ませた。利用者がゲームで1つの設計図（[create-verification.md](create-verification.md)「アドオンの全部を試す」）を動かし、合っていたら完了とする（2026-12-31 に決めた）。
 
 ## 「網羅した」の意味
 

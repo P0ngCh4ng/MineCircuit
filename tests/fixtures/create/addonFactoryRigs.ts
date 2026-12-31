@@ -25,7 +25,6 @@ export function addonFactoryFiles(): Record<string, unknown> {
     charging_clay: change('charging', 'minecraft:clay', 'minecraft:terracotta', { energy: 60000 }),
     // 1個で 500 mB。スパウトへ送る量（毎分 19.2 B）より多く溶ける
     melting_andesite: { type: 'createbigcannons:melting', ingredients: [{ item: 'minecraft:andesite' }], results: [fluid(LAVA, 40500)], processingTime: 20, heatRequirement: 'heated' },
-    burning_honey: { type: 'createaddition:liquid_burning', input: fluid('create:honey', 81000), burnTime: 48000, superheated: false },
     centrifuging_water: { type: 'estrogen:centrifuging', ingredients: [{ ...fluid('minecraft:water', 810), nbt: {} }], results: [fluid(LAVA, 810)] },
   }
   return Object.fromEntries([
@@ -125,12 +124,12 @@ function bucketLine(fx: BlueprintFixture, start: Vec3): Vec3 {
   return spout
 }
 
-/** 4：ハチミツを燃やす液体のバーナーで、溶かすふたの付いたベイスンを熱する。できた溶岩をタンクにため、コピーの管でスパウトへ送る */
+/** 4：溶岩を燃やす液体のバーナーで、溶かすふたの付いたベイスンを熱する。できた溶岩をタンクにため、コピーの管でスパウトへ送る */
 function foundryLine(): BlueprintFixture {
   const fx = rig().size([18, 9, 12])
   const burner: Vec3 = [6, 1, 4]
   fx.place(burner, CA('liquid_blaze_burner'), { blaze: 'smouldering', facing: 'south' }, nbt.compound({ id: nbt.string(CA('liquid_blaze_burner')), fuelLevel: nbt.int(0), burnTimeRemaining: nbt.int(0) }))
-  creativeTank(fx, go(burner, 'north', 2), 'create:honey')
+  creativeTank(fx, go(burner, 'north', 2), LAVA)
   pump(fx, go(burner, 'north'), 'south', 'west')
   const basin = go(burner, 'up')
   fx.place(basin, 'create:basin', { facing: 'down' }).place(go(basin, 'up'), 'createbigcannons:basin_foundry_lid')

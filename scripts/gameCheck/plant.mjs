@@ -27,7 +27,6 @@ const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), '
 const checks = JSON.parse(readFileSync(join(plant, 'plant.json'), 'utf8'))
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
-cpSync(join(plant, 'pack'), join(server, WORLD, 'datapacks', 'minecircuit'), { recursive: true })
 const properties = [
   `level-name=${WORLD}`,
   'level-type=flat',
@@ -74,8 +73,12 @@ async function scores(names) {
 
 try {
   await waitLine((l) => /Done \([\d.,]+s\)!/.test(l))
+  // 人に渡す手順と同じく、ワールドを作ってからデータパックを入れて読み直す
+  cpSync(join(plant, 'pack'), join(server, WORLD, 'datapacks', 'minecircuit'), { recursive: true })
+  send('reload')
+  // 読み直しが終わるまで、関数はない
+  while (!(await run(['function minecircuit:start'])).some((l) => /Executed \d+ commands/.test(l))) await new Promise((r) => setTimeout(r, 2000))
   for (const l of log.filter((x) => /Failed to load function/.test(x))) throw new Error(l)
-  await run(['function minecircuit:start'])
   while (!(await scores(['done'])).get('done')) await new Promise((r) => setTimeout(r, 5000))
   const got = await scores(['ok', 'ng', 'known', ...checks.flatMap((c) => ['r', 's', 'd', 'f'].map((k) => k + c.number))])
   console.log(`${setup.title}：合った区画 ${got.get('ok')} 個、違った区画 ${got.get('ng')} 個、分かっている違い ${got.get('known')} 個`)

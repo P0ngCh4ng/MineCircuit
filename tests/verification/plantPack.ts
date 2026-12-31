@@ -19,6 +19,8 @@ export interface PlantCheck {
   readonly containers: readonly PlantContainer[]
   /** 置いたあとの用意（prepare.mjs）。位置はワールドの座標 */
   readonly prepare: readonly string[]
+  /** Custom Machinery の機械と、動かしているはずのレシピ。null なら動いていない */
+  readonly machine?: { readonly pos: Vec3; readonly recipe: string | null }
   readonly flow?: {
     readonly inputs: readonly { readonly pos: Vec3; readonly item: string }[]
     readonly burners: readonly { readonly pos: Vec3; readonly level: number }[]
@@ -75,8 +77,15 @@ function speedLines(c: PlantCheck): string[] {
     if (networks.has(key)) continue
     networks.add(key)
     for (const [tag, value] of [['Stress', b.stress], ['Capacity', b.capacity]] as const) {
-      lines.push(`execute store result score v mc run data get block ${at} Network.${tag}`, `execute if data block ${at} Network unless score v mc matches ${Math.floor(value - 0.1)}..${Math.ceil(value + 0.1)} run ${add(bad)}`)
+      // ゲームは float で持つので、大きい値は端数が落ちる
+      const slack = Math.max(0.1, value * 2 ** -23)
+      lines.push(`execute store result score v mc run data get block ${at} Network.${tag}`, `execute if data block ${at} Network unless score v mc matches ${Math.floor(value - slack)}..${Math.ceil(value + slack)} run ${add(bad)}`)
     }
+  }
+  if (c.machine) {
+    const at = world(c.machine.pos)
+    const running = c.machine.recipe === null ? '{status:"running"}' : `{status:"running",craftingManager:{recipe:"${c.machine.recipe}"}}`
+    lines.push(`execute ${c.machine.recipe === null ? 'if' : 'unless'} data block ${at} ${running} run ${add(bad)}`)
   }
   for (const g of c.gone ?? []) lines.push(`execute if block ${world(g.pos)} ${g.id} run ${add(bad)}`)
   return lines
@@ -148,11 +157,14 @@ function dropLines(c: PlantCheck, n: number, blockAt: (pos: Vec3) => string): st
 
 type Flow = NonNullable<PlantCheck['flow']>
 
+/** 空のバケツは 16 個までしか重ならない。多く入れようとすると、1個も入らない */
+const stackOf = (item: string): number => (item === 'minecraft:bucket' ? 16 : 64)
+
 const SLOT_NUMBERS = Array.from({ length: 27 }, (_, n) => n)
 
 function fillLines(f: Flow): string[] {
   return [
-    ...f.inputs.flatMap(({ pos, item }) => SLOT_NUMBERS.map((n) => `item replace block ${world(pos)} container.${n} with ${item} 64`)),
+    ...f.inputs.flatMap(({ pos, item }) => SLOT_NUMBERS.map((n) => `item replace block ${world(pos)} container.${n} with ${item} ${stackOf(item)}`)),
     ...f.burners.map(({ pos, level }) => `data merge block ${world(pos)} {fuelLevel:${level},burnTimeRemaining:10000}`),
   ]
 }
@@ -200,9 +212,12 @@ function flowResultLines(c: PlantCheck): string[] {
   ]
 }
 
+/** 工場の区画。出口ごとの個数もチャットに出す */
+const FACTORY_ID = /^(addon-)?factory-/
+
 function resultLines(checks: readonly PlantCheck[]): string[] {
   const lines = ['scoreboard players set ok mc 0', 'scoreboard players set ng mc 0', 'scoreboard players set known mc 0']
-  for (const c of checks.filter((x) => x.id.startsWith('factory-'))) {
+  for (const c of checks.filter((x) => FACTORY_ID.test(x.id))) {
     c.flow!.outputs.forEach((o, k) =>
       Object.entries(o.rates).forEach(([item, rate], n) =>
         lines.push(
@@ -252,11 +267,11 @@ const KNOWN: Readonly<Record<string, { readonly count: number; readonly reason: 
 }
 
 /** 出口に届く物のうち、名前の翻訳が block. で始まるもの */
-const BLOCK_ITEMS = new Set(['minecraft:oak_planks', 'create:railway_casing'])
+const BLOCK_ITEMS = new Set(['minecraft:oak_planks', 'create:railway_casing', 'minecraft:red_sandstone', 'minecraft:glowstone'])
 
 /** データパックのファイル。structure（plant.nbt）は別に置く */
-export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: (pos: Vec3) => string): Record<string, string> {
-  const files: Record<string, string> = { 'pack.mcmeta': JSON.stringify({ pack: { pack_format: 9, description: 'MineCircuit：全部を試す設計図' } }) }
+export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: (pos: Vec3) => string, title = '全部を試す設計図'): Record<string, string> {
+  const files: Record<string, string> = { 'pack.mcmeta': JSON.stringify({ pack: { pack_format: 9, description: `MineCircuit：${title}` } }) }
   const fn = (name: string, lines: readonly string[]): void => void (files[`data/${NS}/functions/${name}.mcfunction`] = lines.join('\n') + '\n')
   const all = (folder: string, part: readonly PlantCheck[], make: (c: PlantCheck) => readonly string[]): string[] =>
     part.map((c) => {
