@@ -11,7 +11,8 @@ import { handInventory, itemInput, motor, W } from './rigHelpers'
 export interface FactoryRig {
   readonly id: string
   readonly title: string
-  readonly build: () => BlueprintFixture
+  /** group は、離れていてもつながる送信機の組を分ける名前。同じワールドに2つ置くときに変える */
+  readonly build: (group?: string) => BlueprintFixture
   /** 物の入口。rate は、入口のファンネルが1秒に取り出す数 */
   readonly ports: readonly VirtualPort[]
   /** できるかどうかが確率で決まる物 */

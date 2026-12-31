@@ -6,7 +6,7 @@ import { BlockState } from '../../../src/domain/blockState'
 import { DIRECTIONS, directionAxis, directionVector, HORIZONTAL_DIRECTIONS, isDirection, oppositeDirection, type Direction } from '../../../src/domain/direction'
 import { nbt, type NbtTag, type RawNbt } from '../../../src/domain/nbt'
 import { ResourceLocation } from '../../../src/domain/resourceLocation'
-import { addVec3, type Vec3 } from '../../../src/domain/vec3'
+import { addVec3, subVec3, type Vec3 } from '../../../src/domain/vec3'
 import type { VirtualPort } from '../../../src/calc/virtualPort'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 import { creativeWaterTank, itemStack, waterBucketFilter } from './itemStateRigs'
@@ -69,6 +69,8 @@ const vec = directionVector
 const go = (p: Vec3, d: Direction, n = 1): Vec3 => addVec3(p, [vec(d)[0] * n, vec(d)[1] * n, vec(d)[2] * n])
 const key = (p: Vec3): string => p.join(',')
 const ZERO: Vec3 = [0, 0, 0]
+/** まわりを置く計算で使う、箱の中の位置 */
+const ZERO_IN_BOX: Vec3 = [3, 3, 3]
 const counterclockwise = (d: Direction): Direction => oppositeDirection(clockwise(d))
 
 const CASING = block('create:andesite_casing')
@@ -120,10 +122,18 @@ const yes = (s: BlockState, p: string): boolean => s.properties[p] === 'true'
 
 /** 塀。上に、柱のある同じ塀を置く。高い（tall）面だけ、上の塀の腕も伸ばす。上の塀の柱は、その上の松明で残す */
 function wallAround(s: BlockState): Around {
+  const joined = HORIZONTAL_DIRECTIONS.filter((d) => s.properties[d] !== 'none')
   const tall = HORIZONTAL_DIRECTIONS.filter((d) => s.properties[d] === 'tall')
   const arms = Object.fromEntries(HORIZONTAL_DIRECTIONS.map((d) => [d, tall.includes(d) ? 'low' : 'none']))
+  // 柱のない塀の高い面は、上の鉄格子の腕で覆う。向かい合う2面が高ければ、柱は立たない（WallBlock.shouldRaisePost）
+  if (s.properties.up === 'false') {
+    const bars = Object.fromEntries(HORIZONTAL_DIRECTIONS.map((d) => [d, String(tall.includes(d))]))
+    const above: Mate[] = [{ at: [0, 1, 0], state: block('minecraft:iron_bars', { ...bars, ...W }) }, ...tall.map((d) => ({ at: go([0, 1, 0], d), state: CASING }))]
+    // 高い面がなければ、上には当たり判定のない物を置く（軸やホッパーは真ん中を覆うので、柱が立つ）
+    return { solid: joined, mates: tall.length > 0 ? above : [{ at: [0, 1, 0], state: block('minecraft:cobweb') }] }
+  }
   return {
-    solid: HORIZONTAL_DIRECTIONS,
+    solid: joined,
     mates: [
       { at: [0, 1, 0], state: block(s.id.toString(), { ...arms, up: 'true', ...W }) },
       { at: [0, 2, 0], state: block('minecraft:torch') },
@@ -280,8 +290,102 @@ function linkAround(s: BlockState, dataVersion: number): Around {
   }
 }
 
+/** 横の面のうち、つながっている（true の）面 */
+const connected = (s: BlockState): Direction[] => HORIZONTAL_DIRECTIONS.filter((d) => yes(s, d))
+
+/** 電線1本の生データ。to は相手の相対の位置 */
+const wireTo = (to: Vec3): RawNbt =>
+  nbt.compound({ nodes: nbt.list('compound', [nbt.compound({ id: nbt.int(0), other: nbt.int(0), type: nbt.int(0), x: nbt.int(to[0]), y: nbt.int(to[1]), z: nbt.int(to[2]) })]) })
+/** 明かり付きの接続を光らせる：離れた所の、電気を出し続けるブロックに付けた接続と、電線でつなぐ */
+const LIT: Pick<Around, 'nbt' | 'mates'> = {
+  nbt: wireTo([2, 3, 2]),
+  mates: [
+    { at: [2, 3, 2], state: block('createaddition:connector', { facing: 'down', mode: 'pull', rotation: 'none', variant: 'default' }), nbt: wireTo([-2, -3, -2]) },
+    { at: [2, 2, 2], state: block('createaddition:creative_energy', { facing: 'north' }) },
+  ],
+}
+
+/** アドオンのブロックの、まわりのブロック。Create・本体と同じ決まりのブロックは null（aroundOf の続きで決める） */
+/** 縦の階段の角。横にある、同じ向きの階段の上下で決まる（CopycatVerticalStairBlock.getStairsShape） */
+function verticalStairsAround(s: BlockState): Around {
+  const shape = s.properties.vertical_stair_shape!
+  if (shape === 'straight') return {}
+  const facing = facingOf(s)
+  const right = s.properties.side === 'right'
+  const side = shape.startsWith('inner') === right ? counterclockwise(facing) : clockwise(facing)
+  const low = shape === 'inner_top' || shape === 'outer_bottom'
+  return { mates: [{ at: vec(side), state: block('minecraft:stone_stairs', { facing, half: low === right ? 'top' : 'bottom', shape: 'straight', ...W }) }] }
+}
+
+function addonAroundOf(s: BlockState): Around | null {
+  const { path } = s.id
+  const p = s.properties
+  const powered: Around = yes(s, 'powered') ? { signal: 'any' } : {}
+  switch (s.id.toString()) {
+    case 'copycats:copycat_vertical_stairs':
+      return verticalStairsAround(s)
+    case 'copycats:copycat_flat_pane':
+      return {}
+    case 'createbigcannons:built_up_cannon':
+      // 層が1つもないと、ゲームが消す
+      return {
+        nbt: nbt.compound({
+          Material: nbt.string('createbigcannons:steel'),
+          Facing: nbt.string(facingOf(s)),
+          Layers: nbt.list('compound', [nbt.compound({ Shape: nbt.string('createbigcannons:medium'), Block: nbt.string('createbigcannons:medium_steel_cannon_layer') })]),
+        }),
+      }
+    case 'copycats:copycat_fence':
+      return { solid: connected(s) }
+    case 'copycats:copycat_fence_gate':
+      // in_wall は、横に塀があるときに立つ
+      return { ...powered, mates: yes(s, 'in_wall') ? [{ at: vec(clockwise(facingOf(s))), state: block('minecraft:cobblestone_wall', { east: 'none', north: 'none', south: 'none', west: 'none', up: 'true', ...W }) }] : [] }
+    case 'copycats:copycat_door':
+    case 'copycats:copycat_iron_door':
+    case 'copycats:copycat_folding_door':
+    case 'copycats:copycat_sliding_door': {
+      const lower = p.half === 'lower'
+      const mate: Mate = { at: [0, lower ? 1 : -1, 0], state: same(s, { half: lower ? 'upper' : 'lower' }) }
+      return { ...powered, ...(lower ? { solid: ['down'], mates: [mate] } : { mates: [mate, { at: [0, -2, 0], state: CASING }] }) }
+    }
+    case 'copycats:copycat_trapdoor':
+    case 'copycats:copycat_iron_trapdoor':
+      return powered
+    case 'copycats:copycat_stone_button':
+    case 'copycats:copycat_wooden_button':
+      return { solid: [attachedFace(s)] }
+    case 'createbigcannons:casting_sand':
+    case 'createaddition:chocolate_cake':
+    case 'createaddition:honey_cake':
+      return { solid: ['down'] }
+    case 'createaddition:connector':
+    case 'createaddition:large_connector':
+      return { solid: [facingOf(s)] }
+    case 'createaddition:small_light_connector':
+      return { solid: [facingOf(s)], ...(yes(s, 'powered') ? LIT : {}) }
+    case 'createaddition:redstone_relay':
+      // 信号を見るのは、立てた形では上下、寝かせた形では左右だけ
+      return { solid: [yes(s, 'vertical') ? facingOf(s) : 'down'], signal: yes(s, 'powered') ? [yes(s, 'vertical') ? 'down' : clockwise(facingOf(s))] : [] }
+    case 'createaddition:servo_motor':
+      return powered
+    case 'createaddition:liquid_blaze_burner':
+      // 熱は、燃えている間に弱まる。クリエイティブの燃料の印を付けて、変わらないようにする
+      return { nbt: nbt.compound({ isCreative: nbt.byte(1), fuelLevel: nbt.int(p.blaze === 'seething' ? 2 : p.blaze === 'kindled' || p.blaze === 'fading' ? 1 : 0), burnTimeRemaining: nbt.int(9000) }) }
+    case 'createaddition:modular_accumulator': {
+      const mates: Mate[] = []
+      if (p.top !== 'true') mates.push({ at: [0, 1, 0], state: same(s, { top: 'true', bottom: 'false' }) })
+      if (p.bottom !== 'true') mates.push({ at: [0, -1, 0], state: same(s, { top: 'false', bottom: 'true' }) })
+      return { mates }
+    }
+  }
+  if (s.id.namespace === 'copycats' && /_pressure_plate$/.test(path)) return { solid: ['down'] }
+  return null
+}
+
 /** 状態を残すのに要る、まわりのブロック。文字列は、ゲームに残せない理由 */
 function aroundOf(s: BlockState, dataVersion: number): Around {
+  const addon = addonAroundOf(s)
+  if (addon) return addon
   const { path } = s.id
   const p = s.properties
   const powered: Around = yes(s, 'powered') ? { signal: 'any' } : {}
@@ -625,6 +729,17 @@ export function swapInert(rig: InertStateRig, fx: BlueprintFixture): void {
 
 const slug = (s: string): string => s.replace(/^create:/, '').replace(/[^a-z0-9_]+/g, '-').replace(/-+$/, '')
 
+/** Copycats+ の状態が、置いたあとも残るまわりのブロック（相対の位置）。回転・反転の比べで使う（tests/verification/transformExport.test.ts） */
+export function copycatHeldBy(s: BlockState, dataVersion: number): readonly { readonly offset: Vec3; readonly state: BlockState }[] {
+  if (s.id.namespace !== 'copycats' || addonStateReason(s) !== null) return []
+  if (s.id.path === 'copycat_fluid_pipe') {
+    return DIRECTIONS.filter((d) => yes(s, d)).map((d) => ({ offset: vec(d), state: block('create:glass_fluid_pipe', { axis: directionAxis(d), alt: 'false', ...W }) }))
+  }
+  const { cells, faces } = base(ZERO_IN_BOX, s, aroundOf(s, dataVersion))
+  for (const d of faces.solid) cells.put(go(ZERO_IN_BOX, d), CASING)
+  return [...cells.map.values()].filter((c) => key(c.at) !== key(ZERO_IN_BOX)).map((c) => ({ offset: subVec3(c.at, ZERO_IN_BOX), state: c.state }))
+}
+
 /** 状態1つの試験台。作れなければ理由。n は、似た状態で違う面を使うための番号 */
 export function inertStateRig(state: BlockState, dataVersion: number, n: number): InertStateRig | string {
   const reason = inertStateReason(state)
@@ -668,9 +783,31 @@ export function inertStateRig(state: BlockState, dataVersion: number, n: number)
   }
 }
 
+/** アドオンの、ゲームに残せない状態か、計算で扱わないブロックの理由。残せるなら null */
+function addonStateReason(s: BlockState): string | null {
+  const p = s.properties
+  if (s.id.toString() === 'createaddition:electric_pump') return '電動ポンプは計算で扱わない（画面に理由を出す）'
+  if (s.id.toString() === 'createaddition:tesla_coil' && yes(s, 'powered')) {
+    return '物を充電している間だけ true。残り時間（poweredTimer）は保存されないので、読み込むと false に戻る（TeslaCoilBlockEntity）'
+  }
+  if (s.id.toString() === 'copycats:copycat_wall') {
+    const [n, e, south, w] = [p.north, p.east, p.south, p.west]
+    const straight = (a?: string, b?: string): boolean => (a === 'none') === (b === 'none')
+    if (p.up === 'false' && (!straight(n, south) || !straight(e, w) || [n, e, south, w].every((v) => v === 'none'))) {
+      return '向かい合う面のつながりがそろわない塀と、つながりのない塀には、必ず柱が立つ（WallBlock.shouldRaisePost）'
+    }
+    if (p.up === 'false' && [n, e, south, w].includes('tall') && !(n === 'tall' && south === 'tall') && !(e === 'tall' && w === 'tall')) {
+      return '面を高くするブロックは真ん中も覆うので、向かい合う2面が高くなければ柱が立つ（WallBlock.shouldRaisePost）'
+    }
+  }
+  if (p.level !== undefined && p.level !== '0') return '流れている液体の段（1〜15）。水源との位置で決まる。計算は、水源（0）かどうかだけを見る'
+  return null
+}
+
 /** ゲームに残せない状態の理由。残せるなら null */
 function inertStateReason(s: BlockState): string | null {
   const { path } = s.id
+  if (s.id.namespace !== 'create') return addonStateReason(s)
   if ((path === 'controls' || path === 'contraption_controls') && yes(s, 'open')) {
     return 'open は、動いている仕掛けの中だけで true。まわりが変わると、ゲームが false に直す（ControlsBlock.updateShape）'
   }

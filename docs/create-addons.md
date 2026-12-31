@@ -33,6 +33,26 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 
 `AD-NONE` Create の表にない `create` で始まる namespace のブロックは、計算に入れていないことを仮定に載せる。ただし、回るブロックがないと確かめた `createdeco`（Create Deco）と `createastral`（Create Astral が KubeJS で足すブロック）は載せない。
 
+## 物・液体の口
+
+`AD-CONTACT` 上の表のアドオンのブロックが、物・液体を出し入れするか、管の開いた口（create-throughput.md の `TP-PUMP-OPEN-END`）になるかは、アドオンごとの表で決める。
+
+- 物の口がないブロックは、生データがあっても、物を受け取らない。
+- 液体の口がない面に管を向けたときは、Create のブロックと同じに決める。水浸しにでき、その面が固くなければ、開いた口。液体のブロックも開いた口。
+- 口はあるが、計算が使い道を扱わないブロックは、設計図にあれば、理由を仮定に載せる。
+- 口のある面・固い面・液体のブロックかは、全部のブロックの全部の状態を、サーバーに置いて読んだ（`scripts/gameCheck/blockDump.mjs`。2026-12-31）。一覧は `tests/verification/blocks/addons/`。
+
+扱わない動き（画面に理由を出す）：
+
+| ブロック | 扱わない動き |
+| --- | --- |
+| 液体の砲弾（`fluid_shell`） | 中に入れた液体。物は、ほかの砲弾と同じに扱う |
+| `autocannon_ammo_container`・`creative_autocannon_ammo_container` | 弾を入れる |
+| `cannon_cast` | 溶けた金属を入れて固める |
+| `cannon_drill` | 穴を開ける動きと、水。回転と応力は扱う |
+| `custom_machine_block` | 機械に入る物・液体と、できた物の行き先。回転と応力は扱う |
+| 1.21.1 の `rolling_mill`・`tesla_coil`・`liquid_blaze_burner`・`electric_pump` | 物・液体・熱（`AD-CA-VERSION`）。電気は扱う |
+
 ## 離れたつながり
 
 `AD-REMOTE` アドオンの表が同じ文字列（`remoteKey`）を答えた同じ namespace のブロックは、離れていても同じ回転数・同じ向きでつながる。設計図の中のものだけをつなぐ。
@@ -47,6 +67,16 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 - `AD-CC-COG` `copycat_cogwheel`・`copycat_large_cogwheel`：Create の歯車・大歯車と同じ。軸は `axis`、軸の口は両端。応力は 0。Create の歯車ともかみ合う。
 - `AD-CC-PIPE` `copycat_fluid_pipe` は Create の液体の管（`fluid_pipe`）、`copycat_glass_fluid_pipe` はガラスの管（`glass_fluid_pipe`）と同じに液体を通す。つながる面のプロパティも同じ。
 
+- `AD-CC-PLAIN` どのブロックにも、物・液体の口はない（管は `AD-CC-PIPE`）。
+- `AD-CC-SOLID` 水浸しにできるブロックの固い面は、形で決まる。段（`layers`）が 8 のものは全部の面。板（`copycat_board`）は、板のある面。`copycat_byte` は、4つの角がそろった面。階段・トラップドア・はしごは、本体の同じ形と同じ。表は `copycatsContact.ts`。
+- `AD-CC-TRANSFORM` 範囲を回す・反転すると、次のブロックは共通の規則のほかに、下のとおり変わる。先に反転し、次に回す。ほかのブロックは共通の規則だけで変わる。
+  - `copycat_byte`：8 つの角の値を、角の行き先へ移す。
+  - `copycat_byte_panel`：`facing=down` は `top` が北、`facing=up` は `top` が南で、`left` が西。値を角の行き先へ移す。横向きは、反転したときだけ `left` と `right` が入れ替わる。
+  - `copycat_corner_slice`・`copycat_vertical_slice`・`copycat_vertical_slope`・`copycat_vertical_step`：`facing` は角を指す。`north` は北西、`east` は北東、`south` は南東、`west` は南西。
+  - `copycat_half_layer`：軸の正の側（東か南）が負の側へ移るとき、`negative_layers` と `positive_layers` が入れ替わる。`copycat_slab` の `axis=x`・`axis=z` は、同じときに `type` の `bottom` と `top` が入れ替わる。
+  - `copycat_vertical_half_layer` は反転で `negative_layers` と `positive_layers` が、`copycat_vertical_stairs` は反転で `side` の `left` と `right`、`vertical_stair_shape` の `top` と `bottom` が入れ替わる。
+  - `copycat_half_panel`：`offset` は向きに合わせて変わる。横向きで `offset` の軸が `facing` の軸と同じなら、上下を表すので同じ側のまま。`south` と `east`、`north` と `west` がそれぞれ同じ側。
+
 ## Create Ender Transmission
 
 - `AD-ET-ENERGY` `energy_transmitter`：軸は `facing` の軸、軸の口は両側。応力は 8 SU/RPM。
@@ -56,12 +86,14 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 - `item_transmitter`・`fluid_transmitter` は回らない。物・液体の入れ物で、`AD-ET-CHANNEL` と同じ組（チャンネルと合言葉）のものは、離れていても中身を共有する。物と液体は別の組。どの面からも出し入れできる。
 - `AD-ET-ITEM` 物の送信機に入った物は、同じ組のどの送信機に付いたファンネルなどからも取り出せる。取り出す所が2つ以上あれば、ほかの入れ物と同じく等しく分ける。中身はブロックの生データになく、ワールドに保存されるので、始めの中身は分からない。
 - `AD-ET-FLUID` 液体の送信機から吸える液体は、同じ組の送信機にポンプが送る液体。量は、入る量の合計までに抑える（同じ組から吸う口が2つ以上あるときの分け方は計算しない）。2種類以上を送るなら、名前順で最初のものとする（1つの入れ物は1種類しか持てない）。送る側から見ると、送信機は、同じ組の送信機から吸われる分だけ受け取る。設計図の中で誰も吸わなければ、設計図の外で受け取るとして、受け取り続けるとみなす。
+- `AD-ET-PORTS` `item_transmitter` は全部の面に物の口、`fluid_transmitter` は全部の面に液体の口がある。ほかのブロックに口はない。
 
 ## Estrogen
 
 - `AD-ES-CENTRIFUGE` `centrifuge`：軸は y の小さい歯車。軸の口はない（シャフトは上下につながらない）。応力は 8 SU/RPM。
 - `AD-ES-SPEED` 回転数がちょうど 256 RPM（向きはどちらでもよい）のときだけ動く。コードに書いてある値で、設定では変わらない。`estrogen-server.toml` の `centrifugeSpeedRequired` は、ゲームの画面に出す必要な速さの段階だけを変える。
 - `AD-ES-FLUID` 動いている間、毎 tick、真下の液体タンクの液体をレシピ（`estrogen:centrifuging`）1回分ずつ、真上の液体タンクの液体に変える。上と下のどちらかに液体タンクがなければ動かない。真下はクリエイティブ流体タンクでもよい。タンクのほかの液体の入れ物は扱わない。ゲームは、使う量とできる量が違うレシピでは動かないので、計算でも動かないとする。使う液体は、真下のタンク（つながったタンクを含む）の生データの液体か、ポンプが管で送る液体。入る量が使う量より少なければ、できる量も同じ割合で減る。真上のタンクから吸うポンプには、できた液体が、できる量まで届く。プローブに、1秒に使う量とできる量を出す。合うレシピが2つ以上あれば、ゲームはどれも動かすが、計算では最初の1つだけを使う。
+- `AD-ES-PORTS` 遠心分離機に、物・液体の口はない（上下のタンクを自分で読み書きする）。`*_block` は液体のブロックで、液体の ID は `_block` を除いた名前。
 
 ## Create Big Cannons
 
@@ -83,22 +115,24 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 - `AD-BC-YAW` 旋回の台（`yaw_controller`）：軸は y、軸の口は下だけ。応力は、真上の砲台と同じ。
 - `AD-BC-TRANSFORM` 範囲を 90° か 270° 回すと、`axis_along_first` が入れ替わる。反転と 180° では変わらない。`facing` は共通の規則で変わる。
 - `AD-BC-MELTING` 溶かすふた（`basin_foundry_lid`）は、真下のベイスンの物を、溶かすレシピ（`createbigcannons:melting`）で液体に変える。回転は要らない。1回の時間はレシピの `processingTime`（なければ 20 tick）。熱・液体・フィルターの条件はベイスンと同じ（create-throughput.md の `TP-BASIN-HEAT`・`TP-BASIN-FLUID`・`TP-BASIN-FILTER`）。ふたがあれば、2段上のミキサー・プレスは見ない。できた液体は、ほかのベイスンのレシピと同じく、先をたどらない（`TP-BASIN-FLUID-RESULT`）。物が空のところに届いてから始めるまでの待ち（20 tick まで）は数えない。
+- `AD-BC-PORTS` 物の口は、砲弾（`*_shell`・`*_shot`・`traffic_cone`）と弾薬箱の全部の面。砲弾は、信管でない物も1つか2つ受け取って持ち、どの面からも取り出せるので、ふつうの入れ物として扱う。液体の口は、`cannon_cast` の上、`fluid_shell` の `facing` の面、`cannon_drill` の、`facing` の軸でも回転軸でもない軸の両側。`molten_*` は液体のブロック。水浸しにできるもので固い面があるのは、`cannon_builder_head` の `facing` の面だけ。ほかのブロックに口はない。
 
 ## Crafts & Additions の機械
 
 電気と回転の規則は [createaddition-power.md](createaddition-power.md)。ここには、物・液体・熱の規則を書く。
 
 - `AD-CA-VERSION` ここの規則は Fabric 1.18.2 版だけで確かめた。1.21.1 の版（`CA-PROFILE` が 1.7.2）では、これらの機械を物・液体の計算に入れない。
-- `AD-CA-ROLLING` 圧延機（`rolling_mill`）は、入った物を圧延のレシピ（`createaddition:rolling`）で1個ずつ変える。1回の時間は、設定の `rolling_mill.rolling_mill_processing_duration`（初期値 100 tick）÷ `|回転数| ÷ 16`（切り捨て。1〜512）を切り上げた tick。どの面からも入り、ベルト・シュートなどから直接入れられ、落ちた物も拾う。できた物は、ベルトから入れられるブロックが次の向きにあれば、そこへ出す。なければ中に残り、ファンネルなどで取り出す。
+- `AD-CA-ROLLING` 圧延機（`rolling_mill`）は、入った物を圧延のレシピ（`createaddition:rolling`）で1個ずつ変える。1回の時間は、設定の `rolling_mill.rolling_mill_processing_duration`（初期値 100 tick）÷ `|回転数| ÷ 16`（切り捨て。1〜512）を切り上げた tick に、次の物が入るまでの 1 tick を足す。どの面からも入り、ベルト・シュートなどから直接入れられ、落ちた物も拾う。できた物は、ベルトから入れられるブロックが次の向きにあれば、そこへ出す。なければ中に残り、ファンネルなどで取り出す。
 
   | 向き（`facing`）の軸 | 回転数が 0 以上 | 回転数が負 |
   | --- | --- | --- |
   | x | 南 | 北 |
   | z | 西 | 東 |
 
-- `AD-CA-CHARGING` テスラコイル（`tesla_coil`）は、2段下のベルト・デポの物を、充電のレシピ（`createaddition:charging`）で1個ずつ変える。時間は、レシピの `energy` ÷ 設定の `tesla_coil.tesla_coil_recipe_charge_rate`（初期値 2000 E/t）を切り上げた tick。レシピのない物は通す。動くのは `facing=up` のときだけで、ほかの向きでは物は変わらずに通る。要る電気は足りているとして、仮定に載せる。
+- `AD-CA-CHARGING` テスラコイル（`tesla_coil`）は、2段下のベルト・デポの物を、充電のレシピ（`createaddition:charging`）で1個ずつ変える。時間は、レシピの `energy` ÷ 設定の `tesla_coil.tesla_coil_recipe_charge_rate`（初期値 2000 E/t）を切り上げた tick。ベルトの上では、次の物が着くまでの時間も足す（create-throughput.md の `TP-BELT-MACHINE-GAP`）。レシピのない物は通す。動くのは `facing=up` のときだけで、ほかの向きでは物は変わらずに通る。要る電気は足りているとして、仮定に載せる。
 - `AD-CA-BURNER` 液体のバーナー（`liquid_blaze_burner`）の熱の強さは、保存した `blaze` と、生データの `fuelLevel`・`burnTimeRemaining`・`isCreative` で決まる。タンクに燃やせる液体があるか、管で入るときは、`AD-CA-BURNING` の熱を使う。決め方は、Create のブレイズバーナーと同じ（create-throughput.md の `TP-BURNER-HEAT`）。ベイスンとボイラーの両方を熱する。扇風機の触媒になるかは確かめていないので、ならないとする。
 - `AD-CA-BURNING` 液体のバーナーは、残りの時間が少なくなると、タンクの液体を 100 mB 使い、レシピ（`createaddition:liquid_burning`）の `burnTime` ÷ 10 の tick だけ燃える時間を足す。レシピの `superheated` が true なら強く熱する。プローブに、1秒に使う量を出す。燃やせる液体があるか、管で届くなら、保存した熱によらず、その液体の熱になる。ベイスンもボイラーも同じ。液体は入り続けるとみなし、仮定に載せる。
+- `AD-CA-PORTS` 物の口は圧延機（`rolling_mill`）の全部の面、液体の口は液体のバーナー（`liquid_blaze_burner`）の全部の面。`bioethanol`・`seed_oil` は液体のブロック。電動ポンプ（`electric_pump`。1.21.1）は両端が管とつながるが、先へは送らないとして、行き止まりにする。
 - `AD-CA-TRANSFORM` 範囲を回す・反転すると、サーボモーター（`servo_motor`。1.21.1 の版だけ）の `roll`（0〜3）も変わる。`facing` が上下なら、90° ごとに 1 つ増える。横向きなら、南北の向きから 90° 回すたびに逆の値（4 − `roll`）になり、東西の向きからは変わらない。反転は、上下向きなら x の反転で 2 − `roll`、z の反転で 4 − `roll`。横向きなら、向きの軸と違う軸の反転だけ 4 − `roll` になる。どれも 4 で割った余り。反転してから回す。ほかのブロックは共通の規則で変わる。
 - 設定の `connector_ignore_face_check` は、接続を置くときに付ける面を確かめるかどうかだけを変える。計算には関係しない。
 

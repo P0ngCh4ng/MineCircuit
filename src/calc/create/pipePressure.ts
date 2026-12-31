@@ -61,6 +61,8 @@ export interface SourcePressure {
 export interface PipedSupply {
   /** 1 tick に届く量（mB。Fabric も同じ mB で数える） */
   readonly perTick: number
+  /** 出どころの入れ物に入る量で perTick を抑えたときの、管だけなら届く量。入れ物にたまっている間は、この速さで届く */
+  readonly pipePerTick?: number
   /** 出どころの圧力が、管の分かれ目で割られた */
   readonly reduced: boolean
   /** ほかの行き先とも分けた */
@@ -211,6 +213,8 @@ function endAt(bp: Blueprint, cur: Vec3, face: Direction, pull: boolean, ctx: Op
   }
   if (pipeFaces(state)?.includes(side)) return null
   const ns = state.id.namespace
+  const contact = addonView(bp)?.contactAt(next) ?? null
+  if (contact) return contact.fluids.includes(side) ? 'handler' : isOpenEndBlock(state, side, ctx.version, ctx.tags, contact) ? 'open' : null
   // ほかの Mod のブロックは液体を出し入れするとみなす。液体のブロック・形の決まるブロックは除く（TP-PUMP-OPEN-END。#332）
   if (ns === 'create' ? createHandler(state, side) : ns !== 'minecraft' && !plainModBlock(state, ctx.tags)) return 'handler'
   return isOpenEndBlock(state, side, ctx.version, ctx.tags) ? 'open' : null
@@ -546,7 +550,7 @@ export class PipePressure {
   private openIntake(face: PipeFace, fluid: string | null): number {
     if (fluid === null) return 0
     const at = beyond(face)
-    const intake = openEndIntake(this.bp.get(at), fluid, { version: this.ctx.version, tags: this.ctx.tags, placeSources: this.placeSources })
+    const intake = openEndIntake(this.bp.get(at), fluid, { version: this.ctx.version, tags: this.ctx.tags, placeSources: this.placeSources, contact: addonView(this.bp)?.contactAt(at) })
     for (const text of intake.notes) this.ctx.note(at, text)
     return intake.perTick
   }

@@ -9,6 +9,7 @@ import type { CalcModpack } from '../../src/calc/calcPlugin'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { swapInert, type InertStateRig } from '../fixtures/create/inertStateRigs'
+import { addonInertCoverage } from './addonCoverage'
 import { CATALOGS } from './createBlockCatalog'
 import { calcInert, inertExpected } from './inertExpected'
 import { NodeFileSource } from './nodeFileSource'
@@ -21,11 +22,12 @@ const SWAP = process.env.MINECIRCUIT_INERT_SWAP === '1'
 /** 1つのフォルダに入れる試験台の数 */
 const INERT_FOLDER = 800
 
-const INERT = CATALOGS.map((c) => inertCoverage(c, Number(process.env.MINECIRCUIT_INERT_SHIFT ?? 0)))
+const SHIFT = Number(process.env.MINECIRCUIT_INERT_SHIFT ?? 0)
+const INERT = [...CATALOGS.map((c) => inertCoverage(c, SHIFT)), ...(await Promise.all(CATALOGS.map((c) => addonInertCoverage(c.name, SHIFT))))]
 
 describe('回らない・物を運ばない・液体を通さないブロックの、状態ごとの試験台', () => {
   for (const c of INERT) {
-    it(`${c.catalog.name}：すべての状態が、上の3種類か、この種類に入る`, () => {
+    it.skipIf(c.catalog.name.endsWith('-addons'))(`${c.catalog.name}：すべての状態が、上の3種類か、この種類に入る`, () => {
       const compared = STATE_COVERAGE.find((s) => s.catalog.name === c.catalog.name)!
       const before = new Set([...compared.kinetic, ...compared.items, ...compared.fluids].map((s) => s.key))
       const all = Object.keys(c.catalog.blocks).flatMap((id) => statesToCompare(c.catalog, id))

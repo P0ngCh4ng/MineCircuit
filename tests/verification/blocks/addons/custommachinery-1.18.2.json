@@ -1,0 +1,18 @@
+{
+  "source": "CustomMachinery-fabric-1.18.2-0.8.9.jar",
+  "namespace": "custommachinery",
+  "blocks": {
+    "custommachinery:custom_machine_block": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "custommachinery:custom_machine_tile",
+      "solid": "dunswe"
+    }
+  }
+}

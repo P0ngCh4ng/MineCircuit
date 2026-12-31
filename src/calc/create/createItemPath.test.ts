@@ -437,7 +437,7 @@ describe('物の通り道', () => {
       .place([3, 0, 0], 'create:depot')
     const speeds = { '0,0,0': -24, '1,0,0': -24, '2,0,0': -24 }
     const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:glass_bottle')], speeds)
-    expect(sinkOf(result, '3,0,0', 'minecraft:potion')).toBe(1)
+    expect(sinkOf(result, '3,0,0', 'minecraft:potion')).toBeCloseTo(20 / 36)
     expect(result.moves.find((m) => m.to.join(',') === '1,0,0')?.hold).toBe(1)
     expect(rateOf(result, '1,2,0', 'minecraft:glass_bottle')).toBe(1)
     expect(at(result, '1,2,0')?.recipes[0]).toMatchObject({ type: 'filling', input: 'minecraft:glass_bottle' })
@@ -1835,7 +1835,7 @@ describe('スパウトとアイテムドレイン（#235）', () => {
 
   it('[TP-SPOUT] 材料と液体のタグに合う create:filling のレシピを使う（1.21 のタンクの形）', () => {
     const { result, log } = trace(spoutOnDepot(tank('create:honey')), [port([0, 0, 0], 'minecraft:glass_bottle')], {}, FLUID_BOOK)
-    expect(sinkOf(result, '0,0,0', 'minecraft:honey_bottle')).toBe(1)
+    expect(sinkOf(result, '0,0,0', 'minecraft:honey_bottle')).toBeCloseTo(20 / 21)
     expect(at(result, '0,2,0')?.recipes[0]?.choice.duration).toEqual({ value: 20, source: 'modpack', note: 'create:filling/honey_bottle' })
     expect(messages(log)).toEqual(['スパウトのタンクの create:honey を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。'])
   })
@@ -1852,12 +1852,15 @@ describe('スパウトとアイテムドレイン（#235）', () => {
       .place([3, 4, 0], 'minecraft:lava', { level: '0' })
     // 1回に 1 バケツ使うので、256 RPM（128 mB/tick）で回す（TP-SPOUT-RATE。1秒に1個まで入れられる）
     const { result, log } = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 256 }, FLUID_BOOK)
-    expect(sinkOf(result, '0,0,0', 'minecraft:lava_bucket')).toBe(1)
-    expect(messages(log)).toEqual(['スパウトのタンクが空なので、回っているポンプが管で送る minecraft:lava が入るとした'])
+    expect(sinkOf(result, '0,0,0', 'minecraft:lava_bucket')).toBeCloseTo(20 / 23)
+    expect(messages(log)).toEqual([
+      'スパウトのタンクが空なので、回っているポンプが管で送る minecraft:lava が入るとした',
+      'スパウトへ送る液体の出どころは尽きないとした',
+    ])
     // 管の口の先に水の水源もあれば、名前順で最初の溶岩を使う
     fx.place([2, 0, 0], 'minecraft:water', { level: '0' }).place([2, 1, 0], 'create:fluid_pipe', pipe(['up', 'east', 'down']))
     const two = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], {}, FLUID_BOOK)
-    expect(sinkOf(two.result, '0,0,0', 'minecraft:lava_bucket')).toBe(1)
+    expect(sinkOf(two.result, '0,0,0', 'minecraft:lava_bucket')).toBeCloseTo(20 / 21)
     expect(messages(two.log)).toEqual([
       'ポンプの回転数が分からないので、回っているとした',
       'スパウトのタンクが空なので、回っているポンプが管で送る minecraft:lava が入るとした（見つかった液体は minecraft:lava・minecraft:water。名前順で最初のものを使った）',
@@ -1870,9 +1873,9 @@ describe('スパウトとアイテムドレイン（#235）', () => {
       .place([1, 2, 0], 'create:mechanical_pump', { facing: 'west', waterlogged: 'false' })
       .place([2, 2, 0], 'create:fluid_valve', { facing: 'north', axis_along_first: 'false', enabled: 'false', waterlogged: 'false' })
       .place([3, 2, 0], 'minecraft:lava', { level: '0' })
-    // 1回に 1 バケツ使う。32 RPM のポンプは 16 mB/tick なので、1秒に 0.32 個まで（TP-SPOUT-RATE）
+    // 1回に 1 バケツ使う。32 RPM のポンプは 16 mB/tick なので、溜まるまで 63 tick。液体を使うまでの 15 tick は溜まらないので、78 tick に1個（TP-SPOUT-RATE）
     const open = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 32, '2,2,0': 32 }, FLUID_BOOK)
-    expect(sinkOf(open.result, '0,0,0', 'minecraft:lava_bucket')).toBeCloseTo(0.32)
+    expect(sinkOf(open.result, '0,0,0', 'minecraft:lava_bucket')).toBeCloseTo(20 / 78)
     const closed = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 32, '2,2,0': -32 }, FLUID_BOOK)
     expect(sinkOf(closed.result, '0,0,0', 'minecraft:bucket')).toBe(1)
   })
@@ -1896,14 +1899,14 @@ describe('スパウトとアイテムドレイン（#235）', () => {
       .place([2, 2, 0], 'create:glass_fluid_pipe', { axis: 'x', waterlogged: 'false' })
       .place([3, 2, 0], 'create:glass_fluid_pipe', { axis: 'x', waterlogged: 'false' })
     const edge = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 32 }, FLUID_BOOK)
-    expect(sinkOf(edge.result, '0,0,0', 'minecraft:water_bucket')).toBe(1)
+    expect(sinkOf(edge.result, '0,0,0', 'minecraft:water_bucket')).toBeCloseTo(20 / 21)
     expect(messages(edge.log)).toEqual([
       'スパウトのタンクの minecraft:water を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。管が設計図の外へ続くので、外から送られるかは分からない。',
     ])
     fx.place([3, 2, 0], 'minecraft:water', { level: '0' })
     const refilled = trace(fx, [port([0, 0, 0], 'minecraft:bucket')], { '1,2,0': 256 }, FLUID_BOOK)
-    expect(sinkOf(refilled.result, '0,0,0', 'minecraft:water_bucket')).toBe(1)
-    expect(messages(refilled.log)).toEqual([])
+    expect(sinkOf(refilled.result, '0,0,0', 'minecraft:water_bucket')).toBeCloseTo(20 / 23)
+    expect(messages(refilled.log)).toEqual(['スパウトへ送る液体の出どころは尽きないとした'])
   })
 
   it('[TP-SPOUT-FLUID] 液体が分からなければ、物は変わらず、止まらずに通る', () => {
@@ -1916,14 +1919,14 @@ describe('スパウトとアイテムドレイン（#235）', () => {
 
   it('[TP-SPOUT][TP-SPOUT-BUCKET] 表にない液体のバケツは <液体>_bucket として仮定に載せる。Modpack がなくても Create の決まりは使う', () => {
     const { result, log } = trace(spoutOnDepot(tank('x:oil')), [port([0, 0, 0], 'minecraft:bucket')], {}, null)
-    expect(sinkOf(result, '0,0,0', 'x:oil_bucket')).toBe(1)
+    expect(sinkOf(result, '0,0,0', 'x:oil_bucket')).toBeCloseTo(20 / 21)
     expect(messages(log)).toEqual([
       'スパウトのタンクの x:oil を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。',
       'x:oil のバケツを x:oil_bucket とした',
     ])
     // 表にある液体（チョコレート）は、そのバケツ。仮定には載せない（#284）
     const chocolate = trace(spoutOnDepot(tank('create:chocolate')), [port([0, 0, 0], 'minecraft:bucket')], {}, null)
-    expect(sinkOf(chocolate.result, '0,0,0', 'create:chocolate_bucket')).toBe(1)
+    expect(sinkOf(chocolate.result, '0,0,0', 'create:chocolate_bucket')).toBeCloseTo(20 / 21)
     expect(messages(chocolate.log)).not.toContain('create:chocolate のバケツを create:chocolate_bucket とした')
     const bottle = trace(spoutOnDepot(tank('create:honey')), [port([0, 0, 0], 'minecraft:glass_bottle')], {}, null)
     expect(sinkOf(bottle.result, '0,0,0', 'minecraft:glass_bottle')).toBe(1)
@@ -2559,21 +2562,21 @@ describe('物が止まる所（#282）', () => {
         '物がここで止まり、ベルトが詰まります。スパウトのタンクの液体の量（100）が、1回に入れる量（250）より少なく、回っているポンプが管で補給しないので、下の物はスパウトの下で止まる',
       ])
       const enough = trace(onDepot(tank('minecraft:water', 1000)), [port([0, 0, 0], 'minecraft:dirt')], {}, DIRT_BOOK)
-      expect(sinkOf(enough.result, '0,0,0', 'minecraft:grass_block')).toBe(1)
+      expect(sinkOf(enough.result, '0,0,0', 'minecraft:grass_block')).toBeCloseTo(20 / 21)
       expect(at(enough.result, '0,2,0')?.notes).toContain('タンクの液体で入れられるのは 4 個。管から補給されないので、そのあとは物がここで止まる')
       expect(messages(enough.log)).toEqual([
         'スパウトのタンクの minecraft:water を使い続けるとした。回っているポンプで管から補給されないので、ゲームではタンクを使い切ると、物はスパウトの下で止まる。',
       ])
       // 量が分からなければ数は書かない
       const noAmount = trace(onDepot(tank('minecraft:water')), [port([0, 0, 0], 'minecraft:dirt')], {}, DIRT_BOOK).result
-      expect(sinkOf(noAmount, '0,0,0', 'minecraft:grass_block')).toBe(1)
+      expect(sinkOf(noAmount, '0,0,0', 'minecraft:grass_block')).toBeCloseTo(20 / 21)
       expect(at(noAmount, '0,2,0')?.notes).toEqual([])
       // 横の回っているポンプの先に水の水源があれば、液体は足される
       const piped = onDepot(tank('minecraft:water', 100))
         .place([1, 2, 0], 'create:mechanical_pump', { facing: 'west', waterlogged: 'false' })
         .place([2, 2, 0], 'minecraft:water', { level: '0' })
       const withPipe = trace(piped, [port([0, 0, 0], 'minecraft:dirt')], { '1,2,0': 32 }, DIRT_BOOK)
-      expect(sinkOf(withPipe.result, '0,0,0', 'minecraft:grass_block')).toBe(1)
+      expect(sinkOf(withPipe.result, '0,0,0', 'minecraft:grass_block')).toBeCloseTo(20 / 21)
       expect(messages(withPipe.log)).toEqual([])
     })
 

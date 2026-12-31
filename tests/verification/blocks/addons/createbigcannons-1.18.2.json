@@ -1,9 +1,8 @@
 {
-  "source": "GWp4jCJj-createbigcannons-5.5.1+mc.1.18.2-fabric.jar",
+  "source": "createbigcannons-5.5.1+mc.1.18.2-fabric.jar",
   "namespace": "createbigcannons",
   "blocks": {
     "createbigcannons:ap_shell": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -13,10 +12,13 @@
           "up",
           "west"
         ]
+      },
+      "blockEntityId": "createbigcannons:fuzed_block",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:ap_shot": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -26,10 +28,13 @@
           "up",
           "west"
         ]
+      },
+      "blockEntityId": "createbigcannons:projectile_block",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:autocannon_ammo_container": {
-      "kind": "variants",
       "properties": {
         "axis": [
           "x",
@@ -39,35 +44,45 @@
           "closed",
           "empty",
           "filled"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
+      },
+      "blockEntityId": "createbigcannons:autocannon_ammo_container",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:autocannon_barrel_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
-      }
+      },
+      "solid": ",dunswe"
     },
     "createbigcannons:autocannon_breech_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
-      }
+      },
+      "solid": ",dunswe"
     },
     "createbigcannons:autocannon_recoil_spring_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
-      }
+      },
+      "solid": ",dunswe"
     },
     "createbigcannons:bag_of_grapeshot": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -80,11 +95,11 @@
       }
     },
     "createbigcannons:basin_foundry_lid": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "blockEntityId": "createbigcannons:basin_foundry",
+      "solid": "d"
     },
     "createbigcannons:big_cartridge": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -98,10 +113,10 @@
           "false",
           "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:big_cartridge"
     },
     "createbigcannons:bronze_autocannon_barrel": {
-      "kind": "variants",
       "properties": {
         "assembled": [
           "false",
@@ -118,11 +133,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:autocannon"
     },
     "createbigcannons:bronze_autocannon_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -135,11 +154,15 @@
         "handle": [
           "false",
           "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:autocannon_breech"
     },
     "createbigcannons:bronze_autocannon_recoil_spring": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -148,11 +171,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:autocannon_recoil_spring"
     },
     "createbigcannons:bronze_cannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -162,10 +189,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon"
     },
     "createbigcannons:bronze_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -175,10 +202,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:bronze_cannon_end": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -188,10 +216,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "u,w,s,n,d,e"
     },
     "createbigcannons:bronze_quickfiring_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -205,10 +234,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:quickfiring_breech",
+      "solid": "dunswe"
     },
     "createbigcannons:bronze_sliding_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -222,10 +252,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:sliding_breech",
+      "solid": "dunswe"
     },
     "createbigcannons:built_up_cannon": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -235,10 +266,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:built_up_nethersteel_cannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -248,10 +280,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon"
     },
     "createbigcannons:built_up_nethersteel_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -261,10 +293,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:built_up_steel_cannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -274,10 +307,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon"
     },
     "createbigcannons:built_up_steel_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -287,10 +320,32 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
+    },
+    "createbigcannons:cannon_builder_head": {
+      "properties": {
+        "attached": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,e,n,s,u,w,d,e,n,s,u,w"
     },
     "createbigcannons:cannon_builder": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -314,27 +369,11 @@
           "moving",
           "unactivated"
         ]
-      }
-    },
-    "createbigcannons:cannon_builder_head": {
-      "kind": "variants",
-      "properties": {
-        "attached": [
-          "false",
-          "true"
-        ],
-        "facing": [
-          "down",
-          "east",
-          "north",
-          "south",
-          "up",
-          "west"
-        ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_builder",
+      "solid": "dunswe,u,u,dunswe,dunswe,u,u,dunswe,dunswe,w,w,dunswe,dunswe,w,w,dunswe,dunswe,s,s,dunswe,dunswe,s,s,dunswe,dunswe,n,n,dunswe,dunswe,n,n,dunswe,dunswe,d,d,dunswe,dunswe,d,d,dunswe,dunswe,e,e,dunswe,dunswe,e,e,dunswe,dunswe,u,u,dunswe,dunswe,u,u,dunswe,dunswe,w,w,dunswe,dunswe,w,w,dunswe,dunswe,s,s,dunswe,dunswe,s,s,dunswe,dunswe,n,n,dunswe,dunswe,n,n,dunswe,dunswe,d,d,dunswe,dunswe,d,d,dunswe,dunswe,e,e,dunswe,dunswe,e,e,dunswe"
     },
     "createbigcannons:cannon_carriage": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "east",
@@ -346,14 +385,35 @@
           "false",
           "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_carriage",
+      "solid": "dunswe"
     },
     "createbigcannons:cannon_cast": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "blockEntityId": "createbigcannons:cannon_cast",
+      "ports": {
+        "fluid": "u"
+      },
+      "solid": "dunswe"
+    },
+    "createbigcannons:cannon_drill_bit": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
     },
     "createbigcannons:cannon_drill": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -372,35 +432,23 @@
           "moving",
           "retracted"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_drill",
+      "ports": {
+        "fluid": "we,we,we,du,du,du,we,we,we,we,we,we,we,we,we,du,du,du,ns,ns,ns,ns,ns,ns,du,du,du,du,du,du,ns,ns,ns,ns,ns,ns"
+      },
+      "solid": "u,u,u,w,w,w,s,s,s,n,n,n,d,d,d,e,e,e,u,u,u,w,w,w,s,s,s,n,n,n,d,d,d,e,e,e"
     },
-    "createbigcannons:cannon_drill_bit": {
-      "kind": "variants",
+    "createbigcannons:cannon_end_cast_mould": {
       "properties": {
-        "facing": [
-          "down",
-          "east",
-          "north",
-          "south",
-          "up",
-          "west"
-        ],
-        "waterlogged": [
+        "sand": [
           "false",
           "true"
         ]
-      }
-    },
-    "createbigcannons:cannon_end_cast_mould": {
-      "kind": "multipart",
-      "properties": {
-        "sand": [
-          "true"
-        ]
-      }
+      },
+      "solid": "u,dunswe"
     },
     "createbigcannons:cannon_loader": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -418,10 +466,11 @@
           "false",
           "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_loader",
+      "solid": "u,u,w,w,s,s,n,n,d,d,e,e,u,u,w,w,s,s,n,n,d,d,e,e"
     },
     "createbigcannons:cannon_mount": {
-      "kind": "variants",
       "properties": {
         "assembly_powered": [
           "false",
@@ -437,10 +486,11 @@
           "false",
           "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_mount",
+      "solid": "dunswe"
     },
     "createbigcannons:cast_iron_autocannon_barrel": {
-      "kind": "variants",
       "properties": {
         "assembled": [
           "false",
@@ -457,11 +507,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:autocannon"
     },
     "createbigcannons:cast_iron_autocannon_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -474,11 +528,15 @@
         "handle": [
           "false",
           "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:autocannon_breech"
     },
     "createbigcannons:cast_iron_autocannon_recoil_spring": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -487,15 +545,19 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:autocannon_recoil_spring"
     },
     "createbigcannons:cast_iron_block": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "solid": "dunswe"
     },
     "createbigcannons:cast_iron_cannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -505,10 +567,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon"
     },
     "createbigcannons:cast_iron_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -518,10 +580,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:cast_iron_cannon_end": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -531,10 +594,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "u,w,s,n,d,e"
     },
     "createbigcannons:cast_iron_quickfiring_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -548,10 +612,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:quickfiring_breech",
+      "solid": "dunswe"
     },
     "createbigcannons:cast_iron_sliding_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -565,14 +630,15 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:sliding_breech",
+      "solid": "dunswe"
     },
     "createbigcannons:casting_sand": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "solid": "dunswe"
     },
     "createbigcannons:creative_autocannon_ammo_container": {
-      "kind": "variants",
       "properties": {
         "axis": [
           "x",
@@ -582,11 +648,18 @@
           "closed",
           "empty",
           "filled"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
+      },
+      "blockEntityId": "createbigcannons:autocannon_ammo_container",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:drop_mortar_shell": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -596,14 +669,18 @@
           "up",
           "west"
         ]
+      },
+      "blockEntityId": "createbigcannons:fuzed_block",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:finished_cannon_cast": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "blockEntityId": "createbigcannons:finished_cannon_cast",
+      "solid": "dunswe"
     },
     "createbigcannons:fluid_shell": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -613,10 +690,14 @@
           "up",
           "west"
         ]
+      },
+      "blockEntityId": "createbigcannons:fluid_shell",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "d,e,n,s,u,w"
       }
     },
     "createbigcannons:he_shell": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -626,10 +707,13 @@
           "up",
           "west"
         ]
+      },
+      "blockEntityId": "createbigcannons:fuzed_block",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:incomplete_bronze_autocannon_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -638,11 +722,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:incomplete_bronze_autocannon_recoil_spring": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -651,11 +739,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:incomplete_bronze_sliding_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -673,10 +765,11 @@
           "0",
           "1"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:incomplete_cast_iron_autocannon_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -685,11 +778,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:incomplete_cast_iron_autocannon_recoil_spring": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -698,11 +795,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:incomplete_cast_iron_sliding_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -720,10 +821,11 @@
           "0",
           "1"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:incomplete_nethersteel_screw_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -737,10 +839,11 @@
           "0",
           "1"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_cannon",
+      "solid": "u,u,w,w,s,s,n,n,d,d,e,e"
     },
     "createbigcannons:incomplete_steel_autocannon_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -749,11 +852,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:incomplete_steel_autocannon_recoil_spring": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -762,11 +869,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:incomplete_steel_screw_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -780,10 +891,11 @@
           "0",
           "1"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_cannon",
+      "solid": "u,u,w,w,s,s,n,n,d,d,e,e"
     },
     "createbigcannons:incomplete_steel_sliding_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -801,18 +913,19 @@
           "0",
           "1"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:large_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
       }
     },
     "createbigcannons:large_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -822,10 +935,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:large_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -835,10 +949,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:log_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -848,10 +963,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:log_cannon_end": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -861,18 +977,20 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "u,w,s,n,d,e"
     },
     "createbigcannons:medium_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
-      }
+      },
+      "solid": "du"
     },
     "createbigcannons:medium_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -882,10 +1000,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:medium_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -895,47 +1014,123 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:molten_bronze": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
     "createbigcannons:molten_cast_iron": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
     "createbigcannons:molten_nethersteel": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
     "createbigcannons:molten_steel": {
-      "kind": "variants",
-      "properties": {}
-    },
-    "createbigcannons:mortar_stone": {
-      "kind": "variants",
       "properties": {
-        "facing": [
-          "down",
-          "east",
-          "north",
-          "south",
-          "up",
-          "west"
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
         ]
-      }
+      },
+      "replaceable": true
     },
     "createbigcannons:mortar_stone_projectile": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "createbigcannons:mortar_stone": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      }
     },
     "createbigcannons:nethersteel_block": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "solid": "dunswe"
     },
     "createbigcannons:nethersteel_cannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -945,10 +1140,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon"
     },
     "createbigcannons:nethersteel_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -958,10 +1153,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:nethersteel_screw_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -976,10 +1172,11 @@
           "open",
           "partial"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:screw_breech",
+      "solid": "u,u,u,w,w,w,s,s,s,n,n,n,d,d,d,e,e,e"
     },
     "createbigcannons:powder_charge": {
-      "kind": "variants",
       "properties": {
         "axis": [
           "x",
@@ -989,7 +1186,6 @@
       }
     },
     "createbigcannons:ram_head": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1006,15 +1202,15 @@
       }
     },
     "createbigcannons:screw_breech_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
-      }
+      },
+      "solid": "u,du"
     },
     "createbigcannons:shrapnel_shell": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1024,26 +1220,31 @@
           "up",
           "west"
         ]
+      },
+      "blockEntityId": "createbigcannons:fuzed_block",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:sliding_breech_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
-      }
+      },
+      "solid": "du"
     },
     "createbigcannons:small_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
-      }
+      },
+      "solid": ",dunswe"
     },
     "createbigcannons:small_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1053,10 +1254,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:small_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1066,10 +1268,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:smoke_shell": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1079,10 +1282,13 @@
           "up",
           "west"
         ]
+      },
+      "blockEntityId": "createbigcannons:fuzed_block",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:solid_shot": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1092,10 +1298,13 @@
           "up",
           "west"
         ]
+      },
+      "blockEntityId": "createbigcannons:projectile_block",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:steel_autocannon_barrel": {
-      "kind": "variants",
       "properties": {
         "assembled": [
           "false",
@@ -1112,11 +1321,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:autocannon"
     },
     "createbigcannons:steel_autocannon_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1129,11 +1342,15 @@
         "handle": [
           "false",
           "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:autocannon_breech"
     },
     "createbigcannons:steel_autocannon_recoil_spring": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1142,11 +1359,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:autocannon_recoil_spring"
     },
     "createbigcannons:steel_cannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1156,10 +1377,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon"
     },
     "createbigcannons:steel_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1169,10 +1390,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:steel_quickfiring_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -1186,10 +1408,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:quickfiring_breech",
+      "solid": "dunswe"
     },
     "createbigcannons:steel_screw_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1204,10 +1427,11 @@
           "open",
           "partial"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:screw_breech",
+      "solid": "u,u,u,w,w,w,s,s,s,n,n,n,d,d,d,e,e,e"
     },
     "createbigcannons:steel_sliding_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -1221,10 +1445,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:sliding_breech",
+      "solid": "dunswe"
     },
     "createbigcannons:thick_nethersteel_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1234,10 +1459,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:thick_steel_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1247,10 +1473,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:traffic_cone": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1260,10 +1487,13 @@
           "up",
           "west"
         ]
+      },
+      "blockEntityId": "createbigcannons:projectile_block",
+      "ports": {
+        "item": "dunswe"
       }
     },
     "createbigcannons:unbored_bronze_autocannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1272,11 +1502,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:unbored_bronze_autocannon_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1285,11 +1519,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:unbored_bronze_autocannon_recoil_spring": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1298,11 +1536,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:unbored_bronze_cannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1312,10 +1554,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end"
     },
     "createbigcannons:unbored_bronze_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1325,10 +1567,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_bronze_sliding_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -1342,10 +1585,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_cast_iron_autocannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1354,11 +1598,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:unbored_cast_iron_autocannon_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1367,11 +1615,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:unbored_cast_iron_autocannon_recoil_spring": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1380,11 +1632,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:unbored_cast_iron_cannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1394,10 +1650,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end"
     },
     "createbigcannons:unbored_cast_iron_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1407,10 +1663,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_cast_iron_sliding_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -1424,10 +1681,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_large_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1437,10 +1695,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_large_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1450,10 +1709,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_medium_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1463,10 +1723,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_medium_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1476,10 +1737,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_nethersteel_screw_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1489,10 +1751,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "u,w,s,n,d,e"
     },
     "createbigcannons:unbored_small_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1502,10 +1765,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end"
     },
     "createbigcannons:unbored_small_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1515,10 +1778,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end"
     },
     "createbigcannons:unbored_steel_autocannon_barrel": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1527,11 +1790,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:unbored_steel_autocannon_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1540,11 +1807,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:unbored_steel_autocannon_recoil_spring": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1553,11 +1824,15 @@
           "south",
           "up",
           "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:incomplete_autocannon"
     },
     "createbigcannons:unbored_steel_screw_breech": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1567,10 +1842,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "u,w,s,n,d,e"
     },
     "createbigcannons:unbored_steel_sliding_breech": {
-      "kind": "variants",
       "properties": {
         "axis_along_first": [
           "false",
@@ -1584,10 +1860,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_very_large_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1597,10 +1874,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_very_large_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1610,10 +1888,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "dunswe"
     },
     "createbigcannons:unbored_very_small_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1623,10 +1902,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end"
     },
     "createbigcannons:unbored_very_small_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1636,18 +1915,18 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end"
     },
     "createbigcannons:very_large_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
       }
     },
     "createbigcannons:very_large_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1657,10 +1936,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:very_large_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1670,18 +1950,20 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:very_small_cast_mould": {
-      "kind": "multipart",
       "properties": {
         "sand": [
+          "false",
           "true"
         ]
-      }
+      },
+      "solid": ",dunswe"
     },
     "createbigcannons:very_small_nethersteel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1691,10 +1973,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:very_small_steel_cannon_layer": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1704,10 +1987,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:layered_cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:worm_head": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1724,7 +2008,6 @@
       }
     },
     "createbigcannons:wrought_iron_cannon_chamber": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1734,10 +2017,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon",
+      "solid": "dunswe"
     },
     "createbigcannons:wrought_iron_cannon_end": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1747,10 +2031,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "u,w,s,n,d,e"
     },
     "createbigcannons:wrought_iron_drop_mortar_end": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -1760,11 +2045,14 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createbigcannons:cannon_end",
+      "solid": "u,w,s,n,d,e"
     },
     "createbigcannons:yaw_controller": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {},
+      "blockEntityId": "createbigcannons:yaw_controller",
+      "solid": "dunswe"
     }
   }
 }

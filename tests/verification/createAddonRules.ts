@@ -10,6 +10,11 @@ function jar(source: string, stages: readonly Stage[] = ['B']): Rule {
   return { doc: DOC, source: `jar のクラスファイル（ソース未確認）：${source}`, stages }
 }
 
+/** 画面なしのサーバーで、ゲームに聞いて決めた規則（scripts/gameCheck/blockDump.mjs） */
+function game(source: string): Rule {
+  return { doc: DOC, source: `ゲームに置いて読んだ（ソース未確認）：${source}`, stages: ['B', 'D'] }
+}
+
 /** Mod にない、このアプリが決めた規則 */
 function app(source: string): Rule {
   return { doc: DOC, source: `このアプリの決めごと（${source}）`, stages: ['B'] }
@@ -17,11 +22,19 @@ function app(source: string): Rule {
 
 export const ADDON_RULES: Readonly<Record<string, Rule>> = {
   'AD-NONE': app('Create Deco 1.3.3 の jar と、Create Astral の startup_scripts に、回るブロックがないことを確かめた'),
+  'AD-CONTACT': game('全部のブロックの全部の状態で、物・液体の口と固い面を読んだ。扱わない動きを画面に出すのは、このアプリの決めごと'),
   'AD-REMOTE': app('設計図の中の、同じ remoteKey のブロックをつなぐ'),
   'AD-SUPPORTS': app('アドオンのブロックだけの設計図も計算する'),
   'AD-CC-SHAFT': jar('Copycats+ の CopycatShaftBlock（Create の ShaftBlock を継ぐ）、setNoImpact', ['B', 'D']),
   'AD-CC-COG': jar('Copycats+ の CopycatCogWheelBlock（Create の CogWheelBlock を継ぐ）、setNoImpact', ['B', 'D']),
   'AD-CC-PIPE': jar('Copycats+ の CopycatFluidPipeBlock・CopycatGlassFluidPipeBlock（Create の FluidPipeBlock・GlassFluidPipeBlock を継ぐ）', ['B', 'D']),
+  'AD-CC-PLAIN': game('Copycats+ の全部のブロック'),
+  'AD-CC-TRANSFORM': game('Copycats+ の全部のブロックを、12 通りに回転・反転した結果'),
+  'AD-CC-SOLID': game('Copycats+ の、水浸しにできる全部のブロック'),
+  'AD-ET-PORTS': game('Ender Transmission の全部のブロック'),
+  'AD-ES-PORTS': game('Estrogen の全部のブロック'),
+  'AD-BC-PORTS': game('Big Cannons の全部のブロック'),
+  'AD-CA-PORTS': game('Crafts & Additions の全部のブロック（1.18.2 と 1.21.1）'),
   'AD-ET-ENERGY': jar('EnergyTransmitterBlock.getRotationAxis・hasShaftTowards と登録の setImpact', ['B', 'D']),
   'AD-ET-CHANNEL': jar('EnergyTransmitterBlockEntity.isCustomConnection・propagateRotationTo、Porting Lib の BlockEntityMixin（ForgeData）', ['B', 'D']),
   'AD-ET-OUTSIDE': app('設計図の外の送信機'),

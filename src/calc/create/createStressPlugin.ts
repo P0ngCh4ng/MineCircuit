@@ -119,6 +119,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   for (const table of addonTables.values()) for (const note of table.notes) log.add(note)
   // 物・液体の通り道と熱は、アドオンのブロックの見方を付けた設計図で計算する（#364）
   const view = new AddonBlueprint(bp, addonTables)
+  for (const [id, reason] of view.unhandled) log.add(`${id}：${reason}`)
   const mode = ctx.mode ?? 'saved'
   const maxRotationSpeed = values.maxRotationSpeed()
   const disableStress = values.disableStress()

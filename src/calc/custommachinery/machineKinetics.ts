@@ -3,6 +3,7 @@
 
 import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
+import { DIRECTIONS, type Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { CalcMode, CalcModpack } from '../calcPlugin'
@@ -21,6 +22,14 @@ function impactOf(recipe: MachineRecipeSpec | null): number | null {
   return recipe?.produces ? 0 : (recipe?.requires?.stress ?? null)
 }
 
+/** ファンネル・管から見た形（CM-PORTS）。口は機械の定義で変わるので、どの面にもあるとみなす。使い道は計算しない */
+export const MACHINE_CONTACT = {
+  items: true,
+  fluids: DIRECTIONS,
+  solid: [] as readonly Direction[],
+  unhandled: '機械に入る物・液体と、できた物の行き先は計算しない',
+} as const
+
 /** 計算1回分の表。選んだレシピは変えないので、計算し直しは機械の数より多くならない */
 export function machineKineticTable(set: MachineSet) {
   const byPos = new Map(set.machines.filter((m) => m.definition?.contraption).map((m) => [m.pos.join(','), m]))
@@ -37,6 +46,7 @@ export function machineKineticTable(set: MachineSet) {
   }
   return {
     notes: [] as readonly string[],
+    contact: () => MACHINE_CONTACT,
     block: (_state: BlockState, _be: RawNbt | null, mode: CalcMode, pos: Vec3) => {
       const machine = byPos.get(pos.join(','))
       const contraption = machine?.definition?.contraption

@@ -14,10 +14,18 @@ export interface CatalogBlockEntity {
 
 export interface CatalogBlock {
   /** blockstates の形。multipart は、見た目に関わらないプロパティが欠けることがある */
-  readonly kind: 'variants' | 'multipart'
+  readonly kind?: 'variants' | 'multipart'
   /** プロパティ → とりうる値 */
   readonly properties: Readonly<Record<string, readonly string[]>>
   readonly blockEntity?: readonly CatalogBlockEntity[]
+  /** 下の4つは、ゲームに聞いた一覧（scripts/gameCheck/blockDump.mjs。アドオン）だけにある。生データを持つブロックなら、その種類 */
+  readonly blockEntityId?: string
+  /** 置き換えられるか */
+  readonly replaceable?: boolean
+  /** 物・液体・電気の口がある面（頭文字 d・u・n・s・w・e）。全部の状態で同じなら1つ、違えば waterlogged=false の状態の順にコンマでつなぐ */
+  readonly ports?: { readonly item?: string; readonly fluid?: string; readonly energy?: string }
+  /** 当たり判定がすき間なく覆う面。書き方は ports と同じ */
+  readonly solid?: string
   /** 応力の初期値（AllBlocks.java の setImpact・setCapacity）。ないものは 0 */
   readonly stress?: { readonly impact?: number; readonly capacity?: number }
 }
@@ -73,4 +81,10 @@ export function stateCombinations(id: string, block: CatalogBlock): BlockState[]
   }
   const base = Object.fromEntries(names.map((p) => [p, block.properties[p]![0]!]))
   return names.flatMap((p) => block.properties[p]!.map((v) => new BlockState(rl, { ...base, [p]: v })))
+}
+
+/** ports・solid の書き方を、状態（statesWithoutWater の順）ごとの面にする。ない項目は、どの状態も面なし */
+export function facesPerState(value: string | undefined, count: number): string[] {
+  const list = (value ?? '').split(',')
+  return list.length === 1 ? Array.from({ length: count }, () => list[0]!) : list
 }

@@ -4,6 +4,7 @@
 
 import type { BlockState } from '../../domain/blockState'
 import { DIRECTIONS, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
+import type { CreateAddonContact } from './createAddons'
 import type { CreateTags } from './createBlockTags'
 import type { CreateVersion } from './createVersion'
 import { POTION_FLUID, stillFluid } from './fluidIds'
@@ -136,16 +137,16 @@ function replaceable(state: BlockState, tags: CreateTags): boolean {
 
 /**
  * 管の口の先のブロック state が開いた口か（`isOpenEnd` の、管・ポンプ・液体を出し入れするブロックを除いた残り。TP-PUMP-OPEN-END）。
- * side は、そのブロックの、管に向いた面
+ * side は、そのブロックの、管に向いた面。contact はアドオンの表の答え（面の固さと、液体のブロックか。AD-CONTACT）
  */
-export function isOpenEndBlock(state: BlockState, side: Direction, version: CreateVersion, tags: CreateTags): boolean {
+export function isOpenEndBlock(state: BlockState, side: Direction, version: CreateVersion, tags: CreateTags, contact: CreateAddonContact | null = null): boolean {
   const id = state.id.toString()
   const vanilla = state.id.namespace === 'minecraft'
   // 蜂の巣（honey_level）と大釜
   if (state.properties.honey_level !== undefined || (vanilla && CAULDRONS[version].has(state.id.path))) return true
   // 面が固ければ開いた口でない。扇風機を通すブロックは固さを見ない
-  if (solidFaces(state, tags, version).includes(side) && !tags.block('create:fan_transparent', id)) return false
-  return replaceable(state, tags) || state.properties.waterlogged !== undefined
+  if ((contact?.solid ?? solidFaces(state, tags, version)).includes(side) && !tags.block('create:fan_transparent', id)) return false
+  return contact?.fluidBlock !== undefined || replaceable(state, tags) || state.properties.waterlogged !== undefined
 }
 
 const WATER = 'minecraft:water'
@@ -179,6 +180,8 @@ export interface OpenEndOptions {
   readonly version: CreateVersion
   readonly tags: CreateTags
   readonly placeSources: boolean
+  /** 先のブロックについての、アドオンの表の答え（AD-CONTACT） */
+  readonly contact?: CreateAddonContact | null
 }
 
 const NONE: OpenEndIntake = { perTick: 0, notes: [] }
@@ -186,10 +189,10 @@ const MILK_NOTE = '牛乳はブロックの形がないとして、開いた口�
 const HOT_NOTE = '暑い次元（ネザーなど）ではないとした。暑い次元では、水のタグの液体は開いた口で置かれずに消え続ける'
 
 /** ブロックの中の液体（水浸しは水の水源）。なければ null */
-function fluidIn(state: BlockState, tags: CreateTags): { readonly id: string; readonly source: boolean } | null {
+function fluidIn(state: BlockState, tags: CreateTags, own: string | undefined): { readonly id: string; readonly source: boolean } | null {
   const id = state.id.toString()
   if (state.properties.waterlogged === 'true' || id === 'minecraft:bubble_column') return { id: WATER, source: true }
-  if (tags.fluidBlock(id)) return { id, source: (state.properties.level ?? '0') === '0' }
+  if (own !== undefined || tags.fluidBlock(id)) return { id: own ?? id, source: (state.properties.level ?? '0') === '0' }
   return null
 }
 
@@ -202,10 +205,11 @@ export function openEndIntake(state: BlockState | null, fluid: string, options: 
   const f = stillFluid(fluid)
   const { version, tags } = options
   const waterlog = state !== null && state.properties.waterlogged !== undefined
-  if (state !== null && !waterlog && !replaceable(state, tags)) return NONE
+  const own = options.contact?.fluidBlock
+  if (state !== null && !waterlog && own === undefined && !replaceable(state, tags)) return NONE
   // 形のない液体は置かずに消える。どれも開いた口の効き目を持つので、1回に 1 mB（Fabric は 81 droplet）
   if (NO_BLOCK_FLUIDS[version].has(f)) return { perTick: 1, notes: MILK.has(f) ? [MILK_NOTE] : [] }
-  const here = state ? fluidIn(state, tags) : null
+  const here = state ? fluidIn(state, tags, own) : null
   // 水源・別の液体（混ざる反応だけ）には置かない。0.5.1 は ID をそのまま比べるので、流れる液体があれば置かない
   if (here && (here.source || stillFluid(here.id) !== f || version === '0.5.1')) return NONE
   if (waterlog && f !== WATER) return NONE

@@ -1,20 +1,32 @@
 {
-  "source": "kU1G12Nn-createaddition-fabric-1.18.2-20230704a.jar",
+  "source": "createaddition-fabric-1.18.2-20230704a.jar",
   "namespace": "createaddition",
   "blocks": {
     "createaddition:accumulator": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "east",
           "north",
           "south",
           "west"
+        ],
+        "rotation": [
+          "none",
+          "x_clockwise_180",
+          "x_clockwise_90",
+          "x_counterclockwise_90",
+          "y_clockwise_180",
+          "y_clockwise_90",
+          "y_counterclockwise_90",
+          "z_clockwise_180",
+          "z_clockwise_90",
+          "z_counterclockwise_90"
         ]
-      }
+      },
+      "blockEntityId": "createaddition:accumulator",
+      "solid": "d"
     },
     "createaddition:alternator": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -24,10 +36,10 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createaddition:alternator"
     },
     "createaddition:barbed_wire": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "east",
@@ -42,11 +54,29 @@
       }
     },
     "createaddition:bioethanol": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
     "createaddition:chocolate_cake": {
-      "kind": "variants",
       "properties": {
         "bites": [
           "0",
@@ -60,7 +90,6 @@
       }
     },
     "createaddition:connector": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -75,23 +104,23 @@
           "passive",
           "pull",
           "push"
+        ],
+        "rotation": [
+          "none",
+          "x_clockwise_180",
+          "x_clockwise_90",
+          "x_counterclockwise_90",
+          "y_clockwise_180",
+          "y_clockwise_90",
+          "y_counterclockwise_90",
+          "z_clockwise_180",
+          "z_clockwise_90",
+          "z_counterclockwise_90"
         ]
-      }
-    },
-    "createaddition:copper_wire_casing": {
-      "kind": "variants",
-      "properties": {}
+      },
+      "blockEntityId": "createaddition:connector"
     },
     "createaddition:creative_energy": {
-      "kind": "variants",
-      "properties": {}
-    },
-    "createaddition:digital_adapter": {
-      "kind": "variants",
-      "properties": {}
-    },
-    "createaddition:electric_motor": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -101,10 +130,32 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createaddition:creative_energy"
+    },
+    "createaddition:digital_adapter": {
+      "properties": {},
+      "blockEntityId": "createaddition:digital_adapter",
+      "solid": "dunswe"
+    },
+    "createaddition:electric_motor": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "createaddition:electric_motor"
     },
     "createaddition:honey_cake": {
-      "kind": "variants",
       "properties": {
         "bites": [
           "0",
@@ -118,11 +169,28 @@
       }
     },
     "createaddition:liquid_blaze_burner": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {
+        "blaze": [
+          "fading",
+          "kindled",
+          "none",
+          "seething",
+          "smouldering"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "createaddition:liquid_blaze_burner",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "d"
     },
     "createaddition:modular_accumulator": {
-      "kind": "variants",
       "properties": {
         "bottom": [
           "false",
@@ -132,10 +200,11 @@
           "false",
           "true"
         ]
-      }
+      },
+      "blockEntityId": "createaddition:modular_accumulator",
+      "solid": "u"
     },
     "createaddition:portable_energy_interface": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -145,10 +214,11 @@
           "up",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createaddition:portable_energy_interface",
+      "solid": "u,w,s,n,d,e"
     },
     "createaddition:redstone_relay": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "east",
@@ -159,15 +229,28 @@
         "powered": [
           "false",
           "true"
+        ],
+        "rotation": [
+          "none",
+          "x_clockwise_180",
+          "x_clockwise_90",
+          "x_counterclockwise_90",
+          "y_clockwise_180",
+          "y_clockwise_90",
+          "y_counterclockwise_90",
+          "z_clockwise_180",
+          "z_clockwise_90",
+          "z_counterclockwise_90"
         ],
         "vertical": [
           "false",
           "true"
         ]
-      }
+      },
+      "blockEntityId": "createaddition:redstone_relay",
+      "solid": "d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w"
     },
     "createaddition:rolling_mill": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "east",
@@ -175,14 +258,37 @@
           "south",
           "west"
         ]
-      }
+      },
+      "blockEntityId": "createaddition:rolling_mill",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "d"
     },
     "createaddition:seed_oil": {
-      "kind": "variants",
-      "properties": {}
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
     },
     "createaddition:tesla_coil": {
-      "kind": "variants",
       "properties": {
         "facing": [
           "down",
@@ -196,7 +302,9 @@
           "false",
           "true"
         ]
-      }
+      },
+      "blockEntityId": "createaddition:tesla_coil",
+      "solid": "d,d,e,e,n,n,s,s,u,u,w,w"
     }
   }
 }

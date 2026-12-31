@@ -1,7 +1,7 @@
 // 回転・反転したあとのブロック状態を、ゲームの StructureTemplate と比べるための書き出し（docs/create-verification.md「回転・反転をゲームと比べる」）。
 // 環境変数 MINECIRCUIT_TRANSFORMS_OUT を渡したときだけ、版ごとのフォルダに transform.nbt と transform.json を書き出す。
 // 比べるのは scripts/gameCheck/transform.mjs。
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createBuiltinRegistry } from '../../src/calc/builtinPlugins'
@@ -12,8 +12,9 @@ import { nbt } from '../../src/domain/nbt'
 import { ResourceLocation } from '../../src/domain/resourceLocation'
 import { addVec3, type Vec3 } from '../../src/domain/vec3'
 import { serializeNbtFile } from '../../src/io/nbt/index'
+import { copycatHeldBy } from '../fixtures/create/inertStateRigs'
 import { statePartners } from '../fixtures/create/stateRigs'
-import { ADDON_FILES } from './addonCoverage'
+import { ADDON_FILES, loadAddonCatalog } from './addonCoverage'
 import { CATALOGS, stateCombinations, type Catalog } from './createBlockCatalog'
 
 const OUT = process.env.MINECIRCUIT_TRANSFORMS_OUT ?? ''
@@ -28,6 +29,8 @@ const MIRRORS: readonly (readonly [MirrorAxis, string])[] = [
 
 /** 隣どうしが影響しないように空ける間隔（粉砕ホイールは2つ先を見る。大きい水車はまわり1マスを使う） */
 const GAP = 4
+/** 上下は、2つ上と2つ下まで物を置く（扉の下の石、塀の上の松明） */
+const GAP_Y = 5
 const PER_SIDE = 24
 const PER_LAYER = PER_SIDE * PER_SIDE
 
@@ -36,25 +39,23 @@ const CRASHES: ReadonlySet<string> = new Set(['create:lectern_controller'])
 
 /** Create の一覧と、その版でいっしょに比べるアドオンの一覧（<名前>-addons） */
 const SETS: readonly Pick<Catalog, 'name' | 'blocks'>[] = CATALOGS.flatMap((c) => {
-  const files = ADDON_FILES[c.name]!.files.map((f) => JSON.parse(readFileSync(join(process.cwd(), 'tests', 'verification', 'blocks', 'addons', `${f}.json`), 'utf8')) as Pick<Catalog, 'blocks'>)
+  const files = ADDON_FILES[c.name]!.files.map((f) => loadAddonCatalog(f))
   return [c, { name: `${c.name}-addons`, blocks: Object.assign({}, ...files.map((f) => f.blocks)) as Catalog['blocks'] }]
 })
 
 /** アプリが範囲を回す・反転するときと同じ規則（アドオンの規則つき） */
 const registry = createBuiltinRegistry()
 
-/** 1.21.1 の版で、見た目のファイルだけが残っていて、ブロックがないもの */
-const UNREGISTERED: Readonly<Record<string, readonly string[]>> = { 'create-6.0.10-addons': ['createaddition:accumulator', 'createaddition:connector_old', 'createaddition:copper_wire_casing'] }
-
 const statesOf = (c: Pick<Catalog, 'name' | 'blocks'>): BlockState[] =>
-  Object.entries(c.blocks).flatMap(([id, b]) => (CRASHES.has(id) || UNREGISTERED[c.name]?.includes(id) || Object.keys(b.properties).length === 0 ? [] : stateCombinations(id, b)))
+  Object.entries(c.blocks).flatMap(([id, b]) => (CRASHES.has(id) || Object.keys(b.properties).length === 0 ? [] : stateCombinations(id, b)))
 
 /**
  * 1つの状態の置き方。1つだけで置くと、まわりを見て別の状態に直るブロックがあるので、
- * 真下に石を置いたもの（レールなど）と、つながる相手を置いたもの（チェーンドライブなど）、上る先に石とレールを置いたもの（坂のレール）も作る
+ * 真下に石を置いたもの（レールなど）と、つながる相手を置いたもの（チェーンドライブなど）、上る先に石とレールを置いたもの（坂のレール）、
+ * 扉の相手や塀のつながる先を置いたもの（Copycats+）も作る
  */
 interface Entry {
-  readonly how: 'alone' | 'floor' | 'partners' | 'slope'
+  readonly how: 'alone' | 'floor' | 'partners' | 'slope' | 'held'
   readonly state: BlockState
   readonly around: readonly { readonly offset: Vec3; readonly state: BlockState }[]
 }
@@ -71,19 +72,21 @@ function slopeAround(state: BlockState): Entry['around'] {
     { offset: addVec3(offset, [0, 1, 0]), state: upper },
   ]
 }
-const entriesOf = (c: Pick<Catalog, 'name' | 'blocks'>): Entry[] =>
+const entriesOf = (c: Pick<Catalog, 'name' | 'blocks'>, dataVersion: number): Entry[] =>
   statesOf(c).flatMap((state): Entry[] => {
     const mates = [...statePartners(state)].map(([d, s]) => ({ offset: directionVector(d), state: s }))
     const slope = slopeAround(state)
+    const held = copycatHeldBy(state, dataVersion)
     return [
       { how: 'alone', state, around: [] },
       { how: 'floor', state, around: [{ offset: [0, -1, 0], state: STONE }] },
       ...(mates.length > 0 ? [{ how: 'partners' as const, state, around: mates }] : []),
       ...(slope.length > 0 ? [{ how: 'slope' as const, state, around: slope }] : []),
+      ...(held.length > 0 ? [{ how: 'held' as const, state, around: held }] : []),
     ]
   })
 
-const posOf = (i: number): Vec3 => [(i % PER_SIDE) * GAP + 1, Math.floor(i / PER_LAYER) * GAP + 1, (Math.floor(i / PER_SIDE) % PER_SIDE) * GAP + 1]
+const posOf = (i: number): Vec3 => [(i % PER_SIDE) * GAP + 1, Math.floor(i / PER_LAYER) * GAP_Y + 2, (Math.floor(i / PER_SIDE) % PER_SIDE) * GAP + 1]
 
 /** 置き方を並べたストラクチャー。数が多いので、テスト用の設計図を通さずに書く */
 function structure(entries: readonly Entry[], size: Vec3, dataVersion: number) {
@@ -128,12 +131,13 @@ describe('回転・反転の書き出し', () => {
 
   for (const c of SETS) {
     it.skipIf(!OUT)(`書き出し：${c.name}`, async () => {
-      const entries = entriesOf(c)
-      const height = Math.ceil(entries.length / PER_LAYER) * GAP
+      const { dataVersion } = ADDON_FILES[c.name.replace('-addons', '')]!
+      const entries = entriesOf(c, dataVersion)
+      const height = Math.ceil(entries.length / PER_LAYER) * GAP_Y
       const dir = join(OUT, c.name)
       mkdirSync(dir, { recursive: true })
       const size: Vec3 = [PER_SIDE * GAP, height, PER_SIDE * GAP]
-      writeFileSync(join(dir, 'transform.nbt'), await serializeNbtFile({ name: '', root: structure(entries, size, ADDON_FILES[c.name.replace('-addons', '')]!.dataVersion) }))
+      writeFileSync(join(dir, 'transform.nbt'), await serializeNbtFile({ name: '', root: structure(entries, size, dataVersion) }))
       const cases = TRANSFORMS.map(({ rotation, mirror, transform }) => ({ rotation, mirror, expected: entries.map((e) => (registry.transformState(e.state, transform)).key) }))
       writeFileSync(
         join(dir, 'transform.json'),

@@ -225,8 +225,8 @@ describe('Crafts & Additions の機械（#364）', () => {
     }
     const x = await go('east', 64, [2, 1, 3])
     expect(x.sinks).toEqual({ '2,1,3 x:pin': 0.2 })
-    // 100 tick ÷ 4 = 25 tick。1分に 48 回
-    expect(at(x.result, '2,1,2')).toMatchObject({ capacityPerMinute: 48, machineName: '圧延機', machine: 'createaddition:rolling' })
+    // 100 tick ÷ 4 = 25 tick。次の物が入るまでの 1 tick を足して 26 tick
+    expect(at(x.result, '2,1,2')).toMatchObject({ capacityPerMinute: 1200 / 26, machineName: '圧延機', machine: 'createaddition:rolling' })
     expect(x.result.line?.bottleneck?.machine).toBe('圧延機')
     expect((await go('west', -8, [2, 1, 1])).sinks).toEqual({ '2,1,1 x:pin': 0.2 })
     expect((await go('north', 64, [1, 1, 2])).sinks).toEqual({ '1,1,2 x:pin': 0.2 })

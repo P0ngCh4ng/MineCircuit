@@ -86,6 +86,27 @@ export function cbcItemMachine(state: BlockState) {
   } as const
 }
 
+const NO_FACES: readonly Direction[] = []
+/** 物を1つか2つ持つ砲弾。信管でない物も受け取り、どの面からも出し入れできる（AD-BC-PORTS） */
+const SHELLS = /_(?:shell|shot)$|^traffic_cone$/
+
+/** ファンネル・管から見た形（AD-BC-PORTS）。大砲・鋳型などに口はない。砲弾は、ふつうの入れ物。弾薬箱・液体の砲弾の中身・鋳造・穴開けの水は、口だけを決め、使い道は計算しない */
+export function cbcContact(state: BlockState) {
+  const { path } = state.id
+  const facing = state.properties.facing !== undefined && isDirection(state.properties.facing) ? state.properties.facing : null
+  const plain = { items: false, fluids: NO_FACES, solid: NO_FACES } as const
+  if (path.startsWith('molten_')) return { ...plain, fluidBlock: state.id.toString() }
+  if (path === 'fluid_shell') return { ...plain, items: true, fluids: facing ? [facing] : NO_FACES, unhandled: '中に入れた液体は計算しない', keepsItems: true }
+  if (SHELLS.test(path)) return { ...plain, items: true }
+  if (path.endsWith('autocannon_ammo_container')) return { ...plain, items: true, unhandled: '弾を入れる動きは計算しない' }
+  if (path === 'cannon_cast') return { ...plain, fluids: ['up'] as const, unhandled: '溶けた金属を入れて固める動き（鋳造）は計算しない' }
+  if (path === 'cannon_drill' && facing) {
+    return { ...plain, fluids: FACES[alongAxis(facing, state.properties.axis_along_first !== 'true')], unhandled: '穴を開ける動きと、そのときに使う水は計算しない' }
+  }
+  // 組み立て機の頭だけは、水浸しにできて、facing の面が固い
+  return path === 'cannon_builder_head' && facing ? { ...plain, solid: [facing] } : plain
+}
+
 export function cbcKineticTable(bp: Blueprint, impacts: ReadonlyMap<string, number> | null, configPath: string | null) {
   const impactOf = (path: string): Resolved<number> => {
     const set = impacts?.get(path)
@@ -95,6 +116,7 @@ export function cbcKineticTable(bp: Blueprint, impacts: ReadonlyMap<string, numb
   return {
     notes: (impacts ? [] : [`${CBC_SERVER_CONFIG} がないので、Create Big Cannons の内蔵の初期値を使った`]) as readonly string[],
     itemMachine: cbcItemMachine,
+    contact: cbcContact,
     block(state: BlockState, be: RawNbt | null, _mode: CalcMode, pos: Vec3) {
       const { path } = state.id
       if (path === 'yaw_controller') {

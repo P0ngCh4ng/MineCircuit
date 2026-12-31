@@ -69,6 +69,8 @@ import {
   emptyItem,
   FILLING_TICKS,
   FLUID_PROCESS_PER_MINUTE,
+  spoutCycleTicks,
+  spoutRefillTicks,
   fillItem,
   fluidAccepts,
   fluidAmountText,
@@ -1611,6 +1613,7 @@ class ItemTracer {
     holdAt: { readonly pos: Vec3; readonly from: Vec3 | null },
     limit: PipedLimit | null,
     step?: SeqStep,
+    most = FLUID_PROCESS_PER_MINUTE,
   ): Flow[] {
     if (proc.assumption) this.env.log.add(proc.assumption, pos)
     this.varies.add(proc.choice.varies, flow.item, pos)
@@ -1619,12 +1622,12 @@ class ItemTracer {
     }
     this.hold(holdAt.pos, holdAt.from, flow, FILLING_TICKS)
     const rec = this.record(pos)
-    // 1分に 60 個（20 tick に1個）まで。管で送る液体が足りなければ、その数まで（律速の機械に入る。#305）
+    // ドレインは1分に 60 個（20 tick に1個）まで。スパウトは most まで。管で送る液体が足りなければ、その数まで（律速の機械に入る。#305）
     rec.machine = proc.type
     rec.machineName = RECIPE_MACHINE_NAMES[proc.type]
-    const limited = limit !== null && limit.perMinute < FLUID_PROCESS_PER_MINUTE
+    const limited = limit !== null && limit.perMinute < most
     if (limited) this.reportLimit(pos, limit)
-    rec.capacityPerMinute = limited ? limit.perMinute : FLUID_PROCESS_PER_MINUTE
+    rec.capacityPerMinute = limited ? limit.perMinute : most
     rec.capacitySource = limited ? weakerSource(proc.choice.duration.source, limit.source) : proc.choice.duration.source
     const capacity = rec.capacityPerMinute / 60
     const room = capacity - rec.processedRate
@@ -1822,10 +1825,11 @@ class ItemTracer {
       } else this.note(mpos, `${item} には ${fluid} を入れられないので、物は変わらずに通る`)
       return 'pass'
     }
-    // 行き先として使う量（TP-PUMP-DEMAND の 3）：届く物のうち1秒に1個まで × 1回に入れる量
+    // 行き先として使う量（TP-PUMP-DEMAND の 3）：届く物のうちスパウトが入れられる数まで × 1回に入れる量
+    const most = perMinuteOf(spoutCycleTicks(this.gapOver(base)))
     const drawUnit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos))
     const drawNeed = requiredFluidAmount(proc, drawUnit)
-    this.recordDraw(mpos, [fluid], flow.rate, FLUID_PROCESS_PER_MINUTE / 60, drawNeed === null ? null : toMb(drawNeed, drawUnit))
+    this.recordDraw(mpos, [fluid], flow.rate, most / 60, drawNeed === null ? null : toMb(drawNeed, drawUnit))
     if (sf.from === 'tank' && sf.candidates.length === 0) {
       // 補給されないので、タンクの中身だけで入れる（TP-SPOUT-REFILL・TP-JAM-SPOUT）
       const need = requiredFluidAmount(proc, fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos)))
@@ -1843,10 +1847,16 @@ class ItemTracer {
     }
     // 管で送られる液体の量で、1分に入れられる数を抑える（TP-SPOUT-RATE）
     const supplied = sf.supply[fluid]
-    const unit = fluidUnitOf(this.env.bp, this.env.bp.blockEntityAt(mpos))
-    const limit =
-      supplied === undefined ? null : this.pipedLimit(supplied, requiredFluidAmount(proc, unit), unit, 'スパウトへ送る液体の出どころは尽きないとした')
-    return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom }, limit, step ?? undefined)
+    const piped = supplied === undefined ? null : this.pipedLimit(supplied, drawNeed, drawUnit, 'スパウトへ送る液体の出どころは尽きないとした')
+    const limit = piped && this.spoutRefill(piped, toMb(drawNeed!, drawUnit), supplied!)
+    return this.applyFluidProcess(mpos, proc, flow, { pos: base, from: baseFrom }, limit, step ?? undefined, most)
+  }
+
+  /** 管で送る量で決まる数 piped を、タンクが次の1回分まで溜まるのを待つ時間でも抑える（TP-SPOUT-RATE）。need は1回に入れる量（mB） */
+  private spoutRefill(piped: PipedLimit, need: number, supply: PipedSupply): PipedLimit {
+    const perMinute = perMinuteOf(spoutRefillTicks(need, supply.pipePerTick ?? supply.perTick))
+    if (perMinute >= piped.perMinute) return piped
+    return { ...piped, perMinute, note: `スパウトのタンクは、液体を入れるまで次の分を溜められないので、1分に ${formatRate(perMinute)} 回まで` }
   }
 
   /**
@@ -2168,7 +2178,7 @@ class ItemTracer {
       this.note(mpos, `${flow.item} を使うレシピがないので、物は変わらずに通る`)
       return 'pass'
     }
-    return this.process(mpos, machine, flow, machine.name, this.rpm(mpos), { pos: base, from: baseFrom })
+    return this.process(mpos, machine, flow, machine.name, this.rpm(mpos), { pos: base, from: baseFrom }, undefined, undefined, undefined, false, this.gapOver(base))
   }
 
   /** ベイスン。2段上がミキサーなら mixing、プレスなら compacting。真上にアドオンのふたがあれば、そのレシピ（AD-BC-MELTING） */
@@ -2607,8 +2617,15 @@ class ItemTracer {
    * 真下のシュート（TP-CHUTE-PULL）で先へ。入れ物でなければ受け取らない
    */
   private inventory(pos: Vec3, state: BlockState, id: string, flow: Flow, from: Vec3 | null, carry: Carry): void {
-    // 中身を共有する入れ物（AD-ET-ITEM）は、アプリで置いて生データがなくても入れ物
-    if (!addonView(this.env.bp)?.sharedParts(pos, 'item') && !isInventory(state, this.env.bp.blockEntityAt(pos) !== null)) {
+    const addon = addonView(this.env.bp)
+    const contact = addon?.contactAt(pos)
+    if (contact?.items && contact.unhandled !== undefined && !contact.keepsItems) {
+      this.arrive(pos, flow, from, carry)
+      this.stop(pos, `${id} に届いた物の行き先は扱わないので、物はここで止まるとした`, true)
+      return
+    }
+    // 中身を共有する入れ物（AD-ET-ITEM）は、アプリで置いて生データがなくても入れ物。アドオンの表の答えがあれば、それで決める（AD-CONTACT）
+    if (!addon?.sharedParts(pos, 'item') && !(contact ? contact.items : isInventory(state, this.env.bp.blockEntityAt(pos) !== null))) {
       this.refuse(pos, `${id} は入れ物でないので、物を受け取らない`)
       return
     }
@@ -2621,6 +2638,8 @@ class ItemTracer {
     const state = this.env.bp.get(pos)
     const addon = addonView(this.env.bp)
     if (addon?.sharedParts(pos, 'item') || addon?.itemMachineAt(pos)?.place === 'self') return true
+    const contact = addon?.contactAt(pos)
+    if (contact) return contact.items
     return state !== null && hasItemStorage(state, this.env.bp.blockEntityAt(pos) !== null)
   }
 
@@ -3146,7 +3165,7 @@ class ItemTracer {
     const uses = deployer ? 1 : ingredientUses(recipe, flow.item, book)
     if (uses > 1) this.note(pos, `レシピ ${recipe.id} は ${flow.item} を ${uses} 個使うので、届く ${uses} 個ごとに1回処理する`)
     const addonTicks = addon?.cycleTicks(recipe, rpm)
-    const plainCycles = addonTicks !== undefined ? perMinuteOf(addonTicks) : machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting, flow.lump, ...gapArgs(gap, kindsOf(recipe, flow.lump)))
+    const plainCycles = addonTicks !== undefined ? perMinuteOf(addonTicks + Number(gap)) : machineCapacityPerMinute(machine, rpm, choice.duration.value, this.env.bulkPressing, this.env.bulkCutting, flow.lump, ...gapArgs(gap, kindsOf(recipe, flow.lump)))
     // 行き先として使う量は、送る量で抑えない数で記録する（TP-PUMP-DEMAND の 3）
     gate?.draw(recipe, flow.rate, (Number(plainCycles) * uses) / 60, uses)
     // ベイスンは、管で送る液体の量でも抑える（TP-BASIN-FLUID-RATE）

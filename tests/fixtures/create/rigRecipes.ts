@@ -14,6 +14,17 @@ type Json = Record<string, unknown>
 /** できる物。1.18 は item、1.21 は id で書く。どちらの版も、知らない項目は読み飛ばす */
 const made = (item: string): Json[] => [{ item, id: item }]
 const pressing = (ingredients: unknown[], result: string): Json => ({ type: 'create:pressing', ingredients, results: made(result) })
+/** スパウトの速さを測るレシピ（TP-SPOUT-RATE）。水の量（mB）→ 材料とできる物 */
+export const FILLS: Readonly<Record<number, readonly [string, string]>> = {
+  250: ['minecraft:coal_block', 'minecraft:black_dye'],
+  800: ['minecraft:hay_block', 'minecraft:yellow_dye'],
+  1000: ['minecraft:bone_block', 'minecraft:white_dye'],
+}
+const filling = (modern: boolean, mb: number, item: string, result: string): Json => ({
+  type: 'create:filling',
+  ingredients: [{ item }, modern ? { type: 'neoforge:single', amount: mb, fluid: 'minecraft:water' } : { fluid: 'minecraft:water', amount: mb * 81, nbt: {} }],
+  results: made(result),
+})
 const shapeless = (items: readonly string[], result: string): Json => ({ type: 'minecraft:crafting_shapeless', ingredients: items.map((item) => ({ item })), result: { item: result, id: result, count: 1 } })
 
 /** できる物1つ。nbt は 1.18 の SNBT、components は 1.21 の data component */
@@ -106,6 +117,7 @@ function recipes(modern: boolean): Record<string, Json> {
     // 必ずできる物が2つ（TP-ARM-FIRST-ITEM）
     mill_two: milling('minecraft:conduit', [...made('minecraft:red_dye'), ...made('minecraft:green_dye')]),
     no_loops: sequence(),
+    ...Object.fromEntries(Object.entries(FILLS).map(([mb, [item, result]]) => [`fill_${mb}`, filling(modern, Number(mb), item, result)])),
     // NBT の付いた物ができるレシピ
     ...Object.fromEntries(NBT_MILLS.map(({ name, input, match, miss }) => [`nbt_${name}`, milling(input, [miss, match].map((r) => ({ ...made(r.item)[0], ...(modern ? { components: r.components } : { nbt: r.nbt }) })))])),
     // 名前で除くのは作業台のレシピだけ

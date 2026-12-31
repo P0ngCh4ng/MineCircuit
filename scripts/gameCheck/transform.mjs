@@ -17,8 +17,8 @@ if (!serverArg || !dataArg || !reportArg) {
   process.exit(2)
 }
 const server = resolve(serverArg)
-/** 1.18.2 では 9 分ほどかかる */
-const TIMEOUT_MS = 1_200_000
+/** 1.18.2 では、Create が 9 分ほど、アドオンが 15 分ほどかかる。違いが多いと、もっとかかる */
+const TIMEOUT_MS = 3_000_000
 const WORLD = 'minecircuit-check'
 if (!existsSync(join(server, 'eula.txt'))) {
   console.error('eula.txt がありません。Minecraft の利用規約に利用者が同意してから置いてください。')
@@ -34,7 +34,7 @@ const RAIL_180 = '1.18.2 の本体の不具合。まっすぐなレールを 180
 const BELL = '0.5.1 のゲームは向きを変えない（1.21.1 では変わる）。アプリは向きも回す'
 const KNOWN = [
   { id: 'create:basin', reason: 'ゲームは向きを変えない（BasinBlock に rotate・mirror がない）。アプリは、できた物の出る先が変わらないように向きも回す' },
-  ...['createbigcannons:autocannon_ammo_container', 'createbigcannons:creative_autocannon_ammo_container', 'createbigcannons:cannon_carriage', 'createaddition:barbed_wire', 'createaddition:tesla_coil'].map((id) => ({ id, reason: NO_ROTATE })),
+  ...['createbigcannons:autocannon_ammo_container', 'createbigcannons:creative_autocannon_ammo_container', 'createbigcannons:cannon_carriage', 'createaddition:barbed_wire', 'createaddition:tesla_coil', 'custommachinery:custom_machine_block'].map((id) => ({ id, reason: NO_ROTATE })),
   { id: 'create:haunted_bell', old: true, reason: BELL },
   { id: 'create:peculiar_bell', old: true, reason: BELL },
   { id: 'create:controller_rail', old: true, rotation: 'CLOCKWISE_180', reason: RAIL_180 },

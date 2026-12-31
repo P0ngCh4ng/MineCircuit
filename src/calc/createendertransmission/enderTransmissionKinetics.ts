@@ -2,7 +2,7 @@
 // Create に渡すアドオンの表と同じ形（docs/design.md「アドオンの表」）。
 
 import type { BlockState } from '../../domain/blockState'
-import { directionAxis, isDirection, oppositeDirection } from '../../domain/direction'
+import { DIRECTIONS, directionAxis, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import { nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import { resolved } from '../provenance'
@@ -51,10 +51,18 @@ export function enderSharedStorage(state: BlockState, be: RawNbt | null) {
   return null
 }
 
+const NO_FACES: readonly Direction[] = []
+
+/** ファンネル・管から見た形（AD-ET-PORTS）。物・液体の送信機は、どの面からも出し入れできる */
+export function enderContact(state: BlockState) {
+  const { path } = state.id
+  return { items: path === 'item_transmitter', fluids: path === 'fluid_transmitter' ? DIRECTIONS : NO_FACES, solid: NO_FACES } as const
+}
+
 /** 設計図の外の送信機のことは分からないので、仮定に載せる（AD-ET-OUTSIDE） */
 export const ENDER_OUTSIDE_NOTE = '送信機は、設計図の中の同じチャンネル・同じ合言葉のものとだけつながるとした。ワールドのほかの所に同じ組の送信機があれば、そこともつながる'
 
 export const ENDER_TRANSMISSION_KINETICS = {
   namespace: 'createendertransmission',
-  load: async () => ({ notes: [ENDER_OUTSIDE_NOTE] as readonly string[], block: enderKineticBlock, sharedStorage: enderSharedStorage }),
+  load: async () => ({ notes: [ENDER_OUTSIDE_NOTE] as readonly string[], block: enderKineticBlock, sharedStorage: enderSharedStorage, contact: enderContact }),
 }
