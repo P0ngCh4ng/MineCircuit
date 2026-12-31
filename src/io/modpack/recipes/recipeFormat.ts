@@ -63,8 +63,12 @@ export interface ProcessingRecipe {
   readonly energy?: number
   /** 電気で動く機械のレシピ（TechReborn）だけが持つ。時間は duration、できる物は results（docs/techreborn.md「レシピ」） */
   readonly powered?: PoweredRecipe
+  /** 物を溶かす・溶けた液体を混ぜる・型に流すレシピ（Hephaestus）だけが持つ。時間は duration、型からできる物は results（docs/hephaestus.md「レシピ」） */
+  readonly molten?: MoltenRecipe
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
   readonly conditions?: Readonly<Record<string, unknown>>
+  /** `forge:conditional` の包みに書いた条件（なければ空）。包みの中のレシピだけが持つ */
+  readonly wrapper?: Readonly<Record<string, unknown>>
   /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
   readonly otherwise?: ProcessingRecipe
 }
@@ -112,6 +116,50 @@ export interface PoweredIngredient {
   readonly count: number
   /** 物の NBT。`empty` は NBT のない物だけ。文字は、この NBT と同じ物だけ（SNBT） */
   readonly nbt?: 'empty' | { readonly snbt: string }
+}
+
+/** 溶かす・混ぜる・型に流すレシピの中身（Hephaestus。HP-RECIPE-READ）。液体の量は droplet（1 バケツ = 81,000） */
+export interface MoltenRecipe {
+  /** 溶かす物か、型にする物。どれか1つが合えばよい。なければ空（型のいらないレシピ） */
+  readonly item: readonly MoltenIngredient[]
+  /** 入れる液体（混ぜる液体・型に流す液体・燃料）。1つが1つの材料で、その中のどれか1つが合えばよい */
+  readonly fluids: readonly (readonly MoltenFluid[])[]
+  /** できる液体。1つ目が主で、ほかは副産物 */
+  readonly outputs: readonly MoltenOutput[]
+  /** 要る温度。燃料では、燃えるときの温度 */
+  readonly temperature: number
+  /** 型がなくなる */
+  readonly consumed?: true
+  /** できた物を、型の枠に置く */
+  readonly switchSlots?: true
+  /** できる物をタグで書いてあるときの、そのタグ。results は空になる */
+  readonly resultTag?: string
+}
+
+/** 溶かす物か型にする物の条件1つ分 */
+export interface MoltenIngredient {
+  /** 全部に合う物だけ */
+  readonly every: readonly CraftingIngredient[]
+  /** どれかに合う物は除く */
+  readonly except?: readonly CraftingIngredient[]
+  /** NBT のない物だけ */
+  readonly plain?: true
+}
+
+/** 液体と量。id か tag のどちらか1つを持つ */
+export interface MoltenFluid {
+  readonly id?: string
+  readonly tag?: string
+  readonly amount: number
+}
+
+export interface MoltenOutput {
+  readonly fluid: string
+  readonly amount: number
+  /** 鉱石の倍率の種類。書いてあれば、設定の倍率で量が変わる */
+  readonly rate?: 'metal' | 'gem'
+  /** 傷んだ物から取れる量の刻み。書いてあれば、傷みの分だけ量が減る */
+  readonly unit?: number
 }
 
 /** 液体の材料1つ分。どれか1つが合えばよい */

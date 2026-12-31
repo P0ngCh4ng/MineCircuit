@@ -7,10 +7,12 @@ const DOC = 'astral-generators.md'
 
 /** ソースと照合し、固定のテストがある。ゲームとはまだ比べていない */
 const AB: readonly Stage[] = ['A', 'B']
-const ag = (source: string): Rule => ({ doc: DOC, source, stages: AB })
+/** 実物の Create Astral の写しのサーバーで、ゲームと合った（docs/astral-generators.md「ゲームと比べる」） */
+const ABD: readonly Stage[] = ['A', 'B', 'D']
+const ag = (source: string, stages = ABD): Rule => ({ doc: DOC, source, stages })
 
 export const ASTRAL_GENERATORS_RULES: Readonly<Record<string, Rule>> = {
-  'AG-CONFIG': ag('data/config/AGConfig.kt・AstralGenerators.kt'),
+  'AG-CONFIG': ag('data/config/AGConfig.kt・AstralGenerators.kt', AB),
   'AG-SWITCH': ag('contents/machines/ の各 Logical.kt（isEnabled）'),
   'AG-SHAPE': ag('contents/machines/boiler_controller/BoilerMultiblock.kt・steam_turbine_controller/SteamTurbineMultiblock.kt・core/multiblock/ShapeMatcher.kt'),
   'AG-PORT': ag('core/multiblock/ShapeMatcher.kt（matches）・各 Logical.kt（serverTick）'),

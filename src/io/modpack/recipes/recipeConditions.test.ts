@@ -75,6 +75,26 @@ describe('レシピの条件（#376）', () => {
     expect(readRecipe('a:x', { type: 'forge:conditional' })).toBeNull()
   })
 
+  it('[TP-RECIPE-CONDITIONS] forge:conditional の包みの条件にも合うときだけ使う。Fabric の KubeJS 1802 は、包みの条件に合えば、いつも1つ目を使う', () => {
+    const on = (mod: string) => [{ condition: 'fabric:all_mods_loaded', values: [mod] }]
+    const entry = (mod: string, result: string) => ({ 'fabric:load_conditions': on(mod), recipe: { type: 'minecraft:stonecutting', ingredient: { item: 'a:b' }, result, count: 1 } })
+    const read = (outer: string, takesFirst: boolean) => {
+      const r = readRecipe('a:x', { type: 'forge:conditional', 'fabric:load_conditions': on(outer), recipes: [entry('ae2', 'a:first'), entry('create', 'a:second')] })!
+      return registeredRecipe(r, context({ takesFirst }))?.results[0]?.item
+    }
+    expect([read('create', false), read('ae2', false), read('create', true), read('ae2', true)]).toEqual(['a:second', undefined, 'a:first', undefined])
+  })
+
+  it('[HP-RECIPE-CONDITIONS] Hephaestus の条件：タグの重なりと差に、入っている物があるか。タグの中身が分からなければ使う', () => {
+    const tags: Record<string, string[]> = { 'c:ores': ['a:ore', 'a:raw'], 'c:raw': ['a:raw'], 'c:other': ['a:other'] }
+    const ctx = context({ itemsInTag: (tag) => (tag === 'c:unknown' ? null : (tags[tag] ?? [])) })
+    const both = (...list: string[]) => fabric({ condition: 'tconstruct:tag_intersection_present', tags: list }, ctx)
+    expect([both('c:ores', 'c:raw'), both('c:ores', 'c:other'), both(), both('c:ores', 'c:unknown')]).toEqual([true, false, false, true])
+    const difference = (base: string, ...subtracted: string[]) => ({ condition: 'tconstruct:tag_difference_present', base, subtracted })
+    expect([fabric(difference('c:ores', 'c:raw'), ctx), fabric(difference('c:raw', 'c:ores'), ctx), fabric(difference('c:none'), ctx), fabric(difference('c:raw', 'c:unknown'), ctx)]).toEqual([true, false, false, true])
+    expect([fabric(difference('c:none')), fabric({ condition: 'tconstruct:tag_intersection_present' }, ctx)]).toEqual([true, true])
+  })
+
   it('[TP-RECIPE-CONDITIONS] 分からない条件で決められなければ使う。分かる条件に1つでも合わなければ使わない', () => {
     const absent = { condition: 'fabric:all_mods_loaded', values: ['tconstruct'] }
     for (const unknown of [{ condition: 'a:other' }, 'oops', { condition: 'fabric:all_mods_loaded' }]) {

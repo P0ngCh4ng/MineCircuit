@@ -1,12 +1,13 @@
 // レシピの読み方の表（docs/design.md「レシピ（Mod ごとの読み方）」）。
 // Mod のレシピを足すときは、<mod>Recipes.ts を作って RECIPE_FORMATS に足す。ほかの共通の部分には手を入れない。
 
-import { meetsConditions, readConditions, type ConditionContext } from './recipeConditions'
+import { meetsConditions, bothConditions, readConditions, type ConditionContext } from './recipeConditions'
 import { ASTRAL_GENERATORS_RECIPES } from './astralGeneratorsRecipes'
 import { BIG_CANNONS_RECIPES, CREATE_ADDITION_RECIPES, ESTROGEN_RECIPES } from './createAddonRecipes'
 import { COMPRESSOR_RECIPES } from './compressorRecipes'
 import { CREATE_RECIPES } from './createRecipes'
 import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
+import { HEPHAESTUS_RECIPES } from './hephaestusRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
 import { TECH_REBORN_RECIPES } from './techRebornRecipes'
 import type { ItemTagFiles } from '../itemTags'
@@ -35,6 +36,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   COMPRESSOR_RECIPES,
   TECH_REBORN_RECIPES,
   ASTRAL_GENERATORS_RECIPES,
+  HEPHAESTUS_RECIPES,
 ]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))
@@ -126,14 +128,15 @@ export function isOtherRegistered(recipe: OtherRecipe, ctx: ConditionContext): b
 /** 条件に合う最初のレシピを使う、包みの種類（TP-RECIPE-CONDITIONS）。Fabric でも Porting Lib が読む（Copycats+） */
 const CONDITIONAL = 'forge:conditional'
 
-/** `forge:conditional` を読む。条件は `recipes` の項目ごとに書いてある。読めないレシピは飛ばす */
+/** `forge:conditional` を読む。条件は `recipes` の項目ごとに書いてある。包みにも条件があれば、両方に合うときだけ使う。読めないレシピは飛ばす */
 function readConditional(id: string, data: Record<string, unknown>): ProcessingRecipe | null {
   const entries = Array.isArray(data.recipes) ? data.recipes.filter(isObject) : []
+  const outer = readConditions(data)
   return entries.reduceRight<ProcessingRecipe | null>((otherwise, entry) => {
     const recipe = readRecipe(id, entry.recipe)
     if (!recipe) return otherwise
-    const conditions = readConditions(entry)
-    return { ...recipe, ...(conditions ? { conditions } : {}), ...(otherwise ? { otherwise } : {}) }
+    const conditions = bothConditions(outer, readConditions(entry))
+    return { ...recipe, wrapper: outer ?? {}, ...(conditions ? { conditions } : {}), ...(otherwise ? { otherwise } : {}) }
   }, null)
 }
 

@@ -25,6 +25,8 @@ export default mergeConfig(
           'src/calc/techreborn/**/*.ts',
           // Astral Generators の機械（docs/astral-generators.md）
           'src/calc/astralgenerators/**/*.ts',
+          // Hephaestus の溶鉱炉と鋳造（docs/hephaestus.md）
+          'src/calc/hephaestus/**/*.ts',
           'src/calc/energyFlow.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 

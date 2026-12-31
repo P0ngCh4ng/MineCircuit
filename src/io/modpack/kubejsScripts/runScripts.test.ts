@@ -237,6 +237,14 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
     expect([results(KJS_1802), results(KJS_2101)]).toEqual([['a:w', 'a:z'], ['a:z', 'a:z']])
   })
 
+  it('[HP-RECIPE-KJS] Hephaestus のレシピは、replaceInput・replaceOutput で変わらない。できる物で消すことはできる', () => {
+    const recipes = [readRecipe('a:cast', { type: 'tconstruct:casting_table', cast: { item: 'a:x' }, fluid: { name: 'a:f', amount: 9000 }, result: 'a:z', cooling_time: 60 })!]
+    const after = (line: string) => run({ 'a.js': `onEvent('recipes', event => { ${line} })` }, { recipes, modVersions: KJS_1802 }).recipes
+    expect(recipes[0]!.molten).toBeDefined()
+    expect(after(`event.replaceInput({}, 'a:x', 'a:p'); event.replaceOutput({}, 'a:z', 'a:w')`)).toEqual(recipes)
+    expect(after(`event.remove({ output: 'a:z' })`)).toEqual([])
+  })
+
   it('[TP-KJS-FILTERS][TP-KJS-REPLACE] 1802 の output は、NBT の付いたできる物に合わない。タグなら合う。ほかの版は NBT を見ない（#376）', () => {
     const recipes = [
       readRecipe('a:plain', { type: 'create:milling', ingredients: [{ item: 'a:x' }], results: [{ item: 'a:sword' }] })!,

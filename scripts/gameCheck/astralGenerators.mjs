@@ -26,7 +26,8 @@ if (!existsSync(join(server, 'eula.txt'))) {
   process.exit(2)
 }
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
-const { rigs, recipe, snapshots } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
+// Hephaestus の試験台（tests/verification/hephaestusRigs.test.ts）も同じ形。worldPaths は、ワールドの座標が入っている項目
+const { rigs, recipe, snapshots, worldPaths = [] } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
 const origin = rigGrid(rigs)
 const world = (i, pos) => pos.map((v, k) => v + origin(i)[k])
 
@@ -35,7 +36,7 @@ const pack = join(server, WORLD, 'datapacks', 'rigs')
 const data = join(pack, 'data', 'rigs')
 for (const dir of ['structures', 'functions', 'recipes']) mkdirSync(join(data, dir), { recursive: true })
 writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: 9, description: 'MineCircuit' } }))
-writeFileSync(join(data, 'recipes', `${recipe.id.split(':')[1]}.json`), JSON.stringify(recipe.json))
+if (recipe) writeFileSync(join(data, 'recipes', `${recipe.id.split(':')[1]}.json`), JSON.stringify(recipe.json))
 for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(data, 'structures', `${r.id}.nbt`))
 
 const nodes = (links) => `[${links.map(([X, Y, Z]) => `{X:${X},Y:${Y},Z:${Z}}`).join(',')}]`
@@ -44,7 +45,7 @@ const place = rigs.flatMap((r, i) => {
   return [
     `setblock ${x} ${y - 2} ${z} minecraft:structure_block[mode=load]{mode:"LOAD",name:"rigs:${r.id}",posX:0,posY:2,posZ:0,rotation:"NONE",mirror:"NONE",integrity:1.0f,ignoreEntities:1b}`,
     `setblock ${x + 1} ${y - 2} ${z} minecraft:redstone_block`,
-    ...r.links.map((l) => `setblock ${world(i, l.pos).join(' ')} ${l.block}{connectedNodes:${nodes(l.links.map((p) => world(i, p)))}${l.sends === undefined ? '' : `,isSendEnergy:${l.sends ? 1 : 0}b`}}`),
+    ...(r.links ?? []).map((l) => `setblock ${world(i, l.pos).join(' ')} ${l.block}{connectedNodes:${nodes(l.links.map((p) => world(i, p)))}${l.sends === undefined ? '' : `,isSendEnergy:${l.sends ? 1 : 0}b`}}`),
   ]
 })
 /** 写したブロックの、保管場所での名前 */
@@ -140,10 +141,15 @@ try {
     const found = /Storage rigs:out has the following contents: (.*)$/.exec(l)
     if (found && now) values.set(now, readValue(found[1].trim()))
   }
+  const read = (i, t, pos, path) => {
+    const v = values.get(`s${t}.${cell(i, pos)}.${path}`) ?? null
+    const axis = worldPaths.includes(path.split('.')[0]) ? ['x', 'y', 'z'].indexOf(path.split('.').at(-1)) : -1
+    return axis >= 0 && v !== null ? v - origin(i)[axis] : v
+  }
   const differ = []
   rigs.forEach((r, i) => {
     for (const c of r.checks) {
-      const why = compareCheck(c, (t, pos, path) => values.get(`s${t}.${cell(i, pos)}.${path}`) ?? null, snapshots)
+      const why = compareCheck(c, (t, pos, path) => read(i, t, pos, path), snapshots)
       if (why) differ.push({ rig: r.id, rules: r.rules, why })
     }
   })

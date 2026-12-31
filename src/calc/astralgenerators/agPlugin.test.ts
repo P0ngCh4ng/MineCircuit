@@ -81,7 +81,6 @@ describe('Astral Generators の量', () => {
     const r = await run((b) => b.structure(AT, 'boiler'))
     expect(r.probe(AT)).toMatchObject({ 作る蒸気: '3,200 mB/秒', 使う水: '20 mB/秒' })
     expect(r.summaryText).toEqual(['ボイラーが作る蒸気 3,200 mB/秒'])
-    expect(r.summary.every((s) => s.unverified)).toBe(true)
   })
 
   it('[AG-BOILER][AG-PORT-SIZE] 口の大きさで頭打ちになる。沸く熱が 600 を超える設定では作れない', async () => {

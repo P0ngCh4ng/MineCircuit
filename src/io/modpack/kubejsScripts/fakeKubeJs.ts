@@ -991,6 +991,8 @@ export class FakeKubeJs {
    * 組み立て工程の途中の物は、KubeJS 6・2101 だけ替える。to のタグは扱わない
    */
   private replaceOutput(r: ProcessingRecipe, from: string, to: string, toCount: number): ProcessingRecipe {
+    // Hephaestus のレシピは「特別」の印を持ち、KubeJS が材料もできる物も読まない（HP-RECIPE-KJS）。材料は items・tags が空なので替わらない
+    if (r.molten) return r
     // KubeJS の表にない種類は、1802 だけが替える。圧延機の `shaped` の中は、1802 も替えない
     if (to.startsWith('#') || ((isBorrowedCrafting(r.type) || r.powered) && !this.kubejs1802) || (r.powered && r.grid)) return r
     const matched = this.matchItems(from)

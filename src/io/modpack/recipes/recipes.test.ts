@@ -122,6 +122,13 @@ describe('readRecipe', () => {
       'techreborn:vacuum_freezer',
       'techreborn:wire_mill',
       'astralgenerators:assembler',
+      'tconstruct:melting',
+      'tconstruct:ore_melting',
+      'tconstruct:damagable_melting',
+      'tconstruct:alloy',
+      'tconstruct:melting_fuel',
+      'tconstruct:casting_table',
+      'tconstruct:casting_basin',
     ])
   })
 

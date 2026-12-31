@@ -25,6 +25,10 @@ export interface ConditionContext {
   /** タグに物があるか。分からなければ null */
   readonly itemTagFilled: (tag: string) => boolean | null
   readonly fluidTagFilled: (tag: string) => boolean | null
+  /** タグの中の、入っている Mod の物。タグのファイルがそろっていなければ null */
+  readonly itemsInTag?: (tag: string) => readonly string[] | null
+  /** `forge:conditional` の中の条件を見ずに、1つ目を使う（Fabric の KubeJS 1802） */
+  readonly takesFirst?: boolean
   /** 条件が見る Mod の設定ファイル */
   readonly configs: ConditionConfigs
 }
@@ -35,6 +39,13 @@ export function readConditions(data: Readonly<Record<string, unknown>>): Record<
   return found.length > 0 ? Object.fromEntries(found.map((k) => [k, data[k]])) : null
 }
 
+/** 2つの条件の、両方に合うときだけの条件 */
+export function bothConditions(a: Record<string, unknown> | null, b: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!a || !b) return a ?? b
+  const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])]
+  return Object.fromEntries(keys.map((k) => [k, [a[k] ?? [], b[k] ?? []].flat()]))
+}
+
 /** ローダーがこのレシピを登録するか。読めない条件があって決められなければ、登録するとみなす */
 export function meetsConditions(recipe: Pick<ProcessingRecipe, 'conditions'>, ctx: ConditionContext): boolean {
   return Object.entries(recipe.conditions ?? {}).every(([key, list]) => !ctx.loaders.has(CONDITION_KEYS[key]!) || allOf(list, (c) => evaluate(c, ctx)) !== false)
@@ -42,6 +53,8 @@ export function meetsConditions(recipe: Pick<ProcessingRecipe, 'conditions'>, ct
 
 /** 条件を当てはめて、登録されるレシピを選ぶ。どれも合わなければ null */
 export function registeredRecipe(recipe: ProcessingRecipe, ctx: ConditionContext): ProcessingRecipe | null {
+  // Fabric の KubeJS 1802 は、包みの中の条件を調べる所が空で、いつも合うとみなす
+  if (recipe.wrapper && ctx.takesFirst) return meetsConditions({ conditions: recipe.wrapper }, ctx) ? recipe : null
   if (meetsConditions(recipe, ctx)) return recipe
   return recipe.otherwise ? registeredRecipe(recipe.otherwise, ctx) : null
 }
@@ -60,6 +73,12 @@ function negate(v: boolean | null): boolean | null {
 /** 1つでも true なら true */
 function anyOf(list: unknown, test: (v: unknown) => boolean | null): boolean | null {
   return negate(allOf(list, (v) => negate(test(v))))
+}
+
+/** 並びのタグの、それぞれの物。1つでも分からなければ null */
+function tagItems(list: unknown, ctx: ConditionContext): (readonly string[])[] | null {
+  const items = Array.isArray(list) ? list.map((tag) => ctx.itemsInTag?.(String(tag)) ?? null) : [null]
+  return items.includes(null) ? null : (items as (readonly string[])[])
 }
 
 /** 条件1つ。種類は Fabric は `condition`、Forge・NeoForge は `type` に書く。分からなければ null */
@@ -84,6 +103,18 @@ function evaluate(raw: unknown, ctx: ConditionContext): boolean | null {
       return ctx.fluidTagFilled(String(raw.fluidTag))
     case 'tag_empty':
       return negate(ctx.itemTagFilled(String(raw.tag)))
+    case 'tag_intersection_present': {
+      // Hephaestus が足す条件。全部のタグに入っている物がある（HP-RECIPE-CONDITIONS）
+      const tags = tagItems(raw.tags, ctx)
+      return tags && (tags[0] ?? []).some((id) => tags.every((t) => t.includes(id)))
+    }
+    case 'tag_difference_present': {
+      // Hephaestus が足す条件。base に入っていて、subtracted のどれにも入っていない物がある。
+      // ゲームは起動したときにはこのタグをまだ読めず、/reload のあとにだけ登録する（計算の側で知らせる）
+      const base = tagItems([raw.base], ctx)
+      const subtracted = tagItems(raw.subtracted, ctx)
+      return base && subtracted && base[0]!.some((id) => !subtracted.some((t) => t.includes(id)))
+    }
     case 'not':
       return negate(evaluate(raw.value, ctx))
     case 'and':

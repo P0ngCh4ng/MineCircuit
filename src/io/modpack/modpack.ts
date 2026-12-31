@@ -168,12 +168,15 @@ function conditionContext(
     const flat = flattenItemTags(files, complete)
     return (tag: string): boolean | null => (flat[tag]?.some(registered) ? true : complete ? false : null)
   }
+  const items = flattenItemTags(tags.itemTags, complete)
   return {
     loaders: new Set(loaders.flatMap((m): ModLoader[] => (m.loader ? [m.loader] : []))),
     mods,
     modsComplete,
     itemTagFilled: filled(tags.itemTags),
+    itemsInTag: (tag) => (complete ? (items[tag] ?? []).filter(registered) : null),
     fluidTagFilled: filled(tags.fluidTags),
+    takesFirst: packLoader(infos) === null && infos.some((m) => m.modId === 'kubejs' && m.version?.startsWith('1802')),
     configs,
   }
 }
