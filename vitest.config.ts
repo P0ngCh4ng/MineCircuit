@@ -27,6 +27,8 @@ export default mergeConfig(
           'src/calc/astralgenerators/**/*.ts',
           // Hephaestus の溶鉱炉と鋳造（docs/hephaestus.md）
           'src/calc/hephaestus/**/*.ts',
+          // Extractinator（docs/extractinator.md）
+          'src/calc/extractinator/**/*.ts',
           'src/calc/energyFlow.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 

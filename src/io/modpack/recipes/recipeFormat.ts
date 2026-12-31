@@ -65,6 +65,8 @@ export interface ProcessingRecipe {
   readonly powered?: PoweredRecipe
   /** 物を溶かす・溶けた液体を混ぜる・型に流すレシピ（Hephaestus）だけが持つ。時間は duration、型からできる物は results（docs/hephaestus.md「レシピ」） */
   readonly molten?: MoltenRecipe
+  /** 物を砕いて、確率でいろいろな物を出すレシピ（Extractinator）だけが持つ。items・tags・results は空（docs/extractinator.md「レシピ」） */
+  readonly loot?: LootRecipe
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
   readonly conditions?: Readonly<Record<string, unknown>>
   /** `forge:conditional` の包みに書いた条件（なければ空）。包みの中のレシピだけが持つ */
@@ -160,6 +162,25 @@ export interface MoltenOutput {
   readonly rate?: 'metal' | 'gem'
   /** 傷んだ物から取れる量の刻み。書いてあれば、傷みの分だけ量が減る */
   readonly unit?: number
+}
+
+/** 物を砕いて、確率でいろいろな物を出すレシピの中身（Extractinator。EX-RECIPE-READ） */
+export interface LootRecipe {
+  /** 材料。どれか1つが合えばよい */
+  readonly input: CraftingIngredient
+  /** 1つずつ、別に確率で決まる */
+  readonly drops: readonly LootDrop[]
+}
+
+export interface LootDrop {
+  /** できる物。この中から1つを、同じ確率で選ぶ */
+  readonly items: readonly string[]
+  readonly tags: readonly string[]
+  /** できる確率（0〜1） */
+  readonly chance: number
+  /** 個数。min から max までが同じ確率 */
+  readonly min: number
+  readonly max: number
 }
 
 /** 液体の材料1つ分。どれか1つが合えばよい */

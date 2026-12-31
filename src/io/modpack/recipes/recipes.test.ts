@@ -129,6 +129,7 @@ describe('readRecipe', () => {
       'tconstruct:melting_fuel',
       'tconstruct:casting_table',
       'tconstruct:casting_basin',
+      'extractinator:extractinating',
     ])
   })
 

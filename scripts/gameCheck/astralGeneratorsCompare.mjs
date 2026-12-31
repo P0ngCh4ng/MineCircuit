@@ -9,6 +9,7 @@ export function readValue(text) {
 /** 比べるのに要る値の一覧。[時点, 位置, 項目] */
 export function wanted(check) {
   if (check.track) return [check.from, check.to].flatMap((t) => check.cells.map(([pos, path]) => [t, pos, path]))
+  if (check.total) return check.total.map((pos) => [check.at, pos, 'Items'])
   if (check.onlyOne) return check.onlyOne.map((pos) => [check.at, pos, check.path])
   return (check.at === undefined ? [check.from, check.to] : [check.at]).map((t) => [t, check.pos, check.path])
 }
@@ -23,6 +24,12 @@ export function compareCheck(check, get, snapshots) {
     const expected = starts.map((i) => check.track[i + ticks]).filter(Boolean)
     if (expected.length === 0) return `始めの値 ${first.join('・')} が、計算の並びにない`
     return expected.some((row) => row.join() === last.join()) ? null : `${ticks} tick あとは、ゲーム ${last.join('・')}、計算 ${expected[0].join('・')}`
+  }
+  if (check.total) {
+    // Extractinator の試験台：たくさんの入れ物の中の、1 種類の物の合計
+    const stacks = check.total.flatMap((pos) => String(get(check.at, pos, 'Items') ?? '').match(/\{[^{}]*\}/g) ?? [])
+    const sum = stacks.filter((s) => s.includes(`id: "${check.item}"`)).reduce((n, s) => n + Number(/Count: (\d+)b/.exec(s)?.[1] ?? 0), 0)
+    return sum >= check.min && sum <= check.max ? null : `${check.item} の合計は、ゲーム ${sum}、計算 ${check.min}〜${check.max}`
   }
   if (check.onlyOne) {
     const values = check.onlyOne.map((pos) => get(check.at, pos, check.path))
