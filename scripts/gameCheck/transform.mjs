@@ -35,6 +35,9 @@ const BELL = '0.5.1 のゲームは向きを変えない（1.21.1 では変わ�
 const KNOWN = [
   { id: 'create:basin', reason: 'ゲームは向きを変えない（BasinBlock に rotate・mirror がない）。アプリは、できた物の出る先が変わらないように向きも回す' },
   ...['createbigcannons:autocannon_ammo_container', 'createbigcannons:creative_autocannon_ammo_container', 'createbigcannons:cannon_carriage', 'createaddition:barbed_wire', 'createaddition:tesla_coil', 'custommachinery:custom_machine_block'].map((id) => ({ id, reason: NO_ROTATE })),
+  { id: 'create:crushing_wheel_controller', reason: `${NO_ROTATE}。回さないと、粉砕ホイールの並びと合わなくなる` },
+  { id: 'create:water_wheel_structure', reason: `${NO_ROTATE}。回さないと、大きい水車の中心を指さなくなる` },
+  { id: 'create:minecart_anchor', reason: NO_ROTATE },
   { id: 'create:haunted_bell', old: true, reason: BELL },
   { id: 'create:peculiar_bell', old: true, reason: BELL },
   { id: 'create:controller_rail', old: true, rotation: 'CLOCKWISE_180', reason: RAIL_180 },

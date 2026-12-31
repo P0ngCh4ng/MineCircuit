@@ -8,22 +8,6 @@ import { TEST_RIGS } from './testRigs'
 const catalog = CATALOGS.find((c) => c.name === 'create-0.5.1-fabric')!
 const catalog6 = CATALOGS.find((c) => c.name === 'create-6.0.10')!
 
-/**
- * blockstates には書かれていないが、ゲームが保存するプロパティ。
- * 羽の台は blockstates が facing を省く（BlockStateGen.mapToAir）が、ブロックは facing を持つ（Create の説明画面の large_water_wheel.nbt で確かめた）
- */
-const UNLISTED_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
-  'create:water_wheel_structure': ['facing'],
-}
-
-/**
- * blockstates には書かれていないが、ブロックが持ってよいプロパティ（足りなくても調べない）。
- * ブレイズバーナーの blockstates は状態を書かないが、ブロックは blaze と facing を持つ（BlazeBurnerBlock.createBlockStateDefinition。0.5.1-f で確かめた）
- */
-const OPTIONAL_PROPERTIES: Readonly<Record<string, readonly string[]>> = {
-  'create:blaze_burner': ['blaze', 'facing'],
-}
-
 describe('試験台', () => {
   it('ID が重ならない', () => {
     const ids = TEST_RIGS.map((r) => r.id)
@@ -39,7 +23,7 @@ describe('試験台', () => {
 
   for (const rig of TEST_RIGS) {
     describe(rig.id, () => {
-      it('Create のブロックは、0.5.1（Create 6 だけの試験台は 6.0.10）の一覧にあり、blockstates のプロパティをすべて持つ（ほかに持つのは waterlogged だけ）', () => {
+      it('Create のブロックは、0.5.1（Create 6 だけの試験台は 6.0.10）の一覧にあり、一覧のプロパティをすべて持つ（ほかに持つのは waterlogged だけ）', () => {
         const problems: string[] = []
         for (const r of rig.build().toBlueprint().regions) {
           r.forEachBlock((x, y, z, s) => {
@@ -49,11 +33,10 @@ describe('試験台', () => {
               problems.push(`${x},${y},${z} ${s.id} は一覧にない`)
               return
             }
-            const want = [...Object.keys(entry.properties), ...(UNLISTED_PROPERTIES[s.id.toString()] ?? [])]
+            const want = Object.keys(entry.properties)
             const have = Object.keys(s.properties)
             const missing = want.filter((k) => !have.includes(k))
-            const optional = OPTIONAL_PROPERTIES[s.id.toString()] ?? []
-            const extra = have.filter((k) => !want.includes(k) && !optional.includes(k) && k !== 'waterlogged')
+            const extra = have.filter((k) => !want.includes(k) && k !== 'waterlogged')
             if (missing.length || extra.length) problems.push(`${x},${y},${z} ${s.key}：足りない ${missing.join(',')}、余分 ${extra.join(',')}`)
             for (const [k, v] of Object.entries(s.properties)) {
               const values = entry.properties[k]

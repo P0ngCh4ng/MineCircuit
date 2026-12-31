@@ -25,6 +25,12 @@ describe('transformCreateState', () => {
     })
   })
 
+  it('[TF-VANILLA] ゲームが向きを変えない、粉砕ホイールの中心・大きい水車のまわりの部品・トロッコの台も、まわりと一緒に回す', () => {
+    expect(props('create:crushing_wheel_controller', { facing: 'north', valid: 'true' }, turn(1))).toEqual({ facing: 'east', valid: 'true' })
+    expect(props('create:water_wheel_structure', { facing: 'east' }, mirror('x'))).toEqual({ facing: 'west' })
+    expect(props('create:minecart_anchor', { axis: 'x' }, turn(1))).toEqual({ axis: 'z' })
+  })
+
   it('[TF-CONTROLLER-RAIL] コントローラーレールは、押す向きが一緒に回るように backwards を変える（坂も。#237）', () => {
     // 押す向き：north_south は北、east_west は西、ascending_X は X の向き。ascending_south・ascending_east は backwards が逆
     const rail = (shape: string, backwards: string, t: BlockTransform) => props('create:controller_rail', { shape, backwards }, t)

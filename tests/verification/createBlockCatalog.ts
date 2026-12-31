@@ -1,5 +1,6 @@
 // ブロックの一覧（docs/create-verification.md「1. ブロックの一覧」）を読む。
 // 一覧は scripts/extractBlockIds.mjs と scripts/extractCreateSource.mjs で、利用者の jar と Create のソースから作る。
+// blockstates に出てこないプロパティと値は、ゲームに聞いて足す（scripts/mergeBlockStates.mjs）。waterlogged は足していない。
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BlockState } from '../../src/domain/blockState'
@@ -13,7 +14,7 @@ export interface CatalogBlockEntity {
 }
 
 export interface CatalogBlock {
-  /** blockstates の形。multipart は、見た目に関わらないプロパティが欠けることがある */
+  /** blockstates の形 */
   readonly kind?: 'variants' | 'multipart'
   /** プロパティ → とりうる値 */
   readonly properties: Readonly<Record<string, readonly string[]>>
@@ -35,6 +36,8 @@ export interface Catalog {
   readonly name: string
   readonly source: string
   readonly createSource: string
+  /** プロパティと値を聞いたゲームに入れた jar */
+  readonly statesSource?: string
   readonly blocks: Readonly<Record<string, CatalogBlock>>
 }
 

@@ -303,7 +303,7 @@ export const LAYOUTS: readonly LayoutDef[] = [
     holds: true,
     build: (s) => {
       const wheel = s.id.path === 'crushing_wheel' ? s : state('create:crushing_wheel', { axis: 'z' })
-      const controller = s.id.path === 'crushing_wheel_controller' ? s : state('create:crushing_wheel_controller', { valid: 'true' })
+      const controller = s.id.path === 'crushing_wheel_controller' ? s : state('create:crushing_wheel_controller', { facing: 'down', valid: 'true' })
       return [
         join(
           cells({ pos: [3, 2, 4], state: wheel }, { pos: [5, 2, 4], state: wheel }, { pos: [4, 2, 4], state: controller }, depot([4, 1, 4])),

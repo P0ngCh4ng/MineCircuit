@@ -46,6 +46,8 @@
           values.push(p.getName() + '=' + p.getName(state.getValue(p)))
         })
         console.info('STATE ' + key + '|' + values.join(',') + '|' + found.join(';'))
+        // 中身のない生データのまま消すと落ちるブロックがある（0.5.1 の lectern_controller）。生データを先に外す
+        level.removeBlockEntity(pos)
         level.removeBlock(pos, false)
       })
       console.info('BLOCK ' + key + '|' + props.join(';') + '|' + type + '|' + replaceable(block.defaultBlockState()))

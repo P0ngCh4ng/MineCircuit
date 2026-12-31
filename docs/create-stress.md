@@ -765,7 +765,7 @@ Create の `KineticNetwork.calculateCapacity` は、動力源の **生む回転�
 | `TF-TRACK-SHAPE` | `shape`（列車の線路 `track`。`TrackShape`） | 右回りごとに xo ↔ zo、pd ↔ nd、an → ae → as → aw → an、cr_pdx ↔ cr_ndz、cr_ndx ↔ cr_pdz。ポータルの線路（te・tn・ts・tw）は変えない | pd ↔ nd、cr_pdx ↔ cr_ndx、cr_pdz ↔ cr_ndz。x の反転で ae ↔ aw、z の反転で an ↔ as |
 | `TF-CONTROLLER-RAIL` | `backwards`（`controller_rail`・`cart_assembler`） | 180° なら入れ替える。90° では、z 向きのレールを左回り、または x 向きを右回りにしたとき入れ替える | z 向きのレールを z の反転、x 向きを x の反転で入れ替える |
 
-上の規則は、ゲームに回転・反転して置いた結果と比べてある（create-verification.md「回転・反転をゲームと比べる」）。次は、ゲームと違うと分かっていて、アプリは向きを正しく回す：ベイスンの `facing`（ゲームは変えない）、0.5.1 の鐘の `facing`（ゲームは変えない）、1.18.2 のまっすぐなレールの 180°（本体の不具合で 90° 回る）。
+上の規則は、ゲームに回転・反転して置いた結果と比べてある（create-verification.md「回転・反転をゲームと比べる」）。次は、ゲームと違うと分かっていて、アプリは向きを正しく回す：ベイスン・粉砕ホイールの中心・大きい水車のまわりの部品の `facing` と、トロッコの台（`minecart_anchor`）の `axis`（ゲームは変えない）、0.5.1 の鐘の `facing`（ゲームは変えない）、1.18.2 のまっすぐなレールの 180°（本体の不具合で 90° 回る）。
 
 `TF-UNHANDLED` 扱わないもの（向きのプロパティだけをバニラの規則で変える）：桁（`girder` の `x`・`z`）、カードボードの包み、6.0 のレッドストーンリクエスターなど。
 

@@ -265,7 +265,7 @@ try {
       compared.compared++
       compared.differ.push(...compareLoaded(r.loader, chunk, log.slice(start)))
     }
-    const held = new Set((r.states ?? []).filter((_, k) => lines.some((l) => l.includes(`minecircuit-state-${i}-${k}-`))))
+    const held = new Set((r.states ?? []).flatMap((_, k) => (lines.some((l) => l.includes(`minecircuit-state-${i}-${k}-`)) ? [k] : [])))
     return { ...compared, states: r.states ?? [], lost: lostStates(r.states ?? [], held) }
   }
   const firsts = placements.flatMap((p, i) => (p.first ? [i] : []))

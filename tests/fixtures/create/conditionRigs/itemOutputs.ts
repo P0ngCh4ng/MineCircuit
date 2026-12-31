@@ -41,7 +41,7 @@ function throwRig(): BlueprintFixture {
     fx.place([1, 2, z - 1], 'create:creative_motor', { facing: 'south' }, motor(-128))
       .place([3, 2, z - 1], 'create:creative_motor', { facing: 'south' }, motor(128))
       .place([1, 2, z], 'create:crushing_wheel', { axis: 'z' })
-      .place([2, 2, z], 'create:crushing_wheel_controller', { valid: 'true' })
+      .place([2, 2, z], 'create:crushing_wheel_controller', { facing: 'down', valid: 'true' })
       .place([3, 2, z], 'create:crushing_wheel', { axis: 'z' })
     target(fx, [2, 1, z], TARGETS[i]!)
   })

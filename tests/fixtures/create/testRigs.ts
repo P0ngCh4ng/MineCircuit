@@ -432,7 +432,7 @@ function crushingDirectionRig(): BlueprintFixture {
     .place([1, 1, 0], 'create:creative_motor', { facing: 'south' }, motor(16))
     .place([3, 1, 0], 'create:creative_motor', { facing: 'south' }, motor(16))
     .place([1, 1, 1], 'create:crushing_wheel', { axis: 'z' })
-    .place([2, 1, 1], 'create:crushing_wheel_controller', { valid: 'false' })
+    .place([2, 1, 1], 'create:crushing_wheel_controller', { facing: 'down', valid: 'false' })
     .place([3, 1, 1], 'create:crushing_wheel', { axis: 'z' })
     .place([2, 0, 1], 'create:depot', W)
 }

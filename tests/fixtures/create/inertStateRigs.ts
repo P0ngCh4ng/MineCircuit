@@ -53,8 +53,6 @@ interface Around {
   /** 信号を出すブロックを置く面。'any' は空いた面のどれか */
   readonly signal?: readonly Direction[] | 'any'
   readonly mates?: readonly Mate[]
-  /** 確かめるブロックに足す、一覧にないプロパティ */
-  readonly self?: Readonly<Record<string, string>>
   readonly nbt?: RawNbt
   /** 中身を1つにまとめる同じタンク（相対の位置） */
   readonly group?: readonly Vec3[]
@@ -226,24 +224,74 @@ function portalAround(to: Direction): Around {
 /** ネザーゲートにつながる線路の形 → ゲートの向き */
 const PORTAL_TRACKS: Readonly<Record<string, Direction>> = { te: 'east', tn: 'north', ts: 'south', tw: 'west' }
 
+/** つながる柱の、軸と、つながりの項目が指す面（ConnectedPillarBlock.connection） */
+const PILLAR_FACES: Readonly<Record<string, Readonly<Record<string, Direction>>>> = {
+  x: { east: 'up', north: 'north', south: 'south', west: 'down' },
+  y: { east: 'east', north: 'north', south: 'south', west: 'west' },
+  z: { east: 'down', north: 'east', south: 'west', west: 'up' },
+}
+
+/** つながる柱。つながる面に、同じ軸の柱を置く */
+function pillarAround(s: BlockState): Around {
+  const faces = Object.entries(PILLAR_FACES[s.properties.axis!]!)
+  const none = Object.fromEntries(faces.map(([name]) => [name, 'false']))
+  return {
+    mates: faces
+      .filter(([name]) => yes(s, name))
+      .map(([, d]) => {
+        const back = faces.find(([, to]) => to === oppositeDirection(d))![0]
+        return { at: vec(d), state: same(s, { ...none, [back]: 'true' }) }
+      }),
+  }
+}
+
+/** 流れているハチミツ・チョコレート。水源から確かめる段まで、まわりをふさいだ溝でつなぐ */
+function flowAround(s: BlockState): Around {
+  const level = Number(s.properties.level)
+  // 水源から近い順に並ぶ段は 0（水源）・2・4・6。落ちる流れ（8）は、真上に水源を置く
+  const path: Vec3[] = level === 8 ? [[0, 1, 0]] : ([[0, 0, -1], [-1, 0, -1], [-2, 0, -1]] as Vec3[]).slice(0, level / 2)
+  if (path.length === 0) return {}
+  const fluid = path.map((at, i): Mate => ({ at, state: same(s, { level: level === 8 ? '0' : String(level - 2 * (i + 1)) }) }))
+  const inside = new Set([ZERO, ...path].map(key))
+  const walls = new Map(path.flatMap((p) => DIRECTIONS.map((d) => go(p, d))).filter((p) => !inside.has(key(p))).map((p) => [key(p), p]))
+  return { mates: [...fluid, ...[...walls.values()].map((at): Mate => ({ at, state: CASING }))] }
+}
+
+/**
+ * コントローラーレール。隣のブロックの下に、信号の強さを決められるアナログレバーを付ける。
+ * レールの隣に直に置くと、水浸しになったレールから流れ出た水がレバーを壊す
+ */
+function controllerRailAround(s: BlockState): Around {
+  const to = /^ascending_(\w+)$/.exec(s.properties.shape!)?.[1]
+  const up = to && isDirection(to) ? to : null
+  const solid: Direction[] = up ? ['down', up] : ['down']
+  if (s.properties.power === '0') return { solid }
+  const side = HORIZONTAL_DIRECTIONS.find((d) => d !== up)!
+  return {
+    solid,
+    mates: [
+      { at: vec(side), state: CASING },
+      { at: go(vec(side), 'down'), state: block('create:analog_lever', { face: 'ceiling', facing: 'north' }), nbt: nbt.compound({ State: nbt.int(Number(s.properties.power)), ChangeTimer: nbt.int(0) }) },
+    ],
+  }
+}
+
 /** 大きな水車のまわりのブロック。水車を中心に、8つのブロックが輪になる。向きは、ゲームが置くとおり（LargeWaterWheelBlock.tick） */
 function wheelRing(s: BlockState): Around {
-  const wheel: Vec3 = [-1, 0, 0]
-  const ring: readonly (readonly [number, number, Direction])[] = [
-    [0, 1, 'down'],
-    [1, 1, 'west'],
-    [1, -1, 'up'],
-    [0, -1, 'up'],
-    [-1, -1, 'east'],
-    [-1, 0, 'east'],
-    [-1, 1, 'down'],
-  ]
+  const facing = facingOf(s)
+  const wheel = vec(facing)
+  // 水車の軸は、向きに垂直なもの。輪は、軸のまわりに回した順
+  const axis = directionAxis(facing) === 'z' ? 'x' : 'z'
+  const around: readonly Direction[] = axis === 'z' ? ['up', 'east', 'down', 'west'] : ['up', 'north', 'down', 'south']
+  const ring = around.flatMap((side, i): Mate[] => {
+    const next = around[(i + 1) % around.length]!
+    return [
+      { at: go(wheel, side), state: same(s, { facing: oppositeDirection(side) }) },
+      { at: go(go(wheel, side), next), state: same(s, { facing: oppositeDirection(next) }) },
+    ]
+  })
   return {
-    self: { facing: 'west' },
-    mates: [
-      { at: wheel, state: block('create:large_water_wheel', { axis: 'z', extension: 'false' }) },
-      ...ring.map(([x, y, facing]): Mate => ({ at: addVec3(wheel, [x, y, 0]), state: same(s, { facing }) })),
-    ],
+    mates: [{ at: wheel, state: block('create:large_water_wheel', { axis, extension: 'false' }) }, ...ring.filter((m) => key(m.at) !== key(ZERO))],
   }
 }
 
@@ -395,13 +443,13 @@ function aroundOf(s: BlockState, dataVersion: number): Around {
   if (/_door$/.test(path)) {
     const lower = p.half === 'lower'
     const mate: Mate = { at: [0, lower ? 1 : -1, 0], state: same(s, { half: lower ? 'upper' : 'lower' }) }
-    return lower ? { solid: ['down'], mates: [mate] } : { mates: [mate, { at: [0, -2, 0], state: CASING }] }
+    return { ...powered, ...(lower ? { solid: ['down'], mates: [mate] } : { mates: [mate, { at: [0, -2, 0], state: CASING }] }) }
   }
+  if (/_trapdoor$/.test(path)) return powered
+  if (/_pillar$/.test(path)) return pillarAround(s)
   if (/_ladder$/.test(path)) return { solid: [oppositeDirection(facingOf(s))] }
-  if (/_scaffolding$/.test(path)) {
-    if (p.bottom === 'false') return { solid: ['down'] }
-    return { self: { distance: '1' }, mates: [{ at: [1, 0, 0], state: same(s, { bottom: 'false', distance: '0', ...W }) }, { at: [1, -1, 0], state: CASING }] }
-  }
+  // bottom は、下に支えも同じ足場もないときに true。distance は、金属の足場では計算し直されない（MetalScaffoldingBlock.tick が空）
+  if (/_scaffolding$/.test(path)) return p.bottom === 'false' ? { solid: ['down'] } : {}
   switch (path) {
     case 'fluid_tank':
     case 'creative_fluid_tank':
@@ -429,10 +477,11 @@ function aroundOf(s: BlockState, dataVersion: number): Around {
       const panel = nbt.compound({ Timer: nbt.int(0), Freq: nbt.intArray([1, 2, 3, 4]) })
       return { solid: [attachedFace(s)], ...powered, nbt: nbt.compound({ top_left: panel }) }
     }
-    case 'controller_rail': {
-      const up = /^ascending_(\w+)$/.exec(p.shape!)?.[1]
-      return { solid: up && isDirection(up) ? ['down', up] : ['down'] }
-    }
+    case 'controller_rail':
+      return controllerRailAround(s)
+    case 'honey':
+    case 'chocolate':
+      return flowAround(s)
     case 'cart_assembler':
     case 'redstone_requester':
     case 'track_signal':
@@ -476,12 +525,16 @@ function aroundOf(s: BlockState, dataVersion: number): Around {
       if (p.shape === 'double_connected') mates.push({ at: [0, 1, 0], state: same(s, { shape: 'single' }) })
       return { mates }
     }
-    case 'metal_girder': {
-      const arms: Mate[] = []
-      if (yes(s, 'x')) arms.push({ at: [1, 0, 0], state: same(s, { x: 'true', z: 'false', axis: 'y', ...W }) })
-      if (yes(s, 'z')) arms.push({ at: [0, 0, 1], state: same(s, { x: 'false', z: 'true', axis: 'y', ...W }) })
-      return { mates: arms }
-    }
+    case 'metal_girder':
+      // 軸でない向きの x・z と top・bottom は、その向きに面のそろったブロックがなければ false に戻る（GirderBlock.updateShape）
+      return {
+        solid: [
+          ...(yes(s, 'x') && p.axis !== 'x' ? (['east'] as const) : []),
+          ...(yes(s, 'z') && p.axis !== 'z' ? (['south'] as const) : []),
+          ...(yes(s, 'top') && p.axis !== 'y' ? (['up'] as const) : []),
+          ...(yes(s, 'bottom') && p.axis !== 'y' ? (['down'] as const) : []),
+        ],
+      }
     case 'elevator_contact': {
       // powering は、向かい合う接点があるときに立つ。powered は、隣の信号
       const facing = facingOf(s)
@@ -745,7 +798,7 @@ export function inertStateRig(state: BlockState, dataVersion: number, n: number)
   const reason = inertStateReason(state)
   if (reason !== null) return reason
   const around = aroundOf(state, dataVersion)
-  const s = same(placedState(state), around.self ?? {})
+  const s = placedState(state)
   const turn = turnPart(s, around, n)
   const item = itemPart(s, around)
   const water = waterPart(s, around, n, dataVersion)
@@ -783,6 +836,34 @@ export function inertStateRig(state: BlockState, dataVersion: number, n: number)
   }
 }
 
+/** 柱のない形（up=false）が残らない塀の理由。残るなら null。塀はどれも WallBlock の決まり */
+function wallPostReason(s: BlockState): string | null {
+  const { up, north, east, south, west } = s.properties
+  if (up !== 'false') return null
+  const straight = (a?: string, b?: string): boolean => (a === 'none') === (b === 'none')
+  if (!straight(north, south) || !straight(east, west) || [north, east, south, west].every((v) => v === 'none')) {
+    return '向かい合う面のつながりがそろわない塀と、つながりのない塀には、必ず柱が立つ（WallBlock.shouldRaisePost）'
+  }
+  if ([north, east, south, west].includes('tall') && !(north === 'tall' && south === 'tall') && !(east === 'tall' && west === 'tall')) {
+    return '面を高くするブロックは真ん中も覆うので、向かい合う2面が高くなければ柱が立つ（WallBlock.shouldRaisePost）'
+  }
+  return null
+}
+
+/** 鉄骨の、残らない状態の理由。残るなら null（GirderBlock.updateShape・updateVerticalProperty） */
+function girderReason(s: BlockState): string | null {
+  const { axis, top, bottom } = s.properties
+  if (axis === 'y') return top === 'true' && bottom === 'true' ? null : '縦の鉄骨（axis=y）は、まわりが変わると top と bottom が true になる（GirderBlock.updateVerticalProperty）'
+  return s.properties[axis!] === 'true' ? null : '横の鉄骨は、まわりが変わると、axis と同じ名前の項目（x か z）が true になる（GirderBlock.updateState）'
+}
+
+/** ハチミツとチョコレートの、置いても残らない段の理由。残るなら null（FlowingFluid.getNewLiquid） */
+function flowReason(s: BlockState): string | null {
+  const level = Number(s.properties.level)
+  if (level > 8) return '落ちる流れは、いつも 8 になる。9〜15 はゲームが作らず、置いても次の計算で変わる（FlowingFluid.getNewLiquid）'
+  return level % 2 === 1 ? '1ブロック流れるごとに2段ずつ減る液体なので、水源から流れる段は 2・4・6 だけ。奇数の段は、置いても次の計算で変わる（FlowingFluid.getNewLiquid）' : null
+}
+
 /** アドオンの、ゲームに残せない状態か、計算で扱わないブロックの理由。残せるなら null */
 function addonStateReason(s: BlockState): string | null {
   const p = s.properties
@@ -790,16 +871,7 @@ function addonStateReason(s: BlockState): string | null {
   if (s.id.toString() === 'createaddition:tesla_coil' && yes(s, 'powered')) {
     return '物を充電している間だけ true。残り時間（poweredTimer）は保存されないので、読み込むと false に戻る（TeslaCoilBlockEntity）'
   }
-  if (s.id.toString() === 'copycats:copycat_wall') {
-    const [n, e, south, w] = [p.north, p.east, p.south, p.west]
-    const straight = (a?: string, b?: string): boolean => (a === 'none') === (b === 'none')
-    if (p.up === 'false' && (!straight(n, south) || !straight(e, w) || [n, e, south, w].every((v) => v === 'none'))) {
-      return '向かい合う面のつながりがそろわない塀と、つながりのない塀には、必ず柱が立つ（WallBlock.shouldRaisePost）'
-    }
-    if (p.up === 'false' && [n, e, south, w].includes('tall') && !(n === 'tall' && south === 'tall') && !(e === 'tall' && w === 'tall')) {
-      return '面を高くするブロックは真ん中も覆うので、向かい合う2面が高くなければ柱が立つ（WallBlock.shouldRaisePost）'
-    }
-  }
+  if (s.id.toString() === 'copycats:copycat_wall') return wallPostReason(s)
   if (p.level !== undefined && p.level !== '0') return '流れている液体の段（1〜15）。水源との位置で決まる。計算は、水源（0）かどうかだけを見る'
   return null
 }
@@ -818,5 +890,8 @@ function inertStateReason(s: BlockState): string | null {
   if (path === 'pulse_timer' && yes(s, 'powered') && yes(s, 'powering')) {
     return '信号が入ると、次の tick に powering=false になる（PulseTimerBlockEntity.updateState）'
   }
+  if (/_wall$/.test(path)) return wallPostReason(s)
+  if (path === 'metal_girder') return girderReason(s)
+  if (path === 'honey' || path === 'chocolate') return flowReason(s)
   return tankLightReason(s)
 }

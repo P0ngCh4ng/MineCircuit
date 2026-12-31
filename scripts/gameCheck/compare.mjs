@@ -13,10 +13,11 @@ export function rigGrid(rigs) {
 
 /**
  * 確かめる状態（'create:belt[facing=east,…]'）が、ゲームに置いたあとも残っているか。残っていないものを返す。
- * ゲームが状態を変えると、違う状態を比べたことになる。held は、その状態のブロックがあった状態の集まり
+ * ゲームが状態を変えると、違う状態を比べたことになる。held は、状態が残っていた場所の番号（states の何番目か）の集まり。
+ * 同じ状態を何か所かに置く試験台があるので、名前ではなく番号で見る
  */
 export function lostStates(states, held) {
-  return states.filter((s) => !held.has(s))
+  return states.filter((_, k) => !held.has(k))
 }
 
 /**
