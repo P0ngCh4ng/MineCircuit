@@ -33,7 +33,7 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | CobbleGen | `cobblegen` | 5.3.4-BETA | [cobblegen.md](cobblegen.md)（実装済み。まだ完了ではない） |
 | Farmer's Delight | `farmersdelight` | 1.18.2-1.2.5 | [farmers-delight.md](farmers-delight.md)（実装済み。まだ完了ではない） |
 | More Fluid Cans | `morefluidcans` | 1.0.2 | [create-throughput.md](create-throughput.md) の `TP-FLUID-CAN`（実装済み。まだ完了ではない）。ブロックはない |
-| Astral Additions | `astraladditions` | 1.5.4 | [astral-additions.md](astral-additions.md)（実装済み。ゲームとはまだ比べていない） |
+| Astral Additions | `astraladditions` | 1.5.4 | [astral-additions.md](astral-additions.md)（実装済み。まだ完了ではない） |
 | Milk Lib | `milk` | 0.3.2 | 牛乳の液体は、Create の計算が読む（[create-throughput.md](create-throughput.md) の `TP-SPOUT-BUCKET`）。ほかに計算するものはない |
 | KubeJS | `kubejs` | 1802.5.5-build.569 | スクリプトで変えたレシピとタグを読む（実装済み） |
 | KubeJS Create | `kubejs_create` | 1802.2.4-build.23 | 同上 |
