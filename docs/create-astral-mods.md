@@ -8,7 +8,7 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 - ブロックの数は、画面なしのサーバーで起動した Create Astral の登録の一覧から数えた。
 - 「計算しない」は、名前とブロックの一覧を見て決めた。ソースは読んでいない。間違いが見つかったら「これから」に移す。
 
-## 対応したもの（22 個）
+## 対応したもの（23 個）
 
 | Mod | ID | 版 | 内容 |
 | --- | --- | --- | --- |
@@ -31,11 +31,12 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | Packages | `packages` | 3.4 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
 | Project Table Refabricated | `projecttable` | 1.0.3 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
 | CobbleGen | `cobblegen` | 5.3.4-BETA | [cobblegen.md](cobblegen.md)（実装済み。まだ完了ではない） |
+| Farmer's Delight | `farmersdelight` | 1.18.2-1.2.5 | [farmers-delight.md](farmers-delight.md)（実装済み。まだ完了ではない） |
 | KubeJS | `kubejs` | 1802.5.5-build.569 | スクリプトで変えたレシピとタグを読む（実装済み） |
 | KubeJS Create | `kubejs_create` | 1802.2.4-build.23 | 同上 |
 | Compressor | `compressor` | 0.2.0 | 起動のときに足すレシピを読む（実装済み） |
 
-## これから（22 個）
+## これから（21 個）
 
 上から順に進める。MIT などの公開ライセンスの Mod のソースは、公式の置き場所から取り寄せて読んでよい（2026-12-31 に利用者が決めた）。それ以外のライセンスの Mod は、取り寄せる前に毎回利用者に確かめる。
 
@@ -46,23 +47,22 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | 3 | Astral Additions | `astraladditions` | 1.5.4 | 37 | 物の処理（desizer）・ホッパー |
 | 4 | Trash Cans | `trashcans` | 1.0.18 | 4 | 物・液体・電気を消す口 |
 | 5 | Lootr | `lootr` | 0.3.28.65 | 6 | 物の入れ物 |
-| 6 | Farmer's Delight | `farmersdelight` | 1.18.2-1.2.5 | 89 | 加熱の鍋・まな板のレシピ |
-| 7 | Vinery | `vinery` | 1.1.4 | 104 | 加熱・発酵のレシピ |
-| 8 | Drink Beer | `drinkbeer` | 3.2.0 | 42 | 醸造の樽 |
-| 9 | Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | 33 | 台所の入れ物と炉のつながり |
-| 10 | CC: Restitched | `computercraft` | 1.100.8 | 15 | コンピューターとモデムのつながり。プログラムの動きは計算できない |
-| 11 | CC:C Bridge | `cccbridge` | v1.5.1-fabric | 5 | Create とコンピューターをつなぐブロック |
-| 12 | Peripheralium | `peripheralium` | 0.4.22-1.18.2 | 1 | コンピューターの部品 |
-| 13 | Unlimited Peripheral Works | `peripheralworks` | 0.2.9 | 0 | コンピューターの部品 |
-| 14 | Phonos | `phonos` | 0.3+1.18.2 | 0 | 音のブロックの配線 |
-| 15 | Catwalks Inc. | `catwalksinc` | 1.3.0 | 14 | 赤石を使うブロックがあるか確かめる |
-| 16 | Create: Steam 'n Rails | `railways` | 1.4.8+fabric-mc1.18.2 | 88 | 回るブロックはない。線路の種類を確かめる |
-| 17 | Milk Lib | `milk` | 0.3.2 | 2 | 液体のブロックだけか確かめる |
-| 18 | More Fluid Cans | `morefluidcans` | 1.0.2 | 0 | 入れ物の液体のレシピを確かめる |
-| 19 | Campanion | `campanion` | 3.0.3 | 85 | 持ち運びの入れ物などを確かめる |
-| 20 | Doodads | `doodads` | 0.1.2-1.18.2 | 7 | ブロックの働きを確かめる |
-| 21 | st'ructure tools | `buildinggadgets` | 1.0.22 | 7 | 置くための道具。ブロックの働きを確かめる |
-| 22 | FTB Quests | `ftbquests` | 1802.3.15-build.298 | 10 | 物を入れるブロックを確かめる |
+| 6 | Vinery | `vinery` | 1.1.4 | 104 | 加熱・発酵のレシピ |
+| 7 | Drink Beer | `drinkbeer` | 3.2.0 | 42 | 醸造の樽 |
+| 8 | Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | 33 | 台所の入れ物と炉のつながり |
+| 9 | CC: Restitched | `computercraft` | 1.100.8 | 15 | コンピューターとモデムのつながり。プログラムの動きは計算できない |
+| 10 | CC:C Bridge | `cccbridge` | v1.5.1-fabric | 5 | Create とコンピューターをつなぐブロック |
+| 11 | Peripheralium | `peripheralium` | 0.4.22-1.18.2 | 1 | コンピューターの部品 |
+| 12 | Unlimited Peripheral Works | `peripheralworks` | 0.2.9 | 0 | コンピューターの部品 |
+| 13 | Phonos | `phonos` | 0.3+1.18.2 | 0 | 音のブロックの配線 |
+| 14 | Catwalks Inc. | `catwalksinc` | 1.3.0 | 14 | 赤石を使うブロックがあるか確かめる |
+| 15 | Create: Steam 'n Rails | `railways` | 1.4.8+fabric-mc1.18.2 | 88 | 回るブロックはない。線路の種類を確かめる |
+| 16 | Milk Lib | `milk` | 0.3.2 | 2 | 液体のブロックだけか確かめる |
+| 17 | More Fluid Cans | `morefluidcans` | 1.0.2 | 0 | 入れ物の液体のレシピを確かめる |
+| 18 | Campanion | `campanion` | 3.0.3 | 85 | 持ち運びの入れ物などを確かめる |
+| 19 | Doodads | `doodads` | 0.1.2-1.18.2 | 7 | ブロックの働きを確かめる |
+| 20 | st'ructure tools | `buildinggadgets` | 1.0.22 | 7 | 置くための道具。ブロックの働きを確かめる |
+| 21 | FTB Quests | `ftbquests` | 1802.3.15-build.298 | 10 | 物を入れるブロックを確かめる |
 
 ## 計算しないもの：働きのないブロックだけ（21 個）
 

@@ -67,6 +67,10 @@ export interface ProcessingRecipe {
   readonly molten?: MoltenRecipe
   /** 物を砕いて、確率でいろいろな物を出すレシピ（Extractinator）だけが持つ。items・tags・results は空（docs/extractinator.md「レシピ」） */
   readonly loot?: LootRecipe
+  /** できた物をよそう入れ物の ID（Farmer's Delight の調理鍋）。書いてあるものだけが持つ（docs/farmers-delight.md「レシピ」） */
+  readonly servedIn?: string
+  /** 使う道具（Farmer's Delight のまな板）だけが持つ */
+  readonly tool?: CraftingIngredient
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
   readonly conditions?: Readonly<Record<string, unknown>>
   /** `forge:conditional` の包みに書いた条件（なければ空）。包みの中のレシピだけが持つ */

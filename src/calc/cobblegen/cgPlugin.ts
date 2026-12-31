@@ -72,6 +72,7 @@ export async function runCobbleGen(bp: Blueprint, ctx: CalcContext): Promise<Cal
     log.add('溶岩と水は、設計図の外からは入らず、ブロックは壊されるまで変わらないとみなした')
     if (heightsOf(rules).length > 1) log.add('できるブロックは、置いた高さで変わる。設計図からは高さが分からないので、高さごとに出した')
   }
+  if (spots.size > 0 && ctx.pack?.hasNamespace('ad_astra')) log.add('Ad Astra が酸素のない場所とするディメンション（エンドなど）では、置いた水が消えることがある。計算では、水が残るとみなした')
   if (cut) log.add('溶岩と水が多いので、固まる所を全部は調べていない')
   return { summary: repeating > 0 ? [value('溶岩が固まる所', `${repeating} か所`)] : [], issues, probes, assumptions: log.list() }
 }

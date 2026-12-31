@@ -8,6 +8,7 @@ import { COMPRESSOR_RECIPES } from './compressorRecipes'
 import { CREATE_RECIPES } from './createRecipes'
 import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
 import { EXTRACTINATOR_RECIPES } from './extractinatorRecipes'
+import { FARMERS_DELIGHT_RECIPES } from './farmersDelightRecipes'
 import { HEPHAESTUS_RECIPES } from './hephaestusRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
 import { TECH_REBORN_RECIPES } from './techRebornRecipes'
@@ -39,6 +40,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   ASTRAL_GENERATORS_RECIPES,
   HEPHAESTUS_RECIPES,
   EXTRACTINATOR_RECIPES,
+  FARMERS_DELIGHT_RECIPES,
 ]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))

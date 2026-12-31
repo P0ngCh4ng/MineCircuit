@@ -20,6 +20,8 @@ import { ESTROGEN_KINETICS } from './estrogen/estrogenKinetics'
 import { extendedDrawersPlugin } from './extendeddrawers/edPlugin'
 import { EXTENDED_DRAWERS_TRANSPORT } from './extendeddrawers/edTransport'
 import { extractinatorPlugin } from './extractinator/exPlugin'
+import { farmersDelightPlugin } from './farmersdelight/fdPlugin'
+import { FARMERS_DELIGHT_TRANSPORT } from './farmersdelight/fdTransport'
 import { hephaestusPlugin } from './hephaestus/hpPlugin'
 import { PluginRegistry } from './pluginRegistry'
 import { techRebornPlugin } from './techreborn/trPlugin'
@@ -30,7 +32,7 @@ import { techRebornPlugin } from './techreborn/trPlugin'
  * Custom Machinery の機械も、応力を使うレシピに回転数が要るので後に置く（#363）
  */
 export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
-  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT]),
+  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, FARMERS_DELIGHT_TRANSPORT]),
   createAdditionPowerPlugin,
   customMachineryPlugin,
   ae2Plugin,
@@ -41,6 +43,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   extendedDrawersPlugin,
   containersPlugin,
   cobbleGenPlugin,
+  farmersDelightPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {
