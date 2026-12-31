@@ -16,6 +16,7 @@ const GROUPS: readonly (readonly [string, RegExp])[] = [
   ['アドオンと Custom Machinery（CA・AD・CM）', /^(CA|AD|CM)-/],
   ['AE2（AE）', /^AE-/],
   ['TechReborn（TR）', /^TR-/],
+  ['Astral Generators（AG）', /^AG-/],
   ['合計', /^/],
 ]
 

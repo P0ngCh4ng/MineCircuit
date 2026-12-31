@@ -10,10 +10,10 @@ import { ALL_RULES as RULES } from './ruleEffects'
 import { RULES as CREATE_RULES } from './rules'
 
 const ROOT = process.cwd()
-/** 書類では `ST-…`・`TP-…`・`TF-…`・`PL-…`・`CA-…`・`AD-…`・`CM-…`・`AE-…`・`TR-…` の形で規則を書く */
-const DOC_ID = /`((?:ST|TP|TF|PL|CA|AD|CM|AE|TR)-[A-Z0-9]+(?:-[A-Z0-9]+)*)`/g
-/** テストの名前では [ST-…] の形で書く。表で回すテストは、行のデータに 'ST-…' の形で書いて名前に入れる（TP-・TF-・PL-・CA-・AD-・CM-・AE-・TR- も同じ） */
-const TEST_ID = /(?:\[|')((?:ST|TP|TF|PL|CA|AD|CM|AE|TR)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\]|')/g
+/** 書類では `ST-…`・`TP-…`・`TF-…`・`PL-…`・`CA-…`・`AD-…`・`CM-…`・`AE-…`・`TR-…`・`AG-…` の形で規則を書く */
+const DOC_ID = /`((?:ST|TP|TF|PL|CA|AD|CM|AE|TR|AG)-[A-Z0-9]+(?:-[A-Z0-9]+)*)`/g
+/** テストの名前では [ST-…] の形で書く。表で回すテストは、行のデータに 'ST-…' の形で書いて名前に入れる（TP-・TF-・PL-・CA-・AD-・CM-・AE-・TR-・AG- も同じ） */
+const TEST_ID = /(?:\[|')((?:ST|TP|TF|PL|CA|AD|CM|AE|TR|AG)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\]|')/g
 
 function testFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

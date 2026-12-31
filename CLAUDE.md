@@ -15,6 +15,7 @@
 | [docs/custom-machinery.md](docs/custom-machinery.md) | Custom Machinery の機械（Create Astral 独自の機械）の計算の規則。レシピ、周りの形、応力 |
 | [docs/ae2.md](docs/ae2.md) | AE2 のネットワークの計算の規則。つながり、チャンネル、電力、ゲームとの比べ方 |
 | [docs/techreborn.md](docs/techreborn.md) | TechReborn と GearReborn の電気と機械の計算の規則。発電機、電線、レシピ、組み立てる機械、ゲームとの比べ方 |
+| [docs/astral-generators.md](docs/astral-generators.md) | Astral Generators の機械の計算の規則。組み立てる形、ボイラー、蒸気タービン、組立機、レゾリス |
 | [docs/create-astral-mods.md](docs/create-astral-mods.md) | Create Astral の全部の Mod の一覧。対応したもの、これから、計算しないものと理由 |
 | [docs/verification.md](docs/verification.md) | 機能を「完了」と呼ぶ基準と、計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
 | [docs/create-verification.md](docs/create-verification.md) | Create の計算の確かめ方。対象の版、一覧の置き場所、試験台、今の状態 |

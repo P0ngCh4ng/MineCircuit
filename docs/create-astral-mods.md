@@ -8,7 +8,7 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 - ブロックの数は、画面なしのサーバーで起動した Create Astral の登録の一覧から数えた。
 - 「計算しない」は、名前とブロックの一覧を見て決めた。ソースは読んでいない。間違いが見つかったら「これから」に移す。
 
-## 対応したもの（14 個）
+## 対応したもの（15 個）
 
 | Mod | ID | 版 | 内容 |
 | --- | --- | --- | --- |
@@ -23,46 +23,46 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | Applied Energistics 2 | `ae2` | 11.7.6 | [ae2.md](ae2.md)（チャンネルと電力を実装済み。まだ完了ではない） |
 | Tech Reborn | `techreborn` | 5.2.1 | [techreborn.md](techreborn.md)（電気と機械を実装済み。まだ完了ではない） |
 | Gear Reborn | `gearreborn` | 1.18.2-0.1.14 | 同上。足すのはレシピ |
+| Astral Generators | `astralgenerators` | 2.0.0-alpha5 | [astral-generators.md](astral-generators.md)（実装済み。ゲームとはまだ比べていない） |
 | KubeJS | `kubejs` | 1802.5.5-build.569 | スクリプトで変えたレシピとタグを読む（実装済み） |
 | KubeJS Create | `kubejs_create` | 1802.2.4-build.23 | 同上 |
 | Compressor | `compressor` | 0.2.0 | 起動のときに足すレシピを読む（実装済み） |
 
-## これから（30 個）
+## これから（29 個）
 
 上から順に進める。MIT などの公開ライセンスの Mod のソースは、公式の置き場所から取り寄せて読んでよい（2026-12-31 に利用者が決めた）。それ以外のライセンスの Mod は、取り寄せる前に毎回利用者に確かめる。
 
 | 順 | Mod | ID | 版 | ブロック | 見るもの |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Ad Astra | `ad_astra` | 1.0.9 | 277 | 発電・電線・液体のパイプ・機械・酸素 |
-| 2 | Astral Generators | `astralgenerators` | 2.0.0-alpha5 | 41 | ボイラー・蒸気タービンなどの複数ブロックの機械 |
-| 3 | Hephaestus | `tconstruct` | 1.18.2-3.5.2.312 | 372 | 溶鉱炉・鋳造・合金 |
-| 4 | Yttr | `yttr` | 7.626+1.18.2 | 140 | 遠心分離機・配線・ホッパー類 |
-| 5 | Extractinator | `extractinator` | 2.0.1 | 3 | 物の処理 |
-| 6 | Astral Additions | `astraladditions` | 1.5.4 | 37 | 物の処理（desizer）・ホッパー |
-| 7 | Extended Drawers | `extended_drawers` | 1.3.7+mc.1.18.2 | 6 | 物の入れ物とそのつながり |
-| 8 | CobbleGen | `cobblegen` | 5.3.4-BETA | 0 | 丸石を作る組み合わせを変える |
-| 9 | Trash Cans | `trashcans` | 1.0.18 | 4 | 物・液体・電気を消す口 |
-| 10 | Reinforced Chests | `reinfchest` | 2.2.0+1.18 | 5 | 物の入れ物 |
-| 11 | Packages | `packages` | 3.4 | 2 | 物の入れ物 |
-| 12 | Lootr | `lootr` | 0.3.28.65 | 6 | 物の入れ物 |
-| 13 | Farmer's Delight | `farmersdelight` | 1.18.2-1.2.5 | 89 | 加熱の鍋・まな板のレシピ |
-| 14 | Vinery | `vinery` | 1.1.4 | 104 | 加熱・発酵のレシピ |
-| 15 | Drink Beer | `drinkbeer` | 3.2.0 | 42 | 醸造の樽 |
-| 16 | Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | 33 | 台所の入れ物と炉のつながり |
-| 17 | CC: Restitched | `computercraft` | 1.100.8 | 15 | コンピューターとモデムのつながり。プログラムの動きは計算できない |
-| 18 | CC:C Bridge | `cccbridge` | v1.5.1-fabric | 5 | Create とコンピューターをつなぐブロック |
-| 19 | Peripheralium | `peripheralium` | 0.4.22-1.18.2 | 1 | コンピューターの部品 |
-| 20 | Unlimited Peripheral Works | `peripheralworks` | 0.2.9 | 0 | コンピューターの部品 |
-| 21 | Phonos | `phonos` | 0.3+1.18.2 | 0 | 音のブロックの配線 |
-| 22 | Catwalks Inc. | `catwalksinc` | 1.3.0 | 14 | 赤石を使うブロックがあるか確かめる |
-| 23 | Create: Steam 'n Rails | `railways` | 1.4.8+fabric-mc1.18.2 | 88 | 回るブロックはない。線路の種類を確かめる |
-| 24 | Milk Lib | `milk` | 0.3.2 | 2 | 液体のブロックだけか確かめる |
-| 25 | More Fluid Cans | `morefluidcans` | 1.0.2 | 0 | 入れ物の液体のレシピを確かめる |
-| 26 | Project Table Refabricated | `projecttable` | 1.0.3 | 1 | 物の入れ物 |
-| 27 | Campanion | `campanion` | 3.0.3 | 85 | 持ち運びの入れ物などを確かめる |
-| 28 | Doodads | `doodads` | 0.1.2-1.18.2 | 7 | ブロックの働きを確かめる |
-| 29 | st'ructure tools | `buildinggadgets` | 1.0.22 | 7 | 置くための道具。ブロックの働きを確かめる |
-| 30 | FTB Quests | `ftbquests` | 1802.3.15-build.298 | 10 | 物を入れるブロックを確かめる |
+| 2 | Hephaestus | `tconstruct` | 1.18.2-3.5.2.312 | 372 | 溶鉱炉・鋳造・合金 |
+| 3 | Yttr | `yttr` | 7.626+1.18.2 | 140 | 遠心分離機・配線・ホッパー類 |
+| 4 | Extractinator | `extractinator` | 2.0.1 | 3 | 物の処理 |
+| 5 | Astral Additions | `astraladditions` | 1.5.4 | 37 | 物の処理（desizer）・ホッパー |
+| 6 | Extended Drawers | `extended_drawers` | 1.3.7+mc.1.18.2 | 6 | 物の入れ物とそのつながり |
+| 7 | CobbleGen | `cobblegen` | 5.3.4-BETA | 0 | 丸石を作る組み合わせを変える |
+| 8 | Trash Cans | `trashcans` | 1.0.18 | 4 | 物・液体・電気を消す口 |
+| 9 | Reinforced Chests | `reinfchest` | 2.2.0+1.18 | 5 | 物の入れ物 |
+| 10 | Packages | `packages` | 3.4 | 2 | 物の入れ物 |
+| 11 | Lootr | `lootr` | 0.3.28.65 | 6 | 物の入れ物 |
+| 12 | Farmer's Delight | `farmersdelight` | 1.18.2-1.2.5 | 89 | 加熱の鍋・まな板のレシピ |
+| 13 | Vinery | `vinery` | 1.1.4 | 104 | 加熱・発酵のレシピ |
+| 14 | Drink Beer | `drinkbeer` | 3.2.0 | 42 | 醸造の樽 |
+| 15 | Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | 33 | 台所の入れ物と炉のつながり |
+| 16 | CC: Restitched | `computercraft` | 1.100.8 | 15 | コンピューターとモデムのつながり。プログラムの動きは計算できない |
+| 17 | CC:C Bridge | `cccbridge` | v1.5.1-fabric | 5 | Create とコンピューターをつなぐブロック |
+| 18 | Peripheralium | `peripheralium` | 0.4.22-1.18.2 | 1 | コンピューターの部品 |
+| 19 | Unlimited Peripheral Works | `peripheralworks` | 0.2.9 | 0 | コンピューターの部品 |
+| 20 | Phonos | `phonos` | 0.3+1.18.2 | 0 | 音のブロックの配線 |
+| 21 | Catwalks Inc. | `catwalksinc` | 1.3.0 | 14 | 赤石を使うブロックがあるか確かめる |
+| 22 | Create: Steam 'n Rails | `railways` | 1.4.8+fabric-mc1.18.2 | 88 | 回るブロックはない。線路の種類を確かめる |
+| 23 | Milk Lib | `milk` | 0.3.2 | 2 | 液体のブロックだけか確かめる |
+| 24 | More Fluid Cans | `morefluidcans` | 1.0.2 | 0 | 入れ物の液体のレシピを確かめる |
+| 25 | Project Table Refabricated | `projecttable` | 1.0.3 | 1 | 物の入れ物 |
+| 26 | Campanion | `campanion` | 3.0.3 | 85 | 持ち運びの入れ物などを確かめる |
+| 27 | Doodads | `doodads` | 0.1.2-1.18.2 | 7 | ブロックの働きを確かめる |
+| 28 | st'ructure tools | `buildinggadgets` | 1.0.22 | 7 | 置くための道具。ブロックの働きを確かめる |
+| 29 | FTB Quests | `ftbquests` | 1802.3.15-build.298 | 10 | 物を入れるブロックを確かめる |
 
 ## 計算しないもの：働きのないブロックだけ（21 個）
 

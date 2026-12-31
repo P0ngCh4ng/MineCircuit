@@ -4,6 +4,7 @@
 
 import { ae2Plugin } from './ae2/ae2Plugin'
 import type { CalcPlugin } from './calcPlugin'
+import { astralGeneratorsPlugin } from './astralgenerators/agPlugin'
 import { COPYCATS_KINETICS } from './copycats/copycatsKinetics'
 import { createStressPlugin } from './create/createStressPlugin'
 import { CREATE_ADDITION_KINETICS } from './createaddition/createAdditionKinetics'
@@ -27,6 +28,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   customMachineryPlugin,
   ae2Plugin,
   techRebornPlugin,
+  astralGeneratorsPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {
