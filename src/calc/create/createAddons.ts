@@ -92,6 +92,18 @@ export interface CreateAddonContact {
   readonly keepsItems?: boolean
 }
 
+/** 入れ物に入れた物の行き先（ED-PORTS） */
+export interface CreateAddonItemRoute {
+  /** 取り出せる位置 */
+  readonly outlets: readonly Vec3[]
+  /** 受け取らない理由。省略は受け取る */
+  readonly refused?: string
+  /** フィルターのないファンネル・シュートでは、この位置から取り出せない理由（ED-FIRST）。省略は取り出せる */
+  readonly needsFilter?: string
+  /** 入れるときに仮定に載せること */
+  readonly notes: readonly string[]
+}
+
 /** Modpack を読んだあとの表 */
 export interface CreateAddonKineticTable {
   /** 表を作るときに仮定したこと（設定ファイルがないので内蔵の初期値を使った、など） */
@@ -112,6 +124,8 @@ export interface CreateAddonKineticTable {
   contact?(state: BlockState): CreateAddonContact | null
   /** 離れていても中身を共有する入れ物なら、種類と、同じなら共有する文字列（#364。Ender Transmission の送信機） */
   sharedStorage?(state: BlockState, be: RawNbt | null): { readonly kind: SharedStorageKind; readonly key: string } | null
+  /** pos の入れ物に入れた item の行き先（Extended Drawers のドロワー）。省略・null は、その入れ物だけに入る */
+  itemRoute?(pos: Vec3, item: string): CreateAddonItemRoute | null
   /** 物を処理する機械なら、その規則（#364） */
   itemMachine?(state: BlockState): CreateAddonItemMachine | null
   /** 液体を処理する機械なら、その規則（#364） */
@@ -122,6 +136,8 @@ export interface CreateAddonKineticTable {
 export interface CreateKineticAddon {
   /** アドオンの namespace（'createaddition'）。この namespace のブロックは表に聞く */
   readonly namespace: string
+  /** 回るブロックを足さない Mod。このブロックだけの設計図では、Create の計算を動かさない。省略は動かす */
+  readonly passive?: boolean
   /** Modpack（なければ null）と設計図から表を作る。設定ファイルを読むので非同期。設計図は版（DataVersion）を見るのに使う */
   load(pack: CalcModpack | null, bp: Blueprint): Promise<CreateAddonKineticTable>
   /** 範囲を回す・反転するときの、このアドオンだけの規則（#362）。共通の規則（facing・axis）でよいなら持たない */

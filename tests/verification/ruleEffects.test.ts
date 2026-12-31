@@ -19,6 +19,7 @@ const GROUPS: readonly (readonly [string, RegExp])[] = [
   ['Astral Generators（AG）', /^AG-/],
   ['Hephaestus（HP）', /^HP-/],
   ['Extractinator（EX）', /^EX-/],
+  ['Extended Drawers（ED）', /^ED-/],
   ['合計', /^/],
 ]
 

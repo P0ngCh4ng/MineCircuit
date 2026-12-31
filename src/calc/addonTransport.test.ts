@@ -1,6 +1,7 @@
 // アドオンを通る物・液体・熱（docs/create-addons.md。#364）。Create の通り道の計算に、本物のアドオンの表をつないで確かめる。
 import { describe, expect, it } from 'vitest'
 import { blueprintFixture, type BlueprintFixture } from '../../tests/fixtures/blueprintFixture'
+import { connector, controller, drawer, shadow, type SlotSpec } from '../../tests/fixtures/extendeddrawers/edRigs'
 import { nbt, type NbtCompound } from '../domain/nbt'
 import type { Vec3 } from '../domain/vec3'
 import { readRecipe, type ProcessingRecipe, type RecipeBook } from '../io/modpack/recipes'
@@ -17,10 +18,11 @@ import { CREATE_ADDITION_KINETICS } from './createaddition/createAdditionKinetic
 import { BIG_CANNONS_KINETICS } from './createbigcannons/bigCannonsKinetics'
 import { ENDER_TRANSMISSION_KINETICS } from './createendertransmission/enderTransmissionKinetics'
 import { ESTROGEN_KINETICS } from './estrogen/estrogenKinetics'
+import { EXTENDED_DRAWERS_TRANSPORT } from './extendeddrawers/edTransport'
 import { runPlugins } from './pluginRegistry'
 import type { VirtualPort } from './virtualPort'
 
-const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS]
+const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT]
 
 const recipe = (id: string, json: Record<string, unknown>): ProcessingRecipe => readRecipe(id, json)!
 const book = (...recipes: ProcessingRecipe[]): RecipeBook => ({ recipes, scriptsChangeRecipes: false, itemTags: {} })
@@ -464,5 +466,50 @@ describe('Create Big Cannons の溶かすふた（#364）', () => {
       .place([1, 0, 0], 'create:depot')
     const { result } = await trace(fx, [port([0, 1, 0], 'x:ingot')], {}, book(melt()))
     expect(sinks(result)).toEqual({ '1,0,0 x:ingot': 0.1 })
+  })
+})
+
+describe('Extended Drawers のドロワー（#453）', () => {
+  const STONE = 'minecraft:stone'
+  const filter = nbt.compound({ Filter: nbt.compound({ id: nbt.string(STONE), Count: nbt.byte(1) }) })
+  /** アクセスポイント（0,1,0）に入れ、つながった x=3 の口 out から取り出す。x=2 がドロワー */
+  const line = (out: (fx: BlueprintFixture, pos: Vec3) => BlueprintFixture, slots: readonly SlotSpec[]) =>
+    out(drawer(connector(controller(blueprintFixture({ size: [5, 2, 1] }), [0, 1, 0]), [1, 1, 0]), [2, 1, 0], 'double', slots), [3, 1, 0])
+  const shadowOut = (fx: BlueprintFixture, pos: Vec3) => shadow(fx, pos, STONE)
+  const pull = (fx: BlueprintFixture, id = 'andesite_funnel', data?: NbtCompound) => fx.place([4, 1, 0], `create:${id}`, FUNNEL, data).place([4, 0, 0], 'create:depot')
+  const go = (fx: BlueprintFixture, item = STONE, pos: Vec3 = [0, 1, 0]) => trace(fx, [port(pos, item)], {}, null)
+  const notesAt = (r: ItemPathResult, pos: string) => at(r, pos)?.notes.join() ?? ''
+
+  it('[ED-PORTS] アクセスポイントに入った物は、つながった口のファンネルから取り出せる', async () => {
+    const { result } = await go(pull(line(controller, [{ item: STONE, amount: 1 }])))
+    expect(sinks(result)).toEqual({ '4,0,0 minecraft:stone': 0.1 })
+    const free = await go(pull(line(controller, [])))
+    expect(sinks(free.result)).toEqual({ '4,0,0 minecraft:stone': 0.1 })
+    const two = await go(drawer(line(controller, []), [4, 1, 0], 'single', []))
+    expect(two.notes.join()).toContain('空いた枠のある 2 台のどれに入るかは決まらない')
+  })
+
+  it('[ED-PORTS] 入る枠がない物とコネクターは、物を受け取らない', async () => {
+    const full = await go(line(controller, [{ item: 'minecraft:dirt', amount: 1 }, { item: 'minecraft:sand', amount: 1 }]))
+    expect(full.notes.join()).toContain('minecraft:stone の入った枠も、空いた枠もない')
+    expect((await go(line(controller, []), STONE, [1, 1, 0])).notes.join()).toContain('入れ物でない')
+  })
+
+  it('[ED-FIRST] シャドウドロワーの物より先に別の物があれば、フィルターのないファンネル・シュートは取り出せない', async () => {
+    const second = [{ item: 'minecraft:dirt', amount: 1 }, { item: STONE, amount: 1 }]
+    expect(sinks((await go(pull(line(shadowOut, [...second].reverse())))).result)).toEqual({ '4,0,0 minecraft:stone': 0.1 })
+    const stuck = await go(pull(line(shadowOut, second)))
+    expect(sinks(stuck.result)).toEqual({ '0,1,0 minecraft:stone': 0.1 })
+    expect(notesAt(stuck.result, '4,1,0')).toContain('minecraft:stone のフィルターを付けると取り出せる')
+    expect(sinks((await go(pull(line(shadowOut, second), 'brass_funnel', filter))).result)).toEqual({ '4,0,0 minecraft:stone': 0.1 })
+    const chute = await go(line(shadowOut, second).place([3, 0, 0], 'create:chute', { facing: 'down', shape: 'normal' }))
+    expect(sinks(chute.result)).toEqual({ '0,1,0 minecraft:stone': 0.1 })
+    const belt = await go(line(shadowOut, second).place([4, 1, 0], 'create:andesite_belt_funnel', { facing: 'east', shape: 'pushing', powered: 'false', waterlogged: 'false' }).place([4, 0, 0], 'create:depot'))
+    expect(sinks(belt.result)).toEqual({ '0,1,0 minecraft:stone': 0.1 })
+  })
+
+  it('ドロワーだけの設計図では、Create の計算を動かさない', async () => {
+    const statuses = await runPlugins(createBuiltinRegistry(), line(controller, []).toBlueprint(), null, [], 'saved')
+    expect(statuses).toHaveLength(1)
   })
 })

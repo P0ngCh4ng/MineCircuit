@@ -82,7 +82,7 @@ export function createStressPlugin(addons: readonly CreateKineticAddon[] = []): 
       },
     ],
     supports: (bp: Blueprint, _pack: CalcModpack | null) => 
-      bp.namespaces.has('create') || addons.some((a) => bp.namespaces.has(a.namespace)),
+      bp.namespaces.has('create') || addons.some((a) => !a.passive && bp.namespaces.has(a.namespace)),
     run: (bp: Blueprint, ctx: CalcContext) => runCreateStress(bp, ctx, addons),
     orientForPlacement,
     placementProblem,

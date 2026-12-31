@@ -14,6 +14,8 @@ import { customMachineryPlugin } from './custommachinery/customMachineryPlugin'
 import { CUSTOM_MACHINERY_KINETICS } from './custommachinery/machineKinetics'
 import { ENDER_TRANSMISSION_KINETICS } from './createendertransmission/enderTransmissionKinetics'
 import { ESTROGEN_KINETICS } from './estrogen/estrogenKinetics'
+import { extendedDrawersPlugin } from './extendeddrawers/edPlugin'
+import { EXTENDED_DRAWERS_TRANSPORT } from './extendeddrawers/edTransport'
 import { extractinatorPlugin } from './extractinator/exPlugin'
 import { hephaestusPlugin } from './hephaestus/hpPlugin'
 import { PluginRegistry } from './pluginRegistry'
@@ -25,7 +27,7 @@ import { techRebornPlugin } from './techreborn/trPlugin'
  * Custom Machinery の機械も、応力を使うレシピに回転数が要るので後に置く（#363）
  */
 export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
-  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS]),
+  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS, EXTENDED_DRAWERS_TRANSPORT]),
   createAdditionPowerPlugin,
   customMachineryPlugin,
   ae2Plugin,
@@ -33,6 +35,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   astralGeneratorsPlugin,
   hephaestusPlugin,
   extractinatorPlugin,
+  extendedDrawersPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {
