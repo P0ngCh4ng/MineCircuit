@@ -130,6 +130,8 @@ describe('readRecipe', () => {
       'tconstruct:casting_table',
       'tconstruct:casting_basin',
       'extractinator:extractinating',
+      'farmersdelight:cooking',
+      'farmersdelight:cutting',
     ])
   })
 

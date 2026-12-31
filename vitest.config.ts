@@ -33,6 +33,7 @@ export default mergeConfig(
           'src/calc/extendeddrawers/**/*.ts',
           'src/calc/containers/**/*.ts',
           'src/calc/cobblegen/**/*.ts',
+          'src/calc/farmersdelight/**/*.ts',
           'src/calc/energyFlow.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 

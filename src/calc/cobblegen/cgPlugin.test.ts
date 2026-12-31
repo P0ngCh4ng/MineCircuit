@@ -139,6 +139,12 @@ describe('溶岩が固まる所', () => {
     expect((await loadHardenRules(none)).modded).toBe(false)
   })
 
+  it('[CG-DIMENSION] Ad Astra が入っていれば、水が消えるディメンションがあることを仮定に載せる', async () => {
+    const pack = (names: readonly string[]): CalcModpack => ({ hasNamespace: (n) => names.includes(n), config: async () => null })
+    const noted = async (names: readonly string[]) => (await run(waterGenerator(), pack(names))).notes.some((n) => n.includes('Ad Astra'))
+    expect([await noted(['ad_astra']), await noted([])]).toEqual([true, false])
+  })
+
   it('[CG-ORDER] でたらめに並べた形も、ゲームで比べた結果と同じ', async () => {
     const rules = await loadHardenRules(null)
     const letters: Readonly<Record<string, string>> = { 'minecraft:lava': 'L', 'minecraft:water': 'w', 'minecraft:stone': 'S', 'minecraft:cobblestone': 'C', 'minecraft:obsidian': 'O', 'minecraft:basalt': 'B' }

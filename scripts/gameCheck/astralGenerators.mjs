@@ -36,7 +36,8 @@ const pack = join(server, WORLD, 'datapacks', 'rigs')
 const data = join(pack, 'data', 'rigs')
 for (const dir of ['structures', 'functions', 'recipes']) mkdirSync(join(data, dir), { recursive: true })
 writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: 9, description: 'MineCircuit' } }))
-if (recipe) writeFileSync(join(data, 'recipes', `${recipe.id.split(':')[1]}.json`), JSON.stringify(recipe.json))
+// 足すレシピは、1 つか、その並び
+for (const r of [recipe ?? []].flat()) writeFileSync(join(data, 'recipes', `${r.id.split(':')[1]}.json`), JSON.stringify(r.json))
 for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(data, 'structures', `${r.id}.nbt`))
 
 const nodes = (links) => `[${links.map(([X, Y, Z]) => `{X:${X},Y:${Y},Z:${Z}}`).join(',')}]`
