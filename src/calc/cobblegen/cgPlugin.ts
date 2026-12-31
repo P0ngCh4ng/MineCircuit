@@ -42,6 +42,12 @@ function rows(rules: HardenRules, s: Surroundings): { readonly label: string; re
   )
 }
 
+function hasBlock(bp: Blueprint, id: string): boolean {
+  let found = false
+  for (const r of bp.regions) r.forEachBlock((_x, _y, _z, state) => (found ||= state.id.toString() === id))
+  return found
+}
+
 export async function runCobbleGen(bp: Blueprint, ctx: CalcContext): Promise<CalcResult> {
   const rules = await loadHardenRules(ctx.pack)
   const log = new AssumptionLog()
@@ -73,6 +79,9 @@ export async function runCobbleGen(bp: Blueprint, ctx: CalcContext): Promise<Cal
     if (heightsOf(rules).length > 1) log.add('できるブロックは、置いた高さで変わる。設計図からは高さが分からないので、高さごとに出した')
   }
   if (spots.size > 0 && ctx.pack?.hasNamespace('ad_astra')) log.add('Ad Astra が酸素のない場所とするディメンション（エンドなど）では、置いた水が消えることがある。計算では、水が残るとみなした')
+  if (spots.size > 0 && hasBlock(bp, 'doodads:portable_nether')) {
+    log.add('Doodads の portable_nether は、真上のマスの溶岩が流れる距離と速さを変える。計算では、変わらないとみなした')
+  }
   if (cut) log.add('溶岩と水が多いので、固まる所を全部は調べていない')
   return { summary: repeating > 0 ? [value('溶岩が固まる所', `${repeating} か所`)] : [], issues, probes, assumptions: log.list() }
 }

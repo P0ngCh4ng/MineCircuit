@@ -21,7 +21,8 @@ import { PipePressure, pipeFaces, pumpFront, tankGroup, type MachineDemand, type
 import { SMART_FLUID_PIPE, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
 import type { CreateTags } from './createBlockTags'
 import type { FedHeat } from './blazeBurner'
-import { BOTTLE_ITEMS, BOTTLE_TYPES, parsePotionFluidVariant, potionFluidVariant, potionItemVariant } from './itemVariant'
+import { BOTTLE_ITEMS, BOTTLE_TYPES, canVariant, parsePotionFluidVariant, potionFluidVariant, potionItemVariant } from './itemVariant'
+import { canCapacity } from './fluidCans'
 import { FLUID_BUCKETS, POTION_FLUID, stillFluid } from './fluidIds'
 
 export { POTION_FLUID, stillFluid }
@@ -830,12 +831,13 @@ const FABRIC_BOTTLE_DROPLETS = 27000
 /**
  * アイテムドレインが1個から抜く液体の量（単位は unit。TP-ITEM-DRAIN-AMOUNT。`GenericItemEmptying.emptyItem`）。
  * ポーションは瓶1本（Forge 250 mB、Fabric 27000 droplet）。`create:emptying` のレシピは、できる液体（1つ目）の `amount`
- * （レシピの単位のまま。Fabric の Create は droplet で書く）。液体の入れ物（バケツ）は 1 バケツまで抜く。
+ * （レシピの単位のまま。Fabric の Create は droplet で書く）。液体の入れ物（バケツ）は 1 バケツまで抜く。缶は缶に入る量（TP-FLUID-CAN）。
  * レシピに量が書いていなければ null
  */
 export function drainedAmount(proc: FluidProcess, unit: FluidUnit): number | null {
   if (proc.drained === 'bucket') return bucketAmount(unit)
   if (proc.drained === 'bottle') return unit === 'droplet' ? FABRIC_BOTTLE_DROPLETS : FORGE_BOTTLE_MB
+  if (proc.drained !== null) return unit === 'droplet' ? proc.drained.droplets : toMb(proc.drained.droplets, 'droplet')
   return proc.recipe.fluidResultAmount ?? null
 }
 
@@ -904,6 +906,12 @@ function fluidInTag(tag: string, f: string, book: RecipeBook | null): boolean {
   return name.slice(name.lastIndexOf('/') + 1) === path
 }
 
+/** 缶に入れる・缶から抜く液体（TP-FLUID-CAN） */
+export interface CanFill {
+  readonly fluid: string
+  readonly droplets: number
+}
+
 /** 液体を入れる・抜く処理1回分 */
 export interface FluidProcess {
   readonly type: CreateRecipeKind
@@ -913,11 +921,11 @@ export interface FluidProcess {
   /** 仮定に載せる文（なければ null） */
   readonly assumption: string | null
   /**
-   * Create の決まりで抜く・入れる量：バケツは 'bucket'、瓶は 'bottle'。レシピの量を使うときは null
+   * Create の決まりで抜く・入れる量：バケツは 'bucket'、瓶は 'bottle'、缶は入る量と液体（TP-FLUID-CAN）。レシピの量を使うときは null
    * （TP-ITEM-DRAIN-RATE・TP-SPOUT-RATE）
    */
-  readonly drained: 'bucket' | 'bottle' | null
-  /** できる物の区別（瓶に薬の液体を入れたときの薬。TP-BREWING-FLUID。#308） */
+  readonly drained: 'bucket' | 'bottle' | CanFill | null
+  /** できる物の区別（瓶に薬の液体を入れたときの薬。TP-BREWING-FLUID。#308。液体を入れた缶。TP-FLUID-CAN） */
   readonly resultVariant?: string
 }
 
@@ -994,10 +1002,10 @@ function generic(
 
 /**
  * スパウトで液体を入れられる物か（TP-JAM-SPOUT。`FillingBySpout.canItemBeFilled`）：`create:filling` のレシピの材料、
- * バケツ、ガラス瓶。Modpack のレシピがなく、バケツでもガラス瓶でもなければ、分からないので null
+ * バケツ、ガラス瓶、缶（液体が入っていても。TP-FLUID-CAN）。Modpack のレシピがなく、そのどれでもなければ、分からないので null
  */
 export function canBeFilled(item: string, book: RecipeBook | null): boolean | null {
-  if (item === 'minecraft:bucket' || item === 'minecraft:glass_bottle') return true
+  if (item === 'minecraft:bucket' || item === 'minecraft:glass_bottle' || canCapacity(item) !== null) return true
   if (!book) return null
   return recipesOfKind(book, 'filling').some((r) => recipeAccepts(r, item, book))
 }
@@ -1040,8 +1048,9 @@ function potionAccepts(recipe: ProcessingRecipe, variant: string | undefined): b
 /**
  * スパウトで液体を入れた物（TP-SPOUT）。入れられなければ null。
  * variant は液体の区別（薬の液体。TP-BREWING-FLUID）。ガラス瓶に薬の液体を入れると、瓶の種類の薬になる（`PotionFluidHandler.fillBottle`）
+ * held は、缶にもう入っている液体。入っていれば入れられない（TP-FLUID-CAN）
  */
-export function fillItem(item: string, fluid: string, book: RecipeBook | null, variant?: string): FluidProcess | null {
+export function fillItem(item: string, fluid: string, book: RecipeBook | null, variant?: string, held: string | null = null): FluidProcess | null {
   const f = stillFluid(fluid)
   const recipes = recipesOfKind(book, 'filling').filter((r) => recipeAccepts(r, item, book) && fluidAccepts(r, f, book) && potionAccepts(r, variant))
   const fromRecipe = fromRecipes('filling', recipes, item, 'スパウト', book)
@@ -1050,6 +1059,14 @@ export function fillItem(item: string, fluid: string, book: RecipeBook | null, v
     const known = Object.hasOwn(FLUID_BUCKETS, f) ? FLUID_BUCKETS[f] : null
     if (known) return generic('filling', item, known, 'バケツに液体を入れる', null, 'bucket')
     return generic('filling', item, `${f}_bucket`, 'バケツに液体を入れる', `${f} のバケツを ${f}_bucket とした`, 'bucket')
+  }
+  const droplets = canCapacity(item)
+  if (droplets !== null) {
+    if (held !== null) return null
+    const made = generic('filling', item, item, '缶に液体を入れる', null, { fluid: f, droplets })
+    // 薬の液体は、薬の種類も缶の NBT に書かれる。追わないので、缶の NBT は分からないものとする
+    const results = f === POTION_FLUID ? made.recipe.results : [{ ...made.recipe.results[0]!, nbt: { key: 'tag' as const, snbt: `{fluid:"${f}"}` } }]
+    return { ...made, recipe: { ...made.recipe, results }, resultVariant: canVariant(f) }
   }
   const bottle = item === 'minecraft:glass_bottle' && Object.hasOwn(BOTTLE_FILLS, f) ? BOTTLE_FILLS[f] : null
   if (bottle) return generic('filling', item, bottle.result, bottle.rule, null, 'bottle')
@@ -1065,12 +1082,14 @@ export function fillItem(item: string, fluid: string, book: RecipeBook | null, v
 
 const POTIONS = new Set(['minecraft:potion', 'minecraft:splash_potion', 'minecraft:lingering_potion'])
 
-/** アイテムドレインで液体を抜いた物（TP-ITEM-DRAIN）。抜けなければ null */
-export function emptyItem(item: string, book: RecipeBook | null): FluidProcess | null {
+/** アイテムドレインで液体を抜いた物（TP-ITEM-DRAIN）。抜けなければ null。held は、缶に入っている液体（TP-FLUID-CAN） */
+export function emptyItem(item: string, book: RecipeBook | null, held: string | null = null): FluidProcess | null {
   if (POTIONS.has(item)) return generic('emptying', item, 'minecraft:glass_bottle', 'ポーションを抜く', null, 'bottle')
   const recipes = recipesOfKind(book, 'emptying').filter((r) => recipeAccepts(r, item, book))
   const fromRecipe = fromRecipes('emptying', recipes, item, 'アイテムドレイン', book)
   if (fromRecipe) return fromRecipe
+  const droplets = canCapacity(item)
+  if (droplets !== null && held !== null) return generic('emptying', item, item, '缶の液体を抜く', null, { fluid: stillFluid(held), droplets })
   if (item.endsWith('_bucket') && item !== 'minecraft:bucket' && item !== 'minecraft:powder_snow_bucket') {
     return generic('emptying', item, 'minecraft:bucket', 'バケツの液体を抜く', null, 'bucket')
   }

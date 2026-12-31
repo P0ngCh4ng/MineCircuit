@@ -4,9 +4,11 @@
 // - 組み立て工程の途中の物：`seq:<レシピ ID>:<段>`（段は次に行う段の番号。0 始まり）
 // - 薬の物：`potion:<薬の ID>`
 // - 薬の液体：`potion:<薬の ID>:<瓶の種類>`（`regular`・`splash`・`lingering`）
+// - 液体の入った缶：`fluid:<液体の ID>`（fluidCans.ts。空の缶は区別を持たない）
 
 const SEQ = 'seq:'
 const POTION = 'potion:'
+const CAN = 'fluid:'
 
 /** 薬の液体の瓶の種類（`PotionFluid.BottleType`） */
 export type BottleType = 'regular' | 'splash' | 'lingering'
@@ -59,15 +61,27 @@ export function parsePotionFluidVariant(variant: string | undefined): { readonly
   return BOTTLE_TYPES.includes(bottle) && potion.includes(':') ? { potion, bottle } : null
 }
 
+/** 液体の入った缶の区別 */
+export function canVariant(fluid: string): string {
+  return `${CAN}${fluid}`
+}
+
+/** 液体の入った缶の区別から、液体の ID を読む。違う形なら null */
+export function parseCanVariant(variant: string | undefined): string | null {
+  return variant?.startsWith(CAN) ? variant.slice(CAN.length) : null
+}
+
 /** 瓶の種類の名前（プローブの文） */
 const BOTTLE_NAMES: Readonly<Record<BottleType, string>> = { regular: '飲む瓶', splash: 'スプラッシュ', lingering: '残留' }
 
-/** 区別の名前（プローブの文に使う）。組み立て工程の途中の物は「create:… の組み立て 3 段まで済み」、薬は薬の ID */
+/** 区別の名前（プローブの文に使う）。組み立て工程の途中の物は「create:… の組み立て 3 段まで済み」、薬は薬の ID、缶は「minecraft:lava 入り」 */
 export function variantName(variant: string): string {
   const seq = parseSeqVariant(variant)
   if (seq) return `${seq.recipe} の組み立て ${seq.step} 段まで済み`
   const fluid = parsePotionFluidVariant(variant)
   if (fluid) return `${fluid.potion}・${BOTTLE_NAMES[fluid.bottle]}`
+  const can = parseCanVariant(variant)
+  if (can) return `${can} 入り`
   return parsePotionItemVariant(variant) ?? variant
 }
 

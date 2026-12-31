@@ -963,7 +963,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | --- | --- | --- | --- |
 | `TP-JAM-BELT-FUNNEL` | ベルトのファンネル（ベルトの区間の1段上で、`facing` が進む向きの逆、`shape` が `pushing` でない） | `powered=true`、フィルター（`TP-FILTER`）に合わない、後ろ（`facing` の反対側）が入れ物の口を持たない（ブロックがない、石など。`TP-BLOCK-INVENTORY`）。物はファンネルの前（区間の真ん中）で止まる。横を向いたファンネル（`pulling`）は、同じ条件でも物を止めずに通す | `kinetics/belt/transport/BeltFunnelInteractionHandler.java`（`checkForFunnels`。`blocking` なら `return true`） |
 | `TP-JAM-DEPLOYER` | デプロイヤー（ベルト・デポの2段上、`facing=down`、回っている） | 生データの手の物（`HeldItem`）が空。叩く設定（`Mode` が `PUNCH`）と、レッドストーンの信号（生データの `Powered`）が入っているときは、物を処理せずに通す。信号で通したときは仮定に載せる（`TP-PATH-REDSTONE`。叩く設定は設計図の中の設定なので載せない。#281）。生データがないか `HeldItem` がなければ、手の物が分からないので、物は通るとして仮定に載せる。手の物がフィルターに合わないときも、手が空になるので止まる（`TP-DEPLOYER-HELD`）。手の物があるときのレシピは `TP-DEPLOYER-RECIPE` | `kinetics/deployer/BeltDeployerCallbacks.java`（`onItemReceived`・`whenItemHeld`。手が空なら `HOLD`）、`DeployerBlockEntity.java`（`read`） |
-| `TP-JAM-SPOUT` | スパウト（`TP-SPOUT`） | 液体を入れられる物（`create:filling` のレシピの材料、バケツ、ガラス瓶）で、タンクが空で、液体を足す管（`TP-SPOUT-FLUID` の 2）もない。またはタンクの液体の量が、1回に入れる量（レシピの液体の `amount`）より少なく、管もない。生データがなく管もなければ、液体が分からないので、物は変わらずに通るとして仮定に載せる。管がなく、タンクの液体が足りるときは、入れられる数をプローブに書き、液体は足りるとして仮定に載せる | `fluids/spout/SpoutBlockEntity.java`（`onItemReceived`・`whenItemHeld`。タンクが空か量が足りなければ `HOLD`）、`fluids/spout/FillingBySpout.java`（`canItemBeFilled`・`getRequiredAmountForItem`） |
+| `TP-JAM-SPOUT` | スパウト（`TP-SPOUT`） | 液体を入れられる物（`create:filling` のレシピの材料、バケツ、ガラス瓶、缶 `TP-FLUID-CAN`）で、タンクが空で、液体を足す管（`TP-SPOUT-FLUID` の 2）もない。またはタンクの液体の量が、1回に入れる量（レシピの液体の `amount`）より少なく、管もない（缶だけは、量が足りなければ空のまま通る）。生データがなく管もなければ、液体が分からないので、物は変わらずに通るとして仮定に載せる。管がなく、タンクの液体が足りるときは、入れられる数をプローブに書き、液体は足りるとして仮定に載せる | `fluids/spout/SpoutBlockEntity.java`（`onItemReceived`・`whenItemHeld`。タンクが空か量が足りなければ `HOLD`）、`fluids/spout/FillingBySpout.java`（`canItemBeFilled`・`getRequiredAmountForItem`） |
 | `TP-JAM-DRAIN` | アイテムドレイン（`TP-ITEM-DRAIN`） | 液体を抜ける物で、ドレインの上以外の面に、液体を抜く管（つながる面がドレインを向いた液体の管・ポンプ・開いたバルブ）がない。管があっても、吸うポンプがない・行き先がどれも受け取らないときは同じ（`TP-ITEM-DRAIN-RATE`）。タンク（1500 mB）に1個分の液体が入らなくなると、物は真ん中で待ち続ける。計算は、流し続けたときの結果として、1個目から先へ進まないとする。空のタンクで先に処理する数（1500 ÷ 1個から抜く量（mB）の切り捨て。水入りバケツは 1 個）は、問題の文に書く。抜く量が分からなければ書かない（#376） | `fluids/drain/ItemDrainBlockEntity.java`（`SmartFluidTankBehaviour.single(this, 1500)`、`continueProcessing`。満杯なら `processingTicks = FILLING_TIME` に戻して待つ） |
 
 - `TP-TAKE-FIRST` デポとベイスンは、処理の前の物も取り出せる。上に機械（デポはプレス・デプロイヤー・スパウト、ベイスンはミキサー・プレス・ふた）があっても、取り出すファンネル・機械アームと、ベイスンの真下のシュート・ホッパーのうち、その物を通すものがあれば、処理しないまま先へ出す。
@@ -1248,7 +1248,25 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - できる物（`FillingBySpout.fillItem`）：
   1. 材料の物と、スパウトの液体に合う `create:filling` のレシピ。レシピが薬の種類を書いていれば、その薬の液体だけに合う（`create:filling/glowstone` など。薬の種類が分からなければ合うとする。#376）。2つ以上あれば、ゲームの順（`TP-RECIPE-ORDER`）で最初のもの（仮定に載せる）。スパウトは、物に合うレシピをできる物の翻訳キー（`getDescriptionId`）の順に並べ直してから、液体の合うものを探す（`RecipeManager.getRecipesFor`）。翻訳キーはブロックか物かで変わり、計算では分からないので、できる物が違うレシピどうしは ID の名前順にして仮定に理由を書く。
   2. なければ、Create の決まり（`GenericItemFilling`）：バケツ（`minecraft:bucket`）は液体のバケツ（下の `TP-SPOUT-BUCKET`）。ガラス瓶（`minecraft:glass_bottle`）は、水なら `minecraft:potion`（水入り瓶）、Create のお茶（`create:tea`）なら建築家のお茶（`create:builders_tea`）、薬の液体（`create:potion`）なら瓶の種類の薬（`TP-BREWING-FLUID`）（`canFillGlassBottleInternally` が水・ポーション・お茶を受け付け、`fillItem` がお茶を `BUILDERS_TEA` にする。0.5.1 Fabric と 6.0 で同じ）。
-  3. どれでもなければ、物は変わらずに通る。
+  3. 缶は `TP-FLUID-CAN`。
+  4. どれでもなければ、物は変わらずに通る。
+- `TP-FLUID-CAN` 液体を入れて持ち運ぶ缶（#462。Create 0.5.1 の Fabric だけ）：
+  | 缶 | 入る量（droplet） |
+  | --- | --- |
+  | `tconstruct:copper_can`（Hephaestus） | 9000 |
+  | `morefluidcans:copper_can` | 9000 |
+  | `morefluidcans:emerald_can` | 8100 |
+  | `morefluidcans:brick_can` | 20250 |
+
+  - 缶は、空か、上の量が入っているかのどちらか。入っている液体は、物の NBT の `fluid` に書く。できる缶も抜いた缶も、ID は変わらない。
+  - スパウト：空の缶に、どの液体でも上の量を入れる。液体の入った缶は、変わらずに通る。
+  - スパウトのタンクの液体が上の量より少ないと、空の缶は止まらずに、空のまま通る（レシピの物とバケツは止まる）。タンクが空なら、缶は液体が入っていても止まる（`TP-JAM-SPOUT`）。
+  - 管で液体を足すスパウトでは、缶が来るまでに缶1個分がたまっているとし、仮定に載せる。
+  - アイテムドレイン：液体の入った缶から上の量を抜き、空の缶にする。タンクに空きが足りなければ止まる（`TP-JAM-DRAIN`）。空の缶は変わらずに通る。
+  - スマートな液体の管のフィルター：液体の入った缶は、その液体だけを通す。空の缶は何も通さない。
+  - 薬の液体を入れた缶は、薬の種類を追わない。
+  - Modpack の `create:filling`・`create:emptying` のレシピが缶に合えば、レシピを先に使う。
+  - 出典：Hephaestus（`1.18.2-LTS` の `8fc0714`）と More Fluid Cans（`e9b6d5c`）の `CopperCanItem.java`・`CopperCanFluidHandler.java` など。サーバー（Create Fabric 0.5.1-f）で試験台 56 個を比べ、違い 0（2026-12-31。`tests/fixtures/create/fluidCanRigs.ts`）。
 - `TP-SPOUT-BUCKET` バケツに入れた液体のバケツ（`Fluid.getBucket`。#284）：
   | 液体 | バケツ |
   | --- | --- |
@@ -1463,7 +1481,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - できる物（`GenericItemEmptying.emptyItem`）：
   1. ポーション（`minecraft:potion`・`splash_potion`・`lingering_potion`）は、ガラス瓶。
   2. 材料に合う `create:emptying` のレシピ。2つ以上あれば ID の名前順で最初のもの（仮定に載せる）。
-  3. なければ、液体の入った物：液体のバケツ（ID が `_bucket` で終わるもの。空のバケツと粉雪のバケツ `powder_snow_bucket` を除く）は、空のバケツ（`minecraft:bucket`）。
+  3. なければ、液体の入った物：液体のバケツ（ID が `_bucket` で終わるもの。空のバケツと粉雪のバケツ `powder_snow_bucket` を除く）は、空のバケツ（`minecraft:bucket`）。液体の入った缶は、空の缶（`TP-FLUID-CAN`）。
   4. どれでもなければ、物は変わらず、止まらずに通り抜ける。
 - 抜いた液体はドレインのタンク（1500 mB。Fabric は 121500 droplet）に入り、管で運ばれる。抜く管がなければ、タンクが満杯になって止まる（`TP-JAM-DRAIN`）。管の先は、次の規則でたどる。
 - `TP-ITEM-DRAIN-RATE` 抜いた液体を運び出す量（#305・#315）：管の液体は、ポンプの圧力でだけ動く（`TP-SPOUT-PUMP`）。ドレインから管をたどり、ドレインから離れる向きに押す（ドレインの側から吸う）回っているポンプが R ブロック以内にあれば、運び出す。
@@ -1488,7 +1506,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - `TP-ITEM-DRAIN-AMOUNT` 1個から抜く液体の量（#315）。抜いた物を決める順（上の「できる物」）と同じに決める（`GenericItemEmptying.emptyItem`）：
   1. ポーションは瓶1本（Forge は 250 mB、Fabric は `FluidConstants.BOTTLE` = 27000 droplet。`PotionFluidHandler.getFluidFromPotionItem`）。
   2. `create:emptying` のレシピは、できる液体の量（`results` の1つ目の液体の `amount`。`EmptyingRecipe.getResultingFluid`）。単位はレシピのまま（Fabric の Create は droplet で書く。ハチミツ入りの瓶は 20250 = 250 mB）。1.18 の `{ fluid, amount }` と 1.21 の `{ id, amount }` のどちらも読む。
-  3. 液体の入った物（液体のバケツ）は、入れ物から 1 バケツまで抜く（6.0 は `drain(1000)`、0.5.1 Fabric は `extractAnyFluid(tank, FluidConstants.BUCKET)` = 81000 droplet）。バケツは 1 バケツ入っているので 1 バケツ。
+  3. 液体の入った物（液体のバケツ）は、入れ物から 1 バケツまで抜く（6.0 は `drain(1000)`、0.5.1 Fabric は `extractAnyFluid(tank, FluidConstants.BUCKET)` = 81000 droplet）。バケツは 1 バケツ入っているので 1 バケツ。缶は `TP-FLUID-CAN` の量。
   - KubeJS のスクリプトで足したレシピ（`event.recipes.create.emptying(…)`・1.18 の `event.recipes.createEmptying(…)`・`event.custom(…)`）も、できる液体の量を読む（`TP-KJS-FLUIDS`。#322）。
   - 量が分からない（`amount` を書かないレシピ、1 バケツの量が分からない版で量を書かない `Fluid.of(id)`。`TP-KJS-FLUIDS`）ときは、運び出す量で抑えない。
   - 出典：`fluids/transfer/GenericItemEmptying.java`（`emptyItem`）、`fluids/transfer/EmptyingRecipe.java`（`getResultingFluid`）、`fluids/potion/PotionFluidHandler.java`。Create Fabric 0.5.1-f（`730774c`。生成されたレシピ `data/create/recipes/emptying/honey_bottle.json`）と 6.0 のソースで確かめた。

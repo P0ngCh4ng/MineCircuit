@@ -191,6 +191,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
   'fanCurrent.ts#FAN_DISTANCE': [game([20], ['TP-FAN'])],
   'fanCurrent.ts#FAN_ROTATION_ARGMAX': [game([256], ['TP-FAN'])],
   'fanCurrent.ts#fanMaxDistance': [game([3, 3], ['TP-FAN'], '風の届く距離の下限')],
+  'fluidCans.ts#FLUID_CANS': [game([9000, 9000, 8100, 20250], ['TP-FLUID-CAN'], '缶に入る量（droplet）')],
   'itemFilter.ts#MAX_DEPTH': [app([4], 'フィルターの中のフィルターを読む深さの上限', ['TP-FILTER'])],
   'mechanicalCrafter.ts#crafterSpeed': [game([4, 250], ['TP-CRAFTER'])],
   'mechanicalCrafter.ts#crafterPassTicks': [game([1000], ['TP-CRAFTER', 'TP-MOTION-CRAFTER'])],
