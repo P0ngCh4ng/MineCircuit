@@ -7,6 +7,7 @@ import { COMPRESSOR_RECIPES } from './compressorRecipes'
 import { CREATE_RECIPES } from './createRecipes'
 import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
+import { TECH_REBORN_RECIPES } from './techRebornRecipes'
 import type { ItemTagFiles } from '../itemTags'
 import {
   isObject,
@@ -31,6 +32,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   ESTROGEN_RECIPES,
   BIG_CANNONS_RECIPES,
   COMPRESSOR_RECIPES,
+  TECH_REBORN_RECIPES,
 ]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))

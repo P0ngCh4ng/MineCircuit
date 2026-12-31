@@ -86,7 +86,7 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
       type: 'minecraft:smelting',
       items: ['minecraft:raw_copper'],
       tags: [],
-      duration: 0,
+      duration: 200,
       results: [{ item: 'minecraft:copper_ingot', count: 1, chance: 1 }],
     })
     expect(byId(out, 'pack:iron')).toMatchObject({ type: 'minecraft:blasting', tags: ['c:raw_materials/iron'], results: [{ item: 'minecraft:iron_ingot', count: 2, chance: 1 }] })

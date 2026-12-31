@@ -15,11 +15,14 @@ export const CRAFTING_RECIPE_TYPES: readonly CraftingRecipeType[] = ['crafting_s
 export type StonecuttingRecipeType = 'stonecutting'
 export const STONECUTTING_RECIPE_TYPES: readonly StonecuttingRecipeType[] = ['stonecutting']
 
-/** 料理のレシピ（`event.smelting(出る物, 材料)`）。出る物は1つ。処理時間は読まない */
+/** 時間を書いていないときの、かまどの時間（tick） */
+const COOKING_TICKS: Readonly<Record<CookingRecipeType, number>> = { smelting: 200, blasting: 100, smoking: 100 }
+
+/** 料理のレシピ（`event.smelting(出る物, 材料)`）。出る物は1つ。処理時間は、かまどごとの既定の時間 */
 function cookingBuilder(type: CookingRecipeType): RecipeScriptBuilder {
   return (ctx, [output, input]) => {
     const { items, tags } = toIngredients(input)
-    return { id: ctx.nextId(), type: `minecraft:${type}`, items, tags, duration: 0, results: toResults(output).slice(0, 1) }
+    return { id: ctx.nextId(), type: `minecraft:${type}`, items, tags, duration: COOKING_TICKS[type], results: toResults(output).slice(0, 1) }
   }
 }
 
@@ -51,13 +54,13 @@ export const MINECRAFT_RECIPES: RecipeFormat = {
     if (type === 'crafting_shaped' || type === 'crafting_shapeless') {
       return readCraftingRecipe(id, `minecraft:${type}`, data, { shapeless: type === 'crafting_shapeless', readMirrorFlag: false })
     }
-    // 料理・石切台のレシピ：材料は ingredient、できる物は result（1.18 は文字列、1.21 は { id, count }）。cookingtime は使わない。
+    // 料理・石切台のレシピ：材料は ingredient、できる物は result（1.18 は文字列、1.21 は { id, count }）。処理時間は cookingtime（TechReborn の電気炉が使う。TR-FURNACE）。
     // 石切台の 1.18 の個数は count（TP-RECIPE-STONECUTTING）
     const items = new Set<string>()
     const tags = new Set<string>()
     collectIngredients(data.ingredient, items, tags)
     const result = typeof data.result === 'string' ? [{ item: data.result, count: data.count }] : [data.result]
-    return { id, type: `minecraft:${type}`, items: [...items], tags: [...tags], duration: 0, results: readResults(result) }
+    return { id, type: `minecraft:${type}`, items: [...items], tags: [...tags], duration: typeof data.cookingtime === 'number' ? Math.trunc(data.cookingtime) : (COOKING_TICKS[type as CookingRecipeType] ?? 0), results: readResults(result) }
   },
   script: {
     builder,
