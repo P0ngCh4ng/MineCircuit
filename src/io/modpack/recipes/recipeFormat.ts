@@ -71,12 +71,23 @@ export interface ProcessingRecipe {
   readonly servedIn?: string
   /** 使う道具（Farmer's Delight のまな板）だけが持つ */
   readonly tool?: CraftingIngredient
+  /** 物の山 1 つにまとめて使うレシピ（Astral Additions の `shimmer_transmute`）だけが持つ（docs/astral-additions.md「レシピ」） */
+  readonly batch?: StackBatch
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
   readonly conditions?: Readonly<Record<string, unknown>>
   /** `forge:conditional` の包みに書いた条件（なければ空）。包みの中のレシピだけが持つ */
   readonly wrapper?: Readonly<Record<string, unknown>>
   /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
   readonly otherwise?: ProcessingRecipe
+}
+
+/**
+ * 物の山 1 つにまとめて使うレシピの、山の個数の決まり。`exact` は count 個ちょうどの山だけ、`multiple` は count 個ごとに 1 回分（余りは消える）、
+ * `any` は何個の山でも 1 回分
+ */
+export interface StackBatch {
+  readonly count: number
+  readonly mode: 'exact' | 'multiple' | 'any'
 }
 
 /** 読み方の表にない種類のレシピ。中身は読まず、KubeJS のスクリプトが元にするときのために JSON のまま持つ（TP-KJS-FOR-EACH。#376） */

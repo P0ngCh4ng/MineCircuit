@@ -111,16 +111,16 @@ import {
 } from './mechanicalCrafter'
 import { madeShares, type MadeGroup, type MadePass } from './byproduct'
 import { crushingSetup } from './crushingWheel'
-import { FAN_PROCESSING_NAMES, findFanCurrents, type FanCell, type FanCurrents, type FanProcessingKind } from './fanCurrent'
+import { fanKindName, findFanCurrents, type FanCell, type FanCurrents, type FanKind } from './fanCurrent'
 import { arcPath, blockCenter, ejectorPath, throwPath, type MotionPath } from './itemMotion'
 import { testFilter, type FilterItem } from './itemFilter'
 import { resultFilterItem, resultItemNbt, type KnownItemNbt } from './itemNbt'
 import type { AttributeFacts } from './attributeFilter'
 import { axisDirections, clockwise, directionAxis } from './kineticBlocks'
 import { ITEM_INPUT_PORT_KIND, nextBeltSegment, weakerSource } from './kineticGraph'
-import { addonRecipes, chooseAddonRecipe } from './addonRecipes'
+import { addonRecipes, batchTimes, chooseAddonRecipe } from './addonRecipes'
 import { addonView } from './addonView'
-import type { CreateAddonItemMachine } from './createAddons'
+import type { CreateAddonFan, CreateAddonItemMachine } from './createAddons'
 import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
@@ -354,10 +354,10 @@ interface Carry {
 
 /** ベルトの上の物が、風の中を続けて通った時間（TP-FAN-ON-BELT） */
 interface FanOnBelt {
-  kind: FanProcessingKind | null
+  kind: FanKind | null
   ticks: number
   /** 処理し終えた（またはレシピがなく処理しない）種類。同じ種類の風ではもう処理しない */
-  done: FanProcessingKind | null
+  done: FanKind | null
 }
 
 /** 移動しない受け渡し */
@@ -1714,16 +1714,23 @@ class ItemTracer {
       this.sink(pos, flow)
       return
     }
-    if (flow.rate > TICKS_PER_SECOND / HOPPER_TICKS + EPSILON) {
-      this.note(pos, `ホッパーが送れるのは ${formatRate(TICKS_PER_SECOND / HOPPER_TICKS)} 個/秒まで。届く数はこれより多い`)
+    // アドオンのホッパーは、送れる数と、送れる先が違う（AA-HOPPER）
+    const addon = addonView(this.env.bp)?.hopperAt(pos)
+    const pulled = from !== null && equalsVec3(from, addVec3(pos, [0, 1, 0])) && carry === INSTANT
+    const most = addon ? (pulled ? addon.pull : addon.push) : TICKS_PER_SECOND / HOPPER_TICKS
+    if (flow.rate > most + EPSILON) {
+      this.note(pos, `ホッパーが送れるのは ${formatRate(most)} 個/秒まで。届く数はこれより多い`)
     }
     const facing = state.properties.facing
     /* v8 ignore next -- ゲームはホッパーを下か横の向きでしか残さない */
     const target = facing && isDirection(facing) && facing !== 'up' ? addVec3(pos, directionVector(facing)) : null
-    if (target && this.env.bp.get(target)) {
+    const next = target && this.env.bp.get(target)
+    const refused = next ? (addon?.refuses(next) ?? null) : null
+    if (target && next && refused === null) {
       this.deliver(target, flow, pos, null, INSTANT)
       return
     }
+    if (refused !== null) this.note(pos, refused)
     this.emit(pos, flow, {})
   }
 
@@ -2827,6 +2834,13 @@ class ItemTracer {
     return dests.filter((d) => !byArm(d))
   }
 
+  /** アドオンのホッパー hopper が、上の入れ物 pos から吸い込めないか（AA-HOPPER-INVENTORY） */
+  private hopperCannotPull(hopper: Vec3, pos: Vec3): boolean {
+    const refused = addonView(this.env.bp)?.hopperAt(hopper)?.refuses(this.env.bp.get(pos)!) ?? null
+    if (refused !== null) this.note(hopper, refused)
+    return refused !== null
+  }
+
   /**
    * 入れ物 pos から取り出すもの：下のホッパー、取り出すファンネル・押し出すベルトのファンネル（フィルターに合う物だけ）、
    * TAKE の点がここの機械アーム。bottomOnly なら下の面から取り出すものだけ（コンポスター。TP-COMPOSTER-OUTPUT）
@@ -2838,7 +2852,7 @@ class ItemTracer {
     const below = addVec3(pos, [0, -1, 0])
     const under = bp.get(below)
     // 信号で止まっているホッパーは吸い込まない（TP-HOPPER）
-    if (under?.id.toString() === 'minecraft:hopper' && under.properties.enabled !== 'false') dests.push({ to: below, face: null, via: null, from: pos, carry: INSTANT })
+    if (under?.id.toString() === 'minecraft:hopper' && under.properties.enabled !== 'false' && !this.hopperCannotPull(below, pos)) dests.push({ to: below, face: null, via: null, from: pos, carry: INSTANT })
     // 取り出すファンネル（facing の反対側がここ。powered=false）
     for (const d of bottomOnly ? ALL_OFFSETS.slice(0, 1) : ALL_OFFSETS) {
       const n = addVec3(pos, d)
@@ -3266,7 +3280,7 @@ class ItemTracer {
    * ベルトの区間 i が風の中なら、続けて風の中にいた時間を足し、処理にかかる時間に届いたら処理する（TP-FAN-ON-BELT）。
    * 処理したら、種類とできる物。処理しなければ null
    */
-  private fanOnBelt(segments: readonly Vec3[], i: number, flow: Flow, fan: FanOnBelt): { kind: FanProcessingKind; outs: Flow[] } | null {
+  private fanOnBelt(segments: readonly Vec3[], i: number, flow: Flow, fan: FanOnBelt): { kind: FanKind; outs: Flow[] } | null {
     const seg = segments[i]!
     const kind = fanKindOf(this.fans.handlersAt(seg))
     if (!kind || kind === fan.done) {
@@ -3287,7 +3301,7 @@ class ItemTracer {
       if (!next || fanKindOf(this.fans.handlersAt(next)) !== kind) {
         this.note(
           seg,
-          `風の中を通る時間が ${formatRate(fan.ticks)} tick で、${FAN_PROCESSING_NAMES[kind]}のにかかる ${FAN_PROCESSING_TICKS} tick に届かないので、物は変わらずに通り過ぎる`,
+          `風の中を通る時間が ${formatRate(fan.ticks)} tick で、${fanKindName(kind)}のにかかる ${FAN_PROCESSING_TICKS} tick に届かないので、物は変わらずに通り過ぎる`,
         )
       }
       return null
@@ -3318,17 +3332,40 @@ class ItemTracer {
   }
 
   /**
+   * アドオンの風で処理する（AA-FAN・AA-FAN-COUNT）。山にまとめて使うレシピは、山の個数で、使えるかとできる数が決まる。
+   * 山の個数が分からなければ、レシピに書いてある個数ずつ来るとする
+   */
+  private addonFan(pos: Vec3, fan: CreateAddonFan, flow: Flow, holdAt: { readonly pos: Vec3; readonly from: Vec3 | null } | null, book: RecipeBook): Flow[] | null {
+    const all = addonRecipes(book, fan.recipeType, flow.item)
+    const usable = all.filter((r) => batchTimes(r, flow.lump) > 0)
+    if (usable.length === 0) {
+      const why = all.length > 0 ? `${flow.item} は ${formatRate(flow.lump!)} 個ずつ来るので、${fan.name}レシピの個数に合わず` : `${flow.item} を${fan.name}レシピがないので`
+      this.note(pos, `${why}、物は変わらない`)
+      return null
+    }
+    const choice = chooseAddonRecipe(fan, flow.item, book, (r) => usable.includes(r))
+    const recipe = choice.recipe!
+    if (flow.lump === undefined && recipe.batch) {
+      this.env.log.add(`扇風機で${fan.name} ${flow.item} は、${recipe.batch.count} 個ずつの山で来るとした。ゲームでは、山の個数でできる数が変わる`, pos)
+    }
+    if (choice.assumption) this.env.log.add(choice.assumption, pos)
+    if (holdAt) this.hold(holdAt.pos, holdAt.from, flow, FAN_PROCESSING_TICKS)
+    this.varies.add(choice.varies, flow.item, pos)
+    return this.fanResults(pos, fan.recipeType, recipe, choice, flow, batchTimes(recipe, flow.lump))
+  }
+
+  /**
    * 扇風機の風で処理する（TP-FAN-RECIPE）。できる物を返す（焼けてなくなるなら空）。レシピがなく変わらないなら null。
    * holdAt は物の流れの表示で、処理する間（151 tick）止まる所（ベルトの上は止まらないので null）
    */
   private fanProcess(
     pos: Vec3,
-    kind: FanProcessingKind,
+    kind: FanKind,
     flow: Flow,
     holdAt: { readonly pos: Vec3; readonly from: Vec3 | null } | null,
   ): Flow[] | null {
     const book = this.env.recipes
-    const name = FAN_PROCESSING_NAMES[kind]
+    const name = fanKindName(kind)
     if (!book) {
       this.env.log.add(`Modpack のレシピがないので、扇風機で${name}とできる物が分からず、物は変わらないとした`, pos)
       return null
@@ -3336,6 +3373,7 @@ class ItemTracer {
     if (book.scriptsChangeRecipes) {
       this.env.log.add('KubeJS のスクリプトがレシピを変えているが、スクリプトのレシピは読めないので、物の通り道に入れていない')
     }
+    if (typeof kind !== 'string') return this.addonFan(pos, kind, flow, holdAt, book)
     const item = flow.item
     let type: CreateRecipeKind = kind === 'blasting' ? 'smelting' : kind
     let choice = chooseRecipe(type, [item], book)
@@ -3369,10 +3407,16 @@ class ItemTracer {
     }
     if (choice.assumption) this.env.log.add(choice.assumption, pos)
     this.varies.add(choice.varies, item, pos)
+    return this.fanResults(pos, type, recipe, choice, flow, 1)
+  }
+
+  /** 扇風機でできた物を記録して返す。times は、材料 1 個あたりのレシピの回数 */
+  private fanResults(pos: Vec3, type: string, recipe: ProcessingRecipe, choice: RecipeChoice, flow: Flow, times: number): Flow[] {
+    const item = flow.item
     const rec = this.record(pos)
     const source = weakerSource(flow.source, choice.duration.source)
     const outs: ItemOutput[] = []
-    for (const r of recipe.results) addOutput(outs, { item: r.item, ...nbtOf(r), rate: flow.rate * r.count * r.chance, source })
+    for (const r of recipe.results) addOutput(outs, { item: r.item, ...nbtOf(r), rate: flow.rate * times * r.count * r.chance, source })
     const kept = outs.filter((o) => o.rate > EPSILON)
     const existing = rec.recipes.find((a) => a.choice.recipe?.id === recipe.id && a.input === item)
     if (existing) {
@@ -3574,7 +3618,7 @@ function deployerHeldItem(be: NbtCompound | null): HeldItem | '' | null {
 }
 
 /** 風のうち、処理する種類のある最初のもの。なければ null */
-function fanKindOf(cells: readonly FanCell[]): FanProcessingKind | null {
+function fanKindOf(cells: readonly FanCell[]): FanKind | null {
   return cells.find((c) => c.kind !== null)?.kind ?? null
 }
 

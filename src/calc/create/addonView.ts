@@ -4,7 +4,7 @@
 import type { BlockState } from '../../domain/blockState'
 import { Blueprint } from '../../domain/blueprint'
 import { addVec3, type Vec3 } from '../../domain/vec3'
-import type { CreateAddonContact, CreateAddonFluidMachine, CreateAddonItemMachine, CreateAddonItemRoute, CreateAddonTables, SharedStorageKind } from './createAddons'
+import type { CreateAddonContact, CreateAddonFan, CreateAddonFluidMachine, CreateAddonHopper, CreateAddonItemMachine, CreateAddonItemRoute, CreateAddonTables, SharedStorageKind } from './createAddons'
 
 const key = (p: Vec3): string => p.join(',')
 
@@ -81,6 +81,18 @@ export class AddonBlueprint extends Blueprint {
     const state = super.get(pos)
     const table = state && this.tables.get(state.id.namespace)
     return (table && !table.asCreate?.(state) && table.contact?.(state)) || null
+  }
+
+  /** pos のブロックが、扇風機の風の種類を決めるアドオンのブロックなら、その種類 */
+  fanAt(pos: Vec3): CreateAddonFan | null {
+    const state = super.get(pos)
+    return (state && this.tables.get(state.id.namespace)?.fan?.(state)) ?? null
+  }
+
+  /** pos のブロック（必ずある）が、アドオンのホッパーなら、その規則 */
+  hopperAt(pos: Vec3): CreateAddonHopper | null {
+    const state = super.get(pos)!
+    return this.tables.get(state.id.namespace)?.hopper?.(state) ?? null
   }
 
   /** pos のブロックが、物を処理するアドオンの機械なら、その規則 */

@@ -5,19 +5,21 @@ import { ResourceLocation } from '../../domain/resourceLocation'
 import type { Vec3 } from '../../domain/vec3'
 import type { RecipeBook } from '../../io/modpack/recipes'
 import { createTags } from './createBlockTags'
-import { fanAirflowDirection, fanCatalyst, fanMaxDistance, findFanCurrents, type FanCurrents } from './fanCurrent'
+import { fanAirflowDirection, fanCatalyst, fanMaxDistance, findFanCurrents, type FanCurrents, type FanKind } from './fanCurrent'
 
 /** 回転数の表（"x,y,z" → RPM）で風を求める */
 function currents(fx: BlueprintFixture, speeds: Record<string, number>): FanCurrents {
   return findFanCurrents(fx.toBlueprint(), (p) => speeds[p.join(',')] ?? null)
 }
 
+const fanKindId = (k: FanKind): string => (typeof k === 'string' ? k : k.name)
+
 /** x = 1.. のマスの種類（風がなければ '-'、何もしない風なら '0'） */
 function kindsAlongX(c: FanCurrents, y: number, z: number, n: number): string[] {
   const out: string[] = []
   for (let x = 1; x <= n; x++) {
     const cell = c.cellsAt([x, y, z])[0]
-    out.push(cell ? (cell.kind ?? '0') : '-')
+    out.push(cell ? (cell.kind === null ? '0' : fanKindId(cell.kind)) : '-')
   }
   return out
 }

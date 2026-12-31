@@ -23,6 +23,7 @@ const GROUPS: readonly (readonly [string, RegExp])[] = [
   ['入れ物の Mod（CT）', /^CT-/],
   ['溶岩が固まる所（CG）', /^CG-/],
   ["Farmer's Delight（FD）", /^FD-/],
+  ['Astral Additions（AA）', /^AA-/],
   ['合計', /^/],
 ]
 

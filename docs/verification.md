@@ -53,7 +53,8 @@
 | 入れ物の Mod（CT） | 12 | 12 | 0 | 0 | 0 |
 | 溶岩が固まる所（CG） | 11 | 11 | 0 | 0 | 0 |
 | Farmer's Delight（FD） | 16 | 16 | 0 | 0 | 0 |
-| 合計 | 493 | 489 | 0 | 4 | 57 |
+| Astral Additions（AA） | 11 | 0 | 0 | 11 | 0 |
+| 合計 | 504 | 489 | 0 | 15 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -255,6 +256,8 @@ TypeScript の構文木を読んで次を調べる。
 | CobbleGen | [null2264/CobbleGen](https://github.com/null2264/CobbleGen) のタグ `v5.3.4` | commit `98738ac` |
 | Farmer's Delight | [newhoryzon/farmers-delight-fabric](https://github.com/newhoryzon/farmers-delight-fabric) のタグ `1.18.2-1.2.5` | commit `241b8f4` |
 | More Fluid Cans | [MikoTheBoi/morefluidcans](https://github.com/MikoTheBoi/morefluidcans) | commit `e9b6d5c`（1.0.2） |
+| Astral Additions | [ethanicusss/AstralAdditions](https://github.com/ethanicusss/AstralAdditions) | commit `cdde321`（1.5.3。CC0-1.0） |
+| Drink Beer | [lekavar/DrinkBeer](https://github.com/lekavar/DrinkBeer) の `1.17` | commit `0d34b54`（3.0.2。AGPL-3.0） |
 | Milk Lib | [TropheusJ/milk-lib](https://github.com/TropheusJ/milk-lib) の `1.18` ブランチ | commit `3e37af3` |
 | Catwalks Inc. | [Reoseah/catwalks-incorporated](https://github.com/Reoseah/catwalks-incorporated) のタグ `1.18.2` | commit `fc7f115`（1.3.0） |
 | Doodads | [ReillyGregorio/doodads](https://github.com/ReillyGregorio/doodads) の `1.18` ブランチ | commit `f84c27b` |
