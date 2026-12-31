@@ -47,6 +47,18 @@ describe('物の口（#376）', () => {
     expect(await received(into('othermod:box'))).toBe(true)
   })
 
+  it('[AD-CONTACT] デポの上のベルトのファンネルは、後ろのアドオンのブロックに物の口があるときだけ取り込む', async () => {
+    const behind = async (id: string, props: Record<string, string>): Promise<boolean> => {
+      const fx = blueprintFixture({ size: [2, 2, 1], dataVersion: 2975 })
+        .place([1, 0, 0], 'create:depot')
+        .place([1, 1, 0], 'create:andesite_belt_funnel', { facing: 'east', shape: 'pulling', powered: 'false', waterlogged: 'false' })
+        .place([0, 1, 0], id, props, DATA)
+      return ((await run(fx, [input([1, 0, 0])])).itemMoves ?? []).some((m) => m.to.join() === '0,1,0')
+    }
+    expect(await behind('createbigcannons:he_shell', { facing: 'north' })).toBe(true)
+    expect(await behind('createbigcannons:cannon_mount', { facing: 'north' })).toBe(false)
+  })
+
   it('[AD-ET-PORTS] [AD-CA-PORTS] 物の送信機と圧延機は受け取る。液体の送信機とテスラコイルは受け取らない', async () => {
     expect(await received(into('createendertransmission:item_transmitter'))).toBe(true)
     expect(await received(into('createendertransmission:fluid_transmitter'))).toBe(false)
