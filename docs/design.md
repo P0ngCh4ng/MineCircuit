@@ -594,7 +594,8 @@ interface CalcPlugin {
   // state は変換の前の状態、from・to は変換の前と後のマス、source は変換する範囲
   transformBlockEntity?(state: BlockState, nbt: RawNbt, t: BlockTransform, from: Vec3, to: Vec3, source: Box): BlockEntityTransform | null
   // ブロック状態を回す・反転する（任意）。バニラの向きのプロパティも含めて変えた状態を返す。知らないブロックなら null
-  transformState?(state: BlockState, t: BlockTransform): BlockState | null
+  // near は一緒に動く隣のブロック（変換の前の向きと状態。動かす範囲の外は null）。隣で決まるプロパティを決め直すのに使う
+  transformState?(state: BlockState, t: BlockTransform, near?: MovedNeighbor): BlockState | null
 }
 interface BlockEntityTransform { nbt: RawNbt; unresolved: boolean }  // unresolved：範囲の外を指す位置が残った
 ```

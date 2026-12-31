@@ -3,13 +3,17 @@
 
 import { BlockState } from '../domain/blockState'
 import { flipsHandedness, transformDirection, type BlockTransform } from '../domain/blockTransform'
-import { HORIZONTAL_DIRECTIONS, isDirection } from '../domain/direction'
+import { HORIZONTAL_DIRECTIONS, isDirection, type Direction } from '../domain/direction'
+
+/** 一緒に動く隣のブロック。向きも状態も変換の前のもの。空きと、動かす範囲の外は null */
+export type MovedNeighbor = (d: Direction) => BlockState | null
 
 /**
  * ブロック状態を変換に合わせて変える関数。edit の範囲の操作に渡す。
- * 画面は計算プラグインの規則（Mod 独自のプロパティ）を先に聞き、なければ transformVanillaState を使う
+ * 画面は計算プラグインの規則（Mod 独自のプロパティ）を先に聞き、なければ transformVanillaState を使う。
+ * near は、隣のブロックで決まるプロパティを決め直すのに使う
  */
-export type StateTransformer = (state: BlockState, t: BlockTransform) => BlockState
+export type StateTransformer = (state: BlockState, t: BlockTransform, near?: MovedNeighbor) => BlockState
 
 const STAIR_SHAPES = new Set(['straight', 'inner_left', 'inner_right', 'outer_left', 'outer_right'])
 

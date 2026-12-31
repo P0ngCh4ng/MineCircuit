@@ -92,7 +92,7 @@ export function createStressPlugin(addons: readonly CreateKineticAddon[] = []): 
     exportState: createExportState,
     connectTools: [CREATE_BELT_TOOL],
     basicBlocks: CREATE_BASIC_BLOCKS,
-    transformState: (state, t) => transformCreateState(state, t) ?? transformAddonState(addons, state, t),
+    transformState: (state, t, near) => transformCreateState(state, t, near) ?? transformAddonState(addons, state, t),
     transformBlockEntity: transformCreateBlockEntity,
   }
 }

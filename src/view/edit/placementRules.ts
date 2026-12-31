@@ -15,6 +15,7 @@ import type { Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { BlockEntityTransform } from '../../edit/regionTransform'
+import type { MovedNeighbor } from '../../edit/stateTransform'
 
 const registry = createBuiltinRegistry()
 
@@ -66,8 +67,8 @@ export function basicBlocks(): { state: BlockState; name: string }[] {
 }
 
 /** 範囲の回転・反転でのブロック状態（Mod 独自のプロパティは計算プラグインの規則、それ以外はバニラの規則） */
-export function transformBlockState(state: BlockState, t: BlockTransform): BlockState {
-  return registry.transformState(state, t)
+export function transformBlockState(state: BlockState, t: BlockTransform, near?: MovedNeighbor): BlockState {
+  return registry.transformState(state, t, near)
 }
 
 /** 範囲の操作での生データの中の座標の書き直し。知らないブロックなら null */

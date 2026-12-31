@@ -107,6 +107,20 @@ describe('pasteClip', () => {
     expect(bp.get([3, 0, 2])?.key).toBe('create:creative_motor[facing=up]')
   })
 
+  it('回して貼るとき、向きを変える関数に、切り抜きの中の隣のブロックを渡す', () => {
+    const bp = sample()
+    const clip = copyRegion(bp, boxFromCorners([0, 0, 0], [1, 0, 0]))
+    const near: (string | undefined)[] = []
+    paste(bp, clip, [0, 1, 1], { ...none, quarterTurns: 2 }, {
+      overwrite: true,
+      states: (s, _t, at) => {
+        if (s.id.path === 'shaft') near.push(at?.('east')?.key, at?.('west')?.key)
+        return s
+      },
+    })
+    expect(near).toEqual(['create:creative_motor[facing=up]', undefined])
+  })
+
   it('回して貼る。回した切り抜きの最小の角が at に来て、向きも回る', () => {
     const bp = sample()
     const clip = copyRegion(bp, boxFromCorners([0, 0, 0], [1, 0, 0]))

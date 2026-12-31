@@ -5,11 +5,12 @@ import { BlockState } from '../../domain/blockState'
 import type { BlockTransform, MirrorAxis, QuarterTurns } from '../../domain/blockTransform'
 import { transformDirection, transformVector } from '../../domain/blockTransform'
 import { boxContains, type Box } from '../../domain/box'
-import type { Direction } from '../../domain/direction'
+import { DIRECTIONS, type Direction } from '../../domain/direction'
 import type { NbtTag, RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { BlockEntityTransform } from '../../edit/regionTransform'
-import { transformVanillaState } from '../../edit/stateTransform'
+import { transformVanillaState, type MovedNeighbor } from '../../edit/stateTransform'
+import { axisDirections, clockwise, type Axis } from './kineticBlocks'
 
 type Props = Record<string, string>
 
@@ -92,6 +93,11 @@ function rotateCreate(id: string, before: Props, props: Props, turns: QuarterTur
     /* v8 ignore next -- ゲームは horizontal_axis に x・z のほかを残さない */
     props.horizontal_axis = before.horizontal_axis === 'x' ? 'z' : before.horizontal_axis === 'z' ? 'x' : before.horizontal_axis
   }
+  // 桁の横のつながり（GirderBlock.rotate）
+  if (odd && id === 'metal_girder' && before.x !== undefined && before.z !== undefined) {
+    props.x = before.z
+    props.z = before.x
+  }
   // 鋸を上下に向けたときの flipped（SawBlock.rotate）
   if (id === 'mechanical_saw' && (before.facing === 'up' || before.facing === 'down')) {
     if (odd && (turns === 1) !== (before.axis_along_first === 'true')) flip(props, 'flipped')
@@ -166,30 +172,55 @@ const STICKY_SIDES: Readonly<Record<string, Readonly<Record<string, Direction>>>
   z: { sticky_top: 'south', sticky_bottom: 'north', sticky_north: 'up', sticky_south: 'down', sticky_east: 'east', sticky_west: 'west' },
 }
 
-// ブロックを貼るときの面（シャーシの sticky_top など）を、向きの行き先へ移す
-function moveSticky(before: Props, props: Props, t: BlockTransform): void {
-  const from = STICKY_SIDES[before.axis ?? '']
-  const to = STICKY_SIDES[props.axis ?? '']
+/**
+ * 柱（andesite_pillar など）のつながりの名前が指す、ワールドの向き（ConnectedPillarBlock.connection）。
+ * 横に寝かせた柱では、north・east・south・west が上下も指す
+ */
+export const PILLAR_SIDES: Readonly<Record<string, Readonly<Record<string, Direction>>>> = {
+  x: { north: 'north', south: 'south', east: 'up', west: 'down' },
+  y: { north: 'north', south: 'south', east: 'east', west: 'west' },
+  z: { north: 'east', south: 'west', east: 'down', west: 'up' },
+}
+
+// 名前の指す向きが axis で決まる面（シャーシの貼る面、柱のつながり）の値を、向きの行き先の名前へ移す
+function moveNamedSides(sides: typeof STICKY_SIDES, before: Props, props: Props, t: BlockTransform): void {
+  const from = sides[before.axis ?? '']
+  const to = sides[props.axis ?? '']
   if (!from || !to) return
-  const names = Object.keys(before).filter((k) => k in from)
-  for (const k of names) {
+  for (const name of Object.keys(to)) delete props[name]
+  for (const k of Object.keys(before).filter((n) => n in from)) {
     const moved = transformDirection(t, from[k]!)
-    const name = names.find((n) => to[n] === moved)
-    /* v8 ignore else -- ゲームは貼る面のプロパティを全部そろえて残す */
-    if (name) props[name] = before[k]!
+    props[Object.keys(to).find((n) => to[n] === moved)!] = before[k]!
   }
 }
 
-// 線路の形（TrackShape の clockwise・xMirror・zMirror）。ポータルの線路（te・tn・ts・tw）は、ゲームでも変わらない
+/** 横のベルトにつながるトンネルの形。t_left は、軸の正の向きから見て右回りの側に出口がある（BeltTunnelBlock.getTunnelState） */
+function moveTunnelSide(id: string, before: Props, props: Props, t: BlockTransform): void {
+  if (!id.endsWith('_tunnel') || before.axis === undefined || (before.shape !== 't_left' && before.shape !== 't_right')) return
+  const leftSide = (axis: string | undefined): Direction => clockwise(axisDirections(axis as Axis)[0])
+  const wasLeft = transformDirection(t, leftSide(before.axis)) === leftSide(props.axis)
+  props.shape = wasLeft === (before.shape === 't_left') ? 't_left' : 't_right'
+}
+
+/** 大きな水車の extension。軸の負の側の隣に、もう1つの大きな水車があるときに true（LargeWaterWheelBlock.updateShape） */
+function wheelExtension(before: BlockState, after: BlockState, t: BlockTransform, near: MovedNeighbor): BlockState {
+  const back = axisDirections(after.properties.axis as Axis)[1]
+  const from = DIRECTIONS.find((d) => transformDirection(t, d) === back)!
+  return new BlockState(after.id, { ...after.properties, extension: String(near(from)?.id.equals(before.id) ?? false) })
+}
+
+// 線路の形（TrackShape の clockwise・xMirror・zMirror）。
+// ポータルの線路（te・tn・ts・tw）は、ゲームは変えない。向きの先にポータルがないと消えるので、アプリはポータルと一緒に回す
 const TRACK_TURN: Readonly<Record<string, string>> = {
   xo: 'zo', zo: 'xo', pd: 'nd', nd: 'pd',
   an: 'ae', ae: 'as', as: 'aw', aw: 'an',
   cr_pdx: 'cr_ndz', cr_ndz: 'cr_pdx', cr_ndx: 'cr_pdz', cr_pdz: 'cr_ndx',
+  tn: 'te', te: 'ts', ts: 'tw', tw: 'tn',
 }
 const TRACK_MIRROR_BOTH = { pd: 'nd', nd: 'pd', cr_pdx: 'cr_ndx', cr_ndx: 'cr_pdx', cr_pdz: 'cr_ndz', cr_ndz: 'cr_pdz' }
 const TRACK_MIRROR: Readonly<Record<'x' | 'z', Readonly<Record<string, string>>>> = {
-  x: { ...TRACK_MIRROR_BOTH, ae: 'aw', aw: 'ae' },
-  z: { ...TRACK_MIRROR_BOTH, an: 'as', as: 'an' },
+  x: { ...TRACK_MIRROR_BOTH, ae: 'aw', aw: 'ae', te: 'tw', tw: 'te' },
+  z: { ...TRACK_MIRROR_BOTH, an: 'as', as: 'an', tn: 'ts', ts: 'tn' },
 }
 
 function transformTrack(shape: string, t: BlockTransform): string {
@@ -206,19 +237,23 @@ function step(state: BlockState, t: BlockTransform): BlockState {
   if (t.mirror !== 'none') mirrorCreate(id, before, props, t.mirror)
   if (t.quarterTurns !== 0) rotateCreate(id, before, props, t.quarterTurns)
   fixVerticalBelt(id, before, props)
-  moveSticky(before, props, t)
+  moveNamedSides(STICKY_SIDES, before, props, t)
+  if (id.endsWith('_pillar')) moveNamedSides(PILLAR_SIDES, before, props, t)
+  moveTunnelSide(id, before, props, t)
   if (id === 'track' && before.shape !== undefined) props.shape = transformTrack(before.shape, t)
   return new BlockState(state.id, props)
 }
 
 /**
- * Create のブロック状態を、範囲の回転・反転に合わせて変える（バニラの向きのプロパティも含む）。Create のブロックでなければ null
+ * Create のブロック状態を、範囲の回転・反転に合わせて変える（バニラの向きのプロパティも含む）。Create のブロックでなければ null。
+ * near は一緒に動く隣のブロック（変換の前の向きと状態）。大きな水車の extension を決め直すのに使う。なければ extension は変えない
  */
-export function transformCreateState(state: BlockState, t: BlockTransform): BlockState | null {
+export function transformCreateState(state: BlockState, t: BlockTransform, near?: MovedNeighbor): BlockState | null {
   if (state.id.namespace !== 'create') return null
   let s = state
   if (t.mirror !== 'none') s = step(s, { ...NO_TURN, quarterTurns: 0, mirror: t.mirror })
   if (t.quarterTurns !== 0) s = step(s, { ...NO_TURN, quarterTurns: t.quarterTurns, mirror: 'none' })
+  if (near && s.id.path === 'large_water_wheel' && s.properties.axis !== undefined) s = wheelExtension(state, s, t, near)
   return s.equals(state) ? state : s
 }
 
