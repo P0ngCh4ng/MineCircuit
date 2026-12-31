@@ -6,8 +6,10 @@ import type { Blueprint } from '../../domain/blueprint'
 import { directionVector, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
+import { addonView } from './addonView'
 import { burnerHeat, isHeatLevel, type FedHeat, type HeatLevel } from './blazeBurner'
 import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
+import type { CreateAddonFan } from './createAddons'
 import { directionAxis } from './kineticBlocks'
 
 /** 扇風機の処理の種類（優先度の高い順。AllFanProcessingTypes の getPriority） */
@@ -21,6 +23,14 @@ export const FAN_PROCESSING_NAMES: Readonly<Record<FanProcessingKind, string>> =
   blasting: '焼く',
 }
 
+/** 風の種類。Create の4種か、アドオンが足したもの */
+export type FanKind = FanProcessingKind | CreateAddonFan
+
+/** 風の種類の名前 */
+export function fanKindName(kind: FanKind): string {
+  return typeof kind === 'string' ? FAN_PROCESSING_NAMES[kind] : kind.name
+}
+
 /** 風の通り道のマス1つ分 */
 export interface FanCell {
   /** 扇風機の位置 */
@@ -28,7 +38,7 @@ export interface FanCell {
   /** 扇風機から何マス目か（1 から） */
   readonly offset: number
   /** 処理の種類。何もしない風なら null */
-  readonly kind: FanProcessingKind | null
+  readonly kind: FanKind | null
 }
 
 /** 設計図の扇風機の風 */
@@ -158,7 +168,9 @@ export function findFanCurrents(
   }
   const fuelAssumed = new Map<string, Vec3>()
   /** マスの処理の種類。燃料を入れ続けるとみなしたブレイズバーナーなら覚えておく */
-  const catalyst = (p: Vec3): FanProcessingKind | null => {
+  const catalyst = (p: Vec3): FanKind | null => {
+    const addon = addonView(bp)?.fanAt(p)
+    if (addon) return addon
     const state = bp.get(p)
     const be = bp.blockEntityAt(p)
     const kind = fanCatalyst(state, be, tags, fedAt(p))
@@ -187,15 +199,16 @@ export function findFanCurrents(
     let limit = 0
     for (let i = 1; i <= max; i++) {
       if (!bp.locate(at(i))) break
-      const how = flowThrough(bp.get(at(i)), facing, tags)
+      // 風の種類を決めるアドオンのブロックは液体なので、風を止めない
+      const how = addonView(bp)?.fanAt(at(i)) ? 'pass' : flowThrough(bp.get(at(i)), facing, tags)
       if (how === 'stop') break
       limit = i
       if (how === 'into') break
     }
     if (limit === 0) continue
     // 処理の種類は、見つけたマスから風の進む向きに続く（押すなら遠い方へ、引くなら扇風機の方へ）
-    const kinds: (FanProcessingKind | null)[] = new Array(limit + 1).fill(null)
-    let kind: FanProcessingKind | null = null
+    const kinds: (FanKind | null)[] = new Array(limit + 1).fill(null)
+    let kind: FanKind | null = null
     for (let n = 1; n <= limit; n++) {
       const i = pushing ? n : limit + 1 - n
       kind = catalyst(at(i)) ?? kind

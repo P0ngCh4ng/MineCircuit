@@ -8,7 +8,7 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 - ブロックの数は、画面なしのサーバーで起動した Create Astral の登録の一覧から数えた。
 - 「計算しない」は、名前とブロックの一覧を見て決めた。「ソースを読んで決めたもの」のほかは、ソースを読んでいない。間違いが見つかったら「これから」に移す。
 
-## 対応したもの（25 個）
+## 対応したもの（26 個）
 
 | Mod | ID | 版 | 内容 |
 | --- | --- | --- | --- |
@@ -33,12 +33,13 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | CobbleGen | `cobblegen` | 5.3.4-BETA | [cobblegen.md](cobblegen.md)（実装済み。まだ完了ではない） |
 | Farmer's Delight | `farmersdelight` | 1.18.2-1.2.5 | [farmers-delight.md](farmers-delight.md)（実装済み。まだ完了ではない） |
 | More Fluid Cans | `morefluidcans` | 1.0.2 | [create-throughput.md](create-throughput.md) の `TP-FLUID-CAN`（実装済み。まだ完了ではない）。ブロックはない |
+| Astral Additions | `astraladditions` | 1.5.4 | [astral-additions.md](astral-additions.md)（実装済み。まだ完了ではない） |
 | Milk Lib | `milk` | 0.3.2 | 牛乳の液体は、Create の計算が読む（[create-throughput.md](create-throughput.md) の `TP-SPOUT-BUCKET`）。ほかに計算するものはない |
 | KubeJS | `kubejs` | 1802.5.5-build.569 | スクリプトで変えたレシピとタグを読む（実装済み） |
 | KubeJS Create | `kubejs_create` | 1802.2.4-build.23 | 同上 |
 | Compressor | `compressor` | 0.2.0 | 起動のときに足すレシピを読む（実装済み） |
 
-## これから（10 個）
+## これから（8 個）
 
 上から順に進める。MIT などの公開ライセンスの Mod のソースは、公式の置き場所から取り寄せて読んでよい（2026-12-31 に利用者が決めた）。それ以外のライセンスの Mod は、取り寄せる前に毎回利用者に確かめる。
 
@@ -46,16 +47,14 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | --- | --- | --- | --- | --- | --- |
 | 1 | Ad Astra | `ad_astra` | 1.0.9 | 277 | 発電・電線・液体のパイプ・機械・酸素 |
 | 2 | Yttr | `yttr` | 7.626+1.18.2 | 140 | 遠心分離機・配線・ホッパー類 |
-| 3 | Astral Additions | `astraladditions` | 1.5.4 | 37 | 物の処理（desizer）・ホッパー |
-| 4 | Trash Cans | `trashcans` | 1.0.18 | 4 | 物・液体・電気を消す口 |
-| 5 | Lootr | `lootr` | 0.3.28.65 | 6 | 物の入れ物 |
-| 6 | Vinery | `vinery` | 1.1.4 | 104 | 加熱・発酵のレシピ |
-| 7 | Drink Beer | `drinkbeer` | 3.2.0 | 42 | 醸造の樽 |
-| 8 | Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | 33 | 台所の入れ物と炉のつながり |
-| 9 | CC: Restitched | `computercraft` | 1.100.8 | 15 | コンピューターとモデムのつながり。プログラムの動きは計算できない |
-| 10 | FTB Quests | `ftbquests` | 1802.3.15-build.298 | 10 | 物を入れるブロックを確かめる |
+| 3 | Trash Cans | `trashcans` | 1.0.18 | 4 | 物・液体・電気を消す口 |
+| 4 | Lootr | `lootr` | 0.3.28.65 | 6 | 物の入れ物 |
+| 5 | Vinery | `vinery` | 1.1.4 | 104 | 加熱・発酵のレシピ |
+| 6 | Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | 33 | 台所の入れ物と炉のつながり |
+| 7 | CC: Restitched | `computercraft` | 1.100.8 | 15 | コンピューターとモデムのつながり。プログラムの動きは計算できない |
+| 8 | FTB Quests | `ftbquests` | 1802.3.15-build.298 | 10 | 物を入れるブロックを確かめる |
 
-## 計算しないもの：ソースを読んで決めたもの（9 個）
+## 計算しないもの：ソースを読んで決めたもの（10 個）
 
 2026-12-31 にソースを読んだ。使った版は [verification.md](verification.md)「規則を読み取るソース」。
 
@@ -69,6 +68,7 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | Peripheralium | `peripheralium` | 1 | コンピューターの部品 |
 | Unlimited Peripheral Works | `peripheralworks` | 0 | コンピューターの部品 |
 | Create: Steam 'n Rails | `railways` | 88 | 線路・台車・信号・煙突。回るブロックも、物の出入りする口もない |
+| Drink Beer | `drinkbeer` | 42 | 醸造の樽・調合台・取引の箱は、画面を開いて手で動かす。読んだソースは 3.0.2 で、入っている jar は 3.2.0 |
 | st'ructure tools | `buildinggadgets` | 7 | 手で使う道具と、その台 |
 
 ## 計算しないもの：働きのないブロックだけ（21 個）

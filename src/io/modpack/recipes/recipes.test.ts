@@ -132,6 +132,8 @@ describe('readRecipe', () => {
       'extractinator:extractinating',
       'farmersdelight:cooking',
       'farmersdelight:cutting',
+      'astraladditions:shimmer_transmute',
+      'astraladditions:desizer',
     ])
   })
 

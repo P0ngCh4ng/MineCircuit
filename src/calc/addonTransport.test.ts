@@ -6,6 +6,7 @@ import { nbt, type NbtCompound } from '../domain/nbt'
 import type { Vec3 } from '../domain/vec3'
 import { readRecipe, type ProcessingRecipe, type RecipeBook } from '../io/modpack/recipes'
 import { AssumptionLog } from './assumptionLog'
+import { ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT } from './astraladditions/aaTransport'
 import { createBuiltinRegistry } from './builtinPlugins'
 import type { CalcMode, CalcModpack, CalcResult } from './calcPlugin'
 import { COPYCATS_KINETICS } from './copycats/copycatsKinetics'
@@ -24,7 +25,7 @@ import { EXTENDED_DRAWERS_TRANSPORT } from './extendeddrawers/edTransport'
 import { runPlugins } from './pluginRegistry'
 import type { VirtualPort } from './virtualPort'
 
-const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT]
+const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT]
 
 const recipe = (id: string, json: Record<string, unknown>): ProcessingRecipe => readRecipe(id, json)!
 const book = (...recipes: ProcessingRecipe[]): RecipeBook => ({ recipes, scriptsChangeRecipes: false, itemTags: {} })
@@ -522,5 +523,45 @@ describe('Reinforced Chests の大きいチェスト（#456）', () => {
     const go = (type: string) => trace(chests(type).place([2, 1, 0], 'create:andesite_funnel', FUNNEL).place([2, 0, 0], 'create:depot'), [port([0, 1, 0], 'minecraft:stone')], {}, null)
     expect(sinks((await go('right')).result)).toEqual({ '2,0,0 minecraft:stone': 0.1 })
     expect(sinks((await go('single')).result)).toEqual({ '0,1,0 minecraft:stone': 0.1 })
+  })
+})
+
+describe('Astral Additions（#464）', () => {
+  const shimmer = (id: string, item: string, count: number, more: Record<string, boolean> = {}) =>
+    recipe(id, { type: 'astraladditions:shimmer_transmute', input: { item, count, ...more }, output: [{ item: `${item}_out`, count: 2 }] })
+  /** 扇風機の風の中のデポ (2,0,0) に、チェストの下のファンネルから 1 個ずつ落とす */
+  const dropping = (item: string, recipes: RecipeBook) =>
+    trace(
+      blueprintFixture()
+        .place([0, 1, 0], 'create:encased_fan', { facing: 'east' })
+        .place([1, 1, 0], 'kubejs:shimmer', { level: '0' })
+        .place([3, 1, 0], 'kubejs:other')
+        .place([3, 0, 0], 'astraladditions:jar')
+        .place([2, 4, 0], 'astraladditions:jar')
+        .place([2, 0, 0], 'create:depot')
+        .place([2, 2, 0], 'create:andesite_funnel', { facing: 'down', extracting: 'true', powered: 'false', waterlogged: 'false' })
+        .place([2, 3, 0], 'minecraft:chest', { facing: 'north', type: 'single', waterlogged: 'false' }),
+      [port([2, 3, 0], item)],
+      { '0,1,0': 64 },
+      recipes,
+    )
+
+  it('[AA-FAN-COUNT] 1 個ずつ来る物は、5 個ちょうどのレシピに合わない。何個でもよいレシピなら変わる', async () => {
+    const exact = await dropping('a:x', book(shimmer('a:5', 'a:x', 5)))
+    expect(exact.result.records.flatMap((r) => r.notes)).toContain('a:x は 1 個ずつ来るので、きらめきで変えるレシピの個数に合わず、物は変わらない')
+    const any = await dropping('a:x', book(shimmer('a:5', 'a:x', 5), shimmer('a:any', 'a:x', 3, { ignore_count: true })))
+    expect(sinks(any.result)).toEqual({ '2,0,0 a:x_out': 0.2 })
+    expect(any.notes.some((n) => n.includes('個ずつの山'))).toBe(false)
+  })
+
+  it('[AA-FAN] 合うレシピが 2 つあれば仮定に載せる。ベルトの上の物も変わる', async () => {
+    const two = await dropping('a:x', book(shimmer('a:1', 'a:x', 1), shimmer('a:2', 'a:x', 1)))
+    expect(two.notes.some((n) => n.includes('合うレシピが 2 つ'))).toBe(true)
+    const fx = blueprintFixture().place([0, 1, 0], 'create:encased_fan', { facing: 'east' }).place([1, 1, 0], 'kubejs:shimmer', { level: '0' })
+    const parts = ['start', 'middle', 'middle', 'middle', 'end']
+    parts.forEach((part, i) => fx.place([2 + i, 0, 0], 'create:belt', { part, slope: 'horizontal', facing: 'east', casing: 'false', waterlogged: 'false' }))
+    const speeds = Object.fromEntries([['0,1,0', 256], ...parts.map((_, i) => [`${2 + i},0,0`, -4])]) as Record<string, number>
+    const belt = await trace(fx, [port([2, 0, 0], 'a:x')], speeds, book(shimmer('a:1', 'a:x', 1)))
+    expect(belt.result.records.some((r) => r.recipes.length > 0)).toBe(true)
   })
 })

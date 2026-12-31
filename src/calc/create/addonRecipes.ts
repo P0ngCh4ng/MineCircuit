@@ -13,7 +13,7 @@ export function addonRecipes(book: RecipeBook | null, type: string, item: string
 
 /** 機械 machine が item に使うレシピ。usable に合うものから、ゲームがレシピを探す順（TP-RECIPE-ORDER）で最初のもの */
 export function chooseAddonRecipe(
-  machine: CreateAddonItemMachine,
+  machine: Pick<CreateAddonItemMachine, 'name' | 'recipeType'>,
   item: string,
   book: RecipeBook | null,
   usable: (recipe: ProcessingRecipe) => boolean,
@@ -32,4 +32,16 @@ export function chooseAddonRecipe(
     item,
     varies: order.varies,
   }
+}
+
+/**
+ * lump 個の山を 1 回処理するとき、材料 1 個あたりのレシピの回数（AA-FAN-COUNT）。山の個数が合わなければ 0。
+ * 山の個数が分からなければ、レシピに書いてある個数の山とする
+ */
+export function batchTimes(recipe: ProcessingRecipe, lump: number | undefined): number {
+  if (!recipe.batch) return 1
+  const { count, mode } = recipe.batch
+  const n = lump ?? count
+  if (mode === 'any') return 1 / n
+  return (mode === 'exact' ? Number(n === count) : Math.floor(n / count)) / n
 }

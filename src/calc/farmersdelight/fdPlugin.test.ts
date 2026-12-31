@@ -165,6 +165,20 @@ describe('まな板', () => {
   })
 })
 
+describe('Lithium', () => {
+  it('[FD-POT-SIDES] Lithium があると、鍋の下のホッパーに注意を出す', async () => {
+    const boil = (mods: readonly string[], below: string) =>
+      run(
+        (fx) => {
+          fx.place([0, 1, 0], below, { facing: 'down', enabled: 'true' }).place([0, 0, 0], 'minecraft:magma_block')
+          pot(fx, [0, 2, 0], { 0: [`${FD}rice`, 5], 7: ['minecraft:bowl', 5] })
+        },
+        { ...packOf(), modIds: () => mods },
+      ).then((r) => r.messages.filter((m) => m.includes('Lithium')).length)
+    expect([await boil(['lithium'], 'minecraft:hopper'), await boil([], 'minecraft:hopper'), await boil(['lithium'], 'minecraft:magma_block')]).toEqual([1, 0, 0])
+  })
+})
+
 describe('入れ物', () => {
   it('[FD-STORAGE-SLOTS][FD-BASKET] 枠と中身、かごが拾う所を出す', async () => {
     const store = (name: string, props: Record<string, string>) => run((fx) => void fx.place(P, FD + name, props, plain(FD + name, { 0: ['minecraft:stick', 5], 26: ['minecraft:stick', 2], 27: ['t:a', 1] })))

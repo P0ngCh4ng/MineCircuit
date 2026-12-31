@@ -34,6 +34,7 @@ export default mergeConfig(
           'src/calc/containers/**/*.ts',
           'src/calc/cobblegen/**/*.ts',
           'src/calc/farmersdelight/**/*.ts',
+          'src/calc/astraladditions/**/*.ts',
           'src/calc/energyFlow.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 

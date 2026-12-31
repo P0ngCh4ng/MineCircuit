@@ -195,15 +195,18 @@ type Pack = Pick<CalcModpack, 'hasNamespace'>
 
 /** 本物のレシピを 1 つずつ。同じ材料のレシピが 2 つ以上あれば、ゲームが選ぶ方で比べる */
 function recipeRigs(book: RecipeBook, pack: Pack): FdRig[] {
-  const first = (i: CraftingIngredient): string | undefined => [...i.items, ...i.tags.flatMap((t) => book.itemTags[t] ?? [])].find((id) => pack.hasNamespace(id.split(':')[0]!))
+  const first = (i: CraftingIngredient, ok: (id: string) => boolean = () => true): string | undefined => [...i.items, ...i.tags.flatMap((t) => book.itemTags[t] ?? [])].find((id) => ok(id) && pack.hasNamespace(id.split(':')[0]!))
   const chosen = (order: RecipeOrder): ProcessingRecipe | null => (order.known ? (order.recipes[0] ?? null) : null)
   return book.recipes.flatMap((r, n): FdRig[] => {
     if (r.type !== `${FD}cooking` && r.type !== `${FD}cutting`) return []
-    const inputs = (r.ingredients ?? []).map(first)
+    const inputs = (r.ingredients ?? []).map((i) => first(i))
     if (inputs.includes(undefined)) return []
     const ids = inputs as string[]
+    // 比べる間に終わる回数
+    const runs = (duration: number): number => Math.floor(SNAPSHOTS[2] / duration) - Math.floor(SNAPSHOTS[1] / duration)
     if (r.type === `${FD}cutting`) {
-      const tool = first(r.tool!)
+      // Hephaestus の道具は、材料の生データがないと使えない
+      const tool = first(r.tool!, (id) => !id.startsWith('tconstruct:'))
       const use = tool ? chosen(boardRecipes(book, ids[0]!, tool)) : null
       return use && tool ? [boardRig(`cut-${n}`, ids[0]!, tool, use)] : []
     }
@@ -226,7 +229,7 @@ function recipeRigs(book: RecipeBook, pack: Pack): FdRig[] {
         rules: ['FD-RECIPE-READ', 'FD-POT-RECIPE', 'FD-POT-TICK', 'FD-POT-SERVE', 'FD-POT-PICK'],
         build: pot(blueprintFixture().place([1, 0, 1], MAGMA), P, items),
         checks: [
-          ...ids.map((_, i) => change(`Inventory.Items[${i}].Count`, -TICKS / use.duration, P)),
+          ...ids.map((_, i) => change(`Inventory.Items[${i}].Count`, -runs(use.duration), P)),
           ...(serving ? [at(`Inventory.Items[${cups}].Count`, 64 - made, P)] : []),
           at(`Inventory.Items[${out}].Slot`, 8, P),
           at(`Inventory.Items[${out}].id`, result.item, P),

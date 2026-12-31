@@ -22,6 +22,7 @@
 | [docs/containers.md](docs/containers.md) | 入れ物の Mod（Reinforced Chests・Packages・Project Table）の計算の規則。枠の数、入る物、設定、ゲームとの比べ方 |
 | [docs/cobblegen.md](docs/cobblegen.md) | 溶岩が固まる所の計算の規則（Minecraft の決まりと CobbleGen）。固まる所、広がる順、できるブロックの割合、ゲームとの比べ方 |
 | [docs/farmers-delight.md](docs/farmers-delight.md) | Farmer's Delight の計算の規則。熱源、調理鍋の枠とレシピ、コンロ、まな板とディスペンサー、かごと戸棚、ゲームとの比べ方 |
+| [docs/astral-additions.md](docs/astral-additions.md) | Astral Additions の計算の規則。圧縮装置、ホッパー 2 種、扇風機の風での加工、ゲームとの比べ方 |
 | [docs/create-astral-mods.md](docs/create-astral-mods.md) | Create Astral の全部の Mod の一覧。対応したもの、これから、計算しないものと理由 |
 | [docs/verification.md](docs/verification.md) | 機能を「完了」と呼ぶ基準と、計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
 | [docs/create-verification.md](docs/create-verification.md) | Create の計算の確かめ方。対象の版、一覧の置き場所、試験台、今の状態 |

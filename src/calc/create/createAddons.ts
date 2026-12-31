@@ -76,6 +76,22 @@ export interface CreateAddonFluidMachine {
   heat?(recipe: ProcessingRecipe): 'kindled' | 'seething'
 }
 
+/** アドオンが足す、扇風機の処理の種類（AA-FAN）。風の種類として比べるので、同じ種類は同じ値を返すこと */
+export interface CreateAddonFan {
+  /** 処理の名前（「きらめきで変える」）。「〜レシピ」「〜のにかかる」と続く */
+  readonly name: string
+  readonly recipeType: string
+}
+
+/** Minecraft のホッパーと同じに物を送る、アドオンのホッパー（AA-HOPPER） */
+export interface CreateAddonHopper {
+  /** 1 秒に送れる個数。上の入れ物から吸い込むとき（pull）と、ほかから届いたとき（push） */
+  readonly pull: number
+  readonly push: number
+  /** pos の先のブロックに物を入れられない理由。入れられれば null。上のブロックから吸い込めるかも同じに決める */
+  refuses(target: BlockState): string | null
+}
+
 /** ファンネル・ホッパー・管から見た、アドオンのブロック（#376。AD-CONTACT） */
 export interface CreateAddonContact {
   /** 物の入れ物の口があるか */
@@ -130,6 +146,10 @@ export interface CreateAddonKineticTable {
   pairsLikeChest?(state: BlockState): boolean
   /** 物を処理する機械なら、その規則（#364） */
   itemMachine?(state: BlockState): CreateAddonItemMachine | null
+  /** 扇風機の風の種類を決めるブロックなら、その種類。Create の種類より先に決まる */
+  fan?(state: BlockState): CreateAddonFan | null
+  /** ホッパーなら、その規則。asCreate で Minecraft のホッパーとして返すこと */
+  hopper?(state: BlockState): CreateAddonHopper | null
   /** 液体を処理する機械なら、その規則（#364） */
   fluidMachine?(state: BlockState, be: RawNbt | null): CreateAddonFluidMachine | null
 }

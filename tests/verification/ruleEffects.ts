@@ -8,6 +8,7 @@ import { ADDON_RULES } from './createAddonRules'
 import { CA_RULES } from './createAdditionRules'
 import { CUSTOM_MACHINERY_RULES } from './customMachineryRules'
 import { AE2_RULES } from './ae2Rules'
+import { ASTRAL_ADDITIONS_RULES } from './astralAdditionsRules'
 import { ASTRAL_GENERATORS_RULES } from './astralGeneratorsRules'
 import { COBBLEGEN_RULES } from './cobblegenRules'
 import { CONTAINER_RULES } from './containerRules'
@@ -18,8 +19,8 @@ import { HEPHAESTUS_RULES } from './hephaestusRules'
 import { TECH_REBORN_RULES } from './techRebornRules'
 import { RULES as CREATE_RULES, type Rule } from './rules'
 
-/** すべての規則。Create、Crafts & Additions（#286）、ほかのアドオン（#362）、Custom Machinery（#363）、AE2（#441）、TechReborn（#443）、Astral Generators（#446）、Hephaestus（#449）、Extractinator（#451）、Extended Drawers（#453）、入れ物の Mod（#456）、溶岩が固まる所（#458）、Farmer's Delight（#460） */
-export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES, ...AE2_RULES, ...TECH_REBORN_RULES, ...ASTRAL_GENERATORS_RULES, ...HEPHAESTUS_RULES, ...EXTRACTINATOR_RULES, ...EXTENDED_DRAWERS_RULES, ...CONTAINER_RULES, ...COBBLEGEN_RULES, ...FARMERS_DELIGHT_RULES }
+/** すべての規則。Create、Crafts & Additions（#286）、ほかのアドオン（#362）、Custom Machinery（#363）、AE2（#441）、TechReborn（#443）、Astral Generators（#446）、Hephaestus（#449）、Extractinator（#451）、Extended Drawers（#453）、入れ物の Mod（#456）、溶岩が固まる所（#458）、Farmer's Delight（#460）、Astral Additions（#464） */
+export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES, ...AE2_RULES, ...TECH_REBORN_RULES, ...ASTRAL_GENERATORS_RULES, ...HEPHAESTUS_RULES, ...EXTRACTINATOR_RULES, ...EXTENDED_DRAWERS_RULES, ...CONTAINER_RULES, ...COBBLEGEN_RULES, ...FARMERS_DELIGHT_RULES, ...ASTRAL_ADDITIONS_RULES }
 
 export type RuleEffect = 'run' | 'detail'
 

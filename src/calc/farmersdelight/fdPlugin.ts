@@ -95,6 +95,10 @@ export async function runFarmersDelight(bp: Blueprint, ctx: CalcContext): Promis
     else if (!heat.on) warn(b, `調理鍋に材料が入っていますが、${heat.text}ので作れません。`)
     else if (full) warn(b, `調理鍋に料理が ${meal.count} 個たまっています。よそう入れ物を入れるか、料理を取り出すまで、次を作れません。`)
     const runs = heat.on && !other && !full
+    const below = bp.get(addVec3(b.pos, [0, -1, 0]))?.id.toString()
+    if (runs && below === 'minecraft:hopper' && ctx.pack?.modIds?.().includes('lithium')) {
+      warn(b, `Lithium が入っているので、下のホッパーは、あとからできた料理を取り出さないことがあります。取り出したいときは、config/lithium.properties に mixin.block.hopper=false と mixin.world.block_entity_ticking.sleeping.hopper=false を書いてください。`)
+    }
     if (runs) cooking++
     const times = Math.min(...inputs.map((i) => i.count))
     return [
