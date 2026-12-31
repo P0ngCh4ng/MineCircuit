@@ -11,7 +11,7 @@ import type { CalcIssue, CalcMode } from '../calcPlugin'
 import { nbtCompound, nbtNumber } from '../nbtValues'
 import { CA_NAMESPACE, caFacing, motorActive, motorSetSpeed } from './createAdditionBlocks'
 import type { CaValues } from './createAdditionValues'
-import { reachable, solveFlow, type EnergyEdge } from './energyFlow'
+import { reachable, solveFlow, type EnergyEdge } from '../energyFlow'
 
 export type DeviceKind = 'motor' | 'alternator' | 'creative' | 'accumulator' | 'connector' | 'unknown'
 

@@ -21,6 +21,9 @@ export default mergeConfig(
           'src/calc/{copycats,createendertransmission,estrogen,createbigcannons,custommachinery}/**/*.ts',
           // AE2 のネットワーク（docs/ae2.md）
           'src/calc/ae2/**/*.ts',
+          // TechReborn の電力と機械（docs/techreborn.md）
+          'src/calc/techreborn/**/*.ts',
+          'src/calc/energyFlow.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 
           'src/calc/fluidFlow.ts',

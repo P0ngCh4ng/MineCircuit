@@ -61,6 +61,8 @@ export interface ProcessingRecipe {
   readonly machine?: MachineRecipe
   /** 1回に使う電気（Crafts & Additions の `charging` の `energy`）。その種類だけが持つ（#364。AD-CA-CHARGING） */
   readonly energy?: number
+  /** 電気で動く機械のレシピ（TechReborn）だけが持つ。時間は duration、できる物は results（docs/techreborn.md「レシピ」） */
+  readonly powered?: PoweredRecipe
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
   readonly conditions?: Readonly<Record<string, unknown>>
   /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
@@ -85,6 +87,31 @@ export interface MachineRecipe {
   readonly requirements: readonly Readonly<Record<string, unknown>>[]
   /** スクリプトの `.jei()` のあと。このあとに書いた条件は画面に出すだけで、レシピの条件に入らない */
   readonly displayOnly?: boolean
+}
+
+/** 電気で動く機械のレシピの中身（TechReborn。TR-RECIPE-READ） */
+export interface PoweredRecipe {
+  /** 1 tick に使う電気（E）。核融合炉では作る電気 */
+  readonly power: number
+  /** 材料の並び。個数と NBT の条件を持つ */
+  readonly inputs: readonly PoweredIngredient[]
+  /** 機械のタンクの液体（使うものか、できるもの）。amount は droplet（1 バケツ = 81,000） */
+  readonly tank?: { readonly fluid: string; readonly amount: number }
+  /** 高炉に要る熱 */
+  readonly heat?: number
+  /** 核融合炉の点火に要る電気（E） */
+  readonly startPower?: number
+}
+
+/** 電気で動く機械の材料1つ分 */
+export interface PoweredIngredient {
+  readonly items: readonly string[]
+  readonly tags: readonly string[]
+  /** 入れ物の中の液体。holders は入れ物の ID（書いていなければどれでもよい） */
+  readonly fluid?: { readonly id: string; readonly holders?: readonly string[] }
+  readonly count: number
+  /** 物の NBT。`empty` は NBT のない物だけ。文字は、この NBT と同じ物だけ（SNBT） */
+  readonly nbt?: 'empty' | { readonly snbt: string }
 }
 
 /** 液体の材料1つ分。どれか1つが合えばよい */

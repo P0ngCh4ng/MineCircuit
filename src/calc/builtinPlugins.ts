@@ -14,6 +14,7 @@ import { CUSTOM_MACHINERY_KINETICS } from './custommachinery/machineKinetics'
 import { ENDER_TRANSMISSION_KINETICS } from './createendertransmission/enderTransmissionKinetics'
 import { ESTROGEN_KINETICS } from './estrogen/estrogenKinetics'
 import { PluginRegistry } from './pluginRegistry'
+import { techRebornPlugin } from './techreborn/trPlugin'
 
 /**
  * 内蔵のプラグイン。並んだ順に走り、後のものは前の結果を使える（docs/design.md「プラグインの順番と、前の結果」）。
@@ -25,6 +26,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   createAdditionPowerPlugin,
   customMachineryPlugin,
   ae2Plugin,
+  techRebornPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {

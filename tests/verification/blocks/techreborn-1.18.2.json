@@ -1,0 +1,5488 @@
+{
+  "source": "TechReborn-5.2.1.jar",
+  "namespace": "techreborn",
+  "blocks": {
+    "techreborn:adjustable_su": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:adjustable_su",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:advanced_alloy_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:advanced_alloy_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:advanced_alloy_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:advanced_alloy_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:advanced_machine_casing": {
+      "properties": {},
+      "blockEntityId": "techreborn:machine_casing",
+      "solid": "dunswe"
+    },
+    "techreborn:advanced_machine_frame": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:advanced_solar_panel": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:solar_panel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:advanced_storage_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:storage_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:advanced_tank_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:tank_unit",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:alarm": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:alarm"
+    },
+    "techreborn:alloy_smelter": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:alloy_smelter",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:aluminum_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:aluminum_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:aluminum_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:aluminum_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:assembly_machine": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:assembly_machine",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:auto_crafting_table": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:auto_crafting_table",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:basic_machine_casing": {
+      "properties": {},
+      "blockEntityId": "techreborn:machine_casing",
+      "solid": "dunswe"
+    },
+    "techreborn:basic_machine_frame": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:basic_solar_panel": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:solar_panel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:basic_storage_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:storage_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:basic_tank_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:tank_unit",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:bauxite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:beryllium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:biofuel": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:block_breaker": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:block_breaker",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:block_placer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:block_placer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:brass_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:brass_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:brass_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:brass_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:bronze_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:bronze_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:bronze_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:bronze_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:calcium_carbonate": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:calcium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:carbon_fiber": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:carbon": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:charge_o_mat": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:charge_o_mat",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:chemical_reactor": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:chemical_reactor",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:chlorite": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:chrome_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:chrome_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:chrome_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:chrome_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:chunk_loader": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:chunk_loader",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:cinnabar_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:compressed_air": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:compressor": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:compressor",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:computer_cube": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:copper_cable": {
+      "properties": {
+        "covered": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:cable",
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe"
+    },
+    "techreborn:copper_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:creative_solar_panel": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:solar_panel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:creative_storage_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:storage_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:creative_tank_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:tank_unit",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:crude_storage_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:storage_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_bauxite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_galena_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_iridium_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_lead_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_peridot_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_ruby_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_sapphire_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_sheldonite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_silver_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_sodalite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_tin_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deepslate_tungsten_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:deuterium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:diesel_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:diesel_generator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:diesel": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:distillation_tower": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:distillation_tower",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:dragon_egg_syphon": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:dragon_egg_syphon",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:drain": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:drain",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:electric_furnace": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:electric_furnace",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:electrolyzed_water": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:electrum_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:electrum_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:electrum_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:electrum_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:ev_transformer": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:ev_transformer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:extractor": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:extractor",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:fluid_replicator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:fluid_replicator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:fusion_coil": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:fusion_control_computer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:fusion_control_computer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:galena_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:gas_turbine": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:gas_turbine",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:glassfiber_cable": {
+      "properties": {
+        "covered": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:cable",
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe"
+    },
+    "techreborn:glyceryl": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:gold_cable": {
+      "properties": {
+        "covered": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:cable",
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe"
+    },
+    "techreborn:greenhouse_controller": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:greenhouse_controller",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:grinder": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:grinder",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:helium3": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:heliumplasma": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:helium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:high_voltage_su": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:high_voltage_su",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:hot_tungstensteel_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:hot_tungstensteel_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:hot_tungstensteel_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:hot_tungstensteel_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:hv_cable": {
+      "properties": {
+        "covered": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:cable",
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe"
+    },
+    "techreborn:hv_transformer": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:hv_transformer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:hydrogen": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:implosion_compressor": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:implosion_compressor",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_blast_furnace": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:industrial_blast_furnace",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_centrifuge": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:industrial_centrifuge",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_electrolyzer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:industrial_electrolyzer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_grinder": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:industrial_grinder",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_machine_casing": {
+      "properties": {},
+      "blockEntityId": "techreborn:machine_casing",
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_machine_frame": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_sawmill": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:industrial_sawmill",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_solar_panel": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:solar_panel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_storage_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:storage_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:industrial_tank_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:tank_unit",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:insulated_copper_cable": {
+      "properties": {
+        "covered": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:cable",
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe"
+    },
+    "techreborn:insulated_gold_cable": {
+      "properties": {
+        "covered": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:cable",
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe"
+    },
+    "techreborn:insulated_hv_cable": {
+      "properties": {
+        "covered": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:cable",
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe"
+    },
+    "techreborn:interdimensional_su": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:interdimensional_su",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:invar_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:invar_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:invar_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:invar_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:iridium_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:iridium_reinforced_stone_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:iridium_reinforced_stone_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:iridium_reinforced_stone_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:iridium_reinforced_stone_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:iridium_reinforced_tungstensteel_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:iridium_reinforced_tungstensteel_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:iridium_reinforced_tungstensteel_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:iridium_reinforced_tungstensteel_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:iridium_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:iridium_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:iridium_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:iridium_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:iron_alloy_furnace": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:iron_alloy_furnace",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:iron_furnace": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:iron_furnace",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:lamp_incandescent": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:lamp",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "techreborn:lamp_led": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:lamp",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "techreborn:lapotronic_su": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:lapotronic_su",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:lead_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:lead_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:lead_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:lead_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:lead_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:lightning_rod": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:lightning_rod",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:lithium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:low_voltage_su": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:low_voltage_su",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:lsu_storage": {
+      "properties": {},
+      "blockEntityId": "techreborn:lsu_storage",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:lv_transformer": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:lv_transformer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:matter_fabricator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:matter_fabricator",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:medium_voltage_su": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:medium_voltage_su",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:mercury": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:methane": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:mv_transformer": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:mv_transformer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:nickel_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:nickel_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:nickel_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:nickel_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:nitro_carbon": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:nitro_diesel": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:nitrocoal_fuel": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:nitrofuel": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:nitrogen_dioxide": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:nitrogen": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:nuke": {
+      "properties": {
+        "overlay": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:oil": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:peridot_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:peridot_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:peridot_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:peridot_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:peridot_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:plasma_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:plasma_generator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:platinum_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:platinum_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:platinum_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:platinum_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:player_detector": {
+      "properties": {
+        "type": [
+          "all",
+          "others",
+          "you"
+        ]
+      },
+      "blockEntityId": "techreborn:player_detector",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:potassium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:potted_rubber_sapling": {
+      "properties": {}
+    },
+    "techreborn:pyrite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:quantum_solar_panel": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:solar_panel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:quantum_storage_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:storage_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:quantum_tank_unit": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:tank_unit",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:raw_iridium_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:raw_iridium_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:raw_iridium_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:raw_iridium_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:raw_lead_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:raw_lead_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:raw_lead_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:raw_lead_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:raw_silver_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:raw_silver_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:raw_silver_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:raw_silver_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:raw_tin_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:raw_tin_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:raw_tin_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:raw_tin_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:raw_tungsten_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:raw_tungsten_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:raw_tungsten_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:raw_tungsten_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:recycler": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:recycler",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:red_garnet_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:red_garnet_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:red_garnet_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:red_garnet_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:refined_iron_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "techreborn:refined_iron_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:refined_iron_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:refined_iron_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:refined_iron_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:reinforced_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:resin_basin": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "full": [
+          "false",
+          "true"
+        ],
+        "pouring": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:resin_basin",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "d"
+    },
+    "techreborn:rolling_machine": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:rolling_machine",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:rubber_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "techreborn:rubber_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "hinge": [
+          "left",
+          "right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,w,n,n,w,w,s,s,w,w,n,n,w,w,s,s,s,s,w,w,s,s,e,e,s,s,w,w,s,s,e,e,n,n,e,e,n,n,w,w,n,n,e,e,n,n,w,w,e,e,s,s,e,e,n,n,e,e,s,s,e,e,n,n"
+    },
+    "techreborn:rubber_fence_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_wall": [
+          "false",
+          "true"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "techreborn:rubber_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "techreborn:rubber_leaves": {
+      "properties": {
+        "distance": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "persistent": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:rubber_log_stripped": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:rubber_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "hassap": [
+          "false",
+          "true"
+        ],
+        "shouldsap": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:rubber_plank_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:rubber_plank_stair": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:rubber_planks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:rubber_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "techreborn:rubber_sapling": {
+      "properties": {
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "techreborn:rubber_trapdoor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,w,w,u,u,w,w,d,d,s,s,u,u,s,s,d,d,n,n,u,u,n,n,d,d,e,e,u,u,e,e"
+    },
+    "techreborn:rubber_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:ruby_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:ruby_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:ruby_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:ruby_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:ruby_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:sapphire_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:sapphire_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:sapphire_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:sapphire_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:sapphire_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:scrapboxinator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:scrapboxinator",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:semi_fluid_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:semi_fluid_generator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:sheldonite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:silicon": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:silver_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:silver_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:silver_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:silver_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:silver_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:sodalite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:sodium_persulfate": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:sodium_sulfide": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:sodium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:solid_canning_machine": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:solid_canning_machine",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:solid_fuel_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:solid_fuel_generator",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:sphalerite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:steel_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:steel_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:steel_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:steel_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:storage_buffer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:storage_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:stripped_rubber_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:sulfuric_acid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:sulfur": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:superconductor_cable": {
+      "properties": {
+        "covered": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:cable",
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe"
+    },
+    "techreborn:thermal_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:thermal_generator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:tin_cable": {
+      "properties": {
+        "covered": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "techreborn:cable",
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe,dunswe"
+    },
+    "techreborn:tin_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:tin_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:tin_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:tin_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:tin_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:titanium_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:titanium_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:titanium_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:titanium_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:tritium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:tungsten_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:tungsten_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:tungsten_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:tungsten_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:tungsten_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:tungstensteel_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:tungstensteel_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:tungstensteel_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:tungstensteel_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:ultimate_solar_panel": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:solar_panel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:vacuum_freezer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:vacuum_freezer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:water_mill": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:water_mill",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:wind_mill": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:wind_mill",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:wire_mill": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "techreborn:wire_mill",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "techreborn:wolframium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "techreborn:yellow_garnet_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:yellow_garnet_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:yellow_garnet_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:yellow_garnet_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "techreborn:zinc_storage_block_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "techreborn:zinc_storage_block_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "techreborn:zinc_storage_block_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "techreborn:zinc_storage_block": {
+      "properties": {},
+      "solid": "dunswe"
+    }
+  }
+}

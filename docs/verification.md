@@ -45,7 +45,8 @@
 | 置き方（PL） | 15 | 15 | 0 | 0 | 6 |
 | アドオンと Custom Machinery（CA・AD・CM） | 64 | 64 | 0 | 0 | 1 |
 | AE2（AE） | 27 | 27 | 0 | 0 | 3 |
-| 合計 | 351 | 351 | 0 | 0 | 57 |
+| TechReborn（TR） | 41 | 41 | 0 | 0 | 0 |
+| 合計 | 392 | 392 | 0 | 0 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -235,6 +236,8 @@ TypeScript の構文木を読んで次を調べる。
 | Architectury API | [architectury/architectury-api](https://github.com/architectury/architectury-api) のブランチ `1.18.2`・`1.19.2`・`1.20` | 4.12・6.6・9.2（ブランチの先頭。KubeJS が使う 6.5.82・9.1.12 そのものではない） |
 | Rhino | [KubeJS-Mods/Rhino](https://github.com/KubeJS-Mods/Rhino) のブランチ `1802`・`1902`・`2001`・`main` | 1802.2.1・1902.2.3・2001.2.3・2101.2.8 |
 | Applied Energistics 2 | [AppliedEnergistics/Applied-Energistics-2](https://github.com/AppliedEnergistics/Applied-Energistics-2) のタグ `fabric/v11.7.6` | commit `d47b936`（Create Astral の jar と同じ版） |
+| Tech Reborn（RebornCore を含む） | [TechReborn/TechReborn](https://github.com/TechReborn/TechReborn) のタグ `5.2.1` | commit `a174509`（Create Astral の jar と同じ版） |
+| Gear Reborn | [loleq2105/gearreborn](https://github.com/loleq2105/gearreborn) の `1.18` ブランチ | commit `cf34ac1` |
 | Minecraft・NeoForge・Fabric API | 利用者の PC の jar（Modpack のフォルダ）のクラスファイルとデータ | Minecraft 1.18.2・1.21.1、NeoForge 21.1、Fabric API 1.6.4 |
 
 - **新しいソースを取り寄せる前に、利用者に確かめる。** 何を、どこから取るかを伝えてから取る。Create Crafts & Additions のソースは取り寄せていない（電力の規則はソースと照合していない。createaddition-power.md）。

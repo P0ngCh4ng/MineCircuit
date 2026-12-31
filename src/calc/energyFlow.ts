@@ -1,4 +1,5 @@
-// 電気が、出どころから使うブロックまで足りて届くかを調べる（docs/createaddition-power.md の CA-FLOW）。
+// 電気が、出どころから使うブロックまで足りて届くかを調べる。
+// Crafts & Additions（docs/createaddition-power.md の CA-FLOW）と TechReborn（docs/techreborn.md の TR-FLOW）が使う。
 // 向きと上限のある道の集まりとして数え、道の上限を守って届けられる最大の量を求める。
 
 /** 電気の道。from から to へ、1 tick に cap まで流れる */

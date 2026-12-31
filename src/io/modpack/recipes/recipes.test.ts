@@ -100,6 +100,27 @@ describe('readRecipe', () => {
       'createaddition:liquid_burning',
       'estrogen:centrifuging',
       'createbigcannons:melting',
+      'techreborn:alloy_smelter',
+      'techreborn:assembling_machine',
+      'techreborn:blast_furnace',
+      'techreborn:centrifuge',
+      'techreborn:chemical_reactor',
+      'techreborn:compressor',
+      'techreborn:distillation_tower',
+      'techreborn:extractor',
+      'techreborn:fluid_replicator',
+      'techreborn:fusion_reactor',
+      'techreborn:grinder',
+      'techreborn:implosion_compressor',
+      'techreborn:industrial_electrolyzer',
+      'techreborn:industrial_grinder',
+      'techreborn:industrial_sawmill',
+      'techreborn:recycler',
+      'techreborn:rolling_machine',
+      'techreborn:scrapbox',
+      'techreborn:solid_canning_machine',
+      'techreborn:vacuum_freezer',
+      'techreborn:wire_mill',
     ])
   })
 
@@ -322,7 +343,7 @@ describe('readRecipe', () => {
     expect(readRecipe('x:mixing', { type: 'create:mixing', ingredients: [{ fluid: 'x:jam', amount: 0.5 }], results: [{ item: 'x:a' }] })).toMatchObject({ fluids: ['x:jam'], results: [{ item: 'x:a' }] })
   })
 
-  it('[TP-RECIPE-TYPES] 料理のレシピ（#235）：材料は ingredient、できる物は result（1.18 は文字列、1.21 は { id, count }）。cookingtime は読まない', () => {
+  it('[TP-RECIPE-TYPES] 料理のレシピ（#235）：材料は ingredient、できる物は result（1.18 は文字列、1.21 は { id, count }）。時間は cookingtime、なければかまどごとの既定', () => {
     expect(
       readRecipe('minecraft:copper_ingot_from_smelting_raw_copper', {
         type: 'minecraft:smelting',
@@ -336,7 +357,7 @@ describe('readRecipe', () => {
       type: 'minecraft:smelting',
       items: ['minecraft:raw_copper'],
       tags: [],
-      duration: 0,
+      duration: 200,
       results: [{ item: 'minecraft:copper_ingot', count: 1, chance: 1 }],
     })
     const blasting = readRecipe('minecraft:b', {
@@ -344,7 +365,7 @@ describe('readRecipe', () => {
       ingredient: [{ tag: 'c:raw_materials/iron' }, { item: 'minecraft:iron_ore' }],
       result: { id: 'minecraft:iron_ingot', count: 2 },
     })
-    expect(blasting).toMatchObject({ type: 'minecraft:blasting', items: ['minecraft:iron_ore'], tags: ['c:raw_materials/iron'] })
+    expect(blasting).toMatchObject({ duration: 100, type: 'minecraft:blasting', items: ['minecraft:iron_ore'], tags: ['c:raw_materials/iron'] })
     expect(blasting?.results).toEqual([{ item: 'minecraft:iron_ingot', count: 2, chance: 1 }])
     // 1.21.2 からの文字列の材料と、{ item } の形のできる物
     const smoking = readRecipe('minecraft:s', { type: 'minecraft:smoking', ingredient: 'minecraft:beef', result: { item: 'minecraft:cooked_beef' } })
