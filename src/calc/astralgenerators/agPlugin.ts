@@ -71,7 +71,7 @@ class Report {
   ) {}
 
   value(label: string, text: string): CalcSummaryItem {
-    return { label, value: resolved(text, this.values.source), unverified: true }
+    return { label, value: resolved(text, this.values.source) }
   }
 
   issue(positions: readonly Vec3[], message: string, severity?: CalcIssue['severity']): void {

@@ -14,6 +14,7 @@ import { customMachineryPlugin } from './custommachinery/customMachineryPlugin'
 import { CUSTOM_MACHINERY_KINETICS } from './custommachinery/machineKinetics'
 import { ENDER_TRANSMISSION_KINETICS } from './createendertransmission/enderTransmissionKinetics'
 import { ESTROGEN_KINETICS } from './estrogen/estrogenKinetics'
+import { hephaestusPlugin } from './hephaestus/hpPlugin'
 import { PluginRegistry } from './pluginRegistry'
 import { techRebornPlugin } from './techreborn/trPlugin'
 
@@ -29,6 +30,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   ae2Plugin,
   techRebornPlugin,
   astralGeneratorsPlugin,
+  hephaestusPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {

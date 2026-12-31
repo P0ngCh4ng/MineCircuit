@@ -396,6 +396,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 入っていない Mod の物は登録にないので、タグに書いてあっても数えない。
   - KubeJS のスクリプトを動かしたときは、スクリプトのあとのタグで、もう一度調べる（#376）。再現しないタグの書き方があれば、物のないタグが空かどうかは決めない。
   - `forge:conditional` は、`recipes` の項目を前から見て、条件に合う最初のレシピを使う。条件は項目ごとに書いてある。Fabric でも Porting Lib が読む（Copycats+ のレシピ）。
+    - 包み（いちばん外側）にも条件があれば、それにも合うときだけ使う（#449）。
+    - Fabric で KubeJS 1802 が入っていると、項目ごとの条件は調べられず、いつも1つ目を使う（#449。サーバーで確かめた。Hephaestus の鉱石の副産物が、条件に合わない `nickel` などになる）。包みの条件は調べる。
+  - Hephaestus が足す条件（#449）：`tag_intersection_present`（`tags` の全部のタグに入っている物がある）と `tag_difference_present`（`base` に入っていて `subtracted` のどれにも入っていない物がある）。[hephaestus.md](hephaestus.md) の `HP-RECIPE-CONDITIONS`。
   - Fabric 用の jar に `mods.toml` も入っている Mod がある（Crafts & Additions）。Fabric の Mod のほうが多ければ、Fabric の Modpack とみなし、Forge の項目は見ない。
   - Mod の設定で決まる条件（#376）。Modpack のフォルダの設定ファイルを読む。読むのは、その Mod が入っているときだけ。
 
