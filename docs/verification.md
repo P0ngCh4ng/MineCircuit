@@ -73,17 +73,20 @@
 | --- | --- | --- |
 | Create 0.5.1（Create Astral。Minecraft 1.18.2） | 回転と応力 | 2026-12-30 |
 | Create 0.5.1（Create Astral。Minecraft 1.18.2） | 物の流れと処理時間 | 2026-12-30 |
+| Copycats+・Ender Transmission・Estrogen・Big Cannons・Crafts & Additions（Create Astral。Minecraft 1.18.2） | [create-addons.md](create-addons.md) で扱う計算（回転と応力・物・液体・熱・電気） | 2026-12-31 |
+| Custom Machinery（Create Astral。Minecraft 1.18.2） | [custom-machinery.md](custom-machinery.md) で扱う計算（レシピ・周りの形・応力） | 2026-12-31 |
 
 根拠：
 
 - 条件 4 の設計図 5 つは、Create の回転と物の流れで比べて合った（[create-verification.md](create-verification.md)「実際に使う規模の設計図をゲームと比べる」）。利用者も、全部を並べた設計図を Create Astral で動かして見た（2026-12-30）。
 - 動くか止まるかを変える規則は、全部ゲームと比べ終えた（上の表。2026-12-30）。
 - 状態ごとの比較は、Create の全部のブロックで済んだ。ゲームに残らない状態は、理由を付けて省いた（[create-verification.md](create-verification.md)「状態ごとにゲームと比べる」）。
+- アドオンと Custom Machinery は、条件 1〜4 の比較をサーバーで済ませた。利用者も、492 区画を並べた設計図を自分の Create Astral で動かし、全部合った（[create-verification.md](create-verification.md)「アドオンの全部を試す」。2026-12-31）。
 
-### まだ足りないもの（2026-12-30）
+### まだ足りないもの（2026-12-31）
 
 - Create 6.0（ATM10）は、規則と設計図と、ブロックの全部の状態をゲームと比べて合った。完了とするかは、まだ決めていない。
-- アドオン（Copycats+・Ender Transmission・Estrogen・Big Cannons・Crafts & Additions）と Custom Machinery は、条件 1〜4 の比較を済ませた。利用者がゲームで1つの設計図（[create-verification.md](create-verification.md)「アドオンの全部を試す」）を動かし、合っていたら完了とする（2026-12-31 に決めた）。
+- Crafts & Additions の 1.21.1 の版（ATM10）は、一部だけを計算する（[create-addons.md](create-addons.md) の `AD-CA-VERSION`）。まだ完了にしていない。
 
 ## 「網羅した」の意味
 
