@@ -126,6 +126,8 @@ export interface CreateAddonKineticTable {
   sharedStorage?(state: BlockState, be: RawNbt | null): { readonly kind: SharedStorageKind; readonly key: string } | null
   /** pos の入れ物に入れた item の行き先（Extended Drawers のドロワー）。省略・null は、その入れ物だけに入る */
   itemRoute?(pos: Vec3, item: string): CreateAddonItemRoute | null
+  /** Minecraft のチェストと同じに、`type`・`facing` で隣とつながって 1 つの入れ物になるか（Reinforced Chests）。省略はつながらない */
+  pairsLikeChest?(state: BlockState): boolean
   /** 物を処理する機械なら、その規則（#364） */
   itemMachine?(state: BlockState): CreateAddonItemMachine | null
   /** 液体を処理する機械なら、その規則（#364） */

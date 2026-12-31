@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BlockState } from '../../domain/blockState'
 import { ResourceLocation } from '../../domain/resourceLocation'
 import { MemoryAssetReader } from '../../../tests/fixtures/fakeAppearance'
+import { BUILTIN_CHEST_TEXTURES } from './builtinPartialModels'
 import { chestAppearance } from './chestModel'
 import { ModelResolver } from './modelResolver'
 
@@ -44,6 +45,11 @@ describe('chestAppearance（#219）', () => {
     expect(chestAppearance(state('ad_astra:aeronos_chest', { facing: 'north', type: 'right' })).texturePath).toBe(
       'assets/ad_astra/textures/entity/chest/aeronos_chest_left.png',
     )
+  })
+
+  it('絵の置き場所の違う Mod のチェストは、Mod の表で決める（#456）', () => {
+    const path = (type: string) => chestAppearance(state('reinfchest:iron_chest', { facing: 'north', type }), BUILTIN_CHEST_TEXTURES).texturePath
+    expect(['single', 'left', 'right'].map(path)).toEqual(['single', 'right', 'left'].map((n) => `assets/reinfchest/textures/entity/reinforced_chest/iron/${n}.png`))
   })
 
   it('ModelResolver：64 × 64 の絵があればチェストの箱、なければ particle の箱。Mod のチェストも', async () => {

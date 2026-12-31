@@ -18,11 +18,13 @@ import { CREATE_ADDITION_KINETICS } from './createaddition/createAdditionKinetic
 import { BIG_CANNONS_KINETICS } from './createbigcannons/bigCannonsKinetics'
 import { ENDER_TRANSMISSION_KINETICS } from './createendertransmission/enderTransmissionKinetics'
 import { ESTROGEN_KINETICS } from './estrogen/estrogenKinetics'
+import { reinforcedChest } from '../../tests/fixtures/containers/ctRigs'
+import { REINFORCED_CHESTS_TRANSPORT } from './containers/ctTransport'
 import { EXTENDED_DRAWERS_TRANSPORT } from './extendeddrawers/edTransport'
 import { runPlugins } from './pluginRegistry'
 import type { VirtualPort } from './virtualPort'
 
-const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT]
+const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT]
 
 const recipe = (id: string, json: Record<string, unknown>): ProcessingRecipe => readRecipe(id, json)!
 const book = (...recipes: ProcessingRecipe[]): RecipeBook => ({ recipes, scriptsChangeRecipes: false, itemTags: {} })
@@ -511,5 +513,14 @@ describe('Extended Drawers のドロワー（#453）', () => {
   it('ドロワーだけの設計図では、Create の計算を動かさない', async () => {
     const statuses = await runPlugins(createBuiltinRegistry(), line(controller, []).toBlueprint(), null, [], 'saved')
     expect(statuses).toHaveLength(1)
+  })
+})
+
+describe('Reinforced Chests の大きいチェスト（#456）', () => {
+  it('[CT-CHEST-DOUBLE] 左の半分に入った物は、右の半分のファンネルから取り出せる', async () => {
+    const chests = (type: string) => reinforcedChest(reinforcedChest(blueprintFixture({ size: [3, 2, 1] }), [0, 1, 0], 'iron', { type: 'left' }), [1, 1, 0], 'iron', { type })
+    const go = (type: string) => trace(chests(type).place([2, 1, 0], 'create:andesite_funnel', FUNNEL).place([2, 0, 0], 'create:depot'), [port([0, 1, 0], 'minecraft:stone')], {}, null)
+    expect(sinks((await go('right')).result)).toEqual({ '2,0,0 minecraft:stone': 0.1 })
+    expect(sinks((await go('single')).result)).toEqual({ '0,1,0 minecraft:stone': 0.1 })
   })
 })

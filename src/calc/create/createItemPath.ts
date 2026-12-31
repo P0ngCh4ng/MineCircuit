@@ -2560,7 +2560,7 @@ class ItemTracer {
   /** ラージチェストのもう片方の半分（TP-BLOCK-DOUBLE-CHEST）。ラージチェストでなければ null */
   private chestPartner(pos: Vec3): Vec3 | null {
     const s = this.env.bp.get(pos)
-    if (!s || !CHESTS.has(s.id.toString())) return null
+    if (!s || !(CHESTS.has(s.id.toString()) || addonView(this.env.bp)?.pairsLikeChest(s))) return null
     const type = s.properties.type
     const facing = horizontalFacing(s)
     if (!facing || (type !== 'left' && type !== 'right')) return null
