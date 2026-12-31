@@ -19,6 +19,8 @@ export default mergeConfig(
           'src/calc/createaddition/**/*.ts',
           // ほかのアドオン（docs/create-addons.md、#362）も同じ扱い
           'src/calc/{copycats,createendertransmission,estrogen,createbigcannons,custommachinery}/**/*.ts',
+          // AE2 のネットワーク（docs/ae2.md）
+          'src/calc/ae2/**/*.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 
           'src/calc/fluidFlow.ts',

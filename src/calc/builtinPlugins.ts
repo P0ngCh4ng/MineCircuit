@@ -2,6 +2,7 @@
 // プラグインは関数を持つので Worker へ送れない。Worker の中でこの一覧から作る。
 // Mod の場所どうしは互いに import しないので、アドオンの表（docs/design.md「アドオンの表」）もここでつなぐ。
 
+import { ae2Plugin } from './ae2/ae2Plugin'
 import type { CalcPlugin } from './calcPlugin'
 import { COPYCATS_KINETICS } from './copycats/copycatsKinetics'
 import { createStressPlugin } from './create/createStressPlugin'
@@ -23,6 +24,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS]),
   createAdditionPowerPlugin,
   customMachineryPlugin,
+  ae2Plugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {

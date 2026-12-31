@@ -7,10 +7,11 @@
 import { ADDON_RULES } from './createAddonRules'
 import { CA_RULES } from './createAdditionRules'
 import { CUSTOM_MACHINERY_RULES } from './customMachineryRules'
+import { AE2_RULES } from './ae2Rules'
 import { RULES as CREATE_RULES, type Rule } from './rules'
 
-/** すべての規則。Create、Crafts & Additions（#286）、ほかのアドオン（#362）、Custom Machinery（#363） */
-export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES }
+/** すべての規則。Create、Crafts & Additions（#286）、ほかのアドオン（#362）、Custom Machinery（#363）、AE2（#441） */
+export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES, ...AE2_RULES }
 
 export type RuleEffect = 'run' | 'detail'
 
@@ -63,6 +64,9 @@ export const NUMBER_RULES: Readonly<Record<string, string>> = {
   'TP-MOTION-BASIN': MOTION,
   'TP-MOTION-CRAFTER': MOTION,
   'CM-TIME': TIME,
+  'AE-PW-IDLE': '待機の消費の量だけを決める',
+  'AE-PW-CELL': '待機の消費の量だけを決める',
+  'AE-PW-CHANNEL': 'チャンネルの分の消費の量だけを決める',
 }
 
 /** 数を出さない規則（見た目・置く操作の補助）→ 理由。結果は設計図に見えているので、印は付けない */

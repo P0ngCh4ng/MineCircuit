@@ -44,9 +44,10 @@
 | 設計図の回転と反転（TF） | 19 | 19 | 0 | 0 | 6 |
 | 置き方（PL） | 15 | 15 | 0 | 0 | 6 |
 | アドオンと Custom Machinery（CA・AD・CM） | 64 | 64 | 0 | 0 | 1 |
-| 合計 | 324 | 324 | 0 | 0 | 54 |
+| AE2（AE） | 27 | 27 | 0 | 0 | 3 |
+| 合計 | 351 | 351 | 0 | 0 | 57 |
 
-動くか止まるかを変えない 54 個のうち、42 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
+動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
 このアプリが決めた規則は数えない。表の数が一覧と違うと、`ruleEffects.test.ts` が失敗する。
 
@@ -233,6 +234,7 @@ TypeScript の構文木を読んで次を調べる。
 | KubeJS | [KubeJS-Mods/KubeJS](https://github.com/KubeJS-Mods/KubeJS) のブランチ `1902`・`2001` | 1902.6.2・2001.6.5。1802・2101 は利用者の Modpack の jar（1802.5.5・2101.7.2）のクラスファイル |
 | Architectury API | [architectury/architectury-api](https://github.com/architectury/architectury-api) のブランチ `1.18.2`・`1.19.2`・`1.20` | 4.12・6.6・9.2（ブランチの先頭。KubeJS が使う 6.5.82・9.1.12 そのものではない） |
 | Rhino | [KubeJS-Mods/Rhino](https://github.com/KubeJS-Mods/Rhino) のブランチ `1802`・`1902`・`2001`・`main` | 1802.2.1・1902.2.3・2001.2.3・2101.2.8 |
+| Applied Energistics 2 | [AppliedEnergistics/Applied-Energistics-2](https://github.com/AppliedEnergistics/Applied-Energistics-2) のタグ `fabric/v11.7.6` | commit `d47b936`（Create Astral の jar と同じ版） |
 | Minecraft・NeoForge・Fabric API | 利用者の PC の jar（Modpack のフォルダ）のクラスファイルとデータ | Minecraft 1.18.2・1.21.1、NeoForge 21.1、Fabric API 1.6.4 |
 
 - **新しいソースを取り寄せる前に、利用者に確かめる。** 何を、どこから取るかを伝えてから取る。Create Crafts & Additions のソースは取り寄せていない（電力の規則はソースと照合していない。createaddition-power.md）。
