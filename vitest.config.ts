@@ -31,6 +31,7 @@ export default mergeConfig(
           'src/calc/extractinator/**/*.ts',
           // Extended Drawers（docs/extended-drawers.md）
           'src/calc/extendeddrawers/**/*.ts',
+          'src/calc/containers/**/*.ts',
           'src/calc/energyFlow.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 

@@ -17,6 +17,7 @@ import type { ResourceLocation } from '../../domain/resourceLocation'
 import { parseLenientJson, type JsonValue } from '../modpack/jarScanner'
 import type { AssetReader } from './assetTypes'
 import { selectModels } from './blockStateSelector'
+import { BUILTIN_CHEST_TEXTURES } from './builtinPartialModels'
 import { chestAppearance, type EntityTextureAppearance } from './chestModel'
 import { shulkerAppearance } from './shulkerModel'
 import { itemModelCandidates, itemSpriteAppearance } from './itemSpriteModel'
@@ -130,7 +131,7 @@ export class ModelResolver {
 
   /** シュルカーボックス・チェストの見た目。絵（64 × 64 の PNG）がなければ null */
   private async entityTextureAppearance(state: BlockState): Promise<BlockAppearance | null> {
-    const candidate: EntityTextureAppearance = shulkerAppearance(state) ?? chestAppearance(state)
+    const candidate: EntityTextureAppearance = shulkerAppearance(state) ?? chestAppearance(state, BUILTIN_CHEST_TEXTURES)
     return (await this.isEntityTexture(candidate.texturePath)) ? candidate.appearance : null
   }
 

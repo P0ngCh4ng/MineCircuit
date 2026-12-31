@@ -18,6 +18,13 @@ const CHEST_TEXTURES: Readonly<Record<string, string>> = {
   'minecraft:ender_chest': 'ender',
 }
 
+/** Mod のチェストの絵の場所。置き場所が `entity/chest/<ブロック名>` でない Mod だけが持つ（Mod ごとの場所に置く） */
+export interface ChestTextureTable {
+  readonly namespace: string
+  /** textures/ からのパス（拡張子なし）。half は、大きいチェストの半分に使う絵 */
+  path(block: string, half: 'left' | 'right' | null): string
+}
+
 /** 絵の中の範囲（ピクセル。左上と右下） */
 type Rect = readonly [number, number, number, number]
 
@@ -50,7 +57,7 @@ const SINGLE: ChestLayout = {
  * 大きいチェストの半分（幅 15）。錠前の影が、もう半分とつながる側の端に来るように絵を選ぶ。
  * type=left はもう半分が facing の時計回り（北向きなら東）にあり、前から見て左側なので、影が左端にある _right の絵を使う
  */
-const HALVES: Readonly<Record<'left' | 'right', { readonly suffix: string; readonly layout: ChestLayout }>> = {
+const HALVES: Readonly<Record<'left' | 'right', { readonly suffix: '_left' | '_right'; readonly layout: ChestLayout }>> = {
   left: {
     suffix: '_right',
     layout: {
@@ -88,18 +95,19 @@ export interface EntityTextureAppearance {
  * チェストとして描いたときの見た目。絵は本体のチェストなら決まった名前、ほかは
  * assets/<namespace>/textures/entity/chest/<ブロック名>.png（大きいチェストの半分は _left・_right）
  */
-export function chestAppearance(state: BlockState): EntityTextureAppearance {
+export function chestAppearance(state: BlockState, tables: readonly ChestTextureTable[] = []): EntityTextureAppearance {
   const id = state.id.toString()
   const ns = state.id.namespace
   const name = CHEST_TEXTURES[id] ?? state.id.path
   const type = state.properties.type
   const half = type === 'left' || type === 'right' ? HALVES[type] : null
-  const file = `${name}${half?.suffix ?? ''}`
-  const texture: TextureId = `${ns}:entity/chest/${file}`
+  const table = tables.find((t) => t.namespace === ns)
+  const file = table?.path(state.id.path, half ? (half.suffix === '_left' ? 'left' : 'right') : null) ?? `entity/chest/${name}${half?.suffix ?? ''}`
+  const texture: TextureId = `${ns}:${file}`
   const model = chestModel(`${id}#chest${half?.suffix ?? ''}`, texture, half?.layout ?? SINGLE)
   const y = FACING_TURNS[state.properties.facing ?? 'north'] ?? 0
   return {
-    texturePath: `assets/${ns}/textures/entity/chest/${file}.png`,
+    texturePath: `assets/${ns}/textures/${file}.png`,
     appearance: { parts: [{ model, x: 0, y, uvlock: false }] },
   }
 }

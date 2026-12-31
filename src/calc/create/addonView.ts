@@ -71,6 +71,11 @@ export class AddonBlueprint extends Blueprint {
     return (state && this.tables.get(state.id.namespace)?.itemRoute?.(pos, item)) ?? null
   }
 
+  /** Minecraft のチェストと同じに、隣とつながるブロックか（CT-CHEST-DOUBLE） */
+  pairsLikeChest(state: BlockState): boolean {
+    return this.tables.get(state.id.namespace)?.pairsLikeChest?.(state) ?? false
+  }
+
   /** pos のブロックの、ファンネル・管から見た形（AD-CONTACT）。表が答えないブロックと、Create のブロックと同じに扱うブロックは null */
   contactAt(pos: Vec3): CreateAddonContact | null {
     const state = super.get(pos)
