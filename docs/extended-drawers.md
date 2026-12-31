@@ -61,6 +61,7 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
 
 - 試験台は 148 個、比べた値は 2,741 個。違いは 0 個。
 - 初期の設定と、`defaultCapacity = 333`・`slotCountAffectsCapacity = false`・`stackSizeAffectsCapacity = true` の設定で、1 回ずつ比べた。どちらも違いは 0 個。重なる数が 64 でない物の入る数は、比べていない。
+- 実物の Create Astral の写しでも、同じ 148 個を比べた（2026-12-31）。違いは 0 個。
 - 60 個は、ブロックをでたらめに並べたもの。
 - 比べて分かったこと：`ED-FIRST` は、1 回目の比較でシュートが動かず、見つかった。
 - `ED-OVER` は、試験台とは別に確かめた。1,024 個の枠に 2,000 個を入れてホッパーをつなぐと、サーバーが落ちた。

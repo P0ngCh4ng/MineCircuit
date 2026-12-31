@@ -30,11 +30,16 @@ function key(p: Vec3): string {
   return `${p[0]},${p[1]},${p[2]}`
 }
 
-/** 液体ごとの広がり方（ST-FLUID-SPREAD）。loss は1マス横へ進むと減る量、search は下へ落ちられる所を探す遠さ */
-const SPREAD_RULES: Readonly<Record<FluidKind, { readonly loss: number; readonly search: number }>> = {
-  water: { loss: 1, search: 4 },
-  lava: { loss: 2, search: 2 },
+/** 液体ごとの広がり方（ST-FLUID-SPREAD）。loss は1マス横へ進むと減る量、search は下へ落ちられる所を探す遠さ、ticks は1マス進む間隔（オーバーワールド） */
+type SpreadRules = Readonly<Record<FluidKind, { readonly loss: number; readonly search: number; readonly ticks: number }>>
+const SPREAD_RULES: SpreadRules = {
+  water: { loss: 1, search: 4, ticks: 5 },
+  lava: { loss: 2, search: 2, ticks: 30 },
 }
+const NETHER_SPREAD_RULES: SpreadRules = { ...SPREAD_RULES, lava: { loss: 1, search: 4, ticks: 10 } }
+
+/** ブロックが変わったことが伝わる順（西・東・下・上・北・南） */
+const AROUND: readonly Vec3[] = [[-1, 0, 0], [1, 0, 0], DOWN, UP, [0, 0, -1], [0, 0, 1]]
 
 /** 4つの横の隣の位置 */
 function sidesOf(pos: Vec3): Vec3[] {
@@ -77,7 +82,22 @@ type CellKind =
  */
 export type SideBarrier = (bp: Blueprint, from: Vec3, dir: Direction) => boolean
 
+/** 溶岩が水などに触れて固まったマス（CG-MEET）。from は、触れたときの溶岩（top は、溶岩が上から水に入った） */
+export interface HardenedCell {
+  readonly pos: Vec3
+  readonly from: 'source' | 'flowing' | 'top'
+}
+/** 溶岩が固まる条件 */
+export interface LavaHardening {
+  /** pos の溶岩が固まるか。true なら、そのマスは固いブロックになる */
+  hardens(field: FluidField, pos: Vec3): boolean
+  /** ネザーか。溶岩が速く、遠くまで広がる */
+  readonly nether: boolean
+}
+
 export class FluidField {
+  /** 固まったマス */
+  private readonly hard = new Map<string, HardenedCell>()
   /** 変わる液体（設計図の中の、空気か液体のブロックのマス） */
   private readonly cells = new Map<string, FluidCell>()
   /** 変わらない水源（水浸しのブロック・泡の柱） */
@@ -87,12 +107,17 @@ export class FluidField {
   /** 設計図にあった液体の位置 */
   private readonly starts: Vec3[] = []
   private readonly done: boolean
+  private readonly spreadRules: SpreadRules
+  private stepCount = 0
 
   constructor(
     private readonly bp: Blueprint,
     maxTicks = MAX_TICKS,
     private readonly sideBarrier: SideBarrier | null = null,
+    /** 溶岩が固まる条件。省略は、固まることを考えない */
+    private readonly hardening: LavaHardening | null = null,
   ) {
+    this.spreadRules = hardening?.nether ? NETHER_SPREAD_RULES : SPREAD_RULES
     for (const region of bp.regions) {
       region.forEachBlock((x, y, z, state) => {
         const pos = addVec3([x, y, z], region.offset)
@@ -113,12 +138,22 @@ export class FluidField {
         }
       })
     }
-    this.done = this.spreadAll(maxTicks)
+    this.done = hardening ? this.spreadTimed(hardening, maxTicks) : this.spreadAll(maxTicks)
   }
 
   /** 落ち着くまで広げられたか。上限で止めたときは false */
   get settled(): boolean {
     return this.done
+  }
+
+  /** 溶岩が固まるかを調べながら広げたときに、マスを調べ直した回数 */
+  get steps(): number {
+    return this.stepCount
+  }
+
+  /** 溶岩が水などに触れて固まったマス */
+  get hardened(): readonly HardenedCell[] {
+    return [...this.hard.values()]
   }
 
   /** pos の液体。なければ null */
@@ -157,7 +192,7 @@ export class FluidField {
   }
 
   private cellKind(pos: Vec3): CellKind {
-    if (pos[1] < 0) return 'solid'
+    if (pos[1] < 0 || this.hard.has(key(pos))) return 'solid'
     const state = this.bp.get(pos)
     if (!state) return 'open'
     const id = state.id.toString()
@@ -209,7 +244,7 @@ export class FluidField {
     }
     if (this.at(addVec3(pos, UP))?.kind === kind) return flowing(kind, 8, true)
     const beside = sidesOf(pos).map((side) => this.at(side))
-    const amount = Math.max(0, ...beside.map((f) => (f?.kind === kind ? f.amount : 0))) - SPREAD_RULES[kind].loss
+    const amount = Math.max(0, ...beside.map((f) => (f?.kind === kind ? f.amount : 0))) - this.spreadRules[kind].loss
     return amount > 0 ? flowing(kind, amount, false) : null
   }
 
@@ -222,7 +257,7 @@ export class FluidField {
     const ways = this.waysOut(pos, kind)
     const seen = new Set([key(pos)])
     let ring = new Map(ways.map((p, i) => [key(p), { pos: p, first: new Set([i]) }]))
-    for (let distance = 0; distance <= SPREAD_RULES[kind].search && ring.size > 0; distance++) {
+    for (let distance = 0; distance <= this.spreadRules[kind].search && ring.size > 0; distance++) {
       const reached = new Set<number>()
       for (const [k, cell] of ring) {
         seen.add(k)
@@ -248,12 +283,15 @@ export class FluidField {
   private pour(pos: Vec3, cell: FluidCell, changed: Vec3[]): void {
     const { kind } = cell
     const below = addVec3(pos, DOWN)
-    const falls = this.isFree(below)
+    // 溶岩は、下の水のマスに入って固まる
+    const hardensBelow = this.hardening !== null && kind === 'lava' && this.canHold(below) && this.at(below)?.kind === 'water'
+    const falls = hardensBelow || this.isFree(below)
+    if (hardensBelow) this.harden(below, 'top', changed)
     // 真上（pos）に液体があるので、下に入るのは必ず落ちる液体
-    if (falls) this.put(below, flowing(kind, 8, true), changed)
+    else if (falls) this.put(below, flowing(kind, 8, true), changed)
     const sideways = falls ? this.sourcesBeside(pos, kind) >= 3 : cell.source || !this.drains(pos, kind)
     // 落ちる液体は、水でも溶岩でも横へ出られる。ほかは、減らすと残らない量なら出ない
-    if (!sideways || (!cell.falling && cell.amount <= SPREAD_RULES[kind].loss)) return
+    if (!sideways || (!cell.falling && cell.amount <= this.spreadRules[kind].loss)) return
     for (const side of this.sideTargets(pos, kind)) {
       const liquid = this.isFree(side) ? this.incoming(side, kind) : null
       if (liquid) this.put(side, liquid, changed)
@@ -272,6 +310,12 @@ export class FluidField {
     changed.push(pos)
   }
 
+  private harden(pos: Vec3, from: HardenedCell['from'], changed: Vec3[]): void {
+    this.cells.delete(key(pos))
+    this.hard.set(key(pos), { pos, from })
+    changed.push(pos)
+  }
+
   /** 液体のある1マスを調べ直す。水源（水浸しのブロック・泡の柱を含む）は変わらず、広がるだけ */
   private revisit(pos: Vec3, cell: FluidCell, changed: Vec3[]): void {
     const now = cell.source ? cell : this.incoming(pos, cell.kind)
@@ -281,6 +325,64 @@ export class FluidField {
       changed.push(pos)
     }
     if (now) this.pour(pos, now, changed)
+  }
+
+  /**
+   * 溶岩が固まるときの広がり方（CG-ORDER）。固まる順で結果が変わるので、ゲームと同じ間隔で、時間の順に進める。
+   * 調べ直すのは、変わったマスとその隣だけ。溶岩は、置かれたときと隣が変わったときに、すぐ固まる
+   */
+  private spreadTimed(hardening: LavaHardening, limit: number): boolean {
+    const due = new Map<number, Vec3[]>()
+    const queued = new Set<string>()
+    let now = 0
+    let last = 0
+    const schedule = (p: Vec3): void => {
+      const kind = this.at(p)?.kind
+      const k = key(p)
+      if (kind === undefined || queued.has(k)) return
+      queued.add(k)
+      const time = now + this.spreadRules[kind].ticks
+      last = Math.max(last, time)
+      const list = due.get(time)
+      if (list) list.push(p)
+      else due.set(time, [p])
+    }
+    /** 変わったマスとその隣で、溶岩を固めてから、次に調べる時刻を決める */
+    const settle = (changed: Vec3[]): void => {
+      for (let i = 0; i < changed.length; i++) {
+        for (const p of [changed[i]!, ...AROUND.map((d) => addVec3(changed[i]!, d))]) {
+          const cell = this.at(p)
+          if (cell?.kind === 'lava' && this.canHold(p) && hardening.hardens(this, p)) this.harden(p, cell.source ? 'source' : 'flowing', changed)
+          else schedule(p)
+        }
+      }
+    }
+    // ストラクチャーブロックは、固いブロックのあと、下の段から x・z の順に液体を置く。溶岩は、置いたときにもう固まることがある
+    const order = [...this.starts].sort((a, b) => a[1] - b[1] || a[0] - b[0] || a[2] - b[2])
+    this.cells.clear()
+    for (const p of order) {
+      if (this.fixed.has(key(p))) continue
+      const cell = this.original.get(key(p))!
+      this.cells.set(key(p), cell)
+      if (cell.kind === 'lava' && hardening.hardens(this, p)) this.harden(p, cell.source ? 'source' : 'flowing', [])
+    }
+    settle(order)
+    for (; now <= last; now++) {
+      const batch = due.get(now) ?? []
+      // 同じ時刻に調べるマスは、先に全部を列から出す。その間に隣が変われば、もう一度あとで調べる
+      for (const pos of batch) queued.delete(key(pos))
+      for (const pos of batch) {
+        if (this.stepCount++ >= limit) return false
+        const cell = this.at(pos)
+        // 待っている間に固まったか、なくなったマス
+        if (!cell) continue
+        const changed: Vec3[] = []
+        this.revisit(pos, cell, changed)
+        settle(changed)
+      }
+      due.delete(now)
+    }
+    return true
   }
 
   /** 落ち着くまで調べ直す。変わったマスの近く（横に5・上下に2）だけをもう一度調べる */
@@ -294,10 +396,10 @@ export class FluidField {
       queue.push(p)
     }
     for (const p of this.starts) enqueue(p)
-    let ticks = 0
-    for (let i = 0; i < queue.length; i++) {
-      if (ticks++ >= limit) return false
-      const pos = queue[i]
+    let next = 0
+    while (next < queue.length) {
+      if (next >= limit) return false
+      const pos = queue[next++]!
       queued.delete(key(pos))
       const changed: Vec3[] = []
       const cell = this.at(pos)

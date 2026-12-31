@@ -50,8 +50,9 @@
 | Hephaestus（HP） | 27 | 25 | 0 | 2 | 0 |
 | Extractinator（EX） | 7 | 6 | 0 | 1 | 0 |
 | Extended Drawers（ED） | 14 | 14 | 0 | 0 | 0 |
-| 入れ物の Mod（CT） | 12 | 10 | 0 | 2 | 0 |
-| 合計 | 465 | 459 | 0 | 6 | 57 |
+| 入れ物の Mod（CT） | 12 | 12 | 0 | 0 | 0 |
+| 溶岩が固まる所（CG） | 11 | 11 | 0 | 0 | 0 |
+| 合計 | 476 | 472 | 0 | 4 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -250,6 +251,7 @@ TypeScript の構文木を読んで次を調べる。
 | Reinforced Chests | [Aton-Kish/reinforced-chests](https://github.com/Aton-Kish/reinforced-chests) のタグ `v2.2.0+1.18` | 2.2.0+1.18 |
 | Packages | [quat1024/packages](https://github.com/quat1024/packages) の `1.18.2` ブランチ | commit `0d3e8c4`（3.4.0.1） |
 | Project Table Refabricated | [Erdragh/ProjectTableRefabricated](https://github.com/Erdragh/ProjectTableRefabricated) のタグ `1.0.3-build.100+mc1.18.2` | 1.0.3 |
+| CobbleGen | [null2264/CobbleGen](https://github.com/null2264/CobbleGen) のタグ `v5.3.4` | commit `98738ac` |
 | Sense（Astral Generators が使う） | [tobynguyen27/sense](https://github.com/tobynguyen27/sense) の `legacy` ブランチ | commit `c5a9631` |
 | Minecraft・NeoForge・Fabric API | 利用者の PC の jar（Modpack のフォルダ）のクラスファイルとデータ | Minecraft 1.18.2・1.21.1、NeoForge 21.1、Fabric API 1.6.4 |
 

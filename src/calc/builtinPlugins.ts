@@ -5,6 +5,7 @@
 import { ae2Plugin } from './ae2/ae2Plugin'
 import type { CalcPlugin } from './calcPlugin'
 import { astralGeneratorsPlugin } from './astralgenerators/agPlugin'
+import { cobbleGenPlugin } from './cobblegen/cgPlugin'
 import { containersPlugin } from './containers/ctPlugin'
 import { PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, REINFORCED_CHESTS_TRANSPORT } from './containers/ctTransport'
 import { COPYCATS_KINETICS } from './copycats/copycatsKinetics'
@@ -39,6 +40,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   extractinatorPlugin,
   extendedDrawersPlugin,
   containersPlugin,
+  cobbleGenPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {
