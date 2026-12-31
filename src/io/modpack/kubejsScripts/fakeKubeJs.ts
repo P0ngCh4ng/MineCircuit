@@ -9,6 +9,7 @@ import {
   isBorrowedCrafting,
   readRecipe,
   readScriptJson,
+  staysWhenRemoved,
   type CraftingGrid,
   type CraftingIngredient,
   type OtherRecipe,
@@ -535,6 +536,8 @@ export class FakeKubeJs {
   /** レシピを足し、`.processingTime(n)`・`.id(id)` で変えられる値を返す */
   private addRecipe(recipe: ProcessingRecipe): unknown {
     let current = recipe
+    // 消しても残る種類のレシピと ID が重なるときは、先に読んだものが残る
+    if (this.stays(this.recipes.get(current.id))) current = { ...current, id: this.nextId() }
     this.recipes.set(current.id, current)
     this.scriptIds.add(current.id)
     this.added++
@@ -544,7 +547,7 @@ export class FakeKubeJs {
       get: (_t, key) => {
         if (key === 'id') {
           return (id: unknown) => {
-            if (!gone && typeof id === 'string' && id !== '') {
+            if (!gone && typeof id === 'string' && id !== '' && !this.stays(this.recipes.get(withNamespace(id).replace(/^#/, '')))) {
               this.recipes.delete(current.id)
               this.scriptIds.delete(current.id)
               current = { ...current, id: withNamespace(id).replace(/^#/, '') }
@@ -629,6 +632,11 @@ export class FakeKubeJs {
   /** targets に、読み方の表にない種類のレシピを足したもの（`forEachRecipe` などが見るもの。TP-KJS-FOR-EACH。#376） */
   private allTargets(): ProcessingRecipe[] {
     return [...this.targets(), ...[...this.others.values()].map((o) => o.recipe)]
+  }
+
+  /** jar・kubejs/data から読んだ、スクリプトで消しても残る種類のレシピか（RecipeFormat の staysWhenRemoved） */
+  private stays(r: ProcessingRecipe | undefined): boolean {
+    return r !== undefined && !this.scriptIds.has(r.id) && staysWhenRemoved(r.type)
   }
 
   /** 作り物の KubeJS がレシピの読み方の表に渡す値 */
@@ -721,7 +729,7 @@ export class FakeKubeJs {
       const match = this.filter(filter)
       if (!match) return
       for (const r of this.targets()) {
-        if (match(r)) {
+        if (match(r) && !this.stays(r)) {
           this.recipes.delete(r.id)
           this.removed++
         }
@@ -936,8 +944,10 @@ export class FakeKubeJs {
 
   /** レシピの材料のどれかが物を受け付けるか（並びがなければ、材料の ID とタグを1つの材料とみる） */
   private acceptedBy(r: ProcessingRecipe, item: string): boolean {
-    const tagItems = (t: string) => this.tagItems(t)
-    return (r.ingredients ?? [r]).some((ing) => accepts(ing, item, tagItems))
+    const takes = (ing: CraftingIngredient) => accepts(ing, item, (t) => this.tagItems(t))
+    // Hephaestus のレシピは、溶かす物と型を、Mod が作ったレシピから読む（1802 の useOriginalRecipeForFilters。HP-RECIPE-KJS）
+    if (r.molten) return r.molten.item.some((want) => want.every.every(takes) && !want.except?.some(takes))
+    return (r.ingredients ?? [r]).some(takes)
   }
 
   /**

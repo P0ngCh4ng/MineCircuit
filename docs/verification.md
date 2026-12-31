@@ -47,10 +47,10 @@
 | AE2（AE） | 27 | 27 | 0 | 0 | 3 |
 | TechReborn（TR） | 41 | 41 | 0 | 0 | 0 |
 | Astral Generators（AG） | 13 | 12 | 0 | 1 | 0 |
-| Hephaestus（HP） | 26 | 24 | 0 | 2 | 0 |
+| Hephaestus（HP） | 27 | 25 | 0 | 2 | 0 |
 | Extractinator（EX） | 7 | 6 | 0 | 1 | 0 |
 | Extended Drawers（ED） | 14 | 14 | 0 | 0 | 0 |
-| 合計 | 452 | 448 | 0 | 4 | 57 |
+| 合計 | 453 | 449 | 0 | 4 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -236,7 +236,7 @@ TypeScript の構文木を読んで次を調べる。
 | Create 6.0（NeoForge 1.21.1） | [Creators-of-Create/Create](https://github.com/Creators-of-Create/Create) の `mc1.21.1/dev` | commit `7ff2760`（6.0.11） |
 | Create Fabric 0.5.1（Create Astral） | [Fabricators-of-Create/create](https://github.com/Fabricators-of-Create/create) の `mc1.18/fabric/dev` | commit `80ecefb`（0.5.1-i）と `730774c`（0.5.1-f。Create Astral の jar は 0.5.1-f build 1415） |
 | kubejs-create | [KubeJS-Mods/KubeJS-Create](https://github.com/KubeJS-Mods/KubeJS-Create) のブランチ `1902/forge`・`1902/fabric`・`2001/forge`・`main` | 1902.2.4・2001.3.0・2101.3.1。1802 は Create Astral の jar（1802.2.4）のクラスファイル |
-| KubeJS | [KubeJS-Mods/KubeJS](https://github.com/KubeJS-Mods/KubeJS) のブランチ `1902`・`2001` | 1902.6.2・2001.6.5。1802・2101 は利用者の Modpack の jar（1802.5.5・2101.7.2）のクラスファイル |
+| KubeJS | [KubeJS-Mods/KubeJS](https://github.com/KubeJS-Mods/KubeJS) のブランチ `1802`・`1902`・`2001` | 1802（`6c27b26`）・1902.6.2・2001.6.5。1802・2101 は利用者の Modpack の jar（1802.5.5・2101.7.2）のクラスファイル |
 | Architectury API | [architectury/architectury-api](https://github.com/architectury/architectury-api) のブランチ `1.18.2`・`1.19.2`・`1.20` | 4.12・6.6・9.2（ブランチの先頭。KubeJS が使う 6.5.82・9.1.12 そのものではない） |
 | Rhino | [KubeJS-Mods/Rhino](https://github.com/KubeJS-Mods/Rhino) のブランチ `1802`・`1902`・`2001`・`main` | 1802.2.1・1902.2.3・2001.2.3・2101.2.8 |
 | Applied Energistics 2 | [AppliedEnergistics/Applied-Energistics-2](https://github.com/AppliedEnergistics/Applied-Energistics-2) のタグ `fabric/v11.7.6` | commit `d47b936`（Create Astral の jar と同じ版） |

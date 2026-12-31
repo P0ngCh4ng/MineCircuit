@@ -243,6 +243,23 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
     expect(recipes[0]!.molten).toBeDefined()
     expect(after(`event.replaceInput({}, 'a:x', 'a:p'); event.replaceOutput({}, 'a:z', 'a:w')`)).toEqual(recipes)
     expect(after(`event.remove({ output: 'a:z' })`)).toEqual([])
+    // 消す条件の input は、溶かす物と型に合う
+    expect(after(`event.remove({ type: 'tconstruct:casting_table', input: 'a:x' })`)).toEqual([])
+    expect(after(`event.remove({ input: 'a:y' })`)).toEqual(recipes)
+    const ore = readRecipe('a:ore', { type: 'tconstruct:melting', ingredient: { type: 'forge:difference', base: { tag: 'a:ores' }, subtracted: { item: 'a:rich' } }, result: { fluid: 'a:f', amount: 9000 }, temperature: 500, time: 60 })!
+    const left = (input: string) => run({ 'a.js': `onEvent('recipes', event => { event.remove({ input: '${input}' }) })` }, { recipes: [ore], itemTags: { 'a:ores': { replace: false, values: ['a:poor', 'a:rich'] } }, modVersions: KJS_1802 }).recipes.length
+    expect(['a:poor', '#a:ores', 'a:rich'].map(left)).toEqual([0, 0, 1])
+  })
+
+  it('[HP-FUEL-KJS] Hephaestus の燃料は、消しても残り、先に読んだものが前に並ぶ', () => {
+    const fuel = (name: string, duration: number) => ({ type: 'tconstruct:melting_fuel', fluid: { name, amount: 4050 }, duration, temperature: 1000 })
+    const recipes = [readRecipe('a:lava', fuel('minecraft:lava', 100))!]
+    const after = (line: string) => run({ 'a.js': `onEvent('recipes', event => { ${line} })` }, { recipes, modVersions: KJS_1802 }).recipes.map((r) => `${r.id} ${r.duration}`)
+    const add = (id = '') => `event.custom(${JSON.stringify(fuel('minecraft:lava', 150))})${id}`
+    expect(after(`event.remove({ id: 'a:lava' }); ${add()}`)).toEqual(['a:lava 100', 'kubejs:script/a/1 150'])
+    expect(after(`event.remove({}); ${add(`.id('a:lava')`)}`)).toEqual(['a:lava 100', 'kubejs:script/a/1 150'])
+    // スクリプトで足したものどうしは、後のものに替わる
+    expect(after(`${add(`.id('a:new')`)}`)).toEqual(['a:lava 100', 'a:new 150'])
   })
 
   it('[TP-KJS-FILTERS][TP-KJS-REPLACE] 1802 の output は、NBT の付いたできる物に合わない。タグなら合う。ほかの版は NBT を見ない（#376）', () => {

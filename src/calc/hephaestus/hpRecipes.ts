@@ -65,7 +65,7 @@ export class HpRecipes {
     return this.pick(this.of('melting').filter((r) => this.matchesItem(r.molten.item, stack)))
   }
 
-  /** 燃料にしたときの、1 回に使う量・続く長さ・温度（HP-FUEL） */
+  /** 燃料にしたときの、1 回に使う量・続く長さ・温度（HP-FUEL）。同じ液体の燃料が 2 つ以上あれば、先に読んだもの */
   fuel(id: string): { readonly amount: number; readonly duration: number; readonly temperature: number } | null {
     for (const r of this.of('melting_fuel')) {
       const amount = this.fluidAmount(r.molten.fluids[0]!, id)

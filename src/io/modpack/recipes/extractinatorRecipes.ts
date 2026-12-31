@@ -1,6 +1,6 @@
 // Extractinator のレシピの読み方（docs/extractinator.md「レシピ」。#451）。
 // スクリプトからは event.custom(json) で足されるので、作る関数は持たない（JSON と同じ読み方になる）。
-// 材料とできる物の項目の名前（input・drops）を KubeJS 1802 は知らないので、items・tags・results は空にする。
+// このレシピは「特別」の印を持ち、KubeJS 1802 は材料もできる物も読まない。スクリプトの、物の条件（input・output）にも置き換えにも合わないので、items・tags・results は空にする。
 
 import { isObject, readIngredient, type LootDrop, type ProcessingRecipe, type RecipeFormat } from './recipeFormat'
 

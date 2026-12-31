@@ -97,6 +97,12 @@ function lookup(typeId: string): { format: RecipeFormat; type: string } | null {
   return format && format.types.includes(type) ? { format, type } : null
 }
 
+/** スクリプトで消しても残る種類か（RecipeFormat の staysWhenRemoved） */
+export function staysWhenRemoved(typeId: string): boolean {
+  const found = lookup(typeId)
+  return found?.format.staysWhenRemoved?.includes(found.type) ?? false
+}
+
 /** 種類の ID が表にあるか */
 export function isKnownRecipeType(typeId: string): boolean {
   return lookup(typeId) !== null

@@ -104,5 +104,6 @@ function read(id: string, type: string, data: Record<string, unknown>): Processi
 export const HEPHAESTUS_RECIPES: RecipeFormat = {
   namespace: 'tconstruct',
   types: ['melting', 'ore_melting', 'damagable_melting', 'alloy', 'melting_fuel', 'casting_table', 'casting_basin'],
+  staysWhenRemoved: ['melting_fuel'],
   read,
 }

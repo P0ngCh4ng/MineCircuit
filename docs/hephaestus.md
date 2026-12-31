@@ -93,7 +93,8 @@
 ## レシピ
 
 - `HP-RECIPE-READ` 種類は `melting`・`ore_melting`・`damagable_melting`・`alloy`・`melting_fuel`・`casting_table`・`casting_basin`。材料の `forge:intersection` は全部に合う物、`forge:difference` は除いた残り。
-- `HP-RECIPE-KJS` KubeJS 1802 の `replaceInput` と `replaceOutput` は、この Mod のレシピを変えない。消すのと足すのは効く。
+- `HP-RECIPE-KJS` KubeJS 1802 の `replaceInput` と `replaceOutput` は、この Mod のレシピを変えない。消すのと足すのは効く。消す条件の `input` は溶かす物と型に、`output` は型からできる物に合う。混ぜる液体と、できる物をタグで書いたレシピの `output` には合わない。
+- `HP-FUEL-KJS` 燃料（`melting_fuel`）だけは、スクリプトで消しても残る。Mod は、レシピを読んだときに液体ごとの表に入れ、先に入ったものを使い続ける。jar のレシピが先に入るので、同じ液体の燃料をスクリプトで足しても使われない。表にない液体の燃料は、足せば使われる。
 - `HP-RECIPE-CONDITIONS` この Mod が足す登録の条件が 2 つある。
   - `tag_intersection_present`：全部のタグに入っている物があるとき。
   - `tag_difference_present`：1 つのタグに入っていて、ほかのタグに入っていない物があるとき。**ゲームを起動したときには、いつも合わない。`/reload` のあとに合う**（サーバーで確かめた）。鉄や金などのふつうの鉱石を溶かすレシピがこれ。アプリは使えるとみなし、`/reload` が要ることを仮定に載せる。
@@ -126,6 +127,11 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
 - できた物が別のレシピの型になる場合、蛇口に液体が残っていると、できた物を型にして次の鋳造が始まる。台に液体がたまるので、できた物は取り出せない。1 回分だけを流すと起きない。
 - 赤石で開いた蛇口は、排液口がまだ炉につながっていないと閉じたままになる。設計図を置いた直後に起きる。赤石を入れ直すと流れる。
 - `HP-CONFIG` と `HP-RECIPE-PICK` は比べていない。サーバーの設定は初期値のまま。KubeJS があるので、順の分からないレシピは試験台から除いた。
+
+- 実物の Create Astral の写しでも比べた（2026-12-31）。試験台 1,761 個、44,190 件のうち 6,215 件が違った。理由は 2 つ。
+  - 燃料。Create Astral のスクリプトは溶岩の燃料を消して別の値で足すが、ゲームは jar の値で動いていた。`/reload` のあとも同じ。`HP-FUEL-KJS` を足した。
+  - `input` を条件にして消すレシピ（17 個の試験台）。アプリでは消えずに残っていた。`HP-RECIPE-KJS` に書き足した。
+  - 期待値の燃料だけを jar の値に替えて比べると、違いは 111 件になり、全部が 2 つ目の理由だった。直したあとの比べ直しは、まだしていない。
 
 - レシピは、`scripts/gameCheck/hephaestusRecipes.js` で書き出したゲームの一覧と比べた。536 個の材料・液体・温度・時間・できる物が同じだった。アプリだけにある 7 個は、`/reload` のあとに使える鉱石のレシピ。
 
