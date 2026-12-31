@@ -36,9 +36,10 @@ describe.skipIf(!OUT || !MODPACK_DIR)('TechReborn の試験台の書き出し', 
   it('.nbt と期待値を書き出す', { timeout: 600_000 }, async () => {
     const pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load()
     const book = await pack.recipeBook()
-    const initial = { hasNamespace: () => true, config: async () => null }
+    // 実物の Modpack では、その設定を使う。確かめるためのサーバーでは、初期値が書いてある
+    const initial = pack
     const changed = { hasNamespace: () => true, config: async (path: string) => Object.entries(CHANGED).map(([f, v]) => (trConfigPath(f as 'misc') === path ? JSON.stringify(v) : null)).find((v) => v !== null) ?? null }
-    const sets: [string, TrRig[], typeof initial | typeof changed][] = [
+    const sets: [string, TrRig[], Parameters<typeof loadTrValues>[0]][] = [
       ['power', powerRigs(), initial],
       ['random', randomRigs(80), initial],
       ['changed', powerRigs(), changed],

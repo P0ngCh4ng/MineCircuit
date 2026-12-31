@@ -29,6 +29,8 @@ export function parseTechReborn(lines) {
 }
 
 /** 計算が無限とした値（null）は、ゲームでは整数の最大の値 */
+/** スクリプトで足したレシピは、ゲームでは中身から作った名前（`techreborn:kjs_…`）、アプリでは `kubejs:script/…` になる。名前では区別できないので、時間と電気で比べる */
+const sameRecipe = (game, calc) => game === calc || (/:kjs_/.test(game ?? '') && /^kubejs:script\//.test(calc ?? ''))
 const same = (game, calc) => (calc === null ? game >= 2147483647 : game === calc)
 
 /** 1 tick の量を比べるときの幅。測る間の始めと終わりの端数と、水車の乱数 */
@@ -74,7 +76,7 @@ export function compareTechReborn(rigs, lines, world) {
         if (d.job?.uncertain) open++
         else if (d.process === 'recipe') {
           // 選ぶたびに変わるものは null
-          if (d.job?.recipe !== null) check('レシピ', g.recipe === (d.job?.recipe ?? null), g.recipe, d.job?.recipe ?? null)
+          if (d.job?.recipe !== null) check('レシピ', sameRecipe(g.recipe, d.job?.recipe ?? null), g.recipe, d.job?.recipe ?? null)
           if (d.job && g.recipe) {
             check('要る tick', g.ticks === d.job.ticks, g.ticks, d.job.ticks)
             check('1 tick の電気', g.power === d.job.power, g.power, d.job.power)

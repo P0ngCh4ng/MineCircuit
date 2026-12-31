@@ -218,6 +218,25 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
     expect([results(KJS_1802), results(KJS_2101)]).toEqual(['a:w', 'a:z'])
   })
 
+  it('[TP-KJS-REPLACE] 電気で動く機械のレシピは、1802 だけが替える。個数は残り、NBT の条件は全部消える。先の物が2つ以上ならレシピがなくなる', () => {
+    const machine = (id: string, ingredients: object[]) => readRecipe(id, { type: 'techreborn:grinder', power: 2, time: 10, ingredients, results: [{ item: 'a:z' }] })!
+    const recipes = [
+      machine('a:many', [{ item: 'a:x', count: 4 }, { item: 'a:cell', count: 3, nbt: 'empty' }, { fluid: 'a:f', holder: 'a:x' }]),
+      machine('a:none', [{ item: 'a:cell', nbt: 'empty' }]),
+      readRecipe('a:roll', { type: 'techreborn:rolling_machine', power: 5, time: 10, shaped: { pattern: ['A'], key: { A: { item: 'a:x' } }, result: { item: 'a:z' } } })!,
+    ]
+    const after = (line: string, modVersions: Record<string, string>) => run({ 'a.js': `onEvent('recipes', event => { ${line} })` }, { recipes, modVersions })
+    const one = after(`event.replaceInput({}, 'a:x', '#a:t')`, KJS_1802)
+    expect(byId(one, 'a:many')).toMatchObject({ items: ['a:cell'], tags: ['a:t'] })
+    expect(byId(one, 'a:many')!.powered!.inputs).toEqual([{ items: [], tags: ['a:t'], count: 4 }, { items: ['a:cell'], tags: [], count: 3 }, recipes[0]!.powered!.inputs[2]])
+    expect([byId(one, 'a:none'), byId(one, 'a:roll')]).toEqual([recipes[1], recipes[2]])
+    expect(byId(after(`event.replaceInput({}, 'a:x', '#a:t')`, KJS_2101), 'a:many')).toEqual(recipes[0])
+    const two = after(`event.replaceInput({}, 'a:x', ['a:p', 'a:q'])`, KJS_1802)
+    expect([byId(two, 'a:many'), two.summary.removed]).toEqual([undefined, 1])
+    const results = (modVersions: Record<string, string>) => ['a:none', 'a:roll'].map((id) => byId(after(`event.replaceOutput({}, 'a:z', 'a:w')`, modVersions), id)!.results[0]!.item)
+    expect([results(KJS_1802), results(KJS_2101)]).toEqual([['a:w', 'a:z'], ['a:z', 'a:z']])
+  })
+
   it('[TP-KJS-FILTERS][TP-KJS-REPLACE] 1802 の output は、NBT の付いたできる物に合わない。タグなら合う。ほかの版は NBT を見ない（#376）', () => {
     const recipes = [
       readRecipe('a:plain', { type: 'create:milling', ingredients: [{ item: 'a:x' }], results: [{ item: 'a:sword' }] })!,

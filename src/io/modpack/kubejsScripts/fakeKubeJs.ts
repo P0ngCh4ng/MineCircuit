@@ -12,6 +12,8 @@ import {
   type CraftingGrid,
   type CraftingIngredient,
   type OtherRecipe,
+  type PoweredIngredient,
+  type PoweredRecipe,
   type ProcessingRecipe,
   type RecipeResult,
   type RecipeScriptApi,
@@ -75,12 +77,12 @@ function prefixedBuilder(name: string): TypedBuilder | null {
 }
 
 /** 材料1つが、物を受け付けるか（ID か、タグの物）。tagItems はタグの物 */
-function accepts(ing: CraftingIngredient, item: string, tagItems: (tag: string) => readonly string[]): boolean {
+function accepts(ing: Pick<PoweredIngredient, 'items' | 'tags'>, item: string, tagItems: (tag: string) => readonly string[]): boolean {
   return ing.items.includes(item) || ing.tags.some((t) => tagItems(t).includes(item))
 }
 
 /** 材料の並びから、材料の ID とタグ（重ねない）を作る */
-function flatIngredients(list: readonly CraftingIngredient[]): { items: string[]; tags: string[] } {
+function flatIngredients(list: readonly { readonly items: readonly string[]; readonly tags: readonly string[] }[]): { items: string[]; tags: string[] } {
   return { items: [...new Set(list.flatMap((i) => i.items))], tags: [...new Set(list.flatMap((i) => i.tags))] }
 }
 
@@ -736,7 +738,10 @@ export class FakeKubeJs {
       for (const r of this.targets()) {
         if (!match(r)) continue
         const next = which === 'input' ? this.replaceInput(r, fromId, toIngredients(to)) : this.replaceOutput(r, fromId, toId, itemOf(to).count)
-        if (next !== r) {
+        if (next === null) {
+          this.recipes.delete(r.id)
+          this.removed++
+        } else if (next !== r) {
           this.recipes.set(r.id, next)
           this.replacedIds.add(r.id)
         }
@@ -938,9 +943,10 @@ export class FakeKubeJs {
   /**
    * 材料の from（ID か `#` 付きのタグ）を to に置き換える（TP-KJS-REPLACE）。元の物を受け付ける材料を、材料ごと替える
    * （どの版も。1802 の `anyStackMatches`、KubeJS 6 の `InputItem.replaceInput`、2101 の `IngredientKJS.matches`。#340・#342）。
-   * 変わらなければ同じものを返す
+   * 変わらなければ同じものを返す。ゲームが読めない形になるなら null
    */
-  private replaceInput(r: ProcessingRecipe, from: string, toIng: CraftingIngredient): ProcessingRecipe {
+  private replaceInput(r: ProcessingRecipe, from: string, toIng: CraftingIngredient): ProcessingRecipe | null {
+    if (r.powered) return this.replacePoweredInput(r, r.powered, from, toIng)
     // KubeJS の表にない種類は、1802 では `ingredients` などの決まった項目だけを替え（形のあるレシピの `key` は替えない）、KubeJS 6 と 2101 では何も替えない
     if (isBorrowedCrafting(r.type) && (!this.kubejs1802 || r.grid?.rows)) return r
     const tagItems = (t: string) => this.tagItems(t)
@@ -962,12 +968,31 @@ export class FakeKubeJs {
   }
 
   /**
+   * 電気で動く機械のレシピ（TechReborn など）の材料を置き換える（TP-KJS-REPLACE）。KubeJS の表にない種類なので、1802 だけが替える。
+   * 1802 は、1つでも替えると物の材料を全部書き直す。個数は残り、NBT の条件は、替えていない材料からも消える。液体の材料はそのまま。
+   * 先の物が2つ以上あると、Mod が読めない形になり、レシピがなくなる。圧延機の材料（`shaped` の中）は替わらない
+   */
+  private replacePoweredInput(r: ProcessingRecipe, powered: PoweredRecipe, from: string, toIng: CraftingIngredient): ProcessingRecipe | null {
+    const matched = this.matchItems(from)
+    const hit = (ing: PoweredIngredient) => !ing.fluid && matched.some((item) => accepts(ing, item, (t) => this.tagItems(t)))
+    if (!this.kubejs1802 || r.grid || !powered.inputs.some(hit)) return r
+    if (toIng.items.length + toIng.tags.length > 1) return null
+    const inputs = powered.inputs.map((i): PoweredIngredient => {
+      if (i.fluid) return i
+      const { items, tags } = hit(i) ? toIng : i
+      return { items, tags, count: i.count }
+    })
+    return { ...r, ...flatIngredients(inputs), powered: { ...powered, inputs } }
+  }
+
+  /**
    * できる物の from（ID か、タグならタグの物。outputMatches）を to に置き換える（TP-KJS-REPLACE）。個数と確率は残す。
    * 2101 の Create の処理のレシピ・組み立て工程（`create:processing_output`）は、個数を to の数にする（`ProcessingOutputRecipeComponent.replace`）。
    * 組み立て工程の途中の物は、KubeJS 6・2101 だけ替える。to のタグは扱わない
    */
   private replaceOutput(r: ProcessingRecipe, from: string, to: string, toCount: number): ProcessingRecipe {
-    if (to.startsWith('#') || (isBorrowedCrafting(r.type) && !this.kubejs1802)) return r
+    // KubeJS の表にない種類は、1802 だけが替える。圧延機の `shaped` の中は、1802 も替えない
+    if (to.startsWith('#') || ((isBorrowedCrafting(r.type) || r.powered) && !this.kubejs1802) || (r.powered && r.grid)) return r
     const matched = this.matchItems(from)
     const transit = (this.kubejs6 || this.kubejs2101) && r.transitionalItem !== undefined && matched.includes(r.transitionalItem)
     if (!transit && !r.results.some((x) => this.outputMatches(x, from))) return r

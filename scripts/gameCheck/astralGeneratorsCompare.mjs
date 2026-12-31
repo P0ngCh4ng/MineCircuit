@@ -1,0 +1,39 @@
+// Astral Generators の試験台の、ゲームの値と計算の期待値を比べる（astralGenerators.mjs が使う）。
+
+/** `data get` が返す 1 つの値。数の後ろの b・s・L・f・d と、文字列の引用符を外す */
+export function readValue(text) {
+  const n = /^(-?\d+(?:\.\d+)?)[bsLfd]?$/.exec(text)
+  return n ? Number(n[1]) : text.replace(/^"(.*)"$/, '$1')
+}
+
+/** 比べるのに要る値の一覧。[時点, 位置, 項目] */
+export function wanted(check) {
+  if (check.track) return [check.from, check.to].flatMap((t) => check.cells.map(([pos, path]) => [t, pos, path]))
+  if (check.onlyOne) return check.onlyOne.map((pos) => [check.at, pos, check.path])
+  return (check.at === undefined ? [check.from, check.to] : [check.at]).map((t) => [t, check.pos, check.path])
+}
+
+/** 違いがあれば、その説明。なければ null。get(時点, 位置, 項目) は、なければ null を返す */
+export function compareCheck(check, get, snapshots) {
+  if (check.track) {
+    const read = (t) => check.cells.map(([pos, path]) => get(t, pos, path) ?? 0)
+    const [first, last] = [read(check.from), read(check.to)]
+    const ticks = snapshots[check.to] - snapshots[check.from]
+    const starts = check.track.flatMap((row, i) => (row.join() === first.join() ? [i] : []))
+    const expected = starts.map((i) => check.track[i + ticks]).filter(Boolean)
+    if (expected.length === 0) return `始めの値 ${first.join('・')} が、計算の並びにない`
+    return expected.some((row) => row.join() === last.join()) ? null : `${ticks} tick あとは、ゲーム ${last.join('・')}、計算 ${expected[0].join('・')}`
+  }
+  if (check.onlyOne) {
+    const values = check.onlyOne.map((pos) => get(check.at, pos, check.path))
+    return values.filter((v) => v !== null && v !== 0).length === 1 ? null : `${check.path} が 0 でないのは 1 か所だけのはずが、ゲーム ${values.join('・')}`
+  }
+  const at = `（${check.pos.join(', ')}）の ${check.path}`
+  if (check.at !== undefined) {
+    const value = get(check.at, check.pos, check.path)
+    return value === check.value ? null : `${at} は、ゲーム ${value}、計算 ${check.value}`
+  }
+  const [first, last] = [get(check.from, check.pos, check.path), get(check.to, check.pos, check.path)]
+  if (typeof first !== 'number' || typeof last !== 'number') return `${at} が読めない（${first}・${last}）`
+  return Math.abs(last - first - check.change) <= (check.within ?? 0) ? null : `${at} の変化は、ゲーム ${last - first}、計算 ${check.change}`
+}
