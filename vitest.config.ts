@@ -23,6 +23,8 @@ export default mergeConfig(
           'src/calc/ae2/**/*.ts',
           // TechReborn の電力と機械（docs/techreborn.md）
           'src/calc/techreborn/**/*.ts',
+          // Astral Generators の機械（docs/astral-generators.md）
+          'src/calc/astralgenerators/**/*.ts',
           'src/calc/energyFlow.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 

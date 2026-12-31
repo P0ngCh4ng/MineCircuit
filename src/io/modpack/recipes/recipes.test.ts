@@ -121,6 +121,7 @@ describe('readRecipe', () => {
       'techreborn:solid_canning_machine',
       'techreborn:vacuum_freezer',
       'techreborn:wire_mill',
+      'astralgenerators:assembler',
     ])
   })
 

@@ -2,6 +2,7 @@
 // Mod のレシピを足すときは、<mod>Recipes.ts を作って RECIPE_FORMATS に足す。ほかの共通の部分には手を入れない。
 
 import { meetsConditions, readConditions, type ConditionContext } from './recipeConditions'
+import { ASTRAL_GENERATORS_RECIPES } from './astralGeneratorsRecipes'
 import { BIG_CANNONS_RECIPES, CREATE_ADDITION_RECIPES, ESTROGEN_RECIPES } from './createAddonRecipes'
 import { COMPRESSOR_RECIPES } from './compressorRecipes'
 import { CREATE_RECIPES } from './createRecipes'
@@ -33,6 +34,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   BIG_CANNONS_RECIPES,
   COMPRESSOR_RECIPES,
   TECH_REBORN_RECIPES,
+  ASTRAL_GENERATORS_RECIPES,
 ]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))
