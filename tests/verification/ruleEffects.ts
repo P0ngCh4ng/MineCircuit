@@ -9,12 +9,13 @@ import { CA_RULES } from './createAdditionRules'
 import { CUSTOM_MACHINERY_RULES } from './customMachineryRules'
 import { AE2_RULES } from './ae2Rules'
 import { ASTRAL_GENERATORS_RULES } from './astralGeneratorsRules'
+import { EXTRACTINATOR_RULES } from './extractinatorRules'
 import { HEPHAESTUS_RULES } from './hephaestusRules'
 import { TECH_REBORN_RULES } from './techRebornRules'
 import { RULES as CREATE_RULES, type Rule } from './rules'
 
-/** すべての規則。Create、Crafts & Additions（#286）、ほかのアドオン（#362）、Custom Machinery（#363）、AE2（#441）、TechReborn（#443）、Astral Generators（#446）、Hephaestus（#449） */
-export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES, ...AE2_RULES, ...TECH_REBORN_RULES, ...ASTRAL_GENERATORS_RULES, ...HEPHAESTUS_RULES }
+/** すべての規則。Create、Crafts & Additions（#286）、ほかのアドオン（#362）、Custom Machinery（#363）、AE2（#441）、TechReborn（#443）、Astral Generators（#446）、Hephaestus（#449）、Extractinator（#451） */
+export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES, ...AE2_RULES, ...TECH_REBORN_RULES, ...ASTRAL_GENERATORS_RULES, ...HEPHAESTUS_RULES, ...EXTRACTINATOR_RULES }
 
 export type RuleEffect = 'run' | 'detail'
 

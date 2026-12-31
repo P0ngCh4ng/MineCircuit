@@ -48,7 +48,8 @@
 | TechReborn（TR） | 41 | 41 | 0 | 0 | 0 |
 | Astral Generators（AG） | 13 | 12 | 0 | 1 | 0 |
 | Hephaestus（HP） | 26 | 24 | 0 | 2 | 0 |
-| 合計 | 431 | 428 | 0 | 3 | 57 |
+| Extractinator（EX） | 7 | 6 | 0 | 1 | 0 |
+| 合計 | 438 | 434 | 0 | 4 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -242,6 +243,7 @@ TypeScript の構文木を読んで次を調べる。
 | Gear Reborn | [loleq2105/gearreborn](https://github.com/loleq2105/gearreborn) の `1.18` ブランチ | commit `cf34ac1` |
 | Astral Generators | [tobynguyen27/astral-generators](https://github.com/tobynguyen27/astral-generators) のタグ `v2.0.0-alpha5` | commit `bf8e14d`（Create Astral の jar と同じ版） |
 | Hephaestus | [Alpha-s-Stuff/TinkersConstruct](https://github.com/Alpha-s-Stuff/TinkersConstruct) の `1.18.2-LTS` ブランチ | commit `8fc0714` |
+| Extractinator | [AlexNijjar/Extractinator](https://github.com/AlexNijjar/Extractinator) の `1.18` ブランチ | commit `3bf4efc` |
 | Sense（Astral Generators が使う） | [tobynguyen27/sense](https://github.com/tobynguyen27/sense) の `legacy` ブランチ | commit `c5a9631` |
 | Minecraft・NeoForge・Fabric API | 利用者の PC の jar（Modpack のフォルダ）のクラスファイルとデータ | Minecraft 1.18.2・1.21.1、NeoForge 21.1、Fabric API 1.6.4 |
 
