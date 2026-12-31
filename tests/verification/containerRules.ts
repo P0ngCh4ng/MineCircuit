@@ -4,14 +4,12 @@
 
 import type { Rule } from './rules'
 
-/** ソースと照合し、固定のテストがある。ゲームとはまだ比べていない */
-const read = (source: string): Rule => ({ doc: 'containers.md', source, stages: ['A', 'B'] })
 /** 画面なしのサーバーのゲームとも合った（docs/containers.md「ゲームと比べる」） */
 const compared = (source: string): Rule => ({ doc: 'containers.md', source, stages: ['A', 'B', 'D'] })
 
 export const CONTAINER_RULES: Readonly<Record<string, Rule>> = {
-  'CT-CHEST-SLOTS': read('util/ReinforcingMaterialSettings.java・block/entity/ReinforcedChestBlockEntity.java'),
-  'CT-CHEST-DOUBLE': read('block/ReinforcedChestBlock.java'),
+  'CT-CHEST-SLOTS': compared('util/ReinforcingMaterialSettings.java・block/entity/ReinforcedChestBlockEntity.java'),
+  'CT-CHEST-DOUBLE': compared('block/ReinforcedChestBlock.java'),
   'CT-PACKAGE-SLOTS': compared('junk/PackageContainer.java（maxStackAmountAllowed）'),
   'CT-PACKAGE-ONE': compared('junk/PackageContainer.java（canPlaceItem・matches）'),
   'CT-PACKAGE-STICKY': compared('block/PackageBlockEntity.java（canBeSticky・canPlaceItem）'),

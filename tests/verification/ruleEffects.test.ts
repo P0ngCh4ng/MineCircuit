@@ -21,6 +21,7 @@ const GROUPS: readonly (readonly [string, RegExp])[] = [
   ['Extractinator（EX）', /^EX-/],
   ['Extended Drawers（ED）', /^ED-/],
   ['入れ物の Mod（CT）', /^CT-/],
+  ['溶岩が固まる所（CG）', /^CG-/],
   ['合計', /^/],
 ]
 

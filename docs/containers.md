@@ -55,7 +55,7 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
 - Packages と Project Table の試験台は 32 個、比べた値は 57 個。違いは 0 個。
 - Project Table は、設定を変えて 2 回（`extraStorageRows` を 1 にして `insertIntoGrid` を `true`、さらに `storageInteractions` を `false`）比べた。4 個、9 件ずつで、違いは 0 個。
 - 1 回目の比較で、隣に粘着するブロックがなくても `StickyStack` を使うとしていた誤りが見つかった。直した。
-- Reinforced Chests（試験台 30 個）はまだ比べていない。1.18.2 の jar が、CurseForge のほかの公開の置き場所に見つからない。実物の Modpack の写しで比べる。
+- Reinforced Chests は、1.18.2 の jar が CurseForge のほかの公開の置き場所に見つからない。実物の Create Astral の写しで比べた（2026-12-31）。試験台 30 個、65 件で、違いは 0 個。Packages と Project Table も一緒に動かし、合わせて 62 個、122 件で、違いは 0 個。
 - 入れていない Mod の試験台は、`MINECIRCUIT_CONTAINERS_ONLY`（ID の正規表現。例 `^(package|maker|table)`）で除ける。
 
 ## 対象外
