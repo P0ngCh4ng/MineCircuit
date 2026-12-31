@@ -1,0 +1,1183 @@
+{
+  "source": "appliedenergistics2-fabric-11.7.6.jar",
+  "namespace": "ae2",
+  "blocks": {
+    "ae2:16k_crafting_storage": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:crafting_storage",
+      "solid": "dunswe"
+    },
+    "ae2:1k_crafting_storage": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:crafting_storage",
+      "solid": "dunswe"
+    },
+    "ae2:256k_crafting_storage": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:crafting_storage",
+      "solid": "dunswe"
+    },
+    "ae2:4k_crafting_storage": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:crafting_storage",
+      "solid": "dunswe"
+    },
+    "ae2:64k_crafting_storage": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:crafting_storage",
+      "solid": "dunswe"
+    },
+    "ae2:cable_bus": {
+      "properties": {
+        "light_level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:cable_bus"
+    },
+    "ae2:cell_workbench": {
+      "properties": {},
+      "blockEntityId": "ae2:cell_workbench",
+      "solid": "dunswe"
+    },
+    "ae2:charger": {
+      "properties": {},
+      "blockEntityId": "ae2:charger",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:chest": {
+      "properties": {
+        "lights_on": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:chest",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:chiseled_quartz_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:chiseled_quartz_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ae2:chiseled_quartz_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ae2:chiseled_quartz_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ae2:condenser": {
+      "properties": {},
+      "blockEntityId": "ae2:condenser",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:controller": {
+      "properties": {
+        "state": [
+          "conflicted",
+          "offline",
+          "online"
+        ],
+        "type": [
+          "block",
+          "column_x",
+          "column_y",
+          "column_z",
+          "inside_a",
+          "inside_b"
+        ]
+      },
+      "blockEntityId": "ae2:controller",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:crafting_accelerator": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:crafting_unit",
+      "solid": "dunswe"
+    },
+    "ae2:crafting_monitor": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:crafting_monitor",
+      "solid": "dunswe"
+    },
+    "ae2:crafting_unit": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:crafting_unit",
+      "solid": "dunswe"
+    },
+    "ae2:creative_energy_cell": {
+      "properties": {},
+      "blockEntityId": "ae2:creative_energy_cell",
+      "solid": "dunswe"
+    },
+    "ae2:debug_chunk_loader": {
+      "properties": {},
+      "blockEntityId": "ae2:debug_chunk_loader",
+      "solid": "dunswe"
+    },
+    "ae2:debug_cube_gen": {
+      "properties": {},
+      "blockEntityId": "ae2:debug_cube_gen",
+      "solid": "dunswe"
+    },
+    "ae2:debug_energy_gen": {
+      "properties": {},
+      "blockEntityId": "ae2:debug_energy_gen",
+      "solid": "dunswe"
+    },
+    "ae2:debug_item_gen": {
+      "properties": {},
+      "blockEntityId": "ae2:debug_item_gen",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:debug_phantom_node": {
+      "properties": {},
+      "blockEntityId": "ae2:debug_phantom_node",
+      "solid": "dunswe"
+    },
+    "ae2:deepslate_quartz_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:dense_energy_cell": {
+      "properties": {
+        "fullness": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      "blockEntityId": "ae2:dense_energy_cell",
+      "solid": "dunswe"
+    },
+    "ae2:drive": {
+      "properties": {},
+      "blockEntityId": "ae2:drive",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:energy_acceptor": {
+      "properties": {},
+      "blockEntityId": "ae2:energy_acceptor",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:energy_cell": {
+      "properties": {
+        "fullness": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      },
+      "blockEntityId": "ae2:energy_cell",
+      "solid": "dunswe"
+    },
+    "ae2:fluix_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:fluix_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ae2:fluix_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ae2:fluix_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ae2:inscriber": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:inscriber",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:interface": {
+      "properties": {},
+      "blockEntityId": "ae2:interface",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:io_port": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:io_port",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:light_detector": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "odd": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:light_detector"
+    },
+    "ae2:matrix_frame": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:molecular_assembler": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:molecular_assembler",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:paint": {
+      "properties": {
+        "light_level": [
+          "0",
+          "1",
+          "2"
+        ]
+      },
+      "replaceable": true
+    },
+    "ae2:pattern_provider": {
+      "properties": {
+        "omnidirectional": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:pattern_provider",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:quantum_link": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:quantum_ring",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "ae2:quantum_ring": {
+      "properties": {
+        "formed": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:quantum_ring",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "ae2:quartz_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:quartz_fixture": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "odd": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ae2:quartz_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:quartz_growth_accelerator": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:quartz_growth_accelerator",
+      "solid": "dunswe"
+    },
+    "ae2:quartz_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:quartz_pillar_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ae2:quartz_pillar_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ae2:quartz_pillar_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ae2:quartz_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ae2:quartz_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ae2:quartz_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ae2:quartz_vibrant_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:quartz_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ae2:security_station": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:security_station",
+      "solid": "dunswe"
+    },
+    "ae2:sky_compass": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:sky_compass"
+    },
+    "ae2:sky_stone_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:sky_stone_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ae2:sky_stone_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ae2:sky_stone_brick_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ae2:sky_stone_brick": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:sky_stone_chest": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:sky_chest",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "ae2:sky_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ae2:sky_stone_small_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ae2:sky_stone_small_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ae2:sky_stone_small_brick_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ae2:sky_stone_small_brick": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:sky_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ae2:sky_stone_tank": {
+      "properties": {},
+      "blockEntityId": "ae2:sky_tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:sky_stone_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ae2:smooth_sky_stone_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ae2:smooth_sky_stone_chest": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:sky_chest",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "ae2:smooth_sky_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ae2:smooth_sky_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ae2:smooth_sky_stone_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ae2:spatial_anchor": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:spatial_anchor",
+      "solid": "dunswe"
+    },
+    "ae2:spatial_io_port": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:spatial_io_port",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:spatial_pylon": {
+      "properties": {
+        "powered_on": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:spatial_pylon",
+      "solid": "dunswe"
+    },
+    "ae2:tiny_tnt": {
+      "properties": {}
+    },
+    "ae2:vibration_chamber": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:vibration_chamber",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "ae2:wireless_access_point": {
+      "properties": {
+        "state": [
+          "has_channel",
+          "off",
+          "on"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ae2:wireless_access_point",
+      "ports": {
+        "item": "dunswe"
+      }
+    }
+  }
+}
