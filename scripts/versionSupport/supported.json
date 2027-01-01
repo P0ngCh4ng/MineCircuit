@@ -1042,9 +1042,7 @@
         "kubejs"
       ],
       "settleTicks": {
-        "power": 3000,
         "random": 6000,
-        "changed": 3000,
         "plants": 1200,
         "fusion": 3000
       },
