@@ -1,6 +1,6 @@
 # Farmer's Delight の計算の規則
 
-作成日: 2026-12-31 / Issue: #460 / 状態: 実装済み（まだ完了ではない）
+作成日: 2026-12-31 / Issue: #460 / 状態: 完了（2027-01-01。[verification.md](verification.md)「完了にした組」）
 
 Farmer's Delight（Fabric 版）1.18.2-1.2.5 の、調理鍋・コンロ・フライパン・まな板・かご・戸棚を計算する。ソース（MIT License）を読んで規則を書いた。コードは `src/calc/farmersdelight/`、レシピの読み取りは `src/io/modpack/recipes/farmersDelightRecipes.ts`。
 

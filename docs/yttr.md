@@ -1,6 +1,6 @@
 # Yttr の計算の規則
 
-作成日: 2027-01-01 / Issue: #466 / 状態: 実装済み（まだ完了ではない）
+作成日: 2027-01-01 / Issue: #466 / 状態: 完了（2027-01-01。[verification.md](verification.md)「完了にした組」）
 
 Yttr 7.626+1.18.2（Fabric 1.18.2）の、機械・物を運ぶブロック・入れ物を計算する。コードは `src/calc/yttr/`、レシピの読み取りは `src/io/modpack/recipes/yttrRecipes.ts`。
 

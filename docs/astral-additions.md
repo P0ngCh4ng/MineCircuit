@@ -1,6 +1,6 @@
 # Astral Additions の計算の規則
 
-作成日: 2026-12-31 / Issue: #464 / 状態: 実装済み（まだ完了ではない）
+作成日: 2026-12-31 / Issue: #464 / 状態: 完了（2027-01-01。[verification.md](verification.md)「完了にした組」）
 
 Astral Additions 1.5.4（Fabric 1.18.2）の、圧縮装置・ホッパー 2 種・扇風機の風での加工を計算する。[ソース](https://github.com/ethanicusss/AstralAdditions)（`cdde321`、版 1.5.3。CC0-1.0）を読んで規則を書いた。Create Astral の jar は 1.5.4 で、読んだソースより 1 つ新しい。コードは `src/calc/astraladditions/`、レシピの読み取りは `src/io/modpack/recipes/astralAdditionsRecipes.ts`。
 

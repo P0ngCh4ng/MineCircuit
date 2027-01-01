@@ -22,27 +22,27 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | Create Crafts & Additions | `createaddition` | 20230704a | [create-addons.md](create-addons.md)・[createaddition-power.md](createaddition-power.md)（完了） |
 | Custom Machinery | `custommachinery` | 0.8.9 | [custom-machinery.md](custom-machinery.md)（完了） |
 | Custom Machinery Create | `custommachinerycreate` | 1.0.2 | [custom-machinery.md](custom-machinery.md)（完了） |
-| Applied Energistics 2 | `ae2` | 11.7.6 | [ae2.md](ae2.md)（チャンネルと電力を実装済み。まだ完了ではない） |
-| Tech Reborn | `techreborn` | 5.2.1 | [techreborn.md](techreborn.md)（電気と機械を実装済み。まだ完了ではない） |
+| Applied Energistics 2 | `ae2` | 11.7.6 | [ae2.md](ae2.md)（チャンネルと電力。完了） |
+| Tech Reborn | `techreborn` | 5.2.1 | [techreborn.md](techreborn.md)（電気と機械。完了） |
 | Gear Reborn | `gearreborn` | 1.18.2-0.1.14 | 同上。足すのはレシピ |
-| Astral Generators | `astralgenerators` | 2.0.0-alpha5 | [astral-generators.md](astral-generators.md)（実装済み。まだ完了ではない） |
-| Hephaestus | `tconstruct` | 1.18.2-3.5.2.312 | [hephaestus.md](hephaestus.md)（溶鉱炉・鋳造・合金を実装済み。まだ完了ではない） |
-| Extractinator | `extractinator` | 2.0.1 | [extractinator.md](extractinator.md)（実装済み。まだ完了ではない） |
-| Extended Drawers | `extended_drawers` | 1.3.7+mc.1.18.2 | [extended-drawers.md](extended-drawers.md)（実装済み。まだ完了ではない） |
-| Reinforced Chests | `reinfchest` | 2.2.0+1.18 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
-| Packages | `packages` | 3.4 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
-| Project Table Refabricated | `projecttable` | 1.0.3 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
-| CobbleGen | `cobblegen` | 5.3.4-BETA | [cobblegen.md](cobblegen.md)（実装済み。まだ完了ではない） |
-| Farmer's Delight | `farmersdelight` | 1.18.2-1.2.5 | [farmers-delight.md](farmers-delight.md)（実装済み。まだ完了ではない） |
-| More Fluid Cans | `morefluidcans` | 1.0.2 | [create-throughput.md](create-throughput.md) の `TP-FLUID-CAN`（実装済み。まだ完了ではない）。ブロックはない |
-| Astral Additions | `astraladditions` | 1.5.4 | [astral-additions.md](astral-additions.md)（実装済み。まだ完了ではない） |
-| Yttr | `yttr` | 7.626+1.18.2 | [yttr.md](yttr.md)（実装済み。まだ完了ではない） |
-| Ad Astra | `ad_astra` | 1.0.9 | [ad-astra.md](ad-astra.md)（実装済み。まだ完了ではない） |
-| Trash Cans | `trashcans` | 1.0.18 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
-| Lootr | `lootr` | 0.3.28.65 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
-| CC: Restitched | `computercraft` | 1.100.8 | [containers.md](containers.md)（物の枠だけを実装済み。まだ完了ではない）。プログラムは設計図に入らないので、動きは計算しない |
-| Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | [cooking-for-blockheads.md](cooking-for-blockheads.md)（実装済み。まだ完了ではない） |
-| Vinery | `vinery` | 1.1.4 | [vinery.md](vinery.md)（実装済み。まだ完了ではない） |
+| Astral Generators | `astralgenerators` | 2.0.0-alpha5 | [astral-generators.md](astral-generators.md)（完了） |
+| Hephaestus | `tconstruct` | 1.18.2-3.5.2.312 | [hephaestus.md](hephaestus.md)（溶鉱炉・鋳造・合金。完了） |
+| Extractinator | `extractinator` | 2.0.1 | [extractinator.md](extractinator.md)（完了） |
+| Extended Drawers | `extended_drawers` | 1.3.7+mc.1.18.2 | [extended-drawers.md](extended-drawers.md)（完了） |
+| Reinforced Chests | `reinfchest` | 2.2.0+1.18 | [containers.md](containers.md)（完了） |
+| Packages | `packages` | 3.4 | [containers.md](containers.md)（完了） |
+| Project Table Refabricated | `projecttable` | 1.0.3 | [containers.md](containers.md)（完了） |
+| CobbleGen | `cobblegen` | 5.3.4-BETA | [cobblegen.md](cobblegen.md)（完了） |
+| Farmer's Delight | `farmersdelight` | 1.18.2-1.2.5 | [farmers-delight.md](farmers-delight.md)（完了） |
+| More Fluid Cans | `morefluidcans` | 1.0.2 | [create-throughput.md](create-throughput.md) の `TP-FLUID-CAN`（完了）。ブロックはない |
+| Astral Additions | `astraladditions` | 1.5.4 | [astral-additions.md](astral-additions.md)（完了） |
+| Yttr | `yttr` | 7.626+1.18.2 | [yttr.md](yttr.md)（完了） |
+| Ad Astra | `ad_astra` | 1.0.9 | [ad-astra.md](ad-astra.md)（完了） |
+| Trash Cans | `trashcans` | 1.0.18 | [containers.md](containers.md)（完了） |
+| Lootr | `lootr` | 0.3.28.65 | [containers.md](containers.md)（完了） |
+| CC: Restitched | `computercraft` | 1.100.8 | [containers.md](containers.md)（物の枠だけ。完了）。プログラムは設計図に入らないので、動きは計算しない |
+| Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | [cooking-for-blockheads.md](cooking-for-blockheads.md)（完了） |
+| Vinery | `vinery` | 1.1.4 | [vinery.md](vinery.md)（完了） |
 | Milk Lib | `milk` | 0.3.2 | 牛乳の液体は、Create の計算が読む（[create-throughput.md](create-throughput.md) の `TP-SPOUT-BUCKET`）。ほかに計算するものはない |
 | KubeJS | `kubejs` | 1802.5.5-build.569 | スクリプトで変えたレシピとタグを読む（実装済み） |
 | KubeJS Create | `kubejs_create` | 1802.2.4-build.23 | 同上 |

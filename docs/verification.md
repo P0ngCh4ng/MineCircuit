@@ -147,6 +147,9 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ>
 
 - クラウドのサーバー（Astral Generators・Astral Additions・Vinery・Reinforced Chests がない）では、491 区画、12,512 件で違い 0 個（2027-01-01）。
 - 実物の Create Astral の写しでは、561 区画、13,219 件で違い 0 個（2027-01-01）。このうち 54 区画は、「動かない」「変わらない」ことだけを見る。
+- 利用者の Create Astral では、560 区画が合った（2027-01-01）。違ったのは、金入りブラックストーンを鋳造炉で溶かす 1 区画。ゲームは 8,666、期待値は 6,000 だった。利用者の設定では鉱石の倍率が 13 で、期待値は初期値の 9 で作っていた。サーバーの設定が、写したあとで初期値に戻っていたため。設定を戻して書き出し直すと、期待値は 8,666 になり、561 区画とも利用者のゲームの値と合う。
+- 書き出す前に、サーバーの `config/` の値が元の Modpack と同じかを見る。前のサーバーが終わったことを確かめてから、次を起動する。2 つが同時に動くと、設定が初期値に書き直されることがある。
+- 利用者のゲームの結果は、ワールドを閉じたあとの `data/scoreboard.dat` から読める。objective は `mc`。`ok` と `ng` が区画の数、`e<番号>_<n>v` がゲームの値。
 - 1 回目は 584 区画のうち 31 区画が違った。30 区画は、期待値を Mod の初期の設定とレシピで作っていたことと、Lithium のホッパー、できた物の枠の詰まりが理由。設計図の中で材料の同じレシピが 2 つ重なった所も直した。
 - 期待値は、遊ぶ Modpack の実物で書き出す。Modpack にない Mod の区画は入れない。
 - 試験台だけのレシピも、データパックに入れる。
@@ -179,6 +182,21 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ>
 | Create 0.5.1（Create Astral。Minecraft 1.18.2） | 物の流れと処理時間 | 2026-12-30 |
 | Copycats+・Ender Transmission・Estrogen・Big Cannons・Crafts & Additions（Create Astral。Minecraft 1.18.2） | [create-addons.md](create-addons.md) で扱う計算（回転と応力・物・液体・熱・電気） | 2026-12-31 |
 | Custom Machinery（Create Astral。Minecraft 1.18.2） | [custom-machinery.md](custom-machinery.md) で扱う計算（レシピ・周りの形・応力） | 2026-12-31 |
+| Applied Energistics 2（Create Astral。Minecraft 1.18.2） | [ae2.md](ae2.md) で扱う計算（チャンネルと電力） | 2027-01-01 |
+| TechReborn・GearReborn（Create Astral。Minecraft 1.18.2） | [techreborn.md](techreborn.md) で扱う計算（電気と機械） | 2027-01-01 |
+| Astral Generators（Create Astral。Minecraft 1.18.2） | [astral-generators.md](astral-generators.md) で扱う計算 | 2027-01-01 |
+| Hephaestus（Create Astral。Minecraft 1.18.2） | [hephaestus.md](hephaestus.md) で扱う計算（溶鉱炉・鋳造・合金） | 2027-01-01 |
+| Extractinator（Create Astral。Minecraft 1.18.2） | [extractinator.md](extractinator.md) で扱う計算 | 2027-01-01 |
+| Extended Drawers（Create Astral。Minecraft 1.18.2） | [extended-drawers.md](extended-drawers.md) で扱う計算 | 2027-01-01 |
+| Reinforced Chests・Packages・Project Table・Trash Cans・Lootr・CC: Restitched（Create Astral。Minecraft 1.18.2） | [containers.md](containers.md) で扱う計算（CC: Restitched は物の枠だけ） | 2027-01-01 |
+| CobbleGen（Create Astral。Minecraft 1.18.2） | [cobblegen.md](cobblegen.md) で扱う計算 | 2027-01-01 |
+| Farmer's Delight（Create Astral。Minecraft 1.18.2） | [farmers-delight.md](farmers-delight.md) で扱う計算 | 2027-01-01 |
+| More Fluid Cans（Create Astral。Minecraft 1.18.2） | [create-throughput.md](create-throughput.md) の `TP-FLUID-CAN` | 2027-01-01 |
+| Astral Additions（Create Astral。Minecraft 1.18.2） | [astral-additions.md](astral-additions.md) で扱う計算 | 2027-01-01 |
+| Yttr（Create Astral。Minecraft 1.18.2） | [yttr.md](yttr.md) で扱う計算 | 2027-01-01 |
+| Ad Astra（Create Astral。Minecraft 1.18.2） | [ad-astra.md](ad-astra.md) で扱う計算 | 2027-01-01 |
+| Cooking for Blockheads（Create Astral。Minecraft 1.18.2） | [cooking-for-blockheads.md](cooking-for-blockheads.md) で扱う計算 | 2027-01-01 |
+| Vinery（Create Astral。Minecraft 1.18.2） | [vinery.md](vinery.md) で扱う計算 | 2027-01-01 |
 
 根拠：
 
@@ -186,6 +204,7 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ>
 - 動くか止まるかを変える規則は、全部ゲームと比べ終えた（上の表。2026-12-30）。
 - 状態ごとの比較は、Create の全部のブロックで済んだ。ゲームに残らない状態は、理由を付けて省いた（[create-verification.md](create-verification.md)「状態ごとにゲームと比べる」）。
 - アドオンと Custom Machinery は、条件 1〜4 の比較をサーバーで済ませた。利用者も、492 区画を並べた設計図を自分の Create Astral で動かし、全部合った（[create-verification.md](create-verification.md)「アドオンの全部を試す」。2026-12-31）。
+- AE2 から Vinery までの Mod は、条件 1〜4 の比較をサーバーで済ませた。利用者も、561 区画を並べた設計図を自分の Create Astral で動かした（上の「1 つの設計図で全部の Mod を試す」。2027-01-01）。
 
 ### まだ足りないもの（2026-12-31）
 

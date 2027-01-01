@@ -1,6 +1,6 @@
 # Ad Astra の計算の規則
 
-作成日: 2027-01-01 / Issue: #468 / 状態: 実装済み（まだ完了ではない）
+作成日: 2027-01-01 / Issue: #468 / 状態: 完了（2027-01-01。[verification.md](verification.md)「完了にした組」）
 
 Ad Astra 1.0.9（Fabric 1.18.2）の、発電機・電線・液体のパイプ・機械・酸素の広がりを計算する。コードは `src/calc/adastra/`、レシピの読み取りは `src/io/modpack/recipes/adAstraRecipes.ts`。
 
