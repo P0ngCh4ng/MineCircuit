@@ -20,13 +20,30 @@ export function createVersionOf(bp: Blueprint): CreateVersion {
  */
 export type CauldronRule = 'any' | 'full'
 
-/** 版だけで決めるとき（Modpack がないとき）の大釜の決まり。0.5.1 は、Create Astral の 0.5.1-f とみなす */
-export const CAULDRON_RULES: Readonly<Record<CreateVersion, CauldronRule>> = { '0.5.1': 'any', '6.0': 'full' }
+/** 0.5.1 の途中で変わった決まり（TP-VERSION） */
+export interface CreateRules {
+  readonly cauldrons: CauldronRule
+  /** リストフィルターの「NBT も比べる」（1.18.2 の `RespectNBT`）を見るか（TP-FILTER・TP-SMART-FLUID-PIPE）。0.5.1-g から */
+  readonly listFilterNbt: boolean
+  /** デプロイヤーと、扇風機の焼く・燻すが、`_manual_only` のレシピを使わないか（TP-RECIPE-MANUAL-ONLY）。0.5.1-g から */
+  readonly skipsManualOnly: boolean
+  /** 縦・横向きのベルトを機械アームの点にしないか（TP-ARM-POINT）。0.5.1-h から */
+  readonly flatArmBelts: boolean
+  /** ベイスンの出口から出す物を、受け取るベイスン・ソーのレシピのフィルターで照らさないか（TP-BASIN-SPOUT-FILTER）。0.5.1-h から */
+  readonly ignoresRecipeFilter: boolean
+}
 
-/** 大釜の決まり。modVersion は Modpack の Create の版（`0.5.1-i-build.1629+mc1.18.2`・`0.5.1.i`）。分からなければ null（TP-VERSION） */
-export function cauldronRuleOf(bp: Blueprint, modVersion: string | null): CauldronRule {
+const OLD_RULES: CreateRules = { cauldrons: 'any', listFilterNbt: false, skipsManualOnly: false, flatArmBelts: false, ignoresRecipeFilter: false }
+const NEW_RULES: CreateRules = { cauldrons: 'full', listFilterNbt: true, skipsManualOnly: true, flatArmBelts: true, ignoresRecipeFilter: true }
+
+/** 版だけで決めるとき（Modpack がないとき）の決まり。0.5.1 は、Create Astral の 0.5.1-f とみなす */
+export const CREATE_RULES: Readonly<Record<CreateVersion, CreateRules>> = { '0.5.1': OLD_RULES, '6.0': NEW_RULES }
+
+/** Create の決まり。modVersion は Modpack の Create の版（`0.5.1-i-build.1629+mc1.18.2`・`0.5.1.i`）。分からなければ null（TP-VERSION） */
+export function createRulesOf(bp: Blueprint, modVersion: string | null = null): CreateRules {
   const letter = /^0\.5\.1[-.]([a-z])(?![a-z])/.exec(modVersion ?? '')?.[1]
-  return letter !== undefined && letter >= 'g' ? 'full' : CAULDRON_RULES[createVersionOf(bp)]
+  if (letter === undefined || letter < 'g') return CREATE_RULES[createVersionOf(bp)]
+  return letter === 'g' ? { ...NEW_RULES, flatArmBelts: false, ignoresRecipeFilter: false } : NEW_RULES
 }
 
 /** 1.21 の DataVersion */

@@ -10,7 +10,7 @@ import type { NbtCompound } from '../../domain/nbt'
 import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
 import type { FluidIngredient, ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
 import { recipeKind, type CreateRecipeKind } from './createRecipeTypes'
-import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientsSupplied, ingredientUses, machineRecipes, shareBasinItems, type BasinShare, type RecipeSettings } from './machineRecipes'
+import { byIngredientCount, DEFAULT_RECIPE_SETTINGS, ingredientAccepts, ingredientsSupplied, ingredientUses, isManualOnly, machineRecipes, shareBasinItems, type BasinShare, type RecipeSettings } from './machineRecipes'
 import { basinSpout } from './basinSpout'
 import { isFullCube, letsMachineThrough } from './collision'
 import { BLAZE_BURNER, fuelHeat, HEAT_LEVEL_NAMES, heatBelow, heatSatisfies, type FedHeat } from './blazeBurner'
@@ -125,7 +125,7 @@ import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
 import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './itemReceivers'
-import { createVersionOf, millstoneSpills, type CauldronRule, type CreateVersion } from './createVersion'
+import { createRulesOf, createVersionOf, millstoneSpills, type CreateRules, type CreateVersion } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
 import { itemLabel, parseCanVariant } from './itemVariant'
@@ -257,8 +257,8 @@ export interface ItemPathEnv {
   readonly recipeSettings?: RecipeSettings
   /** 設定の pipesPlaceFluidSourceBlocks（開いた口が水源を置くか。TP-PUMP-OPEN-SINK）。なければ初期値（置く） */
   readonly pipesPlaceFluidSources?: boolean
-  /** 大釜の決まり（TP-VERSION）。なければ設計図の版で決める */
-  readonly cauldrons?: CauldronRule
+  /** 0.5.1 の途中で変わった決まり（TP-VERSION）。なければ設計図の版で決める */
+  readonly rules?: CreateRules
   /** 行き先のスパウト・ベイスンが使う量を決めるために、物の通り道を計算する回数の上限（TP-PUMP-DEMAND）。なければ 4 */
   readonly maxFluidPasses?: number
 }
@@ -603,6 +603,8 @@ class ItemTracer {
   private readonly tags: CreateTags
   /** フィルターの属性を照らすのに使うもの（アイテムのタグとレシピ。TP-FILTER-ATTRIBUTE） */
   private readonly filterFacts: AttributeFacts
+  /** 0.5.1 の途中で変わった決まり（TP-VERSION） */
+  private readonly rules: CreateRules
   /** いまたどっている道の上の「位置|物」。同じものにまた届いたら輪になっている */
   private readonly ancestors = new Set<string>()
   private steps = 0
@@ -653,10 +655,11 @@ class ItemTracer {
     private readonly priorLoads: TransportLoads = new Map(),
     private readonly priorMade: MadeGroups = new Map(),
   ) {
-    this.arms = findArms(env.bp, env.log)
+    this.rules = env.rules ?? createRulesOf(env.bp)
+    this.arms = findArms(env.bp, env.log, this.rules)
     this.belts = beltChains(env.bp, env.log)
     this.tags = createTags(env.recipes)
-    this.filterFacts = { item: (tag, id) => this.tags.item(tag, id), recipes: env.recipes }
+    this.filterFacts = { item: (tag, id) => this.tags.item(tag, id), recipes: env.recipes, listFilterNbt: this.rules.listFilterNbt }
     this.fed = new Map(priorFed)
     this.liquidHeats = liquidBurnerHeats(env.bp, (p) => env.rpmAt(p), env.fluidRanges ?? DEFAULT_FLUID_RANGES, this.pipeExtras())
     this.findHeldFuels()
@@ -1694,7 +1697,8 @@ class ItemTracer {
       book: this.env.recipes,
       tags: this.tags,
       ...(this.env.pipesPlaceFluidSources !== undefined ? { placeSources: this.env.pipesPlaceFluidSources } : {}),
-      cauldrons: this.env.cauldrons,
+      cauldrons: this.rules.cauldrons,
+      listFilterNbt: this.rules.listFilterNbt,
       demand: this.demandOf,
     }
   }
@@ -1922,7 +1926,7 @@ class ItemTracer {
       })
       return s ? { kind: 'deploying', recipe: s.recipe, tie: s.tie, varies: s.varies, step: s } : null
     }
-    const pick = deployerRecipe(flow.item, held.id, book, createVersionOf(this.env.bp), seq)
+    const pick = deployerRecipe(flow.item, held.id, book, createVersionOf(this.env.bp), seq, this.rules.skipsManualOnly)
     if (!pick) {
       // 合うレシピがなければ、デプロイヤーは動かず、物はそのまま通る（BeltDeployerCallbacks の PASS）
       this.note(mpos, `下の物 ${flow.item} と手の物 ${held.id} に合うレシピがないので、物は変わらずに通る`)
@@ -2448,7 +2452,14 @@ class ItemTracer {
       this.emit(pos, flow, { chuteBelow: true, multiSlot: true })
       return
     }
-    this.deliver(addVec3(addVec3(pos, directionVector(spout)), [0, -1, 0]), flow, pos, null)
+    const target = addVec3(addVec3(pos, directionVector(spout)), [0, -1, 0])
+    // 0.5.1-g までは、受け取るベイスン・ソーの、レシピを選ぶフィルターでも照らす（TP-BASIN-SPOUT-FILTER）
+    if (!this.rules.ignoresRecipeFilter && RECIPE_FILTERED.has(String(this.env.bp.get(target)?.id)) && !this.blockFilterPasses(target, filterItemOf(flow))) {
+      this.note(pos, `${flow.item} は出口の先のフィルターに合わないので出ない。ベイスンは次の処理をしない`)
+      this.sink(pos, flow)
+      return
+    }
+    this.deliver(target, flow, pos, null)
   }
 
   /** ファンネル。入れるファンネルは口の前から受け取り、facing の反対側の入れ物に入れる */
@@ -3383,11 +3394,11 @@ class ItemTracer {
     if (typeof kind !== 'string') return this.addonFan(pos, kind, flow, holdAt, book)
     const item = flow.item
     let type: CreateRecipeKind = kind === 'blasting' ? 'smelting' : kind
-    let choice = chooseRecipe(type, [item], book)
+    let choice = this.fanChoice(type, item, book)
     let burn = false
     if (kind === 'blasting') {
       if (!choice.recipe) {
-        const b = chooseRecipe('blasting', [item], book)
+        const b = this.fanChoice('blasting', item, book)
         if (b.recipe) {
           type = 'blasting'
           choice = b
@@ -3398,7 +3409,7 @@ class ItemTracer {
         this.env.log.add(`${item} を焼くレシピがないので、燃えない物ではないとして、焼けてなくなるとした`, pos)
       } else {
         // 燻すレシピが同じ物を作るなら（食べ物）、焼けてなくなる
-        const smoking = chooseRecipe('smoking', [item], book).recipe
+        const smoking = this.fanChoice('smoking', item, book).recipe
         if (smoking && smoking.results[0]?.item === choice.recipe.results[0]?.item) burn = true
       }
     }
@@ -3415,6 +3426,13 @@ class ItemTracer {
     if (choice.assumption) this.env.log.add(choice.assumption, pos)
     this.varies.add(choice.varies, item, pos)
     return this.fanResults(pos, type, recipe, choice, flow, 1)
+  }
+
+  /** 扇風機のレシピ。焼く・燻すで見つけたレシピが `_manual_only` なら、その種類のレシピはないものとする（TP-RECIPE-MANUAL-ONLY） */
+  private fanChoice(type: CreateRecipeKind, item: string, book: RecipeBook): RecipeChoice {
+    const choice = chooseRecipe(type, [item], book)
+    if (!choice.recipe || !this.rules.skipsManualOnly || !COOKING.has(type) || !isManualOnly(choice.recipe)) return choice
+    return { ...choice, recipe: null }
   }
 
   /** 扇風機でできた物を記録して返す。times は、材料 1 個あたりのレシピの回数 */
@@ -3717,7 +3735,7 @@ function assemblyOf(step: SeqStep | undefined): { assembly?: string } {
 }
 
 /** 設計図の中の機械アームと、生データの InteractionPoints（Pos はアームからの相対座標、Mode は TAKE・DEPOSIT） */
-function findArms(bp: Blueprint, log: AssumptionLog): ArmInfo[] {
+function findArms(bp: Blueprint, log: AssumptionLog, rules: CreateRules): ArmInfo[] {
   const arms: ArmInfo[] = []
   bp.regions.forEach((region) => {
     const [ox, oy, oz] = region.offset
@@ -3735,7 +3753,7 @@ function findArms(bp: Blueprint, log: AssumptionLog): ArmInfo[] {
           if (!rel) continue
           const at = addVec3(pos, rel)
           // 種類とブロックが合わない点は、ゲームが捨てる（TP-ARM-POINT）
-          const problem = armPointProblem(bp, nbtString(point, 'Type'), at)
+          const problem = armPointProblem(bp, nbtString(point, 'Type'), at, rules)
           if (problem) {
             log.add(problem, at)
             continue
@@ -3815,6 +3833,10 @@ function weakest(sources: readonly Provenance[]): Provenance {
 
 /** 機械アームは、先の枠の物を置けなければ後ろの枠の物を取る（6.0）。取り出すものとして、物ごとに分けて数える（TP-JAM-BYPRODUCT） */
 const ARM_NAME = '機械アーム'
+/** レシピを選ぶフィルターを持ち、ベイスンの出口から物を受け取るブロック（`forRecipes`。TP-BASIN-SPOUT-FILTER） */
+const RECIPE_FILTERED = new Set(['create:basin', 'create:mechanical_saw'])
+/** 扇風機が、かまどの仲間のレシピを使う種類（TP-RECIPE-MANUAL-ONLY） */
+const COOKING: ReadonlySet<CreateRecipeKind> = new Set(['smelting', 'blasting', 'smoking'])
 const BELT_SLOPES = new Set(['horizontal', 'upward', 'downward'])
 const FUNNELS = new Set(['create:andesite_funnel', 'create:brass_funnel'])
 const BELT_FUNNELS = new Set(['create:andesite_belt_funnel', 'create:brass_belt_funnel'])

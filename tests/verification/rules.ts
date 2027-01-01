@@ -165,14 +165,14 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'ST-NBT-POS': stress('Minecraft の NbtUtils.writeBlockPos（1.20.5 から int 配列）', ABD),
   // ---- 物の通り道・輸送量（create-throughput.md）。パスは Create の content/ から ----
   // 設定
-  'TP-VERSION': tpApp('このアプリの決め方（DataVersion で 0.5.1 と 6.0 を分ける。0.5.1 の大釜は、Modpack の Create の版で分ける）'),
+  'TP-VERSION': tpApp('このアプリの決め方（DataVersion で 0.5.1 と 6.0 を分ける。0.5.1 の中で変わった決まりは、Modpack の Create の版で分ける）'),
   'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing・bulkCutting・allowStonecuttingOnSaw・allowShapedSquareInPress・allowShapelessInMixer。Fabric 0.5.1-f の 730774c で確かめた）・CFluids.java（mechanicalPumpRange・hosePulleyRange・pipesPlaceFluidSourceBlocks）。Create Astral の実物で確かめた', ABD),
   // 輸送
   'TP-BELT-RATE': tp('kinetics/belt/BeltBlockEntity.java の getBeltMovementSpeed、belt/transport/BeltInventory.java（間隔）', ABD),
   'TP-BELT-ENTRY': tp('kinetics/belt/transport/BeltInventory.java の canInsertAtFromSide・toInsert', ABD),
   'TP-ARM-RATE': tp('kinetics/mechanicalArm/ArmBlockEntity.java の chasedPointProgress、ArmInteractionPoint.java の extract', ABD),
   'TP-FUNNEL-RATE': tp('logistics/funnel/FunnelBlockEntity.java の getAmountToExtract・extractionCooldown、FilteringBehaviour の FilterAmount', ABD),
-  'TP-FILTER': tp('logistics/filter/FilterItemStack.java の ListFilterItemStack.test・shouldRespectNBT、FilterItem.testDirect（6.0 と Fabric 0.5.1-f（730774c）で確かめた。中の物のない一覧は版で違う）', ABD),
+  'TP-FILTER': tp('logistics/filter/FilterItemStack.java の ListFilterItemStack.test・shouldRespectNBT、FilterItem.testDirect（6.0 と Fabric 0.5.1-f（730774c）・0.5.1-i（80ecefb）で確かめた。中の物のない一覧と、NBT を比べるかは版で違う）', ABD),
   'TP-FILTER-ATTRIBUTE': tp('0.5.1 は logistics/filter/FilterItemStack.java の AttributeFilterItemStack・ItemAttribute.java（Fabric 0.5.1-f（730774c）で確かめた）。6.0 は FilterItemStack.java・AttributeFilterWhitelistMode.java・item/filter/attribute/（InTagAttribute・AddedByAttribute・AllItemAttributeTypes）・AllDataComponents.java', ABD),
   'TP-CHUTE-RATE': tp('logistics/chute/ChuteBlockEntity.java の getItemMotion'),
   'TP-CHUTE-PASS': tp('logistics/chute/ChuteBlockEntity.java の tick・handleDownwardOutput', ABD),
@@ -253,6 +253,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-BASIN-SUPPLIED': tp('content/processing/basin/BasinRecipe.java の apply（材料が全部そろったレシピだけを使う）。届く物が1種類のときに、ほかの材料があるものとするのは、このアプリの決めごと', ABD),
   'TP-BASIN-FLUID': tp('content/processing/basin/BasinRecipe.java の apply（液体の材料）。届く液体のたどり方はこのアプリの決めごと（TP-SPOUT-FLUID）（Fabric 0.5.1-f の 730774c で確かめた）', ABD),
   'TP-BASIN-SPOUT': tp('content/processing/basin/BasinBlockEntity.java の updateSpoutput・lazyTick、BasinBlock.java の canOutputTo（6.0.10 と Fabric 0.5.1-f の jar で確かめた）', ABD),
+  'TP-BASIN-SPOUT-FILTER': tp('content/processing/basin/BasinBlockEntity.java の tryClearingSpoutputOverflow（isRecipeFilter）、foundation/blockEntity/behaviour/filtering/FilteringBehaviour.java の forRecipes（Fabric の 730774c と 80ecefb、6.0 の 7ff2760 で確かめた）', ABD),
   'TP-BASIN-FILTER': tp('content/processing/basin/BasinRecipe.java の match（FilteringBehaviour.test）（Fabric 0.5.1-f の 730774c で確かめた）', ABD),
   'TP-BURNER-HEAT': tp('content/processing/burner/BlazeBurnerBlockEntity.java の tick・getHeatLevel・read（burnTimeRemaining が 0 のときの次の tick は Fabric 0.5.1-f（730774c）で確かめた）', ABD),
   'TP-BURNER-FED': tp('content/processing/burner/BlazeBurnerBlockEntity.java の tryUpdateFuel（FuelType）、kinetics/deployer/DeployerBlockEntity.java の activate。Create Fabric 0.5.1-f と 6.0.10 のサーバーで置いて確かめた（2026-12-27）。手の物・届く物を燃料とみなすのは、このアプリの決めごと', ABD),
@@ -262,7 +263,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   // 機械が使うレシピの種類（#283）
   'TP-SAW-STONECUTTING': tp('kinetics/saw/SawBlockEntity.java の getRecipes（allowStonecuttingOnSaw）・start（time = 50）・applyRecipe（StonecutterRecipe）（Fabric 0.5.1-f の 730774c で確かめた）', ABD),
   'TP-BASIN-CRAFTING': tp('kinetics/press/MechanicalPressBlockEntity.java の canCompress・matchStaticFilters、kinetics/mixer/MechanicalMixerBlockEntity.java の matchStaticFilters、foundation/item/ItemHelper.java の matchAllIngredients（Fabric 0.5.1-f の 730774c で確かめた）', ABD),
-  'TP-RECIPE-MANUAL-ONLY': tp('AllRecipeTypes.java の shouldIgnoreInAutomation と、その呼び出し（SawBlockEntity.getRecipes・MechanicalPressBlockEntity・MechanicalMixerBlockEntity の matchStaticFilters・RecipeGridHandler.isRecipeAllowed）（Fabric 0.5.1-f の 730774c で確かめた）', ABD),
+  'TP-RECIPE-MANUAL-ONLY': tp('AllRecipeTypes.java の shouldIgnoreInAutomation と、その呼び出し（SawBlockEntity.getRecipes・MechanicalPressBlockEntity・MechanicalMixerBlockEntity の matchStaticFilters・RecipeGridHandler.isRecipeAllowed）（Fabric 0.5.1-f の 730774c で確かめた）。CAN_BE_AUTOMATED と、DeployerBlockEntity.checkRecipe・AllFanProcessingTypes（Fabric 0.5.1-i の 80ecefb と 6.0 の 7ff2760 で確かめた）', ABD),
   'TP-RECIPE-INGREDIENT-LIST': tp('content/processing/recipe/ProcessingRecipeSerializer.java（ingredients の1項目が1つの材料、液体の材料と液体のできる物）（Fabric 0.5.1-f の 730774c で確かめた）', ABD),
   'TP-RECIPE-STONECUTTING': tp('Minecraft 1.18.2 の SingleItemRecipe.Serializer（ingredient・result・count）', ABD),
   'TP-BASIN-ORDER': tp('content/processing/basin/BasinOperatingBlockEntity.java の getMatchingRecipes（材料の数の多い順）（Fabric 0.5.1-f の 730774c で確かめた）', ABD),
@@ -342,7 +343,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-ARM-FIRST-ITEM': tp('kinetics/mechanicalArm/ArmInteractionPoint.java の extract（TransferUtil.extractAnyItem）、ArmBlockEntity.java の searchForItem・getDistributableAmount（Fabric 0.5.1-f（730774c）で確かめた）', ABD),
   'TP-BLOCK-ARM-BELT': tp('kinetics/mechanicalArm/AllArmInteractionPointTypes.java の BeltPoint.keepAlive', ABD),
   'TP-BLOCK-ARM-POWERED': tp('kinetics/mechanicalArm/ArmBlockEntity.java の searchForItem・redstoneUpdate（Powered）', ABD),
-  'TP-ARM-POINT': tp('kinetics/mechanicalArm/ArmInteractionPoint.java の deserialize、AllArmInteractionPointTypes.java の canCreatePoint（BeltType の向きは Fabric 0.5.1-f（730774c）で確かめた）', ABD),
+  'TP-ARM-POINT': tp('kinetics/mechanicalArm/ArmInteractionPoint.java の deserialize、AllArmInteractionPointTypes.java の canCreatePoint（BeltType の向きは Fabric 0.5.1-f（730774c）・0.5.1-i（80ecefb）で確かめた）', ABD),
   'TP-ARM-SELECT': tp('kinetics/mechanicalArm/ArmBlockEntity.java の searchForDestination・SelectionMode', ABD),
   'TP-TUNNEL-CASING': tp('logistics/tunnel/BeltTunnelBlock.java の canSurvive・neighborChanged、BeltTunnelItem.java の updateCustomBlockEntityTag', ABD),
   'TP-BLOCK-INVENTORY': tpApp('このアプリの仮定（表のブロックとブロックエンティティのあるブロックは入れ物）'),
