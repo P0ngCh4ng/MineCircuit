@@ -165,7 +165,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'ST-NBT-POS': stress('Minecraft の NbtUtils.writeBlockPos（1.20.5 から int 配列）', ABD),
   // ---- 物の通り道・輸送量（create-throughput.md）。パスは Create の content/ から ----
   // 設定
-  'TP-VERSION': tpApp('このアプリの決め方（DataVersion で 0.5.1 と 6.0 を分ける）'),
+  'TP-VERSION': tpApp('このアプリの決め方（DataVersion で 0.5.1 と 6.0 を分ける。0.5.1 の大釜は、Modpack の Create の版で分ける）'),
   'TP-CONFIG': tp('infrastructure/config/CLogistics.java（defaultExtractionTimer）・CRecipes.java（bulkPressing・bulkCutting・allowStonecuttingOnSaw・allowShapedSquareInPress・allowShapelessInMixer。Fabric 0.5.1-f の 730774c で確かめた）・CFluids.java（mechanicalPumpRange・hosePulleyRange・pipesPlaceFluidSourceBlocks）。Create Astral の実物で確かめた', ABD),
   // 輸送
   'TP-BELT-RATE': tp('kinetics/belt/BeltBlockEntity.java の getBeltMovementSpeed、belt/transport/BeltInventory.java（間隔）', ABD),

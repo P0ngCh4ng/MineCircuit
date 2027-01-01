@@ -84,6 +84,7 @@ describe('液体の管の開いた口（#322）', () => {
     expect(open('minecraft:water_cauldron[level=3]')).toBe(true)
     expect(open('minecraft:powder_snow_cauldron[level=1]', 'down', '0.5.1')).toBe(true)
     expect(open('minecraft:powder_snow_cauldron[level=1]', 'down', '6.0')).toBe(false)
+    expect(isOpenEndBlock(state('minecraft:powder_snow_cauldron[level=1]'), 'down', '0.5.1', BUILTIN_CREATE_TAGS, null, 'full')).toBe(false)
   })
 
   it('[TP-PUMP-OPEN-END][TP-PUMP-PRESSURE] 開いた口は道の端になり、圧力を割る。開いた口でも管でもない行き止まりは割らない', () => {

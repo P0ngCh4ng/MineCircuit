@@ -14,6 +14,21 @@ export function createVersionOf(bp: Blueprint): CreateVersion {
   return bp.dataVersion < DATA_VERSION_1_20_1 ? '0.5.1' : '6.0'
 }
 
+/**
+ * 大釜を管の先にしたときの決まり（TP-SPOUT-FLUID・TP-PUMP-OPEN-END）。
+ * any：水は段によらず吸い、粉雪の大釜にも管がつながる（0.5.1-f まで）。full：水は満杯のときだけ吸い、粉雪の大釜にはつながらない（0.5.1-g から・6.0）
+ */
+export type CauldronRule = 'any' | 'full'
+
+/** 版だけで決めるとき（Modpack がないとき）の大釜の決まり。0.5.1 は、Create Astral の 0.5.1-f とみなす */
+export const CAULDRON_RULES: Readonly<Record<CreateVersion, CauldronRule>> = { '0.5.1': 'any', '6.0': 'full' }
+
+/** 大釜の決まり。modVersion は Modpack の Create の版（`0.5.1-i-build.1629+mc1.18.2`・`0.5.1.i`）。分からなければ null（TP-VERSION） */
+export function cauldronRuleOf(bp: Blueprint, modVersion: string | null): CauldronRule {
+  const letter = /^0\.5\.1[-.]([a-z])(?![a-z])/.exec(modVersion ?? '')?.[1]
+  return letter !== undefined && letter >= 'g' ? 'full' : CAULDRON_RULES[createVersionOf(bp)]
+}
+
 /** 1.21 の DataVersion */
 const DATA_VERSION_1_21 = 3953
 

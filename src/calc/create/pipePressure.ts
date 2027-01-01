@@ -12,7 +12,7 @@ import { nbtBoolean, nbtPos } from '../nbtValues'
 import { addonView } from './addonView'
 import { letsMachineThrough } from './collision'
 import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
-import { createVersionOf, type CreateVersion } from './createVersion'
+import { CAULDRON_RULES, createVersionOf, type CauldronRule, type CreateVersion } from './createVersion'
 import { stillFluid } from './fluidIds'
 import { AXES, clockwise, directionAxis } from './kineticBlocks'
 import { isOpenEndBlock, noBlockForm, openEndIntake, plainModBlock } from './pipeOpenEnd'
@@ -108,6 +108,8 @@ export type MachineDemand = (pos: Vec3, fluid: string | null) => number | null
 export interface PipePressureOptions {
   readonly tags?: CreateTags
   readonly version?: CreateVersion
+  /** 大釜の決まり。なければ版で決める */
+  readonly cauldrons?: CauldronRule | undefined
   readonly placeSources?: boolean
   readonly demand?: MachineDemand
 }
@@ -122,6 +124,7 @@ export interface PipeNote {
 interface OpenEndContext {
   readonly tags: CreateTags
   readonly version: CreateVersion
+  readonly cauldrons: CauldronRule
   readonly note: (pos: Vec3, text: string) => void
 }
 
@@ -214,10 +217,10 @@ function endAt(bp: Blueprint, cur: Vec3, face: Direction, pull: boolean, ctx: Op
   if (pipeFaces(state)?.includes(side)) return null
   const ns = state.id.namespace
   const contact = addonView(bp)?.contactAt(next) ?? null
-  if (contact) return contact.fluids.includes(side) ? 'handler' : isOpenEndBlock(state, side, ctx.version, ctx.tags, contact) ? 'open' : null
+  if (contact) return contact.fluids.includes(side) ? 'handler' : isOpenEndBlock(state, side, ctx.version, ctx.tags, contact, ctx.cauldrons) ? 'open' : null
   // ほかの Mod のブロックは液体を出し入れするとみなす。液体のブロック・形の決まるブロックは除く（TP-PUMP-OPEN-END。#332）
   if (ns === 'create' ? createHandler(state, side) : ns !== 'minecraft' && !plainModBlock(state, ctx.tags)) return 'handler'
-  return isOpenEndBlock(state, side, ctx.version, ctx.tags) ? 'open' : null
+  return isOpenEndBlock(state, side, ctx.version, ctx.tags, null, ctx.cauldrons) ? 'open' : null
 }
 
 /** つながった管か（たどれる管。ポンプはたどらない） */
@@ -430,7 +433,8 @@ export class PipePressure {
     const note = (pos: Vec3, text: string): void => {
       this.noted.set(`${key(pos)}|${text}`, { pos, text })
     }
-    this.ctx = { tags: options.tags ?? BUILTIN_CREATE_TAGS, version: options.version ?? createVersionOf(bp), note }
+    const version = options.version ?? createVersionOf(bp)
+    this.ctx = { tags: options.tags ?? BUILTIN_CREATE_TAGS, version, cauldrons: options.cauldrons ?? CAULDRON_RULES[version], note }
     this.placeSources = options.placeSources ?? true
     this.demand = options.demand ?? (() => null)
   }

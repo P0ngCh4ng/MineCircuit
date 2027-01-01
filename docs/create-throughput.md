@@ -1292,7 +1292,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - Fabric（0.5.1）の量（droplet）：瓶1本は 27000（`FluidConstants.BOTTLE`、1/3 バケツ。Forge の 250 mB とは違う）、スパウトのタンクは 81000（1 バケツ）、アイテムドレインのタンクは 121500（1.5 バケツ）、ホースプーリーのタンクは 243000（3 バケツ）。
 - `TP-SPOUT-FLUID` スパウトの液体（計算では）：
   1. 生データのタンク（Forge 1.18 は `Tanks[0].TankContent.FluidName`、1.21 は `Tanks[0].TankContent.Fluid.id`、Fabric は `Tanks[0].TankContent.Variant.fluid`）が空でなければ、その液体。
-  2. 空なら、スパウトの上と横につながった液体の管（`create:fluid_pipe`・`encased_fluid_pipe` はつながる面のプロパティ、`glass_fluid_pipe` は `axis`、`mechanical_pump` は下の `TP-SPOUT-PUMP`、`fluid_valve` は下の `TP-SPOUT-VALVE`）をたどり、回っているポンプがスパウトへ送る液体の出どころを集める。出どころは、液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）、水・溶岩の入った大釜（6.0 の水は満杯の `level=3` だけ。0.5.1 は段によらない。どちらも1回に 1 バケツ）、蜜のたまった蜂の巣・ミツバチの巣（`honey_level=5`。`create:honey` を1回に 250 mB。`VanillaFluidTargets.drainBlock`）、空の大釜で上の鍾乳石（`pointed_dripstone`、下向き）の根もとの1つ上のブロックの、さらに上が水・溶岩の水源のもの（鍾乳石が大釜に垂らす液体）、生データのタンクに液体のある Create のブロック（液体タンク・スパウト・ドレイン・ベイスン）、ホースプーリー（下の `TP-SPOUT-HOSE-PULLEY`）。
+  2. 空なら、スパウトの上と横につながった液体の管（`create:fluid_pipe`・`encased_fluid_pipe` はつながる面のプロパティ、`glass_fluid_pipe` は `axis`、`mechanical_pump` は下の `TP-SPOUT-PUMP`、`fluid_valve` は下の `TP-SPOUT-VALVE`）をたどり、回っているポンプがスパウトへ送る液体の出どころを集める。出どころは、液体の水源（`level=0` の水・溶岩、`waterlogged=true` のブロックは水）、水・溶岩の入った大釜（0.5.1-g からと 6.0 の水は満杯の `level=3` だけ。0.5.1-f までは段によらない。どちらも1回に 1 バケツ）、蜜のたまった蜂の巣・ミツバチの巣（`honey_level=5`。`create:honey` を1回に 250 mB。`VanillaFluidTargets.drainBlock`）、空の大釜で上の鍾乳石（`pointed_dripstone`、下向き）の根もとの1つ上のブロックの、さらに上が水・溶岩の水源のもの（鍾乳石が大釜に垂らす液体）、生データのタンクに液体のある Create のブロック（液体タンク・スパウト・ドレイン・ベイスン）、ホースプーリー（下の `TP-SPOUT-HOSE-PULLEY`）。
   3. 見つかった液体が1つならそれを使い、2つ以上なら名前順で最初のものを使う。どちらも、管からたどったことを仮定に載せる。見つからないとき、生データがあれば（タンクが空）、液体を入れられる物はスパウトの下で止まる（`TP-JAM-SPOUT`。管が設計図の外へ続くときは除く）。生データもなければ、液体が分からないので物は変わらずに通るとして仮定に載せる。管の先に液体があっても、ポンプで送られていない（ポンプがない・止まっている・向きが逆・遠すぎる）ときは、その液体と理由を仮定に書く。管が設計図の外へ続くときも、外から送られるかは分からないと書く。
 - `TP-SPOUT-PUMP` 機械仕掛けのポンプ（`create:mechanical_pump`）と、管の中の液体の動き：
   - 液体は、ポンプが管に圧力をかけたときだけ動く。ポンプのない管では動かない（管の液体はポンプがかけた圧力の向きにだけ流れる。`FluidTransportBehaviour`・`PipeConnection`）。
@@ -1317,7 +1317,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 出典：`fluids/pump/PumpBlockEntity.java`（`distributePressureTo`・`searchForEndpointRecursively`・`hasReachedValidEndpoint`・`PumpFluidTransferBehaviour`）、`fluids/FluidTransportBehaviour.java`（`addPressure`）、`fluids/FluidPropagator.java`（`isOpenEnd`）、`fluids/pipes/VanillaFluidTargets.java`（`shouldPipesConnectTo`）、`fluids/pipes/valve/FluidValveBlockEntity.java`（`ValvePipeBehaviour`）、`getFluidStorage`（`SpoutBlockEntity`・`ItemDrainBlockEntity`・`BasinBlockEntity`・`HosePulleyBlockEntity`・`FluidTankBlockEntity`）。Create Fabric 0.5.1-f（`730774c`）と 6.0 のソースで確かめた（同じ）。
 - `TP-PUMP-OPEN-END` 管の口の先が開いた口か（#322。`FluidPropagator.isOpenEnd`。ポンプの道の端 `TP-PUMP-PRESSURE` の 2 と、管が世界の液体を吸う・置く所 `OpenEndedPipe` を決める）。口の先のブロックを、上から順に見て、最初に決まったもの：
   1. 口の向きに液体を通せる管か、軸の合うポンプなら、開いた口でない（つながる）。
-  2. `honey_level` のプロパティを持つブロック（蜂の巣・ミツバチの巣）と大釜なら、開いた口。大釜は、6.0 は `cauldron`・`water_cauldron`・`lava_cauldron`（`VanillaFluidTargets.canProvideFluidWithoutCapability`）、0.5.1 は本体のタグ `minecraft:cauldrons`（粉雪の大釜 `powder_snow_cauldron` も入る。`shouldPipesConnectTo`）。
+  2. `honey_level` のプロパティを持つブロック（蜂の巣・ミツバチの巣）と大釜なら、開いた口。大釜は、0.5.1-g からと 6.0 は `cauldron`・`water_cauldron`・`lava_cauldron`（`VanillaFluidTargets.canProvideFluidWithoutCapability`）、0.5.1-f までは本体のタグ `minecraft:cauldrons`（粉雪の大釜 `powder_snow_cauldron` も入る。`shouldPipesConnectTo`）。
   3. 口に向いた面が固い（当たり判定がその面をすき間なく覆う。葉は固くない。`BlockHelper.hasBlockSolidSide`）なら、開いた口でない。ただし、扇風機を通すブロック（タグ `create:fan_transparent`。`TP-TAG-BLOCK`）は面の固さを見ない。
   4. 液体を出し入れするブロック（`hasFluidCapability`。`TP-PUMP-PRESSURE` の 2 の一覧）なら、開いた口でない（行き先）。
   5. 置き換えられるブロック（壊せないものを除く）か、水浸しにできるブロック（`waterlogged` のプロパティを持つ）なら、開いた口。どちらでもなければ、開いた口でない（行き止まり）。
@@ -1649,7 +1649,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 
 ベルト・ファンネル・シュート・プレス・石臼・ソー・デプロイヤーの規則と、`defaultExtractionTimer`・`bulkPressing` の初期値は同じ。
 
-`TP-VERSION` 設計図の版は、DataVersion で決める。1.20.1（3465）より前と、DataVersion のない設計図は 0.5.1、1.20.1 以降は 6.0 とみなす（1.20.1 には 0.5.1 と 6.0 の両方があるが、新しい 6.0 とする）。Forge と Fabric は見分けない（0.5.1 は Create Astral の Fabric の規則を使う）。
+`TP-VERSION` 設計図の版は、DataVersion で決める。1.20.1（3465）より前と、DataVersion のない設計図は 0.5.1、1.20.1 以降は 6.0 とみなす（1.20.1 には 0.5.1 と 6.0 の両方があるが、新しい 6.0 とする）。Forge と Fabric は見分けない（0.5.1 は Create Astral の Fabric の規則を使う）。0.5.1 の中の違いは、大釜の決まり（`TP-SPOUT-FLUID`・`TP-PUMP-OPEN-END`）だけを見分ける。Modpack の Create の版が 0.5.1-g から後なら、新しい決まりを使う。Modpack がなければ 0.5.1-f とみなす（`cauldronRuleOf`。Fabric の `730774c` と `80ecefb` の `VanillaFluidTargets` で確かめた）。
 
 ## この版で扱わないもの
 

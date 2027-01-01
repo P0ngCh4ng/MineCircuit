@@ -15,7 +15,7 @@ import { gameRecipeOrder, orderChoiceText, unknownOrder, type RecipeOrder } from
 import { recipeAccepts, type RecipeChoice } from './createThroughput'
 import { DEFAULT_FLUIDS } from './createDefaults'
 import { clockwise, directionAxis } from './kineticBlocks'
-import { createVersionOf } from './createVersion'
+import { CAULDRON_RULES, createVersionOf, type CauldronRule } from './createVersion'
 import { addonView, type PlacedFluidMachine } from './addonView'
 import { PipePressure, pipeFaces, pumpFront, tankGroup, type MachineDemand, type PipeFace, type PipeNote, type PipePressureOptions, type PipedSupply } from './pipePressure'
 import { SMART_FLUID_PIPE, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
@@ -244,7 +244,7 @@ const FULL_HONEY = '5'
 const FULL_CAULDRON = '3'
 
 /** 管の口の先のブロックにある液体（TP-SPOUT-FLUID の出どころ）。entered はそのブロックに入る向き。なければ null */
-function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction, hosePulleyRange: number, speed: KineticSpeed | undefined): string | null {
+function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction, hosePulleyRange: number, speed: KineticSpeed | undefined, cauldrons: CauldronRule): string | null {
   const s = bp.get(pos)
   if (!s) return null
   const id = s.id.toString()
@@ -254,9 +254,9 @@ function fluidAt(bp: Blueprint, pos: Vec3, entered: Direction, hosePulleyRange: 
   // アドオンの液体のブロックの水源（AD-CONTACT）
   const addon = addonView(bp)?.contactAt(pos)?.fluidBlock
   if (addon !== undefined) return s.properties.level === '0' ? addon : null
-  // 満杯の蜂の巣はハチミツを出す。水の入った大釜は、6.0 では満杯のときだけ吸える（VanillaFluidTargets.drainBlock）
+  // 満杯の蜂の巣はハチミツを出す。水の入った大釜は、0.5.1-g からと 6.0 では満杯のときだけ吸える（VanillaFluidTargets.drainBlock）
   if (s.properties.honey_level === FULL_HONEY) return 'create:honey'
-  if (id === 'minecraft:water_cauldron') return createVersionOf(bp) === '0.5.1' || s.properties.level === FULL_CAULDRON ? 'minecraft:water' : null
+  if (id === 'minecraft:water_cauldron') return cauldrons === 'any' || s.properties.level === FULL_CAULDRON ? 'minecraft:water' : null
   if (id === 'minecraft:lava_cauldron') return 'minecraft:lava'
   if (id === 'minecraft:cauldron') return dripstoneFluid(bp, pos)
   if (s.id.namespace === 'create') {
@@ -501,6 +501,8 @@ export interface PipeExtras {
   readonly book?: RecipeBook | null
   readonly tags?: CreateTags
   readonly placeSources?: boolean
+  /** 大釜の決まり。なければ設計図の版で決める */
+  readonly cauldrons?: CauldronRule | undefined
   readonly demand?: MachineDemand
   /** いま中身を調べているアドオンの入れ物・機械（輪になったつながりをたどり続けないため。#364） */
   readonly tracing?: ReadonlySet<string>
@@ -511,6 +513,7 @@ function pressureOptions(extra: PipeExtras): PipePressureOptions {
   return {
     ...(extra.tags ? { tags: extra.tags } : {}),
     ...(extra.placeSources !== undefined ? { placeSources: extra.placeSources } : {}),
+    cauldrons: extra.cauldrons,
     ...(extra.demand ? { demand: extra.demand } : {}),
   }
 }
@@ -632,7 +635,7 @@ export function spoutFluid(
       reasons.add('too-far')
       return push(next, dir, faces, 'dead', d, via)
     }
-    const own = fluidAt(bp, next, dir, ranges.hosePulleyRange, speed)
+    const own = fluidAt(bp, next, dir, ranges.hosePulleyRange, speed, extra.cauldrons ?? CAULDRON_RULES[createVersionOf(bp)])
     const linked = own === null ? linkedFluid(bp, next, speed, ranges, extra) : null
     const f = own ?? linked?.fluid ?? null
     if (!f) return

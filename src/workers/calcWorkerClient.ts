@@ -153,6 +153,7 @@ function packInfo(request: CalcRequest, pack: CalcModpack, packKey: number): Pac
     namespaces: [...bp.namespaces].filter((ns) => pack.hasNamespace(ns)),
     packKey,
     ...(pack.modIds ? { mods: [...pack.modIds()] } : {}),
+    ...(pack.modVersions ? { modVersions: pack.modVersions() } : {}),
     ...(pack.facesVertically ? { verticalFacing: [...blockIds(bp)].filter((id) => pack.facesVertically!(id)) } : {}),
   }
 }

@@ -489,6 +489,11 @@ export class Modpack {
     return this.mods.map((m) => m.modId)
   }
 
+  /** 入っている Mod の版（ID → jar に書いてある版。読めないものは入らない） */
+  modVersions(): Record<string, string> {
+    return Object.fromEntries(this.mods.flatMap((m) => (m.version === null ? [] : [[m.modId, m.version]])))
+  }
+
   /** そのブロックが上下にも向くか（ブロック状態の定義の `facing` に up・down がある）。定義がなければ false */
   facesVertically(id: string): boolean {
     return /"facing":"[^"]*\b(?:up|down)\b|[",]facing=(?:up|down)\b/.test(JSON.stringify(this.blockStates.get(id) ?? null))
