@@ -57,7 +57,7 @@ function readPath(tag: NbtTag | undefined, path: string): number | string | null
 }
 
 /** 期待値に、始めの生データから変わるものがある。ないと、何も動かなくても合ってしまう */
-function moves(rig: CheckedRig): boolean {
+export function moves(rig: CheckedRig): boolean {
   const nbts = new Map(rig.fixture.sortedBlocks().map((b) => [b.pos.join(), b.nbt ?? undefined]))
   return (rig.checks as readonly { pos?: Vec3; path?: string; value?: unknown; change?: number; total?: readonly Vec3[]; item?: string; min?: number; track?: unknown; onlyOne?: unknown }[]).some((c) => {
     if (c.track || c.onlyOne) return true

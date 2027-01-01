@@ -2,7 +2,7 @@
 // 出すのは、組み立ての誤り、ボイラーと蒸気タービンの 1 tick の量、組立機の時間、レゾリスで届く相手。
 
 import type { Blueprint } from '../../domain/blueprint'
-import { directionVector, isDirection, oppositeDirection } from '../../domain/direction'
+import { directionVector, DIRECTIONS, isDirection, oppositeDirection } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { RecipeBook } from '../../io/modpack/recipes'
@@ -13,6 +13,7 @@ import { resolved } from '../provenance'
 import { assemblerRecipe, boilerRate, turbineRate } from './agMachines'
 import { readResolith, resolithOrigin, resolithTargets, type ResolithNode } from './agResolith'
 import { PORT_LABELS, readStructure, type Port, type PortKind, type StructureKind } from './agShapes'
+import { receives } from './agTransport'
 import { loadAgValues, type AgValues } from './agValues'
 
 export const AG_PLUGIN_ID = 'astral-generators'
@@ -123,6 +124,7 @@ function structure(r: Report, m: Machine, owners: Map<string, Vec3[]>): void {
   }
   const same = s.ports.filter((p) => s.ports.some((q) => q !== p && q.kind === p.kind))
   if (same.length > 0) r.issue([m.pos, ...same.map((p) => p.pos)], `${label}に同じ種類の口が 2 つ以上あります。使われるのは 1 つだけで、どれになるかは分かりません。`, 'warning')
+  for (const p of s.ports) autoExport(r, p)
   if (stopped(m)) {
     r.issue([m.pos], `${label}は、画面のボタンで止めてあります。`, 'warning')
     return
@@ -130,6 +132,19 @@ function structure(r: Report, m: Machine, owners: Map<string, Vec3[]>): void {
   const size = (k: PortKind): number => Math.min(...s.ports.filter((p: Port) => p.kind === k).map((p) => p.size))
   if (kind === 'boiler') boiler(r, m, size)
   else turbine(r, m, size)
+}
+
+/** 口は、1 つの隣へ送ったあと、次の隣へ送ろうとして例外を出す。自動で送る設定は、0 が「送る」（AG-PORT-EXPORT） */
+function autoExport(r: Report, { pos, kind }: Port): void {
+  const data = r.bp.blockEntityAt(pos)
+  if ((kind !== 'energyOutput' && kind !== 'fluidOutput') || !data || (nbtNumber(data, 'autoExport') ?? 0) !== 0) return
+  const around = DIRECTIONS.map((d) => addVec3(pos, directionVector(d))).filter((p) => {
+    const state = r.bp.get(p)
+    return state !== null && receives(kind, state)
+  })
+  if (around.length < 2) return
+  const what = kind === 'energyOutput' ? '電気' : '液体'
+  r.issue([pos, ...around], `${PORT_LABELS[kind]}の隣に、${what}を受けるブロックが 2 つ以上あります。この Mod の誤りで、送るときに例外が出て、口が止まるかゲームが落ちます。受けるブロックを 1 つにしてください。`)
 }
 
 function boiler(r: Report, m: Machine, size: (k: PortKind) => number): void {

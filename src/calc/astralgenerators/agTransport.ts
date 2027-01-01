@@ -1,5 +1,6 @@
 // Create に渡す、Astral Generators の物と液体の口の表（calc/modContact.ts。docs/design.md「アドオンの表」）と、計算しないブロックの表。
 
+import type { BlockState } from '../../domain/blockState'
 import { portTable, type ModPort } from '../modContact'
 import type { UncalculatedTable } from '../uncalculated'
 
@@ -21,3 +22,11 @@ export const ASTRAL_GENERATORS_UNCALCULATED: UncalculatedTable = {
     { names: /^multiblock_projector$/, reason: '組み立てる形を映す動き' },
   ],
 }
+
+/** 口の隣にあると、電気か液体を受けるブロック（AG-PORT-EXPORT）。ほかの Mod は、よくつなぐものだけ */
+const RECEIVERS: Readonly<Record<'energyOutput' | 'fluidOutput', RegExp>> = {
+  energyOutput: /^(astralgenerators:(assembler|\w+_energy_(input|output)_hatch)|techreborn:(?!\w*_(casing|ore|block|planks|glass)$)\w+|createaddition:(\w*connector|electric_motor|alternator|modular_accumulator|tesla_coil))$/,
+  fluidOutput: /^(astralgenerators:(assembler|\w+_fluid_(input|output)_hatch)|create:((creative_)?fluid_tank|basin|item_drain))$/,
+}
+
+export const receives = (kind: keyof typeof RECEIVERS, state: BlockState): boolean => RECEIVERS[kind].test(state.id.toString())

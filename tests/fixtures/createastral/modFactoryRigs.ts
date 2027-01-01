@@ -314,21 +314,18 @@ function astral(): ModFactory {
   ag.structure(BOILER!, 'boiler', { swap: {}, data: { heat: nbt.int(600), burnTime: nbt.int(1600), maxBurnTime: nbt.int(1600) } })
   ag.structure(TURBINE!, 'turbine', { swap: {}, data: { rotorSpeed: nbt.int(3000) } })
   for (const [pos, name, data] of ports) ag.block(pos, name, {}, { ...open, ...data })
-  const assemblers: Vec3[] = [[5, 3, 1], [6, 2, 1], [5, 2, 0]]
+  // 電気の出口の隣に、電気を受けるブロックを 2 つ置くと、ゲームで例外になる（AG-PORT-EXPORT）
+  const assemblers: Vec3[] = [[5, 3, 1]]
   for (const p of assemblers) ag.assembler(p, { 0: ['minecraft:bedrock', 64], 1: ['minecraft:bedrock', 64] }, ['minecraft:lava', 81_000])
 
-  // かまどと鍋。かまどのできた物はホッパーで箱へ
+  // かまどと鍋。下にホッパーを置くと、焼く前の材料も抜かれる（VN-PORTS）ので、できた物は中にためる
   const ovens: Vec3[] = [[1, 2, 7], [4, 2, 7]]
-  for (const p of ovens) vinery(fx, p, 'oven', { 0: ['minecraft:bone_block', 64], 3: [COAL, 16] }, TIMED)
+  for (const p of ovens) vinery(fx, p, 'oven', { 0: ['minecraft:bone_block', 64], 3: ['minecraft:charcoal', 16] }, TIMED)
   const pots: Vec3[] = [[7, 2, 7], [10, 2, 7]]
   for (const [x, y, z] of pots) {
     vinery(fx, [x, y, z], 'pot', { 0: ['minecraft:bone_block', 16], 6: [BOWL, 16] })
     fx.place([x, y - 1, z], 'vinery:stove', { facing: 'north', lit: 'true' })
   }
-  ovens.forEach(([x, , z], i) => {
-    hopper(fx, [x, 1, z])
-    reinforcedChest(fx, [x, 0, z], (['iron', 'diamond'] as const)[i]!, {})
-  })
 
   // 2 種類のホッパーで、箱から箱へ運ぶ
   const lines = [['andesite_hopper', 1], ['desh_hopper', 16]] as const
@@ -341,7 +338,7 @@ function astral(): ModFactory {
   })
   return {
     id: 'astral',
-    title: 'Astral の工場：ボイラー・蒸気タービン・組立機 3 台・かまど・鍋・ホッパー',
+    title: 'Astral の工場：ボイラー・蒸気タービン・組立機・かまど・鍋・ホッパー',
     build: fx,
     shown: [
       [BOILER!, '燃料 1 個の時間', '石炭の仲間 80 秒、丸太 40 秒、板材 20 秒'],
@@ -354,11 +351,11 @@ function astral(): ModFactory {
       at(2, ports[0]![0], 'Items[0].Count', 63),
       at(2, ports[4]![0], 'fluidContainer.variant.fluid', 'minecraft:water'),
       ...assemblers.flatMap((p) => [makes(p, 'minecraft:barrier', 60 / 5), at(2, p, 'saved_recipe_id', 'rigs:frame')]),
-      ...ovens.map(([x, , z]) => makes([x, 0, z], COAL, 5)),
+      ...ovens.map((p) => makes(p, COAL, 5)),
       ...pots.map((p) => makes(p, COAL, 2)),
-      // 16 tick に 1 個と、16 tick に 16 個
+      // 上の箱から吸うのは、どちらも 16 tick に 1 個（AA-HOPPER）
       makes([1, 0, 10], STONE, 75),
-      makes([1, 0, 12], STONE, 1200, 16),
+      makes([1, 0, 12], STONE, 75),
     ],
   }
 }

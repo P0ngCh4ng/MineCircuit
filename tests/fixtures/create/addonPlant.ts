@@ -18,7 +18,7 @@ export const PLANT_RULE_RIGS = [
  * 名前の始まり（words 個の語）が同じ組ごとに、間を空けて most 個まで選ぶ。
  * 全部はサーバーで比べてある。1つの設計図は各辺 512 までなので、組ごとの代表だけを入れる
  */
-function sampled<T extends { readonly id: string }>(rigs: readonly T[], words: number, most: number): T[] {
+export function sampled<T extends { readonly id: string }>(rigs: readonly T[], words: number, most: number): T[] {
   const groups = new Map<string, T[]>()
   for (const r of rigs) {
     const key = r.id.split('-').slice(0, words).join('-')

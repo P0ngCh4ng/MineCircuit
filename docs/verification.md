@@ -46,7 +46,7 @@
 | アドオンと Custom Machinery（CA・AD・CM） | 64 | 64 | 0 | 0 | 1 |
 | AE2（AE） | 27 | 27 | 0 | 0 | 3 |
 | TechReborn（TR） | 41 | 41 | 0 | 0 | 0 |
-| Astral Generators（AG） | 13 | 13 | 0 | 0 | 0 |
+| Astral Generators（AG） | 14 | 14 | 0 | 0 | 0 |
 | Hephaestus（HP） | 28 | 28 | 0 | 0 | 0 |
 | Extractinator（EX） | 7 | 7 | 0 | 0 | 0 |
 | Extended Drawers（ED） | 14 | 14 | 0 | 0 | 0 |
@@ -58,7 +58,7 @@
 | Ad Astra（AS） | 29 | 29 | 0 | 0 | 0 |
 | Cooking for Blockheads（CB） | 12 | 12 | 0 | 0 | 0 |
 | Vinery（VN） | 22 | 22 | 0 | 0 | 0 |
-| 合計 | 611 | 611 | 0 | 0 | 57 |
+| 合計 | 612 | 612 | 0 | 0 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -106,7 +106,7 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
 | Ad Astra | 202 | 0 |
 | Cooking for Blockheads | 607 | 0 |
 | Astral Generators | 21 | 0 |
-| Astral Additions | PENDING | 0 |
+| Astral Additions | 0（規則の試験台に全部ある） | — |
 | Vinery | 85 | 0 |
 | Reinforced Chests | 15 | 0 |
 
@@ -114,6 +114,42 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
 
 - `HP-CHANNEL-SIGNAL` 水路に赤石の信号が入ると、下への口が開く。計算は保存された状態を使い、仮定に載せる。
 - `YT-DOPPER-DOWN` 下向きの `dopper` が物を動かすと、ゲームが異常終了する。注意を出す。
+
+### Create Astral の Mod の、実際に使う規模の設計図（条件 4）
+
+設計図は `tests/fixtures/createastral/modFactoryRigs.ts`。5 つとも、いくつかの Mod を組み合わせて作る。置いてから 200・1,200・2,400 tick の生データを読み、最後の 60 秒に動いた物の数を、アプリが出す 1 分あたりの個数と比べる（差は 5% か 1 回分まで）。
+
+| 設計図 | 中身 | 比べた所 |
+| --- | --- | --- |
+| 鋳造所 | Hephaestus の溶鉱炉・鋳造台・鉢と、Extended Drawers のドロワー | クラウドのサーバー |
+| 台所 | Farmer's Delight の調理鍋と、Cooking for Blockheads のオーブン・入れ物 | クラウドのサーバー |
+| 月の基地 | Ad Astra の発電機・圧縮機・燃料・酸素と、Packages・Extended Drawers | クラウドのサーバー |
+| 仕分け | Extractinator・Yttr・Packages・Trash Cans・Lootr・CC: Restitched と、溶岩の固まる所 | クラウドのサーバー |
+| Astral の工場 | Astral Generators・Vinery・Astral Additions・Reinforced Chests | 実物の Create Astral の写し |
+
+- 始めの 4 つは、57 件を比べて違い 0 個（2027-01-01）。
+- Astral の工場で、`AG-PORT-EXPORT` の誤りを見つけた。電気の出口の隣に組立機を 3 台置くと、ゲームで例外が出て出口が止まる。アプリが知らせるように直し、設計図は組立機 1 台にした。
+- AE2 と TechReborn は、設計図を 5 つずつ別に持つ（`ae2Plants.ts`・`trPlants.ts`）。
+
+```
+MINECIRCUIT_MOD_FACTORIES_OUT=<フォルダ> MINECIRCUIT_MODPACK=<サーバーのフォルダ> npx vitest run tests/verification/modFactories.test.ts
+node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フォルダ> <報告の .json>
+```
+
+#### 1 つの設計図で全部の Mod を試す
+
+利用者がゲームで見るのは、この設計図 1 つ。上の 5 つ、AE2 と TechReborn の 5 つずつ、規則ごとに選んだ試験台を 1 枚に並べる。`/function minecircuit:start` だけで、置く・待つ・比べる・結果を出す、をゲームの中の関数が行う。中身は `tests/fixtures/createastral/modPlant.ts`、関数は `tests/verification/rigPack.ts`。
+
+```
+MINECIRCUIT_MOD_PLANT_OUT=<フォルダ> MINECIRCUIT_MODPACK=<Modpack のフォルダ> npx vitest run tests/verification/modPlantExport.test.ts
+node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ>
+```
+
+- クラウドのサーバー（Astral Generators・Astral Additions・Vinery・Reinforced Chests がない）では、491 区画、12,512 件で違い 0 個（2027-01-01）。
+- 期待値は、遊ぶ Modpack の実物で書き出す。Modpack にない Mod の区画は入れない。
+- 試験台だけのレシピも、データパックに入れる。
+- AE2 のつながりは生データに出ない。搬入の部品に樽を付け、中の物が運ばれたかで見る。
+- 入れないもの：明るさの計算が遅れて 1 回では決まらない太陽光の試験台、動くとゲームが異常終了する下向きの `dopper`、置く時刻で結果が変わる Lootr の置き換え、割合で決まる固まる所、値の並びと比べるボイラーと蒸気タービンの試験台。どれも、試験台を 1 つずつ置いて比べてある。
 
 ### 計算ではない機能
 
