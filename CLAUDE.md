@@ -19,12 +19,13 @@
 | [docs/hephaestus.md](docs/hephaestus.md) | Hephaestus（Tinkers' Construct）の計算の規則。溶鉱炉と鋳造炉の形、溶かす時間と燃料、合金、蛇口と水路、鋳造台、ゲームとの比べ方 |
 | [docs/extractinator.md](docs/extractinator.md) | Extractinator の計算の規則。動く間隔、確率、できた物の出方、ゲームとの比べ方 |
 | [docs/extended-drawers.md](docs/extended-drawers.md) | Extended Drawers の計算の規則。枠に入る数、つながり、入る枠の順、Create とのつながり、ゲームとの比べ方 |
-| [docs/containers.md](docs/containers.md) | 入れ物の Mod（Reinforced Chests・Packages・Project Table）の計算の規則。枠の数、入る物、設定、ゲームとの比べ方 |
+| [docs/containers.md](docs/containers.md) | 入れ物の Mod（Reinforced Chests・Packages・Project Table・Trash Cans・Lootr・CC: Restitched）の計算の規則。枠の数、入る物、設定、ゲームとの比べ方 |
 | [docs/cobblegen.md](docs/cobblegen.md) | 溶岩が固まる所の計算の規則（Minecraft の決まりと CobbleGen）。固まる所、広がる順、できるブロックの割合、ゲームとの比べ方 |
 | [docs/farmers-delight.md](docs/farmers-delight.md) | Farmer's Delight の計算の規則。熱源、調理鍋の枠とレシピ、コンロ、まな板とディスペンサー、かごと戸棚、ゲームとの比べ方 |
 | [docs/astral-additions.md](docs/astral-additions.md) | Astral Additions の計算の規則。圧縮装置、ホッパー 2 種、扇風機の風での加工、ゲームとの比べ方 |
 | [docs/yttr.md](docs/yttr.md) | Yttr の計算の規則。遠心分離機、充填機、シュート、ホッパー類、仕分け屋、入れ物、ゲームとの比べ方 |
 | [docs/ad-astra.md](docs/ad-astra.md) | Ad Astra の計算の規則。発電機、電線、液体のパイプ、機械、酸素の広がり、ゲームとの比べ方 |
+| [docs/cooking-for-blockheads.md](docs/cooking-for-blockheads.md) | Cooking for Blockheads の計算の規則。オーブンの枠・時間・燃料・電気、入れ物、牛乳、台所のつながり、ゲームとの比べ方 |
 | [docs/create-astral-mods.md](docs/create-astral-mods.md) | Create Astral の全部の Mod の一覧。対応したもの、これから、計算しないものと理由 |
 | [docs/verification.md](docs/verification.md) | 機能を「完了」と呼ぶ基準と、計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
 | [docs/create-verification.md](docs/create-verification.md) | Create の計算の確かめ方。対象の版、一覧の置き場所、試験台、今の状態 |

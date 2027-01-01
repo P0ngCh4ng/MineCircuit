@@ -225,6 +225,8 @@ function cryoFreezer(ctx: AsContext, b: Block): Job {
   if (tank.amount >= buckets * BUCKET) return idle(lines, '冷凍機のタンクがいっぱいです。液体を取り出すまで動きません。')
   const recipe = pick(ctx, b, fits)
   const made = Math.floor(1000 * recipe.ratio!)
+  const others = [...new Set(fits.map((r) => r.fluidResults![0]))].filter((f) => f !== recipe.fluidResults![0])
+  if (others.length > 0) ctx.log.add(`冷凍機の ${input.id} からは、${others.join('、')} ができることもある。合うレシピが ${fits.length} つあるため`, b.pos)
   if (tank.fluid !== null && tank.fluid !== recipe.fluidResults![0]) return idle(lines, '冷凍機のタンクに別の液体が入っています。材料だけが減って、液体はできません。タンクを空けてください。')
   const ticks = CRYO_TICKS + EXTRA_TICKS
   lines.push({ label: '速さ', text: `1 分に ${number(TICKS_PER_MINUTE / ticks)} 個（1 個から ${recipe.fluidResults![0]} ${number(made)} mB）` })

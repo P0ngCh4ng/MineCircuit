@@ -11,7 +11,9 @@ import { AD_ASTRA_TRANSPORT } from './adastra/asTransport'
 import { astralGeneratorsPlugin } from './astralgenerators/agPlugin'
 import { cobbleGenPlugin } from './cobblegen/cgPlugin'
 import { containersPlugin } from './containers/ctPlugin'
-import { PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, REINFORCED_CHESTS_TRANSPORT } from './containers/ctTransport'
+import { COMPUTERCRAFT_TRANSPORT, LOOTR_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, TRASH_CANS_TRANSPORT } from './containers/ctTransport'
+import { cookingForBlockheadsPlugin } from './cookingforblockheads/cbPlugin'
+import { COOKING_FOR_BLOCKHEADS_TRANSPORT } from './cookingforblockheads/cbTransport'
 import { COPYCATS_KINETICS } from './copycats/copycatsKinetics'
 import { createStressPlugin } from './create/createStressPlugin'
 import { CREATE_ADDITION_KINETICS } from './createaddition/createAdditionKinetics'
@@ -38,7 +40,7 @@ import { YTTR_TRANSPORT } from './yttr/ytTransport'
  * Custom Machinery の機械も、応力を使うレシピに回転数が要るので後に置く（#363）
  */
 export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
-  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, FARMERS_DELIGHT_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT, AD_ASTRA_TRANSPORT]),
+  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, TRASH_CANS_TRANSPORT, LOOTR_TRANSPORT, COMPUTERCRAFT_TRANSPORT, FARMERS_DELIGHT_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT, AD_ASTRA_TRANSPORT, COOKING_FOR_BLOCKHEADS_TRANSPORT]),
   createAdditionPowerPlugin,
   customMachineryPlugin,
   ae2Plugin,
@@ -53,6 +55,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   astralAdditionsPlugin,
   yttrPlugin,
   adAstraPlugin,
+  cookingForBlockheadsPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {

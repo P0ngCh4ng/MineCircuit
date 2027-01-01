@@ -4,7 +4,7 @@ import { blueprintFixture, type BlueprintFixture } from '../../../tests/fixtures
 import { Blueprint } from '../../domain/blueprint'
 import { nbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
-import type { RecipeBook } from '../../io/modpack/recipes'
+import { readRecipe, type RecipeBook } from '../../io/modpack/recipes'
 import type { CalcModpack } from '../calcPlugin'
 import { AS_CONFIG } from './asValues'
 import { adAstraPlugin, runAdAstra } from './asPlugin'
@@ -187,6 +187,9 @@ describe('水ポンプと冷凍機', () => {
     expect((await run(rig('freeze-other'))).issues[0]).toContain('材料だけが減って')
     expect((await one('cryo_freezer', { items: { 0: [IRON, 1] } })).issues[0]).toContain('合うレシピがありません')
     expect((await run(rig('freeze-ice'), P, null)).values['速さ']).toBeUndefined()
+    const ice = (id: string, name: string) => readRecipe(id, { type: 'ad_astra:cryo_fuel_conversion', input: { item: 'minecraft:ice' }, output: { name }, conversion_ratio: 0.001 })!
+    const two: RecipeBook = { recipes: [ice('a:one', 'ad_astra:cryo_fuel'), ice('b:two', 'techreborn:hydrogen')], itemTags: {}, scriptsChangeRecipes: false }
+    expect((await run(rig('freeze-ice'), P, packOf(two))).notes.join()).toContain('techreborn:hydrogen ができることもある')
   })
 })
 
