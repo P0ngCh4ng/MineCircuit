@@ -146,12 +146,13 @@ Modpack の版に対応するときに行う。手順 1 のコマンドは、Mod
 
 ## 試した結果（2027-01-01）
 
-どちらも、まだ対応を終えていない。コマンドで違いを出した所まで。
+どちらも、まだ対応を終えていない。
 
 - `Create 0.5.1-i-build.1629`（1.18.2）：ブロックの違いは 0 個、見直す規則は 140 個。0.5.1-f と違ったのは 3 つ。
-  - 水が 2 段の大釜に向けた管の口は、水を吸わない（試験台 `fluid-7-open-end`）。アプリは吸うと計算する。
-  - 砕いた鉱石のレシピ 9 個の名前（`create:crushing/raw_tin_ore` が `create:crushing/raw_tin` など）。
-  - レシピ `create:crafting/tree_fertilizer` の材料。
+  - 水が 2 段の大釜に向けた管の口は、水を吸わない（試験台 `fluid-7-open-end`）。計算に入れた（`TP-SPOUT-FLUID`）。同じクラスを読み、粉雪の大釜に管がつながらない違いも入れた（`TP-PUMP-OPEN-END`。ゲームでは比べていない）。
+  - 砕いた鉱石のレシピ 9 個の名前（`create:crushing/raw_tin_ore` が `create:crushing/raw_tin` など）。影響なし（レシピは利用者の jar から読む）。
+  - 増えたレシピ `create:crafting/tree_fertilizer`。影響なし（材料のタグ `create:upgrade_aquatic/coral` が、Upgrade Aquatic がないと空になる。ゲームでも作れない）。
+  - 見直す規則 140 個のうち、ソースで見比べたのは大釜の所だけ。残りは、試験台で違いが出なかっただけで、まだ見比べていない。
 - `Hermit Builders Create 0.1`（Create 0.5.0g が入った Modpack）：Create の規則の試験台 120 個で、回転と応力の違い 69 個、物の違い 77 個。0.5.0 は水車と蒸気エンジンなどの動きが違う。Farmer's Delight の試験台は、184 個のうち 1 個が違った（鍋の下のホッパー）。
 
 ## できないこと

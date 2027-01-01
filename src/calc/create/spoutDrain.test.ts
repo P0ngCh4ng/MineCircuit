@@ -25,6 +25,7 @@ import {
   tankFluid,
   type SpoutFluid,
 } from './spoutDrain'
+import type { CauldronRule } from './createVersion'
 import { transferPerTick } from './pipePressure'
 
 const filling = (fluids: string[], fluidTags: string[]): ProcessingRecipe => ({
@@ -93,12 +94,14 @@ describe('スパウトの液体（#235）', () => {
     expect(spoutFluid(fx.toBlueprint(), [0, 0, 0]).fluid).toBe('create:tea')
     fx.place([0, 3, 0], 'minecraft:water_cauldron', { level: '3' })
     expect(spoutFluid(fx.toBlueprint(), [0, 0, 0]).fluid).toBe('minecraft:water')
-    // 満杯でない水の大釜は、0.5.1 だけ吸える。蜂の巣は、蜜がたまっているときだけハチミツを出す
-    const from = (id: string, props: Record<string, string>, dataVersion: number) => {
+    // 満杯でない水の大釜は、0.5.1-f までだけ吸える。蜂の巣は、蜜がたまっているときだけハチミツを出す
+    const from = (id: string, props: Record<string, string>, dataVersion: number, cauldrons?: CauldronRule) => {
       const f = blueprintFixture({ size: [1, 4, 1], dataVersion }).place([0, 0, 0], 'create:spout').place([0, 1, 0], 'create:mechanical_pump', { facing: 'down' })
       f.place([0, 2, 0], 'create:fluid_pipe', { up: 'true', down: 'true' }).place([0, 3, 0], id, props)
-      return spoutFluid(f.toBlueprint(), [0, 0, 0]).fluid
+      return spoutFluid(f.toBlueprint(), [0, 0, 0], undefined, undefined, undefined, undefined, cauldrons && { cauldrons }).fluid
     }
+    expect(from('minecraft:water_cauldron', { level: '2' }, 2975, 'full')).toBeNull()
+    expect(from('minecraft:water_cauldron', { level: '3' }, 2975, 'full')).toBe('minecraft:water')
     expect(from('minecraft:water_cauldron', { level: '2' }, 3955)).toBeNull()
     expect(from('minecraft:water_cauldron', { level: '3' }, 3955)).toBe('minecraft:water')
     expect(from('minecraft:water_cauldron', { level: '2' }, 2975)).toBe('minecraft:water')

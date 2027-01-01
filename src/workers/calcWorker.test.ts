@@ -95,15 +95,15 @@ describe('計算の Worker', () => {
     const asking: CalcPlugin = {
       ...noopCalcPlugin(),
       run: async (_bp, ctx) => {
-        seen.push(ctx.pack?.modIds?.(), ctx.pack?.facesVertically?.([...bp.regions[0]!.palette][0]!.id.toString()), ctx.pack?.facesVertically?.('x:none'))
+        seen.push(ctx.pack?.modIds?.(), ctx.pack?.modVersions?.(), ctx.pack?.facesVertically?.([...bp.regions[0]!.palette][0]!.id.toString()), ctx.pack?.facesVertically?.('x:none'))
         return { summary: [], issues: [], assumptions: [] }
       },
     }
-    const pack: CalcModpack = { hasNamespace: () => true, config: async () => null, modIds: () => ['create'], facesVertically: () => true }
+    const pack: CalcModpack = { hasNamespace: () => true, config: async () => null, modIds: () => ['create'], modVersions: () => ({ create: '0.5.1-i' }), facesVertically: () => true }
     const backend = new WorkerCalcBackend(fakeWorker(new PluginRegistry([asking])))
     await backend.run({ blueprint: bp, pack, ports: [] })
     await backend.run({ blueprint: bp, pack: { hasNamespace: () => true, config: async () => null }, ports: [] })
-    expect(seen).toEqual([['create'], true, false, undefined, undefined, undefined])
+    expect(seen).toEqual([['create'], { create: '0.5.1-i' }, true, false, undefined, undefined, undefined, undefined])
   })
 
   it('Worker の中から Modpack のフォルダの一覧を画面側に問い合わせる', async () => {

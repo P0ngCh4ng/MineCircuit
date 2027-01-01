@@ -40,6 +40,8 @@ export interface CalcModpack {
   recipeBook?(): Promise<RecipeBook>
   /** Modpack に入っている Mod の ID。持たない実装もあるので省略できる（省略なら分からない） */
   modIds?(): readonly string[]
+  /** Modpack に入っている Mod の版（Mod の ID → jar に書いてある版。読めないものは入らない）。持たない実装もあるので省略できる */
+  modVersions?(): Readonly<Record<string, string>>
   /**
    * そのブロックが上下にも向くか（ブロック状態の定義の `facing` に up・down がある）。計算の Worker では、設計図にあるブロックだけに答える。
    * 持たない実装もあるので省略できる（省略なら分からない）

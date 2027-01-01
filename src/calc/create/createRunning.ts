@@ -26,7 +26,7 @@ import { AXES, directionAxis, isPositive } from './kineticBlocks'
 import { DEFAULT_FLUID_RANGES, spoutFluid } from './spoutDrain'
 import { faceKey, PipePressure, type PipeFace, type PumpSpeed } from './pipePressure'
 import { smartPipeAxis, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
-import { createVersionOf } from './createVersion'
+import { createVersionOf, type CauldronRule } from './createVersion'
 import { engineAttachedDirection } from './steamBoiler'
 
 export { engineAttachedDirection }
@@ -139,7 +139,7 @@ interface BoilerWater {
   readonly unknownFilters: readonly { readonly pos: Vec3; readonly text: string }[]
 }
 
-function boilerWater(bp: Blueprint, group: TankGroup, range: number): BoilerWater {
+function boilerWater(bp: Blueprint, group: TankGroup, range: number, cauldrons: CauldronRule | undefined): BoilerWater {
   if (group.creative) return { kind: 'creative', sources: [], assumed: false, unknownFilters: [] }
   const members = new Set(group.members.map(key))
   const sources = new Map<string, PipeFace>()
@@ -162,7 +162,7 @@ function boilerWater(bp: Blueprint, group: TankGroup, range: number): BoilerWate
       if (!isCreateInlet(state, oppositeDirection(d))) continue
       inlet = true
       // 管をたどる（スパウトと同じたどり方。TP-SPOUT-PUMP）。ポンプは回っているとみなす（送る量は回転数で別に決める）
-      const traced = spoutFluid(bp, tank, undefined, [d], { ...DEFAULT_FLUID_RANGES, pumpRange: range })
+      const traced = spoutFluid(bp, tank, undefined, [d], { ...DEFAULT_FLUID_RANGES, pumpRange: range }, undefined, cauldrons ? { cauldrons } : {})
       for (const s of traced.sources[WATER] ?? []) sources.set(faceKey(s), s)
       for (const u of traced.unknownFilters) unknownFilters.set(key(u.pos), u)
       if (traced.offEdge) assumed = true
@@ -201,6 +201,8 @@ export class BoilerWaterFlow {
     readonly deferNotes = false,
     /** 設定の pipesPlaceFluidSourceBlocks（開いた口が水源を置くか。TP-PUMP-OPEN-SINK） */
     readonly placeSources = true,
+    /** 大釜の決まり（TP-VERSION）。なければ設計図の版で決める */
+    readonly cauldrons?: CauldronRule,
   ) {}
 }
 
@@ -379,7 +381,7 @@ export function runningSteamEngines(
     for (const f of fuel) log.add(FUEL_NOTES[f], group.min)
 
     // 水（ST-RUN-BOILER-WATER）
-    const water = boilerWater(bp, group, flow.range)
+    const water = boilerWater(bp, group, flow.range, flow.cauldrons)
     const supplied = water.kind === 'creative' || water.kind === 'pumped' || water.kind === 'assumed'
     let forWater = supplied ? MAX_BOILER_LEVEL : 0
     if (!supplied) issues.push({ pos: group.min, message: WATER_ISSUES[water.kind ?? 'none'] })
@@ -387,7 +389,7 @@ export function runningSteamEngines(
       // ポンプが送る量で、水による段階の上限を決める（ST-RUN-BOILER-WATER-FLOW）。回転数がまだなければ足りるとみなす
       const members = new Set(group.members.map(key))
       const speed = flow.speed
-      const pressure = speed && new PipePressure(bp, speed, flow.range, { tags, placeSources: flow.placeSources })
+      const pressure = speed && new PipePressure(bp, speed, flow.range, { tags, placeSources: flow.placeSources, ...(flow.cauldrons ? { cauldrons: flow.cauldrons } : {}) })
       // 水を通さないスマートな液体の管の先の行き先は数えない（TP-SMART-FLUID-PIPE）
       const passes = (pipe: Vec3): boolean => testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), WATER, undefined, null).pass
       const supply = pressure && pressure.supplyFrom(water.sources, (p) => members.has(key(p)), passes, WATER)

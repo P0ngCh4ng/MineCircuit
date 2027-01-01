@@ -6,7 +6,7 @@ import type { BlockState } from '../../domain/blockState'
 import { DIRECTIONS, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { CreateAddonContact } from './createAddons'
 import type { CreateTags } from './createBlockTags'
-import type { CreateVersion } from './createVersion'
+import { CAULDRON_RULES, type CauldronRule, type CreateVersion } from './createVersion'
 import { POTION_FLUID, stillFluid } from './fluidIds'
 import { clockwise } from './kineticBlocks'
 
@@ -38,10 +38,10 @@ const REPLACEABLE = new Set([
   'tall_seagrass',
 ])
 
-/** 液体を出し入れする機能がなくても管がつながる大釜。6.0 は3つ（`canProvideFluidWithoutCapability`）、0.5.1 は `minecraft:cauldrons` のタグ */
-const CAULDRONS: Readonly<Record<CreateVersion, ReadonlySet<string>>> = {
-  '6.0': new Set(['cauldron', 'water_cauldron', 'lava_cauldron']),
-  '0.5.1': new Set(['cauldron', 'water_cauldron', 'lava_cauldron', 'powder_snow_cauldron']),
+/** 液体を出し入れする機能がなくても管がつながる大釜。0.5.1-g からと 6.0 は3つ（`canProvideFluidWithoutCapability`）、0.5.1-f までは `minecraft:cauldrons` のタグ */
+const CAULDRONS: Readonly<Record<CauldronRule, ReadonlySet<string>>> = {
+  full: new Set(['cauldron', 'water_cauldron', 'lava_cauldron']),
+  any: new Set(['cauldron', 'water_cauldron', 'lava_cauldron', 'powder_snow_cauldron']),
 }
 
 /** 下の面だけが固いブロック（焚き火・スカルクセンサー・スカルクシュリーカー・Create の列車の駅。Create の座席と線路は shapeOf で見る） */
@@ -139,11 +139,18 @@ function replaceable(state: BlockState, tags: CreateTags): boolean {
  * 管の口の先のブロック state が開いた口か（`isOpenEnd` の、管・ポンプ・液体を出し入れするブロックを除いた残り。TP-PUMP-OPEN-END）。
  * side は、そのブロックの、管に向いた面。contact はアドオンの表の答え（面の固さと、液体のブロックか。AD-CONTACT）
  */
-export function isOpenEndBlock(state: BlockState, side: Direction, version: CreateVersion, tags: CreateTags, contact: CreateAddonContact | null = null): boolean {
+export function isOpenEndBlock(
+  state: BlockState,
+  side: Direction,
+  version: CreateVersion,
+  tags: CreateTags,
+  contact: CreateAddonContact | null = null,
+  cauldrons: CauldronRule = CAULDRON_RULES[version],
+): boolean {
   const id = state.id.toString()
   const vanilla = state.id.namespace === 'minecraft'
   // 蜂の巣（honey_level）と大釜
-  if (state.properties.honey_level !== undefined || (vanilla && CAULDRONS[version].has(state.id.path))) return true
+  if (state.properties.honey_level !== undefined || (vanilla && CAULDRONS[cauldrons].has(state.id.path))) return true
   // 面が固ければ開いた口でない。扇風機を通すブロックは固さを見ない
   if ((contact?.solid ?? solidFaces(state, tags, version)).includes(side) && !tags.block('create:fan_transparent', id)) return false
   return contact?.fluidBlock !== undefined || replaceable(state, tags) || state.properties.waterlogged !== undefined

@@ -17,6 +17,8 @@ export interface PackInfo {
   readonly packKey?: number
   /** Modpack の Mod の ID。省略なら分からない */
   readonly mods?: readonly string[]
+  /** Modpack に入っている Mod の版（ID → 版） */
+  readonly modVersions?: Readonly<Record<string, string>>
   /** 設計図にあるブロックのうち、上下にも向くもの。省略なら分からない */
   readonly verticalFacing?: readonly string[]
 }

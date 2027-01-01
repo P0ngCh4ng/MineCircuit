@@ -125,7 +125,7 @@ import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
 import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './itemReceivers'
-import { createVersionOf, millstoneSpills, type CreateVersion } from './createVersion'
+import { createVersionOf, millstoneSpills, type CauldronRule, type CreateVersion } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
 import { itemLabel, parseCanVariant } from './itemVariant'
@@ -257,6 +257,8 @@ export interface ItemPathEnv {
   readonly recipeSettings?: RecipeSettings
   /** 設定の pipesPlaceFluidSourceBlocks（開いた口が水源を置くか。TP-PUMP-OPEN-SINK）。なければ初期値（置く） */
   readonly pipesPlaceFluidSources?: boolean
+  /** 大釜の決まり（TP-VERSION）。なければ設計図の版で決める */
+  readonly cauldrons?: CauldronRule
   /** 行き先のスパウト・ベイスンが使う量を決めるために、物の通り道を計算する回数の上限（TP-PUMP-DEMAND）。なければ 4 */
   readonly maxFluidPasses?: number
 }
@@ -1692,6 +1694,7 @@ class ItemTracer {
       book: this.env.recipes,
       tags: this.tags,
       ...(this.env.pipesPlaceFluidSources !== undefined ? { placeSources: this.env.pipesPlaceFluidSources } : {}),
+      ...(this.env.cauldrons ? { cauldrons: this.env.cauldrons } : {}),
       demand: this.demandOf,
     }
   }
