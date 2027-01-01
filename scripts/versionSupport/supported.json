@@ -653,6 +653,98 @@
           "modrinth": "1.0.9"
         }
       ]
+    },
+    "trashcans": {
+      "name": "Trash Cans",
+      "modrinth": [
+        "trash-cans"
+      ],
+      "docs": [
+        "containers.md"
+      ],
+      "rules": [
+        "containerRules.ts"
+      ],
+      "suites": [
+        "trash-cans"
+      ],
+      "checked": [
+        {
+          "version": "1.0.18",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.0.18-fabric-mc1.18"
+        }
+      ]
+    },
+    "lootr": {
+      "name": "Lootr",
+      "modrinth": [
+        "lootr"
+      ],
+      "docs": [
+        "containers.md"
+      ],
+      "rules": [
+        "containerRules.ts"
+      ],
+      "suites": [
+        "lootr"
+      ],
+      "checked": [
+        {
+          "version": "0.3.28.65",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "0.3.28.65"
+        }
+      ]
+    },
+    "computercraft": {
+      "name": "CC: Restitched",
+      "modrinth": [
+        "cc-restitched"
+      ],
+      "docs": [
+        "containers.md"
+      ],
+      "rules": [
+        "containerRules.ts"
+      ],
+      "suites": [
+        "cc-restitched"
+      ],
+      "checked": [
+        {
+          "version": "1.100.8",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.100.8+1.18.2"
+        }
+      ]
+    },
+    "cookingforblockheads": {
+      "name": "Cooking for Blockheads",
+      "modrinth": [
+        "cooking-for-blockheads"
+      ],
+      "docs": [
+        "cooking-for-blockheads.md"
+      ],
+      "rules": [
+        "cookingForBlockheadsRules.ts"
+      ],
+      "suites": [
+        "cooking-for-blockheads"
+      ],
+      "checked": [
+        {
+          "version": "12.2.0",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "12.2.0+fabric-1.18.2"
+        }
+      ]
     }
   },
   "suites": {
@@ -1004,7 +1096,7 @@
         ]
       },
       "exportEnv": {
-        "MINECIRCUIT_CONTAINERS_ONLY": "^(?!package|maker|table)"
+        "MINECIRCUIT_CONTAINERS_ONLY": "^(?!package|maker|table|trash-|lootr-|printer|turtle|drive)"
       }
     },
     "packages": {
@@ -1127,6 +1219,76 @@
       "needs": [
         "create",
         "ad_astra"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "trash-cans": {
+      "title": "Trash Cans のごみ箱",
+      "test": "containerRigs",
+      "env": "MINECIRCUIT_CONTAINERS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "trashcans",
+        "ad_astra"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      },
+      "exportEnv": {
+        "MINECIRCUIT_CONTAINERS_ONLY": "^trash-"
+      }
+    },
+    "lootr": {
+      "title": "Lootr の入れ物",
+      "test": "containerRigs",
+      "env": "MINECIRCUIT_CONTAINERS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "lootr"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      },
+      "exportEnv": {
+        "MINECIRCUIT_CONTAINERS_ONLY": "^lootr-"
+      }
+    },
+    "cc-restitched": {
+      "title": "CC: Restitched の入れ物",
+      "test": "containerRigs",
+      "env": "MINECIRCUIT_CONTAINERS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "computercraft"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      },
+      "exportEnv": {
+        "MINECIRCUIT_CONTAINERS_ONLY": "^(printer|turtle|drive)"
+      }
+    },
+    "cooking-for-blockheads": {
+      "title": "Cooking for Blockheads の台所",
+      "test": "cookingForBlockheadsRigs",
+      "env": "MINECIRCUIT_COOKING_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "cookingforblockheads"
       ],
       "dirs": {
         "1.18.2": [
