@@ -13,6 +13,6 @@ export const EXTRACTINATOR_RULES: Readonly<Record<string, Rule>> = {
   'EX-ABOVE': ex('blocks/ExtractinatorBlockEntity.java（extractBlockAbove）'),
   'EX-DROP': ex('util/ModUtils.java（extractItem）'),
   'EX-OUT': ex('blocks/ExtractinatorBlockEntity.java（dispenseItems）・ExtractinatorContainer.java（addItem）'),
-  'EX-PICK': ex('recipes/ExtractinatorRecipe.java（findFirst）', ['A', 'B']),
+  'EX-PICK': ex('recipes/ExtractinatorRecipe.java（findFirst）'),
   'EX-RECIPE-READ': ex('recipes/ExtractinatorRecipe.java（codec・Drop）'),
 }

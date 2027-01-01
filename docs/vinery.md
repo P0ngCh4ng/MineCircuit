@@ -55,7 +55,7 @@ Vinery 1.1.4（Fabric 1.18.2）の、かまど・鍋・発酵の樽・圧搾機�
 - `VN-PRESS` 圧搾機は、`minecraft:apple` 1 個を 72 tick で `vinery:apple_mash` 1 個にする。レシピは使わない。
 - `VN-STORAGE` `wine_rack_3`・`wine_rack_5` は 18 枠、`barrel`・`storage_pot` は 27 枠。どの面からも出し入れできる。
 - `VN-SHELF` `shelf`・`wine_rack_1` は 9 枠、`wine_rack_2` は 4 枠、`wine_box` は 1 枠。1 枠に 1 個。手でだけ出し入れする。
-- `VN-GRAPE` `grapevine_pot` は、ぶどうが 9 個まで入る。上で跳んで `stage=6` になると、ぶどう 3 個につき瓶 1 本の果汁を、手で取り出せる。
+- `VN-GRAPE` `grapevine_pot` は、ぶどうが 9 個まで入る。6 個で踏めるようになる。上で跳んで `stage=6` になると、ぶどう 3 個につき瓶 1 本の果汁を、手で取り出せる。ぶどうが 3・6・9 個でないときは取り出せない。踏み始めると、ぶどうを足せない。
 
 ## ゲームと比べる
 

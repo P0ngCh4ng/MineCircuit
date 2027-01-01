@@ -2,6 +2,7 @@
 // 規則の試験台の中の 1 個のブロックを、まだ比べていない状態に替える。計算の結果が元と同じなら、ゲームの値も元と同じはずなので、元の期待値で比べる。
 import type { CalcModpack, CalcPlugin } from '../../src/calc/calcPlugin'
 import type { BlockState } from '../../src/domain/blockState'
+import type { NbtTag } from '../../src/domain/nbt'
 import type { Vec3 } from '../../src/domain/vec3'
 import type { BlueprintFixture } from '../fixtures/blueprintFixture'
 import { stateCombinations, type CatalogBlock } from './createBlockCatalog'
@@ -41,12 +42,40 @@ function watched(checks: readonly object[]): Set<string> {
   return at
 }
 
+/** 生データの 1 項目。`Items[0].Count`・`Items[{Slot:2b}].Count` の形 */
+function readPath(tag: NbtTag | undefined, path: string): number | string | null {
+  let now = tag
+  for (const part of path.match(/\[\{[^}]*\}\]|\[\d+\]|[^.[\]]+/g) ?? []) {
+    if (now === undefined) return null
+    const slot = /^\[\{Slot:\s*(\d+)b?\}\]$/.exec(part)
+    const index = /^\[(\d+)\]$/.exec(part)
+    if (slot) now = now.type === 'list' ? now.value.find((t) => t.type === 'compound' && Number(readPath(t, 'Slot') ?? 0) === Number(slot[1])) : undefined
+    else if (index) now = now.type === 'list' ? now.value[Number(index[1])] : undefined
+    else now = now.type === 'compound' ? now.value.get(part) : undefined
+  }
+  return now === undefined || typeof now.value === 'object' ? null : typeof now.value === 'bigint' ? Number(now.value) : now.value
+}
+
+/** 期待値に、始めの生データから変わるものがある。ないと、何も動かなくても合ってしまう */
+function moves(rig: CheckedRig): boolean {
+  const nbts = new Map(rig.fixture.sortedBlocks().map((b) => [b.pos.join(), b.nbt ?? undefined]))
+  return (rig.checks as readonly { pos?: Vec3; path?: string; value?: unknown; change?: number; total?: readonly Vec3[]; item?: string; min?: number; track?: unknown; onlyOne?: unknown }[]).some((c) => {
+    if (c.track || c.onlyOne) return true
+    if (c.change !== undefined) return c.change !== 0
+    const start = (pos: Vec3, path: string): number | string | null => readPath(nbts.get(pos.join()), path)
+    if (c.total) return c.total.reduce((n, pos) => n + Array.from({ length: 64 }, (_, i) => (start(pos, `Items[${i}].id`) === c.item ? Number(start(pos, `Items[${i}].Count`)) : 0)).reduce((a, b) => a + b, 0), 0) < c.min!
+    return c.value !== start(c.pos!, c.path!)
+  })
+}
+
 export interface StateVariants {
   readonly rigs: readonly CheckedRig[]
   /** 元の試験台がないブロック */
   readonly noTemplate: readonly string[]
   /** どの元の試験台でも、替えると計算の結果が変わる状態 */
   readonly changes: readonly string[]
+  /** 何も動かない試験台からしか作れなかった状態 */
+  readonly idle: readonly string[]
   /** 規則の試験台に、もうある状態の数 */
   readonly covered: number
 }
@@ -68,6 +97,7 @@ export async function stateVariants(
   arrange: (fx: BlueprintFixture, pos: Vec3, state: BlockState) => boolean = () => true,
 ): Promise<StateVariants> {
   const seen = new Map<string, Set<string>>()
+  const moving = new Map(rigs.map((r) => [r, moves(r)]))
   const templates = new Map<string, Template[]>()
   for (const rig of rigs) {
     for (const { block } of rig.links ?? []) {
@@ -81,7 +111,7 @@ export async function stateVariants(
       if (!(id in blocks)) continue
       seen.set(id, (seen.get(id) ?? new Set()).add(state.key))
       if (rig.settles) continue
-      const t = { rig, pos, state, size: list.length + (at.has(pos.join()) ? 0 : 1000) }
+      const t = { rig, pos, state, size: list.length + (at.has(pos.join()) ? 0 : 1000) + (moving.get(rig) ? 0 : 100_000) }
       templates.set(id, [...(templates.get(id) ?? []), t])
     }
   }
@@ -103,6 +133,7 @@ export async function stateVariants(
   const made: CheckedRig[] = []
   const noTemplate: string[] = []
   const changes: string[] = []
+  const idle: string[] = []
   let covered = 0
   for (const [id, b] of Object.entries(blocks)) {
     if (skip(id)) continue
@@ -131,13 +162,14 @@ export async function stateVariants(
         if (!arrange(fx, t.pos, state)) continue
         if ((await calculate(fx)) !== (await baseOf(t.rig))) continue
         made.push({ ...t.rig, id: `s_${id.replace(':', '_')}_${n++}`, fixture: fx, ...(t.rig.after ? { after: t.rig.after.map((a) => (a.pos.join() === t.pos.join() ? { ...a, block: state.key } : a)) } : {}) })
+        if (!moving.get(t.rig)) idle.push(`${state.key} ← ${t.rig.id}`)
         found = true
         break
       }
       if (!found) changes.push(state.key)
     }
   }
-  return { rigs: made, noTemplate, changes, covered }
+  return { rigs: made, noTemplate, changes, idle, covered }
 }
 
 /** ブロックの状態が必要な試験台。期待値は、あとで計算から作る */

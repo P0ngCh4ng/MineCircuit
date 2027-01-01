@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import type { Vec3 } from '../../src/domain/vec3'
 import { kitchenParts, loadCbConfig } from '../../src/calc/cookingforblockheads/cbBlocks'
 import { blueprintFixture } from '../fixtures/blueprintFixture'
+import { stateCombinations, type CatalogBlock } from './createBlockCatalog'
 import { cookingRigs, part, SNAPSHOTS } from '../fixtures/cookingforblockheads/cbRigs'
 
 const OUT = process.env.MINECIRCUIT_COOKING_OUT ?? ''
@@ -35,6 +36,17 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Cooking for Blockheads の試験台の書
 /** 台所のブロックをでたらめに並べた 3×4×3。0 番に近い所に調理台を置く。種を決めて、毎回同じ並びにする */
 const NAMES = ['counter', 'cabinet', 'fridge', 'fruit_basket', 'spice_rack', 'tool_rack', 'oven', 'sink', 'milk_jar', 'cow_jar', 'cutting_board', 'corner', 'hanging_corner', 'toaster', 'white_kitchen_floor', 'black_kitchen_floor', null, null, null, null, null]
 const TABLE: Vec3 = [1, 1, 1]
+const CATALOG = (JSON.parse(readFileSync(join(process.cwd(), 'tests', 'verification', 'blocks', 'mods', 'cookingforblockheads-1.18.2.json'), 'utf8')) as { blocks: Record<string, CatalogBlock> }).blocks
+/** 並べた順に、まだ置いていない状態を 1 つずつ使う。冷蔵庫の上下の組（model）は、隣で決まるので変えない */
+const STATES: Readonly<Record<string, readonly Readonly<Record<string, string>>[]>> = Object.fromEntries(
+  [...new Set(['cooking_table', ...NAMES.filter((n) => n !== null)])].map((n) => [
+    n,
+    stateCombinations(`cookingforblockheads:${n}`, CATALOG[`cookingforblockheads:${n}`]!)
+      .map((s) => s.properties)
+      .filter((p) => p.model === undefined || p.model === 'small'),
+  ]),
+)
+const KITCHENS = 256
 function kitchen(seed: number): { pos: Vec3; name: string }[] {
   let n = seed + 1
   const next = (): number => (n = (Math.imul(n, 1103515245) + 12345) >>> 0) >>> 8
@@ -51,15 +63,22 @@ describe.skipIf(!process.env.MINECIRCUIT_KITCHEN_OUT)('台所のつながりの�
   // できる .js を KubeJS の server_scripts/ に置いてサーバーを動かすと、並べて、ゲームの数と違う並びをログに書く。
   // Mod のクラスを呼ぶので、検証用のサーバーの kubejs/config/common.properties を disableClassFilter=true にする
   it('並べて数える KubeJS のスクリプトを書き出す', () => {
-    const rows = Array.from({ length: 100 }, (_, seed) => {
-      const cells = kitchen(seed)
+    const turn = new Map<string, number>()
+    const rows = Array.from({ length: KITCHENS }, (_, seed) => {
+      const cells = kitchen(seed).map((c) => {
+        const n = turn.get(c.name) ?? 0
+        turn.set(c.name, n + 1)
+        const props = STATES[c.name]![n % STATES[c.name]!.length]!
+        const text = Object.entries(props).map(([k, v]) => `${k}=${v}`)
+        return { ...c, props, block: `cookingforblockheads:${c.name}${text.length > 0 ? `[${text.join()}]` : ''}` }
+      })
       const fx = blueprintFixture()
-      for (const c of cells) part(fx, c.pos, c.name)
+      for (const c of cells) part(fx, c.pos, c.name, {}, c.props)
       const found = kitchenParts(fx.toBlueprint(), TABLE)
-      const at: Vec3 = [(seed % 10) * 8, 100, Math.floor(seed / 10) * 8]
+      const at: Vec3 = [(seed % 16) * 8, 100, Math.floor(seed / 16) * 8]
       // 角は物を持たないので、ゲームの一覧に入らない。調理台も同じ
       const stores = found.filter((p) => p.name !== 'corner' && p.name !== 'cooking_table').length
-      return { at, cells, stores, oven: found.some((p) => p.name === 'oven') }
+      return { at, cells: cells.map(({ pos, block }) => ({ pos, block })), stores, oven: found.some((p) => p.name === 'oven') }
     })
     writeFileSync(process.env.MINECIRCUIT_KITCHEN_OUT!, `// tests/verification/cookingForBlockheadsRigs.test.ts が書き出したもの
 ;(function () {
@@ -68,8 +87,8 @@ describe.skipIf(!process.env.MINECIRCUIT_KITCHEN_OUT)('台所のつながりの�
   onEvent('server.tick', function (event) {
     ticks++
     var server = event.server
-    if (ticks === 20) server.runCommandSilent('forceload add 0 0 80 80')
-    if (ticks === 60) rows.forEach(function (r) { r.cells.forEach(function (c) { server.runCommandSilent('setblock ' + [r.at[0] + c.pos[0], r.at[1] + c.pos[1], r.at[2] + c.pos[2]].join(' ') + ' cookingforblockheads:' + c.name) }) })
+    if (ticks === 20) server.runCommandSilent('forceload add 0 0 127 127')
+    if (ticks === 60) rows.forEach(function (r) { r.cells.forEach(function (c) { server.runCommandSilent('setblock ' + [r.at[0] + c.pos[0], r.at[1] + c.pos[1], r.at[2] + c.pos[2]].join(' ') + ' ' + c.block) }) })
     if (ticks !== 80) return
     var Kitchen = java('net.blay09.mods.cookingforblockheads.KitchenMultiBlock')
     var Inventory = java('net.minecraft.class_1661')
@@ -85,5 +104,6 @@ describe.skipIf(!process.env.MINECIRCUIT_KITCHEN_OUT)('台所のつながりの�
 })()
 `, 'utf8')
     expect(new Set(rows.map((r) => r.stores)).size).toBeGreaterThan(5)
+    for (const n of ['cooking_table', 'sink']) expect(turn.get(n), n).toBeGreaterThanOrEqual(STATES[n]!.length)
   })
 })

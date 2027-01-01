@@ -47,8 +47,8 @@
 | AE2（AE） | 27 | 27 | 0 | 0 | 3 |
 | TechReborn（TR） | 41 | 41 | 0 | 0 | 0 |
 | Astral Generators（AG） | 13 | 12 | 0 | 1 | 0 |
-| Hephaestus（HP） | 28 | 26 | 0 | 2 | 0 |
-| Extractinator（EX） | 7 | 6 | 0 | 1 | 0 |
+| Hephaestus（HP） | 28 | 28 | 0 | 0 | 0 |
+| Extractinator（EX） | 7 | 7 | 0 | 0 | 0 |
 | Extended Drawers（ED） | 14 | 14 | 0 | 0 | 0 |
 | 入れ物の Mod（CT） | 22 | 22 | 0 | 0 | 0 |
 | 溶岩が固まる所（CG） | 11 | 11 | 0 | 0 | 0 |
@@ -56,9 +56,9 @@
 | Astral Additions（AA） | 11 | 11 | 0 | 0 | 0 |
 | Yttr（YT） | 33 | 33 | 0 | 0 | 0 |
 | Ad Astra（AS） | 29 | 29 | 0 | 0 | 0 |
-| Cooking for Blockheads（CB） | 12 | 11 | 0 | 1 | 0 |
+| Cooking for Blockheads（CB） | 12 | 12 | 0 | 0 | 0 |
 | Vinery（VN） | 22 | 21 | 0 | 1 | 0 |
-| 合計 | 611 | 605 | 0 | 6 | 57 |
+| 合計 | 611 | 609 | 0 | 2 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -75,6 +75,45 @@ Create Astral の Mod のブロックは、登録の全部をゲームに聞い�
 生データも口もないブロックは、物・液体・電気・回転を動かさないので、理由を書かない。そのうち、作物・土・信号など、置くと働くものは、計算しないと画面に出す。
 
 計算しないブロックが設計図にあると、「計算しないブロック」の仮定に、ID・個数・理由が出る（`src/calc/uncalculated.ts`）。
+
+### Create Astral の Mod のブロックの状態（条件 3）
+
+計算するブロックの、全部の状態をゲームと比べた（2027-01-01）。
+
+- 規則の試験台の中の 1 個のブロックを、まだ置いていない状態に替えた試験台を作る（`tests/verification/modStates.ts`）。
+- アプリの計算の結果が、元の試験台と同じものだけを使う。元の期待値のまま、ゲームと比べる。
+- 物・液体・電気が動く試験台を、先に使う。何も動かない試験台は、ほかの理由で止まっても合うため。規則どおりに動かない状態だけは、動かない試験台で比べ、`STAYS` に理由を書く（`tests/verification/modStates.test.ts`）。
+- 組み合わせが 300 を超えるブロックは、始めと終わりの組み合わせから、プロパティを 1 つずつ変える（冷蔵庫だけ）。
+- 水浸しの状態は除く。口のある面は、`AD-CONTACT` で全部の状態を比べてある。
+- AE2 と TechReborn は、替えた設計図の計算から期待値を作る。
+
+```
+MINECIRCUIT_MOD_STATES_OUT=<フォルダ> MINECIRCUIT_MODPACK=<サーバーのフォルダ> MINECIRCUIT_MOD_STATES_ONLY='^yttr$' npx vitest run tests/verification/modStates.test.ts
+node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フォルダ>/yttr <報告の .json>
+```
+
+| Mod | 替えた試験台 | 違い |
+| --- | --- | --- |
+| AE2 | 77 | 0 |
+| TechReborn・GearReborn | 1409 | 0 |
+| Hephaestus | 200 | 0 |
+| Extractinator | 1 | 0 |
+| Extended Drawers | 0（規則の試験台に全部ある） | — |
+| Packages・Project Table | 18 | 0 |
+| Trash Cans・Lootr・CC: Restitched | 80 | 0 |
+| Farmer's Delight | 88 | 0 |
+| Yttr | 128 | 0 |
+| Ad Astra | 202 | 0 |
+| Cooking for Blockheads | 607 | 0 |
+| Astral Generators | PENDING | 0 |
+| Astral Additions | PENDING | 0 |
+| Vinery | PENDING | 0 |
+| Reinforced Chests | PENDING | 0 |
+
+比べて直した所：
+
+- `HP-CHANNEL-SIGNAL` 水路に赤石の信号が入ると、下への口が開く。計算は保存された状態を使い、仮定に載せる。
+- `YT-DOPPER-DOWN` 下向きの `dopper` が物を動かすと、ゲームが異常終了する。注意を出す。
 
 ### 計算ではない機能
 

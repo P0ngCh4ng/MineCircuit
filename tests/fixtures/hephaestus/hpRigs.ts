@@ -103,6 +103,15 @@ function melterRig(id: string, rules: string[], recipes: HpRecipes, values: HpVa
   return { id, rules, build, checks: SNAPSHOTS.flatMap((t, k) => at(k, pos, expected(recipes, values, c, (t - 1) / 4)!)) }
 }
 
+/** 1 つの物に合うレシピが 2 つ以上ある溶解機（HP-RECIPE-PICK）。レシピは、できる液体だけが違う */
+export function pickRigs(recipes: HpRecipes, values: HpValues, items: readonly string[]): HpRig[] {
+  return items.map((id, i) => {
+    const picked = recipes.melting({ slot: 0, id, count: 1, tagged: false, damaged: false })
+    if (!picked || picked.uncertain) throw new Error(`${id} のレシピの順が分からない`)
+    return melterRig(`pick-${i}`, ['HP-RECIPE-PICK'], recipes, values, [{ id, required: picked.recipe.duration * 10, temp: picked.recipe.molten.temperature }], LAVA)
+  })
+}
+
 /** 溶かすレシピごとの、材料になる物 1 つ。順の分からない物は除く */
 export function meltItems(recipes: HpRecipes): SlotItem[] {
   const { itemTags } = recipes.book

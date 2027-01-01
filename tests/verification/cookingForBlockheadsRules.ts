@@ -18,6 +18,6 @@ export const COOKING_FOR_BLOCKHEADS_RULES: Readonly<Record<string, Rule>> = {
   'CB-STORAGE': compared('tile/CounterBlockEntity.java・FridgeBlockEntity.java・FruitBasketBlockEntity.java・SpiceRackBlockEntity.java・ToolRackBlockEntity.java'),
   'CB-MILK': compared('tile/CowJarBlockEntity.java・MilkJarBlockEntity.java'),
   // 水が減らないことは、画面を開いて料理しないと比べられない
-  'CB-SINK': { doc: 'cooking-for-blockheads.md', source: 'tile/SinkBlockEntity.java', stages: ['A', 'B'] },
+  'CB-SINK': { doc: 'cooking-for-blockheads.md', source: 'tile/SinkBlockEntity.java', stages: ['A', 'B', 'D'] },
   'CB-KITCHEN': compared('KitchenMultiBlock.java'),
 }
