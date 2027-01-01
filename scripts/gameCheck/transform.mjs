@@ -39,7 +39,8 @@ const PILLAR = 'ゲームは、柱を回してもつながりの名前（north �
 const GIRDER = '横に並べた縦の桁どうしのつながりは、ゲームでは x の向きだけ残り、z の向きは消える（回さずに置いても同じ）。アプリは、つながりをそのまま回す。桁の先をつないだ置き方では違いがない'
 const KNOWN = [
   { id: 'create:metal_girder', how: 'held0', reason: GIRDER },
-  { id: /^create:\w+_pillar$/, how: 'held0', reason: PILLAR },
+  // 柱を隣に添えた置き方は 2 つある。どちらでも同じ違いになる
+  { id: /^create:\w+_pillar$/, how: ['held0', 'held1'], reason: PILLAR },
   { id: 'create:track', state: /shape=t[ensw]\b/, reason: PORTAL },
   { id: 'create:basin', reason: 'ゲームは向きを変えない（BasinBlock に rotate・mirror がない）。アプリは、できた物の出る先が変わらないように向きも回す' },
   ...['createbigcannons:autocannon_ammo_container', 'createbigcannons:creative_autocannon_ammo_container', 'createbigcannons:cannon_carriage', 'createaddition:barbed_wire', 'createaddition:tesla_coil', 'custommachinery:custom_machine_block'].map((id) => ({ id, reason: NO_ROTATE })),
@@ -52,7 +53,7 @@ const KNOWN = [
   { id: 'create:cart_assembler', old: true, rotation: 'CLOCKWISE_180', reason: RAIL_180 },
 ]
 const isId = (k, state) => (typeof k.id === 'string' ? k.id === state.split('[')[0] : k.id.test(state.split('[')[0]))
-const isKnown = (state, how, c) => KNOWN.some((k) => isId(k, state) && (!k.old || !modern) && (!k.rotation || k.rotation === c.rotation) && (!k.state || k.state.test(state)) && (!k.how || k.how === how))
+const isKnown = (state, how, c) => KNOWN.some((k) => isId(k, state) && (!k.old || !modern) && (!k.rotation || k.rotation === c.rotation) && (!k.state || k.state.test(state)) && (!k.how || [k.how].flat().includes(how)))
 
 /** 1つの関数で調べる状態の数。関数の1行でも読めないとその関数は全部動かないので、小さく分ける */
 const PER_FUNCTION = 200

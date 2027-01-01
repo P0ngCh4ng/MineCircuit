@@ -897,6 +897,12 @@
       "needs": [
         "create"
       ],
+      "without": [
+        "kubejs",
+        "kubejs-create",
+        "ae2",
+        "techreborn"
+      ],
       "dirs": {
         "1.18.2": [
           "."
@@ -915,6 +921,10 @@
         "create",
         "kubejs",
         "kubejs_create"
+      ],
+      "without": [
+        "ae2",
+        "techreborn"
       ],
       "dirs": {
         "1.18.2": [

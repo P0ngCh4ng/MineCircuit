@@ -10,7 +10,7 @@
 // --minecraft <版>・--loader <fabric か neoforge>：同じ番号の版がいくつもあるとき
 // --folder <フォルダ>：Modrinth にない Modpack。mods/・config/・kubejs/ のあるフォルダ。読むだけで、変えない
 // --old <フォルダ>：確かめた版の jar が Modrinth にないとき、その jar を入れたフォルダ
-// --only <名前,名前>：比べ方をしぼる（supported.json の suites） / --without <ID,ID>：サーバーから外す Mod（Modpack だけ）
+// --only <名前,名前>：比べ方をしぼる（supported.json の suites） / --without <ID,ID>：サーバーから外す Mod（Mod の版を渡したときは、servers.json の名前）
 // 違いがあると、確かめた版でも同じ試験台を動かし、この版だけの違いを分けて出す（中の before/）。
 // --against <作業用のフォルダ>：もう動かした結果を使う / --skip-before：動かさない
 // --only-needed：サーバーに、比べるのに要る Mod だけを入れる / --jobs <数>：同時に動かすサーバーの数
@@ -142,7 +142,7 @@ async function prepareServer(t, suiteNames) {
     const [id] = t.jars.keys()
     const own = MODS[id]?.modrinth ?? []
     const support = ['fabric-api', 'kubejs', 'kubejs-create', 'open-loader']
-    for (const [slug, v] of Object.entries(base?.mods ?? {})) if (!own.includes(slug) && (!opt['only-needed'] || support.includes(slug))) profile.mods[slug] = v
+    for (const [slug, v] of Object.entries(base?.mods ?? {})) if (!own.includes(slug) && !split(opt.without).includes(slug) && (!opt['only-needed'] || support.includes(slug))) profile.mods[slug] = v
     profile.mods[t.modrinth.project] = t.modrinth.number
     // Modrinth に「要る Mod」として書かれていないもの
     for (const slug of new Set([id, ...suiteNames.flatMap((n) => SUITES[n].needs)].flatMap((x) => MODS[x]?.also ?? []))) profile.mods[slug] ??= null

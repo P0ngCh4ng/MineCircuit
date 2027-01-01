@@ -79,6 +79,8 @@ node scripts/extractCreateSource.mjs <Create のソースの src/main/java> test
 
 jar の blockstates には、見た目を変えないプロパティがない。そのあとに、ゲームに聞いた結果（`scripts/gameCheck/blockDump.mjs`）を `scripts/mergeBlockStates.mjs` で書き足す。手順は docs/create-verification.md。
 
+計算に関わる変更を含むプルリクエストでは、CI（`.github/workflows/game-check.yml`）が、関係する試験台をゲームと自動で比べる。失敗したら、計算か試験台を直す。理由の分かっている違いだけを `scripts/gameCheck/knownDifferences.json` に書く（docs/create-verification.md「プルリクエストで自動で比べる」）。
+
 Mod か Modpack の版に対応するときは、版の名前を渡して次を動かす。確かめた版との違い、見直す規則、ゲームとの比較の結果を「報告.md」に書く。続きの手順は docs/version-support.md。Modpack 全体に対応するときは、`/support-modpack <名前と版>` で始める。
 
 ```

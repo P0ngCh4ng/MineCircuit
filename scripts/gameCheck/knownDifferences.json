@@ -1,1 +1,10 @@
-{}
+{
+  "create-rigs": {
+    "1.18.2": [
+      {
+        "match": "recipe-1-basin-crafting create:basin（1, 1, 9）：ゲームで届いた物は なし、計算は ae2:fluix_covered_cable",
+        "reason": "雪玉だけのベイスン。計算は、ほかの材料はあるとみなし、仮定に載せる（docs/create-verification.md「実物の Create Astral で比べる」の分かっている違い）"
+      }
+    ]
+  }
+}

@@ -17,9 +17,13 @@ const COMMON = /^(scripts\/gameCheck\/(setup\.mjs|servers\.json|ciPlan\.mjs|ciRu
 /** 全部の Mod の計算を読み込む所。ここから先をたどると、どの Mod の変更でも全部の比べ方が選ばれる */
 const REGISTRY = 'src/calc/builtinPlugins.ts'
 
+const usedBy = new Map()
 /** ファイルが読み込むファイルを、先まで全部集める */
 export function filesUsedBy(start) {
+  const known = usedBy.get(start)
+  if (known) return known
   const seen = new Set()
+  usedBy.set(start, seen)
   const queue = [start]
   while (queue.length > 0) {
     const file = queue.pop()
@@ -56,7 +60,7 @@ export function suitesFor(files, { suites }) {
 }
 
 /** 比べ方を、Minecraft の版ごとの組にする。Modrinth にない Mod が要る組は unavailable に入れる */
-export function jobsFor(names, { mods, suites }) {
+export function jobsFor(names, { mods, suites }, servers) {
   const jobs = []
   const unavailable = []
   for (const name of names) {
@@ -71,7 +75,10 @@ export function jobsFor(names, { mods, suites }) {
       // この比べ方を持つ Mod を、渡す名前に使う
       const id = [...suite.needs].reverse().find((n) => mods[n].suites.includes(name))
       const { modrinth, loader } = checked(id)
-      jobs.push({ name, title: suite.title, minecraft, loader, target: `${id} ${modrinth}`, onlyNeeded: !mods.create.suites.includes(name) })
+      // servers.json のサーバーに入っている Mod だけで済む組は、そのサーバーを使う。ほかは、起動しない組み合わせを避けるため、要る Mod だけを入れる
+      const base = Object.values(servers).find((s) => s.minecraft === minecraft && s.loader === loader)
+      const onlyNeeded = !suite.needs.every((n) => mods[n].modrinth.some((slug) => Object.hasOwn(base?.mods ?? {}, slug)))
+      jobs.push({ name, title: suite.title, minecraft, loader, target: `${id} ${modrinth}`, onlyNeeded, without: suite.without ?? [] })
     }
   }
   return { jobs, unavailable }
@@ -90,7 +97,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(2)
     }
   } else names = suitesFor(readFileSync(0, 'utf8').split('\n').filter(Boolean), supported)
-  const { jobs, unavailable } = jobsFor(names, supported)
+  const { jobs, unavailable } = jobsFor(names, supported, JSON.parse(read('scripts/gameCheck/servers.json')))
   console.log(JSON.stringify(jobs, null, 1))
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `jobs=${JSON.stringify(jobs)}\n`)
   const lines = [
