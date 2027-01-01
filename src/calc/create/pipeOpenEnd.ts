@@ -6,7 +6,7 @@ import type { BlockState } from '../../domain/blockState'
 import { DIRECTIONS, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { CreateAddonContact } from './createAddons'
 import type { CreateTags } from './createBlockTags'
-import { CAULDRON_RULES, type CauldronRule, type CreateVersion } from './createVersion'
+import { CREATE_RULES, type CauldronRule, type CreateVersion } from './createVersion'
 import { POTION_FLUID, stillFluid } from './fluidIds'
 import { clockwise } from './kineticBlocks'
 
@@ -145,7 +145,7 @@ export function isOpenEndBlock(
   version: CreateVersion,
   tags: CreateTags,
   contact: CreateAddonContact | null = null,
-  cauldrons: CauldronRule = CAULDRON_RULES[version],
+  cauldrons: CauldronRule = CREATE_RULES[version].cauldrons,
 ): boolean {
   const id = state.id.toString()
   const vanilla = state.id.namespace === 'minecraft'

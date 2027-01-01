@@ -49,22 +49,23 @@ export function smartPipeFilter(be: RawNbt | null): NbtCompound | null {
 
 /**
  * フィルター（物1つ。なければ null）が液体 fluid（区別は variant）を通すか（TP-SMART-FLUID-PIPE）。
- * book は物から抜く液体を決める `create:emptying` のレシピ（なければ、ポーション・バケツ以外は決まらない）
+ * book は物から抜く液体を決める `create:emptying` のレシピ（なければ、ポーション・バケツ以外は決まらない）。
+ * listNbt は、1.18.2 のリストフィルターの `RespectNBT` を見るか（createVersion.ts の listFilterNbt）
  */
-export function testFluidFilter(filter: NbtCompound | null, fluid: string, variant: string | undefined, book: RecipeBook | null): FluidFilterTest {
-  return test(filter, stillFluid(fluid), variant, book, true, 0)
+export function testFluidFilter(filter: NbtCompound | null, fluid: string, variant: string | undefined, book: RecipeBook | null, listNbt = false): FluidFilterTest {
+  return test(filter, stillFluid(fluid), variant, book, true, 0, listNbt)
 }
 
-function test(stack: NbtCompound | null, fluid: string, variant: string | undefined, book: RecipeBook | null, matchNbt: boolean, depth: number): FluidFilterTest {
+function test(stack: NbtCompound | null, fluid: string, variant: string | undefined, book: RecipeBook | null, matchNbt: boolean, depth: number, listNbt: boolean): FluidFilterTest {
   const id = nbtString(stack, 'id')
   const count = nbtNumber(stack, 'Count') ?? nbtNumber(stack, 'count') ?? 1
   if (!stack || !id || id === 'minecraft:air' || count <= 0) return PASS
   if (id === LIST_FILTER) {
-    const list = listFilter(stack)
+    const list = listFilter(stack, listNbt)
     if (!list || depth >= MAX_DEPTH) return BLOCK
     let unknown: string | null = null
     for (const inner of list.items) {
-      const t = test(inner, fluid, variant, book, list.respectNbt, depth + 1)
+      const t = test(inner, fluid, variant, book, list.respectNbt, depth + 1, listNbt)
       unknown ??= t.unknown
       if (t.pass && t.unknown === null) return { pass: !list.blacklist, unknown: null }
     }
@@ -85,15 +86,15 @@ function test(stack: NbtCompound | null, fluid: string, variant: string | undefi
 
 /**
  * リストフィルターの中の物と、通さない一覧か、区別を比べるか。一覧の生データ（0.5.1 は `tag`、6.0 は `components`）がなければ null
- * （フィルターそのものなので、液体を抜けず何も通さない）。0.5.1 は区別を比べない（`shouldRespectNBT` が false になる）
+ * （フィルターそのものなので、液体を抜けず何も通さない）。0.5.1-f までは区別を比べない（`shouldRespectNBT` が false になる）
  */
-function listFilter(stack: NbtCompound): { items: NbtCompound[]; blacklist: boolean; respectNbt: boolean } | null {
+function listFilter(stack: NbtCompound, listNbt: boolean): { items: NbtCompound[]; blacklist: boolean; respectNbt: boolean } | null {
   const items: NbtCompound[] = []
   const tag = nbtCompound(stack, 'tag')
   if (tag) {
     const list = nbtCompound(tag, 'Items')?.value.get('Items')
     if (list?.type === 'list') for (const e of list.value) if (e.type === 'compound') items.push(e)
-    return { items, blacklist: nbtBoolean(tag, 'Blacklist') ?? false, respectNbt: false }
+    return { items, blacklist: nbtBoolean(tag, 'Blacklist') ?? false, respectNbt: listNbt && (nbtBoolean(tag, 'RespectNBT') ?? false) }
   }
   const components = nbtCompound(stack, 'components')
   if (!components) return null

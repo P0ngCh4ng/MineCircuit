@@ -94,7 +94,8 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 空（`id` がない・`minecraft:air`・数（`Count` か `count`）が 0）なら、何でも通す。
 - ふつうの物なら、ID が同じ物だけを通す。NBT は比べない（フィルターを1つだけ付けたときは、ゲームも NBT を比べない。`FilterItemStack.test(world, stack)` が `matchNBT` を false で呼ぶ）。
 - リストフィルターの中のふつうの物は、リストフィルターの「NBT も比べる」設定に従う（#328）。
-  - 0.5.1：Fabric 0.5.1 のリストフィルターは、この設定（`RespectNBT`）をいつも無視する（`ListFilterItemStack` の `shouldRespectNBT` が常に false。Fabric 0.5.1-f で確かめた）ので、Create Astral では NBT を比べないのがゲームと同じ。
+  - 0.5.1-f まで：Fabric のリストフィルターは、この設定（`RespectNBT`）をいつも無視する（`ListFilterItemStack` の `shouldRespectNBT` が常に false。Fabric 0.5.1-f で確かめた）ので、Create Astral では NBT を比べないのがゲームと同じ。
+  - 0.5.1-g から（1.18.2。版は `TP-VERSION`）：`RespectNBT` が true なら、ID と NBT（`tag`）が同じ物だけを通す（`ItemHandlerHelper.canItemStacksStack`）。ゲームは比べる前に、中の物の `tag` から `Enchantments` と `AttributeModifiers` を消す（`FilterItemStack.of`）。そのため、付呪のある物を入れたリストは、同じ付呪の物を通さない。Fabric 0.5.1-i（`80ecefb`）で確かめた。
   - 6.0：`components` の `create:filter_items_respect_nbt` が true なら、ID が同じで、物の NBT（`components`）が中の物の `components` と同じ物だけを通す（`FilterItem.testDirect` の `ItemStack.isSameItemSameComponents`）。物の NBT が分からないとき（下の `TP-FILTER-ATTRIBUTE`「物の NBT」）と、区別のある物（組み立て工程の途中の物・薬の物。区別は NBT に書かれるが、計算はその NBT の形を持たない）は決まらないので、通すとして仮定に載せる。ID が違えば NBT によらず通さない。
 - フィルターで照らす物は、どこで照らしても同じものを使う（#328）：物の ID、区別（variant）、分かっている NBT（`TP-FILTER-ATTRIBUTE` の「物の NBT」）。物の入口の物とレシピでできた物も、区別と NBT を持ったまま運ぶ。
 - リストフィルター（`create:filter`）なら、中の物のどれかに合えば通す。通さない一覧（ブラックリスト）なら逆。中の物もフィルターとして同じ読み方をする。中の物がないとき：
@@ -280,7 +281,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 3. 手で使うレシピ（`create:deploying`。優先度 50）。材料の1つ目が下の物、2つ目が手の物に合うもの（ID とタグ）。
 4. 物を当てるレシピ（`create:item_application`。優先度 50。3 が見つかれば使わない）。材料の並びは 3 と同じ。
 
-- 6.0 は `_manual_only` のレシピを使わない（`CAN_BE_AUTOMATED`。0.5.1 は調べない。`TP-RECIPE-MANUAL-ONLY`）。
+- 0.5.1-g からと 6.0 は、見つけたレシピが `_manual_only` なら、その種類のレシピはないものとする（`CAN_BE_AUTOMATED`。同じ種類のほかのレシピは探さず、次の種類へ進む。0.5.1-f までは調べない。`TP-RECIPE-MANUAL-ONLY`）。
 - 合うものが2つ以上なら、ゲームがレシピを探す順（`TP-RECIPE-ORDER`。1 と 3・4 は `getRecipeFor`）で最初のものを使い、仮定に載せる（`TP-RECIPE-TIE` と同じ）。
 - 合うレシピがなければ、デプロイヤーは動かず、物は変わらずに通る（`BeltDeployerCallbacks.onItemReceived` の `PASS`）。処理できる数は出さない。
 - レシピを使うときは、1回の動作（`TP-DEPLOYER-TIME`）で1個処理し、できる物はレシピの `results`（確率は期待値）。物の流れの表示では、1回の動作のあいだ止まる。
@@ -615,7 +616,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - ソー：`create:cutting`・`minecraft:stonecutting` のどちらも（`SawBlockEntity.getRecipes`）。
   - ベイスンの上のプレス・ミキサー：作業台のレシピだけ（`matchStaticFilters` は `create:compacting`・`create:mixing` の種類のレシピには当てはめない）。
   - メカニカルクラフター：作業台のレシピだけ（`RecipeGridHandler.isRecipeAllowed`。`create:mechanical_crafting` は使う）。
-  - 扇風機とデプロイヤーは、Fabric 0.5.1-f では `_manual_only` のレシピも使う（調べるコードがない。6.0 の `7ff2760` も、調べるのはソー・プレス・ミキサー・クラフターだけ）。
+  - デプロイヤー（磨く・`create:deploying`・`create:item_application`）と、扇風機の焼く・燻す（`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`）：0.5.1-g からと 6.0（`AllRecipeTypes.CAN_BE_AUTOMATED`。Fabric の `80ecefb` と 6.0 の `7ff2760` で確かめた）。見つけたレシピがこれなら、その種類のレシピはないものとする。Fabric 0.5.1-f までは調べないので、使う（版は `TP-VERSION`）。扇風機の洗う・憑依と、組み立て工程の段は、どの版でも調べない。
   - Create Astral は KubeJS のスクリプトで、作業台の形のないレシピに `_manual_only` の ID を付けている（`recipes/minecraft/shapeless.js`。2026-11-30 に確認）。
 
 ### 醸造（#308）
@@ -667,6 +668,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 出せる向きがなければ `facing=down` になり、できた物はベイスンに残る。取り出すファンネル・機械アーム・下のシュートで先へ。
   - 出口から出すのは、できた物だけ。2段上に機械のないベイスンに入れた物は、出口から出ない。
   - 計算では：隣のマスの当たり判定は `TP-NO-COLLISION` の表で決める。保存した向きの隣だけは、表にないブロックでも空いているとみなす。
+- `TP-BASIN-SPOUT-FILTER` 出口の先のブロックがレシピを選ぶフィルターを持つとき（ベイスン・ソー。`FilteringBehaviour.forRecipes`）、0.5.1-g までは、出す物をそのフィルター（`Filter`。`TP-FILTER`）でも照らす（`BasinBlockEntity.tryClearingSpoutputOverflow`）。合わない物は出ずに残り、ベイスンは次の処理をしない。0.5.1-h からと 6.0 は照らさない（`isRecipeFilter`。Fabric の `730774c` と `80ecefb`、6.0 の `7ff2760` で確かめた。版は `TP-VERSION`）。
 - `TP-BASIN-FILTER` ベイスンのフィルター（生データの `Filter`）に、レシピのできる物（最初の結果）が合うこと（`TP-FILTER` と同じ照らし方）。できる物が液体だけのレシピは、フィルターを液体で照らす（`BasinRecipe.match`）。計算では液体のフィルターを照らせないので、フィルターがあれば合うとして仮定に載せる。
 - `TP-BASIN-FLUID-RESULT` できる物が液体だけのレシピ（`results` が液体だけ）は、届いた物を使い、液体をベイスンの出口のタンクに入れる。物の通り道はそこで終わり、プローブにできる液体を書く。液体の行き先（管・スパウトなど）は、この版ではたどらない。
 - `TP-BASIN-ORDER` 使えるレシピが2つ以上あれば、材料（アイテムの材料。液体は数えない）の数の多い順に並べて最初のものを使う（`BasinOperatingBlockEntity.getMatchingRecipes`）。同じ数なら、ゲームの順は起動ごとに変わりうるので、ID の名前順で最初のものを使い、仮定に載せる（`TP-RECIPE-TIE`）。できる物が違えば「問題」にも出す（`TP-RECIPE-VARIES`）。1.21.1 で材料の組が同じレシピどうしは、レシピの表の順（`TP-RECIPE-ORDER`）で決まる。0.5.1 は、候補を `RecipeManager.getRecipes()`（1.18.2 ではすべてのレシピを `HashSet` に集めたもので、並びはレシピのオブジェクトの同一性のハッシュで決まる）から集める（`RecipeFinder`）。6.0 は、材料の物のハッシュ（同一性）で作った木（`RecipeTrie`）から集める。どちらも並べ替えは同じ数のものの順を変えない。材料の数は `TP-RECIPE-INGREDIENT-LIST` の並びの数（作業台のレシピは `TP-BASIN-CRAFTING` の数え方）。
@@ -931,7 +933,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | `TP-ARM-FIRST-ITEM` | 機械アーム（Fabric。`TAKE` の点がいくつもの枠を持つ入れ物：石臼・ベイスンのできた物） | — | Fabric の機械アームは、入れ物から取るとき、最初の空でない種類の物（と同じ物を 64 個まで）だけを取ろうとする（`ArmInteractionPoint.extract` の `TransferUtil.extractAnyItem`）。その物がどの `DEPOSIT` の点にも入らなければ、その `TAKE` の点は飛ばし、ほかの種類の物も取らない。Forge は枠を順に見て、入る物を探す。石臼で、レシピの1つ目のできる物が必ずでき（確率 1）、どの `DEPOSIT` の点にも入らず、ほかのもの（下のシュート・ファンネル・別のアーム）も取り出さないなら、その物が最初の枠に残り続けるので、アームは2つ目からの物も取らないとする（#376。サーバーで確かめた）。ほかの入れ物と、1つ目が確率でできるレシピでは、中の並びが分からないので、届く物のうち、どの `DEPOSIT` の点にも入らない物（フィルターに合わない、リスポーンアンカーにグロウストーン以外）があれば、アームがそこから何も取らなくなることがあると仮定に載せる。版が 0.5.1（`TP-VERSION`）のときだけ。Fabric 0.5.1-f で確かめた |
 | `TP-BLOCK-ARM-BELT` | 機械アーム（`TAKE` の点がベルトの区間。#253） | — | その区間を通る物を1つずつ止めて取る（`mechanicalArm/AllArmInteractionPointTypes.java` の `BeltPoint.keepAlive`）。計算では、アームの手が空いている間だけ止めるので、区間の先へ進む物と、`DEPOSIT` の点1つずつを、同じ重みの行き先として分け（`TP-PATH-SPLIT`）、仮定に載せる。次の区間の真鍮のトンネルに入れずに止まった物（`TP-BRASS-TUNNEL-FILTER`）は、全部取る |
 | `TP-BLOCK-ARM-POWERED` | 機械アーム（信号。#281） | — | 生データの `Powered` が `true`（信号が入っている）なら、取りにも置きにも行かず、物を運ばない。取る点の物はそこに溜まる（`ArmBlockEntity.searchForItem` の `redstoneLocked`、`redstoneUpdate`） |
-| `TP-ARM-POINT` | 機械アームの点（#285） | — | 点は、生データの `Type`（`create:basin` など）と、その位置のブロックが合うときだけ使う（`ArmInteractionPoint.deserialize` が `canCreatePoint` で調べる。`mechanicalArm/AllArmInteractionPointTypes.java`）。`basin` ベイスン、`belt` 上にトンネル（安山岩・真鍮）のないベルト（6.0 は `slope` が `vertical`・`sideways` のベルトを点にしない（`BeltBlock.canTransportObjects`）。0.5.1 は向きを見ないので、縦・横向きのベルトも点になり、ベルトの入れ物が物を受け取り・渡す。Fabric 0.5.1-f で確かめた。版は `TP-VERSION`。点の先では、縦・横向きのベルトはいつもどおり物を止めて仮定に載せる）、`blaze_burner` ブレイズバーナー、`chute` シュート・スマートシュート、`crafter` メカニカルクラフター、`crushing_wheels` 粉砕ホイールの中心、`deployer` デプロイヤー、`depot` デポ・重さ付きイジェクター・駅、`funnel` ファンネル（`extracting=true` と `shape=pushing` を除く）、`millstone` 石臼、`packager` パッケージャー・リパッケージャー、`saw` `facing=up` で回っているソー（計算では回っているかは見ない。止まったソーは物を処理しない）、`campfire`・`composter`・`jukebox`・`respawn_anchor`（Minecraft の同じ名前のブロック。焚き火は魂の焚き火を含む）。チェスト・金庫・ホッパーなど、表にないブロックは点にならない。合わない点・`Type` のない点・知らない `Type`（ほかの Mod が足した種類）・設計図の外の点は使わず、仮定に載せる |
+| `TP-ARM-POINT` | 機械アームの点（#285） | — | 点は、生データの `Type`（`create:basin` など）と、その位置のブロックが合うときだけ使う（`ArmInteractionPoint.deserialize` が `canCreatePoint` で調べる。`mechanicalArm/AllArmInteractionPointTypes.java`）。`basin` ベイスン、`belt` 上にトンネル（安山岩・真鍮）のないベルト（0.5.1-h からと 6.0 は `slope` が `vertical`・`sideways` のベルトを点にしない（`BeltBlock.canTransportObjects`）。0.5.1-g までは向きを見ないので、縦・横向きのベルトも点になり、ベルトの入れ物が物を受け取り・渡す。Fabric 0.5.1-f で確かめた。版は `TP-VERSION`。点の先では、縦・横向きのベルトはいつもどおり物を止めて仮定に載せる）、`blaze_burner` ブレイズバーナー、`chute` シュート・スマートシュート、`crafter` メカニカルクラフター、`crushing_wheels` 粉砕ホイールの中心、`deployer` デプロイヤー、`depot` デポ・重さ付きイジェクター・駅、`funnel` ファンネル（`extracting=true` と `shape=pushing` を除く）、`millstone` 石臼、`packager` パッケージャー・リパッケージャー、`saw` `facing=up` で回っているソー（計算では回っているかは見ない。止まったソーは物を処理しない）、`campfire`・`composter`・`jukebox`・`respawn_anchor`（Minecraft の同じ名前のブロック。焚き火は魂の焚き火を含む）。チェスト・金庫・ホッパーなど、表にないブロックは点にならない。合わない点・`Type` のない点・知らない `Type`（ほかの Mod が足した種類）・設計図の外の点は使わず、仮定に載せる |
 | `TP-ARM-SELECT` | 機械アームの置く先の選び方（#285） | — | 生データの `ScrollValue`（選び方。0 順番、1 必ず順番、2 最初を優先）。2 なら、その物を受け取る `DEPOSIT` の点のうち、`InteractionPoints` の並びで最初の点へ全部置く。0 は、受け取る点へ等しく分ける（受け取らない点は飛ばす）。1 は、次の番の点だけを見る。その点が受け取らなければ、物を持ったまま動かなくなる。計算では、受け取らない点が1つでもあれば運ばないとする。ないときは 0（`ArmBlockEntity.searchForDestination`、`SelectionMode`）。受け取るかは、フィルターと、入る物の決まったブロック（リスポーンアンカー・コンポスター）で決める。計算では、置く先が受け取れなくなること（いっぱいになる）は扱わない |
 | `TP-TUNNEL-CASING` | トンネル（安山岩・真鍮。#285） | — | 真下が `slope=horizontal` で `casing=true` のベルトのときだけ、トンネルとして働く。そうでなければ、下が変わったときに外れて落ちる（`BeltTunnelBlock.canSurvive`・`neighborChanged`）。計算では、合わないトンネルはないものとして通り道をたどり、問題に出す |
 | `TP-BLOCK-INVENTORY` | ほかのブロック（チェスト、`create:item_vault` など） | 入れ物（下の表）なら、機械アーム・ファンネル・ホッパー・シュートなどが直接入れる物を受け取る。入れ物でないブロック（石など）は受け取らない（#280） | 取り出すファンネルと機械アームで先へ。どちらもなければ、そこで止まる（物が溜まる所） |
@@ -1460,7 +1462,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 圧力は、ふつうの管と同じに通る（フィルターによらない）。
   - 液体は、生データの `Filter`（物1つ。`FilteringBehaviour`）に合うものだけを、隣から管に入れる（`SmartPipeBehaviour.canPullFluidFrom`）。合わない液体は、この管より先へ流れない（`FilterItemStack.test` の液体の版）：
     1. フィルターが空（物がない・`minecraft:air`・数が 0）なら、何でも通す。
-    2. リストフィルター（`create:filter`）で中の物の一覧がある（0.5.1 は `tag`、6.0 は `components`）なら、中の物のどれかに合えば通し（通さない一覧なら通さない）、どれにも合わなければ通さない（通さない一覧なら通す）。中の物と比べるときは、液体の区別（薬の種類）を、6.0 はフィルターの「NBT を見る」（`create:filter_items_respect_nbt`）のときだけ比べる。0.5.1 はいつも比べない（`ListFilterItemStack` は `tag` のあるとき `shouldRespectNBT` を false にする）。
+    2. リストフィルター（`create:filter`）で中の物の一覧がある（0.5.1 は `tag`、6.0 は `components`）なら、中の物のどれかに合えば通し（通さない一覧なら通さない）、どれにも合わなければ通さない（通さない一覧なら通す）。中の物と比べるときは、液体の区別（薬の種類）を、6.0 はフィルターの「NBT を見る」（`create:filter_items_respect_nbt`）のときだけ比べる。0.5.1-f まではいつも比べない（`ListFilterItemStack` は `tag` のあるとき `shouldRespectNBT` を false にする）。0.5.1-g からは、`RespectNBT` が true のときだけ比べる（`TP-VERSION`）。
     3. 属性フィルター（`create:attribute_filter`）・パッケージのフィルター（6.0 の `create:package_filter`）は、何も通さない（`AttributeFilterItemStack.test`・`PackageFilterItemStack.test` は液体に false）。
     4. ほかの物（一覧のないリストフィルター・属性フィルターを含む）は、その物から液体を抜いたときの液体（`GenericItemEmptying.emptyItem`。`TP-ITEM-DRAIN` のできる物と同じ順：ポーションは薬の液体 `create:potion`、`create:emptying` のレシピは1つ目のできる液体、液体のバケツはその液体）と同じ液体だけを通す。区別（薬の種類）も比べる。液体を抜けない物なら、何も通さない。
   - バケツの液体：`water_bucket` は水、`lava_bucket` は溶岩、`milk_bucket` は牛乳（`minecraft:milk`・`milk:still_milk`）、`create:honey_bucket`・`create:chocolate_bucket` は Create のハチミツ・チョコレート。魚・ウーパールーパー・オタマジャクシのバケツ（`MobBucketItem`）は水。ほかの `<名前>_bucket` は `<名前>` の液体とみなし、仮定に載せる（`TP-SPOUT-BUCKET` の逆）。空のバケツと粉雪のバケツは液体を抜けない。
@@ -1617,11 +1619,11 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | 処理時間の項目 | `processingTime` | `processing_time` |
 | 液体の材料 | `{ fluid / fluidTag, amount }` | `{ type, tag, amount }` |
 | いずれかの材料 | 配列 | 配列か `{ type: "neoforge:compound", ingredients }` |
-| 機械アームの点のベルト（`TP-ARM-POINT`） | 縦・横向きのベルトも点になる | 縦・横向きのベルトは点にならない |
+| 機械アームの点のベルト（`TP-ARM-POINT`） | 0.5.1-g まで、縦・横向きのベルトも点になる | 縦・横向きのベルトは点にならない |
 | 機械アームが入れ物から取る物（`TP-ARM-FIRST-ITEM`） | 最初の種類の物だけ（Fabric。Forge は枠を順に見る） | 置く先が受け取る物を、枠を順に探す |
 | コンポスター（`TP-BLOCK-COMPOSTER`） | 入れ物（Fabric API。Forge は入れ物にしない）。機械アームは骨粉を取り出せない。`level` 0 でも確率どおり（`TP-COMPOSTER-CHANCE`） | ファンネル・シュート・ホッパーは調べていない（同じとして扱う）。機械アームは下の面から骨粉を取り出せる。`level` 0 では必ず上がる |
 | 中の物のないリストフィルター（`TP-FILTER`） | `create:filter` そのものだけを通す | 通さない一覧なら何でも通し、ほかは何も通さない |
-| リストフィルターの NBT を比べる設定（`TP-FILTER`） | Fabric はいつも無視する | 設定に従う（物の NBT が分からなければ通すとして仮定に載せる。#328） |
+| リストフィルターの NBT を比べる設定（`TP-FILTER`） | Fabric は 0.5.1-f まで、いつも無視する | 設定に従う（物の NBT が分からなければ通すとして仮定に載せる。#328） |
 | レシピのできる物の NBT（`TP-FILTER-ATTRIBUTE`） | Create のレシピの `nbt` | `components`（Create・本体のレシピ） |
 | 属性のない属性フィルター（`TP-FILTER-ATTRIBUTE`） | `create:attribute_filter` そのものだけを通す | `components` があれば、どれか1つなら何も通さず、ほかは何でも通す |
 | 属性フィルターの `added_by`（`TP-FILTER-ATTRIBUTE`） | 物の ID の namespace | `getCreatorModId`（本体のエンチャントの本・ポーション・効能付きの矢は中身の Mod） |
@@ -1630,7 +1632,8 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | 属性フィルターの燃料・堆肥（`TP-FILTER-ATTRIBUTE`） | 本体の表とタグ | Modpack の NeoForge の data map も当てはめる |
 | デプロイヤーの紙やすり（`TP-DEPLOYER-RECIPE`） | 磨くレシピがなければ、ほかのレシピを探さない | 磨くレシピがなければ、ほかのレシピを探す |
 | クラフターの中の材料（`TP-CRAFTER-TAKE`） | 真下のホッパー・シュートなどが取り出す | 取り出せない |
-| デプロイヤーの `_manual_only` のレシピ（`TP-DEPLOYER-RECIPE`） | 使う | 使わない |
+| デプロイヤーと、扇風機の焼く・燻すの `_manual_only` のレシピ（`TP-RECIPE-MANUAL-ONLY`） | 0.5.1-f まで使う | 使わない |
+| ベイスンの出口の先のベイスン・ソーのフィルター（`TP-BASIN-SPOUT-FILTER`） | 0.5.1-g まで、合わない物を出さない | 照らさない |
 | 組み立て工程の繰り返しの初期値（`TP-SEQ-READ`） | 5 | 1 |
 | 組み立て工程の途中の物の JSON（`TP-SEQ-READ`） | `transitionalItem`、できる物は `{ item, chance }` | `transitional_item`、できる物は `{ id, chance }` |
 | 醸造の組み合わせ（`TP-BREWING-MIX`） | Minecraft 1.18.2 の `PotionBrewing.bootStrap` | Minecraft 1.21.1 の `PotionBrewing.addVanillaMixes`（そよ風・浸食などが増える） |
@@ -1649,7 +1652,15 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 
 ベルト・ファンネル・シュート・プレス・石臼・ソー・デプロイヤーの規則と、`defaultExtractionTimer`・`bulkPressing` の初期値は同じ。
 
-`TP-VERSION` 設計図の版は、DataVersion で決める。1.20.1（3465）より前と、DataVersion のない設計図は 0.5.1、1.20.1 以降は 6.0 とみなす（1.20.1 には 0.5.1 と 6.0 の両方があるが、新しい 6.0 とする）。Forge と Fabric は見分けない（0.5.1 は Create Astral の Fabric の規則を使う）。0.5.1 の中の違いは、大釜の決まり（`TP-SPOUT-FLUID`・`TP-PUMP-OPEN-END`）だけを見分ける。Modpack の Create の版が 0.5.1-g から後なら、新しい決まりを使う。Modpack がなければ 0.5.1-f とみなす（`cauldronRuleOf`。Fabric の `730774c` と `80ecefb` の `VanillaFluidTargets` で確かめた）。
+`TP-VERSION` 設計図の版は、DataVersion で決める。1.20.1（3465）より前と、DataVersion のない設計図は 0.5.1、1.20.1 以降は 6.0 とみなす（1.20.1 には 0.5.1 と 6.0 の両方があるが、新しい 6.0 とする）。Forge と Fabric は見分けない（0.5.1 は Create Astral の Fabric の規則を使う）。0.5.1 の中の違いは、Modpack の Create の版の文字（`0.5.1-i` の `i`）で見分ける（`createRulesOf`）。Modpack がなければ 0.5.1-f とみなす。Fabric の `730774c`（0.5.1-f）と `80ecefb`（0.5.1-i）のソースを比べ、変わった文字は変更の履歴で決めた。
+
+| 決まり | 新しくなった版 |
+| --- | --- |
+| 大釜（`TP-SPOUT-FLUID`・`TP-PUMP-OPEN-END`） | 0.5.1-g |
+| リストフィルターの「NBT も比べる」（`TP-FILTER`・`TP-SMART-FLUID-PIPE`） | 0.5.1-g |
+| デプロイヤーと扇風機の `_manual_only` のレシピ（`TP-RECIPE-MANUAL-ONLY`） | 0.5.1-g |
+| 機械アームの点のベルトの向き（`TP-ARM-POINT`） | 0.5.1-h |
+| ベイスンの出口の先のフィルター（`TP-BASIN-SPOUT-FILTER`） | 0.5.1-h |
 
 ## この版で扱わないもの
 

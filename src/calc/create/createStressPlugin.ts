@@ -33,7 +33,7 @@ import { createTags } from './createBlockTags'
 import { completeCreateState } from './createDefaultStates'
 import { orientForPlacement, placementHelper, placementProblem, tunnelProblem } from './createPlacement'
 import { transformCreateBlockEntity, transformCreateState } from './createTransform'
-import { cauldronRuleOf } from './createVersion'
+import { createRulesOf } from './createVersion'
 import { fluidMachineFlow, liquidBurnerHeats, type FluidRanges, type PipeExtras } from './spoutDrain'
 import { MOTION_UNVERIFIED } from './createUnverified'
 import { kineticThroughputValues, staticThroughputValues, TICKS_PER_SECOND, type ThroughputEnv } from './createThroughput'
@@ -125,13 +125,13 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   const maxRotationSpeed = values.maxRotationSpeed()
   const disableStress = values.disableStress()
   // 動かしたときのボイラーの水は、ポンプの回転数で決まる（#315。ST-RUN-BOILER-WATER-FLOW）
-  const cauldrons = cauldronRuleOf(bp, ctx.pack?.modVersions?.().create ?? null)
-  const boilerWater = new BoilerWaterFlow(values.pumpRange().value, true, values.pipesPlaceFluidSources().value, cauldrons)
+  const rules = createRulesOf(bp, ctx.pack?.modVersions?.().create ?? null)
+  const boilerWater = new BoilerWaterFlow(values.pumpRange().value, true, values.pipesPlaceFluidSources().value, rules.cauldrons)
   // Modpack のレシピの本のブロックのタグ（#313。ST-RUN-TAGS）。回転のつながりを作る前に読む
   const recipes = await loadRecipes(ctx, log)
   const tags = createTags(recipes)
   const ranges: FluidRanges = { pumpRange: values.pumpRange().value, hosePulleyRange: values.hosePulleyRange().value }
-  const fluidExtra: PipeExtras = { book: recipes, tags, placeSources: values.pipesPlaceFluidSources().value, cauldrons }
+  const fluidExtra: PipeExtras = { book: recipes, tags, placeSources: values.pipesPlaceFluidSources().value, cauldrons: rules.cauldrons, listFilterNbt: rules.listFilterNbt }
   boilerWater.liquidHeats = (speed) => liquidBurnerHeats(view, speed, ranges, fluidExtra)
   const solve = () => {
     const g = KineticGraph.build(view, ctx.ports, values, log, mode, addonTables, boilerWater, tags)
@@ -170,7 +170,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
       extractionTimer: values.extractionTimer().value,
       fluidRanges: ranges,
       pipesPlaceFluidSources: values.pipesPlaceFluidSources().value,
-      cauldrons,
+      rules,
       recipeSettings: values.recipeSettings(),
     },
   )
