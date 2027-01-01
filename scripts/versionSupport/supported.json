@@ -607,6 +607,29 @@
           "loader": "fabric"
         }
       ]
+    },
+    "yttr": {
+      "name": "Yttr",
+      "modrinth": [
+        "yttr"
+      ],
+      "docs": [
+        "yttr.md"
+      ],
+      "rules": [
+        "yttrRules.ts"
+      ],
+      "suites": [
+        "yttr"
+      ],
+      "checked": [
+        {
+          "version": "7.626+1.18.2",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "7.626+1.18.2"
+        }
+      ]
     }
   },
   "suites": {
@@ -1051,6 +1074,21 @@
       "needs": [
         "create",
         "astraladditions"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "yttr": {
+      "title": "Yttr の機械",
+      "test": "yttrRigs",
+      "env": "MINECIRCUIT_YTTR_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "yttr"
       ],
       "dirs": {
         "1.18.2": [
