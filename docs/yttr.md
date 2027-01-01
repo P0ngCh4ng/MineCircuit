@@ -22,6 +22,7 @@ Yttr 7.626+1.18.2（Fabric 1.18.2）の、機械・物を運ぶブロック・�
   - 空き瓶の枠（枠 4）に、空き瓶でない物がある。
 - `YT-FILLER-SIDES` 上から缶、横から弾の材料と `yttr:glowing_gas` を入れる。できた缶と空き瓶は下から取り出せる。
 - `YT-FILLER-SHOTS` 1 回に入る弾の数は、`redstone` 18、`glowstone_dust` 12、`chorus_fruit` 5、`blaze_powder` 3、`gunpowder` 2、`yttr:void_bucket` 2。上限は 1024。
+- `YT-CONFIG` `config/yttr.css` の `#rifle` で、`allow-fire`・`allow-void`・`allow-explode` が `off` の弾は使えない。充填機は動かない。Create Astral では、火と虚無の弾が `off`。
 
 ## 虚無のろ過器と大釜
 
@@ -43,6 +44,7 @@ Yttr 7.626+1.18.2（Fabric 1.18.2）の、機械・物を運ぶブロック・�
 - `YT-FLOPPER-ABOVE` 向いている側に入れ物がなければ、上の入れ物から吸い込む。
 - `YT-DOPPER` `dopper` は、上から吸い込み、向いている側と反対側へ代わる代わる送る。
 - `YT-DOPPER-STUCK` 片側に送れないと、中がいっぱいになった所で、もう片側へも送らなくなる。
+- Lithium（0.10.3 で確認）が入っていると、初めの設定のままでは、`flopper` は入れ物から吸い込まず、`dopper` は反対側にだけ送る。注意を出す。
 - `YT-DOPPER-SAVE` `dopper` は中身を保存しない。設計図を置くと、中身は空になる。
 - `YT-AWARE` `aware_hopper` は、覚えた作業台のレシピ（生データの `Recipe`）で物を作り、向いている側の入れ物へ送る。次のときは止まる。
   - できた物か、空き瓶などの残り物が中にある。
@@ -79,6 +81,12 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
 ```
 
 クラウドの Fabric 1.18.2 サーバー（Yttr 7.626+1.18.2、Create、KubeJS）に試験台を置き、生データを比べた（2027-01-01）。試験台は 73 個、比べた値は 115 個。違いは 0 個。
+
+実物の Create Astral の写しでも比べた（2027-01-01）。73 個・115 個のうち、99 個が合い、16 個が違った。
+
+- 12 個（`flopper` と `dopper` の 8 台）は、Lithium のホッパーの最適化のため。`mixin.block.hopper` と `mixin.world.block_entity_ticking.sleeping.hopper` を `false` にすると、全部合った。
+- 4 個（充填機の 2 台）は、`config/yttr.css` で火と虚無の弾が `off` のため。計算が設定を読むように直した。2 つを `on` にすると、全部合った。`allow-explode` を `off` にした動きは、ソースを読んだだけ。
+
 
 - 止まる側の試験台が多い。ほかの理由で止まっても合うので、同じ作りで動く試験台を 1 つは置いた。
 - `YT-CHUTE-CREATE`・`YT-SSD-CREATE`・`YT-FLOPPER-ABOVE` は、比べて見つけた。1.19.2 のコードだけでは分からない。
