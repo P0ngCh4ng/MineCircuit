@@ -139,6 +139,9 @@ describe('readRecipe', () => {
       'ad_astra:fuel_conversion',
       'ad_astra:oxygen_conversion',
       'ad_astra:cryo_fuel_conversion',
+      'vinery:wood_fired_oven_cooking',
+      'vinery:pot_cooking',
+      'vinery:wine_fermentation',
     ])
   })
 

@@ -81,6 +81,7 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
 - 1 回目の比較で、隣に粘着するブロックがなくても `StickyStack` を使うとしていた誤りが見つかった。直した。
 - Reinforced Chests は、1.18.2 の jar が CurseForge のほかの公開の置き場所に見つからない。実物の Create Astral の写しで比べた（2026-12-31）。試験台 30 個、65 件で、違いは 0 個。Packages と Project Table も一緒に動かし、合わせて 62 個、122 件で、違いは 0 個。
 - Trash Cans・Lootr・CC: Restitched は、クラウドのサーバーで比べた（2027-01-01）。試験台 59 個、83 件で、違いは 0 個。電気のごみ箱の試験台は、Ad Astra の発電機を使う。1 回目の比較で、データ付きの絞り込みと、Lootr の樽とシュルカーボックスが物を書かないことが分かり、直した。
+- 実物の Create Astral の写しでも、6 つの Mod をまとめて比べた（2027-01-01）。試験台 121 個、205 件で、違いは 0 個。このうち 20 個は、空になることだけを調べる。どれも、物や液体が残る試験台と同じ作りで、組にして見る。
 - 入れていない Mod の試験台は、`MINECIRCUIT_CONTAINERS_ONLY`（ID の正規表現。例 `^(package|maker|table)`）で除ける。
 
 ## 対象外
