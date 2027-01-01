@@ -1,11 +1,13 @@
 // Create の外の Mod の、規則の試験台の組。全部の状態の試験台（modStates.test.ts）と、1 つにまとめた設計図（modPlantExport.test.ts）が使う。
 import { loadAgValues } from '../../src/calc/astralgenerators/agValues'
+import { loadAsValues } from '../../src/calc/adastra/asValues'
 import type { CalcModpack } from '../../src/calc/calcPlugin'
 import { loadTableConfig } from '../../src/calc/containers/ctContainers'
 import { loadCbConfig } from '../../src/calc/cookingforblockheads/cbBlocks'
 import { loadDrawerConfig } from '../../src/calc/extendeddrawers/edNetwork'
 import { HpRecipes } from '../../src/calc/hephaestus/hpRecipes'
 import { loadHpValues } from '../../src/calc/hephaestus/hpValues'
+import type { Modpack } from '../../src/io/modpack/modpack'
 import type { RecipeBook } from '../../src/io/modpack/recipes'
 import * as ad from '../fixtures/adastra/asRigs'
 import * as aa from '../fixtures/astraladditions/aaRigs'
@@ -19,6 +21,7 @@ import { hephaestusBook } from '../fixtures/hephaestus/hpBook'
 import * as hp from '../fixtures/hephaestus/hpRigs'
 import * as vn from '../fixtures/vinery/vnRigs'
 import * as yt from '../fixtures/yttr/ytRigs'
+import type { FactorySetup } from '../fixtures/createastral/modFactoryRigs'
 import type { CheckedRig } from './modStates'
 
 /** 試験台が Modpack のレシピを使う */
@@ -46,10 +49,16 @@ export const MOD_SUITES: readonly ModSuite[] = [
   { name: 'farmersdelight', namespaces: ['farmersdelight'], snapshots: fd.SNAPSHOTS, book: EMPTY, extra: { recipe: fd.TEST_RECIPES }, rigs: (p, b) => Promise.resolve(fd.farmersDelightRigs(b, p)) },
   { name: 'astraladditions', namespaces: ['astraladditions'], snapshots: aa.SNAPSHOTS, book: aa.TEST_BOOK, extra: { recipe: aa.TEST_RECIPES }, rigs: () => Promise.resolve(aa.astralAdditionsRigs()) },
   { name: 'yttr', namespaces: ['yttr'], snapshots: yt.SNAPSHOTS, book: yt.TEST_BOOK, extra: { recipe: yt.TEST_RECIPES }, rigs: () => Promise.resolve(yt.yttrRigs()) },
-  { name: 'adastra', namespaces: ['ad_astra'], snapshots: ad.SNAPSHOTS, book: ad.TEST_BOOK, rigs: () => Promise.resolve(ad.adAstraRigs()) },
+  { name: 'adastra', namespaces: ['ad_astra'], snapshots: ad.SNAPSHOTS, book: ad.TEST_BOOK, rigs: async (p) => ad.adAstraRigs((await loadAsValues(p)).get) },
   { name: 'cooking', namespaces: ['cookingforblockheads'], snapshots: cb.SNAPSHOTS, book: cb.TEST_BOOK, rigs: async (p) => cb.cookingRigs(await loadCbConfig(p)) },
   { name: 'vinery', namespaces: ['vinery'], snapshots: vn.SNAPSHOTS, book: vn.TEST_BOOK, extra: { recipe: vn.TEST_RECIPES }, rigs: () => Promise.resolve([...vn.vineryRigs(), ...vn.randomRigs(60)]) },
 ]
 
 /** 書き出すときのレシピ。試験台が自分のレシピだけを使う組は、それを使う */
 export const bookFor = async (s: ModSuite, pack: { recipeBook(): Promise<RecipeBook> }): Promise<RecipeBook> => (s.book === EMPTY || s.name === 'hephaestus' ? pack.recipeBook() : s.book)
+
+/** 実際に使う規模の設計図の、Modpack で変わるもの */
+export async function factorySetup(pack: Modpack): Promise<FactorySetup> {
+  const types = new Set((await pack.recipeBook()).recipes.map((r) => r.type))
+  return { lithium: pack.modIds().includes('lithium'), as: (await loadAsValues(pack)).get, makes: (type) => types.has(type) }
+}

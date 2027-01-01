@@ -3,6 +3,7 @@ import { nbt, type NbtTag } from '../../../src/domain/nbt'
 import { DIRECTIONS, directionVector, type Direction } from '../../../src/domain/direction'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import { readRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
+import { AS_DEFAULTS, type AsValues } from '../../../src/calc/adastra/asValues'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 
 /** 生データを写す tick。最後の 1 つは、空の明るさが決まるまで待つ太陽光パネルのため */
@@ -93,7 +94,20 @@ const P: Vec3 = [1, 1, 1]
 const E: Vec3 = [2, 1, 1]
 const FAR: Vec3 = [3, 1, 1]
 
-export function adAstraRigs(): AsRig[] {
+/** 設定の値。渡さなければ、Ad Astra の初期の値 */
+export type AsGet = AsValues['get']
+
+/** 酸素の入るマスの数から、1 tick に使う酸素（droplet）と電気を求める（AS-OXYGEN-USE） */
+export const airUse = (get: AsGet, cells: number): { readonly oxygen: number; readonly energy: number } => ({
+  oxygen: Math.max(1, Math.floor((cells * get('oxygenDistributor.oxygenMultiplier')) / 40)),
+  energy: Math.max(1, Math.floor((cells * get('oxygenDistributor.energyMultiplier')) / 75)),
+})
+
+export function adAstraRigs(get: AsGet = (key) => AS_DEFAULTS[key]): AsRig[] {
+  /** 機械が 20 tick に使う電気 */
+  const uses = (machine: 'compressor' | 'fuelRefinery' | 'oxygenLoader' | 'waterPump'): number => -20 * get(`${machine}.energyPerTick`)
+  /** 石炭の発電機が 400 tick に作る量 */
+  const burned = 400 * get('coalGenerator.energyPerTick')
   const rigs: AsRig[] = []
   const add = (id: string, rules: string, put: (fx: BlueprintFixture) => unknown, ...checks: AsCheck[]): void => {
     const build = blueprintFixture()
@@ -112,7 +126,7 @@ export function adAstraRigs(): AsRig[] {
   const one = (id: string, rules: string, name: string, d: MachineData, ...checks: AsCheck[]): void => add(id, rules, (fx) => machine(fx, P, name, d), ...checks)
 
   // 発電
-  one('coal-run', 'AS-COAL', 'coal_generator', { items: { 0: ['minecraft:coal', 5] } }, moved(P, 'energy', 4000, T1, END))
+  one('coal-run', 'AS-COAL', 'coal_generator', { items: { 0: ['minecraft:coal', 5] } }, moved(P, 'energy', burned, T1, END))
   one('coal-bucket', 'AS-COAL', 'coal_generator', { items: { 0: ['minecraft:lava_bucket', 1] } }, at(END, P, 'energy', 0), at(END, P, 'Items[0].id', 'minecraft:lava_bucket'))
   one('coal-full', 'AS-COAL', 'coal_generator', { energy: 9000, items: { 0: ['minecraft:coal', 5] } }, at(END, P, 'energy', 9000), at(END, P, 'Items[0].Count', 5))
   one('solar-sky', 'AS-SOLAR', 'solar_panel', {}, moved(P, 'energy', 6000, T1, END))
@@ -121,15 +135,15 @@ export function adAstraRigs(): AsRig[] {
 
   // 隣への電気
   const coal = { items: { 0: ['minecraft:coal', 5] } } as const
-  add('next-coal', 'AS-POWER-DIRECT', (fx) => machine(machine(fx, P, 'coal_generator', coal), E, 'compressor'), moved(E, 'energy', 4000, T1, END))
+  add('next-coal', 'AS-POWER-DIRECT', (fx) => machine(machine(fx, P, 'coal_generator', coal), E, 'compressor'), moved(E, 'energy', burned, T1, END))
   add('next-solar', 'AS-POWER-DIRECT', (fx) => machine(machine(fx, P, 'solar_panel'), E, 'compressor'), moved(E, 'energy', 6000, T1, END))
   add('next-energizer', 'AS-POWER-DIRECT AS-POWER-LIMIT', (fx) => machine(machine(fx, P, 'energizer', { energy: 1_000_000 }), E, 'cryo_freezer'), moved(E, 'energy', 768 * 10, T0, T1, 768 * 10))
-  add('next-off', 'AS-POWER-DIRECT', (fx) => machine(machine(fx, P, 'coal_generator', { ...coal, powered: true }), E, 'compressor').place([0, 1, 1], 'minecraft:redstone_block'), at(END, E, 'energy', 0), moved(P, 'energy', 4000, T1, END))
+  add('next-off', 'AS-POWER-DIRECT', (fx) => machine(machine(fx, P, 'coal_generator', { ...coal, powered: true }), E, 'compressor').place([0, 1, 1], 'minecraft:redstone_block'), at(END, E, 'energy', 0), moved(P, 'energy', burned, T1, END))
   add('next-run', 'AS-POWER', (fx) => machine(machine(fx, P, 'coal_generator', coal), E, 'compressor', { items: { 0: [IRON, 5] } }), at(END, E, 'Items[{Slot:1b}].Count', 2))
 
   // 圧縮機
   const press = (id: string, rules: string, slots: Slots, more: MachineData, ...checks: AsCheck[]): void => one(id, rules, 'compressor', { energy: 9000, items: slots, ...more }, ...checks)
-  press('press-run', 'AS-COMPRESS AS-COMPRESS-TICK', { 0: [IRON, 5] }, {}, at(END, P, 'Items[{Slot:1b}].Count', 2), at(END, P, 'Items[{Slot:1b}].id', PLATE), moved(P, 'energy', -200))
+  press('press-run', 'AS-COMPRESS AS-COMPRESS-TICK', { 0: [IRON, 5] }, {}, at(END, P, 'Items[{Slot:1b}].Count', 2), at(END, P, 'Items[{Slot:1b}].id', PLATE), moved(P, 'energy', uses('compressor')))
   press('press-saved', 'AS-COMPRESS-TICK', { 0: [IRON, 5] }, { cook: [100, 200] }, at(END, P, 'Items[{Slot:1b}].Count', 1))
   press('press-other', 'AS-COMPRESS-FULL', { 0: [IRON, 5], 1: ['minecraft:dirt', 1] }, {}, at(END, P, 'Items[{Slot:0b}].Count', 5), at(END, P, 'energy', 9000))
   press('press-full', 'AS-COMPRESS-FULL', { 0: [IRON, 5], 1: [PLATE, 64] }, {}, at(END, P, 'Items[{Slot:0b}].Count', 5))
@@ -143,11 +157,11 @@ export function adAstraRigs(): AsRig[] {
 
   // 液体を変える機械
   const oil: Fluid = ['ad_astra:oil', BUCKET]
-  one('refine-run', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: oil }, moved(P, 'inputAmount', -16_200), moved(P, 'outputAmount', 16_200), moved(P, 'energy', -600))
+  one('refine-run', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: oil }, moved(P, 'inputAmount', -16_200), moved(P, 'outputAmount', 16_200), moved(P, 'energy', uses('fuelRefinery')))
   one('refine-full', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: oil, output: ['ad_astra:fuel', 3 * BUCKET] }, moved(P, 'inputAmount', 0))
   one('refine-other', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: oil, output: [WATER, BUCKET] }, moved(P, 'inputAmount', 0))
   one('refine-none', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: [WATER, BUCKET] }, moved(P, 'inputAmount', 0), at(END, P, 'energy', 9000))
-  one('load-water', 'AS-CONVERT', 'oxygen_loader', { energy: 9000, input: [WATER, BUCKET] }, moved(P, 'inputAmount', -16_000), moved(P, 'outputAmount', 800), moved(P, 'energy', -200))
+  one('load-water', 'AS-CONVERT', 'oxygen_loader', { energy: 9000, input: [WATER, BUCKET] }, moved(P, 'inputAmount', -16_000), moved(P, 'outputAmount', 800), moved(P, 'energy', uses('oxygenLoader')))
   one('load-oxygen', 'AS-CONVERT', 'oxygen_loader', { energy: 9000, input: [OXYGEN, BUCKET] }, moved(P, 'inputAmount', -16_200), moved(P, 'outputAmount', 16_200))
 
   // 水ポンプ。下の水は石で囲む
@@ -158,7 +172,7 @@ export function adAstraRigs(): AsRig[] {
     return machine(fx, [1, 2, 1], 'water_pump', d)
   }
   const PUMP: Vec3 = [1, 2, 1]
-  add('pump-run', 'AS-PUMP', (fx) => pump(fx), moved(PUMP, 'inputAmount', 16_200), moved(PUMP, 'energy', -200))
+  add('pump-run', 'AS-PUMP', (fx) => pump(fx), moved(PUMP, 'inputAmount', 16_200), moved(PUMP, 'energy', uses('waterPump')))
   add('pump-last', 'AS-PUMP-SOURCE', (fx) => pump(fx), at(END, PUMP, 'inputAmount', BUCKET))
   add('pump-dry', 'AS-PUMP-SOURCE', (fx) => pump(fx, { energy: 9000 }, false), at(END, PUMP, 'inputAmount', 0), at(END, PUMP, 'energy', 9000))
   add('pump-redstone', 'AS-REDSTONE', (fx) => pump(fx, { energy: 9000, powered: true }).place([0, 2, 1], 'minecraft:redstone_block'), at(END, PUMP, 'inputAmount', 0))
@@ -172,17 +186,17 @@ export function adAstraRigs(): AsRig[] {
   for (const [ice, each] of [['ice', 81], ['packed_ice', 162], ['blue_ice', 405]] as const) {
     one(`freeze-${ice}`, 'AS-CRYO', 'cryo_freezer', { energy: 30_000, items: { 0: [`minecraft:${ice}`, 5] } }, at(T2, P, 'inputAmount', each * 3), at(END, P, 'inputAmount', each * 5))
   }
-  one('freeze-full', 'AS-CRYO', 'cryo_freezer', { energy: 30_000, items: { 0: ['minecraft:ice', 5] }, input: ['ad_astra:cryo_fuel', 3 * BUCKET] }, at(END, P, 'Items[0].Count', 5))
+  one('freeze-full', 'AS-CRYO', 'cryo_freezer', { energy: 30_000, items: { 0: ['minecraft:ice', 5] }, input: ['ad_astra:cryo_fuel', get('cryoFreezer.tankBuckets') * BUCKET] }, at(END, P, 'Items[0].Count', 5))
   one('freeze-other', 'AS-CRYO', 'cryo_freezer', { energy: 30_000, items: { 0: ['minecraft:ice', 5] }, input: [WATER, BUCKET] }, at(END, P, 'inputAmount', BUCKET), at(END, P, 'Items', '[]'))
 
   // 酸素供給機。1 tick に、酸素 floor(n × 0.8 ÷ 40)、電気 floor(n × 3 ÷ 75)
   const air: MachineData = { energy: 20_000, output: [OXYGEN, BUCKET] }
   const breathe = (id: string, rules: string, cells: number, put: (fx: BlueprintFixture) => unknown, pos: Vec3 = P): void =>
-    add(id, rules, put, moved(pos, 'energy', cells ? -40 * Math.max(1, Math.floor((cells * 3) / 75)) : 0, T2, T3), moved(pos, 'outputAmount', cells ? -40 * Math.max(1, Math.floor((cells * 0.8) / 40)) : 0, T2, T3))
+    add(id, rules, put, moved(pos, 'energy', cells ? -40 * airUse(get, cells).energy : 0, T2, T3), moved(pos, 'outputAmount', cells ? -40 * airUse(get, cells).oxygen : 0, T2, T3))
   breathe('air-small', 'AS-OXYGEN-USE AS-OXYGEN-FILL', 7, (fx) => room(fx, [2, 2, 2], air))
   breathe('air-room', 'AS-OXYGEN-USE AS-OXYGEN-FILL', 124, (fx) => room(fx, [5, 5, 5], air))
   breathe('air-wide', 'AS-OXYGEN-USE AS-OXYGEN-FILL', 399, (fx) => room(fx, [10, 5, 8], air))
-  breathe('air-leak', 'AS-OXYGEN-FILL', 2000, (fx) => machine(fx, P, 'oxygen_distributor', air))
+  breathe('air-leak', 'AS-OXYGEN-FILL', get('oxygenDistributor.maxBlockChecks'), (fx) => machine(fx, P, 'oxygen_distributor', air))
   // 仕切りの手前は 5×5×2 マス（供給機を除いて 49）、仕切りの 25 マスには入り、奥の 50 マスに広がるかが変わる
   const split = (id: string, cells: number, block: string, props: Readonly<Record<string, string>> = {}): void =>
     breathe(id, 'AS-OXYGEN-BLOCKS', cells, (fx) => {
@@ -203,7 +217,7 @@ export function adAstraRigs(): AsRig[] {
   breathe('air-covered', 'AS-OXYGEN-FILL', 0, (fx) => machine(fx, P, 'oxygen_distributor', air).place([1, 2, 1], STONE))
   breathe('air-redstone', 'AS-REDSTONE', 0, (fx) => room(fx, [5, 5, 5], { ...air, powered: true }).place([0, 1, 1], 'minecraft:redstone_block'))
   breathe('air-empty', 'AS-OXYGEN', 0, (fx) => room(fx, [5, 5, 5], { energy: 20_000 }))
-  add('air-water', 'AS-OXYGEN AS-CONVERT', (fx) => room(fx, [5, 5, 5], { energy: 20_000, input: [WATER, 3 * BUCKET] }), moved(P, 'inputAmount', -80_800), moved(P, 'outputAmount', 4040 - 40), moved(P, 'energy', -180), moved(P, 'energy', -160, T2, T3))
+  add('air-water', 'AS-OXYGEN AS-CONVERT', (fx) => room(fx, [5, 5, 5], { energy: 20_000, input: [WATER, 3 * BUCKET] }), moved(P, 'inputAmount', -80_800), moved(P, 'outputAmount', 4040 - 20 * airUse(get, 124).oxygen), moved(P, 'energy', -20 * (get('oxygenDistributor.fluidConversionEnergyPerTick') + airUse(get, 124).energy)), moved(P, 'energy', -40 * airUse(get, 124).energy, T2, T3))
 
   // 電線。充電機は出し入れの両方ができるので、口の数に入る
   const cable = (id: string, rules: string, put: (fx: BlueprintFixture) => unknown, ...checks: AsCheck[]): void =>
@@ -219,7 +233,7 @@ export function adAstraRigs(): AsRig[] {
   closed('cable-closed-near', 'AS-CABLE-SIDE', (fx) => machine(pipe(machine(fx, P, 'coal_generator', { energy: 9000 }), E, 'steel_cable', { east: 'true' }), FAR, 'cryo_freezer'), E, moved(FAR, 'energy', 0))
   closed('cable-closed-counts', 'AS-PIPE-RATE AS-CABLE-SIDE', (fx) => machine(machine(pipe(machine(fx, P, 'energizer', { energy: 1_000_000 }), E, 'steel_cable', OPEN), FAR, 'cryo_freezer'), [2, 2, 1], 'cryo_freezer'), E, moved(FAR, 'energy', 85 * 16), moved([2, 2, 1], 'energy', 0))
   cable('cable-middle', 'AS-PIPE-SCAN', (fx) => machine(pipe(pipe(fx, E, 'steel_cable', { west: 'true' }), FAR, 'steel_cable', { east: 'true' }), [4, 1, 1], 'cryo_freezer'), moved([4, 1, 1], 'energy', 128 * 16))
-  add('cable-coal', 'AS-CABLE-RATE AS-POWER', (fx) => machine(pipe(machine(fx, P, 'coal_generator', coal), E, 'steel_cable', OPEN), FAR, 'cryo_freezer'), moved(FAR, 'energy', 4000, T1, END, 50))
+  add('cable-coal', 'AS-CABLE-RATE AS-POWER', (fx) => machine(pipe(machine(fx, P, 'coal_generator', coal), E, 'steel_cable', OPEN), FAR, 'cryo_freezer'), moved(FAR, 'energy', burned, T1, END, 50))
 
   add('cable-reopen', 'AS-PIPE-REOPEN', (fx) => machine(pipe(machine(fx, P, 'energizer', { energy: 1_000_000 }), E, 'steel_cable', {}), FAR, 'cryo_freezer'), moved(FAR, 'energy', 128 * 16))
 

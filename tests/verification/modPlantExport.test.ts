@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { AssumptionLog } from '../../src/calc/assumptionLog'
 import type { CalcModpack } from '../../src/calc/calcPlugin'
 import { loadHardenRules } from '../../src/calc/cobblegen/cgConfig'
+import { YT_CONFIG } from '../../src/calc/yttr/ytPlugin'
 import { evaluateTr } from '../../src/calc/techreborn/trPower'
 import { loadTrValues } from '../../src/calc/techreborn/trValues'
 import type { Vec3 } from '../../src/domain/vec3'
@@ -17,12 +18,12 @@ import { NbtBlueprintWriter } from '../../src/io/writers/nbtBlueprintWriter'
 import type { BlueprintFixture } from '../fixtures/blueprintFixture'
 import { cobbleGenRigs, expectedOf } from '../fixtures/cobblegen/cgRigs'
 import { buildPlant } from '../fixtures/create/plant'
-import { ASTRAL_RECIPE, astralFactory, modFactories, SNAPSHOTS } from '../fixtures/createastral/modFactoryRigs'
+import { ASTRAL_RECIPE, astralFactory, modFactories, SNAPSHOTS, type FactorySetup } from '../fixtures/createastral/modFactoryRigs'
 import { AE2_SNAPSHOTS, ae2Sections, perRule, TR_SNAPSHOTS, trChecks } from '../fixtures/createastral/modPlant'
 import { TrBuild } from '../fixtures/techreborn/trBuild'
 import { TR_PLANTS } from '../fixtures/techreborn/trPlants'
 import type { CheckedRig } from './modStates'
-import { bookFor, flat, MOD_SUITES, packOf } from './modSuites'
+import { bookFor, factorySetup, flat, MOD_SUITES, packOf } from './modSuites'
 import { NodeFileSource } from './nodeFileSource'
 import { PLANT_AT } from './plantPack'
 import { rigPackFiles, type RigCheck, type RigPart } from './rigPack'
@@ -65,6 +66,14 @@ const UNSTABLE: readonly RegExp[] = [
 /** 鋳造台の冷える時間は、データパックが tick の始めに置くので、試験台より 1 tick 遅れて始まる */
 const loose = (c: RigCheck): RigCheck => ('value' in c && typeof c.value === 'number' && c.path === 'timer' && c.value > 0 ? { ...c, value: c.value, within: 1 } : c)
 
+/** 遊ぶ Modpack の設定・レシピ・Lithium で、試験台の期待値と違う動きになるもの。アプリは、どれも画面で知らせる */
+function changed(id: string, { lithium, makes }: FactorySetup, off: readonly string[]): boolean {
+  if (/^(press-|next-run$)/.test(id)) return !makes('ad_astra:compressing')
+  if (/^refine-/.test(id)) return !makes('ad_astra:fuel_conversion')
+  if (/^fill-(fire|void)/.test(id)) return off.some((k) => id.startsWith(`fill-${k}`))
+  return lithium && /^(pot-sides|(flopper|dopper)-(north|south|east|west))$/.test(id)
+}
+
 interface Section extends Omit<RigPart, 'number' | 'origin'> {
   readonly build: BlueprintFixture
 }
@@ -77,7 +86,8 @@ async function sections(pack: Modpack | null): Promise<{ readonly list: readonly
   const list: Section[] = []
   const inPack = (fx: BlueprintFixture): boolean => has(...new Set(fx.sortedBlocks().map((b) => b.state.id.namespace).filter((n) => n !== 'minecraft')))
 
-  for (const f of [...modFactories(), astralFactory()]) list.push({ id: `mods-${f.id}`, title: f.title, build: f.build, snapshots: SNAPSHOTS, checks: f.checks })
+  const setup = pack ? await factorySetup(pack) : null
+  for (const f of [...modFactories(setup ?? {}), astralFactory()]) list.push({ id: `mods-${f.id}`, title: f.title, build: f.build, snapshots: SNAPSHOTS, checks: f.checks })
   list.push(...ae2Sections().map((s): Section => ({ ...s, id: `ae2-${s.id}`, snapshots: AE2_SNAPSHOTS })))
   const values = await loadTrValues(pack)
   const book = pack && has('techreborn') ? await pack.recipeBook() : null
@@ -91,13 +101,15 @@ async function sections(pack: Modpack | null): Promise<{ readonly list: readonly
     list.push({ id: `techreborn-${p.id}`, title: `TechReborn：${p.title}`, build, snapshots: TR_SNAPSHOTS, checks: trChecks(machines) })
   }
 
+  const css = (await pack?.config(YT_CONFIG)) ?? ''
+  const off = (['fire', 'void'] as const).filter((k) => new RegExp(`allow-${k}:\\s*off`).test(css))
   for (const s of MOD_SUITES) {
     if (pack && !s.namespaces.some((n) => pack.hasNamespace(n))) continue
     const own = pack ? await bookFor(s, pack) : s.book
     const calcPack: CalcModpack = pack ? { hasNamespace: (ns) => pack.hasNamespace(ns), config: (p) => pack.config(p), recipeBook: () => Promise.resolve(own) } : packOf(own)
     const extra = s.extra as { readonly recipe?: Recipe | readonly Recipe[]; readonly worldPaths?: readonly string[] } | undefined
     for (const r of [extra?.recipe ?? []].flat() as readonly Recipe[]) recipes.set(r.id, r)
-    const rigs = flat(await s.rigs(calcPack, own)).filter((r) => !(r as { entities?: true }).entities && r.checks.some((c) => !('track' in c)))
+    const rigs = flat(await s.rigs(calcPack, own)).filter((r) => !(setup && changed(r.id, setup, off)) && !(r as { entities?: true }).entities && r.checks.some((c) => !('track' in c)))
     for (const r of perRule(rigs as readonly CheckedRig[], PER_RULE[s.name] ?? DEFAULT_PER_RULE)) {
       list.push({
         id: `${s.name}-${r.id}`,

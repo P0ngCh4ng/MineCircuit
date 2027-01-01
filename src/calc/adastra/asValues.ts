@@ -6,7 +6,7 @@ import { parseTomlSubset } from '../tomlSubset'
 
 export const AS_CONFIG = 'config/ad_astra.toml'
 
-const DEFAULTS = {
+export const AS_DEFAULTS = {
   'coalGenerator.maxEnergy': 9000,
   'coalGenerator.energyPerTick': 10,
   'compressor.maxEnergy': 9000,
@@ -37,7 +37,7 @@ const DEFAULTS = {
   'cryoFreezer.tankBuckets': 3,
 } as const
 
-export type AsKey = keyof typeof DEFAULTS
+export type AsKey = keyof typeof AS_DEFAULTS
 
 export interface AsValues {
   readonly get: (key: AsKey) => number
@@ -51,7 +51,7 @@ export async function loadAsValues(pack: CalcModpack | null): Promise<AsValues> 
   return {
     get(key) {
       const v = read.get(key)
-      return v === undefined || typeof v === 'string' ? DEFAULTS[key] : Number(v)
+      return v === undefined || typeof v === 'string' ? AS_DEFAULTS[key] : Number(v)
     },
     source: text === null ? 'builtin' : 'modpack',
     note: text === null ? `${AS_CONFIG} がないので、Ad Astra の内蔵の初期値を使った` : null,

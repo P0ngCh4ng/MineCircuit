@@ -2,7 +2,8 @@
 // shown はアプリの計算が出す値。checks はゲームの生データと比べる値で、数は shown の値から決まる。
 import { nbt, type NbtTag } from '../../../src/domain/nbt'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
-import { machine, pipe } from '../adastra/asRigs'
+import { AS_DEFAULTS } from '../../../src/calc/adastra/asValues'
+import { airUse, machine, pipe, type AsGet } from '../adastra/asRigs'
 import { AgBuild, port } from '../astralgenerators/agBuild'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 import { computerBlock, lootr, maker, parcel, reinforcedChest, trashCan } from '../containers/ctRigs'
@@ -26,6 +27,16 @@ export type ModCheck =
   | { readonly at: number; readonly pos: Vec3; readonly block: string }
 
 export type Shown = readonly [pos: Vec3, label: string, text: string]
+
+/** 遊ぶ Modpack で変わるもの */
+export interface FactorySetup {
+  /** Lithium があると、鍋の下のホッパーは料理を取り出さない（FD-POT-SIDES）。できた料理は鍋にたまる */
+  readonly lithium: boolean
+  /** Ad Astra の設定 */
+  readonly as: AsGet
+  /** その種類のレシピがあるか。ない機械は動かない */
+  readonly makes: (type: string) => boolean
+}
 
 export interface ModFactory {
   readonly id: string
@@ -112,7 +123,7 @@ const BOWL = 'minecraft:bowl'
 const COAL = 'minecraft:coal'
 
 /** 調理鍋 4 つとオーブン 3 つに材料を送り、料理を入れ物に集める */
-function kitchen(): ModFactory {
+function kitchen({ lithium }: FactorySetup): ModFactory {
   const fx = blueprintFixture()
   const meals: readonly (readonly [Slots, string])[] = [
     [{ 0: [`${FD}rice`, 40] }, 'counter'],
@@ -137,12 +148,15 @@ function kitchen(): ModFactory {
     hopper(fx, [x, 1, 5])
     store(fx, [x, 0, 5], ['fridge', 'counter', 'fruit_basket'][i]!, 27)
   })
+  /** 料理がたまる所と、その物の並び。Lithium があれば鍋の中 */
+  const served = (x: number, list: string): readonly [Vec3, string] => (lithium ? [[x, 2, 1], 'Inventory.Items'] : [[x, 1, 0], list])
   const meal = (i: number, item: string, perMinute: number): { readonly shown: readonly Shown[]; readonly checks: readonly ModCheck[] } => {
     const x = 1 + 3 * i
-    const [box, list] = [[x, 1, 0] as Vec3, i === 3 ? 'Items' : HANDLER]
+    const [box, list] = served(x, i === 3 ? 'Items' : HANDLER)
     return { shown: [[[x, 2, 1], '作る物', `${FD}${item}（材料は 4 回分）`], [[x, 2, 1], '速さ', `1 分に ${perMinute} 個（1 回 ${60 / perMinute} 秒）`]], checks: [makes(box, `${FD}${item}`, perMinute, 1, list)] }
   }
   const pots = [meal(0, 'cooked_rice', 12), meal(1, 'cooked_rice', 12), meal(3, 'beef_stew', 6)]
+  const [sauce, sauceList] = served(7, HANDLER)
   const roasted = ['minecraft:cooked_beef', 'minecraft:baked_potato', 'minecraft:cooked_cod']
   return {
     id: 'kitchen',
@@ -156,14 +170,14 @@ function kitchen(): ModFactory {
     checks: [
       ...pots.flatMap((p) => p.checks),
       // ホッパーの 60 個は 1 つめの枠だけに入る。2 つめの枠の 4 個で止まる
-      holds([7, 1, 0], `${FD}tomato_sauce`, 4, HANDLER),
+      holds(sauce, `${FD}tomato_sauce`, 4, sauceList),
       ...roasted.map((item, i) => makes([1 + 3 * i, 0, 5], item, 53.7, 9, HANDLER)),
     ],
   }
 }
 
 /** 石炭の発電機 3 台の電気で圧縮機 3 台を動かす。燃料と空気は別の区画で作る */
-function base(): ModFactory {
+function base({ as: get, makes: can }: FactorySetup): ModFactory {
   const fx = blueprintFixture()
   const line: readonly number[] = [1, 3, 5, 7, 9, 11]
   for (let x = 1; x <= 11; x++) pipe(fx, [x, 2, 2], 'steel_cable', { ...(x > 1 ? { west: 'true' } : {}), ...(x < 11 ? { east: 'true' } : {}), ...(line.includes(x) ? { north: 'true' } : {}) })
@@ -189,33 +203,36 @@ function base(): ModFactory {
   for (let x = 0; x <= 8; x++) for (let y = 0; y <= 5; y++) for (let z = 8; z <= 15; z++) if (x === 0 || y === 0 || z === 8 || x === 8 || y === 5 || z === 15) fx.place([x, y, z], x === 4 && y === 2 ? 'minecraft:glass' : STONE)
   machine(fx, [1, 1, 9], 'oxygen_distributor', { energy: 20_000, input: ['minecraft:water', 243_000], output: ['ad_astra:oxygen', 81_000] })
   const plates = [[7, 'PackageContents.realCount'], [9, 'PackageContents.realCount'], [11, 'items[0].amount']] as const
+  const air = airUse(get, 167)
+  const [presses, refines] = [can('ad_astra:compressing'), can('ad_astra:fuel_conversion')]
   const [REFINERY, FREEZER, LOADER, AIR]: Vec3[] = [[1, 2, 5], [4, 2, 5], [7, 3, 5], [1, 1, 9]]
   return {
     id: 'base',
     title: '月の基地：発電機 3 台・圧縮機 3 台・燃料・水・空気',
     build: fx,
     shown: [
-      ...[1, 3, 5].map((x): Shown => [[x, 2, 1], '発電', '10 E/t']),
-      ...plates.flatMap(([x]): Shown[] => [[[x, 2, 1], '作る物', 'ad_astra:iron_plate 1 個（minecraft:iron_ingot 1 個から）'], [[x, 2, 1], '速さ', '1 分に 5.94 回（1 回 10.1 秒）'], [[x, 2, 1], '使う電気', '10 E/t（足りる）']]),
-      [REFINERY!, '速さ', '1 秒に ad_astra:oil 200 mB から ad_astra:fuel 200 mB'],
+      ...[1, 3, 5].map((x): Shown => [[x, 2, 1], '発電', `${get('coalGenerator.energyPerTick')} E/t`]),
+      ...(presses ? plates : []).flatMap(([x]): Shown[] => [[[x, 2, 1], '作る物', 'ad_astra:iron_plate 1 個（minecraft:iron_ingot 1 個から）'], [[x, 2, 1], '速さ', '1 分に 5.94 回（1 回 10.1 秒）'], [[x, 2, 1], '使う電気', '10 E/t（足りる）']]),
+      ...(refines ? [[REFINERY!, '速さ', '1 秒に ad_astra:oil 200 mB から ad_astra:fuel 200 mB'] as const] : []),
       [FREEZER!, '速さ', '1 分に 44.44 個（1 個から ad_astra:cryo_fuel 2 mB）'],
       [[7, 2, 5], '速さ', '1 秒に 200 mB まで'],
       [AIR!, '酸素の入る広さ', '167 マス'],
-      [AIR!, '酸素を使う量', '1 秒に 0.74 mB'],
+      [AIR!, '酸素を使う量', `1 秒に ${Number(((air.oxygen * 20) / 81).toFixed(2))} mB`],
     ],
     checks: [
-      ...plates.map(([x, path]) => grows([x, 0, 1], path, 5.94)),
+      // レシピのない機械は、材料を減らさず、何も作らない
+      ...plates.map(([x, path]) => (presses ? grows([x, 0, 1], path, 5.94) : at(2, [x, 2, 1], 'Items[{Slot:1b}].Count', null))),
       // 圧縮機の電気は、減った分だけ電線から届く
       ...[7, 9, 11].map((x) => grows([x, 2, 1], 'energy', 0, 10)),
-      at(2, REFINERY!, 'outputFluid.fluid', 'ad_astra:fuel'),
-      at(2, REFINERY!, 'outputAmount', 243_000),
-      at(2, REFINERY!, 'inputAmount', 0),
+      ...(refines ? [at(2, REFINERY!, 'outputFluid.fluid', 'ad_astra:fuel')] : []),
+      at(2, REFINERY!, 'outputAmount', refines ? 243_000 : 0),
+      at(2, REFINERY!, 'inputAmount', refines ? 0 : 243_000),
       grows(FREEZER!, 'inputAmount', 44.44 * 162, 162),
       at(2, LOADER!, 'outputFluid.fluid', 'ad_astra:oxygen'),
       grows(LOADER!, 'outputAmount', 60 * 9.88 * 81),
       // 水は 20 秒までに全部、酸素になる。そのあとは、部屋で使う分だけ減る
       at(1, AIR!, 'inputAmount', 0),
-      grows(AIR!, 'outputAmount', -60 * 0.74 * 81),
+      grows(AIR!, 'outputAmount', -1200 * air.oxygen),
     ],
   }
 }
@@ -316,7 +333,7 @@ function astral(): ModFactory {
   for (const [pos, name, data] of ports) ag.block(pos, name, {}, { ...open, ...data })
   // 電気の出口の隣に、電気を受けるブロックを 2 つ置くと、ゲームで例外になる（AG-PORT-EXPORT）
   const assemblers: Vec3[] = [[5, 3, 1]]
-  for (const p of assemblers) ag.assembler(p, { 0: ['minecraft:bedrock', 64], 1: ['minecraft:bedrock', 64] }, ['minecraft:lava', 81_000])
+  for (const p of assemblers) ag.assembler(p, { 0: ['minecraft:end_portal_frame', 64], 1: ['minecraft:end_portal_frame', 64] }, ['minecraft:lava', 81_000])
 
   // かまどと鍋。下にホッパーを置くと、焼く前の材料も抜かれる（VN-PORTS）ので、できた物は中にためる
   const ovens: Vec3[] = [[1, 2, 7], [4, 2, 7]]
@@ -363,10 +380,13 @@ function astral(): ModFactory {
 /** Astral Generators の組立機のレシピ。1 回は 99 + 1 tick。ほかのレシピと重ならない物を使う */
 export const ASTRAL_RECIPE = {
   id: 'rigs:frame',
-  json: { type: 'astralgenerators:assembler', duration: 99, energy: 50, fluid_input: { fluid: 'minecraft:lava', amount: 100 }, item_inputs: [{ item: 'minecraft:bedrock', amount: 3 }], item_output: { item: 'minecraft:barrier', amount: 1 } },
+  json: { type: 'astralgenerators:assembler', duration: 99, energy: 50, fluid_input: { fluid: 'minecraft:lava', amount: 100 }, item_inputs: [{ item: 'minecraft:end_portal_frame', amount: 3 }], item_output: { item: 'minecraft:barrier', amount: 1 } },
 } as const
 
 /** クラウドで取り寄せた jar だけで動くもの */
-export const modFactories = (): ModFactory[] => [foundry(), kitchen(), base(), sorting()]
+export const modFactories = (setup: Partial<FactorySetup> = {}): ModFactory[] => {
+  const full: FactorySetup = { lithium: false, as: (key) => AS_DEFAULTS[key], makes: () => true, ...setup }
+  return [foundry(), kitchen(full), base(full), sorting()]
+}
 /** 実物の Create Astral が要るもの（公開の置き場所に jar がない Mod を使う） */
 export const astralFactory = astral
