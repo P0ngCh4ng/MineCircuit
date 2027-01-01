@@ -102,6 +102,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 0.5.1：`create:filter` そのものだけを通す（`ListFilterItemStack.test` が `FilterItemStack.test` に戻る。Fabric 0.5.1-f で確かめた）。
   - 6.0：`components` があれば、通さない一覧（`create:filter_items` があり `create:filter_items_blacklist` が true）なら何でも通し、ほかは何も通さない（`ListFilterItemStack.test` が `isBlacklist` を返す）。`components` がなければ 0.5.1 と同じ。
   - 1.18.2（0.5.1）：`tag.Items.Items` の各 `id`、`tag.Blacklist`。
+  - 1.20.1（6.0。#494）：書き方は 1.18.2 と同じ `tag`。`tag` があって中の物がなければ、通さない一覧なら何でも通し、ほかは何も通さない。`tag` がなければ `create:filter` そのものだけを通す。「NBT も比べる」では、付呪のある物も NBT が同じなら通す（`FilterItemStack.of` が `Enchantments` を消すのは、フィルターそのものの `tag` からだけ）。
   - 1.21.1（6.0）：`components` の `create:filter_items` の各 `item.id`、`create:filter_items_blacklist`。
 - 属性フィルター（`create:attribute_filter`）は下の `TP-FILTER-ATTRIBUTE`。ほかのフィルター（ID が `_filter` で終わるもの）は読めないので、何でも通すとして仮定に載せる。
 - 使う所：入れるファンネル（合わない物は受け取らない）、取り出すファンネル・押し出すベルトのファンネル（合う物だけを取り出す）、取り込むベルトのファンネル（ベルトの上もデポの上も。合わない物は下を通り過ぎる）、真鍮のトンネル（面ごと）、スマートシュート、機械アームの置く点の見積もり（`TP-ARM-FIRST-ITEM`）、デプロイヤーの手の物（`TP-DEPLOYER-HELD`）、ソー（`TP-SAW-FILTER`）とベイスン（`TP-BASIN-FILTER`）のレシピのできる物。
@@ -121,6 +122,9 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - NeoForge の data map（`data/neoforge/data_maps/item/furnace_fuels.json`・`compostables.json`）：`replace`（それまでの値を消す）、`values`（物の ID か `#タグ` → 値。値は `{ "burn_time": <数> }`・`{ "chance": <数> }` か数そのもの、`{ "value": …, "replace": … }` の形も読む）、`remove`（物の ID か `#タグ`、または `{ "key": … }`）。ファイルの順に、`replace` → `values` を書いた順 → `remove` を当てはめる（NeoForge の `DataMapLoader`）。タグは Modpack のアイテムのタグ（入れ子をたどったもの）で照らす。`neoforge:conditions` が書いてあるファイルや値は、当てはまるか分からないので、それが物に関わるなら決まらない。形が違うファイルは読まない（ゲームもそのファイルを使わない）。
   - NeoForge 自身の data map（NeoForge の jar にあり、Modpack の mods/ にはない）は、本体の燃料の表（`vanillaItems.ts`）と堆肥の表（`composter.ts`）を、最初のファイルとして使う（NeoForge 21.1 の `furnace_fuels.json`・`compostables.json` と同じ中身）。
   - 0.5.1 の `standard_trait` は、書いてある性質の名前のうち `StandardTraits` の順（`DUMMY`・`PLACEABLE`・`CONSUMABLE`・`FLUID_CONTAINER`・`ENCHANTED`・`MAX_ENCHANTED`・`RENAMED`・`DAMAGED`・`BADLY_DAMAGED`・`NOT_STACKABLE`・`EQUIPABLE`・`FURNACE_FUEL`・`WASHABLE`・`HAUNTABLE`・`CRUSHABLE`・`SMELTABLE`・`SMOKABLE`・`BLASTABLE`・`COMPOSTABLE`）で最初のものを使う（`readNBT`）。
+  - 1.20.1 の 6.0 の書き方（#494）：`tag.MatchedAttributes` の要素に、`attributeId`（1.21.1 の `type` と同じ名前）と、属性ごとの項目を書く（`ItemAttribute.saveStatic`）。項目は、`in_tag` が `tag`、`added_by` が `modId`、`has_enchant` が `enchantId`、`shulker_fill_level` が `level`、`has_color` が `color`（番号）、`has_fluid` が `fluidId`、`has_name` が `name`、`book_author` が `author`、`book_copy` が `generation`。属性が1つも読めなければ、0.5.1 と同じく、そのものだけを通す。
+    - 0.5.1 の書き方も読む（`AllItemAttributeLegacyDeserializers`）。ただし名前が変わった `color`・`shulker_level` は読まずに飛ばす（読むのは `has_color`・`shulker_fill_level`）。Forge 1.20.1 のサーバーで、飛ばすことを確かめた。
+    - 照らし方：物の NBT は 1.18.2 と同じ `tag` から読む。`added_by`・液体の入れ物は 6.0 と同じ（牛乳の液体は `minecraft:milk`）。色のタグは `forge:dyes/<色>`。絨毯と馬鎧は装備の物に入らない。
   - ほかの属性は下の表（#323）。
 - 物の NBT（#323）：属性の多くは物の NBT（1.18.2 は `tag`、1.21.1 は data component の `components`）で決まる。計算が物の NBT を知っているのは次の物だけ。
   - 設計図に保存された物：デプロイヤーの手の物（生データの `HeldItem`。手の物がフィルターに合うか。`TP-DEPLOYER-HELD`）。保存された NBT をそのまま読む。物の通り道は物の入口から始まるので、ベルト・デポ・入れ物に保存された物は運ばない。
@@ -305,7 +309,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 - 段のレシピの種類は `create:deploying`・`create:pressing`・`create:cutting`・`create:filling`（`IAssemblyRecipe` を持つもの）。ほかの種類の段があれば、ゲームは読み込みで失敗するので、組み立て工程ごと読まない。ほかの Mod が足した段の種類も読まない。途中の物か段がないものも読まない。
 - 段 i のレシピの ID は `<組み立て工程の ID>_step_<i>`（0 始まり）。段のレシピの1つ目の材料は、最初の段は「途中の物か、組み立て工程の材料」、ほかの段は「途中の物」に置き換わる（`SequencedRecipe.fromJson`）。
 - できる物の `chance` は重みで、ゲームは重みの合計で割った割合で1つを選ぶ（`rollResult`）。計算は割合を期待値として、できる物ごとに分けて流す。
-- 繰り返しを書いていなければ、0.5.1 は 5（`SequencedAssemblyRecipe` のコンストラクタ）、6.0 は 1（`optionalFieldOf("loops", 1)`）（`TP-VERSION`）。
+- 繰り返しを書いていなければ、1.20.1 までは 0.5.1 も 6.0 も 5（`SequencedAssemblyRecipe` のコンストラクタ）、1.21.1 の 6.0 は 1（`optionalFieldOf("loops", 1)`）（`TP-VERSION`。1.20.1 は #494）。
 - KubeJS のスクリプトでは `event.recipes.create.sequenced_assembly(できる物, 材料, [段のレシピ…])`（1.18 は `createSequencedAssembly`）に `.transitionalItem(…)`・`.loops(n)` を付ける。段には `event.recipes.create.deploying(…)` などで作ったレシピの値か、レシピの JSON を書く。できる物の確率は `Item.of(…).withChance(重み)`（1.21.1 は `CreateItem.of(物, 確率)`）。どの決まりで読むかは kubejs-create の版で決める（`TP-KJS-CREATE-VERSION`）。
 - `TP-KJS-SEQ` スクリプトの組み立て工程は、kubejs-create の版（`TP-KJS-CREATE-VERSION`）ごとに次のように読む。
   - **1802（1.18.2。確かめた）**：kubejs-create 1802 の `SequencedAssemblyRecipeJS.create` と同じにする（#324）。
@@ -509,6 +513,8 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   | --- | --- | --- | --- |
   | 1.18.2 | なし | すべてのレシピのファイルを1つの `HashMap` に読み（`SimpleJsonResourceReloadListener.prepare`）、その順に種類ごとの一覧を作る（`RecipeManager.apply`） | すべてのレシピのファイルの数 |
   | 1.18.2 | あり | KubeJS が `apply` を置き換え、すべてのレシピの `HashMap` から、種類ごとに新しい `HashMap` を作る（`RecipeManagerMixin`・`RecipeEventJS.post`） | その種類のレシピの数（スクリプトのあと） |
+  | 1.20.1 | なし。または、レシピのイベントを受け取るスクリプトがない | 1.18.2 のなしと同じ | すべてのレシピのファイルの数 |
+  | 1.20.1 | レシピのイベントを受け取るスクリプトがある | すべてのレシピの `HashMap` から、種類ごとに新しい `HashMap` を作る（KubeJS 2001 の `RecipeManagerMixin`・`RecipesEventJS.post`） | その種類のレシピの数（スクリプトのあと） |
   | 1.21.1 | なし | 1.18.2 のなしと同じ（フォルダは `recipe/`） | すべてのレシピのファイルの数 |
   | 1.21.1 | あり | KubeJS が、読んだ `HashMap` を空にしてレシピを入れ直し（`RecipesKubeEvent`）、そのあと本体が一覧を作る。空にしても表は小さくならない | ファイルの数と、スクリプトのあとの数（ファイルの数 − 消した数 + 足した数）の大きい方 |
 
@@ -522,7 +528,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - KubeJS がなくても、レシピのファイルの ID の一覧がない（保存した古い読み込みの結果）とき、選ぶレシピがその一覧にないとき。
   - KubeJS のスクリプトが ID を決めずに足したレシピ（アプリの ID は `TP-KJS-IDS`）。ゲームの ID は、1.18.2 では JSON の MD5 から作る（`UtilsJS.getUniqueId`・`JsonIO.getJsonHashBytes`。同じ中身なら起動が違っても同じ）。1.21.1 では、できる物の ID など、種類ごとに決めた項目から作り（`RecipeSchema.buildUniqueId`。なければ JSON から）、同じ ID がもうあれば `_2`・`_3` を付ける（`RecipesKubeEvent.takeId`）。並列に付けるので、できる物が同じレシピが2つ以上あると、どれに付くかが起動ごとに変わった（12 組のうち 11 組。選ばれるレシピは変わらなかった）。
   - 1.18.2 の KubeJS で、作業台のレシピ（読まない特別なレシピの種類も `minecraft:crafting` の同じ一覧に入るので、数が分からない）。
-  - KubeJS があって、スクリプトを動かしていない・動かせなかったとき。Minecraft の版が分からない・本体の jar を読めていないとき。1.18 と 1.21・1.21.1 のほかの版（調べていない）。
+  - KubeJS があって、スクリプトを動かしていない・動かせなかったとき。Minecraft の版が分からない・本体の jar を読めていないとき。1.18・1.20.1・1.21・1.21.1 のほかの版（調べていない）。
   - 順を決める値のないレシピの一覧（Modpack から作っていないもの）では、名前順にしたことだけを書く。
 - 数に入らないもの（ゲームと順がずれることがある）：選んでいないワールドのデータパック、読まない版の OpenLoader の分、ほかのデータパックを足す Mod の分、1.18.2 の KubeJS の種類ごとの数のうち読めずに捨てたレシピ、作り物の KubeJS が再現しない呼び出しで足し・消すレシピ。1.21.1 の KubeJS のスクリプトが、ファイルのレシピを消してから同じ ID で足し直したもの（ファイルのレシピとして扱う）。
 - 使う所：粉砕・石臼・プレス・扇風機・デプロイヤー（`TP-DEPLOYER-RECIPE`）・組み立て工程（`TP-SEQ-STEP`）・メカニカルクラフター（作業台、なければ `create:mechanical_crafting`）・アイテムドレイン・スパウト（`TP-SPOUT`）。
@@ -1622,7 +1628,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | 機械アームの点のベルト（`TP-ARM-POINT`） | 0.5.1-g まで、縦・横向きのベルトも点になる | 縦・横向きのベルトは点にならない |
 | 機械アームが入れ物から取る物（`TP-ARM-FIRST-ITEM`） | 最初の種類の物だけ（Fabric。Forge は枠を順に見る） | 置く先が受け取る物を、枠を順に探す |
 | コンポスター（`TP-BLOCK-COMPOSTER`） | 入れ物（Fabric API。Forge は入れ物にしない）。機械アームは骨粉を取り出せない。`level` 0 でも確率どおり（`TP-COMPOSTER-CHANCE`） | ファンネル・シュート・ホッパーは調べていない（同じとして扱う）。機械アームは下の面から骨粉を取り出せる。`level` 0 では必ず上がる |
-| 中の物のないリストフィルター（`TP-FILTER`） | `create:filter` そのものだけを通す | 通さない一覧なら何でも通し、ほかは何も通さない |
+| 中の物のないリストフィルター（`TP-FILTER`。1.20.1 は `tag`、1.21.1 は `components`） | `create:filter` そのものだけを通す | 通さない一覧なら何でも通し、ほかは何も通さない |
 | リストフィルターの NBT を比べる設定（`TP-FILTER`） | Fabric は 0.5.1-f まで、いつも無視する | 設定に従う（物の NBT が分からなければ通すとして仮定に載せる。#328） |
 | レシピのできる物の NBT（`TP-FILTER-ATTRIBUTE`） | Create のレシピの `nbt` | `components`（Create・本体のレシピ） |
 | 属性のない属性フィルター（`TP-FILTER-ATTRIBUTE`） | `create:attribute_filter` そのものだけを通す | `components` があれば、どれか1つなら何も通さず、ほかは何でも通す |
@@ -1634,7 +1640,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | クラフターの中の材料（`TP-CRAFTER-TAKE`） | 真下のホッパー・シュートなどが取り出す | 取り出せない |
 | デプロイヤーと、扇風機の焼く・燻すの `_manual_only` のレシピ（`TP-RECIPE-MANUAL-ONLY`） | 0.5.1-f まで使う。溶鉱炉のレシピは 0.5.1-i でも使う | 使わない |
 | ベイスンの出口の先のベイスン・ソーのフィルター（`TP-BASIN-SPOUT-FILTER`） | 0.5.1-g まで、合わない物を出さない | 照らさない |
-| 組み立て工程の繰り返しの初期値（`TP-SEQ-READ`） | 5 | 1 |
+| 組み立て工程の繰り返しの初期値（`TP-SEQ-READ`） | 5 | 1.20.1 は 5、1.21.1 は 1 |
 | 組み立て工程の途中の物の JSON（`TP-SEQ-READ`） | `transitionalItem`、できる物は `{ item, chance }` | `transitional_item`、できる物は `{ id, chance }` |
 | 醸造の組み合わせ（`TP-BREWING-MIX`） | Minecraft 1.18.2 の `PotionBrewing.bootStrap` | Minecraft 1.21.1 の `PotionBrewing.addVanillaMixes`（そよ風・浸食などが増える） |
 | 薬の液体の生データ（`TP-BREWING-FLUID`） | 液体の NBT の `Potion`・`Bottle` | `components` の `minecraft:potion_contents`・`create:potion_fluid_bottle_type` |

@@ -89,12 +89,26 @@ describe('gameRecipeOrder', () => {
     expect(ids(gameRecipeOrder(book(info, [], { scripts }), [a, b]))).toEqual(['pack:milling/b', 'pack:milling/a'])
   })
 
+  it('[TP-RECIPE-ORDER] 1.20.1 の KubeJS は、レシピのイベントを受け取るスクリプトがあるときだけ、種類ごとの表を作り直す', () => {
+    const all = Array.from({ length: 1000 }, (_, i) => `x:r${i}`)
+    const info: RecipeOrderInfo = { minecraft: '1.20.1', kubejs: true, files: 1002, ids: [...all, a.id, b.id] }
+    const scripts = { files: 1, added: 0, removed: 0, replaced: 0, unsupported: [], errors: [], failed: null }
+    // レシピのファイル全部の表（KubeJS なしと同じ）
+    const files = ['pack:milling/b', 'pack:milling/a']
+    expect(ids(gameRecipeOrder(book({ ...info, kubejs: false }), [a, b]))).toEqual(files)
+    expect(ids(gameRecipeOrder(book(info), [a, b]))).toEqual(files)
+    expect(ids(gameRecipeOrder(book(info, [], { scripts }), [a, b]))).toEqual(files)
+    // 種類ごとの表
+    expect(ids(gameRecipeOrder(book(info, [a, b], { scripts: { ...scripts, recipeHandlers: 1 } }), [b, a]))).toEqual(['pack:milling/a', 'pack:milling/b'])
+    expect(gameRecipeOrder(book(info, [a, b], { scriptsChangeRecipes: true }), [a, b]).known).toBe(false)
+  })
+
   it('[TP-RECIPE-ORDER] 順が分からなければ名前順にして、理由を付ける', () => {
     const reason = (info: RecipeOrderInfo, list: ProcessingRecipe[], extra: Partial<RecipeBook> = {}) =>
       gameRecipeOrder(book(info, [], extra), list).reason
     expect(reason({ minecraft: null, kubejs: false, files: 10 }, [a, b])).toBe('Minecraft の版が分からない')
     expect(reason(v118(null), [a, b])).toBe('Minecraft 本体の jar を読めていないので、レシピの数が分からない')
-    expect(reason({ minecraft: '1.20.1', kubejs: false, files: 10 }, [a, b])).toBe('Minecraft 1.20.1 の順は調べていない')
+    expect(reason({ minecraft: '1.20.4', kubejs: false, files: 10 }, [a, b])).toBe('Minecraft 1.20.4 の順は調べていない')
     expect(reason({ minecraft: '1.21.4', kubejs: false, files: 10 }, [a, b])).toBe('Minecraft 1.21.4 の順は調べていない')
     expect(reason({ minecraft: '2.0', kubejs: false, files: 10 }, [a, b])).toBe('Minecraft 2.0 の順は調べていない')
     expect(reason(v118(10, true), [a, b], { scriptsChangeRecipes: true })).toBe('KubeJS のスクリプトを動かしていないので、レシピの数が分からない')
@@ -259,7 +273,7 @@ describe('起動ごとに変わりうる順（TP-RECIPE-VARIES）', () => {
   })
 
   it('一覧の作り方を調べてある版', () => {
-    expect(['1.18.2', '1.21', '1.21.1', '1.21.2', '1.20.1', '2.18', null, undefined].map(recipeTableVersion)).toEqual(['1.18', '1.21.1', '1.21.1', null, null, null, null, null])
+    expect(['1.18.2', '1.21', '1.21.1', '1.21.2', '1.20.1', '2.18', null, undefined].map(recipeTableVersion)).toEqual(['1.18', '1.21.1', '1.21.1', null, '1.20.1', null, null, null])
   })
 
   it('[TP-RECIPE-VARIES] 問題：できる物が違うときだけ、同じ機械・同じ材料で1つ。できる物の書き方', () => {

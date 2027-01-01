@@ -120,6 +120,19 @@ describe('フィルター（#253）', () => {
     expect(testFilter(legacy, { id: 'minecraft:paper', stack: stack('minecraft:paper') })).toEqual({ pass: true, unknown: null })
   })
 
+  it('[TP-FILTER] 1.20.1 の 6.0：中の物のない一覧は何も通さず、通さない一覧なら何でも通す。付呪のある物も、NBT が同じなら通す', () => {
+    const six = { ...createTags(null), listFilterNbt: true, sixTagFilters: true }
+    const pass = (filter: NbtCompound, item: Parameters<typeof testFilter>[1]) => testFilter(filter, item, six).pass
+    expect(['create:filter', 'minecraft:dirt'].map((id) => pass(listFilter([], false), id))).toEqual([false, false])
+    expect(['create:filter', 'minecraft:dirt'].map((id) => pass(listFilter([], true), id))).toEqual([true, true])
+    // 設定していないフィルターは、そのものだけを通す
+    expect(['create:filter', 'minecraft:dirt'].map((id) => pass(stack('create:filter'), id))).toEqual([true, false])
+    const sword = stack('minecraft:diamond_sword', nbt.compound({ Enchantments: nbt.list('compound', [nbt.compound({ id: nbt.string('minecraft:sharpness'), lvl: nbt.short(1) })]) }))
+    const list = stack('create:filter', nbt.compound({ RespectNBT: nbt.byte(1), Items: nbt.compound({ Items: nbt.list('compound', [sword]) }) }))
+    expect(pass(list, { id: 'minecraft:diamond_sword', stack: sword })).toBe(true)
+    expect(pass(list, { id: 'minecraft:diamond_sword', stack: stack('minecraft:diamond_sword') })).toBe(false)
+  })
+
   it('[TP-FILTER] 0.5.1-g から、1.18.2 のリストフィルターも RespectNBT なら NBT を比べる。中の物の付呪は消して比べる', () => {
     const facts = { item: () => null, listFilterNbt: true }
     const list = (inner: NbtCompound, respect?: boolean) =>

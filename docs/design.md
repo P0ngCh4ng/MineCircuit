@@ -291,7 +291,7 @@ class Modpack {
 
 共通のタグ（`c:ingots/iron`・`forge:ingots/iron`）に本体の物を入れているのは、NeoForge・Forge の jar。mods/ にはなく、ゲームのフォルダの `libraries/` にある（`io/modpack/loaderJar.ts`）。読まないと、このタグを材料にするレシピ（Create の鉄のインゴットのプレスなど）が、本体の物に当たらない（#376）。
 
-- 場所：`libraries/net/neoforged/neoforge/<版>/neoforge-<版>-universal.jar`、`libraries/net/minecraftforge/forge/<Minecraft の版>-<版>/forge-<同じ>-universal.jar`。
+- 場所：`libraries/net/neoforged/neoforge/<版>/neoforge-<版>-universal.jar`、`libraries/net/minecraftforge/forge/<Minecraft の版>-<版>/forge-<同じ>-universal.jar`。Minecraft 1.20.1 の NeoForge は `libraries/net/neoforged/forge/` の下で、名前は Forge と同じ（#494）。
 - 探す順は本体の jar と同じ。版は `minecraftinstance.json` の `baseModLoader.name`、なければ、Minecraft の版に合う中でいちばん新しいもの。
 - 使うのはレシピとタグだけ。優先度は本体の jar の次に低い。Mod の一覧・namespace・翻訳・資産には足さない。NeoForge の data map は内蔵の表を使う（docs/create-throughput.md「物のデータ」）。
 - 見つからなくてもエラーにはしない。Fabric の共通のタグは Fabric API の jar（mods/）にあるので、探さない。

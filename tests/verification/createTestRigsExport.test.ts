@@ -17,9 +17,11 @@ import type { VirtualPort } from '../../src/calc/virtualPort'
 import type { Blueprint } from '../../src/domain/blueprint'
 import type { Vec3 } from '../../src/domain/vec3'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
+import { packLoader } from '../../src/io/modpack/loaderJar'
 import type { Modpack } from '../../src/io/modpack/modpack'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { RIG_DATA_VERSION, TEST_RIGS, type TestRig } from '../fixtures/create/testRigs'
+import { forgeFluids } from '../fixtures/create/forgeFluids'
 import { rigConfigFiles, type RigConfigPlace } from '../fixtures/create/rigConfig'
 import { rigPackFiles, RIG_PACK } from '../fixtures/create/rigRecipes'
 import { expectedBlocks, type ExpectedBlock } from './expectedBlocks'
@@ -221,6 +223,7 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
     const expected: ExpectedRig[] = []
     for (const rig of TEST_RIGS) {
       const fx = rig.build(dataVersion)
+      if (dataVersion === DATA_VERSION_1_20_1 && packLoader(pack?.mods ?? []) === 'forge') fx.mapNbt(forgeFluids)
       writeFileSync(join(OUT, `${rig.id}.nbt`), await fx.toNbtBytes())
       const bp = fx.dataVersion(dataVersion).toBlueprint()
       const result = await (rig.calc ?? runCreateStress)(bp, { pack, ports: [...(rig.ports ?? [])], mode: 'saved' })

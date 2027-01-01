@@ -47,6 +47,9 @@ export interface TestRig {
 /** 試験台の DataVersion（1.18.2） */
 export const RIG_DATA_VERSION = 2975
 
+/** 物の中身を `components` に書く版（1.20.5 から）か。それより前は `tag` */
+export const usesComponents = (dataVersion: number): boolean => dataVersion >= 3837
+
 export const W = { waterlogged: 'false' }
 
 export function motor(rpm: number): RawNbt {

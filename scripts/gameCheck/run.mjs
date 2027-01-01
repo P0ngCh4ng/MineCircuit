@@ -213,7 +213,7 @@ try {
   })
   await flush()
   await settle(1)
-  for (const [i, { rig: r }] of placements.entries()) for (const command of prepareCommands(r.id, rigOrigin(i), modern)) send(command)
+  for (const [i, { rig: r }] of placements.entries()) for (const command of prepareCommands(r.id, rigOrigin(i), modern, setup.loader)) send(command)
   await flush()
   await settle(settleSeconds)
   // 置いただけでは動かない試験台の操作（ハンドルを回す・風車を組み立てる）。何番目の操作かをそろえて、全部の試験台で同時に行う

@@ -78,12 +78,12 @@ function listOf(tag, key) {
 
 /**
  * ベイスンの出口のタンクの液体（'液体 minecraft:lava'。薬は '液体 create:potion minecraft:awkward regular'）。
- * 物と同じ並びに入れて比べる。1.18.2 の Fabric は Variant に fluid と tag、1.21.1 は Fluid に id と components を書く
+ * 物と同じ並びに入れて比べる。1.18.2 の Fabric は Variant に fluid と tag、1.20.1 の Forge は FluidName と Tag、1.21.1 は Fluid に id と components を書く
  */
 export function madeFluidsIn(tag) {
   const tanks = listOf(tag, 'OutputTanks').split('TankContent: ').slice(1)
   const fluids = tanks.flatMap((t) => {
-    const id = /Variant: \{fluid: "([^"]+)"/.exec(t)?.[1] ?? /[{ ]id: "([^"]+)"/.exec(t)?.[1]
+    const id = /(?:Variant: \{fluid|FluidName): "([^"]+)"/.exec(t)?.[1] ?? /[{ ]id: "([^"]+)"/.exec(t)?.[1]
     if (!id || id === 'minecraft:empty') return []
     const potion = /[Pp]otion: "([^"]+)"/.exec(t)?.[1]
     const bottle = /(?:Bottle|"create:potion_fluid_bottle_type"): "([^"]+)"/.exec(t)?.[1]

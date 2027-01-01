@@ -177,7 +177,7 @@ export class FakeKubeJs {
   /** 登録の手がかり。読めない jar があるとき・渡されないときは null */
   private readonly registry: RegistrySets | null
   private readonly unsupported = new Map<string, number>()
-  private readonly recipeHandlers: Handler[] = []
+  readonly recipeHandlers: Handler[] = []
   /** タグのイベント。kind はタグの種類 */
   private readonly tagHandlers: (Handler & { readonly kind: TagKind })[] = []
   /** いま動かしているファイル（ID を作るのとエラーの場所に使う） */

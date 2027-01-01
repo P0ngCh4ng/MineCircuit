@@ -3,7 +3,6 @@
 // （`SequencedAssemblyRecipe.getRecipe`）。何段目まで済んだかは、物の区別（itemVariant.ts の `seq:<レシピ ID>:<段>`）で持つ。
 
 import type { CraftingIngredient, ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
-import type { CreateVersion } from './createVersion'
 import { recipesOfKind, recipeTypeId } from './createRecipeTypes'
 import { ingredientAccepts } from './machineRecipes'
 import { parseSeqVariant, seqVariant } from './itemVariant'
@@ -11,9 +10,6 @@ import { gameRecipeOrder, orderChoiceText } from '../recipeOrder'
 
 /** 工程の段に使えるレシピの種類（`IAssemblyRecipe` を持つもの） */
 export type SeqStepKind = 'deploying' | 'pressing' | 'cutting' | 'filling'
-
-/** 繰り返しの数（`loops`）を書いていないとき。0.5.1 は 5（コンストラクタ）、6.0 は 1（`optionalFieldOf("loops", 1)`）（TP-SEQ-READ） */
-const DEFAULT_LOOPS: Readonly<Record<CreateVersion, number>> = { '0.5.1': 5, '6.0': 1 }
 
 /** 工程の段1つ（機械が使うもの） */
 export interface SeqStep {
@@ -36,9 +32,9 @@ export interface SeqStep {
   readonly varies: readonly ProcessingRecipe[]
 }
 
-/** 繰り返しの数 */
-export function assemblyLoops(assembly: ProcessingRecipe, version: CreateVersion): number {
-  return assembly.loops ?? DEFAULT_LOOPS[version]
+/** 繰り返しの数。書いていなければ defaultLoops（createVersion.ts の defaultLoopsOf） */
+export function assemblyLoops(assembly: ProcessingRecipe, defaultLoops: number): number {
+  return assembly.loops ?? defaultLoops
 }
 
 /** 計算に使える組み立て工程（途中の物と段がそろったもの。スクリプトで `.transitionalItem(…)` を付けなかったものは使わない） */
@@ -82,7 +78,7 @@ export function sequencedStep(
   variant: string | undefined,
   kind: SeqStepKind,
   book: RecipeBook | null,
-  version: CreateVersion,
+  defaultLoops: number,
   matches?: (stepRecipe: ProcessingRecipe, first: CraftingIngredient) => boolean,
 ): SeqStep | null {
   if (!book) return null
@@ -111,7 +107,7 @@ export function sequencedStep(
       : null
   // 段を進める（advance）。(済んだ段 + 1) ÷ 段の数（切り捨て）が繰り返しの数に届けば、できる物を重みで選ぶ
   const next = step + 1
-  const done = Math.floor(next / a.sequence.length) >= assemblyLoops(a.recipe, version)
+  const done = Math.floor(next / a.sequence.length) >= assemblyLoops(a.recipe, defaultLoops)
   const results: RecipeResult[] = done ? a.recipe.results : [{ item: a.transit, count: 1, chance: 1 }]
   return {
     assembly: a.recipe,

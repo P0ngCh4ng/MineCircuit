@@ -40,7 +40,7 @@
     "title": "Create 6（Forge 1.20.1）",
     "minecraft": "1.20.1",
     "loader": "forge",
-    "loaderVersion": "47.1.",
+    "loaderVersion": "47.4.",
     "java": 17,
     "mods": {
       "create": "mc1.20.1-6.0.8",
