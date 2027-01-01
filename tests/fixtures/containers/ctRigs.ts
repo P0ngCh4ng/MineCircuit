@@ -1,13 +1,22 @@
 // 入れ物の Mod の試験台（docs/containers.md「ゲームと比べる」）。期待値の数と受け取るかは、アプリの計算から作る。
 import { nbt, type NbtCompound, type NbtTag } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
-import { findContainers, packageRoute, readPackage, type TableConfig } from '../../../src/calc/containers/ctContainers'
+import { findContainers, forgetsItems, packageRoute, readPackage, type TableConfig } from '../../../src/calc/containers/ctContainers'
+import { readTrashCan, trashAccepts } from '../../../src/calc/containers/ctTrash'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 
 /** 置いてから、生データを写す tick。ホッパーは 8 tick に 1 個動かすので、5 個なら動き終わる */
-export const SNAPSHOTS = [200] as const
+export const SNAPSHOTS = [200, 260] as const
 
-export interface CtCheck {
+export type CtCheck = CtValue | CtChange
+export interface CtChange {
+  readonly from: number
+  readonly to: number
+  readonly pos: Vec3
+  readonly path: string
+  readonly change: number
+}
+export interface CtValue {
   readonly at: number
   readonly pos: Vec3
   readonly path: string
@@ -138,6 +147,131 @@ function tableRigs(config: TableConfig): CtRig[] {
   ]
 }
 
+const EAST: Vec3 = [2, 2, 1]
+const WEST: Vec3 = [0, 2, 1]
+const FULL = 81000
+/** ごみ箱。data は設定（絞り込みと上限） */
+export const trashCan = (fx: BlueprintFixture, pos: Vec3, kind: string, data: Record<string, NbtTag> = {}): BlueprintFixture =>
+  fx.place(pos, `trashcans:${kind}_trash_can`, { waterlogged: 'false' }, nbt.compound({ id: nbt.string(`trashcans:${kind}_trash_can_tile`), data: nbt.compound(data) }))
+export const itemFilter = (only: boolean, ...ids: string[]): Record<string, NbtTag> => ({
+  ...Object.fromEntries(ids.map((id, i) => [`itemFilter${i}`, stack([id, 1])])),
+  itemFilterWhitelist: nbt.byte(only ? 1 : 0),
+})
+export const fluidFilter = (only: boolean, ...ids: string[]): Record<string, NbtTag> => ({
+  ...Object.fromEntries(ids.map((fluid, i) => [`liquidFilter${i}`, nbt.compound({ id: nbt.string('fluid'), filter: nbt.compound({ fluid: nbt.string(fluid) }) })])),
+  liquidFilterWhitelist: nbt.byte(only ? 1 : 0),
+})
+/** 液体タンクからポンプで east のブロックへ水を送る */
+export const pumped = (fx: BlueprintFixture): BlueprintFixture =>
+  fx
+    .place(WEST, 'create:fluid_tank', { bottom: 'true', top: 'true', shape: 'window', light_level: '0' }, nbt.compound({ id: nbt.string('create:fluid_tank'), Size: nbt.int(1), Height: nbt.int(1), TankContent: nbt.compound({ Variant: nbt.compound({ fluid: nbt.string('minecraft:water') }), Amount: nbt.long(BigInt(FULL)) }) }))
+    .place(AT, 'create:mechanical_pump', { facing: 'east', waterlogged: 'false' }, nbt.compound({ id: nbt.string('create:mechanical_pump') }))
+    .place([1, 2, 2], 'create:cogwheel', { axis: 'x', waterlogged: 'false' }, nbt.compound({ id: nbt.string('create:simple_kinetic') }))
+    .place([0, 2, 2], 'create:creative_motor', { facing: 'east', waterlogged: 'false' }, nbt.compound({ id: nbt.string('create:creative_motor'), ScrollValue: nbt.int(-256) }))
+
+function trashRigs(): CtRig[] {
+  const item = (id: string, kind: string, data: Record<string, NbtTag>, given = STONE): CtRig => {
+    const fx = trashCan(fresh(), AT, kind, data)
+    const can = readTrashCan(`trashcans:${kind}_trash_can`, fx.toBlueprint().blockEntityAt(AT))!
+    const gone = can.items !== null && trashAccepts(can.items, given)
+    return rig(`trash-${id}`, ['CT-TRASH', 'CT-TRASH-FILTER'], hopper(fx, UP, [given, 5]), first(UP, gone ? 0 : 5))
+  }
+  const fluid = (id: string, kind: string, data: Record<string, NbtTag>): CtRig => {
+    const fx = pumped(trashCan(fresh(), EAST, kind, data))
+    const can = readTrashCan(`trashcans:${kind}_trash_can`, fx.toBlueprint().blockEntityAt(EAST))!
+    const gone = can.fluids !== null && trashAccepts(can.fluids, 'minecraft:water')
+    return rig(`trash-${id}`, ['CT-TRASH', 'CT-TRASH-FILTER'], fx, check(WEST, 'TankContent.Amount', gone ? 0 : FULL))
+  }
+  const energy = (id: string, kind: string, data: Record<string, NbtTag>): CtRig => {
+    const fx = trashCan(fresh(), AT, kind, data).place(UP, 'ad_astra:coal_generator', { facing: 'north', lit: 'false' }, nbt.compound({ id: nbt.string('ad_astra:coal_generator'), energy: nbt.long(2000n) }))
+    const limit = readTrashCan(`trashcans:${kind}_trash_can`, fx.toBlueprint().blockEntityAt(AT))!.energy
+    // 上限があると、1 tick に上限の分だけ減る
+    return { id: `trash-${id}`, rules: ['CT-TRASH', 'CT-TRASH-LIMIT'], build: fx, checks: limit === null ? [check(UP, 'energy', 2000)] : limit === Infinity ? [check(UP, 'energy', 0)] : [{ from: 0, to: 1, pos: UP, path: 'energy', change: -limit * (SNAPSHOTS[1] - SNAPSHOTS[0]) }] }
+  }
+  const limit = (on: boolean, n?: number): Record<string, NbtTag> => ({ useEnergyLimit: nbt.byte(on ? 1 : 0), ...(n === undefined ? {} : { energyLimit: nbt.int(n) }) })
+  return [
+    item('item', 'item', {}),
+    item('ultimate', 'ultimate', {}),
+    item('item-into-liquid', 'liquid', {}),
+    item('item-into-energy', 'energy', {}),
+    item('except', 'item', itemFilter(false, STONE)),
+    item('except-other', 'item', itemFilter(false, STONE), DIRT),
+    item('only', 'item', itemFilter(true, STONE)),
+    item('only-other', 'item', itemFilter(true, STONE), DIRT),
+    item('only-empty', 'item', itemFilter(true)),
+    item('only-tagged', 'ultimate', { ...itemFilter(true), itemFilter0: stack([STONE, 1, NAMED]) }),
+    rig('trash-out', ['CT-TRASH'], hopper(hopper(trashCan(fresh(), AT, 'item'), UP, [STONE, 5]), DOWN), first(UP, 0), first(DOWN, 0)),
+    fluid('liquid', 'liquid', {}),
+    fluid('liquid-ultimate', 'ultimate', {}),
+    fluid('liquid-except', 'liquid', fluidFilter(false, 'minecraft:water')),
+    fluid('liquid-except-other', 'liquid', fluidFilter(false, 'minecraft:lava')),
+    fluid('liquid-only', 'ultimate', fluidFilter(true, 'minecraft:water')),
+    fluid('liquid-only-other', 'liquid', fluidFilter(true, 'minecraft:lava')),
+    energy('energy', 'energy', {}),
+    energy('energy-ultimate', 'ultimate', {}),
+    energy('energy-into-item', 'item', {}),
+    energy('energy-limit', 'energy', limit(true, 3)),
+    energy('energy-limit-off', 'energy', limit(false, 3)),
+  ]
+}
+
+const LOOT = 'minecraft:chests/simple_dungeon'
+const LOOTR_ENTITY: Readonly<Record<string, string>> = { lootr_trapped_chest: 'special_trapped_loot_chest' }
+export const lootr = (fx: BlueprintFixture, pos: Vec3, name: string, items: Readonly<Record<number, ItemSpec>> = {}, table = false): BlueprintFixture => {
+  const props: Record<string, string> = name === 'lootr_barrel' ? { facing: 'up', open: 'false' } : name === 'lootr_shulker' ? { facing: 'up' } : { facing: 'north', type: 'single', waterlogged: 'false' }
+  return fx.place(pos, `lootr:${name}`, props, nbt.compound({ id: nbt.string(`lootr:${LOOTR_ENTITY[name] ?? name.replace('lootr_', 'special_loot_')}`), Items: list(items), ...(table ? { LootTable: nbt.string(LOOT) } : {}) }))
+}
+
+function lootrRigs(): CtRig[] {
+  const size = findContainers(lootr(fresh(), AT, 'lootr_chest').toBlueprint(), { rows: 2, open: true, intoGrid: false, fromPack: false })[0]!.size
+  const kinds = ['lootr_chest', 'lootr_trapped_chest', 'lootr_barrel', 'lootr_shulker', 'lootr_inventory']
+  const vanilla: readonly (readonly [string, Record<string, string>, string])[] = [
+    ['chest', { facing: 'north', type: 'single', waterlogged: 'false' }, 'special_loot_chest'],
+    ['trapped_chest', { facing: 'north', type: 'single', waterlogged: 'false' }, 'special_trapped_loot_chest'],
+    ['barrel', { facing: 'up', open: 'false' }, 'special_loot_barrel'],
+    ['shulker_box', { facing: 'up' }, 'special_loot_shulker'],
+  ]
+  return [
+    ...kinds.flatMap((k) => [
+      rig(`lootr-${k}-in`, ['CT-LOOTR', 'CT-LOOTR-FORGET'], hopper(lootr(fresh(), AT, k), UP, [STONE, 5]), slotIs(AT, 0, forgetsItems(`lootr:${k}`) ? 0 : 5), first(UP, 0)),
+      rig(`lootr-${k}-through`, ['CT-LOOTR'], hopper(hopper(lootr(fresh(), AT, k), UP, [STONE, 5]), DOWN), first(DOWN, 5)),
+      rig(`lootr-${k}-last`, ['CT-LOOTR', 'CT-LOOTR-FORGET'], hopper(lootr(fresh(), AT, k, { [size - 1]: [STONE, 5], [size]: [DIRT, 5] }), DOWN), first(DOWN, forgetsItems(`lootr:${k}`) ? 0 : 5)),
+      rig(`lootr-${k}-table`, ['CT-LOOTR-LOOT'], hopper(lootr(fresh(), AT, k, {}, true), DOWN), first(DOWN, 0), check(AT, 'LootTable', LOOT)),
+    ]),
+    ...vanilla.map(([name, props, to]) =>
+      rig(`lootr-convert-${name}`, ['CT-LOOTR-CONVERT'], hopper(fresh().place(AT, `minecraft:${name}`, props, nbt.compound({ id: nbt.string(`minecraft:${name}`), LootTable: nbt.string(LOOT) })), DOWN), check(AT, 'id', `lootr:${to}`), first(DOWN, 0)),
+    ),
+  ]
+}
+
+export const computerBlock = (fx: BlueprintFixture, pos: Vec3, name: string, items: Readonly<Record<number, ItemSpec>> = {}): BlueprintFixture =>
+  name === 'printer'
+    ? fx.place(pos, 'computercraft:printer', { bottom: 'false', facing: 'north', top: 'false' }, nbt.compound({ id: nbt.string('computercraft:printer'), Items: list(items) }))
+    : name === 'disk_drive'
+      ? fx.place(pos, 'computercraft:disk_drive', { facing: 'north', state: items[0] ? 'invalid' : 'empty' }, nbt.compound({ id: nbt.string('computercraft:disk_drive'), ...(items[0] ? { Item: stack(items[0]) } : {}) }))
+      : fx.place(pos, `computercraft:${name}`, { facing: 'north', waterlogged: 'false' }, nbt.compound({ id: nbt.string(`computercraft:${name}`), Items: list(items) }))
+
+function computerRigs(): CtRig[] {
+  const INK = 'minecraft:black_dye'
+  const PAPER = 'minecraft:paper'
+  const into = (name: string, pos: Vec3, item: string, facing: string) => hopper(computerBlock(fresh(), AT, name), pos, [item, 5], facing)
+  return [
+    rig('printer-top-paper', ['CT-CC-PRINTER'], into('printer', UP, PAPER, 'down'), slotIs(AT, 1, 5), first(UP, 0)),
+    rig('printer-top-ink', ['CT-CC-PRINTER'], into('printer', UP, INK, 'down'), slotIs(AT, 0, 0), first(UP, 5)),
+    rig('printer-top-other', ['CT-CC-PRINTER'], into('printer', UP, STONE, 'down'), first(UP, 5)),
+    rig('printer-side-ink', ['CT-CC-PRINTER'], into('printer', SIDE, INK, 'west'), slotIs(AT, 0, 5), first(SIDE, 0)),
+    rig('printer-side-paper', ['CT-CC-PRINTER'], into('printer', SIDE, PAPER, 'west'), first(SIDE, 5)),
+    rig('printer-out', ['CT-CC-PRINTER'], hopper(computerBlock(fresh(), AT, 'printer', { 0: [INK, 4], 1: [PAPER, 4], 12: ['computercraft:printed_page', 1] }), DOWN), first(DOWN, 1), slotIs(AT, 0, 4), slotIs(AT, 1, 4)),
+    ...['turtle_normal', 'turtle_advanced'].flatMap((t) => [
+      rig(`${t}-in`, ['CT-CC-TURTLE'], into(t, UP, STONE, 'down'), slotIs(AT, 0, 5)),
+      rig(`${t}-out`, ['CT-CC-TURTLE'], hopper(computerBlock(fresh(), AT, t, { 15: [STONE, 5], 16: [DIRT, 5] }), DOWN), first(DOWN, 5), check(DOWN, 'Items[0].id', STONE)),
+    ]),
+    rig('drive-in', ['CT-CC-DRIVE'], into('disk_drive', UP, STONE, 'down'), check(AT, 'Item.Count', 5), first(UP, 0)),
+    rig('drive-other', ['CT-CC-DRIVE'], hopper(computerBlock(fresh(), AT, 'disk_drive', { 0: [DIRT, 2] }), UP, [STONE, 5]), check(AT, 'Item.Count', 2), first(UP, 5)),
+    rig('drive-out', ['CT-CC-DRIVE'], hopper(computerBlock(fresh(), AT, 'disk_drive', { 0: [STONE, 5] }), DOWN), first(DOWN, 5)),
+  ]
+}
+
 export function containerRigs(config: TableConfig): CtRig[] {
-  return [...chestRigs(config), ...packageRigs(), ...makerRigs(), ...tableRigs(config)]
+  return [...chestRigs(config), ...packageRigs(), ...makerRigs(), ...tableRigs(config), ...trashRigs(), ...lootrRigs(), ...computerRigs()]
 }

@@ -50,13 +50,14 @@
 | Hephaestus（HP） | 27 | 25 | 0 | 2 | 0 |
 | Extractinator（EX） | 7 | 6 | 0 | 1 | 0 |
 | Extended Drawers（ED） | 14 | 14 | 0 | 0 | 0 |
-| 入れ物の Mod（CT） | 12 | 12 | 0 | 0 | 0 |
+| 入れ物の Mod（CT） | 22 | 22 | 0 | 0 | 0 |
 | 溶岩が固まる所（CG） | 11 | 11 | 0 | 0 | 0 |
 | Farmer's Delight（FD） | 16 | 16 | 0 | 0 | 0 |
 | Astral Additions（AA） | 11 | 11 | 0 | 0 | 0 |
 | Yttr（YT） | 32 | 32 | 0 | 0 | 0 |
 | Ad Astra（AS） | 29 | 29 | 0 | 0 | 0 |
-| 合計 | 565 | 561 | 0 | 4 | 57 |
+| Cooking for Blockheads（CB） | 12 | 11 | 0 | 1 | 0 |
+| 合計 | 587 | 582 | 0 | 5 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -261,6 +262,11 @@ TypeScript の構文木を読んで次を調べる。
 | Astral Additions | [ethanicusss/AstralAdditions](https://github.com/ethanicusss/AstralAdditions) | commit `cdde321`（1.5.3。CC0-1.0） |
 | Yttr | [exa/Yttr](https://git.sleeping.town/exa/Yttr) の 1.19.2 | commit `ecbf8c0`（8.19）。コード（`src/main/java`。MIT）だけを読む。画像とデータ、1.18.2 のソースは All Rights Reserved なので読まない |
 | Ad Astra | [terrarium-earth/ad-astra](https://github.com/terrarium-earth/ad-astra) の `1.18.x` | commit `af1d414`（1.0.10。MIT） |
+| Trash Cans | [SuperMartijn642/TrashCans](https://github.com/SuperMartijn642/TrashCans) の `fabric-1.18` | commit `69fbb49`（1.1.3.1。All Rights Reserved。利用者が今回だけ読むことを許可した） |
+| Lootr | [LootrMinecraft/Lootr](https://github.com/LootrMinecraft/Lootr) の `fabric-1.18` | commit `cc70613`（0.3.28.65。MIT） |
+| CC: Restitched | [cc-tweaked/cc-restitched](https://github.com/cc-tweaked/cc-restitched) の `mc-1.18.x/stable` | commit `69a2c28`（1.100.8。ComputerCraft Public License。利用者が今回だけ読むことを許可した） |
+| Cooking for Blockheads | [TwelveIterationMods/CookingForBlockheads](https://github.com/TwelveIterationMods/CookingForBlockheads) の `1.18.x` | commit `43ece2b`（12.2.2。All Rights Reserved。利用者が今回だけ読むことを許可した） |
+| FTB Quests | [FTBTeam/FTB-Quests](https://github.com/FTBTeam/FTB-Quests) の `1.18/main` | commit `432babe`（1802.3.16。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | Drink Beer | [lekavar/DrinkBeer](https://github.com/lekavar/DrinkBeer) の `1.17` | commit `0d34b54`（3.0.2。AGPL-3.0） |
 | Milk Lib | [TropheusJ/milk-lib](https://github.com/TropheusJ/milk-lib) の `1.18` ブランチ | commit `3e37af3` |
 | Catwalks Inc. | [Reoseah/catwalks-incorporated](https://github.com/Reoseah/catwalks-incorporated) のタグ `1.18.2` | commit `fc7f115`（1.3.0） |

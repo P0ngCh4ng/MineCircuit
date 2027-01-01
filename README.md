@@ -18,6 +18,7 @@
 - Astral Additions の圧縮装置が動くかと、できる物を計算する
 - Yttr の遠心分離機・シュート・ホッパー類・仕分け屋が動くかと、速さ、物の行き先を計算する
 - Ad Astra の電気が足りるか、液体のパイプの流れ、機械の速さと止まる理由、酸素の入る広さを計算する
+- Cooking for Blockheads のオーブンが動くかと速さ、調理台につながる台所のブロックを計算する
 - 溶岩が水などに触れて固まる所と、できるブロックの割合を計算する（Minecraft の決まりと CobbleGen の設定）
 
 計算の結果は、ゲームと違うことがある。規則は Mod のソースと jar から読み取ったもので、ゲームの中ではまだ確かめ終わっていない。推測で埋めた値は、計算の「仮定」に出る。
@@ -74,6 +75,8 @@ NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR 
   - Extractinator（[docs/extractinator.md](docs/extractinator.md)、`src/calc/extractinator/`・`src/io/modpack/recipes/extractinatorRecipes.ts`。#451）：[Extractinator](https://github.com/AlexNijjar/Extractinator) 2.0.1（`3bf4efc`。MIT License）のソースコードから、動く間隔・確率・レシピと生データの読み方を読み取って書き直したもの。
   - Extended Drawers（[docs/extended-drawers.md](docs/extended-drawers.md)、`src/calc/extendeddrawers/`。#453）：[Extended Drawers](https://github.com/MattiDragon/ExtendedDrawers) 1.3.7（`85cc169`。Apache License 2.0、Copyright 2022 MattiDragon）のソースコードから、枠に入る数・設定の項目名と初期値・つながり・入る枠の順・生データの読み方を読み取って書き直したもの。
   - 入れ物の Mod（[docs/containers.md](docs/containers.md)、`src/calc/containers/`。#456）：[Reinforced Chests](https://github.com/Aton-Kish/reinforced-chests) 2.2.0+1.18（MIT License、Copyright (c) 2021 Aton-Kish）、[Packages](https://github.com/quat1024/packages) 3.4（`0d3e8c4`。GNU LGPL v3.0 以降、quat1024）、[Project Table Refabricated](https://github.com/Erdragh/ProjectTableRefabricated) 1.0.3（MIT License、Copyright (c) 2023 Erdragh）のソースコードから、枠の数・入る物の決まり・設定の項目名と初期値・生データの読み方・絵の置き場所を読み取って書き直したもの。
+  - Trash Cans・Lootr・CC: Restitched（[docs/containers.md](docs/containers.md)、`src/calc/containers/`。#470）：[Trash Cans](https://github.com/SuperMartijn642/TrashCans) 1.1.3.1（`69fbb49`。All Rights Reserved、SuperMartijn642）、[Lootr](https://github.com/LootrMinecraft/Lootr) 0.3.28.65（`cc70613`。MIT License）、[CC: Restitched](https://github.com/cc-tweaked/cc-restitched) 1.100.8（`69a2c28`。ComputerCraft Public License、Copyright Daniel Ratcliffe）のソースを読んで、枠の数・出し入れの決まり・生データの読み方を書いた。元のコードは含まない。
+  - Cooking for Blockheads（[docs/cooking-for-blockheads.md](docs/cooking-for-blockheads.md)、`src/calc/cookingforblockheads/`。#470）：[Cooking for Blockheads](https://github.com/TwelveIterationMods/CookingForBlockheads) 12.2.2（`43ece2b`。All Rights Reserved、Copyright (c) 2021 BlayTheNinth）のソースを読んで、オーブンの枠と時間・燃料の倍率・台所のつながり方・設定の項目名と初期値を書いた。元のコードは含まない。
   - 溶岩が固まる所（[docs/cobblegen.md](docs/cobblegen.md)、`src/calc/cobblegen/`。#458）：[CobbleGen](https://github.com/null2264/CobbleGen) 5.3.4（`98738ac`。GNU LGPL v3.0）のソースを読んで規則を書いた。元のコードは含まない。設定の初期値も同じ所から
   - Farmer's Delight（[docs/farmers-delight.md](docs/farmers-delight.md)、`src/calc/farmersdelight/`・`src/io/modpack/recipes/farmersDelightRecipes.ts`。#460）：[Farmer's Delight（Fabric 版）](https://github.com/newhoryzon/farmers-delight-fabric) 1.18.2-1.2.5（`241b8f4`。MIT License、Copyright (c) 2020 vectorwing, Zifiv）のソースを読んで規則を書いた。元のコードは含まない。熱源と熱を通すブロックの表、ボウルかガラス瓶によそう料理の ID の表を含む。
   - 液体の缶（[docs/create-throughput.md](docs/create-throughput.md) の `TP-FLUID-CAN`、`src/calc/create/fluidCans.ts`。#462）：[More Fluid Cans](https://github.com/MikoTheBoi/morefluidcans) 1.0.2（`e9b6d5c`。MIT License、Copyright (c) 2026 MikoTheBoi）と Hephaestus（上と同じ版）のソースを読んで、缶に入る量と出し入れの規則を書いた。元のコードは含まない。

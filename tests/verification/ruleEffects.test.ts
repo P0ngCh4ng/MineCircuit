@@ -26,6 +26,7 @@ const GROUPS: readonly (readonly [string, RegExp])[] = [
   ['Astral Additions（AA）', /^AA-/],
   ['Yttr（YT）', /^YT-/],
   ['Ad Astra（AS）', /^AS-/],
+  ['Cooking for Blockheads（CB）', /^CB-/],
   ['合計', /^/],
 ]
 

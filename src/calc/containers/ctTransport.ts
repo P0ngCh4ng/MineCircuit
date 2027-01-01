@@ -6,10 +6,13 @@ import type { Blueprint } from '../../domain/blueprint'
 import { DIRECTIONS, type Direction } from '../../domain/direction'
 import type { Vec3 } from '../../domain/vec3'
 import type { CalcModpack } from '../calcPlugin'
-import { isReinforcedChest, loadTableConfig, PACKAGE, PACKAGE_MAKER, packageRoute, PROJECT_TABLE, readPackage } from './ctContainers'
+import { DISK_DRIVE, forgetsItems, isLootr, isReinforcedChest, loadTableConfig, PACKAGE, PACKAGE_MAKER, packageRoute, PRINTER, PROJECT_TABLE, readPackage } from './ctContainers'
+import { readTrashCan, trashAccepts, trashKind } from './ctTrash'
 
 const NONE: readonly Direction[] = []
 const shape = (items: boolean, solid: readonly Direction[] = NONE) => ({ items, fluids: NONE, solid }) as const
+/** 当たり判定が 1 マスを埋めない、CC: Restitched のブロック */
+const NOT_FULL = /^computercraft:(cable|turtle_|wireless_modem_)/
 const base = { notes: [] as readonly string[], block: () => null }
 
 export const REINFORCED_CHESTS_TRANSPORT = {
@@ -48,4 +51,51 @@ export const PROJECT_TABLE_TRANSPORT = {
             : shape(items, DIRECTIONS),
     }
   },
+} as const
+
+export const TRASH_CANS_TRANSPORT = {
+  namespace: 'trashcans',
+  passive: true,
+  load: (_pack: CalcModpack | null, bp: Blueprint) =>
+    Promise.resolve({
+      ...base,
+      contact: (state: BlockState) => {
+        const kind = trashKind(state.id.toString())
+        return kind && { items: kind.items, fluids: kind.fluids ? DIRECTIONS : NONE, solid: NONE }
+      },
+      itemRoute: (pos: Vec3, item: string) => {
+        const filter = readTrashCan(bp.get(pos)!.id.toString(), bp.blockEntityAt(pos))?.items
+        if (!filter) return null
+        return trashAccepts(filter, item) ? { outlets: [], notes: ['ごみ箱に入った物は消える'] } : { outlets: [], refused: `ごみ箱の絞り込みで、${item} を受け取らない`, notes: [] }
+      },
+    }),
+} as const
+
+export const LOOTR_TRANSPORT = {
+  namespace: 'lootr',
+  passive: true,
+  load: (_pack: CalcModpack | null, bp: Blueprint) => {
+    const forgets = (state: BlockState) => forgetsItems(state.id.toString())
+    return Promise.resolve({
+      ...base,
+      contact: (state: BlockState) => shape(isLootr(state.id.toString()), forgets(state) ? DIRECTIONS : NONE),
+      itemRoute: (pos: Vec3) => (forgets(bp.get(pos)!) ? { outlets: [pos], notes: ['Lootr の樽とシュルカーボックスに残った物は、ワールドを読み直すと消える'] } : null),
+    })
+  },
+} as const
+
+/** 物の口があるのは、プリンター・タートル・ディスクドライブだけ */
+export const COMPUTERCRAFT_TRANSPORT = {
+  namespace: 'computercraft',
+  passive: true,
+  load: () =>
+    Promise.resolve({
+      ...base,
+      contact: (state: BlockState) => {
+        const id = state.id.toString()
+        if (id === PRINTER) return { ...shape(true, DIRECTIONS), unhandled: 'プリンターに入れた紙とインクの行き先。印刷は、つないだコンピューターのプログラムで決まる（CT-CC-PRINTER）' }
+        if (id.startsWith('computercraft:turtle_')) return { ...shape(true), unhandled: 'タートルのプログラムによる物の移動（CT-CC-TURTLE）', keepsItems: true }
+        return shape(id === DISK_DRIVE, NOT_FULL.test(id) ? NONE : DIRECTIONS)
+      },
+    }),
 } as const
