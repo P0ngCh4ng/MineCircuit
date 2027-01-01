@@ -169,37 +169,37 @@ describe('組み立て工程', () => {
 describe('sequencedStep', () => {
   const b = book(assembly([step('pressing'), step('pressing')], 2))
   it('[TP-SEQ-STEP] 段は 済んだ段 % 段の数。最後の段は (済んだ段 + 1) ÷ 段の数（切り捨て）が繰り返しに届いたとき', () => {
-    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', b, '6.0')).toMatchObject({ step: 0, variant: seqVariant(PM, 1) })
-    expect(sequencedStep(INCOMPLETE, seqVariant(PM, 2), 'pressing', b, '6.0')?.recipe.id).toBe(`${PM}_step_0`)
-    expect(sequencedStep(INCOMPLETE, seqVariant(PM, 3), 'pressing', b, '6.0')).toMatchObject({ variant: undefined, recipe: { id: `${PM}_step_1` } })
+    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', b, 1)).toMatchObject({ step: 0, variant: seqVariant(PM, 1) })
+    expect(sequencedStep(INCOMPLETE, seqVariant(PM, 2), 'pressing', b, 1)?.recipe.id).toBe(`${PM}_step_0`)
+    expect(sequencedStep(INCOMPLETE, seqVariant(PM, 3), 'pressing', b, 1)).toMatchObject({ variant: undefined, recipe: { id: `${PM}_step_1` } })
     // 区別のない途中の物・別の工程の途中の物には使わない
-    expect(sequencedStep(INCOMPLETE, undefined, 'pressing', b, '6.0')).toBeNull()
-    expect(sequencedStep(INCOMPLETE, seqVariant('x:other', 1), 'pressing', b, '6.0')).toBeNull()
-    expect(sequencedStep('create:golden_sheet', undefined, 'cutting', b, '6.0')).toBeNull()
-    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', null, '6.0')).toBeNull()
+    expect(sequencedStep(INCOMPLETE, undefined, 'pressing', b, 1)).toBeNull()
+    expect(sequencedStep(INCOMPLETE, seqVariant('x:other', 1), 'pressing', b, 1)).toBeNull()
+    expect(sequencedStep('create:golden_sheet', undefined, 'cutting', b, 1)).toBeNull()
+    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', null, 1)).toBeNull()
   })
 
   it('[TP-SEQ-STEP] 最初の段の1つ目の材料は途中の物と材料のどちらか、ほかの段は途中の物だけ。途中の物のない工程は使わない', () => {
     const firsts: string[][] = []
     const spy = (_r: ProcessingRecipe, first: CraftingIngredient) => (firsts.push(first.items), true)
-    sequencedStep('create:golden_sheet', undefined, 'pressing', b, '6.0', spy)
-    sequencedStep(INCOMPLETE, seqVariant(PM, 1), 'pressing', b, '6.0', spy)
+    sequencedStep('create:golden_sheet', undefined, 'pressing', b, 1, spy)
+    sequencedStep(INCOMPLETE, seqVariant(PM, 1), 'pressing', b, 1, spy)
     expect(firsts).toEqual([[INCOMPLETE, 'create:golden_sheet'], [INCOMPLETE]])
     const { transitionalItem: _t, ...noTransit } = assembly([step('pressing')])
-    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', book(noTransit), '6.0')).toBeNull()
+    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', book(noTransit), 1)).toBeNull()
     const { ingredients: _i, ...noIngredients } = assembly([step('pressing')])
-    expect(sequencedStep(INCOMPLETE, seqVariant(PM, 0), 'pressing', book(noIngredients), '6.0', spy)).not.toBeNull()
+    expect(sequencedStep(INCOMPLETE, seqVariant(PM, 0), 'pressing', book(noIngredients), 1, spy)).not.toBeNull()
     expect(firsts.at(-1)).toEqual([INCOMPLETE])
   })
 
   it('[TP-SEQ-READ][TP-SEQ-STEP] 段のない工程は使わない。合う工程が2つ以上なら、並びによらず ID の名前順で最初のもの', () => {
-    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', book(assembly([])), '6.0')).toBeNull()
+    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', book(assembly([])), 1)).toBeNull()
     const { sequence: _s, ...noSequence } = assembly([step('pressing')])
-    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', book(noSequence), '6.0')).toBeNull()
+    expect(sequencedStep('create:golden_sheet', undefined, 'pressing', book(noSequence), 1)).toBeNull()
     const a = assembly([step('pressing')], 1, 'x:a')
     const z = assembly([step('pressing')], 1, 'x:z')
     for (const order of [book(a, z), book(z, a)]) {
-      const s = sequencedStep('create:golden_sheet', undefined, 'pressing', order, '6.0')
+      const s = sequencedStep('create:golden_sheet', undefined, 'pressing', order, 1)
       expect(s?.assembly.id).toBe('x:a')
       expect(s?.tie).not.toBeNull()
     }

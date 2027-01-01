@@ -287,12 +287,13 @@ function versionParts(version: string): number[] {
   return version.split('.').map(Number)
 }
 
-/** レシピの一覧の作り方を調べてある版（1.18 と、1.21・1.21.1）。ほかの版と、版が分からないときは null */
-export function recipeTableVersion(minecraft: string | null | undefined): '1.18' | '1.21.1' | null {
+/** レシピの一覧の作り方を調べてある版（1.18・1.20.1・1.21・1.21.1）。ほかの版と、版が分からないときは null */
+export function recipeTableVersion(minecraft: string | null | undefined): '1.18' | '1.20.1' | '1.21.1' | null {
   if (!minecraft) return null
   const [major, minor, patch = 0] = versionParts(minecraft)
   if (major !== 1) return null
   if (minor === 18) return '1.18'
+  if (minor === 20 && patch === 1) return '1.20.1'
   return minor === 21 && patch <= 1 ? '1.21.1' : null
 }
 
@@ -316,8 +317,10 @@ function recipeTable(book: RecipeBook, candidates: readonly ProcessingRecipe[]):
   const version = recipeTableVersion(info.minecraft)
   if (version === null) return `Minecraft ${info.minecraft} の順は調べていない`
   const fileIds = info.ids ?? []
-  // KubeJS がなければ、すべてのレシピのファイルを読む順に1つの表に入れた並び（1.18.2・1.21.1 とも）
-  if (!info.kubejs) {
+  // 1.20.1 の KubeJS は、レシピのイベントを受け取るスクリプトがあるときだけ、表を作り直す（RecipeManagerMixin の hasListeners）
+  const untouched = version === '1.20.1' && !book.scriptsChangeRecipes && !book.scripts?.recipeHandlers
+  // KubeJS がなければ、すべてのレシピのファイルを読む順に1つの表に入れた並び（どの版も）
+  if (!info.kubejs || untouched) {
     const sameBucket = info.ids ? null : 'レシピのファイルの ID が分からない'
     return { capacity: hashMapCapacity(info.files), keys: fileIds, sameBucket }
   }
@@ -334,7 +337,7 @@ function recipeTable(book: RecipeBook, candidates: readonly ProcessingRecipe[]):
       refilled: info.ids !== undefined && added + removed + replaced > 0,
     }
   }
-  // 1.18.2 の KubeJS は、種類ごとの表を作り直す。大きさはその種類のレシピの数で決まる。入れる順は、すべてのレシピの表
+  // 1.18.2 と 1.20.1 の KubeJS は、種類ごとの表を作り直す。大きさはその種類のレシピの数で決まる。入れる順は、すべてのレシピの表
   // （読まない種類も入り、消した数が分からない）の並び
   const type = candidates[0]!.type
   if (isCraftingType(type)) return '作業台のレシピは、読まない種類（特別なレシピ）も同じ表に入るので、数が分からない'

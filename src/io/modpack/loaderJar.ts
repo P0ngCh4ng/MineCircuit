@@ -18,10 +18,11 @@ function neoForgePrefix(minecraft: string): string {
   return `${minor}.${patch}.`
 }
 
-/** ローダーの jar の置き場所（libraries/ の下）と、その版のフォルダの頭 */
-function layout(loader: ModLoader, minecraft: string): { dir: string; name: string; prefix: string } | null {
-  if (loader === 'neoforge') return { dir: 'libraries/net/neoforged/neoforge', name: 'neoforge', prefix: neoForgePrefix(minecraft) }
-  if (loader === 'forge') return { dir: 'libraries/net/minecraftforge/forge', name: 'forge', prefix: `${minecraft}-` }
+/** ローダーの jar の置き場所（libraries/ の下。先にあるものを使う）と、その版のフォルダの頭 */
+function layout(loader: ModLoader, minecraft: string): { dirs: readonly string[]; name: string; prefix: string } | null {
+  if (loader === 'neoforge') return { dirs: ['libraries/net/neoforged/neoforge'], name: 'neoforge', prefix: neoForgePrefix(minecraft) }
+  // Minecraft 1.20.1 の NeoForge は、Forge の Mod（mods.toml）を読み、jar の名前も forge のまま（#494）
+  if (loader === 'forge') return { dirs: ['libraries/net/minecraftforge/forge', 'libraries/net/neoforged/forge'], name: 'forge', prefix: `${minecraft}-` }
   return null
 }
 
@@ -42,18 +43,22 @@ export function packLoader(mods: readonly Pick<ModInfo, 'loader'>[]): ModLoader 
 export async function findLoaderJar(folder: FileSource, pack: FileSource, loader: ModLoader, minecraft: string): Promise<string | null> {
   const at = layout(loader, minecraft)
   if (!at) return null
-  const path = (version: string) => `${at.dir}/${version}/${at.name}-${version}-universal.jar`
+  const path = (dir: string, version: string) => `${dir}/${version}/${at.name}-${version}-universal.jar`
   const named = await instanceLoaderName(pack)
   if (named?.startsWith(`${at.name}-`)) {
     const version = named.slice(at.name.length + 1)
-    const exact = path(loader === 'forge' ? `${at.prefix}${version}` : version)
-    if (await fileExists(folder, exact)) return exact
+    for (const dir of at.dirs) {
+      const exact = path(dir, loader === 'forge' ? `${at.prefix}${version}` : version)
+      if (await fileExists(folder, exact)) return exact
+    }
   }
-  const versions = (await listOrEmpty(folder, at.dir))
-    .filter((n) => n.endsWith('/') && n.startsWith(at.prefix))
-    .map((n) => n.slice(0, -1))
-    .sort(compareVersions)
-    .reverse()
-  for (const version of versions) if (await fileExists(folder, path(version))) return path(version)
+  for (const dir of at.dirs) {
+    const versions = (await listOrEmpty(folder, dir))
+      .filter((n) => n.endsWith('/') && n.startsWith(at.prefix))
+      .map((n) => n.slice(0, -1))
+      .sort(compareVersions)
+      .reverse()
+    for (const version of versions) if (await fileExists(folder, path(dir, version))) return path(dir, version)
+  }
   return null
 }

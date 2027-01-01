@@ -3,7 +3,7 @@
 // 属性は、物の ID・Modpack のアイテムのタグ・レシピ（#308）・本体の物の性質の表（vanillaItems.ts）と、
 // NBT が分かる物（設計図に保存された物、区別のある物）ならその NBT で照らす（#323）。決まらないものは決まらないとする。
 
-import type { NbtCompound, NbtTag } from '../../domain/nbt'
+import { nbt, type NbtCompound, type NbtTag } from '../../domain/nbt'
 import { COMPOSTABLES, FURNACE_FUELS, type DataMapFile } from '../../io/modpack/itemData'
 import type { RecipeBook } from '../../io/modpack/recipes'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
@@ -34,6 +34,8 @@ export interface AttributeFacts extends Pick<CreateTags, 'item'> {
   readonly recipes?: RecipeBook | null
   /** リストフィルターの「NBT も比べる」（1.18.2 の `RespectNBT`）を見るか。なければ見ない（createVersion.ts の listFilterNbt） */
   readonly listFilterNbt?: boolean
+  /** `tag` のフィルターを、6.0（1.20.1）の決まりで読むか（createVersion.ts の sixTagFilters） */
+  readonly sixTagFilters?: boolean
 }
 
 /**
@@ -47,10 +49,14 @@ export interface FilterItem {
   readonly stack?: NbtCompound
 }
 
-/** 照らす物。data は物の NBT（0.5.1 は tag、6.0 は components）。null は NBT がない、undefined は分からない */
+/**
+ * 照らす物。version は物の NBT の形（'0.5.1' は tag、'6.0' は components）。1.20.1 の 6.0 は tag で、six が true。
+ * data は物の NBT。null は NBT がない、undefined は分からない
+ */
 interface Subject {
   readonly id: string
   readonly version: CreateVersion
+  readonly six: boolean
   readonly data: NbtCompound | null | undefined
   /** 薬の物の薬の ID（区別から） */
   readonly potion: string | null
@@ -170,9 +176,13 @@ const ITEM_TRAITS: Readonly<Record<string, (s: Subject, facts: AttributeFacts) =
     const d = damageOf(s)
     return d === null ? null : d !== 'none'
   },
+  // 1.20.1 は、絨毯と馬鎧の場所が手（体の場所は 1.20.5 から）なので、1.18.2 の表でよい
   equipable: (s) => isEquipable(s.id, s.version),
   furnace_fuel: (s, facts) => isFuel(s, facts),
 }
+
+/** 本体の燃料と色の決まりを選ぶ版。1.20.1 は、1.21.1 の表を使う（1.20.1 にない物は設計図に出てこない） */
+const rulesVersion = (s: Subject): CreateVersion => (s.six ? '6.0' : s.version)
 
 /** 物の名前などが分からないとき null。0 個なら false、1 個以上なら true */
 function mapLength(ids: readonly string[] | null): boolean | null {
@@ -235,10 +245,10 @@ function dataMapFiles(s: Subject, facts: AttributeFacts, id: string): readonly D
 /** 燃料か（TP-FILTER-ATTRIBUTE の FURNACE_FUEL） */
 function isFuel(s: Subject, facts: AttributeFacts): boolean | null {
   const files = dataMapFiles(s, facts, FURNACE_FUELS)
-  const listed = isFuelItem(s.id, s.version)
+  const listed = isFuelItem(s.id, rulesVersion(s))
   // 本体の燃料の表（6.0 は NeoForge 自身の data map と同じ）に入るか
   let base: boolean | null = listed === true
-  for (const tag of listed === true ? [] : fuelTags(s.version)) {
+  for (const tag of listed === true ? [] : fuelTags(rulesVersion(s))) {
     const inTag = facts.item(tag, s.id)
     if (inTag === false) continue
     const never = inTag === null ? null : facts.item(NON_FLAMMABLE_WOOD, s.id)
@@ -303,7 +313,7 @@ function maxLevelOf(id: string, s: Subject, facts: AttributeFacts): number | 'un
   }
   // 1.18.2 のエンチャントの最大のレベルはコード。本体の namespace で表にない ID は登録されていない
   if (!isVanilla(id)) return null
-  return vanillaMaxLevel(id, '0.5.1') ?? 'unregistered'
+  return vanillaMaxLevel(id, '0.5.1') ?? (s.six ? vanillaMaxLevel(id, '6.0') : null) ?? 'unregistered'
 }
 
 /** エンチャントのどれかが、そのエンチャントの最大のレベル以上か（maxEnchanted） */
@@ -335,9 +345,10 @@ const FLUID_ITEMS: ReadonlyMap<string, string> = new Map([
 
 /** 6.0 の物の液体の入れ物の中身。入れ物でなければ空、0.5.1 とほかの Mod の物は分からないので null */
 function fluidsOf(s: Subject): readonly string[] | null {
-  if (s.version === '0.5.1') return null
+  if (s.version === '0.5.1' && !s.six) return null
   const fluid = FLUID_ITEMS.get(s.id)
-  if (fluid !== undefined) return [fluid]
+  // 牛乳の液体は、Forge 1.20.1 では本体の namespace
+  if (fluid !== undefined) return [s.version === '0.5.1' && fluid === 'neoforge:milk' ? 'minecraft:milk' : fluid]
   // 本体と Create のほかの物は入れ物でない
   const ns = namespaceOf(s.id)
   return ns === 'minecraft' || ns === 'create' ? [] : null
@@ -354,6 +365,7 @@ function creatorMod(s: Subject): string | null {
   }
   if (!POTION_ITEMS.has(s.id)) return ns
   if (s.data === undefined) return null
+  if (s.version === '0.5.1') return namespaceOf(withNamespace(str(s.data, 'Potion') || 'empty'))
   // minecraft:potion_contents は { potion, … } か、薬の ID だけ
   const contents = s.data?.value.get('minecraft:potion_contents')
   const potion = contents?.type === 'string' ? contents.value : nbtString(contents?.type === 'compound' ? contents : null, 'potion')
@@ -403,8 +415,8 @@ function shulkerFill(s: Subject): 'empty' | 'partial' | 'full' | 'none' | null {
   return full ? 'full' : null
 }
 
-/** 染料のタグの名前。0.5.1 は Porting Lib の ForgeTags（c:<色>_dyes）、6.0 は NeoForge（c:dyes/<色>） */
-const dyeTag = (version: CreateVersion, color: DyeColor): string => (version === '0.5.1' ? `c:${color}_dyes` : `c:dyes/${color}`)
+/** 染料のタグの名前。0.5.1 は Porting Lib の ForgeTags（c:<色>_dyes）、6.0 は NeoForge（c:dyes/<色>）、1.20.1 の 6.0 は Forge（forge:dyes/<色>） */
+const dyeTag = (s: Subject, color: DyeColor): string => (s.version === '6.0' ? `c:dyes/${color}` : s.six ? `forge:dyes/${color}` : `c:${color}_dyes`)
 
 /** 物の色（ColorAttribute.findMatchingDyeColors）。分からなければ null */
 function colorsOf(s: Subject, facts: AttributeFacts): readonly DyeColor[] | null {
@@ -413,8 +425,8 @@ function colorsOf(s: Subject, facts: AttributeFacts): readonly DyeColor[] | null
   if (dye === undefined) return null
   if (dye !== null) return [dye]
   // 6.0 の DyeColor.getColor は黒の手前までしかタグを見ない
-  for (const color of s.version === '0.5.1' ? DYE_COLORS : DYE_COLORS.slice(0, -1)) {
-    const inTag = facts.item(dyeTag(s.version, color), s.id)
+  for (const color of rulesVersion(s) === '0.5.1' ? DYE_COLORS : DYE_COLORS.slice(0, -1)) {
+    const inTag = facts.item(dyeTag(s, color), s.id)
     if (inTag === null) return null
     if (inTag) return [color]
   }
@@ -575,6 +587,7 @@ const LEGACY_KEYS = [
   'astralsorcery_crystal',
   'astralsorcery_perk_gem',
 ] as const
+type LegacyKey = (typeof LEGACY_KEYS)[number]
 
 /** シュルカーボックスの中身の段階（ShulkerLevels） */
 const SHULKER_LEVELS = ['empty', 'partial', 'full'] as const
@@ -590,7 +603,8 @@ export function testAttributeFilter(filter: NbtCompound, item: string | FilterIt
   const read = readAttributes(filter, tags)
   if (!read) return null
   const { mode, attributes, version } = read
-  const s = subjectOf(typeof item === 'string' ? { id: item } : item, version)
+  const six = tags.sixTagFilters ?? false
+  const s = subjectOf(typeof item === 'string' ? { id: item } : item, version, six)
   let unknown: string | null = null
   // 照らす順はゲームと同じだが、結果は順によらない（どれか1つで決まるか、全部を見て決まる）
   for (const a of attributes) {
@@ -609,10 +623,10 @@ export function testAttributeFilter(filter: NbtCompound, item: string | FilterIt
 }
 
 /** 照らす物の NBT を版に合わせて読む */
-function subjectOf(item: FilterItem, version: CreateVersion): Subject {
+function subjectOf(item: FilterItem, version: CreateVersion, six: boolean): Subject {
   const id = withNamespace(item.id)
   const data = item.stack ? nbtCompound(item.stack, version === '0.5.1' ? 'tag' : 'components') : item.variant !== undefined ? null : undefined
-  return { id, version, data, potion: parsePotionItemVariant(item.variant) }
+  return { id, version, six, data, potion: parsePotionItemVariant(item.variant) }
 }
 
 function readAttributes(filter: NbtCompound, tags: AttributeFacts): { mode: WhitelistMode; attributes: Attribute[]; version: CreateVersion } | null {
@@ -634,7 +648,59 @@ function readAttributes(filter: NbtCompound, tags: AttributeFacts): { mode: Whit
   }
 }
 
-/** 0.5.1 の tag.MatchedAttributes */
+/** 1.20.1 の 6.0 で、0.5.1 から名前が変わった属性。元の名前の物は読まずに飛ばす（AllItemAttributeLegacyDeserializers） */
+const RENAMED_KEYS: Readonly<Partial<Record<LegacyKey, string>>> = { shulker_level: 'shulker_fill_level', color: 'has_color' }
+
+/**
+ * 1.20.1 の 6.0 の属性（`attributeId` と、属性ごとの項目。ItemAttribute.saveStatic）を、0.5.1 の名前と中身に直す表。
+ * 左は attributeId の path、右は 0.5.1 の名前と、項目の名前（[6.0, 0.5.1]。同じなら書かない）
+ */
+const SIX_ATTRIBUTES: Readonly<Record<string, readonly [LegacyKey, (readonly [string, string])?]>> = {
+  in_item_group: ['in_item_group'],
+  added_by: ['added_by', ['modId', 'id']],
+  has_enchant: ['has_enchant', ['enchantId', 'id']],
+  shulker_fill_level: ['shulker_level', ['level', 'id']],
+  has_color: ['color', ['color', 'id']],
+  has_fluid: ['has_fluid', ['fluidId', 'id']],
+  has_name: ['has_name'],
+  book_author: ['book_author'],
+  book_copy: ['book_copy'],
+  astral_amulet: ['astralsorcery_amulet'],
+  astral_attunment: ['astralsorcery_constellation'],
+  astral_crystal: ['astralsorcery_crystal'],
+  astral_perk_gem: ['astralsorcery_perk_gem'],
+}
+
+/** 属性の一覧の要素の、名前と中身。飛ばす要素なら null、Mod が足した属性なら名前だけ */
+function legacyEntry(e: NbtCompound, six: boolean): { key: LegacyKey; body: NbtCompound | null } | { other: string } | null {
+  if (!six) {
+    const key = LEGACY_KEYS.find((k) => e.value.has(k))
+    return key ? { key, body: nbtCompound(e, key) } : null
+  }
+  for (const key of LEGACY_KEYS) {
+    const name = RENAMED_KEYS[key] ?? key
+    if (e.value.has(name)) return { key, body: nbtCompound(e, name) }
+  }
+  const id = nbtString(e, 'attributeId')
+  if (!id) return null
+  if (!id.startsWith('create:')) return { other: id }
+  const path = id.slice('create:'.length)
+  if (path === 'in_tag') {
+    const name = tagName(nbtString(e, 'tag') ?? '')
+    const colon = name.indexOf(':')
+    return { key: 'in_tag', body: nbt.compound({ space: nbt.string(name.slice(0, colon)), path: nbt.string(name.slice(colon + 1)) }) }
+  }
+  const known = Object.hasOwn(SIX_ATTRIBUTES, path) ? SIX_ATTRIBUTES[path]! : null
+  if (known) {
+    const [key, field] = known
+    const value = field && e.value.get(field[0])
+    return { key, body: value ? nbt.compound({ [field[1]]: value }) : e }
+  }
+  const trait = STANDARD_TRAITS.find((t) => t.toLowerCase() === path)
+  return trait ? { key: 'standard_trait', body: nbt.compound({ [trait]: nbt.byte(1) }) } : null
+}
+
+/** tag.MatchedAttributes（0.5.1 と、1.20.1 の 6.0） */
 function legacyAttributes(tag: NbtCompound, tags: AttributeFacts): Attribute[] {
   const list = tag.value.get('MatchedAttributes')
   if (list?.type !== 'list') return []
@@ -642,18 +708,23 @@ function legacyAttributes(tag: NbtCompound, tags: AttributeFacts): Attribute[] {
   for (const e of list.value) {
     /* v8 ignore if -- NBT のリストの要素は同じ型で、ゲームは属性を compound のリストで書く */
     if (e.type !== 'compound') continue
-    const key = LEGACY_KEYS.find((k) => e.value.has(k))
-    // 知らない属性の要素は飛ばす（ItemAttribute.fromNBT が null）
-    if (!key) continue
+    const six = tags.sixTagFilters ?? false
+    const entry = legacyEntry(e, six)
+    // 知らない属性の要素は飛ばす（ItemAttribute.fromNBT・loadStatic が null）
+    if (!entry) continue
     const inverted = nbtBoolean(e, 'Inverted') ?? false
-    const body = nbtCompound(e, key)
+    if ('other' in entry) {
+      out.push({ name: entry.other, inverted, test: UNKNOWN })
+      continue
+    }
+    const { key, body } = entry
     if (key === 'in_tag') {
       const name = `${nbtString(body, 'space') ?? 'minecraft'}:${nbtString(body, 'path') ?? ''}`
       out.push({ name: `in_tag（#${name}）`, inverted, test: (s) => tags.item(name, s.id) })
     } else if (key === 'added_by') {
       const mod = nbtString(body, 'id') ?? ''
-      // Registry.ITEM.getKey の namespace
-      out.push({ name: `added_by（${mod}）`, inverted, test: (s) => namespaceOf(s.id) === mod })
+      // 0.5.1 は Registry.ITEM.getKey の namespace、6.0 は getCreatorModId
+      out.push({ name: `added_by（${mod}）`, inverted, test: six ? equalsOrNull(creatorMod, mod) : (s) => namespaceOf(s.id) === mod })
     } else if (key === 'standard_trait') {
       // 性質は、書いてある名前のうち StandardTraits の順で最初のもの（readNBT）
       const trait = STANDARD_TRAITS.find((t) => body?.value.has(t))
@@ -667,7 +738,7 @@ function legacyAttributes(tag: NbtCompound, tags: AttributeFacts): Attribute[] {
 }
 
 /** 0.5.1 の、物の ID・タグ・レシピのほかの属性の照らし方 */
-function legacyTest(key: (typeof LEGACY_KEYS)[number], body: NbtCompound | null, facts: AttributeFacts): Test {
+function legacyTest(key: LegacyKey, body: NbtCompound | null, facts: AttributeFacts): Test {
   switch (key) {
     case 'has_enchant':
       return hasEnchant(nbtString(body, 'id'))
@@ -676,9 +747,12 @@ function legacyTest(key: (typeof LEGACY_KEYS)[number], body: NbtCompound | null,
     case 'color':
       // id がなければ紫（ColorAttribute.EMPTY）。番号が 0〜15 の外なら白（DyeColor.byId）
       return hasColor(body?.value.has('id') ? (DYE_COLORS[nbtNumber(body, 'id') ?? 0] ?? 'white') : 'purple', facts)
-    case 'has_fluid':
+    case 'has_fluid': {
       // Fabric 0.5.1-f の FluidContentsAttribute.extractFluids は空のリストを返す
-      return () => false
+      if (!facts.sixTagFilters) return () => false
+      const want = withNamespace(str(body, 'id'))
+      return (s) => fluidsOf(s)?.includes(want) ?? null
+    }
     case 'has_name':
       return equalsOrNull(customName, str(body, 'name'))
     case 'book_author':

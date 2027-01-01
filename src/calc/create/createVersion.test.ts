@@ -5,7 +5,7 @@ import { runCreateStress } from './createStressPlugin'
 import { traceItemPaths } from './createItemPath'
 import { AssumptionLog } from '../assumptionLog'
 import type { ProcessingRecipe } from '../../io/modpack/recipes'
-import { CREATE_RULES, createRulesOf } from './createVersion'
+import { CREATE_RULES, createRulesOf, defaultLoopsOf } from './createVersion'
 
 const F = '0.5.1-f-build.1415+mc1.18.2'
 const I = '0.5.1-i-build.1629+mc1.18.2'
@@ -16,11 +16,15 @@ describe('0.5.1 の途中で変わった決まり（TP-VERSION）', () => {
   it('Modpack の Create の版が 0.5.1-g から後なら新しい決まり。Modpack がなければ設計図の版で決める', () => {
     const old = at(2975)
     // 溶鉱炉のレシピの `_manual_only` だけは、0.5.1 のどの版も調べない
-    for (const v of [I, '0.5.1.h', '0.5.1.j']) expect(createRulesOf(old, v)).toEqual({ ...CREATE_RULES['6.0'], skipsManualBlasting: false })
+    for (const v of [I, '0.5.1.h', '0.5.1.j']) expect(createRulesOf(old, v)).toEqual({ ...CREATE_RULES['6.0'], sixTagFilters: false, skipsManualBlasting: false })
     for (const v of [F, '0.5.1.b', '0.5.1-build.9', '0.5.0i', null]) expect(createRulesOf(old, v)).toEqual(CREATE_RULES['0.5.1'])
     for (const v of [null, '6.0.10']) expect(createRulesOf(at(3955), v)).toEqual(CREATE_RULES['6.0'])
     // ベルトの点とベイスンの出口は h から
-    expect(createRulesOf(old, '0.5.1.g')).toEqual({ cauldrons: 'full', listFilterNbt: true, skipsManualOnly: true, skipsManualBlasting: false, flatArmBelts: false, ignoresRecipeFilter: false })
+    expect(createRulesOf(old, '0.5.1.g')).toEqual({ cauldrons: 'full', listFilterNbt: true, sixTagFilters: false, skipsManualOnly: true, skipsManualBlasting: false, flatArmBelts: false, ignoresRecipeFilter: false })
+  })
+
+  it('[TP-SEQ-READ] 繰り返しを書いていない組み立て工程は、1.20.1 まで 5 回、1.21 から 1 回', () => {
+    expect([2975, 3465, 3955].map((v) => defaultLoopsOf(at(v)))).toEqual([5, 5, 1])
   })
 
   /** 試験台 id を、Modpack の Create の版ごとに計算する */

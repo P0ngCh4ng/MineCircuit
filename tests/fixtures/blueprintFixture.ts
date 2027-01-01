@@ -115,6 +115,12 @@ export class BlueprintFixture {
     return copy
   }
 
+  /** 全部のブロックの生データを、f で作り直す */
+  mapNbt(f: (raw: RawNbt) => RawNbt): this {
+    for (const [k, { pos, block }] of this.blocks) if (block.nbt) this.blocks.set(k, { pos, block: { state: block.state, nbt: f(block.nbt) } })
+    return this
+  }
+
   /** 大きさを決める。置いたブロックが入らなければ、作るときにエラーになる */
   size(size: Vec3): this {
     this.fixedSize = size

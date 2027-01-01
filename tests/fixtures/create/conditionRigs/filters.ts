@@ -4,31 +4,36 @@
 import { nbt, type NbtTag, type RawNbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
-import { expectRpm, itemInput, motor, rig, RIG_DATA_VERSION, type TestRig, W } from '../rigHelpers'
+import { expectRpm, itemInput, motor, rig, RIG_DATA_VERSION, type TestRig, usesComponents, W } from '../rigHelpers'
 import { NBT_MILLS } from '../rigRecipes'
 import { barrel, hopper } from './containers'
 
-/** フィルターの物を、版（modern は 1.21.1）に合わせて作る */
-export type Filter = (modern: boolean) => RawNbt
+/** フィルターの生データの形。old は 0.5.1（1.18.2）、six は 6.0 の 1.20.1（`tag` に書き、属性の書き方だけが違う）、components は 1.20.5 から */
+export type FilterForm = 'old' | 'six' | 'components'
+
+export const filterForm = (dataVersion: number): FilterForm => (usesComponents(dataVersion) ? 'components' : dataVersion > RIG_DATA_VERSION ? 'six' : 'old')
+
+/** フィルターの物を、版に合わせて作る */
+export type Filter = (form: FilterForm) => RawNbt
 
 /** 数は、1.18.2 が `Count`、1.21.1 が `count` */
-const stack = (id: string, modern: boolean, data?: RawNbt): RawNbt =>
-  nbt.compound({ id: nbt.string(id), ...(modern ? { count: nbt.int(1) } : { Count: nbt.byte(1) }), ...(data ? { [modern ? 'components' : 'tag']: data } : {}) })
+const stack = (id: string, form: FilterForm, data?: RawNbt): RawNbt =>
+  nbt.compound({ id: nbt.string(id), ...(form === 'components' ? { count: nbt.int(1) } : { Count: nbt.byte(1) }), ...(data ? { [form === 'components' ? 'components' : 'tag']: data } : {}) })
 
-const plain = (id: string): Filter => (modern) => stack(id, modern)
+const plain = (id: string): Filter => (form) => stack(id, form)
 
 /** リストフィルター。中の物は、ID かフィルターそのもの。respectNbt は「NBT も比べる」 */
 export function listFilter(inside: readonly (string | Filter)[], blacklist = false, respectNbt = false): Filter {
-  return (modern) => {
-    const stacks = inside.map((s) => (typeof s === 'string' ? stack(s, modern) : s(modern)))
+  return (form) => {
+    const stacks = inside.map((s) => (typeof s === 'string' ? stack(s, form) : s(form)))
     const black = nbt.byte(blacklist ? 1 : 0)
     const respect = nbt.byte(respectNbt ? 1 : 0)
-    if (modern) {
+    if (form === 'components') {
       const slots = stacks.map((s, i) => nbt.compound({ slot: nbt.int(i), item: s }))
-      return stack('create:filter', modern, nbt.compound({ 'create:filter_items': nbt.list('compound', slots), 'create:filter_items_blacklist': black, 'create:filter_items_respect_nbt': respect }))
+      return stack('create:filter', form, nbt.compound({ 'create:filter_items': nbt.list('compound', slots), 'create:filter_items_blacklist': black, 'create:filter_items_respect_nbt': respect }))
     }
     const slots = stacks.map((s, i) => nbt.compound([...s.value, ['Slot', nbt.int(i)]]))
-    return stack('create:filter', modern, nbt.compound({ Items: nbt.compound({ Size: nbt.int(18), Items: nbt.list('compound', slots) }), Blacklist: black, RespectNBT: respect }))
+    return stack('create:filter', form, nbt.compound({ Items: nbt.compound({ Size: nbt.int(18), Items: nbt.list('compound', slots) }), Blacklist: black, RespectNBT: respect }))
   }
 }
 
@@ -45,19 +50,35 @@ const addedBy = (id: string): Attribute => ({ old: { added_by: nbt.compound({ id
 const color = (id: number, name: string): Attribute => ({ old: { color: nbt.compound({ id: nbt.int(id) }) }, type: 'has_color', value: nbt.string(name) })
 const not = (a: Attribute): Attribute => ({ ...a, inverted: true })
 
+/** 6.0 の 1.20.1 の書き方：`attributeId` と、属性ごとの項目。値は 1.21.1 と同じで、項目の名前が要る。色だけは番号で書く */
+const SIX_FIELDS: Readonly<Record<string, string>> = {
+  in_tag: 'tag',
+  added_by: 'modId',
+  has_enchant: 'enchantId',
+  shulker_fill_level: 'level',
+  has_name: 'name',
+  book_author: 'author',
+  book_copy: 'generation',
+}
+function sixAttribute(a: Attribute): Record<string, NbtTag> {
+  const field = SIX_FIELDS[a.type]
+  const color = a.old.color?.type === 'compound' ? a.old.color.value.get('id') : undefined
+  return { attributeId: nbt.string(`create:${a.type}`), ...(color ? { color } : field ? { [field]: a.value } : {}) }
+}
+
 const MODES = ['whitelist_disj', 'whitelist_conj', 'blacklist'] as const
 
 function attributeFilter(mode: (typeof MODES)[number], attributes: readonly Attribute[]): Filter {
   const flag = (a: Attribute) => nbt.byte(a.inverted ? 1 : 0)
-  return (modern) => {
-    if (!modern) {
-      const matched = attributes.map((a) => nbt.compound({ ...a.old, Inverted: flag(a) }))
-      return stack('create:attribute_filter', modern, nbt.compound({ WhitelistMode: nbt.int(MODES.indexOf(mode)), MatchedAttributes: nbt.list('compound', matched) }))
+  return (form) => {
+    if (form !== 'components') {
+      const matched = attributes.map((a) => nbt.compound({ ...(form === 'six' ? sixAttribute(a) : a.old), Inverted: flag(a) }))
+      return stack('create:attribute_filter', form, nbt.compound({ WhitelistMode: nbt.int(MODES.indexOf(mode)), MatchedAttributes: nbt.list('compound', matched) }))
     }
     const matched = attributes.map((a) => nbt.compound({ attribute: nbt.compound({ type: nbt.string(`create:${a.type}`), value: a.value }), inverted: flag(a) }))
     return stack(
       'create:attribute_filter',
-      modern,
+      form,
       nbt.compound({ 'create:attribute_filter_whitelist_mode': nbt.string(mode), 'create:attribute_filter_matched_attributes': nbt.list('compound', matched) }),
     )
   }
@@ -132,11 +153,11 @@ const NBT_ATTRIBUTES: Record<string, Attribute> = {
 const at = (i: number): number => 1 + i * 2
 
 /** ホッパー → 樽 (1,2,z) → フィルターを付けたスマートシュート → 樽 (1,0,z)。通らない物は上の樽に残る */
-function filterRig(columns: readonly FilterColumn[], modern: boolean): BlueprintFixture {
+function filterRig(columns: readonly FilterColumn[], form: FilterForm): BlueprintFixture {
   const fx = rig().size([3, 4, columns.length * 2 + 1])
   columns.forEach(({ filter }, i) => {
     const z = at(i)
-    barrel(barrel(hopper(fx, [1, 3, z]), [1, 2, z]), [1, 0, z]).place([1, 1, z], 'create:smart_chute', { powered: 'false', ...W }, nbt.compound({ id: nbt.string('create:smart_chute'), Filter: filter(modern), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) }))
+    barrel(barrel(hopper(fx, [1, 3, z]), [1, 2, z]), [1, 0, z]).place([1, 1, z], 'create:smart_chute', { powered: 'false', ...W }, nbt.compound({ id: nbt.string('create:smart_chute'), Filter: filter(form), FilterAmount: nbt.int(64), UpTo: nbt.byte(1) }))
   })
   return fx
 }
@@ -146,7 +167,7 @@ function millFilterRig(filters: readonly Filter[], dataVersion: number): Bluepri
   const fx = rig().size([4, 4, filters.length * 2 + 1])
   filters.forEach((make, i) => {
     const z = at(i)
-    const filter = make(dataVersion > RIG_DATA_VERSION)
+    const filter = make(filterForm(dataVersion))
     barrel(hopper(fx, [1, 3, z]), [1, 0, z])
       .place([1, 2, z], 'create:millstone', {})
       .place([1, 1, z], 'create:smart_chute', { powered: 'false', ...W }, nbt.compound({ id: nbt.string('create:smart_chute'), Filter: filter, FilterAmount: nbt.int(64), UpTo: nbt.byte(1) }))
@@ -167,21 +188,21 @@ const RESPECT: readonly { readonly label: string; readonly mill: string; readonl
 /** 名前の付いた物 */
 function withNbt(id: string, name: string): Filter {
   const text = nbt.string(JSON.stringify({ text: name }))
-  return (modern) => stack(id, modern, modern ? nbt.compound({ 'minecraft:custom_name': text }) : nbt.compound({ display: nbt.compound({ Name: text }) }))
+  return (form) => stack(id, form, form === 'components' ? nbt.compound({ 'minecraft:custom_name': text }) : nbt.compound({ display: nbt.compound({ Name: text }) }))
 }
 
 /** 薬の入った瓶 */
 export function potionBottle(potion: string): Filter {
   const name = nbt.string(potion)
-  return (modern) => stack('minecraft:potion', modern, modern ? nbt.compound({ 'minecraft:potion_contents': nbt.compound({ potion: name }) }) : nbt.compound({ Potion: name }))
+  return (form) => stack('minecraft:potion', form, form === 'components' ? nbt.compound({ 'minecraft:potion_contents': nbt.compound({ potion: name }) }) : nbt.compound({ Potion: name }))
 }
 
 /** 鋭さ 1 の剣 */
-function sharpSword(modern: boolean): RawNbt {
-  const data = modern
+function sharpSword(form: FilterForm): RawNbt {
+  const data = form === 'components'
     ? nbt.compound({ 'minecraft:enchantments': nbt.compound({ levels: nbt.compound({ 'minecraft:sharpness': nbt.int(1) }) }) })
     : nbt.compound({ Enchantments: nbt.list('compound', [nbt.compound({ id: nbt.string('minecraft:sharpness'), lvl: nbt.short(1) })]) })
-  return stack('minecraft:diamond_sword', modern, data)
+  return stack('minecraft:diamond_sword', form, data)
 }
 
 const millInput = (mill: string): string => NBT_MILLS.find((m) => m.name === mill)!.input
@@ -192,7 +213,7 @@ function filterTestRig(id: string, title: string, rules: readonly string[], colu
     issue: 376,
     title,
     rules,
-    build: (dataVersion = RIG_DATA_VERSION) => filterRig(columns, dataVersion > RIG_DATA_VERSION),
+    build: (dataVersion = RIG_DATA_VERSION) => filterRig(columns, filterForm(dataVersion)),
     ports: columns.flatMap(({ items }, i) => items.map((item, j) => ({ ...itemInput([1, 3, at(i)], item, 0.1), id: `in-${i}-${j}` }))),
     steps: columns.map(({ label, items }, i) => `${i + 1}列目（${label}）：上のホッパーに ${items[0]} を入れると下の樽に届き、${items[1]} を入れると上の樽に残るかを見る`),
     watch: columns.map(({ label }, i) => ({ pos: [1, 2, at(i)] as Vec3, label })),

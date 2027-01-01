@@ -14,8 +14,12 @@ const replaceEngine = (pos, facing) => (at) => [
 const addFuel = (at) => [`data merge block ${at(1, 0, 1)} {fuelLevel:1,burnTimeRemaining:10000}`]
 
 /** タンクの北の管（1,4,0）の先に、水の入ったクリエイティブのタンクと、モーターで回るポンプをつなぐ */
-function supplyWater(at, modern) {
-  const water = modern ? '{Fluid:{id:"minecraft:water",amount:1000}}' : '{Variant:{fluid:"minecraft:water"},Amount:81000L}'
+function supplyWater(at, modern, loader) {
+  const water = modern
+    ? '{Fluid:{id:"minecraft:water",amount:1000}}'
+    : loader === 'forge'
+      ? '{FluidName:"minecraft:water",Amount:1000}'
+      : '{Variant:{fluid:"minecraft:water"},Amount:81000L}'
   return [
     `setblock ${at(1, 4, -2)} create:creative_fluid_tank{Size:1,Height:1,TankContent:${water}}`,
     `setblock ${at(1, 4, -1)} create:mechanical_pump[facing=south]`,
@@ -36,9 +40,9 @@ const PREPARE = [
   [/^boiler-liquid-/, [replaceEngine([4, 3, 3], 'east'), replaceEngine([4, 8, 3], 'east')]],
 ]
 
-/** 試験台を置いたあとに送る命令。用意がいらなければ空。origin は試験台を置いた位置、modern は 1.21 か */
-export function prepareCommands(rigId, origin, modern) {
+/** 試験台を置いたあとに送る命令。用意がいらなければ空。origin は試験台を置いた位置、modern は 1.21 か、loader はローダー（1.20.1 までは、液体の書き方がローダーで違う） */
+export function prepareCommands(rigId, origin, modern, loader = 'fabric') {
   const at = (...pos) => pos.map((v, k) => v + origin[k]).join(' ')
   const steps = PREPARE.find(([id]) => id.test(rigId))?.[1] ?? []
-  return steps.flatMap((step) => step(at, modern))
+  return steps.flatMap((step) => step(at, modern, loader))
 }

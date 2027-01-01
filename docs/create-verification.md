@@ -9,6 +9,7 @@ Create の計算（回転・応力・物の通り道・輸送量・回転と反�
 | 環境 | Create | 出典 |
 | --- | --- | --- |
 | Create Astral（Fabric 1.18.2） | 0.5.1 | `Fabricators-of-Create/create` の `80ecefb` |
+| Forge 1.20.1（サーバーでの比較だけ。[modpack-coverage.md](modpack-coverage.md)） | 6.0 | `Creators-of-Create/Create` の `5881242` |
 | ATM10（NeoForge 1.21.1） | 6.0 | `Creators-of-Create/Create` の `7ff2760` |
 
 [create-stress.md](create-stress.md)・[create-throughput.md](create-throughput.md) と同じ。版を足すときの手順は [version-support.md](version-support.md)。

@@ -6,7 +6,7 @@ import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
 import { itemInput, motor, rig, RIG_DATA_VERSION, type TestRig, W } from '../rigHelpers'
 import { creativeTank } from './boilerFlow'
-import { listFilter, potionBottle } from './filters'
+import { filterForm, listFilter, potionBottle, type FilterForm } from './filters'
 import { fluidSource, spoutWithPump } from './jamsFluids'
 
 interface Line {
@@ -124,13 +124,13 @@ const POTION_LISTS: readonly { readonly label: string; readonly potion: string; 
   { label: '薬が違う', potion: 'minecraft:healing', respect: true },
   { label: '薬が違うが、比べない設定', potion: 'minecraft:healing', respect: false },
 ]
-const potionListLines = (modern: boolean): Line[] =>
+const potionListLines = (form: FilterForm): Line[] =>
   POTION_LISTS.map(({ label, potion, respect }, i) => ({
     z: 1 + i * 3,
     label,
     item: 'minecraft:glass_bottle',
     source: tank('create:potion', 'minecraft:swiftness'),
-    place: smartPipeWith(listFilter([potionBottle(potion)], false, respect)(modern)),
+    place: smartPipeWith(listFilter([potionBottle(potion)], false, respect)(form)),
   }))
 
 /** 列ごとに、西からデポとスパウト (1,_,z)、ポンプ (2,2,z)、間のブロック (3,2,z)、液体の源 (4,2,z) */
@@ -167,8 +167,8 @@ export const SPOUT_LINE_RIGS: readonly TestRig[] = [
   lineRig('fluid-8-spout-fluids', 'スパウト：ハチミツ・チョコレート・お茶・薬を、バケツと瓶に入れる', ['TP-SPOUT-BUCKET', 'TP-SPOUT', 'TP-BREWING-FLUID'], inRows(FLUIDS), '最後の列のほかは、液体の入ったバケツか瓶になるかを見る'),
   lineRig('fluid-12-potion-recipe', 'スパウト：薬の種類で、使うレシピが変わる', ['TP-SPOUT'], inRows(POTIONS), 'グロウストーンダスト・火薬・レッドストーンになり、最後の列は変わらないかを見る'),
   {
-    ...lineRig('version-4-smart-pipe-nbt', 'スマートな液体の管：リストフィルターの「NBT も比べる」', ['TP-SMART-FLUID-PIPE', 'TP-VERSION'], potionListLines(false), '1列目と3列目は薬の瓶になり、2列目は、Create 0.5.1-f では薬の瓶になり、0.5.1-i では変わらないかを見る'),
+    ...lineRig('version-4-smart-pipe-nbt', 'スマートな液体の管：リストフィルターの「NBT も比べる」', ['TP-SMART-FLUID-PIPE', 'TP-VERSION'], potionListLines('old'), '1列目と3列目は薬の瓶になり、2列目は、Create 0.5.1-f では薬の瓶になり、0.5.1-i では変わらないかを見る'),
     issue: 482,
-    build: (dataVersion = RIG_DATA_VERSION) => build(potionListLines(dataVersion > RIG_DATA_VERSION)),
+    build: (dataVersion = RIG_DATA_VERSION) => build(potionListLines(filterForm(dataVersion))),
   },
 ]

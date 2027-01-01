@@ -353,6 +353,7 @@ TypeScript の構文木を読んで次を調べる。
 | もの | 取り寄せ先 | 使った版 |
 | --- | --- | --- |
 | Create 6.0（NeoForge 1.21.1） | [Creators-of-Create/Create](https://github.com/Creators-of-Create/Create) の `mc1.21.1/dev` | commit `7ff2760`（6.0.11） |
+| Create 6.0（Forge 1.20.1） | [Creators-of-Create/Create](https://github.com/Creators-of-Create/Create) の `mc1.20.1/dev` | commit `5881242`（6.0.8） |
 | Create Fabric 0.5.1（Create Astral） | [Fabricators-of-Create/create](https://github.com/Fabricators-of-Create/create) の `mc1.18/fabric/dev` | commit `80ecefb`（0.5.1-i）と `730774c`（0.5.1-f。Create Astral の jar は 0.5.1-f build 1415） |
 | kubejs-create | [KubeJS-Mods/KubeJS-Create](https://github.com/KubeJS-Mods/KubeJS-Create) のブランチ `1902/forge`・`1902/fabric`・`2001/forge`・`main` | 1902.2.4・2001.3.0・2101.3.1。1802 は Create Astral の jar（1802.2.4）のクラスファイル |
 | KubeJS | [KubeJS-Mods/KubeJS](https://github.com/KubeJS-Mods/KubeJS) のブランチ `1802`・`1902`・`2001` | 1802（`6c27b26`）・1902.6.2・2001.6.5。1802・2101 は利用者の Modpack の jar（1802.5.5・2101.7.2）のクラスファイル |

@@ -18,16 +18,16 @@ Modpack ごとに作ると、終わらない。次の 3 つに分け、作った
 | --- | --- | --- | --- |
 | 1.18.2 Fabric | Create: Astral | ある | 全部の Mod |
 | 1.21.1 NeoForge | All the Mods 10、FTB StoneBlock 4 | ある | Create だけ |
-| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.1 まで） | Create が動く。違いが残る |
-| 1.18.2 Forge | CABIN | 通信の許可が要る | ない |
-| 1.19.2 Forge | まだ調べていない | 通信の許可が要る | ない |
-| 1.16.5 Forge | Create: Above and Beyond | 通信の許可と Java 8 が要る | ない |
+| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.4） | Create の試験台 131 個。違い 0 |
+| 1.18.2 Forge | CABIN | まだ作っていない | ない |
+| 1.19.2 Forge | まだ調べていない | まだ作っていない | ない |
+| 1.16.5 Forge | Create: Above and Beyond | Java 8 が要る | ない |
 | 1.12.2 Forge | Nomifactory、Supersymmetry、Divine Journey 2 | 同上 | ない |
 | 1.7.10 Forge | GT New Horizons | 同上 | ない |
 
 Modpack の版とローダーは、2027-01-01 に配布元のリポジトリ（Monifactory・Nomifactory・Supersymmetry・Divine Journey 2・CABIN・TerraFirmaGreg-Modern）か [ModDex の一覧](https://moddex.gg/modpacks/automation-processing)で見た。All the Mods 9 は、ほかの資料で確かめていない。
 
-Forge 1.20.1 の Modpack は、47.4 の Forge を使っている（Monifactory は 47.4.28、TerraFirmaGreg-Modern は 47.4.13）。今のサーバーは 47.1 なので、この版を要る Mod は起動しない。実物の比較には、Forge の配布元が要る。
+Forge 1.20.1 の Modpack は、47.4 の Forge を使っている（Monifactory は 47.4.28、TerraFirmaGreg-Modern は 47.4.13）。サーバーも 47.4 にした。Forge の配布元は、応答が遅いときと、ほかの配布元の部品に 404 を返すときがある。`setup.mjs` は、そのとき Maven Central から取る（ハッシュを確かめる）。
 
 ## 1.12.2 より前
 
@@ -39,7 +39,7 @@ Forge 1.20.1 の Modpack は、47.4 の Forge を使っている（Monifactory �
 
 ## 順番（案）
 
-1. **1.20.1 Forge の土台**。工業系の Modpack が多い。Create の試験台の違いをなくす。
+1. **1.20.1 Forge の土台**。工業系の Modpack が多い。Create の試験台の違いは 0 にした。
 2. **多くの Modpack に入っている Mod**：Mekanism、Applied Energistics 2、GregTech CEu Modern、Immersive Engineering、Industrial Foregoing、Powah。1.20.1 Forge と 1.21.1 NeoForge の両方に版がある（Modrinth で見た）。Mekanism・GregTech・Industrial Foregoing・Powah は公開ライセンス。ほかの 2 つは、LICENSE の本文を見てから決める。
 3. **1.20.1 Forge の Modpack を 1 つ、最後まで通す**。
 4. **1.21.1 NeoForge**：2 の Mod を使い回す。
@@ -48,9 +48,26 @@ Forge 1.20.1 の Modpack は、47.4 の Forge を使っている（Monifactory �
 
 ## Forge 1.20.1 で試した結果（2027-01-01）
 
-Create 6.0.8 のサーバーは起動し、今ある試験台 131 個を置いて比べられた（`servers.json` の `forge-1.20.1`）。
+Forge 47.4.32 と Create 6.0.8 のサーバーで、今ある試験台を置いて比べた（`servers.json` の `forge-1.20.1`）。
 
-- 回転と応力：値 1,636 個のうち、違い 47 個。蒸気エンジンとチェーンコンベア。
-- 物：入れ物 682 個のうち、違い 113 個。液体・フィルター・醸造・組み立てレシピなど。
+- 回転と応力：試験台 131 個、値 1,644 個。違い 0 個。
+- 物：物を落とした回 90 回、入れ物 682 個。違い 0 個。
+- KubeJS のスクリプトがレシピを変えるとき：レシピの試験台など 26 個。違い 0 個。
 
-試験台は 1.18.2 の Fabric か 1.21.1 の形で生データを書く。1.20.1 の Forge が保存する形とは違う所がある。計算の誤りか、試験台の書き方の違いかは、まだ分けていない。この結果で「対応した」とは言えない。
+初めは回転 47 個と物 113 個が違った。原因は 2 種類あった。
+
+アプリの誤り（直した）：
+
+- 6.0 の 1.20.1 の属性フィルターの書き方（`attributeId`）を読めなかった（`TP-FILTER-ATTRIBUTE`）。
+- 中の物のないリストフィルターと、付呪のある物を比べるリストフィルターを、0.5.1 の決まりで読んでいた（`TP-FILTER`）。
+- 組み立て工程の繰り返しの初期値を 1 にしていた。1.20.1 は 5（`TP-SEQ-READ`）。
+- レシピを探す順を調べていなかった（`TP-RECIPE-ORDER`）。
+- NeoForged が配る 1.20.1 の版で、ローダーの jar のタグを読めなかった。
+
+試験台の書き方の違い（直した）：液体、フィルター、チェーンコンベアの生データを、1.20.1 の Forge が保存する形にした。
+
+まだしていないこと：
+
+- ブロックの全部の状態の比較（[verification.md](verification.md) の条件 3）と、規模の大きい設計図（条件 4）。「完了」とは呼べない。
+- 1.20.1 の Create 0.5.1。アプリは 1.20.1 の設計図を 6.0 とみなす（`TP-VERSION`）。
+- 1.20.1 の Fabric。

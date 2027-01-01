@@ -130,6 +130,8 @@ export interface ScriptRunSummary {
   readonly removed: number
   /** 材料・できる物を置き換えたレシピの数 */
   readonly replaced: number
+  /** レシピのイベントを受け取る関数の数。0 なら書かない（TP-RECIPE-ORDER） */
+  readonly recipeHandlers?: number
   /** 再現しなかった呼び出し（多い順） */
   readonly unsupported: readonly UnsupportedCall[]
   readonly errors: readonly ScriptError[]
