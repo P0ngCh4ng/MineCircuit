@@ -180,6 +180,7 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ>
 | --- | --- | --- |
 | Create 0.5.1（Create Astral。Minecraft 1.18.2） | 回転と応力 | 2026-12-30 |
 | Create 0.5.1（Create Astral。Minecraft 1.18.2） | 物の流れと処理時間 | 2026-12-30 |
+| Create 0.5.1-i（Fabric。Minecraft 1.18.2） | 回転と応力、物の流れと処理時間 | 2027-01-01 |
 | Copycats+・Ender Transmission・Estrogen・Big Cannons・Crafts & Additions（Create Astral。Minecraft 1.18.2） | [create-addons.md](create-addons.md) で扱う計算（回転と応力・物・液体・熱・電気） | 2026-12-31 |
 | Custom Machinery（Create Astral。Minecraft 1.18.2） | [custom-machinery.md](custom-machinery.md) で扱う計算（レシピ・周りの形・応力） | 2026-12-31 |
 | Applied Energistics 2（Create Astral。Minecraft 1.18.2） | [ae2.md](ae2.md) で扱う計算（チャンネルと電力） | 2027-01-01 |
