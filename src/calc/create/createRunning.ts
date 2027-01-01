@@ -162,7 +162,7 @@ function boilerWater(bp: Blueprint, group: TankGroup, range: number, cauldrons: 
       if (!isCreateInlet(state, oppositeDirection(d))) continue
       inlet = true
       // 管をたどる（スパウトと同じたどり方。TP-SPOUT-PUMP）。ポンプは回っているとみなす（送る量は回転数で別に決める）
-      const traced = spoutFluid(bp, tank, undefined, [d], { ...DEFAULT_FLUID_RANGES, pumpRange: range }, undefined, cauldrons ? { cauldrons } : {})
+      const traced = spoutFluid(bp, tank, undefined, [d], { ...DEFAULT_FLUID_RANGES, pumpRange: range }, undefined, { cauldrons })
       for (const s of traced.sources[WATER] ?? []) sources.set(faceKey(s), s)
       for (const u of traced.unknownFilters) unknownFilters.set(key(u.pos), u)
       if (traced.offEdge) assumed = true
@@ -389,7 +389,7 @@ export function runningSteamEngines(
       // ポンプが送る量で、水による段階の上限を決める（ST-RUN-BOILER-WATER-FLOW）。回転数がまだなければ足りるとみなす
       const members = new Set(group.members.map(key))
       const speed = flow.speed
-      const pressure = speed && new PipePressure(bp, speed, flow.range, { tags, placeSources: flow.placeSources, ...(flow.cauldrons ? { cauldrons: flow.cauldrons } : {}) })
+      const pressure = speed && new PipePressure(bp, speed, flow.range, { tags, placeSources: flow.placeSources, cauldrons: flow.cauldrons })
       // 水を通さないスマートな液体の管の先の行き先は数えない（TP-SMART-FLUID-PIPE）
       const passes = (pipe: Vec3): boolean => testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), WATER, undefined, null).pass
       const supply = pressure && pressure.supplyFrom(water.sources, (p) => members.has(key(p)), passes, WATER)

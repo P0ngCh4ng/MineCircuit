@@ -1694,7 +1694,7 @@ class ItemTracer {
       book: this.env.recipes,
       tags: this.tags,
       ...(this.env.pipesPlaceFluidSources !== undefined ? { placeSources: this.env.pipesPlaceFluidSources } : {}),
-      ...(this.env.cauldrons ? { cauldrons: this.env.cauldrons } : {}),
+      cauldrons: this.env.cauldrons,
       demand: this.demandOf,
     }
   }

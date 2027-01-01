@@ -502,7 +502,7 @@ export interface PipeExtras {
   readonly tags?: CreateTags
   readonly placeSources?: boolean
   /** 大釜の決まり。なければ設計図の版で決める */
-  readonly cauldrons?: CauldronRule
+  readonly cauldrons?: CauldronRule | undefined
   readonly demand?: MachineDemand
   /** いま中身を調べているアドオンの入れ物・機械（輪になったつながりをたどり続けないため。#364） */
   readonly tracing?: ReadonlySet<string>
@@ -513,7 +513,7 @@ function pressureOptions(extra: PipeExtras): PipePressureOptions {
   return {
     ...(extra.tags ? { tags: extra.tags } : {}),
     ...(extra.placeSources !== undefined ? { placeSources: extra.placeSources } : {}),
-    ...(extra.cauldrons ? { cauldrons: extra.cauldrons } : {}),
+    cauldrons: extra.cauldrons,
     ...(extra.demand ? { demand: extra.demand } : {}),
   }
 }

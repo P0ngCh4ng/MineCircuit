@@ -109,7 +109,7 @@ export interface PipePressureOptions {
   readonly tags?: CreateTags
   readonly version?: CreateVersion
   /** 大釜の決まり。なければ版で決める */
-  readonly cauldrons?: CauldronRule
+  readonly cauldrons?: CauldronRule | undefined
   readonly placeSources?: boolean
   readonly demand?: MachineDemand
 }
