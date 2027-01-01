@@ -169,6 +169,7 @@ Modpack の版に対応するときに行う。`pack.mjs start` は、Modpack �
 | `mods.<ID>.suites` | この Mod の比べ方の名前 |
 | `mods.<ID>.checked` | 確かめた版。`version` は jar に書いてある版、`modrinth` は Modrinth の版の番号 |
 | `suites.<名前>` | 比べ方。書き出すテスト、環境変数、動かすスクリプト、要る Mod、Minecraft の版ごとのフォルダ |
+| `suites.<名前>.settleTicks` | フォルダごとの、置いてから測るまでに待つ tick（`SETTLE_TICKS`）。電気がたまりきるまで待つ組に書く |
 | `suites.<名前>.without` | プルリクエストの自動の比較で、サーバーから外す Mod（servers.json の名前）。下の「外す Mod」 |
 | `suites.<名前>.changesConfig` | 設定かスクリプトを書き換えるもの。実物の Modpack では動かさない |
 

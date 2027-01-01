@@ -286,7 +286,7 @@ async function runSuite({ name, dirs }, server, port, t, jobs) {
     const started = Date.now()
     const file = join(work, 'reports', `${label}.json`)
     rmSync(file, { force: true })
-    const r = await run('node', [`scripts/gameCheck/${suite.runner}`, server, join(rigs, dir), file], { GAME_PORT: String(port), GAME_TIMEOUT_SCALE: String(jobs * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)), GAME_MEMORY: memory(t) }, join(logs, `${label}.log`))
+    const r = await run('node', [`scripts/gameCheck/${suite.runner}`, server, join(rigs, dir), file], { GAME_PORT: String(port), GAME_TIMEOUT_SCALE: String(jobs * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)), GAME_MEMORY: memory(t), ...(suite.settleTicks?.[dir] ? { SETTLE_TICKS: String(suite.settleTicks[dir]) } : {}) }, join(logs, `${label}.log`))
     const lines = r.text.split('\n').filter((l) => l.trim() && !/^(\s*[-–]|Picked up |\s{2})/.test(l))
     const status = r.code === 0 ? 'ok' : r.code === 1 ? 'differ' : 'failed'
     // 報告の形から違いを読めないときは、出力の行を使う
