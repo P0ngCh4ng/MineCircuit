@@ -2,7 +2,7 @@
 
 Mod と Modpack は、版ごとに対応が要る。この書類は、版の名前を渡されてから対応を終えるまでの手順を書く。「完了」の意味と確かめ方の決まりは [verification.md](verification.md) にある。
 
-「版の名前」は、Mod か Modpack の名前と版（例：`Create 6.0.9`）。
+対応の単位は Modpack 全体（2027-01-01 に利用者が決めた）。Modpack の名前と版を渡されたら、入っている全部の Mod の対応を終えるまで進める。Mod の名前と版（例：`Create 6.0.9`）も渡せる。Mod 1 つの版の対応は、Modpack の対応の一部として使う。
 
 ## 終える基準
 
@@ -49,6 +49,33 @@ Modpack の版ごと：
 | 完了のあとで違いが見つかった | 完了から外し、その設計図を試験台に足して直す | 5 |
 
 繰り返さなくてよいもの：jar も設定も同じ Mod は、前の結果を使う。
+
+## Modpack 全体の仕組み
+
+Claude Code で `/support-modpack <Modpack の名前と版>` と書くと、始まる（`.claude/skills/support-modpack/SKILL.md`）。進み具合はリポジトリに残るので、途中で止まっても、別のセッションが続きから進められる。
+
+- 入口は `scripts/versionSupport/pack.mjs`。使い方は、ファイルの先頭に書いてある。
+- 進み具合は `scripts/versionSupport/packs/<名前>.json`。人が読む一覧は `docs/modpacks/<名前>.md`（コマンドが書く。手で直さない）。
+- `next` が、次にすることを 1 つ出す。
+- `finish` は、終える基準に足りないものがあると失敗する。理由のない違いが残っている Mod の「ゲームと合う」も書けない。
+- 完了した版の次の版は、`update` で始める。Mod の jar と設定をファイルごとに比べ、違うものだけを残りにする。設定の比較では、絵・翻訳・メニュー・クエストを見ない。
+- `update` で、計算する Mod の jar が増えたか変わったときは、`start` で始め直す（進み具合の .json を消してから）。`update` はファイルの名前しか見ないので、規則とゲームの比較はしない。
+
+計算のコードを書く所は、コマンドではできない。Claude がソースを読んで書く。
+
+例：Create Astral 2.1.5b（2027-01-01）は、2.1.5a と違う所が Mod 1 個と設定 3 個だけで、どれも計算に関わらなかった（[modpacks/create-astral-2.1.5b.md](modpacks/create-astral-2.1.5b.md)）。
+
+### 進める順
+
+1. 完了した版があれば `pack.mjs update`、なければ `pack.mjs start` に、Modpack の名前と版を渡す。`start` は手順 1 のコマンドを中で動かす。
+2. 手順 3 で、全部の Mod を「計算する」「計算しない（理由）」「未対応」に分ける。「未対応」にしてよいのは、ソースを読む許可がない Mod と、jar が手に入らない Mod だけ。手間がかかることは理由にしない。
+3. 「計算する」Mod を、次の順に 1 つずつ終える。
+   1. 確かめた版と jar が同じ Mod：前の結果を使う。
+   2. 計算はあるが、版が違う Mod：手順 4〜6。ほかの Mod がつながる Mod（Create など）を先にする。
+   3. 計算がない Mod：規則の書類・計算・試験台を作り、`supported.json` に足す（下の「新しい Mod を足すとき」）。
+4. Modpack の設定とスクリプトのまま、全部の Mod を比べる（手順 7）。
+5. 規則かブロックが変わった Mod を 1 枚の設計図にまとめ、利用者に 1 回だけ見てもらう（手順 8）。
+6. `finish` で終える。手順 9 の記録も書く。
 
 ## 手順
 
@@ -119,7 +146,7 @@ Minecraft の版かローダーが変わると、ほとんどのクラスが変�
 
 ### 7. 実物の Modpack で比べる（基準 9）
 
-Modpack の版に対応するときに行う。手順 1 のコマンドは、Modpack の設定とスクリプトをそのまま使って比べる。設定を書き換える試験台は動かさない。手で行う部分と、見つかった違いは [create-verification.md](create-verification.md)「実物の Create Astral で比べる」。
+Modpack の版に対応するときに行う。`pack.mjs start` は、Modpack の設定とスクリプトをそのまま使って比べる。設定を書き換える試験台は動かさない。手で行う部分と、見つかった違いは [create-verification.md](create-verification.md)「実物の Create Astral で比べる」。
 
 ### 8. 利用者に見てもらう（基準 5）
 

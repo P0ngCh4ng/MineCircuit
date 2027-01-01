@@ -198,6 +198,7 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ>
 | Ad Astra（Create Astral。Minecraft 1.18.2） | [ad-astra.md](ad-astra.md) で扱う計算 | 2027-01-01 |
 | Cooking for Blockheads（Create Astral。Minecraft 1.18.2） | [cooking-for-blockheads.md](cooking-for-blockheads.md) で扱う計算 | 2027-01-01 |
 | Vinery（Create Astral。Minecraft 1.18.2） | [vinery.md](vinery.md) で扱う計算 | 2027-01-01 |
+| Create Astral 2.1.5b（Modpack 全体） | 2.1.5a と同じ。違う所は、計算に関わらない Mod 1 個と設定 3 個だけ（[modpacks/create-astral-2.1.5b.md](modpacks/create-astral-2.1.5b.md)） | 2027-01-01 |
 
 根拠：
 
