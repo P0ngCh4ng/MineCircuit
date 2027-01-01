@@ -46,7 +46,7 @@
 | アドオンと Custom Machinery（CA・AD・CM） | 64 | 64 | 0 | 0 | 1 |
 | AE2（AE） | 27 | 27 | 0 | 0 | 3 |
 | TechReborn（TR） | 41 | 41 | 0 | 0 | 0 |
-| Astral Generators（AG） | 13 | 12 | 0 | 1 | 0 |
+| Astral Generators（AG） | 13 | 13 | 0 | 0 | 0 |
 | Hephaestus（HP） | 28 | 28 | 0 | 0 | 0 |
 | Extractinator（EX） | 7 | 7 | 0 | 0 | 0 |
 | Extended Drawers（ED） | 14 | 14 | 0 | 0 | 0 |
@@ -57,8 +57,8 @@
 | Yttr（YT） | 33 | 33 | 0 | 0 | 0 |
 | Ad Astra（AS） | 29 | 29 | 0 | 0 | 0 |
 | Cooking for Blockheads（CB） | 12 | 12 | 0 | 0 | 0 |
-| Vinery（VN） | 22 | 21 | 0 | 1 | 0 |
-| 合計 | 611 | 609 | 0 | 2 | 57 |
+| Vinery（VN） | 22 | 22 | 0 | 0 | 0 |
+| 合計 | 611 | 611 | 0 | 0 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -105,10 +105,10 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
 | Yttr | 128 | 0 |
 | Ad Astra | 202 | 0 |
 | Cooking for Blockheads | 607 | 0 |
-| Astral Generators | PENDING | 0 |
+| Astral Generators | 21 | 0 |
 | Astral Additions | PENDING | 0 |
-| Vinery | PENDING | 0 |
-| Reinforced Chests | PENDING | 0 |
+| Vinery | 85 | 0 |
+| Reinforced Chests | 15 | 0 |
 
 比べて直した所：
 

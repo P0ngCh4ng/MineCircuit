@@ -6,10 +6,14 @@ export function readValue(text) {
   return n ? Number(n[1]) : text.replace(/^"(.*)"$/, '$1')
 }
 
+/** その位置のブロックが block かどうかを入れる、保管場所での名前 */
+export const blockKey = (block) => `is_${block.replace(/[^a-z0-9]/g, '_')}`
+
 /** 比べるのに要る値の一覧。[時点, 位置, 項目] */
 export function wanted(check) {
   if (check.track) return [check.from, check.to].flatMap((t) => check.cells.map(([pos, path]) => [t, pos, path]))
-  if (check.total) return check.total.map((pos) => [check.at, pos, 'Items'])
+  if (check.block) return [[check.at, check.pos, blockKey(check.block)]]
+  if (check.total) return [check.at ?? [check.from, check.to]].flat().flatMap((t) => check.total.map((pos) => [t, pos, check.list ?? 'Items']))
   if (check.onlyOne) return check.onlyOne.map((pos) => [check.at, pos, check.path])
   return (check.at === undefined ? [check.from, check.to] : [check.at]).map((t) => [t, check.pos, check.path])
 }
@@ -25,11 +29,15 @@ export function compareCheck(check, get, snapshots) {
     if (expected.length === 0) return `始めの値 ${first.join('・')} が、計算の並びにない`
     return expected.some((row) => row.join() === last.join()) ? null : `${ticks} tick あとは、ゲーム ${last.join('・')}、計算 ${expected[0].join('・')}`
   }
+  if (check.block) return get(check.at, check.pos, blockKey(check.block)) === 1 ? null : `（${check.pos.join(', ')}）は、計算 ${check.block}。ゲームは別のブロック`
   if (check.total) {
-    // Extractinator の試験台：たくさんの入れ物の中の、1 種類の物の合計
-    const stacks = check.total.flatMap((pos) => String(get(check.at, pos, 'Items') ?? '').match(/\{[^{}]*\}/g) ?? [])
-    const sum = stacks.filter((s) => s.includes(`id: "${check.item}"`)).reduce((n, s) => n + Number(/Count: (\d+)b/.exec(s)?.[1] ?? 0), 0)
-    return sum >= check.min && sum <= check.max ? null : `${check.item} の合計は、ゲーム ${sum}、計算 ${check.min}〜${check.max}`
+    // たくさんの入れ物の中の、1 種類の物の合計
+    const sumAt = (t) => {
+      const stacks = check.total.flatMap((pos) => String(get(t, pos, check.list ?? 'Items') ?? '').match(/\{[^{}]*\}/g) ?? [])
+      return stacks.filter((s) => s.includes(`id: "${check.item}"`)).reduce((n, s) => n + Number(/Count: (\d+)b/.exec(s)?.[1] ?? 0), 0)
+    }
+    const sum = check.at === undefined ? sumAt(check.to) - sumAt(check.from) : sumAt(check.at)
+    return sum >= check.min && sum <= check.max ? null : `${check.item} の${check.at === undefined ? '増えた数' : '合計'}は、ゲーム ${sum}、計算 ${check.min}〜${check.max}`
   }
   if (check.onlyOne) {
     const values = check.onlyOne.map((pos) => get(check.at, pos, check.path))

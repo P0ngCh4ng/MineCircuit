@@ -1,4 +1,4 @@
-// ぶどうの鉢（vinery:grapevine_pot）を、画面なしのサーバーで、Carpet の疑似プレイヤーに触らせて調べる（VN-GRAPE。docs/vinery.md「ゲームと比べる」）。
+// ぶどうの鉢（vinery:grapevine_pot）を、画面なしのサーバーで、Carpet の疑似プレイヤーと豚に触らせて調べる（VN-GRAPE。docs/vinery.md「ゲームと比べる」）。
 //
 //   node scripts/gameCheck/vineryGrapes.mjs <サーバーのフォルダ>
 //
@@ -43,9 +43,10 @@ const use = async (item) => {
   await send(`item replace entity ${BOT} weapon.mainhand with ${item} 64`)
   await send(`player ${BOT} use once`, 400)
 }
+/** 豚を 1 匹落として踏ませる。疑似プレイヤーの着地は、ブロックの処理に届かない */
 const jump = async () => {
-  await send(`tp ${BOT} 0.5 101.6 0.5`, 900)
-  await send(`tp ${BOT} 0.5 100 2.2 180 25`, 300)
+  await send('summon minecraft:pig 0.5 102.5 0.5', 1200)
+  await send('tp @e[type=minecraft:pig] 0 -200 0', 300)
 }
 const set = (stage, storage, type = 'red') => send(`setblock ${at} vinery:grapevine_pot[stage=${stage},storage=${storage},type=${type}]`)
 
@@ -65,7 +66,7 @@ try {
     console.log(`  ${i} 回目：${await pot()}、手に残った数 ${await count('vinery:red_grape')}`)
     await send(`clear ${BOT}`)
   }
-  console.log('跳ぶ。始めの状態 → 1 回ごと')
+  console.log('踏む。始めの状態 → 1 回ごと')
   for (const [stage, storage] of [[2, 3], [2, 5], [3, 6], [3, 7], [3, 9]]) {
     await set(stage, storage)
     const seen = [await pot()]
