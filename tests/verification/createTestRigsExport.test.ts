@@ -27,7 +27,7 @@ import { rigPackFiles, RIG_PACK } from '../fixtures/create/rigRecipes'
 import { expectedBlocks, type ExpectedBlock } from './expectedBlocks'
 import { madeInPlace } from './madeInPlace'
 import { NodeFileSource } from './nodeFileSource'
-import { PACK_WORLD, withSaves, writeDataPack } from './testDataPack'
+import { isForgeServer, PACK_WORLD, withSaves, writeDataPack } from './testDataPack'
 
 const OUT = process.env.MINECIRCUIT_RIGS_OUT ?? ''
 const RIG_CONFIG = process.env.MINECIRCUIT_RIG_CONFIG as RigConfigPlace | undefined
@@ -201,7 +201,7 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
   it('.nbt と手順を書き出す', { timeout: 600_000 }, async () => {
     mkdirSync(OUT, { recursive: true })
     let pack: Modpack | null = null
-    writeDataPack(OUT, RIG_PACK, rigPackFiles())
+    writeDataPack(OUT, RIG_PACK, rigPackFiles(isForgeServer(MODPACK_DIR)))
     const configs = RIG_CONFIG ? rigConfigFiles(RIG_CONFIG, PACK_WORLD) : {}
     for (const [path, text] of Object.entries(configs)) {
       mkdirSync(dirname(join(OUT, path)), { recursive: true })

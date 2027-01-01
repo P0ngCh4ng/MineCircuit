@@ -18,7 +18,7 @@ Modpack ごとに作ると、終わらない。次の 3 つに分け、作った
 | --- | --- | --- | --- |
 | 1.18.2 Fabric | Create: Astral | ある | 全部の Mod |
 | 1.21.1 NeoForge | All the Mods 10、FTB StoneBlock 4 | ある | Create だけ |
-| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.4） | Create の試験台 131 個。違い 0 |
+| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.4） | Create の試験台・全部の状態・規模の大きい設計図。違い 0 |
 | 1.18.2 Forge | CABIN | まだ作っていない | ない |
 | 1.19.2 Forge | まだ調べていない | まだ作っていない | ない |
 | 1.16.5 Forge | Create: Above and Beyond | Java 8 が要る | ない |
@@ -66,8 +66,26 @@ Forge 47.4.32 と Create 6.0.8 のサーバーで、今ある試験台を置い�
 
 試験台の書き方の違い（直した）：液体、フィルター、チェーンコンベアの生データを、1.20.1 の Forge が保存する形にした。
 
+そのあと、残りの比較も済ませた（同じ日。詳しくは [create-verification.md](create-verification.md)）。
+
+| 比べたもの | 数 | 違い |
+| --- | --- | --- |
+| ブロックの一覧と、プロパティの値 | 643 個 | 1.21.1 と同じ |
+| ブロックの全部の状態 | 試験台 14,115 個 | 1。1.21.1 と同じ、計算で扱わないパッケージャー |
+| 規模の大きい設計図と、機械ごとの速さ | 55 個 | 0 |
+| 置き方 | 1,212 通り | 0 |
+| 回転・反転 | 222,310 回 | 0（分かっている違いを除く） |
+| 回した生データ | 816 項目 | 0 |
+| チェーンコンベアと仕掛け | 24 項目 | 0 |
+| レシピの中身 | 2,571 個 | 0 |
+| タグ | 685 個 | 4（確かめるためだけのタグ。下の OpenLoader が原因） |
+
+ここで見つけて直したアプリの誤りは 1 つ。泥を作るミキサーのレシピで、材料の種類 `create:block_tag_ingredient` を読めず、材料がないとしていた（`TP-RECIPE-INGREDIENTS`）。
+
 まだしていないこと：
 
-- ブロックの全部の状態の比較（[verification.md](verification.md) の条件 3）と、規模の大きい設計図（条件 4）。「完了」とは呼べない。
+- 利用者がゲームで見ること（[version-support.md](version-support.md) の終える基準 5）。「完了」とは呼べない。
+- 1.20.1 の OpenLoader のフォルダを読むこと。今は読まず、読まなかったことを仮定に載せる。
+- KubeJS 2001 のスクリプトの書き方の全部。比べたのは、レシピを消す 1 つだけ。
 - 1.20.1 の Create 0.5.1。アプリは 1.20.1 の設計図を 6.0 とみなす（`TP-VERSION`）。
 - 1.20.1 の Fabric。

@@ -47,6 +47,9 @@ export interface TestRig {
 /** 試験台の DataVersion（1.18.2） */
 export const RIG_DATA_VERSION = 2975
 
+/** Create が 0.5.1 から 6.0 に変わる、1.20.1 の DataVersion */
+export const DATA_VERSION_1_20_1 = 3465
+
 /** 物の中身を `components` に書く版（1.20.5 から）か。それより前は `tag` */
 export const usesComponents = (dataVersion: number): boolean => dataVersion >= 3837
 

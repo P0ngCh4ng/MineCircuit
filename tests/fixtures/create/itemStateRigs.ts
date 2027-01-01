@@ -13,7 +13,7 @@ import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 import { fanLayouts } from './fanStateRigs'
 import { fluidLayouts } from './fluidStateRigs'
 import { cells, chest, depot, hopper, items, join, LAYOUTS, RPM, SIZE, transformLayout, type Cell, type Layout, type LayoutDef } from './itemLayouts'
-import { itemInput, motor, W } from './rigHelpers'
+import { DATA_VERSION_1_20_1, itemInput, motor, W } from './rigHelpers'
 import { beltLayouts } from './stateRigs'
 
 export interface ItemStateRig {
@@ -289,7 +289,7 @@ function layoutsFor(def: LayoutDef, s: BlockState, dataVersion: number): Layout[
   if (/_belt_funnel$/.test(path)) {
     const across = shape === 'pushing' || shape === 'pulling'
     if (/^デポの上/.test(def.name)) return across ? def.build(s) : 'ベルトの上でだけ残る形'
-    if (shape === 'extended' && dataVersion < INT_ARRAY_POS_DATA_VERSION) return 'ゲームに置くと retracted に変わった（2026-12-27、0.5.1-f）。残る条件をまだ調べていない'
+    if (shape === 'extended' && dataVersion < DATA_VERSION_1_20_1) return 'ゲームに置くと retracted に変わった（2026-12-27、0.5.1-f）。残る条件をまだ調べていない'
     alongZ = (facing === 'north' || facing === 'south') !== across
   }
   if (/_tunnel$/.test(path)) {

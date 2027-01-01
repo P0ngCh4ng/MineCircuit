@@ -15,7 +15,7 @@ import { serializeNbtFile } from '../../src/io/nbt/index'
 import { statePartners } from '../fixtures/create/stateRigs'
 import { transformHolds, type Held } from '../fixtures/create/transformHolds'
 import { ADDON_FILES, loadAddonCatalog } from './addonCoverage'
-import { CATALOGS, stateCombinations, type Catalog } from './createBlockCatalog'
+import { CATALOGS, FORGE_1_20_1, stateCombinations, type Catalog } from './createBlockCatalog'
 
 const OUT = process.env.MINECIRCUIT_TRANSFORMS_OUT ?? ''
 
@@ -44,8 +44,9 @@ const SIDE = 192
 const CRASHES: ReadonlySet<string> = new Set(['create:lectern_controller'])
 
 /** Create の一覧と、その版でいっしょに比べるアドオンの一覧（<名前>-addons） */
-const SETS: readonly Pick<Catalog, 'name' | 'blocks'>[] = CATALOGS.flatMap((c) => {
+const SETS: readonly Pick<Catalog, 'name' | 'blocks'>[] = [...CATALOGS, FORGE_1_20_1].flatMap((c) => {
   const files = ADDON_FILES[c.name]!.files.map((f) => loadAddonCatalog(f))
+  if (files.length === 0) return [c]
   return [c, { name: `${c.name}-addons`, blocks: Object.assign({}, ...files.map((f) => f.blocks)) as Catalog['blocks'] }]
 })
 

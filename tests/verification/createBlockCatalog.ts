@@ -51,6 +51,9 @@ export function loadCatalog(name: (typeof CATALOG_NAMES)[number]): Catalog {
 
 export const CATALOGS: readonly Catalog[] = CATALOG_NAMES.map(loadCatalog)
 
+/** Forge 1.20.1 の Create 6.0.8。ゲームに聞いたブロック・プロパティ・値が 6.0.10 と全部同じなので（2027-01-01）、一覧は 6.0.10 のものを使う */
+export const FORGE_1_20_1: Catalog = { ...loadCatalog('create-6.0.10'), name: 'create-6.0.8-forge' }
+
 /** どれかの版にある ID */
 export const ALL_BLOCK_IDS: ReadonlySet<string> = new Set(CATALOGS.flatMap((c) => Object.keys(c.blocks)))
 
