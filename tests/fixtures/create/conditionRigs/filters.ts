@@ -9,7 +9,7 @@ import { NBT_MILLS } from '../rigRecipes'
 import { barrel, hopper } from './containers'
 
 /** フィルターの物を、版（modern は 1.21.1）に合わせて作る */
-type Filter = (modern: boolean) => RawNbt
+export type Filter = (modern: boolean) => RawNbt
 
 /** 数は、1.18.2 が `Count`、1.21.1 が `count` */
 const stack = (id: string, modern: boolean, data?: RawNbt): RawNbt =>
@@ -17,17 +17,18 @@ const stack = (id: string, modern: boolean, data?: RawNbt): RawNbt =>
 
 const plain = (id: string): Filter => (modern) => stack(id, modern)
 
-/** リストフィルター。中の物は、ID かフィルターそのもの */
-function listFilter(inside: readonly (string | Filter)[], blacklist = false): Filter {
+/** リストフィルター。中の物は、ID かフィルターそのもの。respectNbt は「NBT も比べる」 */
+export function listFilter(inside: readonly (string | Filter)[], blacklist = false, respectNbt = false): Filter {
   return (modern) => {
     const stacks = inside.map((s) => (typeof s === 'string' ? stack(s, modern) : s(modern)))
     const black = nbt.byte(blacklist ? 1 : 0)
+    const respect = nbt.byte(respectNbt ? 1 : 0)
     if (modern) {
       const slots = stacks.map((s, i) => nbt.compound({ slot: nbt.int(i), item: s }))
-      return stack('create:filter', modern, nbt.compound({ 'create:filter_items': nbt.list('compound', slots), 'create:filter_items_blacklist': black }))
+      return stack('create:filter', modern, nbt.compound({ 'create:filter_items': nbt.list('compound', slots), 'create:filter_items_blacklist': black, 'create:filter_items_respect_nbt': respect }))
     }
     const slots = stacks.map((s, i) => nbt.compound([...s.value, ['Slot', nbt.int(i)]]))
-    return stack('create:filter', modern, nbt.compound({ Items: nbt.compound({ Size: nbt.int(18), Items: nbt.list('compound', slots) }), Blacklist: black, RespectNBT: nbt.byte(0) }))
+    return stack('create:filter', modern, nbt.compound({ Items: nbt.compound({ Size: nbt.int(18), Items: nbt.list('compound', slots) }), Blacklist: black, RespectNBT: respect }))
   }
 }
 
@@ -141,11 +142,11 @@ function filterRig(columns: readonly FilterColumn[], modern: boolean): Blueprint
 }
 
 /** ホッパー → 石臼 (1,2,z) → フィルターを付けたスマートシュート → 樽 (1,0,z)。石臼は、NBT で合う物と合わない物を1つずつ作る */
-function nbtFilterRig(dataVersion = RIG_DATA_VERSION): BlueprintFixture {
-  const fx = rig().size([4, 4, NBT_MILLS.length * 2 + 1])
-  NBT_MILLS.forEach(({ name }, i) => {
+function millFilterRig(filters: readonly Filter[], dataVersion: number): BlueprintFixture {
+  const fx = rig().size([4, 4, filters.length * 2 + 1])
+  filters.forEach((make, i) => {
     const z = at(i)
-    const filter = attributeFilter('whitelist_disj', [NBT_ATTRIBUTES[name]!])(dataVersion > RIG_DATA_VERSION)
+    const filter = make(dataVersion > RIG_DATA_VERSION)
     barrel(hopper(fx, [1, 3, z]), [1, 0, z])
       .place([1, 2, z], 'create:millstone', {})
       .place([1, 1, z], 'create:smart_chute', { powered: 'false', ...W }, nbt.compound({ id: nbt.string('create:smart_chute'), Filter: filter, FilterAmount: nbt.int(64), UpTo: nbt.byte(1) }))
@@ -154,6 +155,36 @@ function nbtFilterRig(dataVersion = RIG_DATA_VERSION): BlueprintFixture {
   })
   return fx
 }
+
+/** 石臼でできる NBT の付いた物と、「NBT も比べる」リストフィルター。inside は、できる物と ID が同じで、NBT が同じか違う物 */
+const RESPECT: readonly { readonly label: string; readonly mill: string; readonly inside: Filter; readonly respect: boolean }[] = [
+  { label: 'NBT が同じ', mill: 'renamed', inside: withNbt('minecraft:stick', 'Bob'), respect: true },
+  { label: 'NBT が違う', mill: 'renamed', inside: withNbt('minecraft:stick', 'Rob'), respect: true },
+  { label: 'NBT が違うが、比べない設定', mill: 'renamed', inside: withNbt('minecraft:stick', 'Rob'), respect: false },
+  { label: '付呪が同じ', mill: 'enchanted', inside: sharpSword, respect: true },
+]
+
+/** 名前の付いた物 */
+function withNbt(id: string, name: string): Filter {
+  const text = nbt.string(JSON.stringify({ text: name }))
+  return (modern) => stack(id, modern, modern ? nbt.compound({ 'minecraft:custom_name': text }) : nbt.compound({ display: nbt.compound({ Name: text }) }))
+}
+
+/** 薬の入った瓶 */
+export function potionBottle(potion: string): Filter {
+  const name = nbt.string(potion)
+  return (modern) => stack('minecraft:potion', modern, modern ? nbt.compound({ 'minecraft:potion_contents': nbt.compound({ potion: name }) }) : nbt.compound({ Potion: name }))
+}
+
+/** 鋭さ 1 の剣 */
+function sharpSword(modern: boolean): RawNbt {
+  const data = modern
+    ? nbt.compound({ 'minecraft:enchantments': nbt.compound({ levels: nbt.compound({ 'minecraft:sharpness': nbt.int(1) }) }) })
+    : nbt.compound({ Enchantments: nbt.list('compound', [nbt.compound({ id: nbt.string('minecraft:sharpness'), lvl: nbt.short(1) })]) })
+  return stack('minecraft:diamond_sword', modern, data)
+}
+
+const millInput = (mill: string): string => NBT_MILLS.find((m) => m.name === mill)!.input
 
 function filterTestRig(id: string, title: string, rules: readonly string[], columns: readonly FilterColumn[]): TestRig {
   return {
@@ -177,10 +208,25 @@ export const FILTER_RIGS: readonly TestRig[] = [
     issue: 376,
     title: '属性フィルターで、NBT によって通る物と通らない物',
     rules: ['TP-FILTER-ATTRIBUTE'],
-    build: nbtFilterRig,
+    build: (dataVersion = RIG_DATA_VERSION) => millFilterRig(NBT_MILLS.map(({ name }) => attributeFilter('whitelist_disj', [NBT_ATTRIBUTES[name]!])), dataVersion),
     ports: NBT_MILLS.map(({ name, input }, i) => ({ ...itemInput([1, 3, at(i)], input, 0.1), id: name })),
     steps: NBT_MILLS.map(({ name, input, match, miss }, i) => `${i + 1}列目（${name}）：上のホッパーに ${input} を入れると、${match.item} だけが下の樽に届き、${miss.item} は石臼に残るかを見る`),
     watch: NBT_MILLS.map(({ name }, i) => ({ pos: [1, 2, at(i)] as Vec3, label: name })),
     check: (r) => NBT_MILLS.flatMap((_, i) => expectRpm(r, [1, 2, at(i)], -128)),
+  },
+  {
+    id: 'filter-4-respect-nbt',
+    issue: 480,
+    title: 'リストフィルターの「NBT も比べる」',
+    rules: ['TP-FILTER', 'TP-VERSION'],
+    build: (dataVersion = RIG_DATA_VERSION) => millFilterRig(RESPECT.map(({ inside, respect }) => listFilter([inside], false, respect)), dataVersion),
+    ports: RESPECT.map(({ label, mill }, i) => ({ ...itemInput([1, 3, at(i)], millInput(mill), 0.1), id: label })),
+    steps: [
+      `4つのホッパーに ${RESPECT.map(({ mill }) => millInput(mill)).join('・')} を入れる`,
+      '1列目と3列目は、棒が下の樽に届くかを見る',
+      '2列目（NBT が違う）と4列目（付呪が同じ）は、Create 0.5.1-f では届き、0.5.1-i では石臼に残るかを見る',
+    ],
+    watch: RESPECT.map(({ label }, i) => ({ pos: [1, 2, at(i)] as Vec3, label })),
+    check: (r) => RESPECT.flatMap((_, i) => expectRpm(r, [1, 2, at(i)], -128)),
   },
 ]

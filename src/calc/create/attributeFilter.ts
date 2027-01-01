@@ -32,6 +32,8 @@ import {
 /** 属性を照らすのに使うもの：アイテムのタグ（in_tag）と、Modpack のレシピ（性質。なければその性質は決まらない） */
 export interface AttributeFacts extends Pick<CreateTags, 'item'> {
   readonly recipes?: RecipeBook | null
+  /** リストフィルターの「NBT も比べる」（1.18.2 の `RespectNBT`）を見るか。なければ見ない（createVersion.ts の listFilterNbt） */
+  readonly listFilterNbt?: boolean
 }
 
 /**

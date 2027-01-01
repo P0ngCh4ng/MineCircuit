@@ -109,7 +109,7 @@ describe('フィルター（#253）', () => {
     expect(testFilter(respect, { id: 'minecraft:paper', variant: 'x', stack: item(named) })).toEqual(unknown)
     // 比べない設定なら ID だけ
     expect(testFilter(filter(false, item(named)), { id: 'minecraft:paper', stack: item() })).toEqual({ pass: true, unknown: null })
-    // 0.5.1 は RespectNBT を無視する
+    // 1.18.2 は RespectNBT。Fabric の 0.5.1-f までは無視する
     const legacy = stack(
       'create:filter',
       nbt.compound({
@@ -118,6 +118,19 @@ describe('フィルター（#253）', () => {
       }),
     )
     expect(testFilter(legacy, { id: 'minecraft:paper', stack: stack('minecraft:paper') })).toEqual({ pass: true, unknown: null })
+  })
+
+  it('[TP-FILTER] 0.5.1-g から、1.18.2 のリストフィルターも RespectNBT なら NBT を比べる。中の物の付呪は消して比べる', () => {
+    const facts = { item: () => null, listFilterNbt: true }
+    const list = (inner: NbtCompound, respect?: boolean) =>
+      stack('create:filter', nbt.compound({ ...(respect === undefined ? {} : { RespectNBT: nbt.byte(respect ? 1 : 0) }), Items: nbt.compound({ Items: nbt.list('compound', [inner]) }) }))
+    const worn = stack('minecraft:paper', nbt.compound({ Damage: nbt.int(1) }))
+    const sharp = stack('minecraft:paper', nbt.compound({ Enchantments: nbt.list('compound', []) }))
+    const bare = stack('minecraft:paper')
+    const pass = (filter: NbtCompound, item: NbtCompound) => testFilter(filter, { id: 'minecraft:paper', stack: item }, facts).pass
+    expect([pass(list(worn, true), worn), pass(list(worn, true), bare), pass(list(bare, true), bare)]).toEqual([true, false, true])
+    expect([pass(list(worn, false), bare), pass(list(worn), bare)]).toEqual([true, true])
+    expect([pass(list(sharp, true), sharp), pass(list(sharp, true), bare)]).toEqual([false, true])
   })
 
   it('[TP-FILTER] 読めないフィルターは通し、読めなかったことを返す', () => {

@@ -22,6 +22,7 @@ import { COMPOST_TUNNEL_RIGS } from './compostTunnels'
 import { PACK_RECIPE_RIGS } from './packRecipes'
 import { ITEM_DRAIN_RIGS } from './itemDrains'
 import { STOPPED_RIGS } from './stopped'
+import { VERSION_RULE_RIGS } from './versionRules'
 import { SPOUT_LINE_RIGS } from './spoutLines'
 import type { TestRig } from '../rigHelpers'
 
@@ -50,4 +51,5 @@ export const CONDITION_RIGS: readonly TestRig[] = [
   ...FILTER_RIGS,
   ...KINETIC_LINK_RIGS,
   ...STOPPED_RIGS,
+  ...VERSION_RULE_RIGS,
 ]

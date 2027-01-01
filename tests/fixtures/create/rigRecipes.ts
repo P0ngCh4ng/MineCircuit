@@ -27,6 +27,9 @@ const filling = (modern: boolean, mb: number, item: string, result: string): Jso
 })
 const shapeless = (items: readonly string[], result: string): Json => ({ type: 'minecraft:crafting_shapeless', ingredients: items.map((item) => ({ item })), result: { item: result, id: result, count: 1 } })
 
+/** かまどの仲間のレシピ。火打石ができる。できる物は、1.18 は ID、1.21 はアイテムスタック */
+const cooking = (type: string, item: string, modern: boolean): Json => ({ type: `minecraft:${type}`, ingredient: { item }, result: modern ? { id: 'minecraft:flint' } : 'minecraft:flint', experience: 0, cookingtime: 100 })
+
 /** できる物1つ。nbt は 1.18 の SNBT、components は 1.21 の data component */
 interface NbtResult {
   readonly item: string
@@ -120,6 +123,17 @@ function recipes(modern: boolean): Record<string, Json> {
     ...Object.fromEntries(Object.entries(FILLS).map(([mb, [item, result]]) => [`fill_${mb}`, filling(modern, Number(mb), item, result)])),
     // NBT の付いた物ができるレシピ
     ...Object.fromEntries(NBT_MILLS.map(({ name, input, match, miss }) => [`nbt_${name}`, milling(input, [miss, match].map((r) => ({ ...made(r.item)[0], ...(modern ? { components: r.components } : { nbt: r.nbt }) })))])),
+    // デプロイヤーと扇風機が使わないレシピ（0.5.1-g から。TP-RECIPE-MANUAL-ONLY）
+    deploy_manual_only: { type: 'create:deploying', ingredients: [{ item: 'minecraft:lantern' }, { item: 'minecraft:stick' }], results: made('minecraft:brick') },
+    deploy: { type: 'create:deploying', ingredients: [{ item: 'minecraft:soul_lantern' }, { item: 'minecraft:stick' }], results: made('minecraft:brick') },
+    smoke_manual_only: cooking('smoking', 'minecraft:lantern', modern),
+    smoke: cooking('smoking', 'minecraft:soul_lantern', modern),
+    smelt_manual_only: cooking('smelting', 'minecraft:observer', modern),
+    smelt: cooking('smelting', 'minecraft:dropper', modern),
+    blast_manual_only: cooking('blasting', 'minecraft:dispenser', modern),
+    blast: cooking('blasting', 'minecraft:piston', modern),
+    polish_manual_only: { type: 'create:sandpaper_polishing', ingredients: [{ item: 'minecraft:barrel' }], results: made('minecraft:brick') },
+    polish: { type: 'create:sandpaper_polishing', ingredients: [{ item: 'minecraft:beehive' }], results: made('minecraft:brick') },
     // 名前で除くのは作業台のレシピだけ
     create_manual_only: { type: 'create:mixing', ingredients: [{ item: 'minecraft:cauldron' }, { item: 'minecraft:anvil' }], results: made('minecraft:flint') },
   }

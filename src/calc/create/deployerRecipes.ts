@@ -3,7 +3,7 @@
 // （`DeployerBlockEntity.getRecipe`）。
 
 import type { CraftingIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
-import type { CreateVersion } from './createVersion'
+import { CREATE_RULES, type CreateVersion } from './createVersion'
 import type { SeqStep } from './sequencedAssembly'
 import { recipesOfKind } from './createRecipeTypes'
 import { ingredientAccepts, isManualOnly } from './machineRecipes'
@@ -46,7 +46,8 @@ function first(kind: DeployerRecipeKind, matches: ProcessingRecipe[], item: stri
  * 手が紙やすりなら、紙やすりで磨くレシピ（`create:sandpaper_polishing`）を使う。0.5.1 は、合うものがなければほかを探さない。
  * 次に組み立て工程の段（sequenced。sequencedAssembly.ts）、
  * そのほかは `create:deploying`（材料の1つ目が下の物、2つ目が手の物）、なければ `create:item_application`。
- * 6.0 は `_manual_only` のレシピを使わない（`CAN_BE_AUTOMATED`。0.5.1 は調べない。TP-RECIPE-MANUAL-ONLY）
+ * skipsManual なら、見つけたレシピが `_manual_only` のとき、その種類のレシピはないものとする（`CAN_BE_AUTOMATED`。同じ種類のほかのレシピは探さない。
+ * 0.5.1-f までは調べない。TP-RECIPE-MANUAL-ONLY）
  */
 export function deployerRecipe(
   item: string,
@@ -54,20 +55,21 @@ export function deployerRecipe(
   book: RecipeBook,
   version: CreateVersion,
   sequenced: () => DeployerPick | null = () => null,
+  skipsManual: boolean = CREATE_RULES[version].skipsManualOnly,
 ): DeployerPick | null {
-  const usable = (r: ProcessingRecipe) => version === '0.5.1' || !isManualOnly(r)
+  const automated = (pick: DeployerPick | null) => (pick && skipsManual && isManualOnly(pick.recipe) ? null : pick)
   if (SANDPAPERS.includes(held)) {
-    const polishing = recipesOfKind(book, 'sandpaper_polishing').filter((r) => usable(r) && accepts(r.ingredients?.[0], item, book))
-    const pick = first('sandpaper_polishing', polishing, item, held, book)
+    const polishing = recipesOfKind(book, 'sandpaper_polishing').filter((r) => accepts(r.ingredients?.[0], item, book))
+    const pick = automated(first('sandpaper_polishing', polishing, item, held, book))
     if (pick || version === '0.5.1') return pick
   }
   const seq = sequenced()
   if (seq) return seq
   for (const kind of ['deploying', 'item_application'] as const) {
     const matches = recipesOfKind(book, kind).filter(
-      (r) => usable(r) && accepts(r.ingredients?.[0], item, book) && accepts(r.ingredients?.[1], held, book),
+      (r) => accepts(r.ingredients?.[0], item, book) && accepts(r.ingredients?.[1], held, book),
     )
-    const pick = first(kind, matches, item, held, book)
+    const pick = automated(first(kind, matches, item, held, book))
     if (pick) return pick
   }
   return null

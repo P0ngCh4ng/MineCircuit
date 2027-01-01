@@ -2480,11 +2480,26 @@ describe('物が止まる所（#282）', () => {
       expect(sinkOf(run('create:rose_quartz', held('create:sand_paper'), noPolish, 3953).result, '3,0,0', 'minecraft:quartz')).toBe(1)
     })
 
-    it('[TP-DEPLOYER-RECIPE][TP-RECIPE-MANUAL-ONLY] 6.0 は _manual_only のレシピを使わない。0.5.1 は使う', () => {
+    it('[TP-DEPLOYER-RECIPE][TP-RECIPE-MANUAL-ONLY] 6.0 は見つけたレシピが _manual_only なら、その種類のレシピを使わない。0.5.1-f までは使う', () => {
       const manual = book(applying('create:deploying/x_manual_only', 'deploying', 'create:shaft', 'minecraft:oak_planks', 'create:cogwheel', { keepHeldItem: true }))
       expect(sinkOf(run('create:shaft', held('minecraft:oak_planks'), manual).result, '3,0,0', 'create:cogwheel')).toBe(1)
       const v6 = run('create:shaft', held('minecraft:oak_planks'), manual, 3953)
       expect(sinkOf(v6.result, '3,0,0', 'create:shaft')).toBe(1)
+    })
+
+    it('[TP-RECIPE-MANUAL-ONLY] 扇風機の焼く・燻すも、6.0 は _manual_only のレシピを使わない', () => {
+      const made = (kind: CreateRecipeKind, block: string, version: number) => {
+        const fx = blueprintFixture({ size: [3, 2, 1], dataVersion: version })
+          .place([0, 0, 0], 'create:encased_fan', { facing: 'east' })
+          .place([1, 0, 0], block, block === 'minecraft:lava' ? { level: '0' } : { lit: 'true' })
+          .place([2, 0, 0], 'create:depot')
+        const b: RecipeBook = { ...BOOK, recipes: [recipe('x:a_manual_only', kind, ['minecraft:lantern'], 0, [out('minecraft:flint')])] }
+        return at(trace(fx, [port([2, 0, 0], 'minecraft:lantern')], { '0,0,0': 64 }, b).result, '2,0,0')?.sinks.map((s) => s.item)
+      }
+      expect([made('smoking', 'minecraft:campfire', 2975), made('smoking', 'minecraft:campfire', 3953)]).toEqual([['minecraft:flint'], ['minecraft:lantern']])
+      // 焼くレシピがなければ、焼けてなくなる
+      expect([made('smelting', 'minecraft:lava', 2975), made('smelting', 'minecraft:lava', 3953)]).toEqual([['minecraft:flint'], []])
+      expect([made('blasting', 'minecraft:lava', 2975), made('blasting', 'minecraft:lava', 3953)]).toEqual([['minecraft:flint'], []])
     })
 
     it('[TP-DEPLOYER-HELD][TP-JAM-DEPLOYER] 手の物がフィルターに合わなければ、手から出されて手が空になり、物は止まる', () => {

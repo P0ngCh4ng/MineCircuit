@@ -30,8 +30,8 @@ export interface PlantPart {
   readonly source: TestRig | null
 }
 
-/** 試験台だけのレシピ（rigRecipes.ts）が要るもの。利用者のワールドにはレシピを足さないので入れない */
-const OWN_RECIPES = new Set(['arm-3-first-item', 'filter-3-nbt', 'recipe-13-press-order', 'recipe-14-manual-only', 'recipe-16-no-loops'])
+/** 試験台だけのレシピ（rigRecipes.ts）が要るもの。利用者のワールドにレシピを足さないときは入れない */
+const OWN_RECIPES = new Set(['filter-4-respect-nbt', 'version-1-manual-only', 'version-3-basin-to-basin', 'version-5-basin-to-saw', 'version-6-smelt-polish-manual-only', 'arm-3-first-item', 'filter-3-nbt', 'recipe-13-press-order', 'recipe-14-manual-only', 'recipe-16-no-loops'])
 /** 置く順や時によって結果が変わるので、1回では確かめられないもの */
 const UNSTABLE = new Set(['stress-3-direction-conflict', 'ca-3-network-short'])
 
@@ -61,10 +61,24 @@ export interface PlantItem extends Omit<PlantPart, 'number' | 'origin' | 'size'>
   readonly build: () => Blueprint
 }
 
-function createItems(dataVersion: number): PlantItem[] {
+export interface PlantOptions {
+  /** 試験台だけのレシピが要るものも入れる。渡すデータパックに、そのレシピを入れること */
+  readonly ownRecipes?: boolean
+  /** この名前空間のブロックと物だけを使う試験台にする。なければ全部 */
+  readonly namespaces?: ReadonlySet<string>
+}
+
+/** 使うブロックと、物の入口の物が、どれも namespaces の中か */
+function usesOnly(item: PlantItem, namespaces: ReadonlySet<string>): boolean {
+  const bp = item.build()
+  const ids = [...bp.regions.flatMap((v) => v.palette.map((s) => s.id.toString())), ...item.ports.flatMap((p) => Object.values(p.items ?? {}))]
+  return ids.every((id) => namespaces.has(id.split(':')[0]!))
+}
+
+export function createItems(dataVersion: number, { ownRecipes = false, namespaces }: PlantOptions = {}): PlantItem[] {
   const lines = (kind: PlantKind, rigs: typeof FACTORY_RIGS) =>
     rigs.map((r) => ({ id: r.id, title: r.title, kind, ports: r.ports, source: null, build: () => r.build().toBlueprint() }))
-  const rules = TEST_RIGS.filter((r) => !r.onlyCreate6 && !OWN_RECIPES.has(r.id) && !UNSTABLE.has(r.id)).map((r) => ({
+  const rules = TEST_RIGS.filter((r) => !r.onlyCreate6 && (ownRecipes || !OWN_RECIPES.has(r.id)) && !UNSTABLE.has(r.id)).map((r) => ({
     id: r.id,
     title: r.title,
     kind: 'rule' as const,
@@ -72,7 +86,8 @@ function createItems(dataVersion: number): PlantItem[] {
     source: r,
     build: () => r.build(dataVersion).toBlueprint(),
   }))
-  return [...lines('factory', FACTORY_RIGS), ...lines('rate', RATE_RIGS), ...rules]
+  const all = [...lines('factory', FACTORY_RIGS), ...lines('rate', RATE_RIGS), ...rules]
+  return namespaces ? all.filter((item) => usesOnly(item, namespaces)) : all
 }
 
 /** 列に詰めて並べる。種類ごとに新しい列から始める */

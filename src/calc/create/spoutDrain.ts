@@ -15,7 +15,7 @@ import { gameRecipeOrder, orderChoiceText, unknownOrder, type RecipeOrder } from
 import { recipeAccepts, type RecipeChoice } from './createThroughput'
 import { DEFAULT_FLUIDS } from './createDefaults'
 import { clockwise, directionAxis } from './kineticBlocks'
-import { CAULDRON_RULES, createVersionOf, type CauldronRule } from './createVersion'
+import { createRulesOf, createVersionOf, type CauldronRule } from './createVersion'
 import { addonView, type PlacedFluidMachine } from './addonView'
 import { PipePressure, pipeFaces, pumpFront, tankGroup, type MachineDemand, type PipeFace, type PipeNote, type PipePressureOptions, type PipedSupply } from './pipePressure'
 import { SMART_FLUID_PIPE, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
@@ -503,6 +503,8 @@ export interface PipeExtras {
   readonly placeSources?: boolean
   /** 大釜の決まり。なければ設計図の版で決める */
   readonly cauldrons?: CauldronRule | undefined
+  /** リストフィルターの「NBT も比べる」（1.18.2 の `RespectNBT`）を見るか。なければ見ない */
+  readonly listFilterNbt?: boolean | undefined
   readonly demand?: MachineDemand
   /** いま中身を調べているアドオンの入れ物・機械（輪になったつながりをたどり続けないため。#364） */
   readonly tracing?: ReadonlySet<string>
@@ -579,7 +581,7 @@ export function spoutFluid(
   // 決まらないスマートな液体の管のフィルター（位置ごとに1つ）
   const unknownFilters = new Map<string, { readonly pos: Vec3; readonly text: string }>()
   /** スマートな液体の管 pipe が、液体 f（区別 v）を通すか */
-  const filterTest = (pipe: Vec3, f: string, v: string | undefined) => testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), f, v, book)
+  const filterTest = (pipe: Vec3, f: string, v: string | undefined) => testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), f, v, book, extra.listFilterNbt)
   // 位置と届き方（と、通ったスマートな液体の管）ごとに、ポンプ（かスパウト）からの一番近い距離。近くなったときだけたどり直すので、設計図の大きさで終わる
   const best = new Map<string, number>([[`${key(pos)}|spout|`, 0]])
   const queue: {
@@ -635,7 +637,7 @@ export function spoutFluid(
       reasons.add('too-far')
       return push(next, dir, faces, 'dead', d, via)
     }
-    const own = fluidAt(bp, next, dir, ranges.hosePulleyRange, speed, extra.cauldrons ?? CAULDRON_RULES[createVersionOf(bp)])
+    const own = fluidAt(bp, next, dir, ranges.hosePulleyRange, speed, extra.cauldrons ?? createRulesOf(bp).cauldrons)
     const linked = own === null ? linkedFluid(bp, next, speed, ranges, extra) : null
     const f = own ?? linked?.fluid ?? null
     if (!f) return
@@ -752,7 +754,7 @@ export function drainOutlet(
   let filtered = false
   const unknownFilters = new Map<string, { readonly pos: Vec3; readonly text: string }>()
   /** スマートな液体の管 pipe が、抜いた液体を通すか（TP-SMART-PIPE-DRAIN） */
-  const passes = (pipe: Vec3): boolean => drained === null || testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), drained.fluid, drained.variant, book).pass
+  const passes = (pipe: Vec3): boolean => drained === null || testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), drained.fluid, drained.variant, book, extra.listFilterNbt).pass
   const assumedPumps: Vec3[] = []
   // ドレインの隣の口（ドレインから液体を取り出す口）
   const outlets: PipeFace[] = []
@@ -792,7 +794,7 @@ export function drainOutlet(
       // 抜いた液体が分からなければ、通すとする。分かれば、フィルターに合わない液体はこの管より先へ流れない
       if (drained === null) smartPipes = true
       else {
-        const t = testFluidFilter(smartPipeFilter(bp.blockEntityAt(next)), drained.fluid, drained.variant, book)
+        const t = testFluidFilter(smartPipeFilter(bp.blockEntityAt(next)), drained.fluid, drained.variant, book, extra.listFilterNbt)
         if (!t.pass) {
           filtered = true
           return

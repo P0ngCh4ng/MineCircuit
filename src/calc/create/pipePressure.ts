@@ -12,7 +12,7 @@ import { nbtBoolean, nbtPos } from '../nbtValues'
 import { addonView } from './addonView'
 import { letsMachineThrough } from './collision'
 import { BUILTIN_CREATE_TAGS, type CreateTags } from './createBlockTags'
-import { CAULDRON_RULES, createVersionOf, type CauldronRule, type CreateVersion } from './createVersion'
+import { CREATE_RULES, createVersionOf, type CauldronRule, type CreateVersion } from './createVersion'
 import { stillFluid } from './fluidIds'
 import { AXES, clockwise, directionAxis } from './kineticBlocks'
 import { isOpenEndBlock, noBlockForm, openEndIntake, plainModBlock } from './pipeOpenEnd'
@@ -434,7 +434,7 @@ export class PipePressure {
       this.noted.set(`${key(pos)}|${text}`, { pos, text })
     }
     const version = options.version ?? createVersionOf(bp)
-    this.ctx = { tags: options.tags ?? BUILTIN_CREATE_TAGS, version, cauldrons: options.cauldrons ?? CAULDRON_RULES[version], note }
+    this.ctx = { tags: options.tags ?? BUILTIN_CREATE_TAGS, version, cauldrons: options.cauldrons ?? CREATE_RULES[version].cauldrons, note }
     this.placeSources = options.placeSources ?? true
     this.demand = options.demand ?? (() => null)
   }

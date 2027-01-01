@@ -140,6 +140,16 @@ describe('スマートな液体の管（#322）', () => {
     expect(testFluidFilter(list18([nested]), WATER, undefined, null)).toEqual(BLOCK)
   })
 
+  it('[TP-SMART-FLUID-PIPE] 1.18.2 のリストフィルターは、RespectNBT を見る版（0.5.1-g から）だけ薬の種類を比べる', () => {
+    const swift = potionFluidVariant('minecraft:swiftness', 'regular')
+    const list = (potion: string, respect: number) =>
+      stack('create:filter', { RespectNBT: nbt.byte(respect), Items: nbt.compound({ Items: nbt.list('compound', [stack('minecraft:potion', { Potion: nbt.string(potion) })]) }) })
+    const test = (potion: string, respect: number, listNbt?: boolean) => testFluidFilter(list(potion, respect), 'create:potion', swift, null, listNbt)
+    expect([test('minecraft:healing', 1), test('minecraft:healing', 1, true), test('minecraft:healing', 0, true), test('minecraft:swiftness', 1, true)]).toEqual([PASS, BLOCK, PASS, PASS])
+    const bare = stack('create:filter', { Items: nbt.compound({ Items: nbt.list('compound', [stack('minecraft:potion', { Potion: nbt.string('minecraft:healing') })]) }) })
+    expect(testFluidFilter(bare, 'create:potion', swift, null, true)).toEqual(PASS)
+  })
+
   it('[TP-SMART-FLUID-PIPE] 6.0 のリストフィルターは components。区別を比べるかは filter_items_respect_nbt', () => {
     const swift = potionFluidVariant('minecraft:swiftness', 'regular')
     const healing = stack21('minecraft:potion', nbt.compound({ 'minecraft:potion_contents': nbt.string('minecraft:healing') }))
