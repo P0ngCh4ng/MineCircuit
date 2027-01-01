@@ -104,6 +104,8 @@ export const airUse = (get: AsGet, cells: number): { readonly oxygen: number; re
 })
 
 export function adAstraRigs(get: AsGet = (key) => AS_DEFAULTS[key]): AsRig[] {
+  /** 機械が 20 tick に使う電気 */
+  const uses = (machine: 'compressor' | 'fuelRefinery' | 'oxygenLoader' | 'waterPump'): number => -20 * get(`${machine}.energyPerTick`)
   /** 石炭の発電機が 400 tick に作る量 */
   const burned = 400 * get('coalGenerator.energyPerTick')
   const rigs: AsRig[] = []
@@ -141,7 +143,7 @@ export function adAstraRigs(get: AsGet = (key) => AS_DEFAULTS[key]): AsRig[] {
 
   // 圧縮機
   const press = (id: string, rules: string, slots: Slots, more: MachineData, ...checks: AsCheck[]): void => one(id, rules, 'compressor', { energy: 9000, items: slots, ...more }, ...checks)
-  press('press-run', 'AS-COMPRESS AS-COMPRESS-TICK', { 0: [IRON, 5] }, {}, at(END, P, 'Items[{Slot:1b}].Count', 2), at(END, P, 'Items[{Slot:1b}].id', PLATE), moved(P, 'energy', -200))
+  press('press-run', 'AS-COMPRESS AS-COMPRESS-TICK', { 0: [IRON, 5] }, {}, at(END, P, 'Items[{Slot:1b}].Count', 2), at(END, P, 'Items[{Slot:1b}].id', PLATE), moved(P, 'energy', uses('compressor')))
   press('press-saved', 'AS-COMPRESS-TICK', { 0: [IRON, 5] }, { cook: [100, 200] }, at(END, P, 'Items[{Slot:1b}].Count', 1))
   press('press-other', 'AS-COMPRESS-FULL', { 0: [IRON, 5], 1: ['minecraft:dirt', 1] }, {}, at(END, P, 'Items[{Slot:0b}].Count', 5), at(END, P, 'energy', 9000))
   press('press-full', 'AS-COMPRESS-FULL', { 0: [IRON, 5], 1: [PLATE, 64] }, {}, at(END, P, 'Items[{Slot:0b}].Count', 5))
@@ -155,11 +157,11 @@ export function adAstraRigs(get: AsGet = (key) => AS_DEFAULTS[key]): AsRig[] {
 
   // 液体を変える機械
   const oil: Fluid = ['ad_astra:oil', BUCKET]
-  one('refine-run', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: oil }, moved(P, 'inputAmount', -16_200), moved(P, 'outputAmount', 16_200), moved(P, 'energy', -600))
+  one('refine-run', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: oil }, moved(P, 'inputAmount', -16_200), moved(P, 'outputAmount', 16_200), moved(P, 'energy', uses('fuelRefinery')))
   one('refine-full', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: oil, output: ['ad_astra:fuel', 3 * BUCKET] }, moved(P, 'inputAmount', 0))
   one('refine-other', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: oil, output: [WATER, BUCKET] }, moved(P, 'inputAmount', 0))
   one('refine-none', 'AS-CONVERT', 'fuel_refinery', { energy: 9000, input: [WATER, BUCKET] }, moved(P, 'inputAmount', 0), at(END, P, 'energy', 9000))
-  one('load-water', 'AS-CONVERT', 'oxygen_loader', { energy: 9000, input: [WATER, BUCKET] }, moved(P, 'inputAmount', -16_000), moved(P, 'outputAmount', 800), moved(P, 'energy', -200))
+  one('load-water', 'AS-CONVERT', 'oxygen_loader', { energy: 9000, input: [WATER, BUCKET] }, moved(P, 'inputAmount', -16_000), moved(P, 'outputAmount', 800), moved(P, 'energy', uses('oxygenLoader')))
   one('load-oxygen', 'AS-CONVERT', 'oxygen_loader', { energy: 9000, input: [OXYGEN, BUCKET] }, moved(P, 'inputAmount', -16_200), moved(P, 'outputAmount', 16_200))
 
   // 水ポンプ。下の水は石で囲む
@@ -170,7 +172,7 @@ export function adAstraRigs(get: AsGet = (key) => AS_DEFAULTS[key]): AsRig[] {
     return machine(fx, [1, 2, 1], 'water_pump', d)
   }
   const PUMP: Vec3 = [1, 2, 1]
-  add('pump-run', 'AS-PUMP', (fx) => pump(fx), moved(PUMP, 'inputAmount', 16_200), moved(PUMP, 'energy', -200))
+  add('pump-run', 'AS-PUMP', (fx) => pump(fx), moved(PUMP, 'inputAmount', 16_200), moved(PUMP, 'energy', uses('waterPump')))
   add('pump-last', 'AS-PUMP-SOURCE', (fx) => pump(fx), at(END, PUMP, 'inputAmount', BUCKET))
   add('pump-dry', 'AS-PUMP-SOURCE', (fx) => pump(fx, { energy: 9000 }, false), at(END, PUMP, 'inputAmount', 0), at(END, PUMP, 'energy', 9000))
   add('pump-redstone', 'AS-REDSTONE', (fx) => pump(fx, { energy: 9000, powered: true }).place([0, 2, 1], 'minecraft:redstone_block'), at(END, PUMP, 'inputAmount', 0))

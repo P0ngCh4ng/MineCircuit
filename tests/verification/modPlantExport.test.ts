@@ -67,10 +67,10 @@ const UNSTABLE: readonly RegExp[] = [
 const loose = (c: RigCheck): RigCheck => ('value' in c && typeof c.value === 'number' && c.path === 'timer' && c.value > 0 ? { ...c, value: c.value, within: 1 } : c)
 
 /** 遊ぶ Modpack の設定・レシピ・Lithium で、試験台の期待値と違う動きになるもの。アプリは、どれも画面で知らせる */
-function changed(id: string, { lithium, makes }: FactorySetup, fire: boolean): boolean {
+function changed(id: string, { lithium, makes }: FactorySetup, off: readonly string[]): boolean {
   if (/^(press-|next-run$)/.test(id)) return !makes('ad_astra:compressing')
   if (/^refine-/.test(id)) return !makes('ad_astra:fuel_conversion')
-  if (/^fill-fire/.test(id)) return !fire
+  if (/^fill-(fire|void)/.test(id)) return off.some((k) => id.startsWith(`fill-${k}`))
   return lithium && /^(pot-sides|(flopper|dopper)-(north|south|east|west))$/.test(id)
 }
 
@@ -101,14 +101,15 @@ async function sections(pack: Modpack | null): Promise<{ readonly list: readonly
     list.push({ id: `techreborn-${p.id}`, title: `TechReborn：${p.title}`, build, snapshots: TR_SNAPSHOTS, checks: trChecks(machines) })
   }
 
-  const fire = !/allow-fire:\s*off/.test((await pack?.config(YT_CONFIG)) ?? '')
+  const css = (await pack?.config(YT_CONFIG)) ?? ''
+  const off = (['fire', 'void'] as const).filter((k) => new RegExp(`allow-${k}:\\s*off`).test(css))
   for (const s of MOD_SUITES) {
     if (pack && !s.namespaces.some((n) => pack.hasNamespace(n))) continue
     const own = pack ? await bookFor(s, pack) : s.book
     const calcPack: CalcModpack = pack ? { hasNamespace: (ns) => pack.hasNamespace(ns), config: (p) => pack.config(p), recipeBook: () => Promise.resolve(own) } : packOf(own)
     const extra = s.extra as { readonly recipe?: Recipe | readonly Recipe[]; readonly worldPaths?: readonly string[] } | undefined
     for (const r of [extra?.recipe ?? []].flat() as readonly Recipe[]) recipes.set(r.id, r)
-    const rigs = flat(await s.rigs(calcPack, own)).filter((r) => !(setup && changed(r.id, setup, fire)) && !(r as { entities?: true }).entities && r.checks.some((c) => !('track' in c)))
+    const rigs = flat(await s.rigs(calcPack, own)).filter((r) => !(setup && changed(r.id, setup, off)) && !(r as { entities?: true }).entities && r.checks.some((c) => !('track' in c)))
     for (const r of perRule(rigs as readonly CheckedRig[], PER_RULE[s.name] ?? DEFAULT_PER_RULE)) {
       list.push({
         id: `${s.name}-${r.id}`,

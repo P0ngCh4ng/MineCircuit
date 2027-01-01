@@ -70,7 +70,8 @@ describe.skipIf(!OUT || !MODPACK_DIR)('実際に使う規模の設計図の書�
     for (const f of factories) {
       const values = await shown(f.build.toBlueprint(), pack)
       if (process.env.MINECIRCUIT_MOD_FACTORIES_PRINT) console.log([...values].map(([k, v]) => `${k} = ${v}`).join('\n'))
-      for (const [pos, label, text] of f.shown) expect.soft(values.get(`${pos.join()} ${label}`), `${f.id} ${pos.join()} ${label}`).toBe(text)
+      // 高さで変わらない設定では、項目の名前に高さが付かない（CG-HEIGHT）
+      for (const [pos, label, text] of f.shown) expect.soft(values.get(`${pos.join()} ${label}`) ?? values.get(`${pos.join()} ${label.replace(/（y=.*）$/, '')}`), `${f.id} ${pos.join()} ${label}`).toBe(text)
       writeFileSync(join(OUT, `${f.id}.nbt`), await f.build.toNbtBytes())
     }
     const rigs = factories.map((f) => ({ id: f.id, rules: ['条件 4'], size: f.build.toBlueprint().size, checks: f.checks }))
