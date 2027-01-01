@@ -20,15 +20,15 @@ import { BIG_CANNONS_KINETICS } from './createbigcannons/bigCannonsKinetics'
 import { ENDER_TRANSMISSION_KINETICS } from './createendertransmission/enderTransmissionKinetics'
 import { ESTROGEN_KINETICS } from './estrogen/estrogenKinetics'
 import { chest as plainChest, chute, dsu, hopper, levitation } from '../../tests/fixtures/yttr/ytRigs'
-import { reinforcedChest } from '../../tests/fixtures/containers/ctRigs'
-import { REINFORCED_CHESTS_TRANSPORT } from './containers/ctTransport'
+import { lootr, reinforcedChest, trashCan } from '../../tests/fixtures/containers/ctRigs'
+import { LOOTR_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, TRASH_CANS_TRANSPORT } from './containers/ctTransport'
 import { EXTENDED_DRAWERS_TRANSPORT } from './extendeddrawers/edTransport'
 import { runPlugins } from './pluginRegistry'
 import { AD_ASTRA_TRANSPORT } from './adastra/asTransport'
 import { YTTR_TRANSPORT } from './yttr/ytTransport'
 import type { VirtualPort } from './virtualPort'
 
-const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT, AD_ASTRA_TRANSPORT]
+const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, TRASH_CANS_TRANSPORT, LOOTR_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT, AD_ASTRA_TRANSPORT]
 
 const recipe = (id: string, json: Record<string, unknown>): ProcessingRecipe => readRecipe(id, json)!
 const book = (...recipes: ProcessingRecipe[]): RecipeBook => ({ recipes, scriptsChangeRecipes: false, itemTags: {} })
@@ -526,6 +526,20 @@ describe('Reinforced Chests の大きいチェスト（#456）', () => {
     const go = (type: string) => trace(chests(type).place([2, 1, 0], 'create:andesite_funnel', FUNNEL).place([2, 0, 0], 'create:depot'), [port([0, 1, 0], 'minecraft:stone')], {}, null)
     expect(sinks((await go('right')).result)).toEqual({ '2,0,0 minecraft:stone': 0.1 })
     expect(sinks((await go('single')).result)).toEqual({ '0,1,0 minecraft:stone': 0.1 })
+  })
+})
+
+describe('Trash Cans と Lootr（#470）', () => {
+  const out = (fx: BlueprintFixture) => trace(fx.place([1, 1, 0], 'create:andesite_funnel', FUNNEL).place([1, 0, 0], 'create:depot'), [port([0, 1, 0], 'minecraft:stone')], {}, null)
+  it('[CT-TRASH] ごみ箱に入った物は消え、ファンネルで取り出せない', async () => {
+    const r = await out(trashCan(blueprintFixture({ size: [2, 2, 1] }), [0, 1, 0], 'item'))
+    expect(at(r.result, '1,0,0')).toBeUndefined()
+    expect(r.notes.join()).toContain('ごみ箱に入った物は消える')
+  })
+  it('[CT-LOOTR-FORGET] 樽からは取り出せる。残った物は消えると仮定に載せる', async () => {
+    const r = await out(lootr(blueprintFixture({ size: [2, 2, 1] }), [0, 1, 0], 'lootr_barrel'))
+    expect(sinks(r.result)).toEqual({ '1,0,0 minecraft:stone': 0.1 })
+    expect(r.notes.join()).toContain('ワールドを読み直すと消える')
   })
 })
 

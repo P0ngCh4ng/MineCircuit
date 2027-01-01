@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { blueprintFixture, type BlueprintFixture } from '../../../tests/fixtures/blueprintFixture'
-import { maker, NAMED, packed, parcel, projectTable, reinforcedChest, type ItemSpec } from '../../../tests/fixtures/containers/ctRigs'
+import { computerBlock, fluidFilter, itemFilter, lootr, maker, NAMED, packed, parcel, projectTable, reinforcedChest, stack, trashCan, type ItemSpec } from '../../../tests/fixtures/containers/ctRigs'
 import { Blueprint } from '../../domain/blueprint'
 import { nbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { CalcModpack } from '../calcPlugin'
 import { findContainers, loadTableConfig, packageRoute, readPackage } from './ctContainers'
 import { containersPlugin, runContainers } from './ctPlugin'
-import { PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, REINFORCED_CHESTS_TRANSPORT } from './ctTransport'
+import { COMPUTERCRAFT_TRANSPORT, LOOTR_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, TRASH_CANS_TRANSPORT } from './ctTransport'
 
 const A: Vec3 = [0, 0, 0]
 const B: Vec3 = [1, 0, 0]
@@ -124,5 +124,77 @@ describe('入れ物の Mod', () => {
     expect(await contact('extraStorageRows = 0')).toMatchObject({ items: false })
     expect(await contact('extraStorageRows = 0\ninsertIntoGrid = true')).toMatchObject({ items: true, unhandled: expect.any(String), keepsItems: true })
     expect((await PROJECT_TABLE_TRANSPORT.load(null)).contact(at(0))).toBeNull()
+  })
+})
+
+describe('Trash Cans', () => {
+  it('[CT-TRASH][CT-TRASH-FILTER][CT-TRASH-LIMIT] 消すものと、絞り込み・上限', async () => {
+    const all = await run(trashCan(fresh(), A, 'ultimate'))
+    expect([all.probe(A), all.messages]).toEqual([{ 消す物: '全部', 消す液体: '全部', 消す電気: '上限なし' }, []])
+    const some = await run(trashCan(fresh(), A, 'ultimate', { ...itemFilter(false, STONE, STONE, 'minecraft:air'), itemFilter3: stack(['minecraft:dirt', 1, NAMED]), ...fluidFilter(true, 'minecraft:water', 'minecraft:empty'), useEnergyLimit: nbt.byte(1), energyLimit: nbt.int(500) }))
+    expect(some.probe(A)).toEqual({ 消す物: 'minecraft:stone、minecraft:dirt（データ付き） 以外の全部', 消す液体: 'minecraft:water だけ', 消す電気: '1 回に 500 E まで' })
+    expect((await run(trashCan(fresh(), A, 'energy', { useEnergyLimit: nbt.byte(1) }))).probe(A)).toEqual({ 消す電気: '1 回に 10,000 E まで' })
+    const shut = await run(trashCan(trashCan(fresh(), A, 'item', itemFilter(true)), B, 'liquid', fluidFilter(true)))
+    expect(shut.probe(A)['消す物']).toContain('何も受け取らない')
+    expect(shut.messages).toEqual([expect.stringContaining('どの物も'), expect.stringContaining('どの液体も')])
+    expect((await run(fresh().place(A, 'trashcans:item_trash_can'))).probe(A)).toEqual({ 消す物: '全部' })
+  })
+
+  it('[CT-TRASH][CT-TRASH-FILTER] Create から見た形', async () => {
+    const bp = trashCan(trashCan(trashCan(fresh(), A, 'item', { ...itemFilter(true, STONE), itemFilter1: stack(['minecraft:dirt', 1, NAMED]) }), B, 'liquid'), [2, 0, 0], 'energy').place([3, 0, 0], 'trashcans:other').toBlueprint()
+    const t = await TRASH_CANS_TRANSPORT.load(null, bp)
+    const contact = (x: number) => t.contact(bp.get([x, 0, 0])!)
+    expect([0, 1, 2].map((x) => [contact(x)!.items, contact(x)!.fluids.length])).toEqual([[true, 0], [false, 6], [false, 0]])
+    expect(contact(3)).toBeNull()
+    expect(t.itemRoute(A, STONE)).toEqual({ outlets: [], notes: [expect.stringContaining('消える')] })
+    expect(t.itemRoute(A, 'minecraft:dirt')?.refused).toContain('受け取らない')
+    expect(t.itemRoute(B, STONE)).toBeNull()
+  })
+})
+
+describe('Lootr', () => {
+  const chest = (fx: BlueprintFixture, pos: Vec3, id = 'minecraft:chest') => fx.place(pos, id, {}, nbt.compound({ LootTable: nbt.string('minecraft:chests/simple_dungeon') }))
+
+  it('[CT-LOOTR][CT-LOOTR-LOOT][CT-LOOTR-FORGET] 枠と戦利品。樽とシュルカーボックスは物を書かない', async () => {
+    const r = await run(lootr(lootr(fresh(), A, 'lootr_chest', { 0: [STONE, 5], 27: [STONE, 1] }, true), B, 'lootr_barrel', { 0: [STONE, 5] }))
+    expect(r.probe(A)).toEqual({ 枠: '27 枠（空き 26 枠）', 中身: 'minecraft:stone 5 個', 戦利品: expect.stringContaining('1 人ずつ') })
+    expect(r.probe(B)).toEqual({ 枠: '27 枠（空き 27 枠）', 中身: expect.stringContaining('消える') })
+  })
+
+  it('[CT-LOOTR-CONVERT] 戦利品表の付いた入れ物が替わることを知らせる', async () => {
+    const fx = () => chest(chest(chest(fresh(), A), B, 'minecraft:barrel'), [2, 0, 0], 'minecraft:dispenser').place([3, 0, 0], 'minecraft:chest')
+    expect((await run(fx())).messages).toEqual([expect.stringContaining('lootr:lootr_chest'), expect.stringContaining('lootr:lootr_barrel')])
+    expect((await run(fx(), null)).messages).toEqual([])
+    expect((await run(lootr(fx(), [4, 0, 0], 'lootr_chest'), null)).messages).toHaveLength(2)
+    const without: CalcModpack = { ...packOf(''), hasNamespace: () => false }
+    const plugin = containersPlugin()
+    expect([plugin.supports(fx().toBlueprint(), packOf('')), plugin.supports(fx().toBlueprint(), without), plugin.supports(fx().toBlueprint(), null)]).toEqual([true, false, false])
+  })
+
+  it('[CT-LOOTR][CT-LOOTR-FORGET] Create から見た形', async () => {
+    const bp = lootr(lootr(fresh(), A, 'lootr_chest'), B, 'lootr_shulker').place([2, 0, 0], 'lootr:trophy').toBlueprint()
+    const t = await LOOTR_TRANSPORT.load(null, bp)
+    expect([0, 1, 2].map((x) => { const c = t.contact(bp.get([x, 0, 0])!); return [c.items, c.solid.length] })).toEqual([[true, 0], [true, 6], [false, 0]])
+    expect([t.itemRoute(A), t.itemRoute(B)]).toEqual([null, { outlets: [B], notes: [expect.stringContaining('消える')] }])
+  })
+})
+
+describe('CC: Restitched', () => {
+  it('[CT-CC-PRINTER][CT-CC-TURTLE][CT-CC-DRIVE] 枠と中身。プログラムは仮定に載せる', async () => {
+    const r = await run(computerBlock(computerBlock(computerBlock(fresh(), A, 'printer', { 0: ['minecraft:black_dye', 3], 2: ['minecraft:paper', 4] }), B, 'turtle_normal', { 15: [STONE, 5] }), [2, 0, 0], 'disk_drive', { 0: [STONE, 2] }))
+    expect(r.probe(A)).toEqual({ 'インクの枠（横から入る）': 'minecraft:black_dye 3 個', '紙の 6 枠（上から入る）': 'minecraft:paper 4 個', '印刷した紙の 6 枠（下から取り出す）': 'なし' })
+    expect(r.probe(B)).toEqual({ 枠: '16 枠（空き 15 枠）', 中身: 'minecraft:stone 5 個' })
+    expect(r.probe([2, 0, 0])).toEqual({ 枠: '1 枠（空き 0 枠）', 中身: 'minecraft:stone 2 個' })
+    expect(r.notes).toEqual([expect.stringContaining('プログラム')])
+    const bare = await run(computerBlock(fresh(), A, 'disk_drive').place(B, 'computercraft:disk_drive', {}, nbt.compound({ Item: nbt.compound({ id: nbt.string(STONE) }) })))
+    expect([bare.probe(A)['中身'], bare.probe(B)['中身'], bare.notes]).toEqual(['なし', 'minecraft:stone 0 個', []])
+  })
+
+  it('[CT-CC-PRINTER][CT-CC-TURTLE][CT-CC-DRIVE] Create から見た形', async () => {
+    const bp = fresh().place(A, 'computercraft:printer').place(B, 'computercraft:turtle_normal').place([2, 0, 0], 'computercraft:disk_drive').place([3, 0, 0], 'computercraft:cable').toBlueprint()
+    const t = await COMPUTERCRAFT_TRANSPORT.load()
+    const contact = (x: number) => t.contact(bp.get([x, 0, 0])!)
+    expect([contact(0), contact(1)]).toEqual([expect.objectContaining({ items: true, unhandled: expect.stringContaining('印刷') }), expect.objectContaining({ items: true, keepsItems: true })])
+    expect([2, 3].map((x) => [contact(x).items, contact(x).solid.length])).toEqual([[true, 6], [false, 0]])
   })
 })

@@ -8,7 +8,7 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 - ブロックの数は、画面なしのサーバーで起動した Create Astral の登録の一覧から数えた。
 - 「計算しない」は、名前とブロックの一覧を見て決めた。「ソースを読んで決めたもの」のほかは、ソースを読んでいない。間違いが見つかったら「これから」に移す。
 
-## 対応したもの（28 個）
+## 対応したもの（32 個）
 
 ここに足したら、`scripts/versionSupport/supported.json` にも足す（[version-support.md](version-support.md)「新しい Mod を足すとき」）。
 
@@ -38,27 +38,26 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | Astral Additions | `astraladditions` | 1.5.4 | [astral-additions.md](astral-additions.md)（実装済み。まだ完了ではない） |
 | Yttr | `yttr` | 7.626+1.18.2 | [yttr.md](yttr.md)（実装済み。まだ完了ではない） |
 | Ad Astra | `ad_astra` | 1.0.9 | [ad-astra.md](ad-astra.md)（実装済み。まだ完了ではない） |
+| Trash Cans | `trashcans` | 1.0.18 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
+| Lootr | `lootr` | 0.3.28.65 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
+| CC: Restitched | `computercraft` | 1.100.8 | [containers.md](containers.md)（物の枠だけを実装済み。まだ完了ではない）。プログラムは設計図に入らないので、動きは計算しない |
+| Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | [cooking-for-blockheads.md](cooking-for-blockheads.md)（実装済み。まだ完了ではない） |
 | Milk Lib | `milk` | 0.3.2 | 牛乳の液体は、Create の計算が読む（[create-throughput.md](create-throughput.md) の `TP-SPOUT-BUCKET`）。ほかに計算するものはない |
 | KubeJS | `kubejs` | 1802.5.5-build.569 | スクリプトで変えたレシピとタグを読む（実装済み） |
 | KubeJS Create | `kubejs_create` | 1802.2.4-build.23 | 同上 |
 | Compressor | `compressor` | 0.2.0 | 起動のときに足すレシピを読む（実装済み） |
 
-## これから（6 個）
+## これから（1 個）
 
 上から順に進める。MIT などの公開ライセンスの Mod のソースは、公式の置き場所から取り寄せて読んでよい（2026-12-31 に利用者が決めた）。それ以外のライセンスの Mod は、取り寄せる前に毎回利用者に確かめる。
 
 | 順 | Mod | ID | 版 | ブロック | 見るもの |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Trash Cans | `trashcans` | 1.0.18 | 4 | 物・液体・電気を消す口 |
-| 2 | Lootr | `lootr` | 0.3.28.65 | 6 | 物の入れ物 |
-| 3 | Vinery | `vinery` | 1.1.4 | 104 | 加熱・発酵のレシピ |
-| 4 | Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | 33 | 台所の入れ物と炉のつながり |
-| 5 | CC: Restitched | `computercraft` | 1.100.8 | 15 | コンピューターとモデムのつながり。プログラムの動きは計算できない |
-| 6 | FTB Quests | `ftbquests` | 1802.3.15-build.298 | 10 | 物を入れるブロックを確かめる |
+| 1 | Vinery | `vinery` | 1.1.4 | 104 | 加熱・発酵のレシピ |
 
-## 計算しないもの：ソースを読んで決めたもの（10 個）
+## 計算しないもの：ソースを読んで決めたもの（11 個）
 
-2026-12-31 にソースを読んだ。使った版は [verification.md](verification.md)「規則を読み取るソース」。
+2026-12-31 と 2027-01-01 にソースを読んだ。使った版は [verification.md](verification.md)「規則を読み取るソース」。
 
 | Mod | ID | ブロック | 理由 |
 | --- | --- | --- | --- |
@@ -71,6 +70,7 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | Unlimited Peripheral Works | `peripheralworks` | 0 | コンピューターの部品 |
 | Create: Steam 'n Rails | `railways` | 88 | 線路・台車・信号・煙突。回るブロックも、物の出入りする口もない |
 | Drink Beer | `drinkbeer` | 42 | 醸造の樽・調合台・取引の箱は、画面を開いて手で動かす。読んだソースは 3.0.2 で、入っている jar は 3.2.0 |
+| FTB Quests | `ftbquests` | 10 | 物・液体・電気を入れる画面と、報酬の箱を開けるブロックがある。受け取る物・数とできる物は、ワールドのクエストの設定、チームの進み具合、抽選で決まる。どれも設計図に入っていない |
 | st'ructure tools | `buildinggadgets` | 7 | 手で使う道具と、その台 |
 
 ## 計算しないもの：働きのないブロックだけ（21 個）

@@ -1,4 +1,4 @@
-// 物の入れ物を足す Mod（Reinforced Chests・Packages・Project Table）の枠と中身（docs/containers.md。#456）。
+// 物の入れ物を足す Mod（Reinforced Chests・Packages・Project Table・Lootr・CC: Restitched）の枠と中身（docs/containers.md。#456・#470）。
 // 設計図の生データと設定ファイルから読む。物の出し入れの決まりもここで答える。
 
 import type { BlockState } from '../../domain/blockState'
@@ -27,6 +27,17 @@ export const PACKAGE_SLOTS = 8
 const STACK = 64
 /** 作業台の枠の数（CT-TABLE-SLOTS） */
 const GRID = 9
+
+/** Lootr の入れ物（CT-LOOTR） */
+const LOOTR_SIZE = 27
+const LOOTR = new Set(['lootr_chest', 'lootr_trapped_chest', 'lootr_barrel', 'lootr_shulker', 'lootr_inventory'].map((n) => `lootr:${n}`))
+/** 入れた物を生データに書かない入れ物。読み直すと中身が消える（CT-LOOTR-FORGET） */
+export const forgetsItems = (id: string): boolean => id === 'lootr:lootr_barrel' || id === 'lootr:lootr_shulker'
+export const isLootr = (id: string): boolean => LOOTR.has(id)
+/** CC: Restitched のプリンター・タートル・ディスクドライブの枠の数（CT-CC-PRINTER・CT-CC-TURTLE・CT-CC-DRIVE） */
+export const PRINTER = 'computercraft:printer'
+export const DISK_DRIVE = 'computercraft:disk_drive'
+const COMPUTER_SLOTS: Readonly<Record<string, number>> = { [PRINTER]: 13, [DISK_DRIVE]: 1, 'computercraft:turtle_normal': 16, 'computercraft:turtle_advanced': 16 }
 
 export const isReinforcedChest = (id: string): boolean => Object.hasOwn(CHEST_SLOTS, id)
 
@@ -106,6 +117,13 @@ function readItems(data: RawNbt | null, size: number): StoredItem[] {
   })
 }
 
+/** ディスクドライブは、Items ではなく Item に 1 枠分を持つ（CT-CC-DRIVE） */
+function readDisk(data: RawNbt | null): StoredItem[] {
+  const stack = nbtCompound(data, 'Item')
+  const item = readStack(stack)
+  return item ? [{ slot: 0, ...item, count: nbtNumber(stack, 'Count') ?? 0 }] : []
+}
+
 /** パッケージ製造台の生データ。古い形では、できた物の枠の番号が 3（CT-MAKER-SLOTS） */
 function readMaker(data: RawNbt | null): StoredItem[] {
   const items = readItems(data, 5)
@@ -132,11 +150,11 @@ export function findContainers(bp: Blueprint, table: TableConfig): Container[] {
   for (const region of bp.regions) {
     region.forEachBlock((x, y, z, state, data) => {
       const id = state.id.toString()
-      const size = CHEST_SLOTS[id] ?? { [PACKAGE]: PACKAGE_SLOTS, [PACKAGE_MAKER]: 5, [PROJECT_TABLE]: GRID * (1 + table.rows) }[id]
+      const size = CHEST_SLOTS[id] ?? (isLootr(id) ? LOOTR_SIZE : undefined) ?? COMPUTER_SLOTS[id] ?? { [PACKAGE]: PACKAGE_SLOTS, [PACKAGE_MAKER]: 5, [PROJECT_TABLE]: GRID * (1 + table.rows) }[id]
       if (size === undefined) return
       const pos = addVec3([x, y, z], region.offset)
       if (bp.locate(pos)?.region !== region) return
-      const items = id === PACKAGE ? [] : id === PACKAGE_MAKER ? readMaker(data) : readItems(data, size)
+      const items = id === PACKAGE ? [] : id === PACKAGE_MAKER ? readMaker(data) : id === DISK_DRIVE ? readDisk(data) : readItems(data, size)
       found.push({ pos, id, size, items, partner: isReinforcedChest(id) ? chestPartner(bp, pos, state) : null })
     })
   }
