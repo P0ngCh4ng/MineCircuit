@@ -6,10 +6,10 @@ import { readRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
 import { AS_DEFAULTS, type AsValues } from '../../../src/calc/adastra/asValues'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 
-/** 生データを写す tick。最後の 1 つは、空の明るさが決まるまで待つ太陽光パネルのため */
-export const SNAPSHOTS = [20, 40, 100, 140, 440, 640] as const
+/** 生データを写す tick。最後の 2 つは、空の明るさが決まるまで待つ太陽光パネルのため。遅い機械では、440 tick でもまだ決まらない */
+export const SNAPSHOTS = [20, 40, 100, 140, 440, 1240, 1440] as const
 /** 写しの番号 */
-const [T0, T1, T2, T3, END, LATE] = [0, 1, 2, 3, 4, 5] as const
+const [T0, T1, T2, T3, END, LIT, LATE] = [0, 1, 2, 3, 4, 5, 6] as const
 
 export type AsCheck =
   | { readonly at: number; readonly pos: Vec3; readonly path: string; readonly value: number | string | null }
@@ -130,7 +130,7 @@ export function adAstraRigs(get: AsGet = (key) => AS_DEFAULTS[key]): AsRig[] {
   one('coal-bucket', 'AS-COAL', 'coal_generator', { items: { 0: ['minecraft:lava_bucket', 1] } }, at(END, P, 'energy', 0), at(END, P, 'Items[0].id', 'minecraft:lava_bucket'))
   one('coal-full', 'AS-COAL', 'coal_generator', { energy: 9000, items: { 0: ['minecraft:coal', 5] } }, at(END, P, 'energy', 9000), at(END, P, 'Items[0].Count', 5))
   one('solar-sky', 'AS-SOLAR', 'solar_panel', {}, moved(P, 'energy', 6000, T1, END))
-  add('solar-stone', 'AS-SOLAR-SKY', (fx) => machine(fx, P, 'solar_panel').place([1, 4, 1], STONE), moved(P, 'energy', 0, END, LATE))
+  add('solar-stone', 'AS-SOLAR-SKY', (fx) => machine(fx, P, 'solar_panel').place([1, 4, 1], STONE), moved(P, 'energy', 0, LIT, LATE))
   add('solar-glass', 'AS-SOLAR-SKY', (fx) => machine(fx, P, 'solar_panel').place([1, 4, 1], 'minecraft:glass'), moved(P, 'energy', 6000, T1, END))
 
   // 隣への電気
