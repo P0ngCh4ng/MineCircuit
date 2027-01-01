@@ -19,13 +19,15 @@ import { CREATE_ADDITION_KINETICS } from './createaddition/createAdditionKinetic
 import { BIG_CANNONS_KINETICS } from './createbigcannons/bigCannonsKinetics'
 import { ENDER_TRANSMISSION_KINETICS } from './createendertransmission/enderTransmissionKinetics'
 import { ESTROGEN_KINETICS } from './estrogen/estrogenKinetics'
+import { chest as plainChest, chute, dsu, hopper, levitation } from '../../tests/fixtures/yttr/ytRigs'
 import { reinforcedChest } from '../../tests/fixtures/containers/ctRigs'
 import { REINFORCED_CHESTS_TRANSPORT } from './containers/ctTransport'
 import { EXTENDED_DRAWERS_TRANSPORT } from './extendeddrawers/edTransport'
 import { runPlugins } from './pluginRegistry'
+import { YTTR_TRANSPORT } from './yttr/ytTransport'
 import type { VirtualPort } from './virtualPort'
 
-const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT]
+const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT]
 
 const recipe = (id: string, json: Record<string, unknown>): ProcessingRecipe => readRecipe(id, json)!
 const book = (...recipes: ProcessingRecipe[]): RecipeBook => ({ recipes, scriptsChangeRecipes: false, itemTags: {} })
@@ -563,5 +565,50 @@ describe('Astral Additions（#464）', () => {
     const speeds = Object.fromEntries([['0,1,0', 256], ...parts.map((_, i) => [`${2 + i},0,0`, -4])]) as Record<string, number>
     const belt = await trace(fx, [port([2, 0, 0], 'a:x')], speeds, book(shimmer('a:1', 'a:x', 1)))
     expect(belt.result.records.some((r) => r.recipes.length > 0)).toBe(true)
+  })
+})
+
+describe('Yttr を通る物', () => {
+  const H: Vec3 = [1, 3, 1]
+  const dirt = 'minecraft:dirt'
+
+  it('[YT-PORTS][YT-CHUTE-PATH] シュートに入った物は、つながった先の入れ物に届く', async () => {
+    const { result } = await trace(plainChest(chute(chute(hopper(blueprintFixture(), H), [1, 2, 1], 'pass'), [1, 1, 1], 'pass'), [1, 0, 1]), [port(H, dirt)], {}, null)
+    expect(sinks(result)).toEqual({ '1,0,1 minecraft:dirt': 0.1 })
+  })
+
+  it('[YT-PORTS][YT-CHUTE-MODE] 詰まったシュートと上へ運ぶシュートには入らない。外へ出た物は仮定に載せる', async () => {
+    const stuck = await trace(chute(hopper(blueprintFixture(), H), [1, 2, 1], 'clogged'), [port(H, dirt)], {}, null)
+    expect(JSON.stringify(stuck)).toContain('シュートの先が詰まっている')
+    const blocked = await trace(chute(hopper(blueprintFixture(), H), [1, 2, 1], 'pass').place([1, 1, 1], 'minecraft:stone'), [port(H, dirt)], {}, null)
+    expect(JSON.stringify(blocked)).toContain('シュートの先が詰まっている')
+    const up = await trace(chute(hopper(blueprintFixture(), H), [1, 2, 1], 'levitate'), [port(H, dirt)], {}, null)
+    expect(JSON.stringify(up)).toContain('浮上室からしか')
+    const out = await trace(chute(hopper(blueprintFixture(), H), [1, 2, 1], 'drop'), [port(H, dirt)], {}, null)
+    expect(out.notes.join()).toContain('シュートから外へ出た物（1, 1, 1）')
+  })
+
+  it('[YT-CENTRIFUGE-SIDES][YT-FILLER-SIDES][YT-VOID-CAULDRON] 計算していない流れを、ブロックごとに知らせる', async () => {
+    const v = await view(blueprintFixture().place([0, 0, 0], 'yttr:centrifuge').place([1, 0, 0], 'yttr:can_filler').place([2, 0, 0], 'yttr:void_cauldron'))
+    expect([...v.unhandled]).toEqual([
+      ['yttr:centrifuge', expect.stringContaining('横から入れた物は燃料になり、できた物は下から取り出せる')],
+      ['yttr:can_filler', expect.stringContaining('できた缶の流れ')],
+      ['yttr:void_cauldron', expect.stringContaining('消えること')],
+    ])
+    expect((await YTTR_TRANSPORT.load(null, blueprintFixture().toBlueprint())).block()).toBeNull()
+  })
+
+  it('[YT-PORTS][YT-LEVITATE] 浮上室に入った物は、上の入れ物に届く', async () => {
+    const fx = plainChest(levitation(hopper(blueprintFixture(), [0, 0, 1], {}, 'east'), [1, 0, 1], 'solid', {}), [1, 1, 1])
+    expect(sinks((await trace(fx, [port([0, 0, 1], dirt)], {}, null)).result)).toEqual({ '1,1,1 minecraft:dirt': 0.1 })
+  })
+
+  it('[YT-PORTS][YT-DSU][YT-SSD] DSU には入らない。SSD には入る。大釜は計算していないと知らせる', async () => {
+    expect(JSON.stringify(await trace(dsu(hopper(blueprintFixture(), [1, 3, 1]), [1, 1, 1], {}), [port(H, dirt)], {}, null))).toContain('手でしか物を入れられない')
+    const into = (id: string) => trace(hopper(blueprintFixture(), H).place([1, 2, 1], id, {}, nbt.compound({ id: nbt.string(id) })), [port(H, dirt)], {}, null)
+    expect(sinks((await into('yttr:ssd')).result)).toEqual({ '1,2,1 minecraft:dirt': 0.1 })
+    expect(JSON.stringify(await into('yttr:void_cauldron'))).toContain('行き先は扱わない')
+    expect(sinks((await into('yttr:lamp')).result)).toEqual({})
+    expect(sinks((await into('yttr:replicator')).result)).toEqual({ '1,2,1 minecraft:dirt': 0.1 })
   })
 })
