@@ -13,6 +13,7 @@
 // --only <名前,名前>：比べ方をしぼる（supported.json の suites） / --without <ID,ID>：サーバーから外す Mod（Mod の版を渡したときは、servers.json の名前）
 // 違いがあると、確かめた版でも同じ試験台を動かし、この版だけの違いを分けて出す（中の before/）。
 // --against <作業用のフォルダ>：もう動かした結果を使う / --skip-before：動かさない
+// 遅い機械では、環境変数 GAME_TIMEOUT_SCALE で、止めるまでの時間を延ばす
 // --only-needed：サーバーに、比べるのに要る Mod だけを入れる / --jobs <数>：同時に動かすサーバーの数
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -285,7 +286,7 @@ async function runSuite({ name, dirs }, server, port, t, jobs) {
     const started = Date.now()
     const file = join(work, 'reports', `${label}.json`)
     rmSync(file, { force: true })
-    const r = await run('node', [`scripts/gameCheck/${suite.runner}`, server, join(rigs, dir), file], { GAME_PORT: String(port), GAME_TIMEOUT_SCALE: String(jobs), GAME_MEMORY: memory(t) }, join(logs, `${label}.log`))
+    const r = await run('node', [`scripts/gameCheck/${suite.runner}`, server, join(rigs, dir), file], { GAME_PORT: String(port), GAME_TIMEOUT_SCALE: String(jobs * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)), GAME_MEMORY: memory(t) }, join(logs, `${label}.log`))
     const lines = r.text.split('\n').filter((l) => l.trim() && !/^(\s*[-–]|Picked up |\s{2})/.test(l))
     const status = r.code === 0 ? 'ok' : r.code === 1 ? 'differ' : 'failed'
     // 報告の形から違いを読めないときは、出力の行を使う
