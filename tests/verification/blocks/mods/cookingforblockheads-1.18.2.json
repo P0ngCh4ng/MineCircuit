@@ -1,0 +1,473 @@
+{
+  "source": "cookingforblockheads-fabric-1.18.2-12.2.0.jar",
+  "namespace": "cookingforblockheads",
+  "blocks": {
+    "cookingforblockheads:black_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:blue_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:brown_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:cabinet": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "flipped": [
+          "false",
+          "true"
+        ],
+        "has_color": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:cabinet",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 27
+    },
+    "cookingforblockheads:cooking_table": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "has_color": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:cooking_table"
+    },
+    "cookingforblockheads:corner": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "has_color": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:corner"
+    },
+    "cookingforblockheads:counter": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "flipped": [
+          "false",
+          "true"
+        ],
+        "has_color": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:counter",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 27
+    },
+    "cookingforblockheads:cow_jar": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lowered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:cow_jar"
+    },
+    "cookingforblockheads:cutting_board": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lowered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:cutting_board"
+    },
+    "cookingforblockheads:cyan_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:fridge": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "flipped": [
+          "false",
+          "true"
+        ],
+        "has_color": [
+          "false",
+          "true"
+        ],
+        "ice_unit": [
+          "false",
+          "true"
+        ],
+        "model": [
+          "large_lower",
+          "large_upper",
+          "small"
+        ],
+        "preservation_chamber": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:fridge",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 27
+    },
+    "cookingforblockheads:fruit_basket": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lowered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:fruit_basket",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 27
+    },
+    "cookingforblockheads:gray_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:green_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:hanging_corner": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "has_color": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "cookingforblockheads:light_blue_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:light_gray_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:lime_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:magenta_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:milk_jar": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lowered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:milk_jar"
+    },
+    "cookingforblockheads:orange_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:oven": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:oven",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 3
+    },
+    "cookingforblockheads:pink_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:purple_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:red_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:sink": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "flipped": [
+          "false",
+          "true"
+        ],
+        "has_color": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:sink"
+    },
+    "cookingforblockheads:spice_rack": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:spice_rack",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 9
+    },
+    "cookingforblockheads:toaster": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:toaster"
+    },
+    "cookingforblockheads:tool_rack": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "cookingforblockheads:tool_rack",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 2
+    },
+    "cookingforblockheads:white_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "cookingforblockheads:yellow_kitchen_floor": {
+      "properties": {},
+      "solid": "dunswe"
+    }
+  }
+}

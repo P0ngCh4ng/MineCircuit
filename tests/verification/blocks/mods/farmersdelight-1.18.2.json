@@ -1,0 +1,1418 @@
+{
+  "source": "farmers-delight 1.2.5（Fabric 1.18.2）",
+  "namespace": "farmersdelight",
+  "blocks": {
+    "farmersdelight:acacia_cabinet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cabinet",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "farmersdelight:apple_pie": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "farmersdelight:basket": {
+      "properties": {
+        "enabled": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:basket",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "unswe,dunsw,duswe,dunwe,dnswe,dunse,unswe,dunsw,duswe,dunwe,dnswe,dunse",
+      "slots": 27
+    },
+    "farmersdelight:beetroot_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "farmersdelight:birch_cabinet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cabinet",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "farmersdelight:black_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:black_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:blue_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:blue_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:brown_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:brown_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:brown_mushroom_colony": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "farmersdelight:budding_tomatoes": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    },
+    "farmersdelight:cabbage_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "farmersdelight:cabbages": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ]
+      }
+    },
+    "farmersdelight:canvas_rug": {
+      "properties": {},
+      "solid": "d"
+    },
+    "farmersdelight:canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:carrot_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "farmersdelight:chocolate_pie": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "farmersdelight:cooking_pot": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "support": [
+          "handle",
+          "none",
+          "tray"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cooking_pot",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "farmersdelight:crimson_cabinet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cabinet",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "farmersdelight:cutting_board": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cutting_board"
+    },
+    "farmersdelight:cyan_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:cyan_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:dark_oak_cabinet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cabinet",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "farmersdelight:full_tatami_mat": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "part": [
+          "foot",
+          "head"
+        ]
+      },
+      "solid": "d"
+    },
+    "farmersdelight:gray_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:gray_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:green_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:green_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:half_tatami_mat": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "solid": "d"
+    },
+    "farmersdelight:honey_glazed_ham_block": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "servings": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    },
+    "farmersdelight:jungle_cabinet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cabinet",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "farmersdelight:light_blue_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:light_blue_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:light_gray_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:light_gray_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:lime_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:lime_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:magenta_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:magenta_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:oak_cabinet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cabinet",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "farmersdelight:onion_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "farmersdelight:onions": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ]
+      }
+    },
+    "farmersdelight:orange_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:orange_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:organic_compost": {
+      "properties": {
+        "composting": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "farmersdelight:pink_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:pink_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:potato_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "farmersdelight:purple_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:purple_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:red_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:red_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:red_mushroom_colony": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "farmersdelight:rice_bag": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "farmersdelight:rice_bale": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "farmersdelight:rice_crop": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "supporting": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "farmersdelight:rice_roll_medley_block": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "servings": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8"
+        ]
+      }
+    },
+    "farmersdelight:rice_upper_crop": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "farmersdelight:rich_soil_farmland": {
+      "properties": {
+        "moisture": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ]
+      },
+      "solid": "d"
+    },
+    "farmersdelight:rich_soil": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "farmersdelight:roast_chicken_block": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "servings": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    },
+    "farmersdelight:rope": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "tied_to_bell": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "farmersdelight:safety_net": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "farmersdelight:sandy_shrub": {
+      "properties": {},
+      "replaceable": true
+    },
+    "farmersdelight:shepherds_pie_block": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "servings": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    },
+    "farmersdelight:skillet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "support": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:skillet"
+    },
+    "farmersdelight:spruce_cabinet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cabinet",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "farmersdelight:stove": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:stove",
+      "solid": "dunswe"
+    },
+    "farmersdelight:straw_bale": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "farmersdelight:stuffed_pumpkin_block": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "servings": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ]
+      }
+    },
+    "farmersdelight:sweet_berry_cheesecake": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "farmersdelight:tatami": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "paired": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "farmersdelight:tomato_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "farmersdelight:tomatoes": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "ropelogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "farmersdelight:warped_cabinet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:cabinet",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "farmersdelight:white_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:white_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:wild_beetroots": {
+      "properties": {},
+      "replaceable": true
+    },
+    "farmersdelight:wild_cabbages": {
+      "properties": {},
+      "replaceable": true
+    },
+    "farmersdelight:wild_carrots": {
+      "properties": {},
+      "replaceable": true
+    },
+    "farmersdelight:wild_onions": {
+      "properties": {},
+      "replaceable": true
+    },
+    "farmersdelight:wild_potatoes": {
+      "properties": {},
+      "replaceable": true
+    },
+    "farmersdelight:wild_rice": {
+      "properties": {
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "replaceable": true
+    },
+    "farmersdelight:wild_tomatoes": {
+      "properties": {},
+      "replaceable": true
+    },
+    "farmersdelight:yellow_canvas_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    },
+    "farmersdelight:yellow_canvas_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "farmersdelight:canvas_sign"
+    }
+  }
+}

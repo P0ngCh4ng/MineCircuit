@@ -1,0 +1,186 @@
+{
+  "source": "astraladditions-1.5.4.jar",
+  "namespace": "astraladditions",
+  "blocks": {
+    "astraladditions:andesite_hopper": {
+      "properties": {
+        "enabled": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "astraladditions:andesite_hopper",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "astraladditions:bramblebone": {
+      "properties": {}
+    },
+    "astraladditions:bulba_root": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "astraladditions:cracked_ice": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astraladditions:desert_azulia": {
+      "properties": {}
+    },
+    "astraladditions:desert_roots": {
+      "properties": {}
+    },
+    "astraladditions:desh_hopper": {
+      "properties": {
+        "enabled": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "astraladditions:desh_hopper",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "astraladditions:desizer_base": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "base",
+          "bottomleft",
+          "bottommiddle",
+          "bottomright",
+          "middleleft",
+          "middleright",
+          "topleft",
+          "topmiddle",
+          "topright"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "astraladditions:desizer_controller": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "astraladditions:ender_sprouts": {
+      "properties": {}
+    },
+    "astraladditions:ender_tip": {
+      "properties": {}
+    },
+    "astraladditions:enderrack": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astraladditions:jar": {
+      "properties": {},
+      "blockEntityId": "astraladditions:jar",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "astraladditions:lune_shroom": {
+      "properties": {}
+    },
+    "astraladditions:missing_block": {
+      "properties": {},
+      "replaceable": true
+    },
+    "astraladditions:moonset_crystal_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astraladditions:mourning_obsidian": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astraladditions:pearl_pod": {
+      "properties": {}
+    },
+    "astraladditions:potted_lune_shroom": {
+      "properties": {}
+    },
+    "astraladditions:potted_shimmer_lily": {
+      "properties": {}
+    },
+    "astraladditions:prismatic_geyser": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astraladditions:shimmer_lily": {
+      "properties": {}
+    },
+    "astraladditions:sputum": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "astraladditions:steel_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astraladditions:the_end": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astraladditions:twisted_nylium": {
+      "properties": {},
+      "solid": "dunswe"
+    }
+  }
+}

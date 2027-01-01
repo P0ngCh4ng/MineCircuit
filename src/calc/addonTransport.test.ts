@@ -603,12 +603,11 @@ describe('Yttr を通る物', () => {
     expect(out.notes.join()).toContain('シュートから外へ出た物（1, 1, 1）')
   })
 
-  it('[YT-CENTRIFUGE-SIDES][YT-FILLER-SIDES][YT-VOID-CAULDRON] 計算していない流れを、ブロックごとに知らせる', async () => {
-    const v = await view(blueprintFixture().place([0, 0, 0], 'yttr:centrifuge').place([1, 0, 0], 'yttr:can_filler').place([2, 0, 0], 'yttr:void_cauldron'))
+  it('[YT-CENTRIFUGE-SIDES][YT-FILLER-SIDES] 計算していない流れを、ブロックごとに知らせる', async () => {
+    const v = await view(blueprintFixture().place([0, 0, 0], 'yttr:centrifuge').place([1, 0, 0], 'yttr:can_filler'))
     expect([...v.unhandled]).toEqual([
       ['yttr:centrifuge', expect.stringContaining('横から入れた物は燃料になり、できた物は下から取り出せる')],
       ['yttr:can_filler', expect.stringContaining('できた缶の流れ')],
-      ['yttr:void_cauldron', expect.stringContaining('消えること')],
     ])
     expect((await YTTR_TRANSPORT.load(null, blueprintFixture().toBlueprint())).block()).toBeNull()
   })
@@ -618,13 +617,13 @@ describe('Yttr を通る物', () => {
     expect(sinks((await trace(fx, [port([0, 0, 1], dirt)], {}, null)).result)).toEqual({ '1,1,1 minecraft:dirt': 0.1 })
   })
 
-  it('[YT-PORTS][YT-DSU][YT-SSD] DSU には入らない。SSD には入る。大釜は計算していないと知らせる', async () => {
+  it('[YT-PORTS][YT-DSU][YT-SSD][YT-VOID-CAULDRON] DSU には入らない。SSD には入る。大釜に入った物は消える', async () => {
     expect(JSON.stringify(await trace(dsu(hopper(blueprintFixture(), [1, 3, 1]), [1, 1, 1], {}), [port(H, dirt)], {}, null))).toContain('手でしか物を入れられない')
     const into = (id: string) => trace(hopper(blueprintFixture(), H).place([1, 2, 1], id, {}, nbt.compound({ id: nbt.string(id) })), [port(H, dirt)], {}, null)
     expect(sinks((await into('yttr:ssd')).result)).toEqual({ '1,2,1 minecraft:dirt': 0.1 })
-    expect(JSON.stringify(await into('yttr:void_cauldron'))).toContain('行き先は扱わない')
+    expect(JSON.stringify(await into('yttr:void_cauldron'))).toContain('虚無の大釜に入った物は消える')
     expect(sinks((await into('yttr:lamp')).result)).toEqual({})
-    expect(sinks((await into('yttr:replicator')).result)).toEqual({ '1,2,1 minecraft:dirt': 0.1 })
+    expect(JSON.stringify(await into('yttr:replicator'))).toContain('行き先は扱わない')
   })
 })
 
@@ -640,9 +639,9 @@ describe('Ad Astra の機械に入る物', () => {
     expect([...v.unhandled]).toEqual([['ad_astra:compressor', expect.stringContaining('できた物の流れは計算していない')]])
   })
 
-  it('[AS-PORTS] 水ポンプと電線には入らない。知らないブロックは決めない', async () => {
+  it('[AS-PORTS] 水ポンプ・電線・飾りのブロックには入らない', async () => {
     for (const name of ['water_pump', 'steel_cable']) expect(sinks((await into(name)).result)).toEqual({})
     const t = await AD_ASTRA_TRANSPORT.load()
-    expect([t.block(), t.contact(state('ad_astra:vent')), t.contact(state('ad_astra:compressor'))]).toEqual([null, null, expect.objectContaining({ items: true, fluids: [] })])
+    expect([t.block(), t.contact(state('ad_astra:vent')), t.contact(state('ad_astra:compressor'))]).toEqual([null, { items: false, fluids: [], solid: [] }, expect.objectContaining({ items: true, fluids: [] })])
   })
 })

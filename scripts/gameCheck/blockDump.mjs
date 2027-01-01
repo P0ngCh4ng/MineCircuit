@@ -7,6 +7,7 @@
 // - <出力のフォルダ>/<namespace>-<名前の終わり>.json に書く。
 // - ports（口のある面）と solid（当たり判定が覆う面）は、どの状態でも同じなら1つ、違えば状態の順に「,」で並べる。
 //   状態の順は、プロパティを名前順に並べ、後ろのものから値を変えた組み合わせ（値も名前順）。水の有無（waterlogged）は false だけを書く。
+// - slots は、Minecraft の入れ物の枠の数。0 なら、口（ports）があっても物は入らない。
 // - サーバーには KubeJS が要る。サーバーの kubejs/ を消すので、実物の Modpack のサーバー（ownFiles）では動かさない。
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -76,10 +77,14 @@ const timer = setTimeout(() => child.kill('SIGKILL'), TIMEOUT_MS)
 const lines = []
 /** ID → 「プロパティ=値」の並び → 面 */
 const states = new Map()
+/** ID → 入れ物の枠の数 */
+const slots = new Map()
 let done = false
 for await (const line of createInterface({ input: child.stdout })) {
   const block = /\bBLOCK (\S+\|.*)$/.exec(line)
   if (block) lines.push(block[1])
+  const size = /\bSLOTS (\S+?)\|(\d+)/.exec(line)
+  if (size) slots.set(size[1], Number(size[2]))
   const state = /\bSTATE (\S+?)\|(\S*?)\|(\S+)/.exec(line)
   if (state) {
     const [, id, props, faces] = state
@@ -118,6 +123,7 @@ for (const namespace of namespaces) {
       ...(replaceable.trim() === 'true' ? { replaceable: true } : {}),
       ...(Object.keys(ports).length ? { ports } : {}),
       ...(solid ? { solid } : {}),
+      ...(slots.has(id) ? { slots: slots.get(id) } : {}),
     }
   }
   const out = join(resolve(outArg), `${namespace}-${suffix}.json`)

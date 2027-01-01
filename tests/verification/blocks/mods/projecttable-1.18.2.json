@@ -1,0 +1,15 @@
+{
+  "source": "projecttable-1.0.3-build.100%2Bmc1.18.2.jar",
+  "namespace": "projecttable",
+  "blocks": {
+    "projecttable:projecttable": {
+      "properties": {},
+      "blockEntityId": "projecttable:projecttable_entity",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    }
+  }
+}

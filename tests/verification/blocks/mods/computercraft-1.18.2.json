@@ -1,0 +1,342 @@
+{
+  "source": "cc-restitched-1.100.8.jar",
+  "namespace": "computercraft",
+  "blocks": {
+    "computercraft:cable": {
+      "properties": {
+        "cable": [
+          "false",
+          "true"
+        ],
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "modem": [
+          "down_off",
+          "down_off_peripheral",
+          "down_on",
+          "down_on_peripheral",
+          "east_off",
+          "east_off_peripheral",
+          "east_on",
+          "east_on_peripheral",
+          "none",
+          "north_off",
+          "north_off_peripheral",
+          "north_on",
+          "north_on_peripheral",
+          "south_off",
+          "south_off_peripheral",
+          "south_on",
+          "south_on_peripheral",
+          "up_off",
+          "up_off_peripheral",
+          "up_on",
+          "up_on_peripheral",
+          "west_off",
+          "west_off_peripheral",
+          "west_on",
+          "west_on_peripheral"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "computercraft:cable"
+    },
+    "computercraft:computer_advanced": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "state": [
+          "blinking",
+          "off",
+          "on"
+        ]
+      },
+      "blockEntityId": "computercraft:computer_advanced",
+      "solid": "dunswe"
+    },
+    "computercraft:computer_command": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "state": [
+          "blinking",
+          "off",
+          "on"
+        ]
+      },
+      "blockEntityId": "computercraft:computer_command",
+      "solid": "dunswe"
+    },
+    "computercraft:computer_normal": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "state": [
+          "blinking",
+          "off",
+          "on"
+        ]
+      },
+      "blockEntityId": "computercraft:computer_normal",
+      "solid": "dunswe"
+    },
+    "computercraft:disk_drive": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "state": [
+          "empty",
+          "full",
+          "invalid"
+        ]
+      },
+      "blockEntityId": "computercraft:disk_drive",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 1
+    },
+    "computercraft:monitor_advanced": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "orientation": [
+          "down",
+          "north",
+          "up"
+        ],
+        "state": [
+          "d",
+          "l",
+          "ld",
+          "lr",
+          "lrd",
+          "lru",
+          "lrud",
+          "lu",
+          "lud",
+          "none",
+          "r",
+          "rd",
+          "ru",
+          "rud",
+          "u",
+          "ud"
+        ]
+      },
+      "blockEntityId": "computercraft:monitor_advanced",
+      "solid": "dunswe"
+    },
+    "computercraft:monitor_normal": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "orientation": [
+          "down",
+          "north",
+          "up"
+        ],
+        "state": [
+          "d",
+          "l",
+          "ld",
+          "lr",
+          "lrd",
+          "lru",
+          "lrud",
+          "lu",
+          "lud",
+          "none",
+          "r",
+          "rd",
+          "ru",
+          "rud",
+          "u",
+          "ud"
+        ]
+      },
+      "blockEntityId": "computercraft:monitor_normal",
+      "solid": "dunswe"
+    },
+    "computercraft:printer": {
+      "properties": {
+        "bottom": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "top": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "computercraft:printer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 13
+    },
+    "computercraft:speaker": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "computercraft:speaker",
+      "solid": "dunswe"
+    },
+    "computercraft:turtle_advanced": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "computercraft:turtle_advanced",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 16
+    },
+    "computercraft:turtle_normal": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "computercraft:turtle_normal",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 16
+    },
+    "computercraft:wired_modem_full": {
+      "properties": {
+        "modem": [
+          "false",
+          "true"
+        ],
+        "peripheral": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "computercraft:wired_modem_full",
+      "solid": "dunswe"
+    },
+    "computercraft:wireless_modem_advanced": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "on": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "computercraft:wireless_modem_advanced"
+    },
+    "computercraft:wireless_modem_normal": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "on": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "computercraft:wireless_modem_normal"
+    }
+  }
+}

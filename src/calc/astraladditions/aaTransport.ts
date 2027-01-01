@@ -3,6 +3,8 @@
 
 import { BlockState } from '../../domain/blockState'
 import { ResourceLocation } from '../../domain/resourceLocation'
+import { modContact } from '../modContact'
+import type { UncalculatedTable } from '../uncalculated'
 
 /** 1 秒に送れる個数（AA-HOPPER）。16 tick ごとに動く */
 const HOPPERS: Readonly<Record<string, { readonly pull: number; readonly push: number }>> = {
@@ -32,10 +34,22 @@ const hopperOf = (state: BlockState) => {
 const asCreate = (state: BlockState): BlockState | null =>
   rateOf(state) && new BlockState(ResourceLocation.parse('minecraft:hopper'), { ...state.properties, enabled: 'true' })
 
+/** びんは 1 枠の入れ物 */
+const PORTS: Readonly<Record<string, { readonly items?: boolean; readonly replaceable?: boolean; readonly fluidBlock?: string }>> = {
+  jar: { items: true },
+  missing_block: { replaceable: true },
+  sputum: { fluidBlock: 'astraladditions:sputum' },
+}
+
+export const ASTRAL_ADDITIONS_UNCALCULATED: UncalculatedTable = {
+  namespace: 'astraladditions',
+  blocks: [{ names: /^prismatic_geyser$/, reason: '液体を吹き出す動き' }],
+}
+
 export const ASTRAL_ADDITIONS_TRANSPORT = {
   namespace: 'astraladditions',
   passive: true,
-  load: () => Promise.resolve({ notes: [] as readonly string[], block: () => null, asCreate, hopper: hopperOf }),
+  load: () => Promise.resolve({ notes: [] as readonly string[], block: () => null, asCreate, hopper: hopperOf, contact: (state: BlockState) => modContact(state, PORTS[state.id.path] ?? null) }),
 } as const
 
 /** きらめく液体の風（AA-FAN） */

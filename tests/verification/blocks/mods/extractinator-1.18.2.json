@@ -1,0 +1,34 @@
+{
+  "source": "extractinator-fabric-1.18.2-2.0.1.jar",
+  "namespace": "extractinator",
+  "blocks": {
+    "extractinator:extractinator": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "extractinator:extractinator",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 33
+    },
+    "extractinator:silt": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "extractinator:slush": {
+      "properties": {},
+      "solid": "dunswe"
+    }
+  }
+}

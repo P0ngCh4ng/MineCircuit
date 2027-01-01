@@ -6,6 +6,7 @@ import type { Blueprint } from '../../domain/blueprint'
 import { DIRECTIONS, type Direction } from '../../domain/direction'
 import type { Vec3 } from '../../domain/vec3'
 import type { CalcModpack } from '../calcPlugin'
+import type { UncalculatedTable } from '../uncalculated'
 import { DISK_DRIVE, forgetsItems, isLootr, isReinforcedChest, loadTableConfig, PACKAGE, PACKAGE_MAKER, packageRoute, PRINTER, PROJECT_TABLE, readPackage } from './ctContainers'
 import { readTrashCan, trashAccepts, trashKind } from './ctTrash'
 
@@ -99,3 +100,12 @@ export const COMPUTERCRAFT_TRANSPORT = {
       },
     }),
 } as const
+
+export const COMPUTERCRAFT_UNCALCULATED: UncalculatedTable = {
+  namespace: 'computercraft',
+  blocks: [
+    { names: /^(computer_|turtle_)/, reason: 'プログラムによる動き' },
+    { names: /^(cable|wired_modem_full|wireless_modem_)/, reason: 'モデムと電線のつながり' },
+    { names: /^(monitor_|speaker$|printer$)/, reason: 'プログラムによる表示・音・印刷' },
+  ],
+}

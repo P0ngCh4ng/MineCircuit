@@ -2,7 +2,9 @@
 // 回るブロックはない。機械の中の流れは計算していないと知らせる（AS-PORTS）。
 
 import type { BlockState } from '../../domain/blockState'
-import { DIRECTIONS, type Direction } from '../../domain/direction'
+import { DIRECTIONS, oppositeDirection, type Direction } from '../../domain/direction'
+import { modContact } from '../modContact'
+import type { UncalculatedTable } from '../uncalculated'
 
 const NONE: readonly Direction[] = []
 const NO_NOTES: readonly string[] = []
@@ -20,13 +22,22 @@ const MACHINES: Readonly<Record<string, { readonly items: boolean; readonly tank
   cryo_freezer: { items: true, tank: true },
   water_pump: { items: false, tank: true },
 }
-/** 生データはあるが、物も液体も出し入れできないブロック */
-const CLOSED = /^(solar_panel|oxygen_sensor|(steel|desh)_cable|(desh|ostrum)_fluid_pipe|.+_sliding_door|airlock|reinforced_door|.+_globe|.+_flag)$/
+/** 世界に置ける液体 */
+const FLUIDS = new Set(['oil', 'fuel', 'cryo_fuel', 'oxygen'])
+
+/** 機械でないブロック。酸素の感知器と太陽光パネルは、口はあるが枠がない */
+function plain(state: BlockState) {
+  const { path } = state.id
+  if (FLUIDS.has(path)) return modContact(state, { fluidBlock: state.id.toString() })
+  if (path.endsWith('_ladder')) return modContact(state, { solid: [oppositeDirection(state.properties.facing as Direction)] })
+  if (path === 'launch_pad') return modContact(state, { solid: ['down'] })
+  return modContact(state, path.endsWith('_chest') ? { items: true } : null)
+}
 
 function contact(state: BlockState) {
   const { path } = state.id
   const machine = Object.hasOwn(MACHINES, path) ? MACHINES[path]! : null
-  if (!machine) return CLOSED.test(path) ? { items: false, fluids: NONE, solid: NONE } : null
+  if (!machine) return plain(state)
   return { items: machine.items, fluids: machine.tank ? DIRECTIONS : NONE, solid: NONE, ...(machine.items ? { unhandled: IN_ONLY } : {}) }
 }
 
@@ -35,3 +46,12 @@ export const AD_ASTRA_TRANSPORT = {
   passive: true,
   load: () => Promise.resolve({ notes: NO_NOTES, block: () => null, contact }),
 } as const
+
+export const AD_ASTRA_UNCALCULATED: UncalculatedTable = {
+  namespace: 'ad_astra',
+  blocks: [
+    { names: /^nasa_workbench$/, reason: '材料を手で入れて組む動き' },
+    { names: /^oxygen_sensor$/, reason: '酸素の有無を赤石の信号にする動き' },
+    { names: /^launch_pad$/, reason: 'ロケットを載せる動き' },
+  ],
+}

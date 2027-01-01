@@ -110,7 +110,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 1
     },
     "ae2:chest": {
       "properties": {
@@ -123,7 +124,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 1
     },
     "ae2:chiseled_quartz_block": {
       "properties": {},
@@ -208,7 +210,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "ae2:controller": {
       "properties": {
@@ -230,7 +233,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "ae2:crafting_accelerator": {
       "properties": {
@@ -300,7 +304,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 16
     },
     "ae2:debug_phantom_node": {
       "properties": {},
@@ -330,7 +335,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 10
     },
     "ae2:energy_acceptor": {
       "properties": {},
@@ -338,7 +344,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "ae2:energy_cell": {
       "properties": {
@@ -440,7 +447,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "ae2:interface": {
       "properties": {},
@@ -449,7 +457,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 9
     },
     "ae2:io_port": {
       "properties": {
@@ -462,7 +471,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 6
     },
     "ae2:light_detector": {
       "properties": {
@@ -500,7 +510,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 10
     },
     "ae2:paint": {
       "properties": {
@@ -524,7 +535,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 9
     },
     "ae2:quantum_link": {
       "properties": {
@@ -540,7 +552,8 @@
       "blockEntityId": "ae2:quantum_ring",
       "ports": {
         "item": "dunswe"
-      }
+      },
+      "slots": 1
     },
     "ae2:quantum_ring": {
       "properties": {
@@ -556,7 +569,8 @@
       "blockEntityId": "ae2:quantum_ring",
       "ports": {
         "item": "dunswe"
-      }
+      },
+      "slots": 0
     },
     "ae2:quartz_block": {
       "properties": {},
@@ -867,7 +881,8 @@
       "blockEntityId": "ae2:sky_chest",
       "ports": {
         "item": "dunswe"
-      }
+      },
+      "slots": 36
     },
     "ae2:sky_stone_slab": {
       "properties": {
@@ -1039,7 +1054,8 @@
       "blockEntityId": "ae2:sky_chest",
       "ports": {
         "item": "dunswe"
-      }
+      },
+      "slots": 36
     },
     "ae2:smooth_sky_stone_slab": {
       "properties": {
@@ -1134,7 +1150,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "ae2:spatial_pylon": {
       "properties": {
@@ -1160,7 +1177,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 1
     },
     "ae2:wireless_access_point": {
       "properties": {
@@ -1177,7 +1195,8 @@
       "blockEntityId": "ae2:wireless_access_point",
       "ports": {
         "item": "dunswe"
-      }
+      },
+      "slots": 1
     }
   }
 }
