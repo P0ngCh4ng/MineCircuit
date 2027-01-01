@@ -30,6 +30,7 @@
 | [docs/create-astral-mods.md](docs/create-astral-mods.md) | Create Astral の全部の Mod の一覧。対応したもの、これから、計算しないものと理由 |
 | [docs/verification.md](docs/verification.md) | 機能を「完了」と呼ぶ基準と、計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
 | [docs/version-support.md](docs/version-support.md) | 版ごとの対応の手順。終える基準、繰り返す理由、版の名前を渡して動かすコマンド。Mod か Modpack の版を足すときに読む |
+| [docs/modpack-coverage.md](docs/modpack-coverage.md) | 主要な工業系 Modpack と、Minecraft の版・ローダーの組み合わせに対応する計画。今できること、足りないもの、順番 |
 | [docs/modpacks/](docs/modpacks/) | Modpack の版ごとの対応の進み具合（`scripts/versionSupport/pack.mjs` が書く） |
 | [docs/create-verification.md](docs/create-verification.md) | Create の計算の確かめ方。対象の版、一覧の置き場所、試験台、今の状態 |
 | [prototype/index.html](prototype/index.html) | UIプロトタイプ。1ファイルの参考実装 |

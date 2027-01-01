@@ -35,5 +35,18 @@
       "kubejs-create": "2101.3.1-build.18",
       "open-loader": "21.1.5"
     }
+  },
+  "forge-1.20.1": {
+    "title": "Create 6（Forge 1.20.1）",
+    "minecraft": "1.20.1",
+    "loader": "forge",
+    "loaderVersion": "47.1.",
+    "java": 17,
+    "mods": {
+      "create": "mc1.20.1-6.0.8",
+      "kubejs": "2001.6.5-build.26+forge",
+      "kubejs-create": "2001.3.0-build.8+forge",
+      "open-loader": "19.0.5"
+    }
   }
 }
