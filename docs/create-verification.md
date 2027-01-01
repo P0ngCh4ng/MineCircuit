@@ -11,7 +11,7 @@ Create の計算（回転・応力・物の通り道・輸送量・回転と反�
 | Create Astral（Fabric 1.18.2） | 0.5.1 | `Fabricators-of-Create/create` の `80ecefb` |
 | ATM10（NeoForge 1.21.1） | 6.0 | `Creators-of-Create/Create` の `7ff2760` |
 
-[create-stress.md](create-stress.md)・[create-throughput.md](create-throughput.md) と同じ。版を足すときは、ブロックの一覧（1）から作り直す。
+[create-stress.md](create-stress.md)・[create-throughput.md](create-throughput.md) と同じ。版を足すときの手順は [version-support.md](version-support.md)。
 
 ## 1. ブロックの一覧
 
@@ -491,7 +491,7 @@ node scripts/gameCheck/check.mjs <create-astral か atm10> "<作業用のフォ�
 - 作業用のフォルダはリポジトリの外に置く。中に `server/`・`rigs/`・`report.json` ができる。2回目からは、足りない物だけを取り寄せる。
 - 要る物：Java（Create Astral は 17、ATM10 は 21）。クラウドでは `apt-get install -y openjdk-17-jre-headless` で入れ、`NODE_USE_ENV_PROXY=1` を付けて動かす。
 - `--accept-eula` は、利用者が Minecraft の利用規約に同意したときだけ付ける。付けなければ、サーバーは起動しない。
-- 入れる Mod と版は `scripts/gameCheck/servers.json` に書く。計算に関わる Mod だけにする。Modrinth から取り、必要とされる Mod も一緒に入れる。Modpack を足すときは、ここに1つ足す。
+- 入れる Mod と版は `scripts/gameCheck/servers.json` に書く。計算に関わる Mod だけにする。Modrinth から取り、必要とされる Mod も一緒に入れる。Modpack を足すときは、ここに1つ足す。ここに足さずに版の名前だけで比べるコマンドは [version-support.md](version-support.md)。
 - 取り寄せた jar は実行する。上の「取り寄せたソースは読むだけにする」はソースの決まりで、公式の配布元の jar はハッシュを確かめてから使う。
 - Modpack 独自の設定・KubeJS のスクリプトと、CurseForge にしかない Mod は入らない。CurseForge の取得には API キーが要る。
 - ワールド（`minecircuit-check`）は毎回消して作り直す。サーバーは自分の PC の中からだけ入れる設定で動く。

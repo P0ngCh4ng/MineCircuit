@@ -1,0 +1,1062 @@
+{
+  "mods": {
+    "create": {
+      "name": "Create",
+      "modrinth": [
+        "create-fabric",
+        "create"
+      ],
+      "docs": [
+        "create-stress.md",
+        "create-throughput.md"
+      ],
+      "rules": [
+        "rules.ts"
+      ],
+      "suites": [
+        "create-rigs",
+        "create-states",
+        "create-factories",
+        "create-transforms",
+        "create-placements",
+        "create-cannon",
+        "create-conveyor",
+        "pack-data",
+        "recipe-contents"
+      ],
+      "checked": [
+        {
+          "version": "0.5.1-f-build.1415+mc1.18.2",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "0.5.1-f-build.1415+mc1.18.2"
+        },
+        {
+          "version": "6.0.10",
+          "minecraft": "1.21.1",
+          "loader": "neoforge",
+          "modrinth": "6.0.10+mc1.21.1"
+        }
+      ]
+    },
+    "copycats": {
+      "name": "Create: Copycats+",
+      "modrinth": [
+        "copycats"
+      ],
+      "docs": [
+        "create-addons.md"
+      ],
+      "rules": [
+        "createAddonRules.ts"
+      ],
+      "suites": [
+        "addons"
+      ],
+      "checked": [
+        {
+          "version": "2.2.2+mc.1.18.2-fabric",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "2.2.2+mc.1.18.2-fabric"
+        }
+      ]
+    },
+    "createendertransmission": {
+      "name": "Create Ender Transmission",
+      "modrinth": [
+        "create-ender-transmission"
+      ],
+      "docs": [
+        "create-addons.md"
+      ],
+      "rules": [
+        "createAddonRules.ts"
+      ],
+      "suites": [
+        "addons"
+      ],
+      "checked": [
+        {
+          "version": "2.0.6-1.18.2-fabric",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "2.0.6-1.18.2-fabric"
+        }
+      ]
+    },
+    "estrogen": {
+      "name": "Create: Estrogen",
+      "modrinth": [
+        "estrogen"
+      ],
+      "docs": [
+        "create-addons.md"
+      ],
+      "rules": [
+        "createAddonRules.ts"
+      ],
+      "suites": [
+        "addons"
+      ],
+      "checked": [
+        {
+          "version": "4.1.0+1.18.2-fabric",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "4.1.0+1.18.2-fabric"
+        }
+      ]
+    },
+    "createbigcannons": {
+      "name": "Create Big Cannons",
+      "modrinth": [
+        "create-big-cannons"
+      ],
+      "docs": [
+        "create-addons.md"
+      ],
+      "rules": [
+        "createAddonRules.ts"
+      ],
+      "suites": [
+        "addons"
+      ],
+      "checked": [
+        {
+          "version": "5.5.1+mc.1.18.2-fabric",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "5.5.1"
+        }
+      ]
+    },
+    "createaddition": {
+      "name": "Create Crafts & Additions",
+      "modrinth": [
+        "createaddition"
+      ],
+      "docs": [
+        "create-addons.md",
+        "createaddition-power.md"
+      ],
+      "rules": [
+        "createAdditionRules.ts",
+        "createAddonRules.ts"
+      ],
+      "suites": [
+        "electric",
+        "wires",
+        "addons"
+      ],
+      "checked": [
+        {
+          "version": "20230704a",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.18.2-20230704a"
+        },
+        {
+          "version": "1.7.2",
+          "minecraft": "1.21.1",
+          "loader": "neoforge",
+          "modrinth": "neoforge-1.21.1-1.7.2"
+        }
+      ]
+    },
+    "custommachinery": {
+      "name": "Custom Machinery",
+      "modrinth": [
+        "custom-machinery"
+      ],
+      "docs": [
+        "custom-machinery.md"
+      ],
+      "rules": [
+        "customMachineryRules.ts"
+      ],
+      "suites": [
+        "machines"
+      ],
+      "checked": [
+        {
+          "version": "0.8.9",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.18.2-0.8.9"
+        }
+      ]
+    },
+    "custommachinerycreate": {
+      "name": "Custom Machinery Create",
+      "modrinth": [
+        "custom-machinery-create"
+      ],
+      "docs": [
+        "custom-machinery.md"
+      ],
+      "rules": [
+        "customMachineryRules.ts"
+      ],
+      "suites": [
+        "machines"
+      ],
+      "checked": [
+        {
+          "version": "1.0.2",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.18.2-1.0.2"
+        }
+      ]
+    },
+    "ae2": {
+      "name": "Applied Energistics 2",
+      "modrinth": [
+        "ae2"
+      ],
+      "docs": [
+        "ae2.md"
+      ],
+      "rules": [
+        "ae2Rules.ts"
+      ],
+      "suites": [
+        "ae2"
+      ],
+      "checked": [
+        {
+          "version": "11.7.6",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "fabric-11.7.6"
+        }
+      ]
+    },
+    "techreborn": {
+      "name": "Tech Reborn",
+      "modrinth": [
+        "techreborn"
+      ],
+      "docs": [
+        "techreborn.md"
+      ],
+      "rules": [
+        "techRebornRules.ts"
+      ],
+      "suites": [
+        "techreborn"
+      ],
+      "checked": [
+        {
+          "version": "5.2.1",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "5.2.1"
+        }
+      ]
+    },
+    "gearreborn": {
+      "name": "Gear Reborn",
+      "modrinth": [],
+      "docs": [
+        "techreborn.md"
+      ],
+      "rules": [],
+      "suites": [
+        "techreborn"
+      ],
+      "checked": [
+        {
+          "version": "1.18.2-0.1.14",
+          "minecraft": "1.18.2",
+          "loader": "fabric"
+        }
+      ]
+    },
+    "astralgenerators": {
+      "name": "Astral Generators",
+      "modrinth": [],
+      "docs": [
+        "astral-generators.md"
+      ],
+      "rules": [
+        "astralGeneratorsRules.ts"
+      ],
+      "suites": [
+        "astralgenerators"
+      ],
+      "checked": [
+        {
+          "version": "2.0.0-alpha5",
+          "minecraft": "1.18.2",
+          "loader": "fabric"
+        }
+      ]
+    },
+    "tconstruct": {
+      "name": "Hephaestus",
+      "modrinth": [
+        "hephaestus"
+      ],
+      "docs": [
+        "hephaestus.md"
+      ],
+      "rules": [
+        "hephaestusRules.ts"
+      ],
+      "suites": [
+        "hephaestus",
+        "fluid-cans"
+      ],
+      "checked": [
+        {
+          "version": "1.18.2-3.5.2.312",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.18.2-3.5.2.312"
+        }
+      ]
+    },
+    "extractinator": {
+      "name": "Extractinator",
+      "modrinth": [
+        "extractinator"
+      ],
+      "docs": [
+        "extractinator.md"
+      ],
+      "rules": [
+        "extractinatorRules.ts"
+      ],
+      "suites": [
+        "extractinator"
+      ],
+      "checked": [
+        {
+          "version": "2.0.1",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "2.0.1-fabric"
+        }
+      ]
+    },
+    "extended_drawers": {
+      "name": "Extended Drawers",
+      "modrinth": [
+        "extended-drawers"
+      ],
+      "docs": [
+        "extended-drawers.md"
+      ],
+      "rules": [
+        "extendedDrawersRules.ts"
+      ],
+      "suites": [
+        "extended-drawers"
+      ],
+      "checked": [
+        {
+          "version": "1.3.7+mc.1.18.2",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.3.7+mc.1.18.2"
+        }
+      ]
+    },
+    "reinfchest": {
+      "name": "Reinforced Chests",
+      "modrinth": [
+        "reinforced-chests"
+      ],
+      "docs": [
+        "containers.md"
+      ],
+      "rules": [
+        "containerRules.ts"
+      ],
+      "suites": [
+        "reinforced-chests"
+      ],
+      "checked": [
+        {
+          "version": "2.2.0+1.18",
+          "minecraft": "1.18.2",
+          "loader": "fabric"
+        }
+      ]
+    },
+    "packages": {
+      "name": "Packages",
+      "modrinth": [
+        "packages"
+      ],
+      "docs": [
+        "containers.md"
+      ],
+      "rules": [
+        "containerRules.ts"
+      ],
+      "suites": [
+        "packages"
+      ],
+      "checked": [
+        {
+          "version": "3.4",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "3.4-fabric-1.18.2"
+        }
+      ]
+    },
+    "projecttable": {
+      "name": "Project Table Refabricated",
+      "modrinth": [
+        "project-table-refabricated"
+      ],
+      "docs": [
+        "containers.md"
+      ],
+      "rules": [
+        "containerRules.ts"
+      ],
+      "suites": [
+        "project-table"
+      ],
+      "checked": [
+        {
+          "version": "1.0.3",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.0.3-build.100+mc1.18.2"
+        }
+      ]
+    },
+    "cobblegen": {
+      "name": "CobbleGen",
+      "modrinth": [
+        "cobblegen"
+      ],
+      "docs": [
+        "cobblegen.md"
+      ],
+      "rules": [
+        "cobblegenRules.ts"
+      ],
+      "suites": [
+        "cobblegen"
+      ],
+      "checked": [
+        {
+          "version": "5.3.4-BETA",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "5.3.4+1.18.2b40-BETA-fabric"
+        }
+      ]
+    },
+    "farmersdelight": {
+      "name": "Farmer's Delight",
+      "modrinth": [
+        "farmers-delight-fabric"
+      ],
+      "docs": [
+        "farmers-delight.md"
+      ],
+      "rules": [
+        "farmersDelightRules.ts"
+      ],
+      "suites": [
+        "farmers-delight"
+      ],
+      "checked": [
+        {
+          "version": "1.18.2-1.2.5",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.2.5"
+        }
+      ]
+    },
+    "morefluidcans": {
+      "name": "More Fluid Cans",
+      "modrinth": [
+        "more-fluid-cans"
+      ],
+      "docs": [
+        "create-throughput.md"
+      ],
+      "rules": [],
+      "suites": [
+        "fluid-cans"
+      ],
+      "checked": [
+        {
+          "version": "1.0.2",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.0.2"
+        }
+      ]
+    },
+    "astraladditions": {
+      "name": "Astral Additions",
+      "modrinth": [],
+      "docs": [
+        "astral-additions.md"
+      ],
+      "rules": [
+        "astralAdditionsRules.ts"
+      ],
+      "suites": [
+        "astral-additions"
+      ],
+      "checked": [
+        {
+          "version": "1.5.4",
+          "minecraft": "1.18.2",
+          "loader": "fabric"
+        }
+      ]
+    },
+    "milk": {
+      "name": "Milk Lib",
+      "modrinth": [],
+      "docs": [
+        "create-throughput.md"
+      ],
+      "rules": [],
+      "suites": [],
+      "checked": [
+        {
+          "version": "0.3.2",
+          "minecraft": "1.18.2",
+          "loader": "fabric"
+        }
+      ]
+    },
+    "kubejs": {
+      "name": "KubeJS",
+      "modrinth": [
+        "kubejs"
+      ],
+      "docs": [
+        "design.md"
+      ],
+      "rules": [],
+      "suites": [
+        "pack-data",
+        "recipe-contents"
+      ],
+      "checked": [
+        {
+          "version": "1802.5.5-build.569",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1802.5.5-build.569+fabric"
+        },
+        {
+          "version": "2101.7.2-build.381",
+          "minecraft": "1.21.1",
+          "loader": "neoforge",
+          "modrinth": "2101.7.2-build.381"
+        }
+      ]
+    },
+    "kubejs_create": {
+      "name": "KubeJS Create",
+      "modrinth": [
+        "kubejs-create"
+      ],
+      "docs": [
+        "design.md"
+      ],
+      "rules": [],
+      "suites": [
+        "recipe-contents"
+      ],
+      "checked": [
+        {
+          "version": "1802.2.4-build.23",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1802.2.4-build.23+fabric"
+        },
+        {
+          "version": "2101.3.1-build.18",
+          "minecraft": "1.21.1",
+          "loader": "neoforge",
+          "modrinth": "2101.3.1-build.18"
+        }
+      ]
+    },
+    "compressor": {
+      "name": "Compressor",
+      "modrinth": [],
+      "docs": [
+        "create-throughput.md"
+      ],
+      "rules": [],
+      "suites": [
+        "recipe-contents"
+      ],
+      "checked": [
+        {
+          "version": "0.2.0",
+          "minecraft": "1.18.2",
+          "loader": "fabric"
+        }
+      ]
+    }
+  },
+  "suites": {
+    "create-rigs": {
+      "title": "Create の規則の試験台",
+      "test": "createTestRigsExport",
+      "env": "MINECIRCUIT_RIGS_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ],
+        "1.21.1": [
+          "."
+        ]
+      }
+    },
+    "create-states": {
+      "title": "Create のブロックの状態",
+      "test": "stateCoverage",
+      "env": "MINECIRCUIT_STATES_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "create-0.5.1-fabric"
+        ],
+        "1.21.1": [
+          "create-6.0.10"
+        ]
+      }
+    },
+    "create-factories": {
+      "title": "実際に使う規模の設計図と、機械ごとの速さ",
+      "test": "factoryRigsExport",
+      "env": "MINECIRCUIT_FACTORIES_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ],
+        "1.21.1": [
+          "."
+        ]
+      }
+    },
+    "create-transforms": {
+      "title": "設計図の回転と反転",
+      "test": "transformExport",
+      "env": "MINECIRCUIT_TRANSFORMS_OUT",
+      "runner": "transform.mjs",
+      "needs": [
+        "create"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "create-0.5.1-fabric"
+        ],
+        "1.21.1": [
+          "create-6.0.10"
+        ]
+      }
+    },
+    "create-placements": {
+      "title": "歯車とベルトの置き方",
+      "test": "placementExport",
+      "env": "MINECIRCUIT_PLACEMENTS_OUT",
+      "runner": "place.mjs",
+      "needs": [
+        "create"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "create-0.5.1-fabric.json"
+        ],
+        "1.21.1": [
+          "create-6.0.10.json"
+        ]
+      }
+    },
+    "create-cannon": {
+      "title": "回した設計図の生データ",
+      "test": "cannonExport",
+      "env": "MINECIRCUIT_CANNON_OUT",
+      "runner": "cannon.mjs",
+      "needs": [
+        "create"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "create-0.5.1-fabric"
+        ],
+        "1.21.1": [
+          "create-6.0.10"
+        ]
+      }
+    },
+    "create-conveyor": {
+      "title": "チェーンコンベア",
+      "test": "conveyorExport",
+      "env": "MINECIRCUIT_CONVEYOR_OUT",
+      "runner": "conveyor.mjs",
+      "needs": [
+        "create"
+      ],
+      "dirs": {
+        "1.21.1": [
+          "."
+        ]
+      }
+    },
+    "pack-data": {
+      "title": "タグとレシピの一覧",
+      "test": "packDataExport",
+      "env": "MINECIRCUIT_PACK_DATA_OUT",
+      "runner": "packData.mjs",
+      "needs": [
+        "create"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ],
+        "1.21.1": [
+          "."
+        ]
+      }
+    },
+    "recipe-contents": {
+      "title": "レシピの中身",
+      "test": "scriptRecipesExport",
+      "env": "MINECIRCUIT_SCRIPT_RECIPES_OUT",
+      "runner": "recipeContents.mjs",
+      "needs": [
+        "create",
+        "kubejs",
+        "kubejs_create"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ],
+        "1.21.1": [
+          "."
+        ]
+      }
+    },
+    "electric": {
+      "title": "Crafts & Additions の電気",
+      "test": "electricRigsExport",
+      "env": "MINECIRCUIT_ELECTRIC_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create",
+        "createaddition"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "fabric-1.18/default",
+          "fabric-1.18/limited"
+        ],
+        "1.21.1": [
+          "1.7/default",
+          "1.7/limited"
+        ]
+      },
+      "changesConfig": true
+    },
+    "wires": {
+      "title": "Crafts & Additions の電線の置き方",
+      "test": "wirePlacementExport",
+      "env": "MINECIRCUIT_WIRES_OUT",
+      "runner": "place.mjs",
+      "needs": [
+        "create",
+        "createaddition"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "fabric-1.18.json"
+        ],
+        "1.21.1": [
+          "1.7.json"
+        ]
+      }
+    },
+    "addons": {
+      "title": "Create のアドオンの規則",
+      "test": "addonRuleRigsExport",
+      "env": "MINECIRCUIT_ADDONS_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create",
+        "copycats",
+        "createendertransmission",
+        "estrogen",
+        "createbigcannons",
+        "createaddition"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "rules",
+          "loader"
+        ]
+      },
+      "changesConfig": true
+    },
+    "machines": {
+      "title": "Custom Machinery の機械",
+      "test": "machineRigsExport",
+      "env": "MINECIRCUIT_MACHINES_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create",
+        "custommachinery",
+        "custommachinerycreate",
+        "kubejs"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      },
+      "changesConfig": true
+    },
+    "ae2": {
+      "title": "AE2 のネットワーク",
+      "test": "ae2RigsExport",
+      "env": "MINECIRCUIT_AE2_OUT",
+      "runner": "ae2.mjs",
+      "needs": [
+        "ae2",
+        "kubejs"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "default",
+          "changed"
+        ]
+      },
+      "changesConfig": [
+        "changed"
+      ]
+    },
+    "techreborn": {
+      "title": "TechReborn の電気と機械",
+      "test": "techRebornRigsExport",
+      "env": "MINECIRCUIT_TECHREBORN_OUT",
+      "runner": "techReborn.mjs",
+      "needs": [
+        "techreborn",
+        "kubejs"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "power",
+          "random",
+          "changed",
+          "plants",
+          "shapes",
+          "recipes",
+          "fusion"
+        ]
+      },
+      "changesConfig": [
+        "changed"
+      ]
+    },
+    "astralgenerators": {
+      "title": "Astral Generators の機械",
+      "test": "astralGeneratorsRigs",
+      "env": "MINECIRCUIT_ASTRAL_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "astralgenerators"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "hephaestus": {
+      "title": "Hephaestus の溶鉱炉と鋳造",
+      "test": "hephaestusRigs",
+      "env": "MINECIRCUIT_HEPHAESTUS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "tconstruct"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "extractinator": {
+      "title": "Extractinator",
+      "test": "extractinatorRigs",
+      "env": "MINECIRCUIT_EXTRACTINATOR_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "extractinator"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "extended-drawers": {
+      "title": "Extended Drawers の入れ物",
+      "test": "extendedDrawersRigs",
+      "env": "MINECIRCUIT_EXTENDED_DRAWERS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "extended_drawers"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "reinforced-chests": {
+      "title": "Reinforced Chests",
+      "test": "containerRigs",
+      "env": "MINECIRCUIT_CONTAINERS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "reinfchest"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      },
+      "exportEnv": {
+        "MINECIRCUIT_CONTAINERS_ONLY": "^(?!package|maker|table)"
+      }
+    },
+    "packages": {
+      "title": "Packages",
+      "test": "containerRigs",
+      "env": "MINECIRCUIT_CONTAINERS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "packages"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      },
+      "exportEnv": {
+        "MINECIRCUIT_CONTAINERS_ONLY": "^(package|maker)"
+      }
+    },
+    "project-table": {
+      "title": "Project Table",
+      "test": "containerRigs",
+      "env": "MINECIRCUIT_CONTAINERS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "projecttable"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      },
+      "exportEnv": {
+        "MINECIRCUIT_CONTAINERS_ONLY": "^table"
+      }
+    },
+    "cobblegen": {
+      "title": "溶岩が固まる所",
+      "test": "cobblegenRigs",
+      "env": "MINECIRCUIT_COBBLEGEN_OUT",
+      "runner": "cobblegen.mjs",
+      "needs": [
+        "create",
+        "cobblegen"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "farmers-delight": {
+      "title": "Farmer's Delight",
+      "test": "farmersDelightRigs",
+      "env": "MINECIRCUIT_FARMERS_DELIGHT_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "farmersdelight"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "fluid-cans": {
+      "title": "液体の缶",
+      "test": "fluidCanRigs",
+      "env": "MINECIRCUIT_FLUID_CANS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "morefluidcans",
+        "tconstruct"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "astral-additions": {
+      "title": "Astral Additions の機械",
+      "test": "astralAdditionsRigs",
+      "env": "MINECIRCUIT_ASTRAL_ADDITIONS_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "astraladditions"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    }
+  }
+}

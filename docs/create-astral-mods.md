@@ -10,6 +10,8 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 
 ## 対応したもの（26 個）
 
+ここに足したら、`scripts/versionSupport/supported.json` にも足す（[version-support.md](version-support.md)「新しい Mod を足すとき」）。
+
 | Mod | ID | 版 | 内容 |
 | --- | --- | --- | --- |
 | Create | `create` | 0.5.1-f-build.1415+mc1.18.2 | 回転・応力・物・液体・熱（完了。[verification.md](verification.md)） |

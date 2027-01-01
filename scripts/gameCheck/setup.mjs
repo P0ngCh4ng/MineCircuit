@@ -2,20 +2,21 @@
 //
 //   node scripts/gameCheck/setup.mjs <servers.json の名前> <サーバーのフォルダ> [--accept-eula]
 //
+// - 名前の代わりに、servers.json の1つ分と同じ形の .json のパスも渡せる（scripts/versionSupport/support.mjs が作る）。
 // - サーバーのフォルダはリポジトリの外に置く。もう用意できていれば、足りない物だけを取り寄せる。
 // - --accept-eula は、利用者が Minecraft の利用規約（https://aka.ms/MinecraftEULA）に同意したときだけ付ける。
 // - 取り寄せ先：Mojang（server.jar とクライアントの jar）、Fabric か NeoForge、Modrinth（Mod）。どれも公式の配布元。ハッシュを確かめる。
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { unzipSync } from 'fflate'
 
 const PROFILES = JSON.parse(readFileSync(new URL('./servers.json', import.meta.url), 'utf8'))
 const args = process.argv.slice(2)
 const acceptEula = args.includes('--accept-eula')
 const [name, dirArg] = args.filter((a) => !a.startsWith('--'))
-const profile = Object.hasOwn(PROFILES, name ?? '') ? PROFILES[name] : null
+const profile = name?.endsWith('.json') ? JSON.parse(readFileSync(name, 'utf8')) : Object.hasOwn(PROFILES, name ?? '') ? PROFILES[name] : null
 if (!profile || !dirArg) {
   console.error(`使い方: node scripts/gameCheck/setup.mjs <${Object.keys(PROFILES).join(' | ')}> <サーバーのフォルダ> [--accept-eula]`)
   process.exit(2)
@@ -144,6 +145,6 @@ for (const f of files) {
   })
 }
 if (acceptEula) writeFileSync(join(dir, 'eula.txt'), 'eula=true\n')
-writeFileSync(join(dir, 'minecircuit-server.json'), JSON.stringify({ name, title: profile.title, minecraft: profile.minecraft, java, launch, blocks: [...blocks].sort() }, null, 1))
+writeFileSync(join(dir, 'minecircuit-server.json'), JSON.stringify({ name: basename(name, '.json'), title: profile.title, minecraft: profile.minecraft, java, launch, blocks: [...blocks].sort() }, null, 1))
 console.log(`${profile.title}：Minecraft ${profile.minecraft}、Mod ${mods.length} 個`)
 for (const v of mods) console.log(`- ${v.name}（${v.version_number}）`)

@@ -25,6 +25,7 @@
 | [docs/astral-additions.md](docs/astral-additions.md) | Astral Additions の計算の規則。圧縮装置、ホッパー 2 種、扇風機の風での加工、ゲームとの比べ方 |
 | [docs/create-astral-mods.md](docs/create-astral-mods.md) | Create Astral の全部の Mod の一覧。対応したもの、これから、計算しないものと理由 |
 | [docs/verification.md](docs/verification.md) | 機能を「完了」と呼ぶ基準と、計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
+| [docs/version-support.md](docs/version-support.md) | 版ごとの対応の手順。終える基準、繰り返す理由、版の名前を渡して動かすコマンド。Mod か Modpack の版を足すときに読む |
 | [docs/create-verification.md](docs/create-verification.md) | Create の計算の確かめ方。対象の版、一覧の置き場所、試験台、今の状態 |
 | [prototype/index.html](prototype/index.html) | UIプロトタイプ。1ファイルの参考実装 |
 
@@ -72,6 +73,12 @@ node scripts/extractCreateSource.mjs <Create のソースの src/main/java> test
 ```
 
 jar の blockstates には、見た目を変えないプロパティがない。そのあとに、ゲームに聞いた結果（`scripts/gameCheck/blockDump.mjs`）を `scripts/mergeBlockStates.mjs` で書き足す。手順は docs/create-verification.md。
+
+Mod か Modpack の版に対応するときは、版の名前を渡して次を動かす。確かめた版との違い、見直す規則、ゲームとの比較の結果を「報告.md」に書く。続きの手順は docs/version-support.md。
+
+```
+node scripts/versionSupport/support.mjs "<Mod か Modpack の名前と版>" <作業用のフォルダ> --accept-eula
+```
 
 配布物に入るライブラリのライセンスの一覧（`src/view/licenses/thirdPartyLicenses.txt`。アプリの「ライセンス」で出す）は、npm か Rust の依存を変えたら作り直す。古いままだとテストが失敗する。Rust の `cargo` が要る。
 
