@@ -187,16 +187,16 @@ function readInstalled({ server, info, infoFile }) {
   return installed
 }
 
-/** 起動できるまで、対象の版と合わない Mod を外す。外した Mod は dropped に入れる。Modpack では外さない */
+/** 起動できるまで、合わない Mod と、要る Mod がそろわない Mod を外す。外した Mod は dropped に入れる。Modpack では、計算する Mod は外さない */
 async function bootWithout(s, t, dropped) {
   for (;;) {
     const installed = readInstalled(s)
     const log = await boot(s, t)
     if (log === null) return installed
-    const ids = t.kind === 'mod' ? incompatibleMods(log).filter((id) => installed.has(id) && !t.jars.has(id)) : []
+    const ids = incompatibleMods(log).filter((id) => installed.has(id) && (t.kind === 'mod' ? !t.jars.has(id) : !MODS[id]))
     if (ids.length === 0) throw new Error(`サーバーが起動しません（${join(work, 'boot.log')}）。Mod の組み合わせが合わないときは、--only-needed か --without を付けてください。\n${log.split('\n').slice(-15).join('\n')}`)
     for (const id of ids) {
-      say(`${id} ${installed.get(id).version} は、この版と合わないので外す`)
+      say(`${id} ${installed.get(id).version} は、このサーバーでは起動しないので外す`)
       rmSync(join(s.server, 'mods', installed.get(id).file))
       dropped.push(`${id} ${installed.get(id).version}`)
     }
