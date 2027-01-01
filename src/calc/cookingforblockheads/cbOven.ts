@@ -2,6 +2,7 @@
 
 import type { RawNbt } from '../../domain/nbt'
 import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
+import { furnaceTicks } from '../furnaceFuel'
 import { nbtBoolean, nbtNumber } from '../nbtValues'
 import { readCbItems, type CbConfig, type CbItem } from './cbBlocks'
 
@@ -19,22 +20,6 @@ const STACK = 64
 
 /** かまどのレシピのできる物のうち、オーブンで焼ける Minecraft の物（CB-OVEN-RECIPE）。食べ物と、Mod が足した砂糖・ケーキ */
 const BAKED = new Set(['baked_potato', 'cooked_beef', 'cooked_chicken', 'cooked_cod', 'cooked_mutton', 'cooked_porkchop', 'cooked_rabbit', 'cooked_salmon', 'dried_kelp', 'sugar', 'cake'].map((n) => `minecraft:${n}`))
-
-/** よく使う燃料の燃える時間。かまどと同じ値（CB-OVEN-FUEL） */
-const FUELS: Readonly<Record<string, number>> = {
-  'minecraft:lava_bucket': 20_000,
-  'minecraft:coal_block': 16_000,
-  'minecraft:dried_kelp_block': 4001,
-  'minecraft:blaze_rod': 2400,
-  'minecraft:coal': 1600,
-  'minecraft:charcoal': 1600,
-  'minecraft:stick': 100,
-  'minecraft:bamboo': 50,
-}
-const WOOD = /^minecraft:(stripped_)?(oak|spruce|birch|jungle|acacia|dark_oak)_(log|wood|planks)$/
-
-/** かまどで燃える時間。分からなければ null */
-export const furnaceTicks = (id: string): number | null => FUELS[id] ?? (WOOD.test(id) ? 300 : null)
 
 /** オーブンで燃える時間（CB-OVEN-FUEL）。料理油だけの設定では、oils（タグ balm:cooking_oil の物）にない物は分からない */
 export function ovenTicks(id: string, config: CbConfig, oils: readonly string[] = []): number | null {
