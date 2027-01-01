@@ -3428,10 +3428,11 @@ class ItemTracer {
     return this.fanResults(pos, type, recipe, choice, flow, 1)
   }
 
-  /** 扇風機のレシピ。焼く・燻すで見つけたレシピが `_manual_only` なら、その種類のレシピはないものとする（TP-RECIPE-MANUAL-ONLY） */
+  /** 扇風機のレシピ。焼く・燻すで見つけたレシピが `_manual_only` なら、その種類のレシピはないものとする。0.5.1 は溶鉱炉のレシピだけ調べない（TP-RECIPE-MANUAL-ONLY） */
   private fanChoice(type: CreateRecipeKind, item: string, book: RecipeBook): RecipeChoice {
     const choice = chooseRecipe(type, [item], book)
-    if (!choice.recipe || !this.rules.skipsManualOnly || !COOKING.has(type) || !isManualOnly(choice.recipe)) return choice
+    const skips = type === 'blasting' ? this.rules.skipsManualBlasting : this.rules.skipsManualOnly
+    if (!choice.recipe || !skips || !COOKING.has(type) || !isManualOnly(choice.recipe)) return choice
     return { ...choice, recipe: null }
   }
 

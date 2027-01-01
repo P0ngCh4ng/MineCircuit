@@ -4,8 +4,9 @@
 import { nbt, type RawNbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
-import { itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
+import { itemInput, motor, rig, RIG_DATA_VERSION, type TestRig, W } from '../rigHelpers'
 import { creativeTank } from './boilerFlow'
+import { listFilter, potionBottle } from './filters'
 import { fluidSource, spoutWithPump } from './jamsFluids'
 
 interface Line {
@@ -35,7 +36,10 @@ function valve(rpm: number | null, open: boolean) {
 
 /** 東西に液体を通すスマートな液体の管。filter はフィルターの物（null なら空） */
 function smartPipe(filter: string | null) {
-  const stack: RawNbt = nbt.compound({ id: nbt.string(filter ?? 'minecraft:air'), Count: nbt.byte(filter === null ? 0 : 1) })
+  return smartPipeWith(nbt.compound({ id: nbt.string(filter ?? 'minecraft:air'), Count: nbt.byte(filter === null ? 0 : 1) }))
+}
+
+function smartPipeWith(stack: RawNbt) {
   const data = nbt.compound({ id: nbt.string('create:smart_fluid_pipe'), Filter: stack, FilterAmount: nbt.int(64) })
   return (fx: BlueprintFixture, z: number): void => void fx.place([3, 2, z], 'create:smart_fluid_pipe', { face: 'floor', facing: 'east', ...W }, data)
 }
@@ -114,6 +118,21 @@ const POTIONS: readonly Omit<Line, 'z' | 'place'>[] = [
 /** 3ブロックおきの列にし、間を液体の管にする */
 const inRows = (lines: readonly Omit<Line, 'z' | 'place'>[]): Line[] => lines.map((l, i) => ({ ...l, z: 1 + i * 3, place: pipe }))
 
+/** 俊敏の薬の液体と、薬の瓶を入れたリストフィルター。respect は「NBT も比べる」 */
+const POTION_LISTS: readonly { readonly label: string; readonly potion: string; readonly respect: boolean }[] = [
+  { label: '薬が同じ', potion: 'minecraft:swiftness', respect: true },
+  { label: '薬が違う', potion: 'minecraft:healing', respect: true },
+  { label: '薬が違うが、比べない設定', potion: 'minecraft:healing', respect: false },
+]
+const potionListLines = (modern: boolean): Line[] =>
+  POTION_LISTS.map(({ label, potion, respect }, i) => ({
+    z: 1 + i * 3,
+    label,
+    item: 'minecraft:glass_bottle',
+    source: tank('create:potion', 'minecraft:swiftness'),
+    place: smartPipeWith(listFilter([potionBottle(potion)], false, respect)(modern)),
+  }))
+
 /** 列ごとに、西からデポとスパウト (1,_,z)、ポンプ (2,2,z)、間のブロック (3,2,z)、液体の源 (4,2,z) */
 function build(lines: readonly Line[]): BlueprintFixture {
   const fx = rig().size([6, 5, Math.max(...lines.map((l) => l.z)) + 2])
@@ -147,4 +166,9 @@ export const SPOUT_LINE_RIGS: readonly TestRig[] = [
   lineRig('fluid-7-open-end', '管の口：水浸しのブロック・大釜・蜂の巣から吸う。口に向いた面が固ければ吸わない', ['TP-PUMP-OPEN-END', 'TP-SPOUT-FLUID'], inRows(OPEN_ENDS), '2列目と4列目は、水入りバケツにならないかを見る'),
   lineRig('fluid-8-spout-fluids', 'スパウト：ハチミツ・チョコレート・お茶・薬を、バケツと瓶に入れる', ['TP-SPOUT-BUCKET', 'TP-SPOUT', 'TP-BREWING-FLUID'], inRows(FLUIDS), '最後の列のほかは、液体の入ったバケツか瓶になるかを見る'),
   lineRig('fluid-12-potion-recipe', 'スパウト：薬の種類で、使うレシピが変わる', ['TP-SPOUT'], inRows(POTIONS), 'グロウストーンダスト・火薬・レッドストーンになり、最後の列は変わらないかを見る'),
+  {
+    ...lineRig('version-4-smart-pipe-nbt', 'スマートな液体の管：リストフィルターの「NBT も比べる」', ['TP-SMART-FLUID-PIPE', 'TP-VERSION'], potionListLines(false), '1列目と3列目は薬の瓶になり、2列目は、Create 0.5.1-f では薬の瓶になり、0.5.1-i では変わらないかを見る'),
+    issue: 482,
+    build: (dataVersion = RIG_DATA_VERSION) => build(potionListLines(dataVersion > RIG_DATA_VERSION)),
+  },
 ]

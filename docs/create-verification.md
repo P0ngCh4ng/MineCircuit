@@ -741,6 +741,7 @@ Mod のレシピでは条件をそろえにくいものは、試験台だけの�
 - `filter-3-nbt`：NBT の付いた物ができる石臼のレシピを 13 個用意し、属性フィルターで、合う物だけが通るかを見た。エンチャント（あり・最大・種類）、名前（あり・同じ名前）、傷み（あり・ひどい）、本の著者と写しの世代、シュルカーボックスの中身（空・途中・いっぱい）、花火の色。2つの版でどれも一致した（`TP-FILTER-ATTRIBUTE`）。
 - `recipe-16-no-loops`：繰り返しを書いていない組み立て工程は、0.5.1 では 5 回、6.0 では 1 回でできた。計算と一致した（`TP-SEQ-READ`）。
 - `filter-4-respect-nbt`・`version-1-manual-only`・`version-2-arm-vertical-belt`・`version-3-basin-to-basin`（2027-01-01、#480）：0.5.1 の途中で変わった決まり（`TP-VERSION`）を、Fabric 0.5.1-f・0.5.1-i と NeoForge 6.0.10 で比べた。期待値は 0.5.1-f とほかの 2 つで違い、どれも一致した。6.0 の扇風機が `_manual_only` の燻すレシピを使うとしていたのは誤りで、直した（`TP-RECIPE-MANUAL-ONLY`）。
+- `version-4-smart-pipe-nbt`・`version-5-basin-to-saw`・`version-6-smelt-polish-manual-only`・`version-7-arm-sideways-belt`（2027-01-01、#482）：ソースを読んだだけだった所を、同じ 3 つのサーバーで比べた。0.5.1-i の扇風機が `_manual_only` の溶鉱炉のレシピを使わないとしていたのは誤りで、直した（`TP-RECIPE-MANUAL-ONLY`）。直したあとは、どれも違い 0 個。
 
 ### 当たり判定を全部の状態で比べる
 

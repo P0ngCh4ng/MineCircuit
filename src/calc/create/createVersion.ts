@@ -27,14 +27,16 @@ export interface CreateRules {
   readonly listFilterNbt: boolean
   /** デプロイヤーと、扇風機の焼く・燻すが、`_manual_only` のレシピを使わないか（TP-RECIPE-MANUAL-ONLY）。0.5.1-g から */
   readonly skipsManualOnly: boolean
+  /** 扇風機の焼くで、溶鉱炉のレシピ（`minecraft:blasting`）も `_manual_only` なら使わないか（TP-RECIPE-MANUAL-ONLY）。6.0 だけ。0.5.1 は、ほかを調べる版でも調べない */
+  readonly skipsManualBlasting: boolean
   /** 縦・横向きのベルトを機械アームの点にしないか（TP-ARM-POINT）。0.5.1-h から */
   readonly flatArmBelts: boolean
   /** ベイスンの出口から出す物を、受け取るベイスン・ソーのレシピのフィルターで照らさないか（TP-BASIN-SPOUT-FILTER）。0.5.1-h から */
   readonly ignoresRecipeFilter: boolean
 }
 
-const OLD_RULES: CreateRules = { cauldrons: 'any', listFilterNbt: false, skipsManualOnly: false, flatArmBelts: false, ignoresRecipeFilter: false }
-const NEW_RULES: CreateRules = { cauldrons: 'full', listFilterNbt: true, skipsManualOnly: true, flatArmBelts: true, ignoresRecipeFilter: true }
+const OLD_RULES: CreateRules = { cauldrons: 'any', listFilterNbt: false, skipsManualOnly: false, skipsManualBlasting: false, flatArmBelts: false, ignoresRecipeFilter: false }
+const NEW_RULES: CreateRules = { cauldrons: 'full', listFilterNbt: true, skipsManualOnly: true, skipsManualBlasting: true, flatArmBelts: true, ignoresRecipeFilter: true }
 
 /** 版だけで決めるとき（Modpack がないとき）の決まり。0.5.1 は、Create Astral の 0.5.1-f とみなす */
 export const CREATE_RULES: Readonly<Record<CreateVersion, CreateRules>> = { '0.5.1': OLD_RULES, '6.0': NEW_RULES }
@@ -43,7 +45,8 @@ export const CREATE_RULES: Readonly<Record<CreateVersion, CreateRules>> = { '0.5
 export function createRulesOf(bp: Blueprint, modVersion: string | null = null): CreateRules {
   const letter = /^0\.5\.1[-.]([a-z])(?![a-z])/.exec(modVersion ?? '')?.[1]
   if (letter === undefined || letter < 'g') return CREATE_RULES[createVersionOf(bp)]
-  return letter === 'g' ? { ...NEW_RULES, flatArmBelts: false, ignoresRecipeFilter: false } : NEW_RULES
+  const rules = { ...NEW_RULES, skipsManualBlasting: false }
+  return letter === 'g' ? { ...rules, flatArmBelts: false, ignoresRecipeFilter: false } : rules
 }
 
 /** 1.21 の DataVersion */
