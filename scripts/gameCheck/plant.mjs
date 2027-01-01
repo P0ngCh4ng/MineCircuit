@@ -18,7 +18,8 @@ if (!serverArg || !plantArg) {
 const server = resolve(serverArg)
 const plant = resolve(plantArg)
 const WORLD = 'minecircuit-check'
-const TIMEOUT_MS = 2_400_000
+/** 止めるまでの時間。ほかのサーバーと同時に動かすときは、GAME_TIMEOUT_SCALE で延ばす */
+const TIMEOUT_MS = 2_400_000 * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)
 if (!existsSync(join(server, 'eula.txt'))) {
   console.error('eula.txt がありません。Minecraft の利用規約に利用者が同意してから置いてください。')
   process.exit(2)

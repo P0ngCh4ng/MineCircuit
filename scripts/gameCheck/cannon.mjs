@@ -18,7 +18,8 @@ if (!serverArg || !dataArg || !reportArg) {
 }
 const server = resolve(serverArg)
 const data = resolve(dataArg)
-const TIMEOUT_MS = 900_000
+/** 止めるまでの時間。ほかのサーバーと同時に動かすときは、GAME_TIMEOUT_SCALE で延ばす */
+const TIMEOUT_MS = 900_000 * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)
 const WORLD = 'minecircuit-check'
 const OWNER = 'minecircuit'
 if (!existsSync(join(server, 'eula.txt'))) {
