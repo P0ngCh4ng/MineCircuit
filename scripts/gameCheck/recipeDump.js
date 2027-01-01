@@ -2,7 +2,7 @@
 // ゲームが読み終えたレシピの中身を、KubeJS のログに1行ずつ書き出すスクリプト。recipeContents.mjs がサーバーの server_scripts/ に置く。
 // どのレシピも、ID と種類を「KIND <ID>|<種類>」と書く。種類は RecipeType を文字にしたもの（本体は smelting・crafting など）。Create のレシピは中身も書く。
 // 行の形：RECIPE <ID>|type=<種類>|<項目>=<値>|…。持たない項目は書かない。物・液体の並びは「,」、材料の1マスの中の候補は「/」で区切る。
-// KubeJS 1802 と 2101 の両方で動くように書く。Rhino 1802 は、catch で受けたエラーを作れずに止まるので、関数があるかを先に調べる。
+// KubeJS 1802・2001・2101 のどれでも動くように書く。Rhino 1802 は、catch で受けたエラーを作れずに止まるので、関数があるかを先に調べる。
 // 値は文字をつなげて作る（Rhino の JSON.stringify は、Java の値と空の配列を正しく書けない）。
 ;(function () {
   function item(stack) {
@@ -16,6 +16,8 @@
     return out.join(separator)
   }
   function ingredient(i) {
+    // KubeJS 2001 は getItems を見せない
+    if (typeof i.getItems !== 'function' && typeof i.getItemIds === 'function') return each(i.getItemIds(), '/', String) || '-'
     var ids = []
     var stacks = typeof i.getItems === 'function' ? i.getItems() : i.getStackArray()
     for (var k = 0; k < stacks.length; k++) ids.push(item(stacks[k]))
@@ -84,7 +86,8 @@
     recipes.forEach(function (r) {
       var modern = typeof r.value === 'function'
       var recipe = modern ? r.value() : r
-      var type = String(recipe.getType())
+      // KubeJS 2001 の getType は、RecipeType でなく、ファイルに書く種類（crafting_shaped など）を返す
+      var type = String(recipe.getType()).replace(/^minecraft:crafting_\w+$|^create:(?:item_copying|toolbox_dyeing)$/, 'minecraft:crafting')
       console.info('KIND ' + (modern ? r.id() : r.getId()) + '|' + type)
       if (OTHERS.test(type)) return console.info(other(recipe, modern ? r.id() : r.getId(), type, access))
       if (type.indexOf('create:') !== 0) return

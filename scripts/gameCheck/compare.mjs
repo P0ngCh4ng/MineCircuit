@@ -125,14 +125,14 @@ function compoundsOf(text) {
 export function itemsIn(tag) {
   const ids = new Set()
   const visit = (c) => {
-    // ベイスンなどのフィルターに入れた物は、中身ではない
-    if (c.key === 'Filter') return
+    // ベイスンなどのフィルターに入れた物と、パッケージャーが隣の入れ物の中身を数えた写し（1.20.1 の形）は、中身ではない
+    if (c.key === 'Filter' || c.key === 'LastSummary') return
     const id = /(?:^|, )id: "([^"]+)"/.exec(c.own)?.[1]
     const count = /(?:^|, )[Cc]ount: (\d+)/.exec(c.own)?.[1]
     if (id === undefined || count === undefined) return c.children.forEach(visit)
     if (Number(count) > 0 && id !== 'minecraft:air') ids.add(id)
   }
-  // パッケージャーの LastSummary は、隣の入れ物の中身を数えた写し
+  // 同じ写しの、1.21.1 の形（並び）
   visit(compoundsOf(tag.replace(listOf(tag, 'LastSummary'), '')))
   return [...ids].sort()
 }

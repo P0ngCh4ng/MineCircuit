@@ -1,6 +1,7 @@
 // 回らない・物を運ばない・液体を通さないブロックの試験台の抜けと、書類の数（docs/create-verification.md「状態ごとにゲームと比べる」）を調べる。
 // 環境変数 MINECIRCUIT_INERT_OUT を渡すと、版ごとのフォルダに、INERT_FOLDER 個ずつのフォルダに分けて書き出す（1回でサーバーに置ける数に限りがあるため）。
 // MINECIRCUIT_INERT_ONLY（正規表現）で、書き出す試験台を名前で選べる。MINECIRCUIT_INERT_SHIFT（整数）で、水とモーターを付ける面をずらせる。
+// MINECIRCUIT_CATALOG（正規表現）で、書き出す版を選べる。
 // MINECIRCUIT_INERT_SWAP=1 で、期待値はそのままに、確かめるブロックだけを、回る・物を持つ・液体を通すブロックに替える（比べ方が働くことを確かめる）。
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,10 +11,10 @@ import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScript
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { swapInert, type InertStateRig } from '../fixtures/create/inertStateRigs'
 import { addonInertCoverage } from './addonCoverage'
-import { CATALOGS } from './createBlockCatalog'
+import { CATALOGS, FORGE_1_20_1 } from './createBlockCatalog'
 import { calcInert, inertExpected } from './inertExpected'
 import { NodeFileSource } from './nodeFileSource'
-import { inertCoverage, STATE_COVERAGE, statesToCompare } from './stateCoverage'
+import { FORGE_STATE_COVERAGE, forGameOf, inertCoverage, STATE_COVERAGE, statesToCompare } from './stateCoverage'
 
 const OUT = process.env.MINECIRCUIT_INERT_OUT ?? ''
 const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
@@ -23,12 +24,14 @@ const SWAP = process.env.MINECIRCUIT_INERT_SWAP === '1'
 const INERT_FOLDER = 800
 
 const SHIFT = Number(process.env.MINECIRCUIT_INERT_SHIFT ?? 0)
-const INERT = [...CATALOGS.map((c) => inertCoverage(c, SHIFT)), ...(await Promise.all(CATALOGS.map((c) => addonInertCoverage(c.name, SHIFT))))]
+/** 書き出す版を名前で選ぶ（正規表現） */
+const CATALOG = new RegExp(process.env.MINECIRCUIT_CATALOG ?? '')
+const INERT = [...[...CATALOGS, FORGE_1_20_1].map((c) => inertCoverage(c, SHIFT)), ...(await Promise.all(CATALOGS.map((c) => addonInertCoverage(c.name, SHIFT))))]
 
 describe('回らない・物を運ばない・液体を通さないブロックの、状態ごとの試験台', () => {
   for (const c of INERT) {
     it.skipIf(c.catalog.name.endsWith('-addons'))(`${c.catalog.name}：すべての状態が、上の3種類か、この種類に入る`, () => {
-      const compared = STATE_COVERAGE.find((s) => s.catalog.name === c.catalog.name)!
+      const compared = [...STATE_COVERAGE, FORGE_STATE_COVERAGE].find((s) => s.catalog.name === c.catalog.name)!
       const before = new Set([...compared.kinetic, ...compared.items, ...compared.fluids].map((s) => s.key))
       const all = Object.keys(c.catalog.blocks).flatMap((id) => statesToCompare(c.catalog, id))
       const rest = new Set(c.states.map((s) => s.key))
@@ -42,7 +45,7 @@ describe('回らない・物を運ばない・液体を通さないブロック�
       expect(c.rigs.length + c.missing.size).toBe(c.states.length)
     })
 
-    it.runIf(!OUT)(`${c.catalog.name}：確かめるブロックを外しても、計算の回転数と応力は変わらない`, { timeout: 600_000 }, async () => {
+    it.runIf(!OUT && c.catalog !== FORGE_1_20_1)(`${c.catalog.name}：確かめるブロックを外しても、計算の回転数と応力は変わらない`, { timeout: 600_000 }, async () => {
       const wrong: string[] = []
       // 計算は ID で扱いを決めるので、ID ごとに、最初と最後の状態で見る。全部の状態は、書き出してゲームと比べる
       const byId = new Map<string, InertStateRig[]>()
@@ -73,7 +76,7 @@ describe('回らない・物を運ばない・液体を通さないブロック�
 })
 
 describe.skipIf(!OUT)('回らない・物を運ばない・液体を通さないブロックの試験台の書き出し', () => {
-  for (const c of INERT) {
+  for (const c of INERT.filter((x) => CATALOG.test(x.catalog.name))) {
     it(c.catalog.name, { timeout: 1_200_000 }, async () => {
       const pack: CalcModpack | null = MODPACK_DIR ? await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load() : null
       const rigs = c.rigs.filter((r) => ONLY.test(r.id))
@@ -82,7 +85,7 @@ describe.skipIf(!OUT)('回らない・物を運ばない・液体を通さない
         mkdirSync(dir, { recursive: true })
         const expected: unknown[] = []
         for (const r of rigs.slice(n, n + INERT_FOLDER)) {
-          const fx = r.build()
+          const fx = forGameOf(c.catalog, r.build())
           expected.push(await inertExpected(r, fx.toBlueprint(), pack))
           if (SWAP) swapInert(r, fx)
           writeFileSync(join(dir, `${r.id}.nbt`), await fx.toNbtBytes())

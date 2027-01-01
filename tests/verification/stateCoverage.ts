@@ -1,15 +1,17 @@
 // 状態ごとにゲームと比べるための一覧と集計（docs/create-verification.md「状態ごとにゲームと比べる」）。
 import type { BlockState } from '../../src/domain/blockState'
 import { isKineticBlock } from '../../src/calc/create/kineticBlocks'
+import type { BlueprintFixture } from '../fixtures/blueprintFixture'
+import { forgeFluids } from '../fixtures/create/forgeFluids'
 import { FLUID_BLOCKS } from '../fixtures/create/fluidStateRigs'
 import { inertStateRig, type InertStateRig } from '../fixtures/create/inertStateRigs'
 import { beltItemRigs, fanStateRigs, filterAmountRigs, fluidStateRigs, itemStateRigs, type ItemStateRig } from '../fixtures/create/itemStateRigs'
 import { beltStateRigs, kineticStateRigs, ownLayoutReason, type StateRig } from '../fixtures/create/stateRigs'
-import { CATALOGS, stateCombinations, type Catalog } from './createBlockCatalog'
+import { CATALOGS, FORGE_1_20_1, stateCombinations, type Catalog } from './createBlockCatalog'
 import { tracedBlocks } from './itemPathCompare'
 
-/** 版ごとの DataVersion（1.18.2 と 1.21.1） */
-const DATA_VERSIONS: Readonly<Record<string, number>> = { 'create-0.5.1-fabric': 2975, 'create-6.0.10': 3955 }
+/** 版ごとの DataVersion（1.18.2・1.21.1・1.20.1） */
+const DATA_VERSIONS: Readonly<Record<string, number>> = { 'create-0.5.1-fabric': 2975, 'create-6.0.10': 3955, 'create-6.0.8-forge': 3465 }
 
 const path = (id: string) => id.slice('create:'.length)
 
@@ -97,3 +99,9 @@ export function inertCoverage(c: Catalog, shift = 0): InertCoverage {
 }
 
 export const STATE_COVERAGE: readonly StateCoverage[] = CATALOGS.map(stateCoverage)
+
+/** Forge 1.20.1 の試験台。置き方は 6.0.10 と同じで、生データの形だけが違う */
+export const FORGE_STATE_COVERAGE: StateCoverage = stateCoverage(FORGE_1_20_1)
+
+/** 試験台の生データを、その版のゲームが読む形にする */
+export const forGameOf = (c: Catalog, fx: BlueprintFixture): BlueprintFixture => (c.name === FORGE_1_20_1.name ? fx.mapNbt(forgeFluids) : fx)

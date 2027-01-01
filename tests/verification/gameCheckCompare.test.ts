@@ -107,6 +107,8 @@ describe('ゲームの値との比較', () => {
   it('パッケージャーが隣の入れ物の中身を数えた写しは、中の物と数えない', () => {
     const tag = '{HeldBox: {id: "create:cardboard_package_10x8", count: 1}, LastSummary: [{item_stack: {id: "a:b", count: 1}, count: 3}], Active: 1b}'
     expect(itemsIn(tag)).toEqual(['create:cardboard_package_10x8'])
+    // 1.20.1 の形
+    expect(itemsIn('{HeldBox: {id: "minecraft:air", Count: 1b}, LastSummary: {List: [{Item: {id: "a:b", Count: 1b}, Amount: 3}]}}')).toEqual([])
   })
 
   it('届いた物を比べる。どこにも入らなかった回は比べない', () => {

@@ -16,6 +16,7 @@ import { blueprintFixture, state } from '../fixtures/blueprintFixture'
 const OUT = process.env.MINECIRCUIT_PLACEMENTS_OUT ?? ''
 const VERSIONS = [
   { name: 'create-0.5.1-fabric', dataVersion: 2975, grass: 'minecraft:grass' },
+  { name: 'create-6.0.8-forge', dataVersion: 3465, grass: 'minecraft:grass' },
   { name: 'create-6.0.10', dataVersion: 3955, grass: 'minecraft:short_grass' },
 ] as const
 
