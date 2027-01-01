@@ -9,7 +9,7 @@ import { NBT_MILLS } from '../rigRecipes'
 import { barrel, hopper } from './containers'
 
 /** フィルターの物を、版（modern は 1.21.1）に合わせて作る */
-type Filter = (modern: boolean) => RawNbt
+export type Filter = (modern: boolean) => RawNbt
 
 /** 数は、1.18.2 が `Count`、1.21.1 が `count` */
 const stack = (id: string, modern: boolean, data?: RawNbt): RawNbt =>
@@ -18,7 +18,7 @@ const stack = (id: string, modern: boolean, data?: RawNbt): RawNbt =>
 const plain = (id: string): Filter => (modern) => stack(id, modern)
 
 /** リストフィルター。中の物は、ID かフィルターそのもの。respectNbt は「NBT も比べる」 */
-function listFilter(inside: readonly (string | Filter)[], blacklist = false, respectNbt = false): Filter {
+export function listFilter(inside: readonly (string | Filter)[], blacklist = false, respectNbt = false): Filter {
   return (modern) => {
     const stacks = inside.map((s) => (typeof s === 'string' ? stack(s, modern) : s(modern)))
     const black = nbt.byte(blacklist ? 1 : 0)
@@ -168,6 +168,12 @@ const RESPECT: readonly { readonly label: string; readonly mill: string; readonl
 function withNbt(id: string, name: string): Filter {
   const text = nbt.string(JSON.stringify({ text: name }))
   return (modern) => stack(id, modern, modern ? nbt.compound({ 'minecraft:custom_name': text }) : nbt.compound({ display: nbt.compound({ Name: text }) }))
+}
+
+/** 薬の入った瓶 */
+export function potionBottle(potion: string): Filter {
+  const name = nbt.string(potion)
+  return (modern) => stack('minecraft:potion', modern, modern ? nbt.compound({ 'minecraft:potion_contents': nbt.compound({ potion: name }) }) : nbt.compound({ Potion: name }))
 }
 
 /** 鋭さ 1 の剣 */

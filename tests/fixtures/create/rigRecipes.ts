@@ -128,6 +128,12 @@ function recipes(modern: boolean): Record<string, Json> {
     deploy: { type: 'create:deploying', ingredients: [{ item: 'minecraft:soul_lantern' }, { item: 'minecraft:stick' }], results: made('minecraft:brick') },
     smoke_manual_only: cooking('smoking', 'minecraft:lantern', modern),
     smoke: cooking('smoking', 'minecraft:soul_lantern', modern),
+    smelt_manual_only: cooking('smelting', 'minecraft:observer', modern),
+    smelt: cooking('smelting', 'minecraft:dropper', modern),
+    blast_manual_only: cooking('blasting', 'minecraft:dispenser', modern),
+    blast: cooking('blasting', 'minecraft:piston', modern),
+    polish_manual_only: { type: 'create:sandpaper_polishing', ingredients: [{ item: 'minecraft:barrel' }], results: made('minecraft:brick') },
+    polish: { type: 'create:sandpaper_polishing', ingredients: [{ item: 'minecraft:beehive' }], results: made('minecraft:brick') },
     // 名前で除くのは作業台のレシピだけ
     create_manual_only: { type: 'create:mixing', ingredients: [{ item: 'minecraft:cauldron' }, { item: 'minecraft:anvil' }], results: made('minecraft:flint') },
   }

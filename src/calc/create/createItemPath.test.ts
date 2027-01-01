@@ -2499,6 +2499,7 @@ describe('物が止まる所（#282）', () => {
       expect([made('smoking', 'minecraft:campfire', 2975), made('smoking', 'minecraft:campfire', 3953)]).toEqual([['minecraft:flint'], ['minecraft:lantern']])
       // 焼くレシピがなければ、焼けてなくなる
       expect([made('smelting', 'minecraft:lava', 2975), made('smelting', 'minecraft:lava', 3953)]).toEqual([['minecraft:flint'], []])
+      expect([made('blasting', 'minecraft:lava', 2975), made('blasting', 'minecraft:lava', 3953)]).toEqual([['minecraft:flint'], []])
     })
 
     it('[TP-DEPLOYER-HELD][TP-JAM-DEPLOYER] 手の物がフィルターに合わなければ、手から出されて手が空になり、物は止まる', () => {

@@ -616,7 +616,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - ソー：`create:cutting`・`minecraft:stonecutting` のどちらも（`SawBlockEntity.getRecipes`）。
   - ベイスンの上のプレス・ミキサー：作業台のレシピだけ（`matchStaticFilters` は `create:compacting`・`create:mixing` の種類のレシピには当てはめない）。
   - メカニカルクラフター：作業台のレシピだけ（`RecipeGridHandler.isRecipeAllowed`。`create:mechanical_crafting` は使う）。
-  - デプロイヤー（磨く・`create:deploying`・`create:item_application`）と、扇風機の焼く・燻す（`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`）：0.5.1-g からと 6.0（`AllRecipeTypes.CAN_BE_AUTOMATED`。Fabric の `80ecefb` と 6.0 の `7ff2760` で確かめた）。見つけたレシピがこれなら、その種類のレシピはないものとする。Fabric 0.5.1-f までは調べないので、使う（版は `TP-VERSION`）。扇風機の洗う・憑依と、組み立て工程の段は、どの版でも調べない。
+  - デプロイヤー（磨く・`create:deploying`・`create:item_application`）と、扇風機の焼く・燻す（`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`）：0.5.1-g からと 6.0（`AllRecipeTypes.CAN_BE_AUTOMATED`。Fabric の `80ecefb` と 6.0 の `7ff2760` で確かめた）。見つけたレシピがこれなら、その種類のレシピはないものとする。Fabric 0.5.1-f までは調べないので、使う（版は `TP-VERSION`）。ただし 0.5.1-g から 0.5.1-i までも、扇風機の焼くで使う溶鉱炉のレシピ（`minecraft:blasting`。かまどのレシピがないときに探す）は `_manual_only` でも使う（`BlastingType.process` がここだけ調べない。ゲームでも確かめた）。6.0 は使わない。扇風機の洗う・憑依と、組み立て工程の段は、どの版でも調べない。
   - Create Astral は KubeJS のスクリプトで、作業台の形のないレシピに `_manual_only` の ID を付けている（`recipes/minecraft/shapeless.js`。2026-11-30 に確認）。
 
 ### 醸造（#308）
@@ -1632,7 +1632,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | 属性フィルターの燃料・堆肥（`TP-FILTER-ATTRIBUTE`） | 本体の表とタグ | Modpack の NeoForge の data map も当てはめる |
 | デプロイヤーの紙やすり（`TP-DEPLOYER-RECIPE`） | 磨くレシピがなければ、ほかのレシピを探さない | 磨くレシピがなければ、ほかのレシピを探す |
 | クラフターの中の材料（`TP-CRAFTER-TAKE`） | 真下のホッパー・シュートなどが取り出す | 取り出せない |
-| デプロイヤーと、扇風機の焼く・燻すの `_manual_only` のレシピ（`TP-RECIPE-MANUAL-ONLY`） | 0.5.1-f まで使う | 使わない |
+| デプロイヤーと、扇風機の焼く・燻すの `_manual_only` のレシピ（`TP-RECIPE-MANUAL-ONLY`） | 0.5.1-f まで使う。溶鉱炉のレシピは 0.5.1-i でも使う | 使わない |
 | ベイスンの出口の先のベイスン・ソーのフィルター（`TP-BASIN-SPOUT-FILTER`） | 0.5.1-g まで、合わない物を出さない | 照らさない |
 | 組み立て工程の繰り返しの初期値（`TP-SEQ-READ`） | 5 | 1 |
 | 組み立て工程の途中の物の JSON（`TP-SEQ-READ`） | `transitionalItem`、できる物は `{ item, chance }` | `transitional_item`、できる物は `{ id, chance }` |
@@ -1658,7 +1658,7 @@ Create 6.0（1.21.1）のソースと比べた（2026-10-27）。上の規則は
 | --- | --- |
 | 大釜（`TP-SPOUT-FLUID`・`TP-PUMP-OPEN-END`） | 0.5.1-g |
 | リストフィルターの「NBT も比べる」（`TP-FILTER`・`TP-SMART-FLUID-PIPE`） | 0.5.1-g |
-| デプロイヤーと扇風機の `_manual_only` のレシピ（`TP-RECIPE-MANUAL-ONLY`） | 0.5.1-g |
+| デプロイヤーと扇風機の `_manual_only` のレシピ（`TP-RECIPE-MANUAL-ONLY`） | 0.5.1-g（溶鉱炉のレシピだけは 6.0） |
 | 機械アームの点のベルトの向き（`TP-ARM-POINT`） | 0.5.1-h |
 | ベイスンの出口の先のフィルター（`TP-BASIN-SPOUT-FILTER`） | 0.5.1-h |
 
