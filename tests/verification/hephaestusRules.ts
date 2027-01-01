@@ -8,11 +8,10 @@ const DOC = 'hephaestus.md'
 /** ソースと照合し、固定のテストがあり、画面なしのサーバーのゲームと合った（docs/hephaestus.md「ゲームと比べる」） */
 const ABD: readonly Stage[] = ['A', 'B', 'D']
 /** ソースと照合し、固定のテストがある。ゲームとはまだ比べていない */
-const AB: readonly Stage[] = ['A', 'B']
 const hp = (source: string, stages = ABD): Rule => ({ doc: DOC, source, stages })
 
 export const HEPHAESTUS_RULES: Readonly<Record<string, Rule>> = {
-  'HP-CONFIG': hp('common/config/Config.java（OreRate）', AB),
+  'HP-CONFIG': hp('common/config/Config.java（OreRate）'),
   'HP-ORE-RATE': hp('common/config/Config.java（OreRate）・library/recipe/melting/OreMeltingRecipe.java'),
   'HP-MOVED': hp('smeltery/block/entity/controller/HeatingStructureBlockEntity.java（load）・module/FuelModule.java（readFromTag）'),
   'HP-TAGS': hp('common/data/tags/BlockTagProvider.java（addSmeltery）'),
@@ -31,6 +30,7 @@ export const HEPHAESTUS_RULES: Readonly<Record<string, Rule>> = {
   'HP-FAUCET': hp('smeltery/block/entity/FaucetBlockEntity.java（doTransfer）'),
   'HP-DRAIN': hp('smeltery/block/entity/component/DrainBlockEntity.java'),
   'HP-FAUCET-FLOW': hp('smeltery/block/entity/FaucetBlockEntity.java（pour）'),
+  'HP-CHANNEL-SIGNAL': hp('smeltery/block/ChannelBlock.java（neighborChanged）'),
   'HP-CHANNEL': hp('smeltery/block/entity/ChannelBlockEntity.java（tick）'),
   'HP-CAST': hp('smeltery/block/entity/CastingBlockEntity.java（initNewCasting・serverTick）'),
   'HP-TAG-RESULT': hp('Mantle の recipe/helper/TagPreference.java'),
@@ -38,5 +38,5 @@ export const HEPHAESTUS_RULES: Readonly<Record<string, Rule>> = {
   'HP-FUEL-KJS': hp('library/recipe/fuel/MeltingFuelLookup.java・MeltingFuel.java'),
   'HP-RECIPE-KJS': hp('KubeJS 1802 の動き（サーバーで確かめた）'),
   'HP-RECIPE-CONDITIONS': hp('library/json/TagDifferencePresentCondition.java・TagIntersectionPresentCondition.java'),
-  'HP-RECIPE-PICK': hp('smeltery/block/entity/module/MeltingModule.java（findRecipe）', AB),
+  'HP-RECIPE-PICK': hp('smeltery/block/entity/module/MeltingModule.java（findRecipe）'),
 }

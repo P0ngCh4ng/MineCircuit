@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { AgBuild, port, standardPorts } from '../../../tests/fixtures/astralgenerators/agBuild'
 import { Blueprint } from '../../domain/blueprint'
-import { nbt } from '../../domain/nbt'
+import { nbt, type NbtTag } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import type { CalcModpack } from '../calcPlugin'
@@ -65,6 +65,30 @@ describe('Astral Generators の組み立てる形', () => {
       b.structure(AT, 'boiler', { swap: { [shared]: port('fluidInput'), [others[0]!]: port('itemInput'), [others[1]!]: port('fluidOutput') } })
     })
     expect(r.messages.some((m) => m.startsWith('1 つの口を、2 つの機械'))).toBe(true)
+  })
+
+  it('[AG-PORT-EXPORT] 自動で送る口の隣に、受けるブロックが 2 つ以上あると知らせる', async () => {
+    // 制御器の上の段の、いちばん手前の真ん中を電気の出口にする
+    const out: Vec3 = [AT[0], AT[1] + 1, AT[2]]
+    const cells = structureCells(AT, 'north', 'turbine')
+    const swapAt = (pos: Vec3) => cells.findIndex((c) => c.at.join() === pos.join())
+    const sides: Vec3[] = [[AT[0], AT[1] + 2, AT[2]], [AT[0], AT[1] + 1, AT[2] - 1]]
+    const ports = (b: AgBuild, auto: Record<string, NbtTag>, count: number) => {
+      b.structure(AT, 'turbine', { swap: { [swapAt([AT[0] - 1, AT[1], AT[2] + 1])]: port('fluidInput'), [swapAt([AT[0] + 1, AT[1], AT[2] + 1])]: port('fluidOutput') } })
+      b.block(out, port('energyOutput'), {}, auto)
+      for (const p of sides.slice(0, count)) b.assembler(p, {}, null)
+    }
+    const found = async (auto: Record<string, NbtTag>, count: number) => (await run((b) => ports(b, auto, count))).messages.filter((m) => m.startsWith('電気の出口の隣に'))
+    expect(await found({ autoExport: nbt.int(0) }, 2)).toHaveLength(1)
+    expect(await found({}, 2)).toHaveLength(1)
+    expect(await found({ autoExport: nbt.int(1) }, 2)).toEqual([])
+    expect(await found({ autoExport: nbt.int(0) }, 1)).toEqual([])
+    const wet = await run((b) => {
+      ports(b, { autoExport: nbt.int(1) }, 0)
+      for (const z of [0, 1, 2]) b.fx.place([AT[0] + 2, AT[1] + z - 1, AT[2] + 1], 'create:fluid_tank')
+      for (const p of [[AT[0] + 1, AT[1], AT[2] + 1]] as Vec3[]) b.block(p, port('fluidOutput'), {}, { autoExport: nbt.int(0) }).block([p[0], p[1] + 1, p[2]], port('fluidOutput'))
+    })
+    expect(wet.messages.some((m) => m.startsWith('液体の出口の隣に'))).toBe(true)
   })
 
   it('[AG-SWITCH] 止めてあれば、量を出さずに知らせる', async () => {

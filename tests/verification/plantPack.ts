@@ -13,6 +13,8 @@ export interface PlantCheck {
   readonly origin: Vec3
   readonly breaks?: boolean
   readonly blocks: readonly ExpectedBlock[]
+  /** 生データの値を決まった時に比べる区画（rigPack.ts）。違った値の数だけを出す */
+  readonly values?: true
   readonly gone?: readonly { readonly pos: Vec3; readonly id: string }[]
   /** 物を落とす回。1つ目だけを使う */
   readonly drops: readonly { readonly pos: Vec3; readonly item: string; readonly count?: number }[]
@@ -51,11 +53,11 @@ const WARM_MINUTES = 4
 const COUNT_MINUTES = 4
 /** 1分あたりの個数で許す差（docs/verification.md「完了の基準」） */
 const RATE_TOLERANCE = 0.05
-const NS = 'minecircuit'
+export const NS = 'minecircuit'
 
-const world = (p: readonly number[]): string => p.map((v, k) => v + PLANT_AT[k]!).join(' ')
+export const world = (p: readonly number[]): string => p.map((v, k) => v + PLANT_AT[k]!).join(' ')
 const add = (name: string): string => `scoreboard players add ${name} mc 1`
-const say = (color: string, text: string): string => `tellraw @a ${JSON.stringify({ text: `[MineCircuit] ${text}`, color })}`
+export const say = (color: string, text: string): string => `tellraw @a ${JSON.stringify({ text: `[MineCircuit] ${text}`, color })}`
 
 /** 回転数・応力・壊れるかを比べ、違う数を s<番号> に入れる */
 function speedLines(c: PlantCheck): string[] {
@@ -215,7 +217,7 @@ function flowResultLines(c: PlantCheck): string[] {
 /** 工場の区画。出口ごとの個数もチャットに出す */
 const FACTORY_ID = /^(addon-)?factory-/
 
-function resultLines(checks: readonly PlantCheck[]): string[] {
+export function resultLines(checks: readonly PlantCheck[]): string[] {
   const lines = ['scoreboard players set ok mc 0', 'scoreboard players set ng mc 0', 'scoreboard players set known mc 0']
   for (const c of checks.filter((x) => FACTORY_ID.test(x.id))) {
     c.flow!.outputs.forEach((o, k) =>
@@ -243,12 +245,11 @@ function resultLines(checks: readonly PlantCheck[]): string[] {
         : []),
       `execute if score ${bad} mc matches 1.. run ${add('ng')}`,
       `execute if score ${bad} mc matches 1.. run tellraw @a ${JSON.stringify([
-        { text: `違う：${c.number} 番 ${c.title}（回転 `, color: 'red', clickEvent: { action: 'run_command', value: `/function ${NS}:go/${c.number}` }, hoverEvent: { action: 'show_text', contents: 'クリックすると、その区画へ移動する' } },
+        { text: `違う：${c.number} 番 ${c.title}（${c.values ? '違った値の数' : '回転'} `, color: 'red', clickEvent: { action: 'run_command', value: `/function ${NS}:go/${c.number}` }, hoverEvent: { action: 'show_text', contents: 'クリックすると、その区画へ移動する' } },
         { score: { name: `s${c.number}`, objective: 'mc' } },
-        { text: '、物 ' },
-        { score: { name: `d${c.number}`, objective: 'mc' } },
-        { text: '、個数 ' },
-        { score: { name: `f${c.number}`, objective: 'mc' } },
+        ...(c.values
+          ? []
+          : [{ text: '、物 ' }, { score: { name: `d${c.number}`, objective: 'mc' } }, { text: '、個数 ' }, { score: { name: `f${c.number}`, objective: 'mc' } }]),
         { text: '）' },
       ])}`,
     )
@@ -269,18 +270,9 @@ const KNOWN: Readonly<Record<string, { readonly count: number; readonly reason: 
 /** 出口に届く物のうち、名前の翻訳が block. で始まるもの */
 const BLOCK_ITEMS = new Set(['minecraft:oak_planks', 'create:railway_casing', 'minecraft:red_sandstone', 'minecraft:glowstone'])
 
-/** データパックのファイル。structure（plant.nbt）は別に置く */
-export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: (pos: Vec3) => string, title = '全部を試す設計図'): Record<string, string> {
-  const files: Record<string, string> = { 'pack.mcmeta': JSON.stringify({ pack: { pack_format: 9, description: `MineCircuit：${title}` } }) }
-  const fn = (name: string, lines: readonly string[]): void => void (files[`data/${NS}/functions/${name}.mcfunction`] = lines.join('\n') + '\n')
-  const all = (folder: string, part: readonly PlantCheck[], make: (c: PlantCheck) => readonly string[]): string[] =>
-    part.map((c) => {
-      fn(`${folder}/${c.number}`, make(c))
-      return `function ${NS}:${folder}/${c.number}`
-    })
+/** 設計図を置く所を読み込む関数（start・chunks）と、区画へ移動する関数（go/<番号>）。読み込みが終わると build を呼ぶ */
+export function stageFiles(fn: (name: string, lines: readonly string[]) => void, size: Vec3, parts: readonly { readonly number: number; readonly origin: Vec3 }[]): { readonly load: readonly string[]; readonly place: readonly string[] } {
   const later = (name: string, seconds: number): string => `schedule function ${NS}:${name} ${seconds}s`
-  const flows = checks.filter((c) => c.flow)
-
   const [x0, y0, z0] = PLANT_AT
   const chunks: Vec3[] = []
   const [cx0, cz0, cx1, cz1] = [x0 - 16, z0 - 16, x0 + size[0] + 16, z0 + size[2] + 16].map((v) => Math.floor(v / 16)) as [number, number, number, number]
@@ -314,10 +306,35 @@ export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: 
     `execute if score left mc matches 0 run function ${NS}:build`,
     `execute unless score left mc matches 0 run ${later('chunks', 2)}`,
   ])
+  for (const c of parts) {
+    const [x, y, z] = [c.origin[0], c.origin[1], c.origin[2] - 4]
+    fn(`go/${c.number}`, [`fill ${world([x, y - 1, z])} ${world([x + 2, y - 1, z + 1])} minecraft:glass replace minecraft:air`, `tp @s ${world([x + 1, y, z + 0.5])} 0 10`])
+  }
+  return {
+    load,
+    place: [
+      `setblock ${x0} ${y0 - 2} ${z0} minecraft:structure_block[mode=load]{mode:"LOAD",name:"${NS}:plant",posX:0,posY:2,posZ:0,rotation:"NONE",mirror:"NONE",integrity:1.0f,ignoreEntities:1b}`,
+      `setblock ${x0 + 1} ${y0 - 2} ${z0} minecraft:redstone_block`,
+    ],
+  }
+}
+
+/** データパックのファイル。structure（plant.nbt）は別に置く */
+export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: (pos: Vec3) => string, title = '全部を試す設計図'): Record<string, string> {
+  const files: Record<string, string> = { 'pack.mcmeta': JSON.stringify({ pack: { pack_format: 9, description: `MineCircuit：${title}` } }) }
+  const fn = (name: string, lines: readonly string[]): void => void (files[`data/${NS}/functions/${name}.mcfunction`] = lines.join('\n') + '\n')
+  const all = (folder: string, part: readonly PlantCheck[], make: (c: PlantCheck) => readonly string[]): string[] =>
+    part.map((c) => {
+      fn(`${folder}/${c.number}`, make(c))
+      return `function ${NS}:${folder}/${c.number}`
+    })
+  const later = (name: string, seconds: number): string => `schedule function ${NS}:${name} ${seconds}s`
+  const flows = checks.filter((c) => c.flow)
+
+  const { load, place } = stageFiles(fn, size, checks)
   fn('build', [
     say('yellow', `設計図を置いて動かします。終わるまで、ゲームの中の時間で約 ${WARM_MINUTES + COUNT_MINUTES + 1} 分です`),
-    `setblock ${x0} ${y0 - 2} ${z0} minecraft:structure_block[mode=load]{mode:"LOAD",name:"${NS}:plant",posX:0,posY:2,posZ:0,rotation:"NONE",mirror:"NONE",integrity:1.0f,ignoreEntities:1b}`,
-    `setblock ${x0 + 1} ${y0 - 2} ${z0} minecraft:redstone_block`,
+    ...place,
     later('prepare', 2),
     ...SPEED_AT.map((s, i) => later(`speeds${i}`, s)),
     later('poll', DROP_AT + 1),
@@ -358,9 +375,5 @@ export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: 
   // 終わったあとも、見ている間は動かし続ける
   fn('keep', [...fills, later('keep', 60)])
   fn('stop', [`schedule clear ${NS}:keep`, ...load.map((l) => l.replace('add', 'remove')), say('yellow', '材料と燃料を足すのを止めました')])
-  for (const c of checks) {
-    const [x, y, z] = [c.origin[0], c.origin[1], c.origin[2] - 4]
-    fn(`go/${c.number}`, [`fill ${world([x, y - 1, z])} ${world([x + 2, y - 1, z + 1])} minecraft:glass replace minecraft:air`, `tp @s ${world([x + 1, y, z + 0.5])} 0 10`])
-  }
   return files
 }

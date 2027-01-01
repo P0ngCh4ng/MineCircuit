@@ -110,6 +110,19 @@ function hopperRig(id: string, kind: string, above: string | null, target: strin
   return { id, rules, build: fx, checks: [{ at: 1, total: [[1, 0, 0]], item: STONE, min: free ? moved : moved - slack, max: free ? moved : moved + slack }] }
 }
 
+/** 向き（facing）の先のチェストに送る。enabled=false で置いても、信号がなければ動く */
+function facingRigs(kind: string): AaRig[] {
+  const hopper = `astraladditions:${kind}`
+  return (['down', ...HORIZONTAL_DIRECTIONS] as const).flatMap((facing) =>
+    ['true', 'false'].map((enabled) => {
+      const to = addVec3([1, 1, 1], directionVector(facing))
+      const data = nbt.compound({ id: nbt.string(hopper), Items: stacks([[STONE, 5]]), TransferCooldown: nbt.int(-1), MaxCooldown: nbt.int(16), AcceptsItemEntities: nbt.byte(1), ItemRate: nbt.int(kind === 'desh_hopper' ? 16 : 1) })
+      const fx = blueprintFixture().place([1, 1, 1], hopper, { facing, enabled }, data).place(to, 'minecraft:chest', { facing: 'north', type: 'single', waterlogged: 'false' }, container('minecraft:chest'))
+      return { id: `${kind}-${facing}-${enabled}`, rules: ['AA-HOPPER'], build: fx, checks: [{ at: 1, total: [to], item: STONE, min: 5, max: 5 }] }
+    }),
+  )
+}
+
 /** 扇風機の風を、きらめく液体に通して、デポの物に当てる */
 export function shimmerFan(item: string, count: number): BlueprintFixture {
   const held = nbt.compound({ Item: nbt.compound({ id: nbt.string(item), Count: nbt.byte(count) }) })
@@ -147,6 +160,7 @@ export function astralAdditionsRigs(): AaRig[] {
       hopperRig(`${k}-signal`, k, null, chest, 5, { stone: 5, signal: true }),
       hopperRig(`${k}-to-depot`, k, null, 'create:depot', 0),
       hopperRig(`${k}-from-depot`, k, 'create:depot', chest, 0),
+      ...facingRigs(k),
     ]),
     // ちょうど 5 個の山だけ
     fanRig('fan-exact', 'flint', 5, 'diamond', 1),

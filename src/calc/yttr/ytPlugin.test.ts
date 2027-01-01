@@ -117,8 +117,9 @@ describe('物を運ぶブロック', () => {
     expect((await run(rig('flopper-depot'))).values).toMatchObject({ 吸い込む所: '何もない（入れ物ではない。落ちた物だけを拾う）', 送る所: 'create:depot' })
   })
 
-  it('[YT-DOPPER][YT-DOPPER-SAVE][YT-DOPPER-STUCK][YT-INVENTORY] 両向きのホッパー。片側に入れ物がないと知らせる', async () => {
+  it('[YT-DOPPER][YT-DOPPER-DOWN][YT-DOPPER-SAVE][YT-DOPPER-STUCK][YT-INVENTORY] 両向きのホッパー。片側に入れ物がないと知らせる', async () => {
     expect((await run(rig('dopper-north'))).issues).toEqual([])
+    expect((await run(rig('dopper-down'))).issues[0]).toContain('異常終了')
     const one = await run(rig('dopper-one'))
     expect([one.values['送る所'], one.issues[0]]).toEqual(['minecraft:chest、何もない（送れない）', expect.stringContaining('片側に入れ物がありません')])
     const off = fresh().place(O, 'yttr:dopper', { facing: 'north', enabled: 'false' }).place([1, 1, 0], 'extended_drawers:single_drawer').place([1, 1, 2], 'create:shaft').place([1, 2, 1], 'other:box', {}, nbt.compound({ id: nbt.string('other:box') }))
@@ -148,7 +149,7 @@ describe('物を運ぶブロック', () => {
 
   it('[YT-SORTER][YT-SORTER-FRAME][YT-SORTER-TICK] 仕分け屋の左右と額縁', async () => {
     const r = await run(rig('sort-east-right'))
-    expect(r.values).toEqual({ 前: 'minecraft:chest', 利き手の側: 'minecraft:chest', 反対の手の側: 'minecraft:chest', 額縁の物: DIRT, 速さ: '1 分に 208.7 個まで（1 回 8 個まで）' })
+    expect(r.values).toEqual({ 前: 'minecraft:chest（4, 0, 3）', 利き手の側: 'minecraft:chest（3, 0, 4）', 反対の手の側: 'minecraft:chest（3, 0, 2）', 額縁の物: DIRT, 速さ: '1 分に 208.7 個まで（1 回 8 個まで）' })
     expect((await run(rig('sort-no-frame'))).issues[0]).toContain('物を入れた額縁がない')
     const left = await run(rig('sort-no-left'))
     expect([left.values['速さ'], left.issues[0]]).toEqual(['止まっている', expect.stringContaining('反対の手の側に入れ物がない')])

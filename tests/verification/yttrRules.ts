@@ -25,6 +25,7 @@ export const YTTR_RULES: Readonly<Record<string, Rule>> = {
   'YT-FLOPPER': compared('block/mechanism/FlopperBlockEntity.java'),
   'YT-FLOPPER-ABOVE': compared('block/mechanism/FlopperBlockEntity.java（ゲームで見つけた）'),
   'YT-DOPPER': compared('block/mechanism/DopperBlockEntity.java'),
+  'YT-DOPPER-DOWN': compared('block/mechanism/DopperBlockEntity.java（tick）'),
   'YT-DOPPER-STUCK': compared('block/mechanism/DopperBlockEntity.java'),
   'YT-DOPPER-SAVE': compared('block/mechanism/DopperBlockEntity.java'),
   'YT-AWARE': compared('block/abomination/AwareHopperBlockEntity.java'),

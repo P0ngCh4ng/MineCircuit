@@ -358,6 +358,14 @@ describe('Hephaestus の蛇口・水路・鋳造台', () => {
   })
 })
 
+it('[HP-CHANNEL-SIGNAL] 信号の入っている水路を通るときは、信号の源を仮定に載せる', async () => {
+  const notes = async (powered: string) => {
+    const r = await run((b) => void b.tank([2, 3, 0], ['t:iron', 9000]).faucet([2, 3, 1], 'south').channel([2, 2, 1], ['down'], [], powered).cast([2, 1, 1], 'seared_table', { 0: 't:cast' }))
+    return r.assumed.join().includes('HP-CHANNEL-SIGNAL')
+  }
+  expect([await notes('true'), await notes('false')]).toEqual([true, false])
+})
+
 describe('Hephaestus の生データとレシピの、欠けた所', () => {
   it('[HP-MELT] 物や液体の ID がない枠は飛ばす。時間がない枠は、溶けない物とみなす', async () => {
     const data = {

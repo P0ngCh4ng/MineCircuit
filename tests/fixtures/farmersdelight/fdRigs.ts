@@ -170,10 +170,11 @@ function otherRigs(): FdRig[] {
     if (powered) build.place(addVec3(B, back), 'minecraft:redstone_block')
     return { id: `basket-${facing}${powered ? '-powered' : ''}${against ? '-against' : ''}`, rules: ['FD-BASKET'], build, checks: [sum(B, 'minecraft:diamond', powered || against ? 0 : 1), sum(from, 'minecraft:diamond', 0)] }
   }
-  const slots = Object.fromEntries(Array.from({ length: 27 }, (_, i): [number, readonly [string, number]] => [i, ['minecraft:stick', 64]]))
+  // 27 枠の最後だけを空けて、上のホッパーから 2 種類を入れる。1 種類だけ入る
+  const slots = Object.fromEntries(Array.from({ length: 26 }, (_, i): [number, readonly [string, number]] => [i, ['minecraft:stick', 64]]))
   const store = (name: string, props: Record<string, string>): FdRig => {
-    const build = hopper(blueprintFixture().place([0, 0, 0], FD + name, props, plain(FD + name, slots)), [0, 1, 0], 'down', { 0: ['minecraft:diamond', 1] })
-    return { id: `store-${name}`, rules: ['FD-STORAGE-SLOTS'], build, checks: [at('Items[26].Slot', 26, [0, 0, 0]), at('Items[27].Slot', null, [0, 0, 0]), sum([0, 1, 0], 'minecraft:diamond', 1)] }
+    const build = hopper(blueprintFixture().place([0, 0, 0], FD + name, props, plain(FD + name, slots)), [0, 1, 0], 'down', { 0: ['minecraft:diamond', 1], 1: ['minecraft:emerald', 1] })
+    return { id: `store-${name}`, rules: ['FD-STORAGE-SLOTS'], build, checks: [at('Items[26].Slot', 26, [0, 0, 0]), at('Items[26].id', 'minecraft:diamond', [0, 0, 0]), at('Items[27].Slot', null, [0, 0, 0]), sum([0, 1, 0], 'minecraft:emerald', 1), sum([0, 1, 0], 'minecraft:diamond', 0)] }
   }
   return [
     stove('lit', true, null, [at('Items[0].Slot', 5, S), at('Items[1].id', null, S), change('CookingTimes[5]', 20, S, 0, 1)]),

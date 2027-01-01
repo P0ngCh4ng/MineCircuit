@@ -30,13 +30,14 @@ export interface FlowTargets {
   readonly later: readonly Vec3[]
 }
 
-/** 位置 to に流した液体が、水路を通って届く先（HP-CHANNEL）。水路は下を先に使い、下に流せないときだけ横へ流す */
-export function flowTargets(world: HpWorld, to: Vec3): FlowTargets {
+/** 位置 to に流した液体が、水路を通って届く先（HP-CHANNEL）。水路は下を先に使い、下に流せないときだけ横へ流す。通った水路を through に足す */
+export function flowTargets(world: HpWorld, to: Vec3, through: Vec3[] = []): FlowTargets {
   const seen = new Set<string>()
   const visit = (pos: Vec3): FlowTargets => {
     if (seen.has(pos.join())) return { first: [], later: [] }
     seen.add(pos.join())
     if (!world.node(pos).name.endsWith('_channel')) return { first: world.isAir(pos) ? [] : [pos], later: [] }
+    through.push(pos)
     const props = world.bp.get(pos)!.properties
     const next = (dir: Direction): FlowTargets => visit(addVec3(pos, directionVector(dir)))
     const down = props.down === 'true' ? next('down') : { first: [], later: [] }

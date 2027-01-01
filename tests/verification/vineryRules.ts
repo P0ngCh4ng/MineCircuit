@@ -33,5 +33,5 @@ export const VINERY_RULES: Readonly<Record<string, Rule>> = {
   'VN-STORAGE': compared('block/entity/WineRackStorageBlockEntity.java・block/StoragePotBlock.java'),
   'VN-SHELF': compared('block/entity/StorageBlockEntity.java'),
   // 利用者がぶどうを入れて跳ばないと進まないので、ゲームと比べていない
-  'VN-GRAPE': { doc: 'vinery.md', source: 'block/GrapevinePotBlock.java', stages: ['A', 'B'] },
+  'VN-GRAPE': { doc: 'vinery.md', source: 'block/GrapevinePotBlock.java', stages: ['A', 'B', 'D'] },
 }

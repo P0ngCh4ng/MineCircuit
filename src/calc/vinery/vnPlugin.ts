@@ -134,10 +134,11 @@ function press(env: Env, b: VnBlock): CalcSummaryItem[] {
 function grapes(b: VnBlock): CalcSummaryItem[] {
   const { stage, storage, type } = b.state.properties
   const held = Number(storage ?? 0)
-  const ready = stage === '6' && held > 0
+  // 瓶に取れるのは、3・6・9 個のときだけ
+  const ready = stage === '6' && held > 0 && held % 3 === 0
   return [
     value('ぶどう', held > 0 ? `${type === 'white' ? '白' : '赤'} ${held} / 9 個` : 'なし'),
-    value('取り出せる果汁', ready ? `瓶 ${Math.floor(held / 3)} 本` : 'まだない。ぶどうを 3 個ずつ入れて、上で跳ぶ'),
+    value('取り出せる果汁', ready ? `瓶 ${held / 3} 本` : Number(stage) > 3 && held % 3 !== 0 ? '取り出せない。ぶどうが 3・6・9 個のどれでもない' : 'まだない。ぶどうを 6 個か 9 個入れて、上で跳ぶ'),
   ]
 }
 

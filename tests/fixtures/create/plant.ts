@@ -14,7 +14,7 @@ import { FACTORY_RIGS } from './factoryRigs'
 import { RATE_RIGS } from './rateRigs'
 import { RIG_DATA_VERSION, TEST_RIGS, type TestRig } from './testRigs'
 
-export type PlantKind = 'factory' | 'rate' | 'rule' | 'electric' | 'machine'
+export type PlantKind = 'factory' | 'rate' | 'rule' | 'electric' | 'machine' | 'mod'
 
 export interface PlantPart {
   /** 1 から始まる番号。看板に書く */

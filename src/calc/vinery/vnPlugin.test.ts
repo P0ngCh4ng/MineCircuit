@@ -164,6 +164,7 @@ describe('圧搾機と入れ物', () => {
     const pot = async (props: Record<string, string>) => (await run(fresh().place(A, 'vinery:grapevine_pot', props))).probe()
     expect(await pot({ stage: '6', storage: '6', type: 'white' })).toEqual({ ぶどう: '白 6 / 9 個', 取り出せる果汁: '瓶 2 本' })
     expect((await pot({ stage: '3', storage: '9', type: 'red' })).取り出せる果汁).toContain('まだない')
+    expect((await pot({ stage: '6', storage: '7', type: 'red' })).取り出せる果汁).toContain('取り出せない')
     expect((await pot({})).ぶどう).toBe('なし')
   })
 

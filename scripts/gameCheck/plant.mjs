@@ -87,10 +87,18 @@ try {
     if (got.get(`r${c.number}`) === 0) continue
     console.log(`- ${c.number} 番 ${c.id}：回転 ${got.get(`s${c.number}`)}、物 ${got.get(`d${c.number}`)}、個数 ${got.get(`f${c.number}`) ?? 0}`)
     const names = [
+      ...(c.reasons ?? []),
       ...c.containers.flatMap((b, k) => [[`x${c.number}_${k}`, `${b.id}（${b.pos.join(', ')}）に計算にない物`], ...b.items.map((item, n) => [`i${c.number}_${k}_${n}`, `${b.id}（${b.pos.join(', ')}）に ${item}`])]),
       ...(c.flow?.outputs ?? []).flatMap((o, k) => [[`x${c.number}_${k}`, `出口（${o.pos.join(', ')}）に計算にない物`], ...Object.entries(o.rates).map(([item, rate], n) => [`t${c.number}_${k}_${n}`, `出口（${o.pos.join(', ')}）の ${item}、計算は1分 ${rate.toFixed(1)}`])]),
     ]
     const values = await scores(names.map(([n]) => n))
+    // 生データを比べる区画（rigPack.ts）は、違ったものと、ゲームの値だけを出す
+    if (c.reasons) {
+      const wrong = names.filter(([n]) => values.get(n) === 1)
+      const game = await scores(wrong.map(([n]) => `${n}v`))
+      for (const [n, text] of wrong) console.log(`    ${text}：ゲーム ${game.get(`${n}v`) ?? '（数でない）'}`)
+      continue
+    }
     for (const [n, text] of names) console.log(`    ${text}：${values.get(n) ?? 'なし'}`)
   }
   if (got.get('ng') !== 0) process.exitCode = 1

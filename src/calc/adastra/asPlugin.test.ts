@@ -131,6 +131,17 @@ describe('液体のパイプ', () => {
     expect((await run(rig('pipe-normal'), E)).issues).toContainEqual(expect.stringContaining('レンチで'))
   })
 
+  it('[AS-PIPE-STATE][AS-CABLE-SIDE] 口の開き方の全部で、流れるかどうかが、ゲームと比べた試験台と同じ', async () => {
+    const wrong: string[] = []
+    for (const r of adAstraRigs().filter((x) => /^((steel|desh)_cable-\d+|(desh|ostrum)_fluid_pipe-(extract|normal)-)/.test(x.id))) {
+      const { values } = await run(r.build, E)
+      const flows = r.id.includes('cable') ? values['電気'] === '流れる' : values['流れ'] !== undefined
+      const moves = r.checks.some((c) => 'change' in c ? c.change !== 0 : 'value' in c && c.value !== 0)
+      if (flows !== moves) wrong.push(`${r.id} ${JSON.stringify(values)}`)
+    }
+    expect(wrong).toEqual([])
+  })
+
   it('[AS-PIPE-STATE] ほかの Mod のタンクへも流れる。両端に管があれば足し合わせる', async () => {
     const two = pipe(pipe(machine(blueprintFixture(), P, 'water_pump'), E, 'desh_fluid_pipe', { west: 'extract', east: 'normal' }), FAR, 'desh_fluid_pipe', { west: 'normal', east: 'insert' })
     const r = await run(two.place([4, 1, 1], 'create:fluid_tank'), E)
