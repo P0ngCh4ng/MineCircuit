@@ -34,7 +34,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   /** 1回動かす。error は、比べられなかった理由 */
   const attempt = () => {
     rmSync(join(work, 'report.json'), { force: true })
-    const args = [job.target, work, '--minecraft', job.minecraft, '--loader', job.loader, '--only', job.name, '--skip-before', '--accept-eula', ...(job.onlyNeeded ? ['--only-needed'] : []), ...(job.without.length > 0 ? ['--without', job.without.join()] : [])]
+    const args = [job.target, work, '--minecraft', job.minecraft, '--loader', job.loader, '--only', job.name, '--dir', job.dir, '--skip-before', '--accept-eula', ...(job.onlyNeeded ? ['--only-needed'] : []), ...(job.without.length > 0 ? ['--without', job.without.join()] : [])]
     spawnSync('node', ['scripts/versionSupport/support.mjs', ...args], { cwd: repo, stdio: 'inherit' })
     if (!existsSync(join(work, 'report.json'))) return { results: [], differ: [], error: '報告ができなかった' }
     const report = JSON.parse(readFileSync(join(work, 'report.json'), 'utf8'))

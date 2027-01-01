@@ -59,7 +59,7 @@ export function suitesFor(files, { suites }) {
     .map(([name]) => name)
 }
 
-/** 比べ方を、Minecraft の版ごとの組にする。Modrinth にない Mod が要る組は unavailable に入れる */
+/** 比べ方を、Minecraft の版とフォルダごとの組にする。Modrinth にない Mod が要る組は unavailable に入れる */
 export function jobsFor(names, { mods, suites }, servers) {
   const jobs = []
   const unavailable = []
@@ -78,7 +78,9 @@ export function jobsFor(names, { mods, suites }, servers) {
       // servers.json のサーバーに入っている Mod だけで済む組は、そのサーバーを使う。ほかは、起動しない組み合わせを避けるため、要る Mod だけを入れる
       const base = Object.values(servers).find((s) => s.minecraft === minecraft && s.loader === loader)
       const onlyNeeded = !suite.needs.every((n) => mods[n].modrinth.some((slug) => Object.hasOwn(base?.mods ?? {}, slug)))
-      jobs.push({ name, title: suite.title, minecraft, loader, target: `${id} ${modrinth}`, onlyNeeded, without: suite.without ?? [] })
+      // フォルダが 2 つ以上ある比べ方は、フォルダごとに分けて同時に動かす
+      const dirs = suite.dirs[minecraft]
+      for (const dir of dirs) jobs.push({ name, dir, title: dirs.length > 1 ? `${suite.title}・${dir}` : suite.title, minecraft, loader, target: `${id} ${modrinth}`, onlyNeeded, without: suite.without ?? [] })
     }
   }
   return { jobs, unavailable }

@@ -558,7 +558,7 @@ node scripts/gameCheck/check.mjs <create-astral か atm10> "<作業用のフォ�
 
 計算に関わる変更を含むプルリクエストを出すと、GitHub Actions（`.github/workflows/game-check.yml`）が画面なしのサーバーを起動し、関係する試験台をゲームと比べる。人が頼まなくても動く。
 
-- 動かす組は、変わったファイルから選ぶ（`scripts/gameCheck/ciPlan.mjs`）。組は `scripts/versionSupport/supported.json` の `suites` と Minecraft の版。
+- 動かす組は、変わったファイルから選ぶ（`scripts/gameCheck/ciPlan.mjs`）。組は `scripts/versionSupport/supported.json` の `suites`・Minecraft の版・試験台のフォルダごとに分け、同時に動かす。
   - 試験台を書き出すテストか、ゲームと比べるスクリプトが読み込むファイルが変わると、その組を選ぶ。
   - `src/calc/<Mod>/` が変わると、その Mod の組を選ぶ。Create が変わると、Create とつながる Mod の組も選ぶ。
   - サーバーの用意の部分が変わると、全部の組を選ぶ。画面・書類・単体テストだけの変更では動かさない。

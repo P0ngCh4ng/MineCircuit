@@ -10,7 +10,7 @@
 // --minecraft <版>・--loader <fabric か neoforge>：同じ番号の版がいくつもあるとき
 // --folder <フォルダ>：Modrinth にない Modpack。mods/・config/・kubejs/ のあるフォルダ。読むだけで、変えない
 // --old <フォルダ>：確かめた版の jar が Modrinth にないとき、その jar を入れたフォルダ
-// --only <名前,名前>：比べ方をしぼる（supported.json の suites） / --without <ID,ID>：サーバーから外す Mod（Mod の版を渡したときは、servers.json の名前）
+// --only <名前,名前>：比べ方をしぼる（supported.json の suites） / --dir <フォルダ>：その中の 1 つだけを動かす（supported.json の dirs） / --without <ID,ID>：サーバーから外す Mod（Mod の版を渡したときは、servers.json の名前）
 // 違いがあると、確かめた版でも同じ試験台を動かし、この版だけの違いを分けて出す（中の before/）。
 // --against <作業用のフォルダ>：もう動かした結果を使う / --skip-before：動かさない
 // 遅い機械では、環境変数 GAME_TIMEOUT_SCALE で、止めるまでの時間を延ばす
@@ -36,7 +36,7 @@ const string = { type: 'string' }
 const flag = { type: 'boolean', default: false }
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
-  options: { minecraft: string, loader: string, folder: string, old: string, against: string, only: string, without: string, jobs: string, 'accept-eula': flag, 'only-needed': flag, 'skip-before': flag },
+  options: { minecraft: string, loader: string, folder: string, old: string, against: string, only: string, dir: string, without: string, jobs: string, 'accept-eula': flag, 'only-needed': flag, 'skip-before': flag },
 })
 if (positionals.length !== 2) {
   console.error('使い方: node scripts/versionSupport/support.mjs "<Mod か Modpack の名前と版>" <作業用のフォルダ> [--accept-eula]')
@@ -332,6 +332,7 @@ if (opt['accept-eula'] && names.length > 0) {
       say('サーバーを1度起動する')
       const installed = await bootWithout(s, t, dropped)
       suites = chooseSuites(SUITES, names, installed, t.minecraft, t.kind === 'pack')
+      if (opt.dir) suites = suites.map((x) => (x.dirs ? { ...x, dirs: x.dirs.filter((d) => d === opt.dir) } : x))
       const queue = suites.filter((x) => !x.skip)
       if (queue.length > 0) {
         for (const d of ['logs', 'reports']) mkdirSync(join(work, d), { recursive: true })

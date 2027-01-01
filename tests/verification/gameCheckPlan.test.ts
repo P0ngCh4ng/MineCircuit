@@ -18,6 +18,7 @@ const servers = JSON.parse(readFileSync(join(process.cwd(), 'scripts/gameCheck/s
 interface Planned {
   readonly name: string
   readonly minecraft: string
+  readonly dir: string
   readonly onlyNeeded: boolean
 }
 const all = Object.keys(supported.suites)
@@ -45,8 +46,9 @@ describe('比べる組を選ぶ', () => {
     }
   }, 120_000)
   it('全部の組が、比べるか、Modrinth にない Mod の名前を出すかのどちらかになる', () => {
-    const { jobs, unavailable } = jobsFor(all, supported, servers) as { jobs: Planned[]; unavailable: { missing: string[] }[] }
-    expect(jobs.length + unavailable.length).toBe(all.reduce((n, s) => n + Object.keys(supported.suites[s]!.dirs).length, 0))
+    const { jobs, unavailable } = jobsFor(all, supported, servers) as { jobs: Planned[]; unavailable: { name: string; minecraft: string; missing: string[] }[] }
+    expect(new Set([...jobs, ...unavailable].map((j) => `${j.name} ${j.minecraft}`)).size).toBe(all.reduce((n, s) => n + Object.keys(supported.suites[s]!.dirs).length, 0))
+    expect(jobs.filter((j) => j.name === 'techreborn').map((j) => j.dir)).toEqual(supported.suites.techreborn!.dirs['1.18.2'])
     expect(jobs.find((j) => j.name === 'create-rigs' && j.minecraft === '1.21.1')).toMatchObject({ target: 'create 6.0.10+mc1.21.1', loader: 'neoforge' })
     expect(jobs.filter((j) => ['machines', 'ae2', 'create-states'].includes(j.name)).every((j) => !j.onlyNeeded)).toBe(true)
     expect(jobs.find((j) => j.name === 'ad-astra')?.onlyNeeded).toBe(true)
