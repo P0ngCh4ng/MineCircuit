@@ -104,7 +104,8 @@ export interface TrMachine {
 /** TechReborn の設計図の、比べる値。できた物を数える */
 export function trChecks(machines: readonly TrMachine[]): ModCheck[] {
   const ticks = TR_SNAPSHOTS[1] - TR_SNAPSHOTS[0]
-  const sure = machines.filter((m) => m.job && !m.job.uncertain && m.job.recipe.results[0])
+  // 読み終えるまでにできた物の枠（64 個）が埋まる機械は、途中で止まるので比べない
+  const sure = machines.filter((m) => m.job && !m.job.uncertain && m.job.recipe.results[0] && (TR_SNAPSHOTS[1] / (m.job.ticks + 1)) * m.job.recipe.results[0].count < 64)
   const made = (m: TrMachine): number => (ticks / (m.job!.ticks + 1)) * m.job!.recipe.results[0]!.count
   const check = (group: readonly TrMachine[], count: number, slack: number): ModCheck => ({ from: 0, to: 1, total: group.map((m) => m.pos), item: group[0]!.job!.recipe.results[0]!.item, list: 'Items.Items', min: count - slack, max: count + slack })
   // 足りないときの分け方は決まっていないので、全部の機械の合計で比べる

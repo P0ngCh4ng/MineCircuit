@@ -14,6 +14,7 @@ import { ASTRAL_RECIPE, astralFactory, modFactories, SNAPSHOTS } from '../fixtur
 import { TEST_RECIPE } from '../fixtures/extractinator/exRigs'
 import { TEST_RECIPES } from '../fixtures/yttr/ytRigs'
 import { TEST_RECIPES as VINERY_RECIPES } from '../fixtures/vinery/vnRigs'
+import { factorySetup } from './modSuites'
 import { NodeFileSource } from './nodeFileSource'
 
 const OUT = process.env.MINECIRCUIT_MOD_FACTORIES_OUT ?? ''
@@ -63,7 +64,7 @@ describe('実際に使う規模の設計図', () => {
 describe.skipIf(!OUT || !MODPACK_DIR)('実際に使う規模の設計図の書き出し', () => {
   it('アプリの値を確かめ、.nbt と期待値を書き出す', { timeout: 600_000 }, async () => {
     const pack = await withRigRecipes(await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load())
-    const factories = [...modFactories(), ...(pack.hasNamespace('astralgenerators') ? [astralFactory()] : [])].filter((f) => ONLY.test(f.id))
+    const factories = [...modFactories(await factorySetup(pack)), ...(pack.hasNamespace('astralgenerators') ? [astralFactory()] : [])].filter((f) => ONLY.test(f.id))
     rmSync(OUT, { recursive: true, force: true })
     mkdirSync(OUT, { recursive: true })
     for (const f of factories) {
