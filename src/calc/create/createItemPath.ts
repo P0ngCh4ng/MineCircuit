@@ -2653,6 +2653,10 @@ class ItemTracer {
     }
     for (const note of route?.notes ?? []) this.env.log.add(note, pos)
     this.arrive(pos, flow, from, carry)
+    if (route?.movesTo) {
+      this.deliver(route.movesTo, flow, pos, null, INSTANT)
+      return
+    }
     this.emit(pos, { ...flow, lump: STACK_SIZE }, { chuteBelow: true })
   }
 

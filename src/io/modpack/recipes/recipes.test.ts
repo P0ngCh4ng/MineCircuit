@@ -134,6 +134,7 @@ describe('readRecipe', () => {
       'farmersdelight:cutting',
       'astraladditions:shimmer_transmute',
       'astraladditions:desizer',
+      'yttr:centrifuging',
     ])
   })
 

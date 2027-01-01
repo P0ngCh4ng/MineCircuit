@@ -44,7 +44,7 @@ const nodes = (links) => `[${links.map(([X, Y, Z]) => `{X:${X},Y:${Y},Z:${Z}}`).
 const place = rigs.flatMap((r, i) => {
   const [x, y, z] = origin(i)
   return [
-    `setblock ${x} ${y - 2} ${z} minecraft:structure_block[mode=load]{mode:"LOAD",name:"rigs:${r.id}",posX:0,posY:2,posZ:0,rotation:"NONE",mirror:"NONE",integrity:1.0f,ignoreEntities:1b}`,
+    `setblock ${x} ${y - 2} ${z} minecraft:structure_block[mode=load]{mode:"LOAD",name:"rigs:${r.id}",posX:0,posY:2,posZ:0,rotation:"NONE",mirror:"NONE",integrity:1.0f,ignoreEntities:${r.entities ? 0 : 1}b}`,
     `setblock ${x + 1} ${y - 2} ${z} minecraft:redstone_block`,
     ...(r.links ?? []).map((l) => `setblock ${world(i, l.pos).join(' ')} ${l.block}{connectedNodes:${nodes(l.links.map((p) => world(i, p)))}${l.sends === undefined ? '' : `,isSendEnergy:${l.sends ? 1 : 0}b`}}`),
   ]
