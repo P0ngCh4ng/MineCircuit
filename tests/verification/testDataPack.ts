@@ -1,5 +1,5 @@
 // 確かめるためだけのデータパックを、書き出し先のフォルダに置き、アプリに読ませる。サーバーのフォルダには書かない。
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { FileSource } from '../../src/io/fileSource'
 
@@ -26,4 +26,10 @@ export function withSaves(base: FileSource, saves: FileSource, paths: readonly s
     read: (path) => of(path).read(path),
     stat: async (path) => (await of(path).stat?.(path)) ?? null,
   }
+}
+
+/** scripts/gameCheck/setup.mjs が用意した、1.20.1 までの Forge のサーバーか */
+export function isForgeServer(dir: string): boolean {
+  const file = join(dir, 'minecircuit-server.json')
+  return dir !== '' && existsSync(file) && (JSON.parse(readFileSync(file, 'utf8')) as { loader?: string }).loader === 'forge'
 }

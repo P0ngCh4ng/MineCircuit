@@ -39,7 +39,7 @@ if (setup.ownFiles) {
 function jarsOf() {
   const found = {}
   for (const jar of readdirSync(join(server, 'mods')).filter((f) => f.endsWith('.jar'))) {
-    const names = Object.keys(unzipSync(readFileSync(join(server, 'mods', jar)), { filter: (f) => /^(?:fabric\.mod\.json|META-INF\/neoforge\.mods\.toml)$/.test(f.name) }))
+    const names = Object.keys(unzipSync(readFileSync(join(server, 'mods', jar)), { filter: (f) => /^(?:fabric\.mod\.json|META-INF\/(?:neoforge\.)?mods\.toml)$/.test(f.name) }))
     if (names.length === 0) continue
     const text = strFromU8(Object.values(unzipSync(readFileSync(join(server, 'mods', jar)), { filter: (f) => f.name === names[0] }))[0])
     const id = names[0].endsWith('.json') ? /"id"\s*:\s*"([^"]+)"/.exec(text)?.[1] : /modId\s*=\s*"([^"]+)"/.exec(text)?.[1]

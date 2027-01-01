@@ -675,11 +675,12 @@ export function collectIngredients(value: unknown, items: Set<string>, tags: Set
     return
   }
   if (typeof value.item === 'string') items.add(withDefaultNamespace(value.item))
-  if (typeof value.tag === 'string') tags.add(value.type === 'neoforge:block_tag' ? `${BLOCK_TAG_PREFIX}${value.tag}` : value.tag)
+  if (typeof value.tag === 'string') tags.add(BLOCK_TAG_TYPES.has(value.type) ? `${BLOCK_TAG_PREFIX}${value.tag}` : value.tag)
 }
 
 /**
- * ブロックのタグの材料（NeoForge の `neoforge:block_tag`。Create 6.0 の泥のミキサーのレシピ。TP-RECIPE-INGREDIENTS。#376）を、
+ * ブロックのタグの材料（NeoForge の `neoforge:block_tag` と、1.20.1 の Create 6.0 の `create:block_tag_ingredient`。泥のミキサーのレシピが使う。TP-RECIPE-INGREDIENTS。#376）を、
  * アイテムのタグと区別する印。`Modpack` が、この名前のアイテムのタグに、ブロックのタグの物を入れる
  */
 export const BLOCK_TAG_PREFIX = 'block_tag/'
+const BLOCK_TAG_TYPES: ReadonlySet<unknown> = new Set(['neoforge:block_tag', 'create:block_tag_ingredient'])

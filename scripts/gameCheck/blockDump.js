@@ -5,7 +5,7 @@
 //         SLOTS <ID>|<枠の数>（Minecraft の入れ物（Container）の枠の数。なければ、1.18.2 では Fabric の口が見せる枠の数。枠が 0 個なら、口があっても物は入らない）
 // 面は頭文字（d・u・n・s・w・e）。item・fluid・energy は物・液体・電気の口がある面、solid は当たり判定がすき間なく覆う面。状態ごとに1つずつ置いて調べる。
 // 1.18.2 の電気の口は、KubeJS が Mod のクラスを読ませないので調べない（energy を書かない）。
-// KubeJS 1802 と 2101 の両方で動くように書く。
+// KubeJS 1802・2001・2101 のどれでも動くように書く。
 ;(function () {
   function dump(level, blocks, entities, load, replaceable, ports, countViews) {
     var BlockPos = load('net.minecraft.core.BlockPos')
@@ -91,7 +91,16 @@
     ServerEvents.loaded(function (event) {
       var level = event.server.overworld()
       var Registries = Java.loadClass('net.minecraft.core.registries.BuiltInRegistries')
+      // 1.20.1 の Forge は、口をブロックエンティティに聞く
+      var forge = Java.tryLoadClass('net.minecraftforge.common.capabilities.ForgeCapabilities')
       var port = function (name, type) {
+        if (forge) {
+          var old = { ItemHandler: forge.ITEM_HANDLER, FluidHandler: forge.FLUID_HANDLER, EnergyStorage: forge.ENERGY }[type]
+          return [name, function (pos, d) {
+            var be = level.getBlockEntity(pos)
+            return be !== null && be.getCapability(old, d).isPresent() ? be : null
+          }]
+        }
         var capability = Java.loadClass('net.neoforged.neoforge.capabilities.Capabilities$' + type).BLOCK
         return [name, function (pos, d) { return level.getCapability(capability, pos, d) }]
       }

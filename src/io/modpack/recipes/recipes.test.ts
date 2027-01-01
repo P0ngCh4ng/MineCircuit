@@ -425,9 +425,12 @@ describe('readRecipe', () => {
     expect(r?.tags).toEqual(['forge:ingots/iron'])
   })
 
-  it('[TP-RECIPE-INGREDIENTS] NeoForge のブロックのタグの材料は、アイテムのタグと区別する。液体の fluids と、薬の種類を読む（#376）', () => {
+  it('[TP-RECIPE-INGREDIENTS] ブロックのタグの材料（NeoForge と、1.20.1 の Create）は、アイテムのタグと区別する。液体の fluids と、薬の種類を読む（#376）', () => {
     const mud = { type: 'create:mixing', ingredients: [{ type: 'neoforge:block_tag', tag: 'minecraft:convertable_to_mud' }, { type: 'neoforge:single', amount: 250, fluid: 'minecraft:water' }], results: [{ id: 'minecraft:mud' }] }
     expect(readRecipe('create:mixing/mud_by_mixing', mud)).toMatchObject({ items: [], tags: ['block_tag/minecraft:convertable_to_mud'], fluids: ['minecraft:water'] })
+    // 1.20.1 の Create 6.0 の書き方（Forge 1.20.1 のサーバーで比べて見つけた。#494）
+    const old = { ...mud, ingredients: [{ type: 'create:block_tag_ingredient', tag: 'minecraft:convertable_to_mud' }, { amount: 250, fluid: 'minecraft:water', nbt: {} }] }
+    expect(readRecipe('create:mixing/mud_by_mixing', old)).toMatchObject({ items: [], tags: ['block_tag/minecraft:convertable_to_mud'], fluids: ['minecraft:water'] })
     const potion = (ingredient: Record<string, unknown>) => readRecipe('create:filling/glowstone', { type: 'create:filling', ingredients: [{ item: 'create:cinder_flour' }, { amount: 25, ...ingredient }], results: [{ id: 'minecraft:glowstone_dust' }] })?.fluidIngredients
     expect(potion({ type: 'neoforge:components', fluids: 'create:potion', components: { 'minecraft:potion_contents': { potion: 'minecraft:night_vision' } } })).toEqual([
       { fluids: ['create:potion'], fluidTags: [], nbt: { key: 'components', snbt: expect.stringContaining('minecraft:night_vision') as string } },

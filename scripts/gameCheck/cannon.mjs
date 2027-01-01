@@ -28,6 +28,8 @@ if (!existsSync(join(server, 'eula.txt'))) {
 }
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
 const modern = Number(setup.minecraft.split('.')[1]) >= 21
+/** 1.18.2（Create 0.5.1）か。1.20.1 は、ファイルの形は 1.18.2 に近く、Create は 6.0 */
+const old = Number(setup.minecraft.split('.')[1]) < 20
 const cases = JSON.parse(readFileSync(join(data, 'cases.json'), 'utf8'))
 
 /** ゲームと違うと分かっていて、そのままにするもの（0.5.1 だけ） */
@@ -198,7 +200,7 @@ try {
         else {
           values.push(row)
           compared++
-          if (x !== y) (!modern && KNOWN[w.id] ? known : differ).push(row)
+          if (x !== y) (old && KNOWN[w.id] ? known : differ).push(row)
         }
       }
     }

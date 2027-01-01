@@ -10,7 +10,7 @@ import { addVec3, subVec3, type Vec3 } from '../../../src/domain/vec3'
 import type { VirtualPort } from '../../../src/calc/virtualPort'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 import { creativeWaterTank, itemStack, waterBucketFilter } from './itemStateRigs'
-import { itemInput, motor, W } from './rigHelpers'
+import { DATA_VERSION_1_20_1, itemInput, motor, W } from './rigHelpers'
 
 export interface InertStateRig {
   /** ファイル名（.nbt を除く） */
@@ -77,7 +77,7 @@ const HOPPER = block('minecraft:hopper', { enabled: 'true', facing: 'down' })
 const CHEST = block('minecraft:chest', { facing: 'north', type: 'single', ...W })
 const EMPTY_CHEST = nbt.compound({ Items: nbt.list('compound') })
 
-/** 1.21.1 か（DataVersion） */
+/** 物の生データが components の形か（1.20.5 から） */
 const modern = (dataVersion: number): boolean => dataVersion >= 3837
 
 /** 水浸しにできるのに、一覧（blockstates）に waterlogged がないブロック。見た目が変わらないので書かれていない。2つの版のゲームに聞いて確かめた */
@@ -574,7 +574,7 @@ function aroundOf(s: BlockState, dataVersion: number): Around {
 }
 
 function singleTank(dataVersion: number): BlockState {
-  return block('create:fluid_tank', { bottom: 'true', shape: 'window', top: 'true', ...(modern(dataVersion) ? {} : { light_level: '0' }) })
+  return block('create:fluid_tank', { bottom: 'true', shape: 'window', top: 'true', ...(dataVersion >= DATA_VERSION_1_20_1 ? {} : { light_level: '0' }) })
 }
 
 /** 回す・物・水の、確かめるブロックの位置 */

@@ -26,6 +26,8 @@ if (!existsSync(join(server, 'eula.txt'))) {
   process.exit(2)
 }
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
+/** 1.21 からは位置を int の配列で、それより前は {X, Y, Z} で書く */
+const modern = Number(setup.minecraft.split('.')[1]) >= 21
 const data = JSON.parse(readFileSync(join(resolve(dataArg), 'conveyor.json'), 'utf8'))
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
@@ -77,7 +79,11 @@ const VALUE = /has the following block data: (.*)$/
 const read = async (pos, path) => VALUE.exec((await ask([`data get block ${pos.join(' ')} ${path}`])).find((l) => VALUE.test(l)) ?? '')?.[1] ?? null
 const speed = async (pos) => Number.parseFloat((await read(pos, 'Speed')) ?? '0')
 const isBlock = async (pos, id) => (await ask([`execute if block ${pos.join(' ')} ${id} run say minecircuit-yes-`])).some((l) => l.includes('minecircuit-yes-'))
-const vectors = (text) => [...(text ?? '').matchAll(/\[I;([^\]]*)\]/g)].map((m) => m[1].replaceAll(' ', '')).sort()
+const vectors = (text) =>
+  (modern
+    ? [...(text ?? '').matchAll(/\[I;([^\]]*)\]/g)].map((m) => m[1].replaceAll(' ', ''))
+    : [...(text ?? '').matchAll(/\{([^{}]*)\}/g)].map((m) => ['X', 'Y', 'Z'].map((k) => new RegExp(`${k}: ?(-?\\d+)`).exec(m[1])?.[1]).join())
+  ).sort()
 
 /** 右回りに turn 回まわした位置の、コンベア3台のつながり。命令の答えが混ざらないよう、1つずつ読む */
 async function connectionsAt(at, turn) {
@@ -88,7 +94,7 @@ async function connectionsAt(at, turn) {
 
 const add = (a, b) => a.map((v, i) => v + b[i])
 const motorAt = (pos, facing, rpm) => `setblock ${pos.join(' ')} create:creative_motor[facing=${facing}]{ScrollValue:${rpm}}`
-const conveyorAt = (pos, to) => `setblock ${pos.join(' ')} create:chain_conveyor{Connections:[${to.map((v) => `[I;${v.join()}]`).join()}]}`
+const conveyorAt = (pos, to) => `setblock ${pos.join(' ')} create:chain_conveyor{Connections:[${to.map((v) => (modern ? `[I;${v.join()}]` : `{X:${v[0]},Y:${v[1]},Z:${v[2]}}`)).join()}]}`
 /** ベアリングの回転数。1 tick に 0.3° × 回転数 だけ回る */
 const RPM = 4
 const MS_PER_TURN = (90 / (RPM * 0.3)) * 50

@@ -20,9 +20,10 @@ export const FILLS: Readonly<Record<number, readonly [string, string]>> = {
   800: ['minecraft:hay_block', 'minecraft:yellow_dye'],
   1000: ['minecraft:bone_block', 'minecraft:white_dye'],
 }
-const filling = (modern: boolean, mb: number, item: string, result: string): Json => ({
+/** 水を使うレシピ。古い形は、Fabric は droplet（1 mB = 81）、Forge は mB で量を書く */
+const filling = (modern: boolean, forge: boolean, mb: number, item: string, result: string): Json => ({
   type: 'create:filling',
-  ingredients: [{ item }, modern ? { type: 'neoforge:single', amount: mb, fluid: 'minecraft:water' } : { fluid: 'minecraft:water', amount: mb * 81, nbt: {} }],
+  ingredients: [{ item }, modern ? { type: 'neoforge:single', amount: mb, fluid: 'minecraft:water' } : { fluid: 'minecraft:water', amount: forge ? mb : mb * 81, nbt: {} }],
   results: made(result),
 })
 const shapeless = (items: readonly string[], result: string): Json => ({ type: 'minecraft:crafting_shapeless', ingredients: items.map((item) => ({ item })), result: { item: result, id: result, count: 1 } })
@@ -106,7 +107,7 @@ const sequence = (): Json => {
   }
 }
 
-function recipes(modern: boolean): Record<string, Json> {
+function recipes(modern: boolean, forge: boolean): Record<string, Json> {
   const either: unknown[] = [{ item: 'minecraft:sponge' }, { tag: 'rigs:pressed' }]
   return {
     ...Object.fromEntries(ORDER_ITEMS.flatMap((item, k) => ORDER_NAMES.map((name, n) => [`order_${k}/${name}`, pressing([{ item }], DYES[n]!)]))),
@@ -120,7 +121,7 @@ function recipes(modern: boolean): Record<string, Json> {
     // 必ずできる物が2つ（TP-ARM-FIRST-ITEM）
     mill_two: milling('minecraft:conduit', [...made('minecraft:red_dye'), ...made('minecraft:green_dye')]),
     no_loops: sequence(),
-    ...Object.fromEntries(Object.entries(FILLS).map(([mb, [item, result]]) => [`fill_${mb}`, filling(modern, Number(mb), item, result)])),
+    ...Object.fromEntries(Object.entries(FILLS).map(([mb, [item, result]]) => [`fill_${mb}`, filling(modern, forge, Number(mb), item, result)])),
     // NBT の付いた物ができるレシピ
     ...Object.fromEntries(NBT_MILLS.map(({ name, input, match, miss }) => [`nbt_${name}`, milling(input, [miss, match].map((r) => ({ ...made(r.item)[0], ...(modern ? { components: r.components } : { nbt: r.nbt }) })))])),
     // デプロイヤーと扇風機が使わないレシピ（0.5.1-g から。TP-RECIPE-MANUAL-ONLY）
@@ -142,12 +143,12 @@ function recipes(modern: boolean): Record<string, Json> {
 /** フォルダの名前で結果が変わる物（TP-RECIPE-FOLDER）。1つ目はフォルダごとに別の物になり、2つ目は 1.18、3つ目は 1.21 のタグのフォルダだけにある */
 export const FOLDER_ITEMS: readonly string[] = ['minecraft:spyglass', 'minecraft:clock', 'minecraft:compass']
 
-/** データパックの中のパスと JSON。1.18 と 1.21 のフォルダを両方持つ。ゲームは自分の版のフォルダだけを読む */
-export function rigPackFiles(): Record<string, unknown> {
+/** データパックの中のパスと JSON。1.18 と 1.21 のフォルダを両方持つ。ゲームは自分の版のフォルダだけを読む。forge は、1.20.1 までの Forge に渡すとき */
+export function rigPackFiles(forge = false): Record<string, unknown> {
   const files: Record<string, unknown> = { 'pack.mcmeta': { pack: { pack_format: 9, supported_formats: [9, 48], description: 'MineCircuit' } } }
   for (const [folder, tags, modern] of [['recipes', 'items', false], ['recipe', 'item', true]] as const) {
     const all = {
-      ...recipes(modern),
+      ...recipes(modern, forge),
       folder: pressing([{ item: FOLDER_ITEMS[0] }], modern ? 'minecraft:green_dye' : 'minecraft:red_dye'),
       folder_tag: pressing([{ tag: 'rigs:folder' }], 'minecraft:feather'),
     }

@@ -26,34 +26,34 @@ if (!existsSync(join(server, 'eula.txt'))) {
   process.exit(2)
 }
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
-const modern = Number(setup.minecraft.split('.')[1]) >= 21
+const minor = Number(setup.minecraft.split('.')[1])
+const modern = minor >= 21
 /** 書き出したファイルの組。状態が多いと、いくつかに分かれている（transform.json、transform-2.json …） */
 const sheets = readdirSync(resolve(dataArg)).filter((f) => /^transform(-\d+)?\.json$/.test(f)).map((f) => join(resolve(dataArg), f.slice(0, -'.json'.length)))
 
-/** ゲームと違うと分かっていて、そのままにするもの。id のブロックの違いのうち、版（old は 1.18.2）・回し方・状態（state）・置き方（how）が合うもの */
+/** ゲームと違うと分かっていて、そのままにするもの。id のブロックの違いのうち、版（before は、1.<数> より前の Minecraft）・回し方・状態（state）・置き方（how）が合うもの */
 const NO_ROTATE = 'ゲームは向きを変えない（rotate・mirror がない）。アプリは向きも回す'
 const RAIL_180 = '1.18.2 の本体の不具合。まっすぐなレールを 180° 回すと、90° 回った向きになる。アプリは向きを保つ'
-const BELL = '0.5.1 のゲームは向きを変えない（1.21.1 では変わる）。アプリは向きも回す'
+const BELL = '1.21 より前のゲームは向きを変えない（本体の鐘に rotate・mirror がない。1.21.1 では変わる）。アプリは向きも回す'
 const PORTAL = 'ゲームはポータルの線路の向き（te・tn・ts・tw）を変えない。回した先にポータルがないので、線路は消える。アプリは、ポータルと一緒に線路の向きも回す'
 const PILLAR = 'ゲームは、柱を回してもつながりの名前（north など）を変えず、次の tick に柱の列を見てつなぎ直す。アプリは、つながりも回す'
 const GIRDER = '横に並べた縦の桁どうしのつながりは、ゲームでは x の向きだけ残り、z の向きは消える（回さずに置いても同じ）。アプリは、つながりをそのまま回す。桁の先をつないだ置き方では違いがない'
 const KNOWN = [
   { id: 'create:metal_girder', how: 'held0', reason: GIRDER },
-  // 柱を隣に添えた置き方は 2 つある。どちらでも同じ違いになる
-  { id: /^create:\w+_pillar$/, how: ['held0', 'held1'], reason: PILLAR },
+  { id: /^create:\w+_pillar$/, how: /^held\d$/, reason: PILLAR },
   { id: 'create:track', state: /shape=t[ensw]\b/, reason: PORTAL },
   { id: 'create:basin', reason: 'ゲームは向きを変えない（BasinBlock に rotate・mirror がない）。アプリは、できた物の出る先が変わらないように向きも回す' },
   ...['createbigcannons:autocannon_ammo_container', 'createbigcannons:creative_autocannon_ammo_container', 'createbigcannons:cannon_carriage', 'createaddition:barbed_wire', 'createaddition:tesla_coil', 'custommachinery:custom_machine_block'].map((id) => ({ id, reason: NO_ROTATE })),
   { id: 'create:crushing_wheel_controller', reason: `${NO_ROTATE}。回さないと、粉砕ホイールの並びと合わなくなる` },
   { id: 'create:water_wheel_structure', reason: `${NO_ROTATE}。回さないと、大きい水車の中心を指さなくなる` },
   { id: 'create:minecart_anchor', reason: NO_ROTATE },
-  { id: 'create:haunted_bell', old: true, reason: BELL },
-  { id: 'create:peculiar_bell', old: true, reason: BELL },
-  { id: 'create:controller_rail', old: true, rotation: 'CLOCKWISE_180', reason: RAIL_180 },
-  { id: 'create:cart_assembler', old: true, rotation: 'CLOCKWISE_180', reason: RAIL_180 },
+  { id: 'create:haunted_bell', before: 21, reason: BELL },
+  { id: 'create:peculiar_bell', before: 21, reason: BELL },
+  { id: 'create:controller_rail', before: 20, rotation: 'CLOCKWISE_180', reason: RAIL_180 },
+  { id: 'create:cart_assembler', before: 20, rotation: 'CLOCKWISE_180', reason: RAIL_180 },
 ]
 const isId = (k, state) => (typeof k.id === 'string' ? k.id === state.split('[')[0] : k.id.test(state.split('[')[0]))
-const isKnown = (state, how, c) => KNOWN.some((k) => isId(k, state) && (!k.old || !modern) && (!k.rotation || k.rotation === c.rotation) && (!k.state || k.state.test(state)) && (!k.how || [k.how].flat().includes(how)))
+const isKnown = (state, how, c) => KNOWN.some((k) => isId(k, state) && (!k.before || minor < k.before) && (!k.rotation || k.rotation === c.rotation) && (!k.state || k.state.test(state)) && (!k.how || (k.how instanceof RegExp ? k.how.test(how) : k.how === how)))
 
 /** 1つの関数で調べる状態の数。関数の1行でも読めないとその関数は全部動かないので、小さく分ける */
 const PER_FUNCTION = 200

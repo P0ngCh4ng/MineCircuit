@@ -1,6 +1,7 @@
 // 状態ごとの試験台の抜けと、書類の数（docs/create-verification.md「状態ごとにゲームと比べる」）を調べる。
 // 環境変数 MINECIRCUIT_STATES_OUT を渡すと、版ごとのフォルダに .nbt と、アプリの期待値（expected.json）を書き出す。
 // MINECIRCUIT_MODPACK（Modpack かサーバーのフォルダ）も渡すと、期待値をそのレシピで計算する。渡さないと、加工する試験台の期待値は「加工しない」になる。
+// MINECIRCUIT_CATALOG（正規表現）で、書き出す版を選べる。Modpack は1つしか渡せないので、ふつうは選んで動かす。
 // 書き出し先はリポジトリの外にする。expected.json の形は scripts/gameCheck/ が読む形。
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,9 +18,12 @@ import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { expectedBlocks } from './expectedBlocks'
 import { NodeFileSource } from './nodeFileSource'
 import { addonCoverage } from './addonCoverage'
-import { STATE_COVERAGE, type StateCoverage } from './stateCoverage'
+import { FORGE_STATE_COVERAGE, forGameOf, STATE_COVERAGE, type StateCoverage } from './stateCoverage'
 
 const OUT = process.env.MINECIRCUIT_STATES_OUT ?? ''
+/** 書き出す版を名前で選ぶ（正規表現） */
+const CATALOG = new RegExp(process.env.MINECIRCUIT_CATALOG ?? '')
+const ALL = [...STATE_COVERAGE, FORGE_STATE_COVERAGE]
 const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
 
 function row(c: StateCoverage): string {
@@ -64,7 +68,7 @@ function itemRun(bp: Blueprint, result: CalcResult, ports: readonly VirtualPort[
 }
 
 describe('状態ごとの試験台', () => {
-  for (const c of STATE_COVERAGE) {
+  for (const c of ALL) {
     it(`${c.catalog.name}：回るブロックのすべての状態に、試験台か、ない理由がある`, () => {
       expect([...c.missing].filter(([, reason]) => reason === '').map(([key]) => key)).toEqual([])
       expect(new Set(c.rigs.map((r) => r.id)).size).toBe(c.rigs.length)
@@ -74,7 +78,10 @@ describe('状態ごとの試験台', () => {
       expect([...c.itemMissing].filter(([, reason]) => reason === '' || reason === '置き方がない').map(([key]) => key)).toEqual([])
       expect(new Set(c.itemRigs.map((r) => r.id)).size).toBe(c.itemRigs.length)
     })
+  }
 
+  // Forge 1.20.1 の置き方は 6.0.10 と同じなので、計算で見るのは 6.0.10 だけにする
+  for (const c of STATE_COVERAGE) {
     it(`${c.catalog.name}：物の試験台は、モーターの向きや回転数がぶつからず、確かめる状態のブロックを含む`, { timeout: 120_000 }, async () => {
       const wrong: string[] = []
       for (const r of [...c.itemRigs, ...c.nbtRigs, ...c.fanRigs]) {
@@ -119,7 +126,7 @@ describe('状態ごとの試験台', () => {
   })
 
   it('液体を通すブロックのすべての状態に、試験台か、ない理由がある', () => {
-    for (const c of STATE_COVERAGE) {
+    for (const c of ALL) {
       expect([...c.fluidMissing].filter(([, reason]) => reason === '')).toEqual([])
       expect(new Set(c.fluidRigs.map((r) => r.id)).size).toBe(c.fluidRigs.length)
     }
@@ -127,20 +134,20 @@ describe('状態ごとの試験台', () => {
 
   it('書類の表の数が、数えた数と一致する', () => {
     const doc = readFileSync(join(process.cwd(), 'docs', 'create-verification.md'), 'utf8').split('\n')
-    expect(STATE_COVERAGE.map((c) => doc.find((l) => l.startsWith(`| ${c.catalog.name} |`)) ?? '行がない')).toEqual(STATE_COVERAGE.map(row))
+    expect(ALL.map((c) => doc.find((l) => l.startsWith(`| ${c.catalog.name} |`)) ?? '行がない')).toEqual(ALL.map(row))
   })
 })
 
 describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
-  for (const c of STATE_COVERAGE) {
+  for (const c of ALL.filter((x) => CATALOG.test(x.catalog.name))) {
     it(c.catalog.name, { timeout: 600_000 }, async () => {
       const dir = join(OUT, c.catalog.name)
       mkdirSync(dir, { recursive: true })
       const pack: CalcModpack | null = MODPACK_DIR ? await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load() : null
       const expected: unknown[] = []
-      const addons = (await addonCoverage(c.catalog.name)).rigs.map((x) => ({ ...x, ports: [], touch: [], addon: true }))
+      const addons = (c === FORGE_STATE_COVERAGE ? [] : (await addonCoverage(c.catalog.name)).rigs).map((x) => ({ ...x, ports: [], touch: [], addon: true }))
       for (const r of [...addons, ...c.rigs.map((x) => ({ ...x, ports: [], touch: [], addon: false })), ...[...c.itemRigs, ...c.fluidRigs, ...c.nbtRigs, ...c.fanRigs].map((x) => ({ ...x, actions: undefined, mode: undefined, addon: false }))]) {
-        const fx = r.build()
+        const fx = forGameOf(c.catalog, r.build())
         const bp = fx.toBlueprint()
         const result = r.addon ? await calcWithAddons(bp, pack) : await calc(bp, r.ports, pack, r.mode)
         writeFileSync(join(dir, `${r.id}.nbt`), await fx.toNbtBytes())

@@ -21,11 +21,12 @@ import { replaceForExport } from '../../src/io/writers/replaceForExport'
 import { NbtBlueprintWriter } from '../../src/io/writers/nbtBlueprintWriter'
 import { blueprintFixture } from '../fixtures/blueprintFixture'
 import { motor, W } from '../fixtures/create/rigHelpers'
-import { CATALOGS } from './createBlockCatalog'
+import { CATALOGS, FORGE_1_20_1 } from './createBlockCatalog'
 
 const OUT = process.env.MINECIRCUIT_CANNON_OUT ?? ''
 const VERSIONS = [
   { name: 'create-0.5.1-fabric', dataVersion: 2975, modern: false },
+  { name: FORGE_1_20_1.name, dataVersion: 3465, modern: false },
   { name: 'create-6.0.10', dataVersion: 3955, modern: true },
 ] as const
 
@@ -41,7 +42,7 @@ interface Watched {
 }
 
 function source({ name, modern, dataVersion }: (typeof VERSIONS)[number]): { bp: Blueprint; watched: Watched[] } {
-  /** クラフターの ConnectedInput は、6.0 でも {X, Y, Z} で書く */
+  /** クラフターの ConnectedInput は、1.21.1 でも {X, Y, Z} で書く */
   const xyz = (v: Vec3) => nbt.compound({ X: nbt.int(v[0]), Y: nbt.int(v[1]), Z: nbt.int(v[2]) })
   const rel = (v: Vec3): NbtTag => (modern ? nbt.intArray(v) : xyz(v))
   const world = (v: Vec3): NbtTag => rel(addVec3(SAVED_AT, v))
@@ -118,7 +119,7 @@ function source({ name, modern, dataVersion }: (typeof VERSIONS)[number]): { bp:
   const belts: readonly (readonly [Vec3, Vec3, string])[] = [[[2, 1, 6], [5, 1, 6], 'z'], [[8, 1, 6], [10, 3, 6], 'z'], [[13, 1, 6], [15, 1, 6], 'y']]
   for (const [a, b, axis] of belts) fx.place(a, 'create:shaft', { axis, ...W }).place(b, 'create:shaft', { axis, ...W })
   // その版のブロックが持たない状態の項目を除く（機械アームの waterlogged は 0.5.1 に、流体タンクの light_level は 6.0 にない）
-  const known = CATALOGS.find((c) => c.name === name)!.blocks
+  const known = [...CATALOGS, FORGE_1_20_1].find((c) => c.name === name)!.blocks
   const exact = blueprintFixture({ size: SIZE, dataVersion })
   const all = fx.toBlueprint()
   for (let y = 0; y < SIZE[1]; y++) {

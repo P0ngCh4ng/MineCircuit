@@ -17,9 +17,12 @@ import { addVec3 } from '../../src/domain/vec3'
 import { EditHistory } from '../../src/edit/editHistory'
 import { transformRegion } from '../../src/edit/regionTransform'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
+import { packLoader } from '../../src/io/modpack/loaderJar'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { readBlueprint } from '../../src/io/readers/readBlueprint'
 import { NbtBlueprintWriter } from '../../src/io/writers/nbtBlueprintWriter'
+import type { BlueprintFixture } from '../fixtures/blueprintFixture'
+import { forgeFluids } from '../fixtures/create/forgeFluids'
 import { ADDON_FACTORY_RIGS, ADDON_RATE_RIGS, addonFactoryFiles } from '../fixtures/create/addonFactoryRigs'
 import { FACTORY_RIGS, mixablePorts } from '../fixtures/create/factoryRigs'
 import { JAM_RIGS, RATE_RIGS, SPOUT_RIGS } from '../fixtures/create/rateRigs'
@@ -28,16 +31,20 @@ import type { FactoryRig } from '../fixtures/create/lineParts'
 import { ADDONS } from './addonCoverage'
 import { factoryExpected } from './factoryExpected'
 import { NodeFileSource } from './nodeFileSource'
-import { PACK_WORLD, withSaves, writeDataPack } from './testDataPack'
+import { isForgeServer, PACK_WORLD, withSaves, writeDataPack } from './testDataPack'
 
 const OUT = process.env.MINECIRCUIT_FACTORIES_OUT ?? ''
 const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
 const DATA_VERSION_1_21_1 = 3955
+const DATA_VERSION_1_20_1 = 3465
 
 /** 利用者が開いて書き出すのと同じく、.nbt を読み込んだ設計図にする */
 async function open(f: FactoryRig, group?: string): Promise<{ bp: Blueprint; ports: readonly VirtualPort[] }> {
-  return { bp: await readBlueprint(`${f.id}.nbt`, await f.build(group).toNbtBytes()), ports: f.ports }
+  return { bp: await readBlueprint(`${f.id}.nbt`, await shape(f.build(group)).toNbtBytes()), ports: f.ports }
 }
+
+/** 書き出す先のゲームの、生データの形にする。.nbt を書き出すときに決まる */
+let shape = (fx: BlueprintFixture): BlueprintFixture => fx
 
 /** 設計図の全部を、アプリの操作で 90° 回す */
 async function turned(f: FactoryRig): Promise<{ bp: Blueprint; ports: readonly VirtualPort[] }> {
@@ -73,10 +80,13 @@ describe('実際に使う規模の設計図', () => {
 
   it.skipIf(!OUT)('.nbt と期待値を書き出す', { timeout: 600_000 }, async () => {
     mkdirSync(OUT, { recursive: true })
-    writeDataPack(OUT, RIG_PACK, { ...rigPackFiles(), ...addonFactoryFiles() })
+    writeDataPack(OUT, RIG_PACK, { ...rigPackFiles(isForgeServer(MODPACK_DIR)), ...addonFactoryFiles() })
     const source = withSaves(new NodeFileSource(MODPACK_DIR), new NodeFileSource(OUT))
     const pack = await new ModpackLoader(source, { scripts: inlineScriptRunner, world: PACK_WORLD }).load()
     const modern = pack.mods.find((m) => m.modId === 'create')?.version?.startsWith('6.') ?? false
+    // Create 6.0 の 1.20.1 は Forge だけ。NeoForge は 1.21.1
+    const forge = packLoader(pack.mods) === 'forge'
+    if (forge) shape = (fx) => fx.mapNbt(forgeFluids)
     const recipes = await pack.recipeBook()
     const expected: object[] = []
     for (const f of [...FACTORY_RIGS, ...(modern ? [] : [...ADDON_FACTORY_RIGS, ...ADDON_RATE_RIGS]), ...RATE_RIGS, ...SPOUT_RIGS, ...JAM_RIGS]) {
@@ -86,7 +96,7 @@ describe('実際に使う規模の設計図', () => {
         const ports = mixablePorts(made.ports, recipes)
         writeFileSync(join(OUT, `${f.id}${suffix}.nbt`), await new NbtBlueprintWriter().write(bp))
         // サーバーは読み込むときに自分の版の形へ直すので、計算もその版の規則で行う
-        const own = modern ? new Blueprint(bp.name, bp.format, DATA_VERSION_1_21_1, bp.regions) : bp
+        const own = modern ? new Blueprint(bp.name, bp.format, forge ? DATA_VERSION_1_20_1 : DATA_VERSION_1_21_1, bp.regions) : bp
         const result = await calculate(own, pack, ports)
         expected.push(factoryExpected(f, `${f.id}${suffix}`, own, result, ports, JAM_RIGS.includes(f)))
       }
