@@ -1,4 +1,4 @@
-// 全部を試せる1つの設計図のデータパックを、画面なしの Minecraft 1.18.2 サーバーで動かし、違った区画を出す。
+// 全部を試せる1つの設計図のデータパックを、画面なしの Minecraft サーバー（1.18.2・1.20.1）で動かし、違った区画を出す。
 // 人がゲームで打つのと同じ関数（/function minecircuit:start）を動かすので、渡す前の確かめになる
 // （docs/create-verification.md「1つの設計図で全部を試す」）。
 //
@@ -77,8 +77,8 @@ try {
   // 人に渡す手順と同じく、ワールドを作ってからデータパックを入れて読み直す
   cpSync(join(plant, 'pack'), join(server, WORLD, 'datapacks', 'minecircuit'), { recursive: true })
   send('reload')
-  // 読み直しが終わるまで、関数はない
-  while (!(await run(['function minecircuit:start'])).some((l) => /Executed \d+ commands/.test(l))) await new Promise((r) => setTimeout(r, 2000))
+  // 読み直しが終わるまで、関数はない。1.18.2 は「commands」、1.20.1 は「command(s)」と出す
+  while (!(await run(['function minecircuit:start'])).some((l) => /Executed \d+ command/.test(l))) await new Promise((r) => setTimeout(r, 2000))
   for (const l of log.filter((x) => /Failed to load function/.test(x))) throw new Error(l)
   while (!(await scores(['done'])).get('done')) await new Promise((r) => setTimeout(r, 5000))
   const got = await scores(['ok', 'ng', 'known', ...checks.flatMap((c) => ['r', 's', 'd', 'f'].map((k) => k + c.number))])

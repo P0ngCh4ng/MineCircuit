@@ -18,7 +18,7 @@ Modpack ごとに作ると、終わらない。次の 3 つに分け、作った
 | --- | --- | --- | --- |
 | 1.18.2 Fabric | Create: Astral | ある | 全部の Mod |
 | 1.21.1 NeoForge | All the Mods 10、FTB StoneBlock 4 | ある | Create だけ |
-| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.4） | Create の試験台・全部の状態・規模の大きい設計図。違い 0 |
+| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.4） | Create の試験台・全部の状態・規模の大きい設計図・1 枚にまとめた 171 区画。違い 0。利用者のゲームではまだ |
 | 1.18.2 Forge | CABIN | まだ作っていない | ない |
 | 1.19.2 Forge | まだ調べていない | まだ作っていない | ない |
 | 1.16.5 Forge | Create: Above and Beyond | Java 8 が要る | ない |

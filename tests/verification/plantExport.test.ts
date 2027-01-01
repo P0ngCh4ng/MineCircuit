@@ -16,13 +16,16 @@ import { addVec3, subVec3, type Vec3 } from '../../src/domain/vec3'
 import { readBlueprint } from '../../src/io/readers/readBlueprint'
 import { NbtBlueprintWriter } from '../../src/io/writers/nbtBlueprintWriter'
 import { buildPlant, createItems } from '../fixtures/create/plant'
-import { RIG_DATA_VERSION } from '../fixtures/create/rigHelpers'
+import { DATA_VERSION_1_20_1, RIG_DATA_VERSION } from '../fixtures/create/rigHelpers'
 import { rigPackFiles } from '../fixtures/create/rigRecipes'
 import { alone, describePart } from './plantParts'
-import { PLANT_AT, plantPackFiles, type PlantCheck } from './plantPack'
+import { FORGE_1_20_1_GAME, PLANT_AT, plantPackFiles, type PlantCheck } from './plantPack'
+import { isForgeServer } from './testDataPack'
 
 const OUT = process.env.MINECIRCUIT_PLANT_OUT ?? ''
 const OWN = process.env.MINECIRCUIT_PLANT_OWN === '1'
+/** Forge 1.20.1 の Create 6.0 のサーバーか（MINECIRCUIT_MODPACK）。ほかは Fabric 1.18.2 */
+const FORGE = isForgeServer(process.env.MINECIRCUIT_MODPACK ?? '')
 const EXPECTED = [process.env.MINECIRCUIT_RIGS_OUT, process.env.MINECIRCUIT_FACTORIES_OUT]
 
 /**
@@ -44,7 +47,7 @@ describe('全部を試せる設計図', () => {
   })
 
   it.skipIf(!OUT)('データパックを書き出す', { timeout: 120_000 }, async () => {
-    const { bp, parts } = buildPlant(createItems(RIG_DATA_VERSION, OWN ? { ownRecipes: true, namespaces: new Set(['minecraft', 'create']) } : {}))
+    const { bp, parts } = buildPlant(createItems(FORGE ? DATA_VERSION_1_20_1 : RIG_DATA_VERSION, OWN ? { forge: FORGE, ownRecipes: true, namespaces: new Set(['minecraft', 'create']) } : {}))
     const expected = new Map(EXPECTED.flatMap((dir) => JSON.parse(readFileSync(join(dir!, 'expected.json'), 'utf8')).map((r: { id: string }) => [r.id, r])))
     const checks = parts.map((p): PlantCheck => {
       const e = expected.get(p.id) as { breaks?: boolean; blocks: PlantCheck['blocks']; gone?: PlantCheck['gone']; flow?: PlantCheck['flow']; itemRuns: Pick<PlantCheck, 'drops' | 'containers'>[] } | undefined
@@ -60,7 +63,7 @@ describe('全部を試せる設計図', () => {
         gone: move(e.gone),
         drops: move(e.itemRuns[0]?.drops),
         containers: move(e.itemRuns[0]?.containers).map((c) => (FIRST_ONLY[p.id] && !c.dropped ? { ...c, items: FIRST_ONLY[p.id]!, passes: true as const } : c)),
-        prepare: prepareCommands(p.id, addVec3(p.origin, PLANT_AT), false) as string[],
+        prepare: prepareCommands(p.id, addVec3(p.origin, PLANT_AT), false, FORGE ? 'forge' : 'fabric') as string[],
         ...(e.flow ? { flow: { inputs: move(e.flow.inputs), burners: move(e.flow.burners), outputs: move(e.flow.outputs) } } : {}),
       }
     })
@@ -73,8 +76,8 @@ describe('全部を試せる設計図', () => {
     expect((await readBlueprint('plant.nbt', bytes)).size).toEqual(bp.size)
     write('plant.nbt', bytes)
     write('pack/data/minecircuit/structures/plant.nbt', bytes)
-    if (OWN) for (const [path, json] of Object.entries(rigPackFiles())) write(`pack/${path}`, JSON.stringify(json))
-    for (const [path, text] of Object.entries(plantPackFiles(checks, bp.size, (pos) => String(bp.get(pos)?.id)))) write(`pack/${path}`, text)
+    if (OWN) for (const [path, json] of Object.entries(rigPackFiles(FORGE))) write(`pack/${path}`, JSON.stringify(json))
+    for (const [path, text] of Object.entries(plantPackFiles(checks, bp.size, (pos) => String(bp.get(pos)?.id), undefined, FORGE ? FORGE_1_20_1_GAME : undefined))) write(`pack/${path}`, text)
     write('plant.json', JSON.stringify(checks, null, 1))
   })
 })

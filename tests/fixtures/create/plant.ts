@@ -9,9 +9,11 @@ import { nbt } from '../../../src/domain/nbt'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import { EditHistory } from '../../../src/edit/editHistory'
 import { copyRegion, pasteClip } from '../../../src/edit/regionClip'
-import { blueprintFixture } from '../blueprintFixture'
+import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 import { FACTORY_RIGS } from './factoryRigs'
+import { forgeFluids } from './forgeFluids'
 import { RATE_RIGS } from './rateRigs'
+import { DATA_VERSION_1_20_1 } from './rigHelpers'
 import { RIG_DATA_VERSION, TEST_RIGS, type TestRig } from './testRigs'
 
 export type PlantKind = 'factory' | 'rate' | 'rule' | 'electric' | 'machine' | 'mod'
@@ -66,6 +68,8 @@ export interface PlantOptions {
   readonly ownRecipes?: boolean
   /** この名前空間のブロックと物だけを使う試験台にする。なければ全部 */
   readonly namespaces?: ReadonlySet<string>
+  /** 液体の生データを、1.20.1 の Forge が保存する形にする */
+  readonly forge?: boolean
 }
 
 /** 使うブロックと、物の入口の物が、どれも namespaces の中か */
@@ -75,16 +79,17 @@ function usesOnly(item: PlantItem, namespaces: ReadonlySet<string>): boolean {
   return ids.every((id) => namespaces.has(id.split(':')[0]!))
 }
 
-export function createItems(dataVersion: number, { ownRecipes = false, namespaces }: PlantOptions = {}): PlantItem[] {
+export function createItems(dataVersion: number, { ownRecipes = false, namespaces, forge = false }: PlantOptions = {}): PlantItem[] {
+  const made = (fx: BlueprintFixture): Blueprint => (forge ? fx.mapNbt(forgeFluids) : fx).toBlueprint()
   const lines = (kind: PlantKind, rigs: typeof FACTORY_RIGS) =>
-    rigs.map((r) => ({ id: r.id, title: r.title, kind, ports: r.ports, source: null, build: () => r.build().toBlueprint() }))
-  const rules = TEST_RIGS.filter((r) => !r.onlyCreate6 && (ownRecipes || !OWN_RECIPES.has(r.id)) && !UNSTABLE.has(r.id)).map((r) => ({
+    rigs.map((r) => ({ id: r.id, title: r.title, kind, ports: r.ports, source: null, build: () => made(r.build()) }))
+  const rules = TEST_RIGS.filter((r) => (!r.onlyCreate6 || dataVersion >= DATA_VERSION_1_20_1) && (ownRecipes || !OWN_RECIPES.has(r.id)) && !UNSTABLE.has(r.id)).map((r) => ({
     id: r.id,
     title: r.title,
     kind: 'rule' as const,
     ports: r.ports ?? [],
     source: r,
-    build: () => r.build(dataVersion).toBlueprint(),
+    build: () => made(r.build(dataVersion)),
   }))
   const all = [...lines('factory', FACTORY_RIGS), ...lines('rate', RATE_RIGS), ...rules]
   return namespaces ? all.filter((item) => usesOnly(item, namespaces)) : all
