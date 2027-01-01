@@ -354,6 +354,10 @@ if (last?.title === t.title) {
   suites = [...suites, ...last.skipped.filter((s) => !names.includes(s.name))].filter((s) => !kept.some((k) => k.name === s.name))
   for (const d of last.dropped) if (!dropped.includes(d)) dropped.push(d)
 }
+// 今回選ばなかった比べ方も、動かしていないものとして書く
+const unselected = '--only で選んでいないので、動かしていない'
+suites = suites.map((s) => (s.skip?.startsWith('--accept-eula') && opt['accept-eula'] ? { ...s, skip: unselected } : s))
+for (const name of allNames) if (!results.some((r) => r.name === name) && !suites.some((s) => s.name === name)) suites.push({ name, skip: unselected })
 results.sort((a, b) => allNames.indexOf(a.name) - allNames.indexOf(b.name))
 const report = { title: t.title, kind: t.kind, minecraft: t.minecraft, loader: t.loader, clientOnly: t.clientOnly ?? [], notOnModrinth: t.notOnModrinth ?? [], compared, others, dropped, skipped: suites.filter((s) => s.skip), results, serverError, suites: Object.fromEntries(allNames.map((n) => [n, SUITES[n].title])) }
 // 違いがあれば、確かめた版でも同じ試験台を動かし、この版だけの違いを分ける
