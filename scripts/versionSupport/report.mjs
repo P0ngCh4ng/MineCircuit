@@ -101,7 +101,7 @@ export function writeReport(r) {
       if (old.size > 0) out.push('前の版でも同じ：', '', ...list([...old]), '')
     }
   }
-  if (r.dropped.length > 0) out.push(`この版と合わないので、サーバーから外した Mod：${some(r.dropped)}`, '')
+  if (r.dropped.length > 0) out.push(`起動しないので、サーバーから外した Mod：${some(r.dropped)}`, '')
   if (r.skipped.length > 0) out.push('動かしていない比べ方：', '', ...r.skipped.map((s) => `- ${r.suites[s.name]}：${s.skip}`), '')
   return `${out.join('\n')}\n`
 }
