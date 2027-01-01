@@ -103,8 +103,9 @@ const slotsOf = (id: string): readonly string[] => SLOTS[id] ?? ['Items[]']
 const withId = (path: string, item: string): string => (path.endsWith('[]') ? `${path.slice(0, -1)}{id:"${item}"}]` : `${path}{id:"${item}"}`)
 
 /** ベイスンの出口の液体。'液体 minecraft:lava'、薬は '液体 create:potion minecraft:awkward regular' */
-function fluidPath(item: string): string {
+function fluidPath(item: string, forge: boolean): string {
   const [, id, potion] = item.split(' ')
+  if (forge) return `OutputTanks[{TankContent:{FluidName:"${id}"${potion ? `,Tag:{Potion:"${potion}"}` : ''}}}]`
   return `OutputTanks[{TankContent:{Variant:{fluid:"${id}"${potion ? `,tag:{Potion:"${potion}"}` : ''}}}}]`
 }
 
@@ -112,12 +113,12 @@ const seen = (c: PlantCheck, k: number, n: number): string => `i${c.number}_${k}
 const extra = (c: PlantCheck, k: number): string => `x${c.number}_${k}`
 
 /** 入れ物を1回読む。届いた物と、計算にない物を覚える */
-function pollLines(c: PlantCheck): string[] {
+function pollLines(c: PlantCheck, forge: boolean): string[] {
   return c.containers.flatMap((box, k) => {
     const at = world(box.pos)
     const allowed = [...box.items, ...(box.dropped ?? [])]
     const lines = box.items.flatMap((item, n) =>
-      (item.startsWith('液体 ') ? [fluidPath(item)] : slotsOf(box.id).map((p) => withId(p, item))).map((path) => `execute if data block ${at} ${path} run scoreboard players set ${seen(c, k, n)} mc 1`),
+      (item.startsWith('液体 ') ? [fluidPath(item, forge)] : slotsOf(box.id).map((p) => withId(p, item))).map((path) => `execute if data block ${at} ${path} run scoreboard players set ${seen(c, k, n)} mc 1`),
     )
     for (const path of slotsOf(box.id)) {
       lines.push(`execute store result score v mc if data block ${at} ${path}`)
@@ -319,9 +320,17 @@ export function stageFiles(fn: (name: string, lines: readonly string[]) => void,
   }
 }
 
+/** 動かすゲーム。forge は、液体の生データが Forge の形（FluidName）か */
+export interface PlantGame {
+  readonly packFormat: number
+  readonly forge: boolean
+}
+const FABRIC_1_18_2: PlantGame = { packFormat: 9, forge: false }
+export const FORGE_1_20_1_GAME: PlantGame = { packFormat: 15, forge: true }
+
 /** データパックのファイル。structure（plant.nbt）は別に置く */
-export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: (pos: Vec3) => string, title = '全部を試す設計図'): Record<string, string> {
-  const files: Record<string, string> = { 'pack.mcmeta': JSON.stringify({ pack: { pack_format: 9, description: `MineCircuit：${title}` } }) }
+export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: (pos: Vec3) => string, title = '全部を試す設計図', { packFormat, forge }: PlantGame = FABRIC_1_18_2): Record<string, string> {
+  const files: Record<string, string> = { 'pack.mcmeta': JSON.stringify({ pack: { pack_format: packFormat, description: `MineCircuit：${title}` } }) }
   const fn = (name: string, lines: readonly string[]): void => void (files[`data/${NS}/functions/${name}.mcfunction`] = lines.join('\n') + '\n')
   const all = (folder: string, part: readonly PlantCheck[], make: (c: PlantCheck) => readonly string[]): string[] =>
     part.map((c) => {
@@ -354,7 +363,7 @@ export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: 
     const drops = all(`drop${n}`, watched, (c) => dropLines(c, n, idAt))
     for (let i = 0; i < ROUNDS; i++) fn(`drop${i}_${n}`, i === 0 ? drops : watched.map((c, k) => `execute if score d${c.number} mc matches 1.. run ${drops[k]}`))
   }
-  fn('poll', [...all('poll', watched, pollLines), `execute unless score polled mc matches ${ROUNDS} run ${later('poll', 1)}`])
+  fn('poll', [...all('poll', watched, (c) => pollLines(c, forge)), `execute unless score polled mc matches ${ROUNDS} run ${later('poll', 1)}`])
   const itemResults = all('items', watched, itemResultLines)
   for (let i = 0; i < ROUNDS; i++) {
     fn(`items${i}`, [...checks.filter((c) => !watched.includes(c)).map((c) => `scoreboard players set d${c.number} mc 0`), ...itemResults, `scoreboard players set polled mc ${i + 1}`, ...(i === ROUNDS - 1 ? [say('yellow', '回転と、物の行き先を調べました。続けて、生産ラインの個数を数えます')] : [])])
