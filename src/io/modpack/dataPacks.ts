@@ -104,7 +104,7 @@ export async function readDataFolder(source: FileSource, root: string): Promise<
 
 /** データパックの置き場所 */
 export interface DataPackLocation {
-  /** ゲームでのパックの ID（`file/<名前>`）。OpenLoader は `openloader/<Modpack のフォルダからのパス>`（ゲームでは絶対パス）、1.18.2 では `data/<名前>` */
+  /** ゲームでのパックの ID（`file/<名前>`）。OpenLoader は `openloader/<Modpack のフォルダからのパス>`（ゲームでは絶対パス）、1.18.2・1.20.1 では `data/<名前>` */
   readonly id: string
   /** Modpack のフォルダからのパス */
   readonly path: string
@@ -196,10 +196,10 @@ export interface OpenLoaderPacks {
  * OpenLoader のデータパック（#334・#376）。パックは `.zip`・`.jar`（大文字小文字は見ない）のファイルと、`pack.mcmeta` のあるフォルダ。
  * - 1.21.1（21.1.5）：`datapacks/`、`config/openloader/packs/`、設定の追加の場所を探す。パックでないフォルダは中へたどる。
  *   フォルダのパックは data/ があるものだけ（zip は開いてから、pack.mcmeta と data/ を調べる）
- * - 1.18.2（12.0.1）：`config/openloader/data/` と、設定の追加のフォルダの、すぐ下だけを見る。data/ は調べない。ID は `data/<名前>`
+ * - 1.18.2（12.0.1）と 1.20.1（19.0.5。#494）：`config/openloader/data/` と、設定の追加のフォルダの、すぐ下だけを見る。data/ は調べない。ID は `data/<名前>`
  */
 export async function findOpenLoaderPacks(source: FileSource, minecraft: string | null): Promise<OpenLoaderPacks> {
-  const nested = minecraft !== '1.18.2'
+  const nested = minecraft !== '1.18.2' && minecraft !== '1.20.1'
   const options = await readOpenLoaderOptions(source, nested)
   if (!options.enabled) return { packs: [], skipped: [] }
   const found = new Map<string, DataPackLocation>()
@@ -283,12 +283,14 @@ const FABRIC_PACKS = new Set(['Fabric Mods', 'fabric'])
  * level.dat の使うパックの並びのあとに、どちらにも書いていない新しいパックを足す（ワールドのもの → OpenLoader のもの。それぞれ ID の順）。
  * belowMods は、Mod の jar より優先度の低いパックの数（前から数える）。Fabric は、Mod の jar をまとめたパックも並びに入れるので、
  * それより前のパックは jar より下になる。並びになければ（新しいワールド）、ワールドのパックの後、OpenLoader のパックの前に入れる。
+ * Minecraft 1.20.1 からは、新しいパックをワールドのものかによらず ID の順に足す（`data/…` の OpenLoader は `file/…` のワールドより下。#494）。
  * 使わないパックに書いてあるものは除く（OpenLoader のパックは外せないので除かない）。level がなければ、どれも新しいパックとする
  */
 export function orderDataPacks(
   found: readonly DataPackLocation[],
   level: LevelDataPacks | null,
   fabric = false,
+  minecraft: string | null = null,
 ): { packs: DataPackLocation[]; skipped: string[]; belowMods: number } {
   const packs: DataPackLocation[] = []
   const skipped: string[] = []
@@ -302,11 +304,12 @@ export function orderDataPacks(
     packs.push(pack)
   }
   const byId = (a: DataPackLocation, b: DataPackLocation) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-  for (const origin of ['world', 'openloader'] as const) {
+  const groups: DataPackLocation['origin'][][] = minecraft === '1.20.1' ? [['world', 'openloader']] : [['world'], ['openloader']]
+  for (const group of groups) {
     // Fabric は、並びにない Mod の jar のパックを、ワールドのパックの後、OpenLoader のパックの前に入れる
-    if (fabric && origin === 'openloader') belowMods ??= packs.length
-    for (const pack of found.filter((p) => p.origin === origin && !taken.has(p)).sort(byId)) {
-      if (origin === 'world' && level?.disabled.some((id) => sameId(id, pack))) {
+    if (fabric && group[0] === 'openloader') belowMods ??= packs.length
+    for (const pack of found.filter((p) => group.includes(p.origin) && !taken.has(p)).sort(byId)) {
+      if (pack.origin === 'world' && level?.disabled.some((id) => sameId(id, pack))) {
         skipped.push(`${pack.id}（level.dat で使わないパック）`)
         continue
       }
@@ -329,13 +332,13 @@ export function kubejsDataIndex(packs: readonly { readonly zip: boolean }[], min
   return packs.length
 }
 
-/** OpenLoader のフォルダを読むか。読まなければ理由（調べたのは NeoForge 1.21.1 の OpenLoader 21.1.5 と、Fabric 1.18.2 の 12.0.1） */
+/** OpenLoader のフォルダを読むか。読まなければ理由（調べたのは NeoForge 1.21.1 の OpenLoader 21.1.5、Forge 1.20.1 の 19.0.5、Fabric 1.18.2 の 12.0.1） */
 export function openLoaderSupport(mods: readonly ModInfo[], minecraft: string | null): { read: boolean; note: string | null } {
   const mod = mods.find((m) => m.modId === 'openloader')
   if (!mod) return { read: false, note: null }
-  if (minecraft === '1.21.1' || (minecraft === '1.18.2' && mod.loader === 'fabric')) return { read: true, note: null }
+  if (minecraft === '1.21.1' || (minecraft === '1.18.2' && mod.loader === 'fabric') || (minecraft === '1.20.1' && mod.loader === 'forge')) return { read: true, note: null }
   const version = mod.version ? ` ${mod.version}` : ''
-  return { read: false, note: `OpenLoader${version}（Minecraft ${minecraft ?? 'の版が分からない'}）のフォルダは読まない（調べたのは 1.21.1 と、Fabric の 1.18.2 のもの）` }
+  return { read: false, note: `OpenLoader${version}（Minecraft ${minecraft ?? 'の版が分からない'}）のフォルダは読まない（調べたのは 1.21.1 と、Forge の 1.20.1、Fabric の 1.18.2 のもの）` }
 }
 
 /** 読んだデータパック1つ */

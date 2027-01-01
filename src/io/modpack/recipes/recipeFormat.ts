@@ -347,6 +347,15 @@ export interface RecipeScriptContext {
   readonly loader?: ModLoader | null
   /** 登録にあると分かる液体の ID か（TP-KJS-FLUID-FIRST。#376） */
   isFluid?(id: string): boolean
+  /** 登録にあると分かるアイテムの ID か */
+  isItem?(id: string): boolean
+  /** タグの最初の物（KubeJS 6 がタグをできる物にするとき。TP-KJS-ITEMS。#494）。分からなければ null */
+  firstOfTag?(tag: string): string | null
+  /**
+   * 材料の中の `/正規表現/`（スクリプトの正規表現も）・`@Mod` を、合うアイテムのどれか（`{ ingredients: [ID…], count }`）に替える
+   * （KubeJS 6。TP-KJS-ITEMS。#494）。ほかの版と、登録が分からないときは、そのまま返す
+   */
+  expand?(value: unknown): unknown
   /**
    * スクリプトが作ったレシピの値なら、足したレシピから外して返す（1.18 の kubejs-create の `dontAdd`。TP-SEQ-READ）。
    * レシピの値でなければ null（何も外さない）

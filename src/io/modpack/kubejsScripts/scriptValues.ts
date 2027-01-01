@@ -226,6 +226,11 @@ export function toFluidIngredients(value: unknown): { fluids: string[]; fluidTag
 /** 1つの材料に並べる個数の上限（`"99x …"` のような書き間違いで並びが大きくなりすぎないように） */
 export const MAX_INGREDIENT_COPIES = 64
 
+/** `{ ingredients: […] }` の形の、どれか1つの材料か（NeoForge の `neoforge:compound`、`/正規表現/` を替えたもの） */
+export function isAnyOf(v: unknown): v is Record<string, unknown> & { ingredients: unknown[] } {
+  return isObject(v) && !(v instanceof ScriptItem) && !('item' in v || 'tag' in v || 'id' in v) && Array.isArray(v.ingredients)
+}
+
 /**
  * 材料の並びに直す（TP-RECIPE-INGREDIENT-LIST。#283）。配列の1つが1つの材料で、その中の配列はどれか1つ。
  * 個数のある1つの物（`"2x minecraft:iron_nugget"`）は、その数だけ並べる（splitCounts が false なら1つ。KubeJS 6 のミキサー・圧縮でない種類。#340）。
@@ -236,9 +241,12 @@ export function toIngredientList(value: unknown, splitCounts = true): CraftingIn
   const out: CraftingIngredient[] = []
   for (const v of list) {
     const items = toScriptItems(v)
-    if (items.length === 0) continue
+    // 「どれか」の材料は、合う物がなくても1つの材料（何を入れても合わない）
+    const anyOf = isAnyOf(v)
+    if (items.length === 0 && !anyOf) continue
     const { items: ids, tags } = toIngredients(items)
-    const copies = splitCounts && items.length === 1 ? Math.min(items[0]!.count, MAX_INGREDIENT_COPIES) : 1
+    const count = anyOf ? (positiveInt(v.count) ?? 1) : items.length === 1 ? items[0]!.count : 1
+    const copies = splitCounts ? Math.min(count, MAX_INGREDIENT_COPIES) : 1
     for (let i = 0; i < copies; i++) out.push({ items: ids, tags })
   }
   return out
@@ -270,7 +278,7 @@ export function containsScriptFluid(value: unknown, depth = 0): boolean {
   return isObject(value) && Object.values(value).some((v) => containsScriptFluid(v, depth + 1))
 }
 
-/** 量を書かない液体の、1 バケツ（KubeJS 2101） */
+/** 量を書かない液体の、1 バケツ（KubeJS 2101 と、Forge の KubeJS 6） */
 const BUCKET_2101 = 1000
 
 /**
@@ -292,6 +300,72 @@ function fluidFirst(v: unknown, isFluid: (id: string) => boolean): unknown {
   if (/^[#@/]/.test(m[2])) return { fluidTag: m[2].replace(/^#/, ''), amount }
   const id = withNamespace(m[2])
   return isFluid(id) ? new ScriptFluid(id, amount) : v
+}
+
+/** KubeJS 6 が液体として読めず、空の液体にした値。Create はこのレシピを読まない（createRecipes.ts の readable） */
+const EMPTY_FLUID = 'minecraft:empty'
+const COUNTED = /^(?:(\d+)\s*x\s+)?(.+)$/i
+
+/** KubeJS 6 の値を読むのに使う登録（RecipeScriptContext の一部） */
+export interface KubeJs6Lookup {
+  isFluid?(id: string): boolean
+  isItem?(id: string): boolean
+  firstOfTag?(tag: string): string | null
+}
+
+/** アイテムでなく、液体だけの ID か */
+const onlyFluid = (id: string, at: KubeJs6Lookup): boolean => (at.isFluid?.(id) ?? false) && !(at.isItem?.(id) ?? false)
+
+/** KubeJS 6 が、物としても液体としても読めないオブジェクトか（`{ id, amount }` など） */
+const unreadableObject = (v: unknown): v is Record<string, unknown> =>
+  isObject(v) && !(v instanceof ScriptItem) && !(v instanceof ScriptFluid) && !(v instanceof RegExp) && !['item', 'tag', 'type', 'value', 'ingredient', 'ingredients', 'fluid', 'fluidTag'].some((k) => k in v)
+
+/**
+ * kubejs-create 1902・2001 の処理のレシピの材料を、読む前の形にする（TP-KJS-FLUID-FIRST。#494。Forge 1.20.1 のゲームと比べた）。
+ * 物を先に試し、物でない文字は空の液体になる（`'minecraft:water'` は水にならない）。`{ tag, amount }` はアイテムのタグ、
+ * `{ id }` は何にも合わない材料になる
+ */
+export function kubejs6Inputs(value: unknown, at: KubeJs6Lookup): unknown[] {
+  return (Array.isArray(value) ? value : [value]).map((v: unknown) => {
+    if (typeof v === 'string') {
+      const id = COUNTED.exec(v.trim())?.[2] ?? ''
+      return id !== '' && !/^[#@/]/.test(id) && onlyFluid(withNamespace(id), at) ? new ScriptFluid(EMPTY_FLUID) : v
+    }
+    if (unreadableObject(v)) return { ingredients: [] }
+    return isObject(v) && typeof v.tag === 'string' && !('item' in v) && !(v instanceof ScriptItem) ? { tag: v.tag, count: v.count } : v
+  })
+}
+
+/**
+ * kubejs-create 1902・2001 の処理のレシピのできる物を、読む前の形にする（TP-KJS-ITEMS・TP-KJS-FLUID-FIRST。#340・#494）。
+ * - 物を先に試し、物でない文字は液体（1 バケツ）。個数を書いた液体の文字は読めない
+ * - タグは、そのタグの最初の物
+ * - スクリプトのオブジェクト `{ item, chance }` の確率は読まない（`OutputItem.of` が確率を読むのは Gson の JsonObject だけ）
+ * - `{ id }`・`{ output }` など、物でも液体でもないオブジェクトは空の液体（レシピは読まれない）
+ */
+export function kubejs6Outputs(value: unknown, at: KubeJs6Lookup): unknown[] {
+  const first = (tag: string, count: number, chance: number): ScriptItem | null => {
+    const id = at.firstOfTag?.(withNamespace(tag)) ?? null
+    return id === null ? null : new ScriptItem(id, count, chance)
+  }
+  return (Array.isArray(value) ? value : [value]).map((v: unknown) => {
+    if (typeof v === 'string') {
+      const m = COUNTED.exec(v.trim())
+      if (!m) return v
+      if (m[2].startsWith('#')) return first(m[2].slice(1), m[1] ? Number(m[1]) : 1, 1) ?? v
+      const id = withNamespace(m[2])
+      if (!onlyFluid(id, at)) return v
+      return m[1] ? new ScriptFluid(EMPTY_FLUID) : new ScriptFluid(id, BUCKET_2101)
+    }
+    if (v instanceof ScriptItem) return v.id.startsWith('#') ? (first(v.id.slice(1), v.count, v.chance) ?? v) : v
+    if (unreadableObject(v)) return new ScriptFluid(EMPTY_FLUID)
+    return isObject(v) && !(v instanceof ScriptFluid) && 'chance' in v ? { ...v, chance: undefined } : v
+  })
+}
+
+/** 空の液体を持つか（KubeJS 6。Create が読まない） */
+export function hasEmptyFluid(ids: readonly string[]): boolean {
+  return ids.includes(EMPTY_FLUID)
 }
 
 /**

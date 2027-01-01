@@ -3,7 +3,7 @@
 // エラーはイベントの残りを飛ばすので、1つの場合を1つのファイルにする。エラーになる場合は、後ろに AFTER を置き、飛ばされたことを見る。
 
 /** KubeJS の版の系統（TP-KJS-CREATE-VERSION） */
-export type ScriptLine = '1802' | '2101'
+export type ScriptLine = '1802' | '2001' | '2101'
 
 /** 同じイベントの後ろに置くレシピ。前でエラーになれば足されない */
 const after = (line: ScriptLine, name: string) =>
@@ -212,10 +212,69 @@ const CASES_2101: Readonly<Record<string, string>> = {
     e.custom({ type: 'create:milling', ingredients: [{ item: 'minecraft:dirt' }], results: [{ id: 'minecraft:diamond' }] }).id('check:call/custom')`,
 }
 
+/** kubejs-create 2001 の書き方。2101 と同じ場合を使い、確率の付け方と、JSON のできる物の書き方だけを替える */
+const CASES_2001: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(
+    Object.entries(CASES_2101).map(([name, body]) => [
+      name,
+      body
+        .replaceAll(/CreateItem\.of\(('[^']+'), ([\d.]+)\)/g, 'Item.of($1).withChance($2)')
+        .replaceAll(/results: \[\{ id: /g, 'results: [{ item: '),
+    ]),
+  ),
+  'call/crushing_2001': `e.recipes.create.crushing([Item.of('2x minecraft:diamond').withChance(5), Item.of('minecraft:emerald').withChance(0.25), { item: 'minecraft:stick', count: 2, chance: 0.5 }], '#minecraft:planks').id('check:call/crushing_2001')`,
+  // JSON の液体（TP-KJS-FLUIDS）
+  'json/fluid': `e.custom({ type: 'create:mixing', ingredients: [{ item: 'minecraft:dirt' }, { fluid: 'minecraft:water', amount: 250 }], results: [{ item: 'minecraft:diamond' }] }).id('check:json/fluid')`,
+  'json/fluid_nbt': `e.custom({ type: 'create:mixing', ingredients: [{ item: 'minecraft:dirt' }, { fluid: 'minecraft:water', nbt: {}, amount: 250 }], results: [{ item: 'minecraft:diamond' }] }).id('check:json/fluid_nbt')`,
+  'json/fluid_tag': `e.custom({ type: 'create:mixing', ingredients: [{ item: 'minecraft:dirt' }, { fluidTag: 'minecraft:water', amount: 250 }], results: [{ item: 'minecraft:diamond' }] }).id('check:json/fluid_tag')`,
+  'json/fluid_to_json': `e.custom({ type: 'create:mixing', ingredients: [{ item: 'minecraft:dirt' }, Fluid.of('minecraft:water', 250).toJson()], results: [{ item: 'minecraft:diamond' }] }).id('check:json/fluid_to_json')`,
+  'json/fluid_result': `e.custom({ type: 'create:mixing', ingredients: [{ item: 'minecraft:dirt' }], results: [{ fluid: 'minecraft:lava', amount: 250 }] }).id('check:json/fluid_result')`,
+  'json/fluid_result_of': `e.custom({ type: 'create:mixing', ingredients: [{ item: 'minecraft:dirt' }], results: [Fluid.of('minecraft:lava', 250)] }).id('check:json/fluid_result_of')`,
+  'json/one_argument': `e.recipes.create.filling({ ingredients: [{ item: 'minecraft:dirt' }, { fluid: 'minecraft:water', amount: 250 }], results: [{ item: 'minecraft:diamond' }] }).id('check:json/one_argument')`,
+  // jar の液体のレシピを変える
+  'each/fluid_input': `e.replaceInput({ id: 'create:mixing/tea' }, '#minecraft:leaves', 'minecraft:stick')`,
+  'each/fluid_output': `e.replaceOutput({ id: 'create:filling/sweet_roll' }, 'create:sweet_roll', 'minecraft:stick')`,
+  'each/fluid_time': `e.forEachRecipe({ id: 'create:mixing/chocolate' }, r => r.processingTime(40))`,
+  // 引数の数と、値の書き方（TP-KJS-ITEMS）
+  'set/heated_argument': `e.recipes.create.mixing('minecraft:diamond', 'minecraft:dirt').heated(true).id('check:set/heated_argument')`,
+  'set/arguments': `
+    e.recipes.create.mixing('minecraft:diamond', 'minecraft:dirt', 50, 'heated').id('check:set/arguments_heat')
+    e.recipes.create.mixing('minecraft:diamond', 'minecraft:dirt', 50, 'Heated').id('check:set/arguments_case')
+    e.recipes.create.deploying('minecraft:diamond', ['minecraft:dirt', 'minecraft:stick'], 50, 'none', true).id('check:set/arguments_held')`,
+  'limit/fluid_input': `e.recipes.create.milling('minecraft:diamond', ['minecraft:dirt', Fluid.of('minecraft:lava', 10)]).id('check:limit/fluid_input')`,
+  'tag/result_tag': `e.recipes.create.milling('#minecraft:planks', 'minecraft:dirt').id('check:tag/result_tag')`,
+  'tag/result_id_object': `e.recipes.create.milling({ id: 'minecraft:stick' }, 'minecraft:dirt').id('check:tag/result_id_object')`,
+  'tag/input_id_object': `e.recipes.create.milling('minecraft:diamond', { id: 'minecraft:stick' }).id('check:tag/input_id_object')`,
+  'tag/fluid_tag': `e.recipes.create.mixing('minecraft:diamond', ['minecraft:dirt', { fluidTag: 'minecraft:water', amount: 250 }]).id('check:tag/fluid_tag')`,
+  'tag/regex_count': `e.recipes.create.mixing('minecraft:diamond', ['2x /minecraft:.*_planks/']).id('check:tag/regex_count')`,
+  'tag/regex_result': `e.recipes.create.milling('/minecraft:.*_planks/', 'minecraft:dirt').id('check:tag/regex_result')`,
+  'tag/regex_any': `e.recipes.create.milling('minecraft:diamond', [['/minecraft:.*_planks/', 'minecraft:dirt']]).id('check:tag/regex_any')`,
+  'tag/regex_smelting': `e.smelting('minecraft:diamond', '/minecraft:.*_planks/').id('check:tag/regex_smelting')`,
+  'tag/unknown_input': `e.recipes.create.milling('minecraft:diamond', 'minecraft:not_here').id('check:tag/unknown_input')`,
+  'tag/unknown_result': `e.recipes.create.milling('minecraft:not_here', 'minecraft:dirt').id('check:tag/unknown_result')`,
+  'tag/honey_result': `e.recipes.create.mixing('create:honey', 'minecraft:dirt').id('check:tag/honey_result')`,
+}
+const CASES: Readonly<Record<ScriptLine, Readonly<Record<string, string>>>> = { '1802': CASES_1802, '2001': CASES_2001, '2101': CASES_2101 }
+
 /** 試すスクリプト。server_scripts/ の下のパス → 文 */
 export function checkScripts(line: ScriptLine): Record<string, string> {
   const event = line === '1802' ? `onEvent('recipes', e => {` : `ServerEvents.recipes(e => {`
-  return Object.fromEntries(
-    Object.entries(line === '1802' ? CASES_1802 : CASES_2101).map(([name, body]) => [`${name.replace('/', '_')}.js`, `${event}\n${body}\n${after(line, name)}\n})\n`]),
+  const scripts = Object.fromEntries(
+    Object.entries(CASES[line]).map(([name, body]) => [`${name.replace('/', '_')}.js`, `${event}\n${guarded(line, `${body}\n${after(line, name)}`)}\n})\n`]),
   )
+  return line === '2001' ? { ...scripts, ...STOP_2001 } : scripts
+}
+
+/**
+ * 2001 はエラーのあと、同じイベントのほかのファイルも動かさない（TP-KJS-ERRORS）。1つの場合のエラーで残りが止まらないように、場合ごとに try で囲む。
+ * エラーのあとの文が動かないことは、囲んでも同じ。Java の例外は catch では止まらないので、finally の return で止める
+ */
+function guarded(line: ScriptLine, body: string): string {
+  return line === '2001' ? `try {\n${body}\n} catch (err) { return } finally { return }` : body
+}
+
+/** 2001 のエラーが、あとのファイルを止めることを見るもの。ほかのどれよりもあとに動かす */
+const STOP_2001: Readonly<Record<string, string>> = {
+  'stop_1.js': `// priority: -10\nServerEvents.recipes(e => {\n${after('2001', 'stop/before')}\n})\nServerEvents.recipes(e => {\n${after('2001', 'stop/error')}\nthrow new Error('check')\n})\nServerEvents.recipes(e => {\n${after('2001', 'stop/same_file')}\n})\n`,
+  'stop_2.js': `// priority: -20\nServerEvents.recipes(e => {\n${after('2001', 'stop/next_file')}\n})\n`,
 }

@@ -118,20 +118,28 @@ describe('データパックを探す', () => {
     ])
   })
 
-  it('[TP-RECIPE-DATAPACKS] OpenLoader のフォルダを読むのは Minecraft 1.21.1 と、Fabric の 1.18.2 のときだけ', () => {
+  it('[TP-RECIPE-DATAPACKS] OpenLoader のフォルダを読むのは Minecraft 1.21.1 と、Forge の 1.20.1、Fabric の 1.18.2 のときだけ', () => {
     const mod = { modId: 'openloader', name: 'OpenLoader', version: '19.0.0', jar: 'o.jar' }
     expect(openLoaderSupport([], '1.21.1')).toEqual({ read: false, note: null })
     expect(openLoaderSupport([mod], '1.21.1')).toEqual({ read: true, note: null })
     expect(openLoaderSupport([{ ...mod, loader: 'fabric' }], '1.18.2')).toEqual({ read: true, note: null })
     expect(openLoaderSupport([{ ...mod, loader: 'forge' }], '1.18.2').read).toBe(false)
-    expect(openLoaderSupport([mod], '1.20.1').note).toBe('OpenLoader 19.0.0（Minecraft 1.20.1）のフォルダは読まない（調べたのは 1.21.1 と、Fabric の 1.18.2 のもの）')
+    expect(openLoaderSupport([{ ...mod, loader: 'forge' }], '1.20.1')).toEqual({ read: true, note: null })
+    expect(openLoaderSupport([{ ...mod, loader: 'fabric' }], '1.20.1').note).toBe('OpenLoader 19.0.0（Minecraft 1.20.1）のフォルダは読まない（調べたのは 1.21.1 と、Forge の 1.20.1、Fabric の 1.18.2 のもの）')
     expect(openLoaderSupport([{ ...mod, version: null }], null).note).toBe(
-      'OpenLoader（Minecraft の版が分からない）のフォルダは読まない（調べたのは 1.21.1 と、Fabric の 1.18.2 のもの）',
+      'OpenLoader（Minecraft の版が分からない）のフォルダは読まない（調べたのは 1.21.1 と、Forge の 1.20.1、Fabric の 1.18.2 のもの）',
     )
   })
 })
 
 describe('データパックの順', () => {
+  it('[TP-RECIPE-DATAPACKS] 1.20.1 の新しいパックは、ワールドと OpenLoader を分けずに ID の順（#494）', () => {
+    const found = [at('file/w'), at('data/b.zip', 'openloader'), at('data/C.JAR', 'openloader')]
+    const ids = (minecraft: string) => orderDataPacks(found, null, false, minecraft).packs.map((p) => p.id)
+    expect(ids('1.20.1')).toEqual(['data/C.JAR', 'data/b.zip', 'file/w'])
+    expect(ids('1.18.2')).toEqual(['file/w', 'data/C.JAR', 'data/b.zip'])
+  })
+
   it('[TP-RECIPE-DATAPACKS] level.dat の使うパックの順。新しいパックはそのあとに、ワールド → OpenLoader の順で、それぞれ ID の順', () => {
     const found = [at('file/b'), at('file/a'), at('file/c'), at('openloader/datapacks/z', 'openloader'), at('openloader/datapacks/y', 'openloader')]
     // OpenLoader の ID はゲームでは絶対パス（Windows は \）

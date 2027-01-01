@@ -376,7 +376,7 @@ export class ModpackLoader {
         problems.push({ jar: `${SAVES_DIR}/${world}/level.dat`, message: `データパックの並びを読めませんでした（${errorText(e)}）` })
       }
     }
-    const ordered = orderDataPacks(found, level, summaries.some((s) => s.mods.length > 0) && packLoader(summaries.flatMap((s) => s.mods)) === null)
+    const ordered = orderDataPacks(found, level, summaries.some((s) => s.mods.length > 0) && packLoader(summaries.flatMap((s) => s.mods)) === null, minecraft)
     skipped.push(...ordered.skipped)
     const packs: LoadedDataPack[] = []
     let belowMods = 0
