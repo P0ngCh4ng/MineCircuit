@@ -194,7 +194,7 @@ describe('入れ物', () => {
     expect(contact(`${FD}basket`)).toMatchObject({ items: true, unhandled: expect.stringContaining('拾う') as string })
     expect(contact(`${FD}oak_cabinet`)).toEqual({ items: true, fluids: [], solid: [] })
     expect(contact(`${FD}stove`)).toMatchObject({ items: false })
-    expect(contact(`${FD}tatami`)).toBeNull()
+    expect(contact(`${FD}tatami`)).toEqual({ items: false, fluids: [], solid: [] })
     expect(table.block()).toBeNull()
   })
 

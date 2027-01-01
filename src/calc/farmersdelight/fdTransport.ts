@@ -2,18 +2,23 @@
 // 回るブロックはない。ファンネル・シュート・ホッパーから見た形だけを答える（FD-PORTS）。
 
 import type { BlockState } from '../../domain/blockState'
-import type { Direction } from '../../domain/direction'
+import { DIRECTIONS, type Direction } from '../../domain/direction'
+import { modContact } from '../modContact'
+import type { UncalculatedTable } from '../uncalculated'
 import { BASKET, COOKING_POT, CUTTING_BOARD, isCabinet, SKILLET, STOVE } from './fdBlocks'
 
 const NONE: readonly Direction[] = []
 const shape = (items: boolean) => ({ items, fluids: NONE, solid: NONE }) as const
 
+/** 置き換えられる、野生の草 */
+const WILD = /^(wild_|sandy_shrub$)/
+
 function contact(state: BlockState) {
   const id = state.id.toString()
   if (id === COOKING_POT) return { ...shape(true), unhandled: '調理鍋に入れた物の行き先と、できた料理の流れ。上から入れた物は材料、横から入れた物はよそう入れ物になり、料理は下から取り出せる（FD-POT-SIDES）' }
-  if (id === BASKET) return { ...shape(true), unhandled: 'かごが、向いている側に落ちた物を拾う動き（FD-BASKET）', keepsItems: true }
+  if (id === BASKET) return { ...shape(true), solid: DIRECTIONS.filter((d) => d !== state.properties.facing), unhandled: 'かごが、向いている側に落ちた物を拾う動き（FD-BASKET）', keepsItems: true }
   if (isCabinet(id)) return shape(true)
-  return [STOVE, SKILLET, CUTTING_BOARD].includes(id) ? shape(false) : null
+  return [STOVE, SKILLET, CUTTING_BOARD].includes(id) ? shape(false) : modContact(state, WILD.test(state.id.path) ? { replaceable: true } : null)
 }
 
 export const FARMERS_DELIGHT_TRANSPORT = {
@@ -21,3 +26,11 @@ export const FARMERS_DELIGHT_TRANSPORT = {
   passive: true,
   load: () => Promise.resolve({ notes: [] as readonly string[], block: () => null, contact }),
 } as const
+
+export const FARMERS_DELIGHT_UNCALCULATED: UncalculatedTable = {
+  namespace: 'farmersdelight',
+  blocks: [
+    { names: /^(budding_tomatoes|tomatoes|cabbages|onions|rice_crop|rice_upper_crop|(brown|red)_mushroom_colony)$/, reason: '作物の育つ速さ' },
+    { names: /^(organic_compost|rich_soil(_farmland)?)$/, reason: '堆肥と土が、作物を育てる・変わる速さ' },
+  ],
+}

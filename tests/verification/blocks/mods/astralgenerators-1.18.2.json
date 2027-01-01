@@ -1,0 +1,335 @@
+{
+  "source": "astralgenerators-2.0.0-alpha5.jar",
+  "namespace": "astralgenerators",
+  "blocks": {
+    "astralgenerators:advanced_energy_input_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:advanced_energy_input_hatch",
+      "solid": "dunswe"
+    },
+    "astralgenerators:advanced_energy_output_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:advanced_energy_output_hatch",
+      "solid": "dunswe"
+    },
+    "astralgenerators:advanced_fluid_input_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:advanced_fluid_input_hatch",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:advanced_fluid_output_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:advanced_fluid_output_hatch",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:advanced_input_bus": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:advanced_input_bus",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:advanced_machine_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:advanced_output_bus": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:advanced_output_bus",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:amalgamation_matrix_controller": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "astralgenerators:amalgamation_matrix_controller",
+      "solid": "dunswe"
+    },
+    "astralgenerators:assembler": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "astralgenerators:assembler",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:basic_energy_input_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:basic_energy_input_hatch",
+      "solid": "dunswe"
+    },
+    "astralgenerators:basic_energy_output_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:basic_energy_output_hatch",
+      "solid": "dunswe"
+    },
+    "astralgenerators:basic_fluid_input_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:basic_fluid_input_hatch",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:basic_fluid_output_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:basic_fluid_output_hatch",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:basic_input_bus": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:basic_input_bus",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:basic_machine_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:basic_output_bus": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:basic_output_bus",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:boiler_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:boiler_controller": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "astralgenerators:boiler_controller",
+      "solid": "dunswe"
+    },
+    "astralgenerators:calvar_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:calvar_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:electrum_resolith_relay": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:electrum_resolith_relay"
+    },
+    "astralgenerators:electrum_resolith_transceiver": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "astralgenerators:electrum_resolith_transceiver"
+    },
+    "astralgenerators:firebox_casing": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:high_magnetic_coil": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:industrial_composter_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:industrial_energy_input_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:industrial_energy_input_hatch",
+      "solid": "dunswe"
+    },
+    "astralgenerators:industrial_energy_output_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:industrial_energy_output_hatch",
+      "solid": "dunswe"
+    },
+    "astralgenerators:industrial_fluid_input_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:industrial_fluid_input_hatch",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:industrial_fluid_output_hatch": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:industrial_fluid_output_hatch",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:industrial_input_bus": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:industrial_input_bus",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:industrial_machine_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:industrial_output_bus": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:industrial_output_bus",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "astralgenerators:iron_resolith_relay": {
+      "properties": {},
+      "blockEntityId": "astralgenerators:iron_resolith_relay"
+    },
+    "astralgenerators:iron_resolith_transceiver": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "astralgenerators:iron_resolith_transceiver"
+    },
+    "astralgenerators:matrix_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:multiblock_projector": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "astralgenerators:multiblock_projector",
+      "solid": "dunswe"
+    },
+    "astralgenerators:pipe_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:steam_turbine_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:steam_turbine_controller": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "astralgenerators:steam_turbine_controller",
+      "solid": "dunswe"
+    },
+    "astralgenerators:steam_turbine_vent": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "astralgenerators:steam": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    }
+  }
+}

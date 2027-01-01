@@ -1,0 +1,121 @@
+{
+  "source": "reinforced-chests-2.2.0+1.18.jar",
+  "namespace": "reinfchest",
+  "blocks": {
+    "reinfchest:copper_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "reinfchest:copper_chest",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "reinfchest:diamond_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "reinfchest:diamond_chest",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "reinfchest:gold_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "reinfchest:gold_chest",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "reinfchest:iron_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "reinfchest:iron_chest",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "reinfchest:netherite_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "reinfchest:netherite_chest",
+      "ports": {
+        "item": "dunswe"
+      }
+    }
+  }
+}

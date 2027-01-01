@@ -102,6 +102,8 @@ export interface CreateAddonContact {
   readonly solid: readonly Direction[]
   /** 液体のブロックなら、その液体の ID。省略は液体のブロックでない */
   readonly fluidBlock?: string
+  /** 草など、液体のほかの置き換えられるブロックか。管の開いた口になる。省略は置き換えられない */
+  readonly replaceable?: boolean
   /** 計算で扱わない動き（画面に出す）。省略は、扱わない動きがない */
   readonly unhandled?: string
   /** 扱わない動きがあっても、入った物はそのまま持ち、取り出せるか。省略は、物の行き先も扱わない */

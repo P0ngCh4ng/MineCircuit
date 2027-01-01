@@ -17,7 +17,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 4
     },
     "techreborn:advanced_alloy_storage_block_slab": {
       "properties": {
@@ -121,7 +122,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:advanced_storage_unit": {
       "properties": {
@@ -140,7 +142,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:advanced_tank_unit": {
       "properties": {
@@ -160,7 +163,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:alarm": {
       "properties": {
@@ -196,7 +200,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 4
     },
     "techreborn:aluminum_storage_block_slab": {
       "properties": {
@@ -291,7 +296,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 4
     },
     "techreborn:auto_crafting_table": {
       "properties": {
@@ -310,7 +316,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 11
     },
     "techreborn:basic_machine_casing": {
       "properties": {},
@@ -338,7 +345,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:basic_storage_unit": {
       "properties": {
@@ -357,7 +365,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:basic_tank_unit": {
       "properties": {
@@ -377,7 +386,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:bauxite_ore": {
       "properties": {},
@@ -446,7 +456,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:block_placer": {
       "properties": {
@@ -465,7 +476,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:brass_storage_block_slab": {
       "properties": {
@@ -728,7 +740,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 6
     },
     "techreborn:chemical_reactor": {
       "properties": {
@@ -747,7 +760,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 4
     },
     "techreborn:chlorite": {
       "properties": {
@@ -865,7 +879,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:cinnabar_ore": {
       "properties": {},
@@ -911,7 +926,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:computer_cube": {
       "properties": {
@@ -1015,7 +1031,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:creative_storage_unit": {
       "properties": {
@@ -1034,7 +1051,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:creative_tank_unit": {
       "properties": {
@@ -1054,7 +1072,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:crude_storage_unit": {
       "properties": {
@@ -1073,7 +1092,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:deepslate_bauxite_ore": {
       "properties": {},
@@ -1164,7 +1184,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:diesel": {
       "properties": {
@@ -1206,7 +1227,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 7
     },
     "techreborn:dragon_egg_syphon": {
       "properties": {
@@ -1225,7 +1247,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:drain": {
       "properties": {
@@ -1245,7 +1268,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:electric_furnace": {
       "properties": {
@@ -1264,7 +1288,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:electrolyzed_water": {
       "properties": {
@@ -1380,7 +1405,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:extractor": {
       "properties": {
@@ -1399,7 +1425,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:fluid_replicator": {
       "properties": {
@@ -1419,7 +1446,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 4
     },
     "techreborn:fusion_coil": {
       "properties": {},
@@ -1442,7 +1470,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:galena_ore": {
       "properties": {},
@@ -1466,7 +1495,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:glassfiber_cable": {
       "properties": {
@@ -1584,7 +1614,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 7
     },
     "techreborn:grinder": {
       "properties": {
@@ -1603,7 +1634,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:helium3": {
       "properties": {
@@ -1689,7 +1721,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:hot_tungstensteel_storage_block_slab": {
       "properties": {
@@ -1820,7 +1853,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:hydrogen": {
       "properties": {
@@ -1862,7 +1896,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 5
     },
     "techreborn:industrial_blast_furnace": {
       "properties": {
@@ -1881,7 +1916,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 5
     },
     "techreborn:industrial_centrifuge": {
       "properties": {
@@ -1900,7 +1936,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 7
     },
     "techreborn:industrial_electrolyzer": {
       "properties": {
@@ -1919,7 +1956,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 7
     },
     "techreborn:industrial_grinder": {
       "properties": {
@@ -1939,7 +1977,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 8
     },
     "techreborn:industrial_machine_casing": {
       "properties": {},
@@ -1968,7 +2007,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 7
     },
     "techreborn:industrial_solar_panel": {
       "properties": {
@@ -1987,7 +2027,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:industrial_storage_unit": {
       "properties": {
@@ -2006,7 +2047,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:industrial_tank_unit": {
       "properties": {
@@ -2026,7 +2068,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:insulated_copper_cable": {
       "properties": {
@@ -2157,7 +2200,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:invar_storage_block_slab": {
       "properties": {
@@ -2484,7 +2528,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 4
     },
     "techreborn:iron_furnace": {
       "properties": {
@@ -2503,7 +2548,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:lamp_incandescent": {
       "properties": {
@@ -2523,7 +2569,8 @@
       "blockEntityId": "techreborn:lamp",
       "ports": {
         "item": "dunswe"
-      }
+      },
+      "slots": 0
     },
     "techreborn:lamp_led": {
       "properties": {
@@ -2543,7 +2590,8 @@
       "blockEntityId": "techreborn:lamp",
       "ports": {
         "item": "dunswe"
-      }
+      },
+      "slots": 0
     },
     "techreborn:lapotronic_su": {
       "properties": {
@@ -2560,7 +2608,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:lead_ore": {
       "properties": {},
@@ -2659,7 +2708,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:lithium": {
       "properties": {
@@ -2699,7 +2749,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:lsu_storage": {
       "properties": {},
@@ -2707,7 +2758,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:lv_transformer": {
       "properties": {
@@ -2724,7 +2776,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:matter_fabricator": {
       "properties": {
@@ -2743,7 +2796,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 12
     },
     "techreborn:medium_voltage_su": {
       "properties": {
@@ -2760,7 +2814,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:mercury": {
       "properties": {
@@ -2823,7 +2878,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:nickel_storage_block_slab": {
       "properties": {
@@ -3169,7 +3225,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:platinum_storage_block_slab": {
       "properties": {
@@ -3259,7 +3316,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:potassium": {
       "properties": {
@@ -3308,7 +3366,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:quantum_storage_unit": {
       "properties": {
@@ -3327,7 +3386,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:quantum_tank_unit": {
       "properties": {
@@ -3347,7 +3407,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:raw_iridium_storage_block_slab": {
       "properties": {
@@ -3746,7 +3807,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:red_garnet_storage_block_slab": {
       "properties": {
@@ -3949,7 +4011,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "d"
+      "solid": "d",
+      "slots": 0
     },
     "techreborn:rolling_machine": {
       "properties": {
@@ -3968,7 +4031,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 12
     },
     "techreborn:rubber_button": {
       "properties": {
@@ -4388,7 +4452,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:semi_fluid_generator": {
       "properties": {
@@ -4408,7 +4473,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:sheldonite_ore": {
       "properties": {},
@@ -4607,7 +4673,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 4
     },
     "techreborn:solid_fuel_generator": {
       "properties": {
@@ -4626,7 +4693,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:sphalerite_ore": {
       "properties": {},
@@ -4725,7 +4793,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 2
     },
     "techreborn:stripped_rubber_wood": {
       "properties": {
@@ -4839,7 +4908,8 @@
         "item": "dunswe",
         "fluid": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:tin_cable": {
       "properties": {
@@ -5231,7 +5301,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:vacuum_freezer": {
       "properties": {
@@ -5250,7 +5321,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:water_mill": {
       "properties": {
@@ -5269,7 +5341,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:wind_mill": {
       "properties": {
@@ -5288,7 +5361,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 0
     },
     "techreborn:wire_mill": {
       "properties": {
@@ -5307,7 +5381,8 @@
       "ports": {
         "item": "dunswe"
       },
-      "solid": "dunswe"
+      "solid": "dunswe",
+      "slots": 3
     },
     "techreborn:wolframium": {
       "properties": {

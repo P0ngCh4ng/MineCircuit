@@ -1,0 +1,2174 @@
+{
+  "source": "yttr 7.626+1.18.2",
+  "namespace": "yttr",
+  "blocks": {
+    "yttr:ash": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:aware_hopper": {
+      "properties": {
+        "blind": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "yttr:aware_hopper",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 28
+    },
+    "yttr:bedrock_smasher": {
+      "properties": {}
+    },
+    "yttr:black_void_glass_pane": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:black_void_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:bloque": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:bloque"
+    },
+    "yttr:bogged_high_note_block": {
+      "properties": {
+        "instrument": [
+          "banjo",
+          "basedrum",
+          "bass",
+          "bell",
+          "bit",
+          "chime",
+          "cow_bell",
+          "didgeridoo",
+          "flute",
+          "guitar",
+          "harp",
+          "hat",
+          "iron_xylophone",
+          "pling",
+          "snare",
+          "xylophone"
+        ],
+        "note": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "2",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:bogged_low_note_block": {
+      "properties": {
+        "instrument": [
+          "banjo",
+          "basedrum",
+          "bass",
+          "bell",
+          "bit",
+          "chime",
+          "cow_bell",
+          "didgeridoo",
+          "flute",
+          "guitar",
+          "harp",
+          "hat",
+          "iron_xylophone",
+          "pling",
+          "snare",
+          "xylophone"
+        ],
+        "note": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "2",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:bogged_note_block": {
+      "properties": {
+        "instrument": [
+          "banjo",
+          "basedrum",
+          "bass",
+          "bell",
+          "bit",
+          "chime",
+          "cow_bell",
+          "didgeridoo",
+          "flute",
+          "guitar",
+          "harp",
+          "hat",
+          "iron_xylophone",
+          "pling",
+          "snare",
+          "xylophone"
+        ],
+        "note": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "2",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:brookite_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:brookite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:cage_lamp": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "colorless",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "teal",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "inverted": [
+          "false",
+          "true"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:lamp"
+    },
+    "yttr:can_filler": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "yttr:can_filler",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 5
+    },
+    "yttr:centrifuge": {
+      "properties": {
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:centrifuge",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 6
+    },
+    "yttr:chute": {
+      "properties": {
+        "mode": [
+          "clogged",
+          "drop",
+          "levitate",
+          "levitate_clogged",
+          "levitate_drop",
+          "levitate_insert",
+          "pass",
+          "take"
+        ],
+        "plated": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:chute",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 1
+    },
+    "yttr:clamber_block": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "u"
+    },
+    "yttr:clear_void_glass_pane": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:clear_void_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:cleaved_block": {
+      "properties": {
+        "luminance": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:cleaved_block",
+      "solid": "dunswe"
+    },
+    "yttr:compressed_ultrapure_carbon_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:continuous_platform": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "immortal"
+        ],
+        "logged": [
+          "air",
+          "lava",
+          "void",
+          "water"
+        ],
+        "speedy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d,dunswe,d"
+    },
+    "yttr:core_lava": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      }
+    },
+    "yttr:cuprosteel_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:cuprosteel_plate": {
+      "properties": {
+        "axis": [
+          "x",
+          "z"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:deepslate_brookite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:deepslate_gadolinite": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:delicace": {
+      "properties": {
+        "stage": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ]
+      }
+    },
+    "yttr:delrene": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:diving_plate": {
+      "properties": {
+        "voidlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "u"
+    },
+    "yttr:dopper": {
+      "properties": {
+        "enabled": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "yttr:dopper",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 5
+    },
+    "yttr:dormant_void_geyser": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:dsu": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "forced",
+          "true"
+        ],
+        "x": [
+          "0",
+          "1"
+        ],
+        "y": [
+          "0",
+          "1"
+        ],
+        "z": [
+          "0",
+          "1"
+        ]
+      },
+      "blockEntityId": "yttr:dsu",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 45
+    },
+    "yttr:dust": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:dyed_project_table": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "yttr:project_table",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "yttr:encased_void_filter": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:eroded_bedrock": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:fixture": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "colorless",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "teal",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "inverted": [
+          "false",
+          "true"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:lamp"
+    },
+    "yttr:flopper": {
+      "properties": {
+        "enabled": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "yttr:flopper",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 5
+    },
+    "yttr:gadolinite": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:giant_cobblestone": {
+      "properties": {
+        "x": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "y": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "z": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:glassy_void_pane": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:glassy_void": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:gray_void_glass_pane": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:gray_void_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:heavy_yttrium_plate": {
+      "properties": {
+        "power": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      }
+    },
+    "yttr:high_note_block": {
+      "properties": {
+        "instrument": [
+          "banjo",
+          "basedrum",
+          "bass",
+          "bell",
+          "bit",
+          "chime",
+          "cow_bell",
+          "didgeridoo",
+          "flute",
+          "guitar",
+          "harp",
+          "hat",
+          "iron_xylophone",
+          "pling",
+          "snare",
+          "xylophone"
+        ],
+        "note": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "2",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:inred_and_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "inactive": [
+          "back",
+          "left",
+          "none",
+          "right"
+        ],
+        "mode": [
+          "bitwise",
+          "boolean"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:inred_and_gate"
+    },
+    "yttr:inred_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:inred_cable": {
+      "properties": {
+        "east": [
+          "connected",
+          "connected_up",
+          "disconnected"
+        ],
+        "north": [
+          "connected",
+          "connected_up",
+          "disconnected"
+        ],
+        "south": [
+          "connected",
+          "connected_up",
+          "disconnected"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "connected",
+          "connected_up",
+          "disconnected"
+        ]
+      }
+    },
+    "yttr:inred_demo_cycler": {
+      "properties": {},
+      "blockEntityId": "yttr:inred_demo_cycler",
+      "solid": "dunswe"
+    },
+    "yttr:inred_diode": {
+      "properties": {
+        "bit_0": [
+          "false",
+          "true"
+        ],
+        "bit_1": [
+          "false",
+          "true"
+        ],
+        "bit_2": [
+          "false",
+          "true"
+        ],
+        "bit_3": [
+          "false",
+          "true"
+        ],
+        "bit_4": [
+          "false",
+          "true"
+        ],
+        "bit_5": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:inred_diode"
+    },
+    "yttr:inred_encoder": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:inred_encoder"
+    },
+    "yttr:inred_not_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "mode": [
+          "bitwise",
+          "boolean"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:inred_not_gate"
+    },
+    "yttr:inred_oscillator": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:inred_oscillator"
+    },
+    "yttr:inred_scaffold": {
+      "properties": {
+        "bottom": [
+          "false",
+          "true"
+        ],
+        "distance": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "u"
+    },
+    "yttr:inred_shifter": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "selection": [
+          "left",
+          "right"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:inred_shifter"
+    },
+    "yttr:inred_transistor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:inred_transistor"
+    },
+    "yttr:inred_xor_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "mode": [
+          "bitwise",
+          "boolean"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:inred_xor_gate"
+    },
+    "yttr:ir_lazor_beam": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "replaceable": true
+    },
+    "yttr:ir_lazor_emitter": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:lamp": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "colorless",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "teal",
+          "white",
+          "yellow"
+        ],
+        "inverted": [
+          "false",
+          "true"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:lamp",
+      "solid": "dunswe"
+    },
+    "yttr:lazor_beam": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "colorless",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "teal",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:lazor_beam",
+      "replaceable": true
+    },
+    "yttr:lazor_emitter": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "colorless",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "teal",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:levitation_chamber": {
+      "properties": {
+        "obstruction": [
+          "chute",
+          "none",
+          "solid"
+        ]
+      },
+      "blockEntityId": "yttr:levitation_chamber",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "d",
+      "slots": 5
+    },
+    "yttr:light_yttrium_plate": {
+      "properties": {
+        "power": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      }
+    },
+    "yttr:low_note_block": {
+      "properties": {
+        "instrument": [
+          "banjo",
+          "basedrum",
+          "bass",
+          "bell",
+          "bit",
+          "chime",
+          "cow_bell",
+          "didgeridoo",
+          "flute",
+          "guitar",
+          "harp",
+          "hat",
+          "iron_xylophone",
+          "pling",
+          "snare",
+          "xylophone"
+        ],
+        "note": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "2",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:magtank": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "x": [
+          "0",
+          "1"
+        ],
+        "y": [
+          "0",
+          "1",
+          "2"
+        ],
+        "z": [
+          "0",
+          "1"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:magtube": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:neodymium_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "yttr:nethertuff": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:panel": {
+      "properties": {
+        "color": [
+          "black",
+          "blue",
+          "brown",
+          "colorless",
+          "cyan",
+          "gray",
+          "green",
+          "light_blue",
+          "light_gray",
+          "lime",
+          "magenta",
+          "orange",
+          "pink",
+          "purple",
+          "red",
+          "teal",
+          "white",
+          "yellow"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "inverted": [
+          "false",
+          "true"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:lamp"
+    },
+    "yttr:permanent_light_air": {
+      "properties": {},
+      "replaceable": true
+    },
+    "yttr:permanent_light_water": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "yttr:polished_obsidian_capstone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:polished_obsidian": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:polished_scorched_obsidian_capstone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:polished_scorched_obsidian_holster": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:polished_scorched_obsidian": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:power_meter": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "yttr:power_meter",
+      "solid": "d"
+    },
+    "yttr:project_table": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "yttr:project_table",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "yttr:pure_void": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      }
+    },
+    "yttr:rafter": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:raw_gadolinite_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:replicator": {
+      "properties": {},
+      "blockEntityId": "yttr:replicator",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 1
+    },
+    "yttr:root_of_continuity": {
+      "properties": {
+        "anchor": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:ruined_bedrock": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:ruined_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:ruined_cobblestone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:ruined_construct_rc_1": {
+      "properties": {
+        "inside": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:ruined_construct_rc_2": {
+      "properties": {
+        "inside": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:ruined_container": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:ruined_device_bc_1": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:ruined_device_bc_2": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:ruined_device_fo_1": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:ruined_device_gt_1": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:ruined_device_rp_1": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:ruined_frame": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,u,,,,,,,,,,,,,,,,w,,,,,,,,s,,,,n,,d,e,dunswe"
+    },
+    "yttr:ruined_lever": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:ruined_pipe": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,u,,,,,,,,,,,,,,,,w,,,,,,,,s,,,,n,,d,e,dunswe"
+    },
+    "yttr:ruined_tank": {
+      "properties": {}
+    },
+    "yttr:ruined_torch": {
+      "properties": {}
+    },
+    "yttr:ruined_tube": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": ",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,u,,,,,,,,,,,,,,,,w,,,,,,,,s,,,,n,,d,e,dunswe"
+    },
+    "yttr:ruined_wall_torch": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "yttr:scorched_crying_obsidian": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:scorched_obsidian": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:screeper_nest": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "yttr:screeper_nest",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 1
+    },
+    "yttr:silver_void_glass_pane": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:silver_void_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:skeletal_sorter": {
+      "properties": {
+        "engoggled": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "main_hand": [
+          "left",
+          "right"
+        ],
+        "muted": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:skeletal_sorter",
+      "solid": "u"
+    },
+    "yttr:soul_clamber_block": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "u"
+    },
+    "yttr:soul_planks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:specialty_bedrock": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:squeeze_leaves": {
+      "properties": {
+        "distance": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "persistent": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:squeeze_log": {
+      "properties": {
+        "alive": [
+          "false",
+          "true"
+        ],
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:squeeze_sapling": {
+      "properties": {
+        "stage": [
+          "0",
+          "1"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:squeezed_leaves": {
+      "properties": {
+        "distance": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "persistent": [
+          "false",
+          "true"
+        ],
+        "squeezing": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:squeezed_leaves",
+      "solid": "dunswe"
+    },
+    "yttr:ssd": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "yttr:ssd",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 8
+    },
+    "yttr:stripped_squeeze_log": {
+      "properties": {
+        "alive": [
+          "false",
+          "true"
+        ],
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:suit_station": {
+      "properties": {},
+      "blockEntityId": "yttr:suit_station",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 8
+    },
+    "yttr:table": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "u"
+    },
+    "yttr:temporary_light_air": {
+      "properties": {},
+      "replaceable": true
+    },
+    "yttr:temporary_light_water": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "yttr:transfungus_spores": {
+      "properties": {
+        "distance": [
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "replaceable": true
+    },
+    "yttr:transfungus": {
+      "properties": {}
+    },
+    "yttr:ultrapure_carbon_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:velresin": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "self",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "yttr:void_cauldron": {
+      "properties": {},
+      "blockEntityId": "yttr:void_cauldron",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 1
+    },
+    "yttr:void_filter": {
+      "properties": {
+        "independent": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "yttr:void_filter",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 9
+    },
+    "yttr:void_geyser": {
+      "properties": {},
+      "blockEntityId": "yttr:void_geyser",
+      "solid": "d"
+    },
+    "yttr:void": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "yttr:wasteland_dirt": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:wasteland_grass": {
+      "properties": {},
+      "replaceable": true
+    },
+    "yttr:wasteland_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "yttr:wasteland_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:white_void_glass_pane": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:white_void_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:yttrium_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "yttr:yttrium_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "yttr:yttrium_plating": {
+      "properties": {},
+      "solid": "dunswe"
+    }
+  }
+}

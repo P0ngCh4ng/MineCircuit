@@ -1,0 +1,54 @@
+{
+  "source": "trashcans-1.0.18-fabric-mc1.18.jar",
+  "namespace": "trashcans",
+  "blocks": {
+    "trashcans:energy_trash_can": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "trashcans:energy_trash_can_tile"
+    },
+    "trashcans:item_trash_can": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "trashcans:item_trash_can_tile",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 1
+    },
+    "trashcans:liquid_trash_can": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "trashcans:liquid_trash_can_tile",
+      "ports": {
+        "fluid": "dunswe"
+      }
+    },
+    "trashcans:ultimate_trash_can": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "trashcans:ultimate_trash_can_tile",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "slots": 1
+    }
+  }
+}

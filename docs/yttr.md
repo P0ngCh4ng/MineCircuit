@@ -27,7 +27,7 @@ Yttr 7.626+1.18.2（Fabric 1.18.2）の、機械・物を運ぶブロック・�
 ## 虚無のろ過器と大釜
 
 - `YT-VOID-FILTER` `void_filter` は、7.626+1.18.2 では動かない。置いて時間を進めても、物はできなかった。1.19.2 のソースでも、時間を進める処理が呼ばれていない。
-- `YT-VOID-CAULDRON` `void_cauldron` に入れた物は消える。
+- `YT-VOID-CAULDRON` `void_cauldron` に入れた物は消える。Create の物の通り道でも、消えるとして計算する。
 
 ## シュートと浮上室
 

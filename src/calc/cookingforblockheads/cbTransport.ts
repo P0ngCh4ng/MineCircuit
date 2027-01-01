@@ -18,7 +18,6 @@ export const COOKING_FOR_BLOCKHEADS_TRANSPORT = {
       /** 物の口があるのは入れ物とオーブンだけ。流しと牛乳に、液体の口はない（CB-MILK・CB-SINK） */
       contact: (state: BlockState) => {
         const name = state.id.path
-        if (name.endsWith('_kitchen_floor')) return null
         const base = { items: name === 'oven' || storageSlots(name, config) !== null, fluids: NONE, solid: NONE }
         return name === 'oven' ? { ...base, unhandled: 'オーブンに入れた物の行き先。材料は上から、燃料は横から入り、できた物は下から出る（CB-OVEN-PORTS）' } : base
       },

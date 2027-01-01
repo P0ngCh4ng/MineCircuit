@@ -276,6 +276,7 @@ const KINDS: Readonly<Record<string, (env: Env, b: YtBlock) => CalcSummaryItem[]
   ssd: storage(SSD_LIMITS.length, 'Inventory'),
   dsu: storage(DSU_SLOTS, 'Contents'),
   project_table: storage(TABLE_SLOTS, 'Inventory'),
+  dyed_project_table: storage(TABLE_SLOTS, 'Inventory'),
 }
 const NAMES: ReadonlySet<string> = new Set(Object.keys(KINDS))
 

@@ -35,12 +35,14 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 
 ## 物・液体の口
 
-`AD-CONTACT` 上の表のアドオンのブロックが、物・液体を出し入れするか、管の開いた口（create-throughput.md の `TP-PUMP-OPEN-END`）になるかは、アドオンごとの表で決める。
+`AD-CONTACT` 上の表のアドオンと、Create Astral のほかの Mod（AE2・TechReborn・Hephaestus など。一覧は `src/calc/builtinPlugins.ts` の `CREATE_TABLES`）のブロックが、物・液体を出し入れするか、管の開いた口（create-throughput.md の `TP-PUMP-OPEN-END`）になるかは、アドオンごとの表で決める。
 
 - 物の口がないブロックは、生データがあっても、物を受け取らない。
 - 液体の口がない面に管を向けたときは、Create のブロックと同じに決める。水浸しにでき、その面が固くなければ、開いた口。液体のブロックも開いた口。
 - 口はあるが、計算が使い道を扱わないブロックは、設計図にあれば、理由を仮定に載せる。
-- 口のある面・固い面・液体のブロックかは、全部のブロックの全部の状態を、サーバーに置いて読んだ（`scripts/gameCheck/blockDump.mjs`。2026-12-31）。一覧は `tests/verification/blocks/addons/`。
+- 口のある面・固い面・液体のブロックかは、全部のブロックの全部の状態を、サーバーに置いて読んだ（`scripts/gameCheck/blockDump.mjs`。2026-12-31）。一覧は `tests/verification/blocks/addons/`。ほかの Mod の一覧は `tests/verification/blocks/mods/`（2027-01-01。`modBlocks.test.ts` が比べる）。
+- 枠が 0 個の入れ物（太陽光パネル、AE2 の制御装置など）は、口があっても物が入らない。口がないのと同じに扱う。
+- 草など、置き換えられるブロックに管を向けると、開いた口になる。
 
 扱わない動き（画面に理由を出す）：
 

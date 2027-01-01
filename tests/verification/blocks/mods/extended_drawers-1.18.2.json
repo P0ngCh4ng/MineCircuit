@@ -1,0 +1,77 @@
+{
+  "source": "ExtendedDrawers-1.3.7+mc.1.18.2.jar",
+  "namespace": "extended_drawers",
+  "blocks": {
+    "extended_drawers:connector": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "extended_drawers:controller": {
+      "properties": {},
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "extended_drawers:double_drawer": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "extended_drawers:drawer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "extended_drawers:quad_drawer": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "extended_drawers:drawer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "extended_drawers:shadow_drawer": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "extended_drawers:shadow_drawer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "extended_drawers:single_drawer": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "extended_drawers:drawer",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    }
+  }
+}

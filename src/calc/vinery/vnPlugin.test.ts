@@ -187,6 +187,6 @@ describe('圧搾機と入れ物', () => {
     expect(contact(state('wine_press'))).toMatchObject({ items: true, unhandled: expect.stringContaining('VN-PORTS') })
     expect(contact(state('wine_rack_3'))).toMatchObject({ items: true })
     expect(contact(state('shelf'))).toMatchObject({ items: false })
-    expect([contact(state('chair')), block()]).toEqual([null, null])
+    expect([contact(state('chair')), block()]).toEqual([{ items: false, fluids: [], solid: [] }, null])
   })
 })

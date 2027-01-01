@@ -1,0 +1,1410 @@
+{
+  "source": "vinery-1.1.4.jar",
+  "namespace": "vinery",
+  "blocks": {
+    "vinery:aegis_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:apple_cider": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2"
+        ]
+      }
+    },
+    "vinery:apple_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "vinery:apple_jam": {
+      "properties": {
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:apple_juice": {
+      "properties": {}
+    },
+    "vinery:apple_pie": {
+      "properties": {
+        "cuts": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "vinery:apple_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:barrel": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "minecraft:barrel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "vinery:basket": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "vinery:big_table": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "part": [
+          "foot",
+          "head"
+        ]
+      }
+    },
+    "vinery:bolvar_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:chair": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "vinery:chenet_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2"
+        ]
+      }
+    },
+    "vinery:cherry_beam": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:cherry_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "vinery:cherry_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "vinery:cherry_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "hinge": [
+          "left",
+          "right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,w,n,n,w,w,s,s,w,w,n,n,w,w,s,s,s,s,w,w,s,s,e,e,s,s,w,w,s,s,e,e,n,n,e,e,n,n,w,w,n,n,e,e,n,n,w,w,e,e,s,s,e,e,n,n,e,e,s,s,e,e,n,n"
+    },
+    "vinery:cherry_fence_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_wall": [
+          "false",
+          "true"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "vinery:cherry_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "vinery:cherry_floorboard": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "vinery:cherry_jam": {
+      "properties": {
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:cherry_jar": {
+      "properties": {
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:cherry_leaves": {
+      "properties": {
+        "can_have_cherries": [
+          "false",
+          "true"
+        ],
+        "distance": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "has_cherries": [
+          "false",
+          "true"
+        ],
+        "persistent": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:cherry_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:cherry_planks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "vinery:cherry_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "vinery:cherry_sapling": {
+      "properties": {
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "vinery:cherry_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "minecraft:sign"
+    },
+    "vinery:cherry_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "vinery:cherry_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "vinery:cherry_trapdoor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,w,w,u,u,w,w,d,d,s,s,u,u,s,s,d,d,n,n,u,u,n,n,d,d,e,e,u,u,e,e"
+    },
+    "vinery:cherry_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "minecraft:sign"
+    },
+    "vinery:cherry_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:cherry_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:clark_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:coarse_dirt_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "variant": [
+          "0",
+          "1",
+          "2"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,d,dunswe,dunswe,dunswe,u,u,u"
+    },
+    "vinery:cooking_pot": {
+      "properties": {
+        "cooking": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "vinery:cooking_pot",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "vinery:crusty_bread": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "jam": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d"
+    },
+    "vinery:dirt_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "variant": [
+          "0",
+          "1",
+          "2"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,d,dunswe,dunswe,dunswe,u,u,u"
+    },
+    "vinery:fermentation_barrel": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "vinery:fermentation_barrel",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "vinery:flower_box_allium": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_azure_bluet": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_blue_orchid": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_cornflower": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_dandelion": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_lily_of_the_valley": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_orange_tulip": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_oxeye_daisy": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_pink_tulip": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_poppy": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_red_tulip": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_white_tulip": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box_whiter_rose": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_box": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "side": [
+          "bottom",
+          "center",
+          "top"
+        ]
+      }
+    },
+    "vinery:flower_pot": {
+      "properties": {
+        "content": [
+          "lilac",
+          "none",
+          "peony",
+          "rose_bush",
+          "sunflower"
+        ]
+      }
+    },
+    "vinery:grape_jam": {
+      "properties": {
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:grapevine_leaves": {
+      "properties": {
+        "distance": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "persistent": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:grapevine_pot": {
+      "properties": {
+        "stage": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ],
+        "storage": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "type": [
+          "red",
+          "white"
+        ]
+      },
+      "solid": "d"
+    },
+    "vinery:grapevine_stem": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4"
+        ],
+        "has_growth_leaves": [
+          "false",
+          "true"
+        ],
+        "type": [
+          "red",
+          "white"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "vinery:grass_slab": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ],
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "variant": [
+          "0",
+          "1",
+          "2"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,d,dunswe,dunswe,dunswe,u,u,u,d,d,d,dunswe,dunswe,dunswe,u,u,u"
+    },
+    "vinery:jellie_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:kelp_cider": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:king_danis_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "vinery:kitchen_sink": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "filled": [
+          "false",
+          "true"
+        ],
+        "has_faucet": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:loam_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "vinery:loam_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "vinery:loam": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "vinery:mellohi_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:noir_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:old_cherry_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:old_cherry_sapling": {
+      "properties": {
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "vinery:old_cherry_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:red_grape_bush": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:red_grape_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "vinery:red_grapejuice_wine_bottle": {
+      "properties": {}
+    },
+    "vinery:shelf": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "vinery:storage"
+    },
+    "vinery:solaris_wine": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:stackable_log": {
+      "properties": {
+        "fired": [
+          "false",
+          "true"
+        ],
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u,d,dunswe,u"
+    },
+    "vinery:storage_pot": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "minecraft:barrel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "d"
+    },
+    "vinery:stove": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:stripped_cherry_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:stripped_cherry_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:stripped_old_cherry_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:stripped_old_cherry_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "vinery:sweetberry_jam": {
+      "properties": {
+        "stack": [
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:table": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "u"
+    },
+    "vinery:white_grape_bush": {
+      "properties": {
+        "age": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      }
+    },
+    "vinery:white_grape_crate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "vinery:white_grapejuice_wine_bottle": {
+      "properties": {}
+    },
+    "vinery:window": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "part": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "vinery:wine_bottle": {
+      "properties": {}
+    },
+    "vinery:wine_box": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "vinery:storage"
+    },
+    "vinery:wine_press": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "vinery:wine_press",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "vinery:wine_rack_1": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "vinery:storage",
+      "solid": "dunswe"
+    },
+    "vinery:wine_rack_2": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "vinery:storage",
+      "solid": "dunswe"
+    },
+    "vinery:wine_rack_3": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "vinery:wine_rack_storage",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "vinery:wine_rack_5": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "vinery:wine_rack_storage",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "vinery:wood_fired_oven": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "vinery:wood_fired_oven",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    }
+  }
+}

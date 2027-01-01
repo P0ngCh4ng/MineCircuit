@@ -1,0 +1,49 @@
+{
+  "source": "packages-fabric-1.18.2-3.4.jar",
+  "namespace": "packages",
+  "blocks": {
+    "packages:package_maker": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "packages:package_maker",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 5
+    },
+    "packages:package": {
+      "properties": {
+        "facing": [
+          "down_east",
+          "down_north",
+          "down_south",
+          "down_west",
+          "east",
+          "north",
+          "south",
+          "up_east",
+          "up_north",
+          "up_south",
+          "up_west",
+          "west"
+        ]
+      },
+      "blockEntityId": "packages:package",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 8
+    }
+  }
+}

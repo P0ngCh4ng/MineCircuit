@@ -1,0 +1,4237 @@
+{
+  "source": "ad_astra 1.0.9（Fabric 1.18.2）",
+  "namespace": "ad_astra",
+  "blocks": {
+    "ad_astra:aeronos_cap": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:aeronos_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "minecraft:chest",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 27
+    },
+    "ad_astra:aeronos_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "hinge": [
+          "left",
+          "right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,w,n,n,w,w,s,s,w,w,n,n,w,w,s,s,s,s,w,w,s,s,e,e,s,s,w,w,s,s,e,e,n,n,e,e,n,n,w,w,n,n,e,e,n,n,w,w,e,e,s,s,e,e,n,n,e,e,s,s,e,e,n,n"
+    },
+    "ad_astra:aeronos_fence_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_wall": [
+          "false",
+          "true"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:aeronos_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:aeronos_ladder": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,s,n,e"
+    },
+    "ad_astra:aeronos_mushroom": {
+      "properties": {}
+    },
+    "ad_astra:aeronos_planks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:aeronos_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:aeronos_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:aeronos_stem": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:aeronos_trapdoor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,w,w,u,u,w,w,d,d,s,s,u,u,s,s,d,d,n,n,u,u,n,n,d,d,e,e,u,u,e,e"
+    },
+    "ad_astra:airlock": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "location": [
+          "bottom",
+          "bottom_left",
+          "bottom_right",
+          "center",
+          "left",
+          "right",
+          "top",
+          "top_left",
+          "top_right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:sliding_door"
+    },
+    "ad_astra:black_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:blue_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:brown_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:calorite_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:calorite_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:calorite_plating_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:calorite_plating_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:calorite_plating_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:calorite_plating_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:calorite_plating": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:calorite_sliding_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "location": [
+          "bottom",
+          "bottom_left",
+          "bottom_right",
+          "center",
+          "left",
+          "right",
+          "top",
+          "top_left",
+          "top_right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:sliding_door"
+    },
+    "ad_astra:cheese_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:chiseled_glacio_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:chiseled_glacio_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:chiseled_glacio_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:chiseled_mars_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:chiseled_mars_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:chiseled_mars_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:chiseled_mercury_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:chiseled_mercury_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:chiseled_mercury_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:chiseled_moon_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:chiseled_moon_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:chiseled_moon_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:chiseled_permafrost_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:chiseled_permafrost_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:chiseled_permafrost_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:chiseled_venus_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:chiseled_venus_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:chiseled_venus_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:coal_generator": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:coal_generator_entity",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 1
+    },
+    "ad_astra:compressor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:compressor_entity",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 2
+    },
+    "ad_astra:conglomerate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:cracked_glacio_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:cracked_mars_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:cracked_mercury_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:cracked_moon_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:cracked_permafrost_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:cracked_venus_sandstone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:cracked_venus_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:cryo_freezer": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:cryo_freezer_entity",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 3
+    },
+    "ad_astra:cryo_fuel": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "ad_astra:cyan_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:deepslate_calorite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:deepslate_desh_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:deepslate_ice_shard_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:deepslate_ostrum_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:desh_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:desh_cable": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:cable"
+    },
+    "ad_astra:desh_fluid_pipe": {
+      "properties": {
+        "down": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "east": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "north": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "south": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "up": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ]
+      },
+      "blockEntityId": "ad_astra:fluid_pipe"
+    },
+    "ad_astra:desh_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:desh_plating_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:desh_plating_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:desh_plating_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:desh_plating_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:desh_plating": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:desh_sliding_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "location": [
+          "bottom",
+          "bottom_left",
+          "bottom_right",
+          "center",
+          "left",
+          "right",
+          "top",
+          "top_left",
+          "top_right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:sliding_door"
+    },
+    "ad_astra:earth_globe": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:globe_entity"
+    },
+    "ad_astra:energizer": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "power": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:energizer_entity",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 1
+    },
+    "ad_astra:extinguished_lantern": {
+      "properties": {
+        "hanging": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:extinguished_torch": {
+      "properties": {}
+    },
+    "ad_astra:fuel_refinery": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:fuel_refinery_entity",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 4
+    },
+    "ad_astra:fuel": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "ad_astra:glacian_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:glacian_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "hinge": [
+          "left",
+          "right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,w,n,n,w,w,s,s,w,w,n,n,w,w,s,s,s,s,w,w,s,s,e,e,s,s,w,w,s,s,e,e,n,n,e,e,n,n,w,w,n,n,e,e,n,n,w,w,e,e,s,s,e,e,n,n,e,e,s,s,e,e,n,n"
+    },
+    "ad_astra:glacian_fence_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_wall": [
+          "false",
+          "true"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:glacian_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:glacian_fur": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glacian_leaves": {
+      "properties": {
+        "distance": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "persistent": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:glacian_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:glacian_planks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glacian_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:glacian_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "minecraft:sign"
+    },
+    "ad_astra:glacian_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:glacian_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:glacian_trapdoor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,w,w,u,u,w,w,d,d,s,s,u,u,s,s,d,d,n,n,u,u,n,n,d,d,e,e,u,u,e,e"
+    },
+    "ad_astra:glacian_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "minecraft:sign"
+    },
+    "ad_astra:glacio_coal_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glacio_cobblestone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:glacio_cobblestone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:glacio_cobblestone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glacio_copper_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glacio_globe": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:globe_entity"
+    },
+    "ad_astra:glacio_ice_shard_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glacio_iron_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glacio_lapis_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glacio_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:glacio_stone_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:glacio_stone_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:glacio_stone_brick_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ad_astra:glacio_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glacio_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:glacio_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:glacio_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:glowing_calorite_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:glowing_desh_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:glowing_iron_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:glowing_ostrum_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:glowing_steel_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:gray_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:green_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:infernal_spire_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:iron_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:iron_plating_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:iron_plating_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:iron_plating_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:iron_plating_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:iron_plating": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:iron_sliding_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "location": [
+          "bottom",
+          "bottom_left",
+          "bottom_right",
+          "center",
+          "left",
+          "right",
+          "top",
+          "top_left",
+          "top_right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:sliding_door"
+    },
+    "ad_astra:launch_pad": {
+      "properties": {
+        "location": [
+          "bottom",
+          "bottom_left",
+          "bottom_right",
+          "center",
+          "left",
+          "right",
+          "top",
+          "top_left",
+          "top_right"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d"
+    },
+    "ad_astra:light_blue_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:light_gray_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:lime_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:magenta_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:marked_iron_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:mars_cobblestone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:mars_cobblestone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:mars_cobblestone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mars_diamond_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mars_globe": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:globe_entity"
+    },
+    "ad_astra:mars_ice_shard_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mars_iron_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mars_ostrum_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mars_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:mars_sand": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mars_stone_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:mars_stone_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:mars_stone_brick_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ad_astra:mars_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mars_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:mars_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:mars_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mercury_cobblestone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:mercury_cobblestone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:mercury_cobblestone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mercury_globe": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:globe_entity"
+    },
+    "ad_astra:mercury_iron_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mercury_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:mercury_stone_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:mercury_stone_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:mercury_stone_brick_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ad_astra:mercury_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:mercury_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:mercury_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:mercury_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:moon_cheese_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:moon_cobblestone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:moon_cobblestone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:moon_cobblestone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:moon_desh_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:moon_globe": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:globe_entity"
+    },
+    "ad_astra:moon_ice_shard_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:moon_iron_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:moon_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:moon_sand": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:moon_stone_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:moon_stone_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:moon_stone_brick_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ad_astra:moon_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:moon_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:moon_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:moon_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:nasa_workbench": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:nasa_workbench_entity",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "du",
+      "slots": 15
+    },
+    "ad_astra:oil": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "ad_astra:orange_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:ostrum_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:ostrum_fluid_pipe": {
+      "properties": {
+        "down": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "east": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "north": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "south": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "up": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "extract",
+          "insert",
+          "none",
+          "normal"
+        ]
+      },
+      "blockEntityId": "ad_astra:fluid_pipe"
+    },
+    "ad_astra:ostrum_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:ostrum_plating_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:ostrum_plating_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:ostrum_plating_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:ostrum_plating_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:ostrum_plating": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:ostrum_sliding_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "location": [
+          "bottom",
+          "bottom_left",
+          "bottom_right",
+          "center",
+          "left",
+          "right",
+          "top",
+          "top_left",
+          "top_right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:sliding_door"
+    },
+    "ad_astra:oxygen_distributor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:oxygen_distributor_entity",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 2
+    },
+    "ad_astra:oxygen_loader": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:oxygen_loader_entity",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 4
+    },
+    "ad_astra:oxygen_sensor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:oxygen_sensor",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 0
+    },
+    "ad_astra:oxygen": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "ad_astra:permafrost_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:permafrost_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:permafrost_brick_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ad_astra:permafrost_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:permafrost_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:permafrost_tiles": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:permafrost": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:pink_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:polished_conglomerate": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:polished_glacio_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:polished_glacio_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:polished_glacio_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:polished_mars_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:polished_mars_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:polished_mars_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:polished_mercury_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:polished_mercury_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:polished_mercury_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:polished_moon_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:polished_moon_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:polished_moon_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:polished_permafrost_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:polished_permafrost_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:polished_permafrost": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:polished_venus_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:polished_venus_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:polished_venus_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:purple_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:raw_calorite_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:raw_desh_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:raw_ostrum_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:red_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:reinforced_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "location": [
+          "bottom",
+          "bottom_left",
+          "bottom_right",
+          "center",
+          "left",
+          "right",
+          "top",
+          "top_left",
+          "top_right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:sliding_door"
+    },
+    "ad_astra:sky_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:solar_panel": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:solar_panel_entity",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 0
+    },
+    "ad_astra:steel_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:steel_cable": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:cable"
+    },
+    "ad_astra:steel_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "hinge": [
+          "left",
+          "right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,w,n,n,w,w,s,s,w,w,n,n,w,w,s,s,s,s,w,w,s,s,e,e,s,s,w,w,s,s,e,e,n,n,e,e,n,n,w,w,n,n,e,e,n,n,w,w,e,e,s,s,e,e,n,n,e,e,s,s,e,e,n,n"
+    },
+    "ad_astra:steel_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:steel_plating_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:steel_plating_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:steel_plating_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:steel_plating_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:steel_plating": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:steel_sliding_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "location": [
+          "bottom",
+          "bottom_left",
+          "bottom_right",
+          "center",
+          "left",
+          "right",
+          "top",
+          "top_left",
+          "top_right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:sliding_door"
+    },
+    "ad_astra:steel_trapdoor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,w,w,u,u,w,w,d,d,s,s,u,u,s,s,d,d,n,n,u,u,n,n,d,d,e,e,u,u,e,e"
+    },
+    "ad_astra:stripped_glacian_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:strophar_cap": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:strophar_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "minecraft:chest",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 27
+    },
+    "ad_astra:strophar_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "hinge": [
+          "left",
+          "right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,w,n,n,w,w,s,s,w,w,n,n,w,w,s,s,s,s,w,w,s,s,e,e,s,s,w,w,s,s,e,e,n,n,e,e,n,n,w,w,n,n,e,e,n,n,w,w,e,e,s,s,e,e,n,n,e,e,s,s,e,e,n,n"
+    },
+    "ad_astra:strophar_fence_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_wall": [
+          "false",
+          "true"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:strophar_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "ad_astra:strophar_ladder": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,s,n,e"
+    },
+    "ad_astra:strophar_mushroom": {
+      "properties": {}
+    },
+    "ad_astra:strophar_planks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:strophar_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:strophar_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:strophar_stem": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:strophar_trapdoor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,w,w,u,u,w,w,d,d,s,s,u,u,s,s,d,d,n,n,u,u,n,n,d,d,e,e,u,u,e,e"
+    },
+    "ad_astra:vent": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_calorite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_coal_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_cobblestone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:venus_cobblestone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:venus_cobblestone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_diamond_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_globe": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:globe_entity"
+    },
+    "ad_astra:venus_gold_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_pillar": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_sandstone_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:venus_sandstone_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:venus_sandstone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_sandstone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_sand": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_stone_brick_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:venus_stone_brick_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:venus_stone_brick_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "ad_astra:venus_stone_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:venus_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "ad_astra:venus_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "ad_astra:venus_stone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "ad_astra:wall_extinguished_torch": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    },
+    "ad_astra:water_pump": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:water_pump_entity",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "slots": 0
+    },
+    "ad_astra:white_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    },
+    "ad_astra:yellow_flag": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "north_east",
+          "north_west",
+          "south",
+          "south_east",
+          "south_west",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "ad_astra:flag_entity"
+    }
+  }
+}
