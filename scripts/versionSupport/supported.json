@@ -897,6 +897,12 @@
       "needs": [
         "create"
       ],
+      "without": [
+        "kubejs",
+        "kubejs-create",
+        "ae2",
+        "techreborn"
+      ],
       "dirs": {
         "1.18.2": [
           "."
@@ -915,6 +921,10 @@
         "create",
         "kubejs",
         "kubejs_create"
+      ],
+      "without": [
+        "ae2",
+        "techreborn"
       ],
       "dirs": {
         "1.18.2": [
@@ -1031,6 +1041,11 @@
         "techreborn",
         "kubejs"
       ],
+      "settleTicks": {
+        "random": 6000,
+        "plants": 1200,
+        "fusion": 3000
+      },
       "dirs": {
         "1.18.2": [
           "power",

@@ -1,0 +1,73 @@
+name: Game check
+
+# 計算に関わる変更を含むプルリクエストで、画面なしの Minecraft サーバーを起動し、アプリの計算をゲームと比べる。
+# - 変わったファイルから、関係する比べ方だけを選ぶ（scripts/gameCheck/ciPlan.mjs）
+# - Actions の画面の「Run workflow」で、選んで動かせる
+# - Minecraft の利用規約には、このリポジトリの持ち主が同意した（2026-12-27）。ほかの人のフォークからは動かさない
+# - 取り寄せた jar・ワールド・報告は、保存も公開もしない。終わると消える
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: all か、scripts/versionSupport/supported.json の suites の名前（カンマ区切り）
+        default: all
+
+concurrency:
+  group: game-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+      - id: plan
+        env:
+          ONLY: ${{ inputs.only }}
+        shell: bash
+        run: |
+          if [ -n "$ONLY" ]; then
+            node scripts/gameCheck/ciPlan.mjs --only "$ONLY"
+          else
+            # プルリクエストでは、HEAD が main と合わせたコミット。1つ目の親が main
+            git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD | node scripts/gameCheck/ciPlan.mjs
+          fi
+
+  compare:
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    name: ${{ matrix.job.title }}（${{ matrix.job.minecraft }}）
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - env:
+          JOB: ${{ toJSON(matrix.job) }}
+          # GitHub の機械は遅いので、止めるまでの時間を延ばす
+          GAME_TIMEOUT_SCALE: '3'
+        shell: bash
+        run: |
+          export JAVA_17="$JAVA_HOME_17_X64/bin/java" JAVA_21="$JAVA_HOME_21_X64/bin/java"
+          node scripts/gameCheck/ciRun.mjs "$JOB" "$RUNNER_TEMP/game-check"

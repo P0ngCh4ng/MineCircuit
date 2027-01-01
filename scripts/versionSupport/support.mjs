@@ -10,9 +10,10 @@
 // --minecraft <版>・--loader <fabric か neoforge>：同じ番号の版がいくつもあるとき
 // --folder <フォルダ>：Modrinth にない Modpack。mods/・config/・kubejs/ のあるフォルダ。読むだけで、変えない
 // --old <フォルダ>：確かめた版の jar が Modrinth にないとき、その jar を入れたフォルダ
-// --only <名前,名前>：比べ方をしぼる（supported.json の suites） / --without <ID,ID>：サーバーから外す Mod（Modpack だけ）
+// --only <名前,名前>：比べ方をしぼる（supported.json の suites） / --dir <フォルダ>：その中の 1 つだけを動かす（supported.json の dirs） / --without <ID,ID>：サーバーから外す Mod（Mod の版を渡したときは、servers.json の名前）
 // 違いがあると、確かめた版でも同じ試験台を動かし、この版だけの違いを分けて出す（中の before/）。
 // --against <作業用のフォルダ>：もう動かした結果を使う / --skip-before：動かさない
+// 遅い機械では、環境変数 GAME_TIMEOUT_SCALE で、止めるまでの時間を延ばす
 // --only-needed：サーバーに、比べるのに要る Mod だけを入れる / --jobs <数>：同時に動かすサーバーの数
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -35,7 +36,7 @@ const string = { type: 'string' }
 const flag = { type: 'boolean', default: false }
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
-  options: { minecraft: string, loader: string, folder: string, old: string, against: string, only: string, without: string, jobs: string, 'accept-eula': flag, 'only-needed': flag, 'skip-before': flag },
+  options: { minecraft: string, loader: string, folder: string, old: string, against: string, only: string, dir: string, without: string, jobs: string, 'accept-eula': flag, 'only-needed': flag, 'skip-before': flag },
 })
 if (positionals.length !== 2) {
   console.error('使い方: node scripts/versionSupport/support.mjs "<Mod か Modpack の名前と版>" <作業用のフォルダ> [--accept-eula]')
@@ -142,7 +143,7 @@ async function prepareServer(t, suiteNames) {
     const [id] = t.jars.keys()
     const own = MODS[id]?.modrinth ?? []
     const support = ['fabric-api', 'kubejs', 'kubejs-create', 'open-loader']
-    for (const [slug, v] of Object.entries(base?.mods ?? {})) if (!own.includes(slug) && (!opt['only-needed'] || support.includes(slug))) profile.mods[slug] = v
+    for (const [slug, v] of Object.entries(base?.mods ?? {})) if (!own.includes(slug) && !split(opt.without).includes(slug) && (!opt['only-needed'] || support.includes(slug))) profile.mods[slug] = v
     profile.mods[t.modrinth.project] = t.modrinth.number
     // Modrinth に「要る Mod」として書かれていないもの
     for (const slug of new Set([id, ...suiteNames.flatMap((n) => SUITES[n].needs)].flatMap((x) => MODS[x]?.also ?? []))) profile.mods[slug] ??= null
@@ -285,7 +286,7 @@ async function runSuite({ name, dirs }, server, port, t, jobs) {
     const started = Date.now()
     const file = join(work, 'reports', `${label}.json`)
     rmSync(file, { force: true })
-    const r = await run('node', [`scripts/gameCheck/${suite.runner}`, server, join(rigs, dir), file], { GAME_PORT: String(port), GAME_TIMEOUT_SCALE: String(jobs), GAME_MEMORY: memory(t) }, join(logs, `${label}.log`))
+    const r = await run('node', [`scripts/gameCheck/${suite.runner}`, server, join(rigs, dir), file], { GAME_PORT: String(port), GAME_TIMEOUT_SCALE: String(jobs * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)), GAME_MEMORY: memory(t), ...(suite.settleTicks?.[dir] ? { SETTLE_TICKS: String(suite.settleTicks[dir]) } : {}) }, join(logs, `${label}.log`))
     const lines = r.text.split('\n').filter((l) => l.trim() && !/^(\s*[-–]|Picked up |\s{2})/.test(l))
     const status = r.code === 0 ? 'ok' : r.code === 1 ? 'differ' : 'failed'
     // 報告の形から違いを読めないときは、出力の行を使う
@@ -331,6 +332,7 @@ if (opt['accept-eula'] && names.length > 0) {
       say('サーバーを1度起動する')
       const installed = await bootWithout(s, t, dropped)
       suites = chooseSuites(SUITES, names, installed, t.minecraft, t.kind === 'pack')
+      if (opt.dir) suites = suites.map((x) => (x.dirs ? { ...x, dirs: x.dirs.filter((d) => d === opt.dir) } : x))
       const queue = suites.filter((x) => !x.skip)
       if (queue.length > 0) {
         for (const d of ['logs', 'reports']) mkdirSync(join(work, d), { recursive: true })

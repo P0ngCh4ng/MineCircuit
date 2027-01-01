@@ -570,6 +570,26 @@ node scripts/gameCheck/check.mjs <create-astral か atm10> "<作業用のフォ�
 
 ベルト（64 RPM）に丸石を落として位置を読むと、14 tick で 1.867 ブロック進んだ。2.67 ブロック/秒で、`TP-BELT-RATE` と一致する。これは手で動かした1回の測定で、スクリプトには入っていない。
 
+### プルリクエストで自動で比べる
+
+計算に関わる変更を含むプルリクエストを出すと、GitHub Actions（`.github/workflows/game-check.yml`）が画面なしのサーバーを起動し、関係する試験台をゲームと比べる。人が頼まなくても動く。
+
+- 動かす組は、変わったファイルから選ぶ（`scripts/gameCheck/ciPlan.mjs`）。組は `scripts/versionSupport/supported.json` の `suites`・Minecraft の版・試験台のフォルダごとに分け、同時に動かす。
+  - 試験台を書き出すテストか、ゲームと比べるスクリプトが読み込むファイルが変わると、その組を選ぶ。
+  - `src/calc/<Mod>/` が変わると、その Mod の組を選ぶ。Create が変わると、Create とつながる Mod の組も選ぶ。
+  - サーバーの用意の部分が変わると、全部の組を選ぶ。画面・書類・単体テストだけの変更では動かさない。
+- 違いがあるか、動かなかった組は、もう 1 回だけ動かす（`scripts/gameCheck/ciRun.mjs`）。2 回とも出た違いがあると失敗になる。1 回だけの違いは、失敗にせずに書く。
+- 理由の分かっている違いは `scripts/gameCheck/knownDifferences.json` に、違いの文の一部（`match`）と理由（`reason`）を書く。失敗にしない。理由を調べずに足さない。
+- 結果は、Actions の実行の画面の「Summary」に出る。全部の出力は、各ジョブのログにある。
+- 手で動かすときは、Actions の「Game check」の「Run workflow」。`only` に `all` か、組の名前をカンマ区切りで書く。
+- 取り寄せた jar・ワールド・報告は、保存も公開もしない。ジョブが終わると消える。キャッシュにも入れない。
+- フォークからのプルリクエストでは動かさない。Minecraft の利用規約に同意したのは、リポジトリの持ち主だけだから。
+
+自動では比べられないもの：
+
+- Modrinth から取れない Mod（Astral Generators・Reinforced Chests・Astral Additions・Vinery）。手で動かす。
+- 実物の Modpack の設定とスクリプト。下の「実物の Create Astral で比べる」の手順で動かす。
+
 ### タグとレシピの一覧をゲームと比べる
 
 アプリが Modpack から読んだタグとレシピの一覧を、画面なしのサーバーが読んだものと全部比べる。
