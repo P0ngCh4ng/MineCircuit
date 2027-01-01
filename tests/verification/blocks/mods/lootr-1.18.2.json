@@ -1,0 +1,128 @@
+{
+  "source": "lootr-1.18.2-0.3.28.65.jar",
+  "namespace": "lootr",
+  "blocks": {
+    "lootr:lootr_barrel": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "lootr:special_loot_barrel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "lootr:lootr_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "lootr:special_loot_chest",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 27
+    },
+    "lootr:lootr_inventory": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "lootr:special_loot_inventory",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 27
+    },
+    "lootr:lootr_shulker": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "lootr:special_loot_shulker",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 27
+    },
+    "lootr:lootr_trapped_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "left",
+          "right",
+          "single"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "lootr:special_trapped_loot_chest",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 27
+    },
+    "lootr:trophy": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      }
+    }
+  }
+}

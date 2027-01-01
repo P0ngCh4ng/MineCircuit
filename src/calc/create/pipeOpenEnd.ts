@@ -153,7 +153,7 @@ export function isOpenEndBlock(
   if (state.properties.honey_level !== undefined || (vanilla && CAULDRONS[cauldrons].has(state.id.path))) return true
   // 面が固ければ開いた口でない。扇風機を通すブロックは固さを見ない
   if ((contact?.solid ?? solidFaces(state, tags, version)).includes(side) && !tags.block('create:fan_transparent', id)) return false
-  return contact?.fluidBlock !== undefined || replaceable(state, tags) || state.properties.waterlogged !== undefined
+  return contact?.fluidBlock !== undefined || contact?.replaceable === true || replaceable(state, tags) || state.properties.waterlogged !== undefined
 }
 
 const WATER = 'minecraft:water'
@@ -213,7 +213,7 @@ export function openEndIntake(state: BlockState | null, fluid: string, options: 
   const { version, tags } = options
   const waterlog = state !== null && state.properties.waterlogged !== undefined
   const own = options.contact?.fluidBlock
-  if (state !== null && !waterlog && own === undefined && !replaceable(state, tags)) return NONE
+  if (state !== null && !waterlog && own === undefined && !options.contact?.replaceable && !replaceable(state, tags)) return NONE
   // 形のない液体は置かずに消える。どれも開いた口の効き目を持つので、1回に 1 mB（Fabric は 81 droplet）
   if (NO_BLOCK_FLUIDS[version].has(f)) return { perTick: 1, notes: MILK.has(f) ? [MILK_NOTE] : [] }
   const here = state ? fluidIn(state, tags, own) : null

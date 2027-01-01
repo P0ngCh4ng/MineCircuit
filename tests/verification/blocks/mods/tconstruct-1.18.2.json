@@ -1,0 +1,6246 @@
+{
+  "source": "Hephaestus-1.18.2-3.5.2.312.jar",
+  "namespace": "tconstruct",
+  "blocks": {
+    "tconstruct:amethyst_bronze_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:beetroot_soup_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:black_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:black_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:blaze_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:blaze_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:blazewood_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:blazewood_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:blazewood": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:blazing_blood_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:blood_cake": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    "tconstruct:blood_congealed_slime": {
+      "properties": {}
+    },
+    "tconstruct:blood_earth_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:blood_ender_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:blood_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:blood_ichor_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:blood_sky_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:blood_slime_fern": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:blood_slime_leaves": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:blood_slime_sapling": {
+      "properties": {}
+    },
+    "tconstruct:blood_slime_tall_grass": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:blood_slime": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:blood_vanilla_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:bloodshroom_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:bloodshroom_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "hinge": [
+          "left",
+          "right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,w,n,n,w,w,s,s,w,w,n,n,w,w,s,s,s,s,w,w,s,s,e,e,s,s,w,w,s,s,e,e,n,n,e,e,n,n,w,w,n,n,e,e,n,n,w,w,e,e,s,s,e,e,n,n,e,e,s,s,e,e,n,n"
+    },
+    "tconstruct:bloodshroom_fence_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_wall": [
+          "false",
+          "true"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:bloodshroom_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:bloodshroom_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:bloodshroom_planks_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:bloodshroom_planks_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:bloodshroom_planks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:bloodshroom_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:bloodshroom_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mantle:sign"
+    },
+    "tconstruct:bloodshroom_trapdoor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,w,w,u,u,w,w,d,d,s,s,u,u,s,s,d,d,n,n,u,u,n,n,d,d,e,e,u,u,e,e"
+    },
+    "tconstruct:bloodshroom_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mantle:sign"
+    },
+    "tconstruct:bloodshroom_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:blue_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:blue_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:brown_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:brown_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:budding_earth_slime_crystal": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:budding_ender_slime_crystal": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:budding_ichor_slime_crystal": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:budding_sky_slime_crystal": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:cast_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:cast_chest",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "u",
+      "slots": 256
+    },
+    "tconstruct:cave_spider_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:cave_spider_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:chiseled_scorched_bricks": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:clear_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:clear_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:clear_tinted_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:cobalt_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:cobalt_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:cobalt_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:copper_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:crafting_station": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:crafting_station",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "u",
+      "slots": 9
+    },
+    "tconstruct:cyan_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:cyan_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:drowned_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:drowned_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:earth_cake": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    "tconstruct:earth_congealed_slime": {
+      "properties": {}
+    },
+    "tconstruct:earth_earth_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:earth_ender_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:earth_ichor_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:earth_sky_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:earth_slime_crystal_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:earth_slime_crystal_cluster": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:earth_slime_dirt": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:earth_slime_fern": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:earth_slime_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:earth_slime_leaves": {
+      "properties": {
+        "distance": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "persistent": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:earth_slime_sapling": {
+      "properties": {
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "tconstruct:earth_slime_tall_grass": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:earth_vanilla_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:ender_cake": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    "tconstruct:ender_congealed_slime": {
+      "properties": {}
+    },
+    "tconstruct:ender_earth_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:ender_ender_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:ender_ichor_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:ender_sky_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:ender_slime_crystal_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ender_slime_crystal_cluster": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:ender_slime_dirt": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ender_slime_fern": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:ender_slime_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:ender_slime_leaves": {
+      "properties": {
+        "distance": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "persistent": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:ender_slime_sapling": {
+      "properties": {
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "tconstruct:ender_slime_tall_grass": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:ender_slime_vine": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "stage": [
+          "end",
+          "middle",
+          "start"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:ender_slime": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ender_vanilla_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:enderman_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:enderman_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:exposed_copper_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:foundry_controller": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:foundry",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 0
+    },
+    "tconstruct:glow": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:gold_bars": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:gold_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:gray_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:gray_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:green_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:green_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:greenheart_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:greenheart_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "hinge": [
+          "left",
+          "right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,w,n,n,w,w,s,s,w,w,n,n,w,w,s,s,s,s,w,w,s,s,e,e,s,s,w,w,s,s,e,e,n,n,e,e,n,n,w,w,n,n,e,e,n,n,w,w,e,e,s,s,e,e,n,n,e,e,s,s,e,e,n,n"
+    },
+    "tconstruct:greenheart_fence_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_wall": [
+          "false",
+          "true"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:greenheart_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:greenheart_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:greenheart_planks_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:greenheart_planks_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:greenheart_planks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:greenheart_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:greenheart_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mantle:sign"
+    },
+    "tconstruct:greenheart_trapdoor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,w,w,u,u,w,w,d,d,s,s,u,u,s,s,d,d,n,n,u,u,n,n,d,d,e,e,u,u,e,e"
+    },
+    "tconstruct:greenheart_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mantle:sign"
+    },
+    "tconstruct:greenheart_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:grout": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:hepatizon_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:honey_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:husk_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:husk_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:ichor_congealed_slime": {
+      "properties": {}
+    },
+    "tconstruct:ichor_earth_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ichor_ender_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ichor_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:ichor_ichor_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ichor_sky_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ichor_slime_crystal_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ichor_slime_crystal_cluster": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:ichor_slime_dirt": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ichor_slime_fern": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:ichor_slime_leaves": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ichor_slime_sapling": {
+      "properties": {}
+    },
+    "tconstruct:ichor_slime_tall_grass": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:ichor_slime": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:ichor_vanilla_slime_grass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:iron_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:knightslime_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:large_earth_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:large_ender_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:large_ichor_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:large_sky_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:lavawood_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:lavawood_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:lavawood": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:light_blue_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:light_blue_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:light_gray_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:light_gray_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:lime_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:lime_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:liquid_soul_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:magenta_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:magenta_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:magma_cake": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    "tconstruct:magma_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:manyullyn_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:medium_earth_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:medium_ender_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:medium_ichor_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:medium_sky_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:molten_aluminum_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_amethyst_bronze_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_amethyst_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_brass_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_bronze_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_clay_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_cobalt_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_constantan_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_copper_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_debris_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_diamond_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_electrum_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_emerald_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_ender_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_enderium_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_glass_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_gold_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_hepatizon_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_invar_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_iron_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_knightslime_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_lead_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_lumium_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_manyullyn_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_netherite_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_nickel_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_obsidian_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_osmium_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_pewter_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_pig_iron_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_platinum_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_porcelain_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_quartz_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_queens_slime_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_refined_glowstone_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_refined_obsidian_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_rose_gold_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_signalum_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_silver_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_slimesteel_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_soulsteel_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_steel_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_tin_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_tungsten_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_uranium_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:molten_zinc_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:mud_bricks_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:mud_bricks_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:mud_bricks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:mushroom_stew_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:nahuatl_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:nahuatl_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:nahuatl_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:nahuatl": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:nether_grout": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:obsidian_pane": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:orange_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:orange_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:oxidized_copper_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:part_builder": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:part_builder",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "u",
+      "slots": 3
+    },
+    "tconstruct:part_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:part_chest",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "u",
+      "slots": 256
+    },
+    "tconstruct:pig_iron_block": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:piglin_brute_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:piglin_brute_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:piglin_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:piglin_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:pink_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:pink_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:polished_scorched_stone": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:punji": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "northeast": [
+          "false",
+          "true"
+        ],
+        "northwest": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:purple_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:purple_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:queens_slime_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:rabbit_stew_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:raw_cobalt_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:red_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:red_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:rose_gold_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_alloyer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:alloyer",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_anvil": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tinker_station",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 6
+    },
+    "tconstruct:scorched_basin": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:basin",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "slots": 2
+    },
+    "tconstruct:scorched_bricks_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:scorched_bricks_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:scorched_bricks_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:scorched_bricks": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_channel": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "in",
+          "none",
+          "out"
+        ],
+        "north": [
+          "in",
+          "none",
+          "out"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "in",
+          "none",
+          "out"
+        ],
+        "west": [
+          "in",
+          "none",
+          "out"
+        ]
+      },
+      "blockEntityId": "tconstruct:channel",
+      "ports": {
+        "fluid": "unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,usw,us,usw,uw,u,uw,usw,us,usw,usw,us,usw,uw,u,uw,usw,us,usw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,usw,us,usw,uw,u,uw,usw,us,usw,usw,us,usw,uw,u,uw,usw,us,usw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe"
+      }
+    },
+    "tconstruct:scorched_chute": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:chute",
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_drain": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:drain",
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_duct": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:duct",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 1
+    },
+    "tconstruct:scorched_faucet": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "tconstruct:faucet"
+    },
+    "tconstruct:scorched_fuel_gauge": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_fuel_tank": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:scorched_glass": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_ingot_gauge": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_ingot_tank": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_ladder": {
+      "properties": {
+        "bottom": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "nsw,nsw,swe,swe,nwe,nwe,nse,nse,dnsw,dnsw,dswe,dswe,dnwe,dnwe,dnse,dnse"
+    },
+    "tconstruct:scorched_lantern": {
+      "properties": {
+        "hanging": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:lantern",
+      "ports": {
+        "fluid": "dunswe"
+      }
+    },
+    "tconstruct:scorched_road_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:scorched_road_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:scorched_road": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_stone_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:scorched_stone": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:scorched_table": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:table",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "slots": 2
+    },
+    "tconstruct:seared_basin": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:basin",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "slots": 2
+    },
+    "tconstruct:seared_bricks_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:seared_bricks_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:seared_bricks_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "tconstruct:seared_bricks": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_channel": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "in",
+          "none",
+          "out"
+        ],
+        "north": [
+          "in",
+          "none",
+          "out"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "in",
+          "none",
+          "out"
+        ],
+        "west": [
+          "in",
+          "none",
+          "out"
+        ]
+      },
+      "blockEntityId": "tconstruct:channel",
+      "ports": {
+        "fluid": "unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,usw,us,usw,uw,u,uw,usw,us,usw,usw,us,usw,uw,u,uw,usw,us,usw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,usw,us,usw,uw,u,uw,usw,us,usw,usw,us,usw,uw,u,uw,usw,us,usw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unsw,uns,unsw,unw,un,unw,unsw,uns,unsw,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,uswe,use,uswe,uwe,ue,uwe,uswe,use,uswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe,unswe,unse,unswe,unwe,une,unwe,unswe,unse,unswe"
+      }
+    },
+    "tconstruct:seared_chute": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:chute",
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_cobble_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:seared_cobble_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:seared_cobble_wall": {
+      "properties": {
+        "east": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "north": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "south": [
+          "low",
+          "none",
+          "tall"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "low",
+          "none",
+          "tall"
+        ]
+      }
+    },
+    "tconstruct:seared_cobble": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_cracked_bricks": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_drain": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:drain",
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_duct": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:duct",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 1
+    },
+    "tconstruct:seared_fancy_bricks": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_faucet": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "tconstruct:faucet"
+    },
+    "tconstruct:seared_fuel_gauge": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_fuel_tank": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:seared_glass": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_heater": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:heater",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 1
+    },
+    "tconstruct:seared_ingot_gauge": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_ingot_tank": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_ladder": {
+      "properties": {
+        "bottom": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "nsw,nsw,swe,swe,nwe,nwe,nse,nse,dnsw,dnsw,dswe,dswe,dnwe,dnwe,dnse,dnse"
+    },
+    "tconstruct:seared_lantern": {
+      "properties": {
+        "hanging": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:lantern",
+      "ports": {
+        "fluid": "dunswe"
+      }
+    },
+    "tconstruct:seared_melter": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:melter",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 3
+    },
+    "tconstruct:seared_paver_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:seared_paver_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:seared_paver": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_stone_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:seared_stone_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:seared_stone_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:seared_stone": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:seared_table": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:table",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "slots": 2
+    },
+    "tconstruct:seared_triangle_bricks": {
+      "properties": {
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery_component",
+      "solid": "dunswe"
+    },
+    "tconstruct:silky_jewel_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:sky_cake": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    "tconstruct:sky_congealed_slime": {
+      "properties": {}
+    },
+    "tconstruct:sky_earth_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:sky_ender_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:sky_ichor_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:sky_sky_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:sky_slime_crystal_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:sky_slime_crystal_cluster": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:sky_slime_dirt": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:sky_slime_fern": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:sky_slime_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:sky_slime_leaves": {
+      "properties": {
+        "distance": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7"
+        ],
+        "persistent": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:sky_slime_sapling": {
+      "properties": {
+        "stage": [
+          "0",
+          "1"
+        ]
+      }
+    },
+    "tconstruct:sky_slime_tall_grass": {
+      "properties": {},
+      "replaceable": true
+    },
+    "tconstruct:sky_slime_vine": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "stage": [
+          "end",
+          "middle",
+          "start"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:sky_slime": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:sky_vanilla_slime_grass": {
+      "properties": {
+        "snowy": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:skyroot_button": {
+      "properties": {
+        "face": [
+          "ceiling",
+          "floor",
+          "wall"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:skyroot_door": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "lower",
+          "upper"
+        ],
+        "hinge": [
+          "left",
+          "right"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "w,w,n,n,w,w,s,s,w,w,n,n,w,w,s,s,s,s,w,w,s,s,e,e,s,s,w,w,s,s,e,e,n,n,e,e,n,n,w,w,n,n,e,e,n,n,w,w,e,e,s,s,e,e,n,n,e,e,s,s,e,e,n,n"
+    },
+    "tconstruct:skyroot_fence_gate": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_wall": [
+          "false",
+          "true"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:skyroot_fence": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:skyroot_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:skyroot_planks_slab": {
+      "properties": {
+        "type": [
+          "bottom",
+          "double",
+          "top"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,dunswe,u"
+    },
+    "tconstruct:skyroot_planks_stairs": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "shape": [
+          "inner_left",
+          "inner_right",
+          "outer_left",
+          "outer_right",
+          "straight"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "dne,dse,d,d,de,une,use,u,u,ue,dnw,dne,d,d,dn,unw,une,u,u,un,dse,dsw,d,d,ds,use,usw,u,u,us,dsw,dnw,d,d,dw,usw,unw,u,u,uw"
+    },
+    "tconstruct:skyroot_planks": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:skyroot_pressure_plate": {
+      "properties": {
+        "powered": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:skyroot_sign": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mantle:sign"
+    },
+    "tconstruct:skyroot_trapdoor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "half": [
+          "bottom",
+          "top"
+        ],
+        "open": [
+          "false",
+          "true"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "d,d,w,w,u,u,w,w,d,d,s,s,u,u,s,s,d,d,n,n,u,u,n,n,d,d,e,e,u,u,e,e"
+    },
+    "tconstruct:skyroot_wall_sign": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mantle:sign"
+    },
+    "tconstruct:skyroot_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:slimesteel_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:small_earth_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:small_ender_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:small_ichor_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:small_sky_slime_crystal_bud": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:smeltery_controller": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "in_structure": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:smeltery",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe",
+      "slots": 0
+    },
+    "tconstruct:soul_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:soul_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:soulsteel_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:spider_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:spider_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:stray_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:stray_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:stripped_bloodshroom_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:stripped_bloodshroom_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:stripped_greenheart_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:stripped_greenheart_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:stripped_skyroot_log": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:stripped_skyroot_wood": {
+      "properties": {
+        "axis": [
+          "x",
+          "y",
+          "z"
+        ]
+      },
+      "solid": "dunswe"
+    },
+    "tconstruct:tinker_station": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tinker_station",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "u",
+      "slots": 4
+    },
+    "tconstruct:tinkers_anvil": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:tinker_station",
+      "ports": {
+        "item": "dunswe"
+      },
+      "slots": 6
+    },
+    "tconstruct:tinkers_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "tconstruct:modifier_chest",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "u",
+      "slots": 64
+    },
+    "tconstruct:venom_fluid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "tconstruct:waxed_copper_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:waxed_exposed_copper_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:waxed_oxidized_copper_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:waxed_weathered_copper_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:weathered_copper_platform": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "solid": "du,duw,d,d,dus,dusw,d,d,dun,dunw,d,d,duns,dunsw,d,d,due,duwe,d,d,duse,duswe,d,d,dune,dunwe,d,d,dunse,dunswe,d,d,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,,u,u,,"
+    },
+    "tconstruct:white_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:white_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:yellow_clear_stained_glass_pane": {
+      "properties": {
+        "connected_down": [
+          "false",
+          "true"
+        ],
+        "connected_east": [
+          "false",
+          "true"
+        ],
+        "connected_north": [
+          "false",
+          "true"
+        ],
+        "connected_south": [
+          "false",
+          "true"
+        ],
+        "connected_up": [
+          "false",
+          "true"
+        ],
+        "connected_west": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "tconstruct:yellow_clear_stained_glass": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "tconstruct:zombified_piglin_head": {
+      "properties": {
+        "rotation": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    },
+    "tconstruct:zombified_piglin_wall_head": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "minecraft:skull"
+    }
+  }
+}

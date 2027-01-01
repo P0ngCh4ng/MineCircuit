@@ -148,7 +148,7 @@ describe('ほかのブロック', () => {
   it('[CB-OVEN-PORTS][CB-STORAGE] Create から見た形と、計算するかどうか', async () => {
     const t = await COOKING_FOR_BLOCKHEADS_TRANSPORT.load(null)
     const contact = (name: string) => t.contact(part(fresh(), A, name).toBlueprint().get(A)!)
-    expect([contact('oven'), contact('counter'), contact('sink'), contact('white_kitchen_floor'), t.block()]).toEqual([expect.objectContaining({ items: true, unhandled: expect.any(String) }), { items: true, fluids: [], solid: [] }, { items: false, fluids: [], solid: [] }, null, null])
+    expect([contact('oven'), contact('counter'), contact('sink'), contact('white_kitchen_floor'), t.block()]).toEqual([expect.objectContaining({ items: true, unhandled: expect.any(String) }), { items: true, fluids: [], solid: [] }, { items: false, fluids: [], solid: [] }, { items: false, fluids: [], solid: [] }, null])
     const plugin = cookingForBlockheadsPlugin()
     expect([plugin.supports(part(fresh(), A, 'sink').toBlueprint(), null), plugin.supports(fresh().place(A, STONE).toBlueprint(), null)]).toEqual([true, false])
   })
