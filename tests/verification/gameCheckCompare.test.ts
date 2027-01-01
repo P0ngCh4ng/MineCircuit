@@ -150,6 +150,8 @@ describe('ゲームの値との比較', () => {
       `{InputTanks: [{Level: {}, TankContent: {Variant: {fluid: "minecraft:water"}, Capacity: 81000L, Amount: 1L}}], OutputTanks: [{Level: {}, TankContent: {Variant: ${variant}, Amount: 1L}}, {TankContent: {Variant: {fluid: "minecraft:empty"}, Amount: 0L}}], id: "create:basin"}`
     expect(madeFluidsIn(fabric('{fluid: "minecraft:lava"}'))).toEqual(['液体 minecraft:lava'])
     expect(madeFluidsIn(fabric('{fluid: "create:potion", tag: {Bottle: "REGULAR", Potion: "minecraft:awkward"}}'))).toEqual(['液体 create:potion minecraft:awkward regular'])
+    // Forge 1.20.1
+    expect(madeFluidsIn('{OutputTanks: [{TankContent: {FluidName: "create:potion", Amount: 1000, Tag: {Bottle: "REGULAR", Potion: "minecraft:awkward"}}}], id: "create:basin"}')).toEqual(['液体 create:potion minecraft:awkward regular'])
     const potion = '{amount: 1000, components: {"create:potion_fluid_bottle_type": "splash", "minecraft:potion_contents": {potion: "minecraft:awkward"}}, id: "create:potion"}'
     expect(madeFluidsIn(`{OutputTanks: [{TankContent: {Fluid: ${potion}}}, {TankContent: {}}], id: "create:basin"}`)).toEqual(['液体 create:potion minecraft:awkward splash'])
     expect(madeFluidsIn('{OutputTanks: [{TankContent: {}}], id: "create:basin"}')).toEqual([])
@@ -204,6 +206,7 @@ describe('ゲームの値との比較', () => {
     const steam = (modern: boolean) => prepareCommands('stress-6-steam-engine', [0, 100, 0], modern).join('\n')
     expect(steam(true)).toContain('setblock 1 104 -2 create:creative_fluid_tank{Size:1,Height:1,TankContent:{Fluid:{id:"minecraft:water"')
     expect(steam(false)).toContain('TankContent:{Variant:{fluid:"minecraft:water"}')
+    expect(prepareCommands('stress-6-steam-engine', [0, 100, 0], false, 'forge').join()).toContain('TankContent:{FluidName:"minecraft:water",Amount:1000}')
     expect(prepareCommands('power-2-boiler-no-water', [0, 100, 0], true).join()).not.toContain('water')
     expect(prepareCommands('stress-1-belt', [0, 100, 0], true)).toEqual([])
   })

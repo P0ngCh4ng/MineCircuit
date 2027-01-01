@@ -25,6 +25,8 @@ export interface CreateRules {
   readonly cauldrons: CauldronRule
   /** リストフィルターの「NBT も比べる」（1.18.2 の `RespectNBT`）を見るか（TP-FILTER・TP-SMART-FLUID-PIPE）。0.5.1-g から */
   readonly listFilterNbt: boolean
+  /** 生データが `tag` のフィルターを、6.0（1.20.1）の決まりで読むか（TP-FILTER・TP-FILTER-ATTRIBUTE）。中の物のない一覧・属性の書き方・付呪のある物の比べ方が違う */
+  readonly sixTagFilters: boolean
   /** デプロイヤーと、扇風機の焼く・燻すが、`_manual_only` のレシピを使わないか（TP-RECIPE-MANUAL-ONLY）。0.5.1-g から */
   readonly skipsManualOnly: boolean
   /** 扇風機の焼くで、溶鉱炉のレシピ（`minecraft:blasting`）も `_manual_only` なら使わないか（TP-RECIPE-MANUAL-ONLY）。6.0 だけ。0.5.1 は、ほかを調べる版でも調べない */
@@ -35,8 +37,8 @@ export interface CreateRules {
   readonly ignoresRecipeFilter: boolean
 }
 
-const OLD_RULES: CreateRules = { cauldrons: 'any', listFilterNbt: false, skipsManualOnly: false, skipsManualBlasting: false, flatArmBelts: false, ignoresRecipeFilter: false }
-const NEW_RULES: CreateRules = { cauldrons: 'full', listFilterNbt: true, skipsManualOnly: true, skipsManualBlasting: true, flatArmBelts: true, ignoresRecipeFilter: true }
+const OLD_RULES: CreateRules = { cauldrons: 'any', listFilterNbt: false, sixTagFilters: false, skipsManualOnly: false, skipsManualBlasting: false, flatArmBelts: false, ignoresRecipeFilter: false }
+const NEW_RULES: CreateRules = { cauldrons: 'full', listFilterNbt: true, sixTagFilters: true, skipsManualOnly: true, skipsManualBlasting: true, flatArmBelts: true, ignoresRecipeFilter: true }
 
 /** 版だけで決めるとき（Modpack がないとき）の決まり。0.5.1 は、Create Astral の 0.5.1-f とみなす */
 export const CREATE_RULES: Readonly<Record<CreateVersion, CreateRules>> = { '0.5.1': OLD_RULES, '6.0': NEW_RULES }
@@ -45,12 +47,20 @@ export const CREATE_RULES: Readonly<Record<CreateVersion, CreateRules>> = { '0.5
 export function createRulesOf(bp: Blueprint, modVersion: string | null = null): CreateRules {
   const letter = /^0\.5\.1[-.]([a-z])(?![a-z])/.exec(modVersion ?? '')?.[1]
   if (letter === undefined || letter < 'g') return CREATE_RULES[createVersionOf(bp)]
-  const rules = { ...NEW_RULES, skipsManualBlasting: false }
+  const rules = { ...NEW_RULES, sixTagFilters: false, skipsManualBlasting: false }
   return letter === 'g' ? { ...rules, flatArmBelts: false, ignoresRecipeFilter: false } : rules
 }
 
 /** 1.21 の DataVersion */
 const DATA_VERSION_1_21 = 3953
+
+/**
+ * 組み立て工程の繰り返し（`loops`）を書いていないときの数（TP-SEQ-READ）。1.20.1 までは、Create の版によらず 5（コンストラクタの初期値）、
+ * 1.21.1 は 1（`optionalFieldOf("loops", 1)`）
+ */
+export function defaultLoopsOf(bp: Blueprint): number {
+  return bp.dataVersion < DATA_VERSION_1_21 ? 5 : 1
+}
 
 /**
  * 石臼が、できた物の枠がいっぱいでも止まらないか（TP-JAM-BYPRODUCT）。石臼は、枠の物の数が枠の上限と同じときだけ止まる。

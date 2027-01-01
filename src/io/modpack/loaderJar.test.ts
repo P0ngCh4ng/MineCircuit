@@ -29,6 +29,13 @@ describe('ローダーの jar を探す（#376）', () => {
     expect(await findLoaderJar(folder, files(), 'forge', '1.20.1')).toBe(forge('1.20.1-47.10.0'))
   })
 
+  it('Minecraft 1.20.1 の NeoForge の jar も探す（名前は forge。#494）', async () => {
+    const neo120 = 'libraries/net/neoforged/forge/1.20.1-47.1.106/forge-1.20.1-47.1.106-universal.jar'
+    expect(await findLoaderJar(files(neo120), files(), 'forge', '1.20.1')).toBe(neo120)
+    expect(await findLoaderJar(files(neo120, forge('1.20.1-47.4.0')), instance('forge-47.1.106'), 'forge', '1.20.1')).toBe(neo120)
+    expect(await findLoaderJar(files(neo120, forge('1.20.1-47.4.0')), files(), 'forge', '1.20.1')).toBe(forge('1.20.1-47.4.0'))
+  })
+
   it('jar がなければ null。Fabric では探さない', async () => {
     expect(await findLoaderJar(files('libraries/net/neoforged/neoforge/21.1.9/other.jar'), files(), 'neoforge', '1.21.1')).toBeNull()
     expect(await findLoaderJar(files(), files(), 'forge', '1.20.1')).toBeNull()

@@ -542,3 +542,63 @@ describe('NeoForge の data map の当てはめ（#333）', () => {
     expect(has([f({ remove: [{ key: '#mod:unknown', conditional: false }] })], false)).toBe(false)
   })
 })
+
+describe('1.20.1 の 6.0 の属性フィルター（#494）', () => {
+  const SIX: AttributeFacts = { ...createTags({ ...BOOK, itemTags: { ...BOOK.itemTags, 'forge:dyes/red': ['minecraft:red_dye', 'mod:crimson_paste'] } }), sixTagFilters: true }
+  const six = (attribute: string, fields: Record<string, NbtTag> = {}) => nbt.compound({ attributeId: nbt.string(attribute), ...fields, Inverted: nbt.byte(0) })
+  const item = (id: string, tag?: NbtCompound): FilterItem => ({ id, stack: nbt.compound({ id: nbt.string(id), Count: nbt.byte(1), ...(tag ? { tag } : {}) }) })
+  const pass = (entry: NbtCompound, of: string | FilterItem) => testAttributeFilter(legacy([entry]), of, SIX)
+  const YES = { pass: true, unknown: null }
+  const NO = { pass: false, unknown: null }
+
+  it('[TP-FILTER-ATTRIBUTE] attributeId と、属性ごとの項目を読む', () => {
+    const s = nbt.string
+    const sword = item('minecraft:iron_sword', nbt.compound({ Enchantments: nbt.list('compound', [nbt.compound({ id: s('minecraft:sharpness'), lvl: nbt.short(1) })]), display: nbt.compound({ Name: s('{"text":"Bob"}') }) }))
+    const book = item('minecraft:written_book', nbt.compound({ author: s('Bob'), generation: nbt.int(1) }))
+    const cases: readonly [NbtCompound, string | FilterItem, string | FilterItem][] = [
+      [six('create:placeable'), 'minecraft:stone', 'minecraft:stick'],
+      [six('create:in_tag', { tag: s('minecraft:logs') }), 'minecraft:oak_log', 'minecraft:stick'],
+      [six('create:added_by', { modId: s('create') }), 'create:shaft', 'minecraft:stick'],
+      [six('create:has_enchant', { enchantId: s('minecraft:sharpness') }), sword, item('minecraft:iron_sword')],
+      [six('create:has_name', { name: s('Bob') }), sword, item('minecraft:iron_sword')],
+      [six('create:book_author', { author: s('Bob') }), book, item('minecraft:written_book')],
+      [six('create:book_copy', { generation: nbt.int(1) }), book, item('minecraft:stick')],
+      [six('create:shulker_fill_level', { level: s('empty') }), item('minecraft:shulker_box'), item('minecraft:stick')],
+      [six('create:has_color', { color: nbt.int(14) }), 'mod:crimson_paste', 'minecraft:blue_wool'],
+      [six('create:has_fluid', { fluidId: s('minecraft:milk') }), 'minecraft:milk_bucket', 'minecraft:water_bucket'],
+      [six('create:equipable'), 'minecraft:iron_helmet', 'minecraft:red_carpet'],
+      [six('create:fluid_container'), 'minecraft:lava_bucket', 'minecraft:stick'],
+    ]
+    for (const [entry, yes, no] of cases) {
+      const name = (entry.value.get('attributeId') as { value: string }).value
+      if (typeof yes === 'string' && yes.startsWith('mod:')) expect(testAttributeFilter(legacy([entry]), yes, SIX)?.pass, name).toBe(true)
+      else expect(pass(entry, yes), name).toEqual(YES)
+      expect(pass(entry, no), name).toEqual(NO)
+    }
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] 0.5.1 の書き方も読む。名前が変わった色とシュルカーボックスは、新しい名前だけを読む', () => {
+    expect(pass(trait('PLACEABLE'), 'minecraft:stone')).toEqual(YES)
+    expect(pass(attr('has_color', { id: nbt.int(14) }), 'minecraft:red_wool')).toEqual(YES)
+    expect(pass(attr('shulker_fill_level', { id: nbt.string('empty') }), item('minecraft:shulker_box'))).toEqual(YES)
+    // 読めない属性は飛ばす。1つも残らなければ、属性フィルターそのものだけを通す（null）
+    for (const e of [attr('color', { id: nbt.int(14) }), attr('shulker_level', { id: nbt.string('empty') }), six('create:none'), nbt.compound({ Inverted: nbt.byte(0) })]) {
+      expect(pass(e, 'minecraft:red_wool')).toBeNull()
+    }
+    // 項目がなければ、どのタグにも入らない。Mod の物の液体は決まらない
+    expect(pass(six('create:in_tag'), 'minecraft:oak_log')).toEqual(NO)
+    expect(pass(six('create:has_fluid', { fluidId: nbt.string('minecraft:water') }), 'mod:can')?.unknown).toBe('has_fluid')
+    // ほかの Mod が足した属性は決まらない
+    expect(pass(six('mod:shiny'), 'minecraft:stone')).toEqual({ pass: true, unknown: 'mod:shiny' })
+  })
+
+  it('[TP-FILTER-ATTRIBUTE] added_by は getCreatorModId、最大のエンチャントは 1.18.2 の表になければ 1.21.1 の表', () => {
+    const by = (mod: string) => six('create:added_by', { modId: nbt.string(mod) })
+    expect(pass(by('alch'), item('minecraft:potion', nbt.compound({ Potion: nbt.string('alch:haste') })))).toEqual(YES)
+    expect(pass(by('minecraft'), item('minecraft:potion'))).toEqual(YES)
+    const boots = (id: string, lvl: number) => item('minecraft:iron_boots', nbt.compound({ Enchantments: nbt.list('compound', [nbt.compound({ id: nbt.string(id), lvl: nbt.short(lvl) })]) }))
+    expect(pass(six('create:max_enchanted'), boots('minecraft:swift_sneak', 3))).toEqual(YES)
+    expect(pass(six('create:max_enchanted'), boots('minecraft:swift_sneak', 2))).toEqual(NO)
+    expect(pass(six('create:max_enchanted'), boots('minecraft:none', 2))).toEqual(NO)
+  })
+})

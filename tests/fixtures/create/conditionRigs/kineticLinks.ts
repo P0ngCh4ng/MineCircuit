@@ -7,7 +7,7 @@ import type { Blueprint } from '../../../../src/domain/blueprint'
 import { nbt, type RawNbt } from '../../../../src/domain/nbt'
 import type { Vec3 } from '../../../../src/domain/vec3'
 import type { BlueprintFixture } from '../../blueprintFixture'
-import { controller, itemInput, motor, rig, type TestRig, W } from '../rigHelpers'
+import { controller, itemInput, motor, rig, RIG_DATA_VERSION, type TestRig, usesComponents, W } from '../rigHelpers'
 import { burner, mixer } from './processing'
 
 /** 列の間。となりの列の歯車やチェーンとつながらない幅 */
@@ -140,8 +140,14 @@ function mixerRig(): BlueprintFixture {
   return fx
 }
 
-const connections = (to: Vec3): RawNbt =>
-  nbt.compound({ id: nbt.string('create:chain_conveyor'), Connections: nbt.list('intArray', [nbt.intArray([...to])]) })
+/** 位置は、1.20.5 から int の配列、それより前は X・Y・Z */
+const connections = (to: Vec3, dataVersion: number): RawNbt =>
+  nbt.compound({
+    id: nbt.string('create:chain_conveyor'),
+    Connections: usesComponents(dataVersion)
+      ? nbt.list('intArray', [nbt.intArray([...to])])
+      : nbt.list('compound', [nbt.compound({ X: nbt.int(to[0]), Y: nbt.int(to[1]), Z: nbt.int(to[2]) })]),
+  })
 
 /** つながりのあるチェーンコンベア2台と、つながりのないとなりの1台（6.0 だけ） */
 const CONVEYORS: readonly { readonly x: number; readonly to: Vec3 | null; readonly label: string }[] = [
@@ -154,9 +160,9 @@ const CONVEYORS: readonly { readonly x: number; readonly to: Vec3 | null; readon
  * 片方の一覧だけにあるつながりは、ここで比べない。サーバーでは最初の tick に回転が伝わってから一覧が消えるので、
  * つながりがないまま、次に回転がつなぎ直されるまで回り続ける（docs/create-verification.md「見つかった違い」）
  */
-function conveyorRig(): BlueprintFixture {
+function conveyorRig(dataVersion = RIG_DATA_VERSION): BlueprintFixture {
   const fx = rig().size([15, 4, 5]).place([2, 0, 2], 'create:creative_motor', { facing: 'up' }, motor(16))
-  for (const { x, to } of CONVEYORS) fx.place([x, 1, 2], 'create:chain_conveyor', W, to ? connections(to) : undefined).place([x, 2, 2], 'create:shaft', { axis: 'y', ...W })
+  for (const { x, to } of CONVEYORS) fx.place([x, 1, 2], 'create:chain_conveyor', W, to ? connections(to, dataVersion) : undefined).place([x, 2, 2], 'create:shaft', { axis: 'y', ...W })
   return fx
 }
 

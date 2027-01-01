@@ -9,7 +9,7 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { unzipSync } from 'fflate'
 
 const PROFILES = JSON.parse(readFileSync(new URL('./servers.json', import.meta.url), 'utf8'))
@@ -97,18 +97,39 @@ async function installFabric(java, meta) {
   return ['-jar', 'fabric-server-launch.jar', 'nogui']
 }
 
-/**
- * NeoForge か Forge。版は、loaderVersion で始まる一番新しい物。
- * 1.20.1 の Forge は、NeoForged が配る同じ系統の版（net.neoforged:forge。Forge 47.1 の Mod がそのまま動く）を使う。ほかの版の Forge は、Forge の配布元から取る
- */
+/** インストーラーが使う部品を、先に並べて取る。Forge の配布元は応答が遅く、インストーラーに任せると時間切れで失敗する */
+async function libraries(installer) {
+  const zip = unzipSync(readFileSync(installer), { filter: (e) => e.name === 'install_profile.json' || e.name === 'version.json' })
+  const all = Object.values(zip).flatMap((b) => JSON.parse(Buffer.from(b).toString('utf8')).libraries ?? [])
+  const queue = all.map((l) => l.downloads?.artifact).filter((a) => a?.url && a.sha1 && !a.path.split('/').includes('..'))
+  const work = async () => {
+    for (let a = queue.shift(); a; a = queue.shift()) {
+      const file = join(dir, 'libraries', a.path)
+      mkdirSync(dirname(file), { recursive: true })
+      for (let left = 7; ; left--) {
+        try {
+          // Forge の配布元は、よその部品に 404 を返すことがある。同じ物が Maven Central にもあるので、交互に試す
+          await download(left % 2 === 1 ? a.url : `https://repo1.maven.org/maven2/${a.path}`, file, 'sha1', a.sha1)
+          break
+        } catch (e) {
+          if (left === 0) throw e
+          await new Promise((done) => setTimeout(done, 2000))
+        }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, work))
+}
+
+/** NeoForge か Forge。版は、loaderVersion で始まる一番新しい物 */
 async function installForgeLike(java) {
-  const neo = 'https://maven.neoforged.net/releases/net/neoforged'
   const [base, artifact, group] =
-    profile.loader === 'neoforge' ? [`${neo}/neoforge`, 'neoforge', 'neoforged']
-    : profile.minecraft === '1.20.1' ? [`${neo}/forge`, 'forge', 'neoforged']
+    profile.loader === 'neoforge' ? ['https://maven.neoforged.net/releases/net/neoforged/neoforge', 'neoforge', 'neoforged']
+    // NeoForge の 1.20.1 の版。Forge 47.1 の Mod がそのまま動く
+    : profile.loaderVersion.startsWith('47.1.') ? ['https://maven.neoforged.net/releases/net/neoforged/forge', 'forge', 'neoforged']
     : ['https://maven.minecraftforge.net/net/minecraftforge/forge', 'forge', 'minecraftforge']
-  // Forge の版は「<Minecraft の版>-<Forge の版>」。NeoForged の 1.20.1 は 47.1 だけなので、Modpack が決めた 47.2 以降の版は使えない
-  const want = profile.loader === 'neoforge' ? profile.loaderVersion : `${profile.minecraft}-${profile.minecraft === '1.20.1' ? '47.1.' : profile.loaderVersion}`
+  // Forge の版は「<Minecraft の版>-<Forge の版>」
+  const want = profile.loader === 'neoforge' ? profile.loaderVersion : `${profile.minecraft}-${profile.loaderVersion}`
   const xml = await (await get(`${base}/maven-metadata.xml`)).text()
   const version = [...xml.matchAll(/<version>([^<]+)<\/version>/g)].map((m) => m[1]).filter((v) => v.startsWith(want) && !v.includes('beta')).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1)
   if (!version) throw new Error(`${profile.loader} ${profile.loaderVersion} がありません`)
@@ -118,6 +139,7 @@ async function installForgeLike(java) {
   if (!existsSync(done)) {
     const url = `${base}/${version}/${artifact}-${version}-installer.jar`
     await download(url, join(dir, 'installer.jar'), 'sha1', (await (await get(`${url}.sha1`)).text()).trim())
+    await libraries(join(dir, 'installer.jar'))
     run(java, ['-jar', 'installer.jar', '--installServer', dir])
     writeFileSync(done, '')
   }
@@ -155,6 +177,6 @@ for (const f of files) {
   })
 }
 if (acceptEula) writeFileSync(join(dir, 'eula.txt'), 'eula=true\n')
-writeFileSync(join(dir, 'minecircuit-server.json'), JSON.stringify({ name: basename(name, '.json'), title: profile.title, minecraft: profile.minecraft, java, launch, blocks: [...blocks].sort() }, null, 1))
+writeFileSync(join(dir, 'minecircuit-server.json'), JSON.stringify({ name: basename(name, '.json'), title: profile.title, minecraft: profile.minecraft, loader: profile.loader, java, launch, blocks: [...blocks].sort() }, null, 1))
 console.log(`${profile.title}：Minecraft ${profile.minecraft}、Mod ${mods.length} 個`)
 for (const v of mods) console.log(`- ${v.name}（${v.version_number}）`)

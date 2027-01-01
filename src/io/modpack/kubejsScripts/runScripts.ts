@@ -157,6 +157,7 @@ export function runKubeJsScripts(input: ScriptRunInput): ScriptRunOutput {
       added: fake.added,
       removed: fake.removed,
       replaced: fake.replacedIds.size,
+      ...(fake.recipeHandlers.length > 0 ? { recipeHandlers: fake.recipeHandlers.length } : {}),
       unsupported: fake.unsupportedCalls(),
       errors: fake.errors,
       failed: null,

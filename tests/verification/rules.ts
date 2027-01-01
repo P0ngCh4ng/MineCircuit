@@ -187,7 +187,7 @@ export const RULES: Readonly<Record<string, Rule>> = {
   'TP-DEPLOYER-TIME': tp('kinetics/deployer/DeployerBlockEntity.java', ABD),
   'TP-BELT-MACHINE-GAP': tp('kinetics/belt/behaviour/BeltProcessingBehaviour.java、kinetics/press/BeltPressingCallbacks.java、kinetics/deployer/BeltDeployerCallbacks.java', ABD),
   'TP-DEPLOYER-RECIPE': tp('kinetics/deployer/DeployerBlockEntity.java の getRecipe、DeployerRecipeSearchEvent.java の addRecipe、BeltDeployerCallbacks.java の onItemReceived（PASS）', ABD),
-  'TP-SEQ-READ': tp('processing/sequenced/SequencedAssemblyRecipeSerializer.java の readFromJson、SequencedRecipe.java の fromJson、SequencedAssemblyRecipe.java のコンストラクタ（loops = 5。6.0 は CODEC の loops = 1）', ABD),
+  'TP-SEQ-READ': tp('processing/sequenced/SequencedAssemblyRecipeSerializer.java の readFromJson、SequencedRecipe.java の fromJson、SequencedAssemblyRecipe.java のコンストラクタ（loops = 5。1.20.1 の 6.0 も同じ。1.21.1 の 6.0 は CODEC の loops = 1）', ABD),
   'TP-SEQ-STEP': tp('processing/sequenced/SequencedAssemblyRecipe.java の getRecipe・appliesTo・getNextRecipe・getStep、SawBlockEntity.java の getRecipes、MechanicalPressBlockEntity.java の getRecipe、FillingBySpout.java、DeployerBlockEntity.java の getRecipe', ABD),
   'TP-SEQ-RESULT': tp('processing/sequenced/SequencedAssemblyRecipe.java の advance・rollResult', ABD),
   'TP-BREWING-MIX': tp('kinetics/mixer/MechanicalMixerBlockEntity.java の getMatchingRecipes（allowBrewingInMixer）、fluids/potion/PotionMixingRecipes.java の createRecipes（熱する・1 バケツ）、組み合わせは Minecraft の PotionBrewing', ABD),

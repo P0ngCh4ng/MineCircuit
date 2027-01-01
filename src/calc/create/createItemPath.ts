@@ -125,7 +125,7 @@ import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
 import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './itemReceivers'
-import { createRulesOf, createVersionOf, millstoneSpills, type CreateRules, type CreateVersion } from './createVersion'
+import { createRulesOf, createVersionOf, defaultLoopsOf, millstoneSpills, type CreateRules, type CreateVersion } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
 import { VAULT, vaultLayout } from './itemVault'
 import { itemLabel, parseCanVariant } from './itemVariant'
@@ -659,7 +659,7 @@ class ItemTracer {
     this.arms = findArms(env.bp, env.log, this.rules)
     this.belts = beltChains(env.bp, env.log)
     this.tags = createTags(env.recipes)
-    this.filterFacts = { item: (tag, id) => this.tags.item(tag, id), recipes: env.recipes, listFilterNbt: this.rules.listFilterNbt }
+    this.filterFacts = { item: (tag, id) => this.tags.item(tag, id), recipes: env.recipes, listFilterNbt: this.rules.listFilterNbt, sixTagFilters: this.rules.sixTagFilters }
     this.fed = new Map(priorFed)
     this.liquidHeats = liquidBurnerHeats(env.bp, (p) => env.rpmAt(p), env.fluidRanges ?? DEFAULT_FLUID_RANGES, this.pipeExtras())
     this.findHeldFuels()
@@ -1767,7 +1767,7 @@ class ItemTracer {
     this.recordArrival(mpos, flow, base)
     if (isDeployer) return this.deployerAbove(mpos, base, flow, baseFrom, rpm)
     // 組み立て工程の段のレシピを先に使う（TP-SEQ-STEP。プレスは段のレシピの材料を調べない）
-    const step = sequencedStep(flow.item, flow.variant, 'pressing', this.env.recipes, createVersionOf(this.env.bp))
+    const step = sequencedStep(flow.item, flow.variant, 'pressing', this.env.recipes, defaultLoopsOf(this.env.bp))
     const picked = step ? recipeChoice('pressing', step.recipe, flow.item, step.tie, step.varies) : undefined
     const outs = this.process(mpos, 'pressing', flow, 'mechanical_press', rpm, { pos: base, from: baseFrom }, undefined, picked, step ?? undefined, false, this.gapOver(base))
     if (outs === null && this.record(mpos).noRecipe.includes(flow.item) && this.env.recipes) {
@@ -1786,10 +1786,9 @@ class ItemTracer {
     this.recordArrival(mpos, flow, base)
     const book = this.env.recipes
     const item = flow.item
-    const version = createVersionOf(this.env.bp)
     // 組み立て工程の段のレシピを先に使う（TP-SEQ-STEP。FillingBySpout は段のレシピの材料と液体を調べる）
     const stepFor = (fluid: string | null) =>
-      sequencedStep(item, flow.variant, 'filling', book, version, (r, first) => ingredientAccepts(first, item, book) && (fluid === null || fluidAccepts(r, fluid, book)))
+      sequencedStep(item, flow.variant, 'filling', book, defaultLoopsOf(this.env.bp), (r, first) => ingredientAccepts(first, item, book) && (fluid === null || fluidAccepts(r, fluid, book)))
     const fillable = stepFor(null) ? true : canBeFilled(item, book)
     if (fillable === false) {
       this.note(mpos, `${item} には液体を入れられないので、物は変わらずに通る`)
@@ -1920,7 +1919,7 @@ class ItemTracer {
     }
     // 組み立て工程の段のレシピ（TP-SEQ-STEP。材料の1つ目が下の物、2つ目が手の物に合うもの）
     const seq = (): DeployerPick | null => {
-      const s = sequencedStep(flow.item, flow.variant, 'deploying', book, createVersionOf(this.env.bp), (r, first) => {
+      const s = sequencedStep(flow.item, flow.variant, 'deploying', book, defaultLoopsOf(this.env.bp), (r, first) => {
         const second = r.ingredients?.[1]
         return ingredientAccepts(first, flow.item, book) && second !== undefined && ingredientAccepts(second, held.id, book)
       })
@@ -2132,7 +2131,7 @@ class ItemTracer {
     const item = flow.item
     const filter = nbtCompound(this.env.bp.blockEntityAt(pos), 'Filter')
     // 組み立て工程の段のレシピを先に使う。段のレシピに書いた1つ目のできる物がフィルターに合うときだけ（TP-SEQ-STEP）
-    const step = sequencedStep(item, flow.variant, 'cutting', book, createVersionOf(this.env.bp))
+    const step = sequencedStep(item, flow.variant, 'cutting', book, defaultLoopsOf(this.env.bp))
     const written = step?.written
     if (step && (!filter || (written !== undefined && this.filterPasses(filter, resultFilterItem(written), pos)))) {
       return this.process(pos, 'cutting', flow, 'mechanical_saw', rpm, holdAt, undefined, recipeChoice('cutting', step.recipe, item, step.tie, step.varies), step)
