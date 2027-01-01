@@ -323,7 +323,7 @@ const results = []
 const dropped = []
 let serverError = null
 if (opt['accept-eula'] && names.length > 0) {
-  if (!['fabric', 'neoforge'].includes(t.loader)) serverError = `${t.loader} のサーバーを用意する仕組みがない（あるのは Fabric と NeoForge）`
+  if (!['fabric', 'neoforge', 'forge'].includes(t.loader)) serverError = `${t.loader} のサーバーを用意する仕組みがない（あるのは Fabric・NeoForge・Forge）`
   else {
     try {
       say('サーバーを用意する')

@@ -5,7 +5,7 @@
 // - 名前の代わりに、servers.json の1つ分と同じ形の .json のパスも渡せる（scripts/versionSupport/support.mjs が作る）。
 // - サーバーのフォルダはリポジトリの外に置く。もう用意できていれば、足りない物だけを取り寄せる。
 // - --accept-eula は、利用者が Minecraft の利用規約（https://aka.ms/MinecraftEULA）に同意したときだけ付ける。
-// - 取り寄せ先：Mojang（server.jar とクライアントの jar）、Fabric か NeoForge、Modrinth（Mod）。どれも公式の配布元。ハッシュを確かめる。
+// - 取り寄せ先：Mojang（server.jar とクライアントの jar）、Fabric・NeoForge・Forge、Modrinth（Mod）。どれも公式の配布元。ハッシュを確かめる。
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -52,7 +52,7 @@ function javaPath(version) {
 }
 
 function run(java, params) {
-  const r = spawnSync(java, params, { cwd: dir, encoding: 'utf8' })
+  const r = spawnSync(java, params, { cwd: dir, encoding: 'utf8', maxBuffer: 2 ** 28 })
   if (r.status !== 0) throw new Error(`${params.join(' ')} が失敗しました\n${(r.stdout + r.stderr).slice(-2000)}`)
 }
 
@@ -97,16 +97,26 @@ async function installFabric(java, meta) {
   return ['-jar', 'fabric-server-launch.jar', 'nogui']
 }
 
-async function installNeoForge(java) {
-  const base = 'https://maven.neoforged.net/releases/net/neoforged/neoforge'
+/**
+ * NeoForge か Forge。版は、loaderVersion で始まる一番新しい物。
+ * 1.20.1 の Forge は、NeoForged が配る同じ系統の版（net.neoforged:forge。Forge 47.1 の Mod がそのまま動く）を使う。ほかの版の Forge は、Forge の配布元から取る
+ */
+async function installForgeLike(java) {
+  const neo = 'https://maven.neoforged.net/releases/net/neoforged'
+  const [base, artifact, group] =
+    profile.loader === 'neoforge' ? [`${neo}/neoforge`, 'neoforge', 'neoforged']
+    : profile.minecraft === '1.20.1' ? [`${neo}/forge`, 'forge', 'neoforged']
+    : ['https://maven.minecraftforge.net/net/minecraftforge/forge', 'forge', 'minecraftforge']
+  // Forge の版は「<Minecraft の版>-<Forge の版>」。NeoForged の 1.20.1 は 47.1 だけなので、Modpack が決めた 47.2 以降の版は使えない
+  const want = profile.loader === 'neoforge' ? profile.loaderVersion : `${profile.minecraft}-${profile.minecraft === '1.20.1' ? '47.1.' : profile.loaderVersion}`
   const xml = await (await get(`${base}/maven-metadata.xml`)).text()
-  const version = [...xml.matchAll(/<version>([^<]+)<\/version>/g)].map((m) => m[1]).filter((v) => v.startsWith(profile.loaderVersion) && !v.includes('beta')).at(-1)
-  if (!version) throw new Error(`NeoForge ${profile.loaderVersion} がありません`)
-  const argsFile = join('libraries', 'net', 'neoforged', 'neoforge', version, 'unix_args.txt')
+  const version = [...xml.matchAll(/<version>([^<]+)<\/version>/g)].map((m) => m[1]).filter((v) => v.startsWith(want) && !v.includes('beta')).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1)
+  if (!version) throw new Error(`${profile.loader} ${profile.loaderVersion} がありません`)
+  const argsFile = join('libraries', 'net', group, artifact, version, 'unix_args.txt')
   // インストーラーは途中で失敗しても unix_args.txt を残すので、最後まで終わった印を別に置く
   const done = join(dir, `installed-${version}`)
   if (!existsSync(done)) {
-    const url = `${base}/${version}/neoforge-${version}-installer.jar`
+    const url = `${base}/${version}/${artifact}-${version}-installer.jar`
     await download(url, join(dir, 'installer.jar'), 'sha1', (await (await get(`${url}.sha1`)).text()).trim())
     run(java, ['-jar', 'installer.jar', '--installServer', dir])
     writeFileSync(done, '')
@@ -121,7 +131,7 @@ const meta = await json(manifest.versions.find((v) => v.id === profile.minecraft
 const clientDir = join(dir, 'versions', profile.minecraft)
 mkdirSync(clientDir, { recursive: true })
 await download(meta.downloads.client.url, join(clientDir, `${profile.minecraft}.jar`), 'sha1', meta.downloads.client.sha1)
-const launch = profile.loader === 'fabric' ? await installFabric(java, meta) : await installNeoForge(java)
+const launch = profile.loader === 'fabric' ? await installFabric(java, meta) : await installForgeLike(java)
 const mods = await resolveMods()
 const files = new Set()
 for (const v of mods) {
