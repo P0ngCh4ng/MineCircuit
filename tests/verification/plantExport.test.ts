@@ -4,6 +4,8 @@
 //   MINECIRCUIT_PLANT_OUT      書き出すフォルダ。渡したときだけ動く。リポジトリの外にする。中身を zip にすると、データパックになる
 //   MINECIRCUIT_RIGS_OUT       試験台の期待値（createTestRigsExport.test.ts が書いた expected.json）のフォルダ
 //   MINECIRCUIT_FACTORIES_OUT  生産ラインの期待値（factoryRigsExport.test.ts が書いた expected.json）のフォルダ
+//   MINECIRCUIT_PLANT_OWN      1 なら、Minecraft と Create だけで動く試験台に絞り、試験台だけのレシピが要るものも入れる（レシピもデータパックに入れる）。
+//                              Create だけを入れたゲームの、確かめるためだけのワールドに渡すとき
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -13,11 +15,14 @@ import { runCreateStress } from '../../src/calc/create/createStressPlugin'
 import { addVec3, subVec3, type Vec3 } from '../../src/domain/vec3'
 import { readBlueprint } from '../../src/io/readers/readBlueprint'
 import { NbtBlueprintWriter } from '../../src/io/writers/nbtBlueprintWriter'
-import { buildPlant } from '../fixtures/create/plant'
+import { buildPlant, createItems } from '../fixtures/create/plant'
+import { RIG_DATA_VERSION } from '../fixtures/create/rigHelpers'
+import { rigPackFiles } from '../fixtures/create/rigRecipes'
 import { alone, describePart } from './plantParts'
 import { PLANT_AT, plantPackFiles, type PlantCheck } from './plantPack'
 
 const OUT = process.env.MINECIRCUIT_PLANT_OUT ?? ''
+const OWN = process.env.MINECIRCUIT_PLANT_OWN === '1'
 const EXPECTED = [process.env.MINECIRCUIT_RIGS_OUT, process.env.MINECIRCUIT_FACTORIES_OUT]
 
 /**
@@ -39,7 +44,7 @@ describe('全部を試せる設計図', () => {
   })
 
   it.skipIf(!OUT)('データパックを書き出す', { timeout: 120_000 }, async () => {
-    const { bp, parts } = buildPlant()
+    const { bp, parts } = buildPlant(createItems(RIG_DATA_VERSION, OWN ? { ownRecipes: true, namespaces: new Set(['minecraft', 'create']) } : {}))
     const expected = new Map(EXPECTED.flatMap((dir) => JSON.parse(readFileSync(join(dir!, 'expected.json'), 'utf8')).map((r: { id: string }) => [r.id, r])))
     const checks = parts.map((p): PlantCheck => {
       const e = expected.get(p.id) as { breaks?: boolean; blocks: PlantCheck['blocks']; gone?: PlantCheck['gone']; flow?: PlantCheck['flow']; itemRuns: Pick<PlantCheck, 'drops' | 'containers'>[] } | undefined
@@ -68,6 +73,7 @@ describe('全部を試せる設計図', () => {
     expect((await readBlueprint('plant.nbt', bytes)).size).toEqual(bp.size)
     write('plant.nbt', bytes)
     write('pack/data/minecircuit/structures/plant.nbt', bytes)
+    if (OWN) for (const [path, json] of Object.entries(rigPackFiles())) write(`pack/${path}`, JSON.stringify(json))
     for (const [path, text] of Object.entries(plantPackFiles(checks, bp.size, (pos) => String(bp.get(pos)?.id)))) write(`pack/${path}`, text)
     write('plant.json', JSON.stringify(checks, null, 1))
   })
