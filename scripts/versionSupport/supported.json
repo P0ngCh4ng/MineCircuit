@@ -630,6 +630,29 @@
           "modrinth": "7.626+1.18.2"
         }
       ]
+    },
+    "ad_astra": {
+      "name": "Ad Astra",
+      "modrinth": [
+        "ad-astra"
+      ],
+      "docs": [
+        "ad-astra.md"
+      ],
+      "rules": [
+        "adAstraRules.ts"
+      ],
+      "suites": [
+        "ad-astra"
+      ],
+      "checked": [
+        {
+          "version": "1.0.9",
+          "minecraft": "1.18.2",
+          "loader": "fabric",
+          "modrinth": "1.0.9"
+        }
+      ]
     }
   },
   "suites": {
@@ -1089,6 +1112,21 @@
       "needs": [
         "create",
         "yttr"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "ad-astra": {
+      "title": "Ad Astra の機械",
+      "test": "adAstraRigs",
+      "env": "MINECIRCUIT_ADASTRA_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "ad_astra"
       ],
       "dirs": {
         "1.18.2": [
