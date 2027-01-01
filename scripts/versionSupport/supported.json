@@ -748,6 +748,28 @@
           "modrinth": "12.2.0+fabric-1.18.2"
         }
       ]
+    },
+    "vinery": {
+      "name": "Vinery",
+      "modrinth": [
+        "lets-do-vinery"
+      ],
+      "docs": [
+        "vinery.md"
+      ],
+      "rules": [
+        "vineryRules.ts"
+      ],
+      "suites": [
+        "vinery"
+      ],
+      "checked": [
+        {
+          "version": "1.1.4",
+          "minecraft": "1.18.2",
+          "loader": "fabric"
+        }
+      ]
     }
   },
   "suites": {
@@ -1292,6 +1314,22 @@
       "needs": [
         "create",
         "cookingforblockheads"
+      ],
+      "dirs": {
+        "1.18.2": [
+          "."
+        ]
+      }
+    },
+    "vinery": {
+      "title": "Vinery の機械",
+      "test": "vineryRigs",
+      "env": "MINECIRCUIT_VINERY_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "vinery",
+        "farmersdelight"
       ],
       "dirs": {
         "1.18.2": [
