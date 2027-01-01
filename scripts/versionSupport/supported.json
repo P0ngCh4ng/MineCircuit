@@ -682,6 +682,9 @@
       "modrinth": [
         "lootr"
       ],
+      "also": [
+        "cloth-config"
+      ],
       "docs": [
         "containers.md"
       ],

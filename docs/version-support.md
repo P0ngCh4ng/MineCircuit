@@ -137,6 +137,7 @@ Modpack の版に対応するときに行う。手順 1 のコマンドは、Mod
 | 項目 | 内容 |
 | --- | --- |
 | `mods.<ID>.modrinth` | Modrinth での名前。なければ空 |
+| `mods.<ID>.also` | 起動に要るのに、Modrinth に「要る Mod」として書かれていない Mod。なければ書かない |
 | `mods.<ID>.docs`・`rules` | 規則の書類と、規則の一覧のファイル |
 | `mods.<ID>.suites` | この Mod の比べ方の名前 |
 | `mods.<ID>.checked` | 確かめた版。`version` は jar に書いてある版、`modrinth` は Modrinth の版の番号 |

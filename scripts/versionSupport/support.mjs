@@ -144,6 +144,8 @@ async function prepareServer(t, suiteNames) {
     const support = ['fabric-api', 'kubejs', 'kubejs-create', 'open-loader']
     for (const [slug, v] of Object.entries(base?.mods ?? {})) if (!own.includes(slug) && (!opt['only-needed'] || support.includes(slug))) profile.mods[slug] = v
     profile.mods[t.modrinth.project] = t.modrinth.number
+    // Modrinth に「要る Mod」として書かれていないもの
+    for (const slug of new Set([id, ...suiteNames.flatMap((n) => SUITES[n].needs)].flatMap((x) => MODS[x]?.also ?? []))) profile.mods[slug] ??= null
     // 比べるのに要る、ほかの Mod。確かめた版を入れる
     for (const need of new Set(suiteNames.flatMap((n) => SUITES[n].needs))) {
       if (need === id) continue
@@ -209,7 +211,7 @@ const memory = (t) => process.env.GAME_MEMORY ?? (t.kind === 'pack' ? '8G' : '3G
 async function boot({ server, info }, t) {
   const world = 'minecircuit-check'
   rmSync(join(server, world), { recursive: true, force: true })
-  writeFileSync(join(server, 'server.properties'), [`level-name=${world}`, 'level-type=flat', 'generator-settings={"layers":[],"biome":"minecraft:the_void"}', 'generate-structures=false', 'online-mode=false', 'server-ip=127.0.0.1', 'max-tick-time=-1', 'view-distance=2'].join('\n') + '\n')
+  writeFileSync(join(server, 'server.properties'), [`level-name=${world}`, 'level-type=flat', 'generator-settings={"layers":[],"biome":"minecraft:the_void"}', 'generate-structures=false', 'online-mode=false', 'server-ip=127.0.0.1', `server-port=${await freePort()}`, 'max-tick-time=-1', 'view-distance=2'].join('\n') + '\n')
   const child = spawn(info.java, [`-Xmx${memory(t)}`, ...info.launch], { cwd: server, stdio: ['pipe', 'pipe', 'pipe'] })
   const timer = setTimeout(() => child.kill('SIGKILL'), 900_000)
   const log = []
@@ -217,6 +219,8 @@ async function boot({ server, info }, t) {
   child.stderr.on('data', (d) => log.push(String(d)))
   for await (const line of createInterface({ input: child.stdout })) {
     log.push(line)
+    // 失敗すると、止まらずに残る Mod がある
+    if (!ready && /Exception stopping the server|Failed to start the minecraft server/.test(line)) child.kill('SIGKILL')
     if (/Done \(/.test(line)) {
       ready = true
       child.stdin.write('stop\n')
