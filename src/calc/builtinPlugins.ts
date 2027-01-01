@@ -6,6 +6,8 @@ import { ae2Plugin } from './ae2/ae2Plugin'
 import { astralAdditionsPlugin } from './astraladditions/aaPlugin'
 import { ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT } from './astraladditions/aaTransport'
 import type { CalcPlugin } from './calcPlugin'
+import { adAstraPlugin } from './adastra/asPlugin'
+import { AD_ASTRA_TRANSPORT } from './adastra/asTransport'
 import { astralGeneratorsPlugin } from './astralgenerators/agPlugin'
 import { cobbleGenPlugin } from './cobblegen/cgPlugin'
 import { containersPlugin } from './containers/ctPlugin'
@@ -36,7 +38,7 @@ import { YTTR_TRANSPORT } from './yttr/ytTransport'
  * Custom Machinery の機械も、応力を使うレシピに回転数が要るので後に置く（#363）
  */
 export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
-  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, FARMERS_DELIGHT_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT]),
+  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, FARMERS_DELIGHT_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT, AD_ASTRA_TRANSPORT]),
   createAdditionPowerPlugin,
   customMachineryPlugin,
   ae2Plugin,
@@ -50,6 +52,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   farmersDelightPlugin,
   astralAdditionsPlugin,
   yttrPlugin,
+  adAstraPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {

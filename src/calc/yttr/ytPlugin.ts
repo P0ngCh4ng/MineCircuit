@@ -28,6 +28,15 @@ const SHOTS: Readonly<Record<string, readonly [mode: string, shots: number]>> = 
   'yttr:void_bucket': ['VOID', 2],
   'minecraft:glowstone_dust': ['LIGHT', 12],
 }
+/** 弾の種類を使えなくする設定（YT-CONFIG）。書いていなければ使える */
+export const YT_CONFIG = 'config/yttr.css'
+const MODE_KEYS: Readonly<Record<string, string>> = { VOID: 'allow-void', EXPLODE: 'allow-explode', FIRE: 'allow-fire' }
+
+export function readOffModes(text: string | null): ReadonlySet<string> {
+  const rifle = /#rifle\s*\{([^}]*)\}/.exec((text ?? '').replace(/\/\*[^]*?\*\//g, ''))?.[1] ?? ''
+  return new Set(Object.entries(MODE_KEYS).flatMap(([mode, key]) => (new RegExp(`(^|[\\s;])${key}\\s*:\\s*off\\b`).test(rifle) ? [mode] : [])))
+}
+
 const GAS = 'yttr:glowing_gas'
 const EMPTY_CAN = 'yttr:empty_ammo_can'
 const CAN = 'yttr:ammo_can'
@@ -61,6 +70,10 @@ interface Env {
   readonly bp: Blueprint
   readonly book: RecipeBook | null
   readonly log: AssumptionLog
+  /** 設定で使えない弾の種類（YT-CONFIG） */
+  readonly offModes: ReadonlySet<string>
+  /** Lithium が入っている（YT-FLOPPER・YT-DOPPER） */
+  readonly lithium: boolean
   warn(b: YtBlock, message: string): void
 }
 
@@ -111,12 +124,13 @@ function centrifuge(env: Env, b: YtBlock): CalcSummaryItem[] {
 }
 
 /** 充填機が止まる理由（YT-FILLER）。動けば null */
-function fillerStop(at: (slot: number) => YtItem | undefined): string | null {
+function fillerStop(at: (slot: number) => YtItem | undefined, offModes: ReadonlySet<string>): string | null {
   const [ammo, gas, can, done, rest] = [0, 1, 2, 3, 4].map(at)
   const kind = ammo && Object.hasOwn(SHOTS, ammo.id) ? SHOTS[ammo.id]! : null
   const shots = nbtNumber(can?.tag ?? null, 'Shots') ?? 0
   const mode = nbtString(can?.tag ?? null, 'Mode')
   if (!kind) return '弾の材料がない'
+  if (offModes.has(kind[0])) return `設定（${YT_CONFIG}）でこの弾を使えない`
   if (gas?.id !== GAS) return `${GAS} がない`
   if (!can || (can.id !== CAN && can.id !== EMPTY_CAN)) return '缶がない'
   if (can.id === CAN && shots >= CAN_CAPACITY) return '缶がいっぱい'
@@ -130,7 +144,7 @@ function fillerStop(at: (slot: number) => YtItem | undefined): string | null {
 function canFiller(env: Env, b: YtBlock): CalcSummaryItem[] {
   const items = readYtItems(b.data)
   const at = (slot: number): YtItem | undefined => items.find((i) => i.slot === slot)
-  const stop = fillerStop(at)
+  const stop = fillerStop(at, env.offModes)
   const values = [value('中身', contents(items))]
   if (stop !== null) {
     if (items.length > 0) env.warn(b, `充填機は動きません。${stop}ためです。`)
@@ -175,6 +189,10 @@ function hopper(env: Env, b: YtBlock): CalcSummaryItem[] {
   if (!isDirection(facing)) return []
   const ports = hopperPorts(b.id, b.pos, facing)
   const off = b.state.properties.enabled === 'false'
+  if (env.lithium && !off) {
+    const result = b.id === 'yttr:flopper' ? '入れ物から吸い込まない' : '反対側にだけ送る'
+    env.warn(b, `Lithium が入っているので、このホッパーは${result}ことがあります。計算のとおりに動かすときは、config/lithium.properties に mixin.block.hopper=false と mixin.world.block_entity_ticking.sleeping.hopper=false を書いてください。`)
+  }
   // 横のホッパーは、向いている側に入れ物がないと、上の入れ物から吸い込む
   const above = addVec3(b.pos, [0, 1, 0])
   const from = !holds(env, ports.from) && hasStorage(env.bp, above) ? above : ports.from
@@ -275,6 +293,8 @@ export async function runYttr(bp: Blueprint, ctx: CalcContext): Promise<CalcResu
     bp,
     book: (await ctx.pack?.recipeBook?.()) ?? null,
     log: new AssumptionLog(),
+    offModes: readOffModes((await ctx.pack?.config(YT_CONFIG)) ?? null),
+    lithium: ctx.pack?.modIds?.().includes('lithium') ?? false,
     warn: (b, message) => void issues.push({ pos: b.pos, severity: 'warning', message }),
   }
   const found = counted(bp)

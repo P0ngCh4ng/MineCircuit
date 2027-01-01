@@ -15,6 +15,7 @@ export const YTTR_RULES: Readonly<Record<string, Rule>> = {
   'YT-FILLER': compared('block/device/CanFillerBlockEntity.java'),
   'YT-FILLER-SIDES': compared('block/device/CanFillerBlockEntity.java'),
   'YT-FILLER-SHOTS': compared('block/device/CanFillerBlockEntity.java'),
+  'YT-CONFIG': compared('YConfig.java・mechanics/rifle/RifleMode.java'),
   'YT-VOID-FILTER': compared('block/device/VoidFilterBlockEntity.java'),
   'YT-VOID-CAULDRON': compared('block/mechanism/VoidCauldronBlockEntity.java'),
   'YT-CHUTE-MODE': compared('block/mechanism/ChuteBlock.java'),

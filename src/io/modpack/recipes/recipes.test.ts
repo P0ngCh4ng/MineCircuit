@@ -135,6 +135,10 @@ describe('readRecipe', () => {
       'astraladditions:shimmer_transmute',
       'astraladditions:desizer',
       'yttr:centrifuging',
+      'ad_astra:compressing',
+      'ad_astra:fuel_conversion',
+      'ad_astra:oxygen_conversion',
+      'ad_astra:cryo_fuel_conversion',
     ])
   })
 
