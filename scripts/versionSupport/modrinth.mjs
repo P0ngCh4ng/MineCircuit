@@ -96,6 +96,8 @@ export async function unpackModpack(bytes, dir) {
 /** そのローダーの、Minecraft の版に合う新しい版 */
 export async function loaderVersionFor(minecraft, loader) {
   if (loader === 'fabric') return (await (await get(`https://meta.fabricmc.net/v2/versions/loader/${minecraft}`)).json()).find((l) => l.loader.stable).loader.version
+  // Forge は、その Minecraft の版で一番新しい版（setup.mjs が選ぶ）
+  if (loader === 'forge') return ''
   const [, minor, patch = '0'] = minecraft.split('.')
   return `${minor}.${patch}.`
 }

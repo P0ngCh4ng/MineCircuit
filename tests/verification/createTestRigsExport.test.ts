@@ -30,6 +30,7 @@ import { PACK_WORLD, withSaves, writeDataPack } from './testDataPack'
 const OUT = process.env.MINECIRCUIT_RIGS_OUT ?? ''
 const RIG_CONFIG = process.env.MINECIRCUIT_RIG_CONFIG as RigConfigPlace | undefined
 const DATA_VERSION_1_21_1 = 3955
+const DATA_VERSION_1_20_1 = 3465
 const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
 
 function section(rig: TestRig, result: CalcResult): string {
@@ -216,7 +217,7 @@ describe.skipIf(!OUT)('試験台の書き出し', () => {
     ]
     // 試験台は 1.18.2 の形で書く。サーバーは読み込むときに自分の版の形へ直すので、計算もその版の規則で行う（TP-VERSION）
     const create = pack?.mods.find((m) => m.modId === 'create')?.version ?? null
-    const dataVersion = create?.startsWith('6.') ? DATA_VERSION_1_21_1 : RIG_DATA_VERSION
+    const dataVersion = !create?.startsWith('6.') ? RIG_DATA_VERSION : pack?.vanilla?.version === '1.20.1' ? DATA_VERSION_1_20_1 : DATA_VERSION_1_21_1
     const expected: ExpectedRig[] = []
     for (const rig of TEST_RIGS) {
       const fx = rig.build(dataVersion)
