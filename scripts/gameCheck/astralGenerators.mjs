@@ -59,7 +59,9 @@ const cell = (i, pos) => {
 const reads = rigs.flatMap((r, i) => r.checks.flatMap(wanted).map(([t, pos, path]) => `s${t}.${cell(i, pos)}.${path}`))
 const paths = [...new Set(reads)]
 const write = (name, lines) => writeFileSync(join(data, 'functions', `${name}.mcfunction`), lines.join('\n') + '\n')
-write('start', [...place, ...snapshots.map((t, k) => `schedule function rigs:snap${k} ${t}t`)])
+// 置いたあとに置き直すブロック（隣の更新で変わった状態を、元に戻す）
+write('after', rigs.flatMap((r, i) => (r.after ?? []).map((b) => `setblock ${world(i, b.pos).join(' ')} ${b.block}`)).concat('# end'))
+write('start', [...place, 'schedule function rigs:after 5t', ...snapshots.map((t, k) => `schedule function rigs:snap${k} ${t}t`)])
 snapshots.forEach((_, k) => write(`snap${k}`, [...[...cells].map(([pos, name]) => `data modify storage rigs:out s${k}.${name} set from block ${pos}`), ...(k === snapshots.length - 1 ? ['setblock 0 90 0 minecraft:diamond_block'] : [])]))
 writeFileSync(
   join(server, 'server.properties'),

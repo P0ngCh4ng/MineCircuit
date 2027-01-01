@@ -71,6 +71,8 @@ export interface ProcessingRecipe {
   readonly servedIn?: string
   /** 使う道具（Farmer's Delight のまな板）だけが持つ */
   readonly tool?: CraftingIngredient
+  /** 材料の液体（物の材料なら 1 バケツ）に対する、できる液体の量の比（Ad Astra）。その種類だけが持つ（docs/ad-astra.md「レシピ」） */
+  readonly ratio?: number
   /** 物の山 1 つにまとめて使うレシピ（Astral Additions の `shimmer_transmute`）だけが持つ（docs/astral-additions.md「レシピ」） */
   readonly batch?: StackBatch
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */

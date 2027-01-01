@@ -1,6 +1,6 @@
 // アドオンを通る物・液体・熱（docs/create-addons.md。#364）。Create の通り道の計算に、本物のアドオンの表をつないで確かめる。
 import { describe, expect, it } from 'vitest'
-import { blueprintFixture, type BlueprintFixture } from '../../tests/fixtures/blueprintFixture'
+import { blueprintFixture, state, type BlueprintFixture } from '../../tests/fixtures/blueprintFixture'
 import { connector, controller, drawer, shadow, type SlotSpec } from '../../tests/fixtures/extendeddrawers/edRigs'
 import { nbt, type NbtCompound } from '../domain/nbt'
 import type { Vec3 } from '../domain/vec3'
@@ -24,10 +24,11 @@ import { reinforcedChest } from '../../tests/fixtures/containers/ctRigs'
 import { REINFORCED_CHESTS_TRANSPORT } from './containers/ctTransport'
 import { EXTENDED_DRAWERS_TRANSPORT } from './extendeddrawers/edTransport'
 import { runPlugins } from './pluginRegistry'
+import { AD_ASTRA_TRANSPORT } from './adastra/asTransport'
 import { YTTR_TRANSPORT } from './yttr/ytTransport'
 import type { VirtualPort } from './virtualPort'
 
-const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT]
+const ADDONS = [CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT, AD_ASTRA_TRANSPORT]
 
 const recipe = (id: string, json: Record<string, unknown>): ProcessingRecipe => readRecipe(id, json)!
 const book = (...recipes: ProcessingRecipe[]): RecipeBook => ({ recipes, scriptsChangeRecipes: false, itemTags: {} })
@@ -610,5 +611,24 @@ describe('Yttr を通る物', () => {
     expect(JSON.stringify(await into('yttr:void_cauldron'))).toContain('行き先は扱わない')
     expect(sinks((await into('yttr:lamp')).result)).toEqual({})
     expect(sinks((await into('yttr:replicator')).result)).toEqual({ '1,2,1 minecraft:dirt': 0.1 })
+  })
+})
+
+describe('Ad Astra の機械に入る物', () => {
+  const H: Vec3 = [1, 3, 1]
+  const iron = 'minecraft:iron_ingot'
+  const into = (name: string) => trace(hopper(blueprintFixture(), H).place([1, 2, 1], `ad_astra:${name}`, {}, nbt.compound({ id: nbt.string(`ad_astra:${name}`) })), [port(H, iron)], {}, null)
+
+  it('[AS-PORTS] 圧縮機に入る。できた物の流れは計算していないと知らせる', async () => {
+    const r = await into('compressor')
+    expect(JSON.stringify(r)).toContain('行き先は扱わない')
+    const v = await view(blueprintFixture().place([0, 0, 0], 'ad_astra:compressor').place([1, 0, 0], 'ad_astra:water_pump'))
+    expect([...v.unhandled]).toEqual([['ad_astra:compressor', expect.stringContaining('できた物の流れは計算していない')]])
+  })
+
+  it('[AS-PORTS] 水ポンプと電線には入らない。知らないブロックは決めない', async () => {
+    for (const name of ['water_pump', 'steel_cable']) expect(sinks((await into(name)).result)).toEqual({})
+    const t = await AD_ASTRA_TRANSPORT.load()
+    expect([t.block(), t.contact(state('ad_astra:vent')), t.contact(state('ad_astra:compressor'))]).toEqual([null, null, expect.objectContaining({ items: true, fluids: [] })])
   })
 })

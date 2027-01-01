@@ -72,6 +72,15 @@ describe('充填機と虚無のろ過器', () => {
     expect([empty.values['動き'], empty.issues]).toEqual(['空', []])
   })
 
+  it('[YT-CONFIG] 設定で使えない弾は入らない', async () => {
+    const pack = (css: string): CalcModpack => ({ ...packOf(TEST_BOOK), config: async () => css })
+    const css = '/* #rifle { allow-explode: off; } */ #general { allow-explode: off; } #rifle {\n allow-void: off; /* allow-explode: off; */ allow-fire: off;\n allow-explode: on; }'
+    const why = async (id: string) => (await run(rig(id), pack(css))).values['動き']
+    expect(await why('fill-fire')).toContain('設定（config/yttr.css）でこの弾を使えない')
+    expect(await why('fill-void')).toContain('使えない')
+    expect(await why('fill-explode')).toContain('2 発入る')
+  })
+
   it('[YT-VOID-FILTER] 動かないと知らせる', async () => {
     const r = await run(rig('void-filter'))
     expect([r.values['動き'], r.issues.length]).toEqual(['止まっている（この版では動かない）', 1])
@@ -117,6 +126,12 @@ describe('物を運ぶブロック', () => {
     expect(r.values).toEqual({ 吸い込む所: 'other:box', 送る所: 'extended_drawers:single_drawer、create:shaft（送れない）', 中身: '保存されない（設計図を置くと空になる）', 速さ: '赤石の信号で止まっている' })
     expect(r.notes).toEqual(['other:box を、物を出し入れできる入れ物とみなした'])
     expect((await run(fresh().place(O, 'yttr:dopper'))).values).toEqual({})
+  })
+
+  it('[YT-FLOPPER][YT-DOPPER] Lithium が入っていれば注意を出す', async () => {
+    const pack = { ...packOf(TEST_BOOK), modIds: () => ['lithium'] }
+    expect((await run(rig('flopper-east'), pack)).issues).toEqual([expect.stringContaining('入れ物から吸い込まないことがあります')])
+    expect((await run(rig('dopper-east'), pack)).issues).toEqual([expect.stringContaining('反対側にだけ送ることがあります')])
   })
 
   it('[YT-AWARE][YT-AWARE-TICK] 意識のあるホッパーが作る物と速さ、止まる理由', async () => {
