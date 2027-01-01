@@ -31,6 +31,7 @@ export const HEPHAESTUS_RULES: Readonly<Record<string, Rule>> = {
   'HP-FAUCET': hp('smeltery/block/entity/FaucetBlockEntity.java（doTransfer）'),
   'HP-DRAIN': hp('smeltery/block/entity/component/DrainBlockEntity.java'),
   'HP-FAUCET-FLOW': hp('smeltery/block/entity/FaucetBlockEntity.java（pour）'),
+  'HP-CHANNEL-SIGNAL': hp('smeltery/block/ChannelBlock.java（neighborChanged）'),
   'HP-CHANNEL': hp('smeltery/block/entity/ChannelBlockEntity.java（tick）'),
   'HP-CAST': hp('smeltery/block/entity/CastingBlockEntity.java（initNewCasting・serverTick）'),
   'HP-TAG-RESULT': hp('Mantle の recipe/helper/TagPreference.java'),

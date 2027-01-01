@@ -24,6 +24,8 @@ export interface HpRig {
   readonly id: string
   readonly rules: readonly string[]
   readonly build: HpBuild
+  /** 置いたあとに、信号に合わせて状態が直る試験台 */
+  readonly settles?: true
   readonly checks: readonly HpCheck[]
 }
 
@@ -258,6 +260,44 @@ function castRigs(recipes: HpRecipes): HpRig[] {
   return rigs
 }
 
+/** 蛇口の全部の向き。facing の反対のタンクから、真下のタンクへ流す */
+function faucetRigs(): HpRig[] {
+  return ['seared', 'scorched'].flatMap((stone) =>
+    (['down', ...HORIZONTAL_DIRECTIONS] as const).map((d): HpRig => {
+      const at1: Vec3 = [1, 1, 1]
+      const back = addVec3(at1, directionVector(oppositeDirection(d)))
+      const build = new HpBuild().tank(back, ['tconstruct:molten_iron', 9000]).faucet(at1, d, stone).tank([1, 0, 1], null)
+      build.fx.place(d === 'down' ? [0, 1, 1] : [1, 2, 1], 'minecraft:redstone_block')
+      return { id: `faucet-${stone}-${d}`, rules: ['HP-FAUCET'], build, checks: [...at(1, [1, 0, 1], { 'tank.Amount': 9000 })] }
+    }),
+  )
+}
+
+/** 水路の powered と、届く信号。違っていれば、ゲームは信号に合わせて下への口を開け閉めする */
+function signalRigs(): HpRig[] {
+  const M: Vec3 = [1, 1, 1]
+  const [under, side]: Vec3[] = [[1, 0, 1], [1, 1, 2]]
+  const fluid = (pos: Vec3, full: boolean): HpCheck[] => at(2, pos, { 'tank.Variant.fluid': full ? 'tconstruct:molten_iron' : null })
+  // 横が全部「出す」で、信号が入っている水路。東の赤石のブロックには流れない
+  const open = [true, false].map((down): HpRig => {
+    const build = new HpBuild().tank([1, 2, 0], ['tconstruct:molten_iron', 9000]).faucet([1, 2, 1], 'south')
+    build.channel(M, ['north', 'east', 'south', 'west', ...(down ? (['down'] as const) : [])], [], 'true').tank(under!, null).tank(side!, null)
+    build.fx.place([2, 1, 1], 'minecraft:redstone_block')
+    build.fx.place([1, 3, 1], 'minecraft:redstone_block')
+    return { id: `channel-powered-open-${down}`, rules: ['HP-CHANNEL', 'HP-CHANNEL-SIGNAL'], build, checks: [...fluid(under!, down), ...fluid(side!, !down)] }
+  })
+  const signals = [true, false].flatMap((saved) =>
+    [true, false].map((signal): HpRig => {
+      const build = new HpBuild().tank([1, 2, 0], ['tconstruct:molten_iron', 9000]).faucet([1, 2, 1], 'south')
+      build.channel(M, saved ? ['down', 'south'] : ['south'], [], String(saved)).tank(under!, null).tank(side!, null)
+      build.fx.place([1, 3, 1], 'minecraft:redstone_block')
+      if (signal) build.fx.place([2, 1, 1], 'minecraft:redstone_block')
+      return { id: `channel-signal-${saved}-${signal}`, ...(saved === signal ? {} : { settles: true as const }), rules: ['HP-CHANNEL-SIGNAL'], build, checks: [...fluid(under!, signal), ...fluid(side!, !signal)] }
+    }),
+  )
+  return [...open, ...signals]
+}
+
 /** 蛇口から水路をたどる試験台。届く先のタンクだけに、液体が入る */
 function channelRigs(): HpRig[] {
   return Array.from({ length: 60 }, (_, n): HpRig => {
@@ -330,5 +370,5 @@ function sharedRig(): HpRig {
 }
 
 export function hephaestusRigs(recipes: HpRecipes, values: HpValues): HpRig[] {
-  return [...shapeRigs(), ...meltRigs(recipes, values), ...alloyRigs(recipes, values), ...castRigs(recipes), ...channelRigs(), ...drainRigs(), sharedRig(), movedRig(recipes)].filter((r) => r.checks.length > 0)
+  return [...shapeRigs(), ...meltRigs(recipes, values), ...alloyRigs(recipes, values), ...castRigs(recipes), ...faucetRigs(), ...signalRigs(), ...channelRigs(), ...drainRigs(), sharedRig(), movedRig(recipes)].filter((r) => r.checks.length > 0)
 }

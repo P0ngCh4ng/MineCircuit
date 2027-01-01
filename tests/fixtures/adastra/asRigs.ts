@@ -1,7 +1,7 @@
 // Ad Astra の試験台（docs/ad-astra.md「ゲームと比べる」。#468）。
 import { nbt, type NbtTag } from '../../../src/domain/nbt'
-import { DIRECTIONS, type Direction } from '../../../src/domain/direction'
-import type { Vec3 } from '../../../src/domain/vec3'
+import { DIRECTIONS, directionVector, type Direction } from '../../../src/domain/direction'
+import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import { readRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 
@@ -239,5 +239,36 @@ export function adAstraRigs(): AsRig[] {
   closed('pipe-none', 'AS-PIPE-STATE', (fx) => machine(pipe(machine(fx, P, 'oxygen_loader', { input: [WATER, 3 * BUCKET] }), E, 'desh_fluid_pipe', { west: 'extract' }), FAR, 'oxygen_loader'), E, moved(FAR, 'inputAmount', 0))
   flow('pipe-same', 'AS-PIPE-STATE', 'desh_fluid_pipe', 'extract', 'extract', 0)
   add('pipe-output', 'AS-CONVERT-OUT', (fx) => machine(pipe(machine(fx, P, 'oxygen_loader', { output: [OXYGEN, BUCKET] }), E, 'desh_fluid_pipe', { west: 'extract', east: 'normal' }), FAR, 'oxygen_loader'), at(END, FAR, 'inputAmount', 0), at(END, P, 'outputAmount', BUCKET))
+
+  // 電線とパイプの、口の開き方の全部。開いた口の 2 つに、送る側と受ける側をつなぐ。ほかの口の先は空き
+  const step = (d: Direction): Vec3 => addVec3(E, directionVector(d))
+  const source = (fx: BlueprintFixture, pos: Vec3): BlueprintFixture => machine(fx, pos, 'energizer', { energy: 1_000_000 })
+  for (const name of ['steel_cable', 'desh_cable'] as const) {
+    for (let bits = 0; bits < 64; bits++) {
+      const on = DIRECTIONS.filter((_, i) => (bits >> i) & 1)
+      const off = DIRECTIONS.filter((d) => !on.includes(d))
+      const open = Object.fromEntries(on.map((d) => [d, 'true']))
+      if (on.length > 1) add(`${name}-${bits}`, 'AS-CABLE-SIDE AS-PIPE-SCAN', (fx) => machine(pipe(source(fx, step(on[0]!)), E, name, open), step(on[1]!), 'cryo_freezer'), moved(step(on[1]!), 'energy', (name === 'steel_cable' ? 128 : 512) * 16))
+      else closed(`${name}-${bits}`, 'AS-CABLE-SIDE', (fx) => machine(pipe(machine(fx, step(on[0] ?? off[1]!), 'coal_generator', { energy: 9000 }), E, name, open), step(off[0]!), 'cryo_freezer'), E, moved(step(off[0]!), 'energy', 0))
+    }
+  }
+  const MODES = ['extract', 'insert', 'none', 'normal'] as const
+  for (const name of ['desh_fluid_pipe', 'ostrum_fluid_pipe'] as const) {
+    // 全部が同じ口の管から、1 つずつ変える
+    for (const base of ['extract', 'normal'] as const)
+      for (const side of DIRECTIONS)
+        for (const mode of MODES) {
+          // 全部が同じ管は、1 回だけ
+          if (mode === base && side !== 'down') continue
+          const open = Object.fromEntries(DIRECTIONS.map((d) => [d, d === side ? mode : base]))
+          const other = DIRECTIONS.find((d) => d !== side)!
+          // 片方だけが違う設定なら流れる（AS-PIPE-STATE）
+          const [from, to] = mode === 'extract' ? [side, other] : [other, side]
+          const flows = mode !== base && mode !== 'none'
+          const put = (fx: BlueprintFixture): unknown => machine(pipe(machine(fx, step(from), 'oxygen_loader', { input: [WATER, 3 * BUCKET] }), E, name, open), step(to), 'oxygen_loader')
+          const check = flows ? (name === 'desh_fluid_pipe' ? moved(step(to), 'inputAmount', 4050 * 16) : at(T2, step(to), 'inputAmount', 3 * BUCKET)) : moved(step(to), 'inputAmount', 0)
+          closed(`${name}-${base}-${side}-${mode}`, 'AS-PIPE-STATE', put, E, check)
+        }
+  }
   return rigs
 }

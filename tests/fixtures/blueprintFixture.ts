@@ -105,6 +105,16 @@ export class BlueprintFixture {
     this.dataVersionValue = options.dataVersion ?? DEFAULT_DATA_VERSION
   }
 
+  /** 同じ中身の、別の設計図 */
+  clone(): BlueprintFixture {
+    const copy = new BlueprintFixture({ name: this.fileName, dataVersion: this.dataVersionValue, ...(this.fixedSize ? { size: this.fixedSize } : {}) })
+    for (const [k, v] of this.blocks) copy.blocks.set(k, v)
+    copy.paletteOrder.push(...this.paletteOrder)
+    copy.entityList.push(...this.entityList)
+    copy.extraEntries.push(...this.extraEntries)
+    return copy
+  }
+
   /** 大きさを決める。置いたブロックが入らなければ、作るときにエラーになる */
   size(size: Vec3): this {
     this.fixedSize = size

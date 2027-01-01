@@ -47,18 +47,18 @@
 | AE2（AE） | 27 | 27 | 0 | 0 | 3 |
 | TechReborn（TR） | 41 | 41 | 0 | 0 | 0 |
 | Astral Generators（AG） | 13 | 12 | 0 | 1 | 0 |
-| Hephaestus（HP） | 27 | 25 | 0 | 2 | 0 |
+| Hephaestus（HP） | 28 | 26 | 0 | 2 | 0 |
 | Extractinator（EX） | 7 | 6 | 0 | 1 | 0 |
 | Extended Drawers（ED） | 14 | 14 | 0 | 0 | 0 |
 | 入れ物の Mod（CT） | 22 | 22 | 0 | 0 | 0 |
 | 溶岩が固まる所（CG） | 11 | 11 | 0 | 0 | 0 |
 | Farmer's Delight（FD） | 16 | 16 | 0 | 0 | 0 |
 | Astral Additions（AA） | 11 | 11 | 0 | 0 | 0 |
-| Yttr（YT） | 32 | 32 | 0 | 0 | 0 |
+| Yttr（YT） | 33 | 33 | 0 | 0 | 0 |
 | Ad Astra（AS） | 29 | 29 | 0 | 0 | 0 |
 | Cooking for Blockheads（CB） | 12 | 11 | 0 | 1 | 0 |
 | Vinery（VN） | 22 | 21 | 0 | 1 | 0 |
-| 合計 | 609 | 603 | 0 | 6 | 57 |
+| 合計 | 611 | 605 | 0 | 6 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 

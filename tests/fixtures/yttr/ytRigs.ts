@@ -54,10 +54,10 @@ export const chute = (fx: BlueprintFixture, pos: Vec3, mode: string): BlueprintF
 export const levitation = (fx: BlueprintFixture, pos: Vec3, obstruction: string, items: Slots): BlueprintFixture => fx.place(pos, `${Y}levitation_chamber`, { obstruction }, inner('levitation_chamber', items))
 export const aware = (fx: BlueprintFixture, pos: Vec3, recipe: string | null, items: Slots, facing = 'down'): BlueprintFixture =>
   fx.place(pos, `${Y}aware_hopper`, { facing, blind: 'true' }, inner('aware_hopper', items, recipe ? { Recipe: nbt.string(recipe) } : {}))
-export const dsu = (fx: BlueprintFixture, at: Vec3, items: Slots): BlueprintFixture => {
+export const dsu = (fx: BlueprintFixture, at: Vec3, items: Slots, look: { readonly facing: string; readonly open: string } = { facing: 'north', open: 'false' }): BlueprintFixture => {
   for (let i = 0; i < 8; i++) {
     const [x, y, z] = [i & 1, (i >> 1) & 1, i >> 2]
-    fx.place(addVec3(at, [x, y, z]), `${Y}dsu`, { open: 'false', facing: 'north', x: String(x), y: String(y), z: String(z) }, inner('dsu', i === 0 ? items : {}, {}, 'Contents'))
+    fx.place(addVec3(at, [x, y, z]), `${Y}dsu`, { ...look, x: String(x), y: String(y), z: String(z) }, inner('dsu', i === 0 ? items : {}, {}, 'Contents'))
   }
   return fx
 }
@@ -181,6 +181,20 @@ function pathRigs(): YtRig[] {
         change(step(oppositeDirection(d)), 'Items[0].Count', moved / 2, 1),
       ]),
     ]),
+    // 赤石の信号で止まる。下向きは、どちらも下と上が相手になる
+    ...(['down', ...HORIZONTAL_DIRECTIONS] as const).flatMap((d) => {
+      const lever = d === 'down' ? step('east') : step(d === 'north' || d === 'south' ? 'east' : 'north')
+      const stopped = (kind: string, from: Vec3, to: Vec3): YtRig =>
+        hopperRig(`${kind}-off-${d}`, ['YT-FLOPPER', 'YT-DOPPER'], chest(chest(fresh().place(lever, 'minecraft:redstone_block').place(M, Y + kind, { facing: d, enabled: 'false' }, plain(Y + kind)), from, { 0: [DIRT, 64] }), to), [sum(from, DIRT, 64), sum(to, DIRT, 0)])
+      return [stopped('flopper', d === 'down' ? [1, 2, 1] : step(d), [1, 0, 1]), stopped('dopper', [1, 2, 1], step(d))]
+    }),
+    hopperRig('flopper-down', ['YT-FLOPPER'], chest(chest(special(fresh(), M, 'flopper', 'down'), [1, 2, 1], { 0: [DIRT, 64] }), [1, 0, 1]), [sum([1, 2, 1], DIRT, 64), sum([1, 0, 1], DIRT, 0)]),
+    // 下向きの dopper は、物を 1 回動かすとゲームが異常終了する（YT-DOPPER-DOWN）。ほかの試験台と一緒に動かせないので、動かす物を入れない
+    hopperRig('dopper-down', ['YT-DOPPER-DOWN'], chest(chest(special(fresh(), M, 'dopper', 'down'), [1, 2, 1]), [1, 0, 1]), [sum([1, 0, 1], DIRT, 0)]),
+    // 作業机は、ふつうの入れ物と同じに、上から入り下から出る
+    ...([['project_table', {}], ['dyed_project_table', { color: 'red' }]] as const).map(([kind, more]) =>
+      hopperRig(`table-${kind}`, ['YT-PORTS'], chest(hopper(hopper(fresh(), [1, 3, 1], five).place([1, 2, 1], Y + kind, { facing: 'north', ...more }, inner('project_table')), M), [1, 0, 1]), [sum([1, 0, 1], DIRT, 5)]),
+    ),
     hopperRig('flopper-above', ['YT-FLOPPER-ABOVE'], chest(chest(special(fresh(), M, 'flopper', 'north'), [1, 2, 1], five), [1, 0, 1]), [sum([1, 0, 1], DIRT, 5)]),
     hopperRig('flopper-depot', ['YT-INVENTORY'], special(fresh(), M, 'flopper', 'north', five).place([1, 0, 1], 'create:depot', { waterlogged: 'false' }, nbt.compound({ id: nbt.string('create:depot') })), [at(M, 'Items[0].Count', 4)]),
     hopperRig('dopper-one', ['YT-DOPPER-STUCK'], chest(chest(special(fresh(), M, 'dopper', 'north'), [1, 2, 1], Object.fromEntries(Array.from({ length: 27 }, (_, i) => [i, [CAKE, 1] as const]))), step('north')), [sum(step('north'), CAKE, 4)]),
@@ -188,7 +202,9 @@ function pathRigs(): YtRig[] {
     hopperRig('cauldron', ['YT-VOID-CAULDRON'], hopper(fresh(), [1, 1, 1], five).place([1, 0, 1], `${Y}void_cauldron`, {}, nbt.compound({ id: nbt.string(`${Y}void_cauldron`) })), [sum([1, 1, 1], DIRT, 0)]),
     hopperRig('ssd', ['YT-SSD'], hopper(fresh().place([1, 0, 1], `${Y}ssd`, { facing: 'up' }, inner('ssd', {}, { Slots: nbt.byte(3) })), [1, 1, 1], { 0: [DIRT, 64] }), [sum([1, 1, 1], DIRT, 48), at([1, 0, 1], 'Inventory[{Slot:2}].Count', 8)]),
     hopperRig('ssd-all', ['YT-SSD'], hopper(fresh().place([1, 0, 1], `${Y}ssd`, { facing: 'up' }, inner('ssd', { 4: [DIRT, 31] }, { Slots: nbt.byte(8) })), [1, 1, 1], { 0: [DIRT, 40] }), [at([1, 0, 1], 'Inventory[{Slot:4}].Count', 32), at([1, 0, 1], 'Inventory[{Slot:5}].Count', 7)]),
-    hopperRig('dsu', ['YT-DSU'], hopper(hopper(dsu(fresh(), [1, 1, 1], { 44: [STONE, 5] }), [2, 3, 2], five), [2, 0, 2]), [sum([2, 3, 2], DIRT, 5), sum([2, 0, 2], STONE, 5)]),
+    ...['north', 'east', 'south', 'west'].flatMap((facing) => ['false', 'forced', 'true'].map((open) =>
+      hopperRig(`dsu-${facing}-${open}`, ['YT-DSU'], hopper(hopper(dsu(fresh(), [1, 1, 1], { 44: [STONE, 5] }, { facing, open }), [2, 3, 2], five), [2, 0, 2]), [sum([2, 3, 2], DIRT, 5), sum([2, 0, 2], STONE, 5)]),
+    )),
     hopperRig('table', ['YT-TABLE'], hopper(fresh().place([1, 1, 1], `${Y}project_table`, {}, inner('project_table', { 26: [STONE, 5] })), [1, 0, 1]), [sum([1, 0, 1], STONE, 5)]),
   ]
 }

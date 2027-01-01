@@ -99,13 +99,13 @@ export class HpBuild {
     return this.block(pos, 'seared_heater', { facing: 'north', active: 'false' }, { item: nbt.compound(id ? { id: nbt.string(id), Count: nbt.byte(count) } : {}) })
   }
 
-  faucet(pos: Vec3, facing: Direction): this {
-    return this.block(pos, 'seared_faucet', { facing }, {})
+  faucet(pos: Vec3, facing: Direction, stone = 'seared'): this {
+    return this.block(pos, `${stone}_faucet`, { facing }, {})
   }
 
-  channel(pos: Vec3, outs: readonly Direction[], ins: readonly Direction[] = []): this {
+  channel(pos: Vec3, outs: readonly Direction[], ins: readonly Direction[] = [], powered = 'false'): this {
     const side = (d: Direction): string => (outs.includes(d) ? 'out' : ins.includes(d) ? 'in' : 'none')
-    return this.block(pos, 'seared_channel', { down: String(outs.includes('down')), north: side('north'), south: side('south'), west: side('west'), east: side('east'), powered: 'false' }, {})
+    return this.block(pos, 'seared_channel', { down: String(outs.includes('down')), north: side('north'), south: side('south'), west: side('west'), east: side('east'), powered }, {})
   }
 
   cast(pos: Vec3, name: string, items: Readonly<Record<number, string>> = {}, more: Data = {}): this {

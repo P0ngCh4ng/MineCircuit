@@ -189,6 +189,7 @@ function hopper(env: Env, b: YtBlock): CalcSummaryItem[] {
   if (!isDirection(facing)) return []
   const ports = hopperPorts(b.id, b.pos, facing)
   const off = b.state.properties.enabled === 'false'
+  if (b.id === 'yttr:dopper' && facing === 'down' && !off) env.warn(b, '下向きの dopper は、物を 1 回動かすと、ゲームが異常終了します。横向きに置き直してください。')
   if (env.lithium && !off) {
     const result = b.id === 'yttr:flopper' ? '入れ物から吸い込まない' : '反対側にだけ送る'
     env.warn(b, `Lithium が入っているので、このホッパーは${result}ことがあります。計算のとおりに動かすときは、config/lithium.properties に mixin.block.hopper=false と mixin.world.block_entity_ticking.sleeping.hopper=false を書いてください。`)
@@ -245,7 +246,7 @@ function sorter(env: Env, b: YtBlock): CalcSummaryItem[] {
   if (frame === null) env.warn(b, '仕分け屋は動きません。前の入れ物の上に、物を入れた額縁がないためです。')
   const runs = missing.length === 0 && frame !== null
   return [
-    ...at.map((s) => value(s.name, idAt(env, s.pos))),
+    ...at.map((s) => value(s.name, `${idAt(env, s.pos)}（${s.pos.join(', ')}）`)),
     value('額縁の物', frame ?? 'なし'),
     value('速さ', runs ? `${perMinute(SORTER_TICKS, SORTER_HAND)}まで（1 回 ${SORTER_HAND} 個まで）` : '止まっている', 'builtin'),
   ]

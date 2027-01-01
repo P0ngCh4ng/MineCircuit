@@ -286,7 +286,11 @@ function faucet(r: Report, n: HpNode): void {
   const { from, to } = faucetEnds(r.world, n.pos)
   const owner = r.structures.find((s) => isDrain(r.world.node(from).name) && isPartOf(s.shape, s.kind, from))
   const fluid = owner ? (owner.source.tank.fluids[0] ?? null) : firstFluid(r, from)
-  const { first, later } = flowTargets(r.world, to)
+  const channels: Vec3[] = []
+  const { first, later } = flowTargets(r.world, to, channels)
+  for (const pos of channels) {
+    if (r.world.bp.get(pos)!.properties.powered === 'true') r.log.add('水路に赤石の信号が入っている（保存した状態）。信号の源が設計図の外なら、置いた所で下への口が閉じる（HP-CHANNEL-SIGNAL）', pos)
+  }
   const targets = [...first, ...later]
   const places = (list: readonly Vec3[]): string => list.map((p) => `${r.world.id(p)}（${p.join(', ')}）`).join(' / ') || 'なし'
   const values = [r.value('流す液体', fluid ? fluidText(fluid) : 'なし'), r.value('流す先', places(first)), ...(later.length > 0 ? [r.value('いっぱいになったあとの先', places(later))] : [])]

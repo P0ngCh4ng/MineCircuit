@@ -1,7 +1,7 @@
 // TechReborn の試験台を書き出す（docs/techreborn.md「ゲームと比べる」）。
 // 環境変数 MINECIRCUIT_TECHREBORN_OUT（書き出すフォルダ。リポジトリの外）と MINECIRCUIT_MODPACK（サーバーのフォルダ）を渡したときだけ書き出す。
 // 比べるのは scripts/gameCheck/techReborn.mjs。
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { loadTrValues, trConfigPath } from '../../src/calc/techreborn/trValues'
@@ -9,6 +9,11 @@ import { formatSnbt } from '../../src/io/nbt/snbt'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { fusionRigs, plantRigs, powerRigs, randomRigs, recipeRigs, shapeRigs, sunRigs, type TrRig } from '../fixtures/techreborn/trRigs'
+import { UNCALCULATED_TABLES } from '../../src/calc/builtinPlugins'
+import { uncalculatedReason } from '../../src/calc/uncalculated'
+import type { CatalogBlock } from './createBlockCatalog'
+import { PLAIN } from './modBlockReasons'
+import { savedStateRigs } from './modStates'
 import { NodeFileSource } from './nodeFileSource'
 import { techRebornExpected } from './techRebornExpected'
 
@@ -23,12 +28,23 @@ const CHANGED: Readonly<Record<string, object>> = {
   items: { upgrades: { overclocker_speed: { value: 0.1 }, overclocker_power: { value: 0.5 }, energy_storage: { value: 1000 } } },
 }
 
+/** ブロックの一覧（docs/verification.md「条件 1」） */
+const BLOCKS = (JSON.parse(readFileSync(join(process.cwd(), 'tests', 'verification', 'blocks', 'techreborn-1.18.2.json'), 'utf8')) as { blocks: Record<string, CatalogBlock> }).blocks
+
+const STATE_SOURCES = (): TrRig[] => [...powerRigs(), ...sunRigs(), ...fusionRigs(), ...shapeRigs()]
+
 describe('TechReborn の試験台', () => {
   it('ID が重ならず、どの試験台にも電気のブロックがある', async () => {
     const values = await loadTrValues(null)
     const rigs = [...powerRigs(), ...randomRigs(3), ...sunRigs(), ...fusionRigs(), ...plantRigs()]
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
     for (const r of rigs) expect(techRebornExpected(r, values, null).devices.length, r.id).toBeGreaterThan(0)
+  })
+
+  it('計算するブロックの全部の状態を、規則の試験台から作れる', () => {
+    const { noTemplate } = savedStateRigs(STATE_SOURCES(), BLOCKS)
+    const left = noTemplate.filter((id) => uncalculatedReason(UNCALCULATED_TABLES, 'techreborn', id.split(':')[1]!) === null && !(PLAIN['techreborn'] ?? []).some(([r]) => r.test(id.split(':')[1]!)))
+    expect(left).toEqual([])
   })
 })
 
@@ -46,6 +62,7 @@ describe.skipIf(!OUT || !MODPACK_DIR)('TechReborn の試験台の書き出し', 
       ['plants', plantRigs(), initial],
       ['shapes', shapeRigs(), initial],
       ['recipes', recipeRigs(book), initial],
+      ['states', savedStateRigs(STATE_SOURCES(), BLOCKS).rigs, initial],
       ['fusion', [...sunRigs(), ...fusionRigs()], initial],
     ]
     for (const [name, rigs, config] of sets) {
