@@ -13,6 +13,7 @@ import { FARMERS_DELIGHT_RECIPES } from './farmersDelightRecipes'
 import { HEPHAESTUS_RECIPES } from './hephaestusRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
 import { TECH_REBORN_RECIPES } from './techRebornRecipes'
+import { YTTR_RECIPES } from './yttrRecipes'
 import type { ItemTagFiles } from '../itemTags'
 import {
   isObject,
@@ -43,6 +44,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   EXTRACTINATOR_RECIPES,
   FARMERS_DELIGHT_RECIPES,
   ASTRAL_ADDITIONS_RECIPES,
+  YTTR_RECIPES,
 ]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))

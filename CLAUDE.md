@@ -23,6 +23,7 @@
 | [docs/cobblegen.md](docs/cobblegen.md) | 溶岩が固まる所の計算の規則（Minecraft の決まりと CobbleGen）。固まる所、広がる順、できるブロックの割合、ゲームとの比べ方 |
 | [docs/farmers-delight.md](docs/farmers-delight.md) | Farmer's Delight の計算の規則。熱源、調理鍋の枠とレシピ、コンロ、まな板とディスペンサー、かごと戸棚、ゲームとの比べ方 |
 | [docs/astral-additions.md](docs/astral-additions.md) | Astral Additions の計算の規則。圧縮装置、ホッパー 2 種、扇風機の風での加工、ゲームとの比べ方 |
+| [docs/yttr.md](docs/yttr.md) | Yttr の計算の規則。遠心分離機、充填機、シュート、ホッパー類、仕分け屋、入れ物、ゲームとの比べ方 |
 | [docs/create-astral-mods.md](docs/create-astral-mods.md) | Create Astral の全部の Mod の一覧。対応したもの、これから、計算しないものと理由 |
 | [docs/verification.md](docs/verification.md) | 機能を「完了」と呼ぶ基準と、計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
 | [docs/version-support.md](docs/version-support.md) | 版ごとの対応の手順。終える基準、繰り返す理由、版の名前を渡して動かすコマンド。Mod か Modpack の版を足すときに読む |

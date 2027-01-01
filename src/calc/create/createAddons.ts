@@ -112,6 +112,8 @@ export interface CreateAddonContact {
 export interface CreateAddonItemRoute {
   /** 取り出せる位置 */
   readonly outlets: readonly Vec3[]
+  /** ためずに、すぐ渡す先の入れ物（Yttr のシュート）。省略はここに入る */
+  readonly movesTo?: Vec3
   /** 受け取らない理由。省略は受け取る */
   readonly refused?: string
   /** フィルターのないファンネル・シュートでは、この位置から取り出せない理由（ED-FIRST）。省略は取り出せる */

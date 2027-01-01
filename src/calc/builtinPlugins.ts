@@ -27,6 +27,8 @@ import { FARMERS_DELIGHT_TRANSPORT } from './farmersdelight/fdTransport'
 import { hephaestusPlugin } from './hephaestus/hpPlugin'
 import { PluginRegistry } from './pluginRegistry'
 import { techRebornPlugin } from './techreborn/trPlugin'
+import { yttrPlugin } from './yttr/ytPlugin'
+import { YTTR_TRANSPORT } from './yttr/ytTransport'
 
 /**
  * 内蔵のプラグイン。並んだ順に走り、後のものは前の結果を使える（docs/design.md「プラグインの順番と、前の結果」）。
@@ -34,7 +36,7 @@ import { techRebornPlugin } from './techreborn/trPlugin'
  * Custom Machinery の機械も、応力を使うレシピに回転数が要るので後に置く（#363）
  */
 export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
-  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, FARMERS_DELIGHT_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT]),
+  () => createStressPlugin([CREATE_ADDITION_KINETICS, COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CUSTOM_MACHINERY_KINETICS, EXTENDED_DRAWERS_TRANSPORT, REINFORCED_CHESTS_TRANSPORT, PACKAGES_TRANSPORT, PROJECT_TABLE_TRANSPORT, FARMERS_DELIGHT_TRANSPORT, ASTRAL_ADDITIONS_TRANSPORT, SHIMMER_TRANSPORT, YTTR_TRANSPORT]),
   createAdditionPowerPlugin,
   customMachineryPlugin,
   ae2Plugin,
@@ -47,6 +49,7 @@ export const BUILTIN_PLUGINS: readonly (() => CalcPlugin)[] = [
   cobbleGenPlugin,
   farmersDelightPlugin,
   astralAdditionsPlugin,
+  yttrPlugin,
 ]
 
 export function createBuiltinRegistry(): PluginRegistry {
