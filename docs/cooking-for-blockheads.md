@@ -1,6 +1,6 @@
 # Cooking for Blockheads の計算の規則
 
-作成日: 2027-01-01 / Issue: #470（全体は #440） / 状態: 実装済み（まだ完了ではない）
+作成日: 2027-01-01 / Issue: #470（全体は #440） / 状態: 完了（2027-01-01。[verification.md](verification.md)「完了にした組」）
 
 Cooking for Blockheads 12.2.0（Fabric 1.18.2）の、オーブン・トースター・入れ物・牛乳・台所のつながりを計算する。コードは `src/calc/cookingforblockheads/`。
 
