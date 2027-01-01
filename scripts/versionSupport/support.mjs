@@ -11,15 +11,18 @@
 // --folder <フォルダ>：Modrinth にない Modpack。mods/・config/・kubejs/ のあるフォルダ。読むだけで、変えない
 // --old <フォルダ>：確かめた版の jar が Modrinth にないとき、その jar を入れたフォルダ
 // --only <名前,名前>：比べ方をしぼる（supported.json の suites） / --without <ID,ID>：サーバーから外す Mod（Modpack だけ）
+// 違いがあると、確かめた版でも同じ試験台を動かし、この版だけの違いを分けて出す（中の before/）。
+// --against <作業用のフォルダ>：もう動かした結果を使う / --skip-before：動かさない
 // --only-needed：サーバーに、比べるのに要る Mod だけを入れる / --jobs <数>：同時に動かすサーバーの数
 import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { totalmem } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { affectedRules, baselineOf, blockIds, chooseSuites, diffContents, findMod, incompatibleMods, isOpenLicense, jarContents, modMeta, readModList, splitTarget } from './lib.mjs'
+import { affectedRules, baselineOf, blockIds, chooseSuites, diffContents, differences, findMod, incompatibleMods, isOpenLicense, jarContents, modMeta, readModList, splitTarget } from './lib.mjs'
 import { download, findProject, findVersion, loaderVersionFor, primaryFile, unpackModpack } from './modrinth.mjs'
 import { writeReport } from './report.mjs'
 
@@ -32,7 +35,7 @@ const string = { type: 'string' }
 const flag = { type: 'boolean', default: false }
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
-  options: { minecraft: string, loader: string, folder: string, old: string, only: string, without: string, jobs: string, 'accept-eula': flag, 'only-needed': flag },
+  options: { minecraft: string, loader: string, folder: string, old: string, against: string, only: string, without: string, jobs: string, 'accept-eula': flag, 'only-needed': flag, 'skip-before': flag },
 })
 if (positionals.length !== 2) {
   console.error('使い方: node scripts/versionSupport/support.mjs "<Mod か Modpack の名前と版>" <作業用のフォルダ> [--accept-eula]')
@@ -250,8 +253,19 @@ function run(command, params, env, log) {
   })
 }
 
+/** あいているポート。決まった番号だと、ほかのサーバーと重なったときに起動しない */
+function freePort() {
+  return new Promise((done, fail) => {
+    const probe = createServer().once('error', fail)
+    probe.listen(0, '127.0.0.1', () => {
+      const { port } = probe.address()
+      probe.close(() => done(port))
+    })
+  })
+}
+
 /** 比べ方を1つ動かす。status：ok（違いなし）・differ（違いあり）・failed（動かなかった） */
-async function runSuite({ name, dirs }, server, port, t) {
+async function runSuite({ name, dirs }, server, port, t, jobs) {
   const suite = SUITES[name]
   const rigs = join(work, 'rigs', name)
   const logs = join(work, 'logs')
@@ -265,10 +279,15 @@ async function runSuite({ name, dirs }, server, port, t) {
     const label = safe(`${name}${dir === '.' ? '' : `-${dir}`}`)
     say(`${suite.title}（${dir}）：ゲームと比べる`)
     const started = Date.now()
-    const r = await run('node', [`scripts/gameCheck/${suite.runner}`, server, join(rigs, dir), join(work, 'reports', `${label}.json`)], { GAME_PORT: String(port), GAME_MEMORY: memory(t) }, join(logs, `${label}.log`))
-    const lines = r.text.split('\n').filter((l) => l.trim() && !/^\s*[-–]/.test(l))
+    const file = join(work, 'reports', `${label}.json`)
+    rmSync(file, { force: true })
+    const r = await run('node', [`scripts/gameCheck/${suite.runner}`, server, join(rigs, dir), file], { GAME_PORT: String(port), GAME_TIMEOUT_SCALE: String(jobs), GAME_MEMORY: memory(t) }, join(logs, `${label}.log`))
+    const lines = r.text.split('\n').filter((l) => l.trim() && !/^(\s*[-–]|Picked up |\s{2})/.test(l))
     const status = r.code === 0 ? 'ok' : r.code === 1 ? 'differ' : 'failed'
-    results.push({ name, dir, status, seconds: Math.round((Date.now() - started) / 1000), summary: status === 'failed' ? lines[0] : lines.slice(0, 8).join(' / '), differ: status === 'differ' ? r.text.split('\n').filter((l) => /^- /.test(l)).slice(0, 200) : [], log: `logs/${label}.log` })
+    // 報告の形から違いを読めないときは、出力の行を使う
+    const found = status === 'differ' ? differences(JSON.parse(readFileSync(file, 'utf8'))) : []
+    const differ = status === 'differ' && found.length === 0 ? r.text.split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2)) : found
+    results.push({ name, dir, status, seconds: Math.round((Date.now() - started) / 1000), summary: status === 'failed' ? lines[0] : lines.slice(0, 8).join(' / '), differ, log: `logs/${label}.log` })
     say(`${suite.title}（${dir}）：${{ ok: '違いなし', differ: '違いあり', failed: '動かなかった' }[status]}`)
   }
   return results
@@ -291,7 +310,8 @@ for (const [id, jar] of t.jars) {
     others.push({ id, name: jar.meta.name, version: jar.meta.version, license: jar.meta.license, openLicense: isOpenLicense(jar.meta.license), kind, reason: LIST.excluded.get(id) ?? null, blocks: Object.keys(blocks).length, recipeTypes: recipeTypes.size })
   }
 }
-const names = [...new Set(compared.flatMap((m) => m.suites))].filter((n) => !opt.only || split(opt.only).includes(n))
+const allNames = [...new Set(compared.flatMap((m) => m.suites))]
+const names = allNames.filter((n) => !opt.only || split(opt.only).includes(n))
 
 let suites = names.map((name) => ({ name, skip: '--accept-eula を付けていないので、動かしていない' }))
 const results = []
@@ -315,7 +335,7 @@ if (opt['accept-eula'] && names.length > 0) {
         await Promise.all(
           Array.from({ length: jobs }, async (_, n) => {
             const server = copyServer(s.server, n)
-            for (let next = queue.shift(); next; next = queue.shift()) results.push(...(await runSuite(next, server, 25600 + n, t)))
+            for (let next = queue.shift(); next; next = queue.shift()) results.push(...(await runSuite(next, server, await freePort(), t, jobs)))
           }),
         )
       }
@@ -324,9 +344,35 @@ if (opt['accept-eula'] && names.length > 0) {
     }
   }
 }
-results.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name))
-const report = { title: t.title, kind: t.kind, minecraft: t.minecraft, loader: t.loader, clientOnly: t.clientOnly ?? [], notOnModrinth: t.notOnModrinth ?? [], compared, others, dropped, skipped: suites.filter((s) => s.skip), results, serverError, suites: Object.fromEntries(names.map((n) => [n, SUITES[n].title])) }
-writeFileSync(join(work, 'report.json'), JSON.stringify(report, null, 1))
+// 前に同じフォルダで動かした結果のうち、今回動かしていないものは残す（--only で直した所だけを動かすため）
+const reportFile = join(work, 'report.json')
+const last = existsSync(reportFile) ? JSON.parse(readFileSync(reportFile, 'utf8')) : null
+if (last?.title === t.title) {
+  const again = new Set(results.map((r) => r.name))
+  const kept = last.results.filter((r) => allNames.includes(r.name) && !again.has(r.name))
+  results.push(...kept)
+  suites = [...suites, ...last.skipped.filter((s) => !names.includes(s.name))].filter((s) => !kept.some((k) => k.name === s.name))
+  for (const d of last.dropped) if (!dropped.includes(d)) dropped.push(d)
+}
+results.sort((a, b) => allNames.indexOf(a.name) - allNames.indexOf(b.name))
+const report = { title: t.title, kind: t.kind, minecraft: t.minecraft, loader: t.loader, clientOnly: t.clientOnly ?? [], notOnModrinth: t.notOnModrinth ?? [], compared, others, dropped, skipped: suites.filter((s) => s.skip), results, serverError, suites: Object.fromEntries(allNames.map((n) => [n, SUITES[n].title])) }
+// 違いがあれば、確かめた版でも同じ試験台を動かし、この版だけの違いを分ける
+const wrong = results.filter((r) => r.status === 'differ' && !r.sameAsBefore).map((r) => r.name)
+const old = compared[0]
+if (!opt.against && !opt['skip-before'] && opt['accept-eula'] && t.kind === 'mod' && wrong.length > 0 && old.kind === 'changed' && old.sameGame && old.base.modrinth) {
+  say(`違いがあったので、確かめた版（${old.base.version}）でも同じ試験台を動かす`)
+  opt.against = join(work, 'before')
+  const args = [`${old.name} ${old.base.modrinth}`, opt.against, '--minecraft', t.minecraft, '--loader', t.loader, '--only', [...new Set(wrong)].join(), '--accept-eula', ...(opt['only-needed'] ? ['--only-needed'] : []), ...(opt.jobs ? ['--jobs', opt.jobs] : [])]
+  spawnSync('node', [fileURLToPath(import.meta.url), ...args], { stdio: 'inherit' })
+}
+if (opt.against && existsSync(join(opt.against, 'report.json'))) {
+  const before = JSON.parse(readFileSync(join(opt.against, 'report.json'), 'utf8'))
+  for (const x of results) {
+    const y = before.results.find((r) => r.name === x.name && r.dir === x.dir)
+    if (y && y.status !== 'failed') x.sameAsBefore = (x.differ ?? []).filter((d) => y.differ.includes(d))
+  }
+}
+writeFileSync(reportFile, JSON.stringify(report, null, 1))
 writeFileSync(join(work, '報告.md'), writeReport(report))
 console.log(`\n${basename(work)}/報告.md に書いた（${work}）`)
 if (serverError) console.error(serverError)

@@ -18,7 +18,8 @@ if (!serverArg || !dataArg || !reportArg) {
 }
 const server = resolve(serverArg)
 /** 1.18.2 では、Create が 9 分ほど、アドオンが 15 分ほどかかる。違いが多いと、もっとかかる */
-const TIMEOUT_MS = 3_000_000
+/** 止めるまでの時間。ほかのサーバーと同時に動かすときは、GAME_TIMEOUT_SCALE で延ばす */
+const TIMEOUT_MS = 3_000_000 * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)
 const WORLD = 'minecircuit-check'
 if (!existsSync(join(server, 'eula.txt'))) {
   console.error('eula.txt がありません。Minecraft の利用規約に利用者が同意してから置いてください。')

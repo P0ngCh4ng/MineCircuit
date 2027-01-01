@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error 型のない .mjs（scripts/ は Node で直に動かす）
-import { affectedRules, baselineOf, chooseSuites, diffContents, findMod, incompatibleMods, isOpenLicense, jarContents, modMeta, readModList, splitTarget, versionMatches } from '../../scripts/versionSupport/lib.mjs'
+import { affectedRules, baselineOf, chooseSuites, diffContents, differences, findMod, incompatibleMods, isOpenLicense, jarContents, modMeta, readModList, splitTarget, versionMatches } from '../../scripts/versionSupport/lib.mjs'
 
 interface Checked {
   readonly version: string
@@ -131,6 +131,13 @@ describe('ゲームとの比較を選ぶ', () => {
 
   it('合わない Mod を Fabric のログから読む', () => {
     expect(incompatibleMods("\t - Mod 'Create Big Cannons' (createbigcannons) 5.5.1 requires version 0.5.1-f of mod 'Create' (create), but only the wrong version is present")).toEqual(['createbigcannons'])
+  })
+
+  it('形の違う報告から、違いを集める', () => {
+    expect(differences({ rigs: [{ id: 'a', differ: ['x', 'y'], compared: 3 }, { id: 'b', differ: [] }], items: [{ id: 'a', differ: ['z'] }] })).toEqual(['a x', 'a y', 'a z'])
+    expect(differences([{ id: 'belt', result: 'differ' }, { id: 'cog', result: 'same' }])).toEqual(['belt'])
+    expect(differences({ differ: [{ pos: 1 }], compared: 2 })).toEqual(['{"pos":1}'])
+    expect(differences({ tags: [], recipes: { list: { onlyApp: ['r'], onlyGame: [] }, count: { differ: 2 } } })).toEqual(['onlyApp r', '数の違い 2'])
   })
 
   it('公開ライセンスの表示だけを、聞かずに読めるとする', () => {

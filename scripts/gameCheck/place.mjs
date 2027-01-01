@@ -17,7 +17,8 @@ if (!serverArg || !dataArg || !reportArg) {
   process.exit(2)
 }
 const server = resolve(serverArg)
-const TIMEOUT_MS = 900_000
+/** 止めるまでの時間。ほかのサーバーと同時に動かすときは、GAME_TIMEOUT_SCALE で延ばす */
+const TIMEOUT_MS = 900_000 * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)
 /** デプロイヤーが1回以上使い終わるまで待つ時間（ゲームの中の秒数） */
 const WAIT_SECONDS = 15
 const WORLD = 'minecircuit-check'

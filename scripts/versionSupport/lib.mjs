@@ -206,3 +206,24 @@ export function chooseSuites(suites, names, installed, minecraft, ownFiles) {
     return { name, dirs }
   })
 }
+
+/** 比べるスクリプトの報告（形はスクリプトごとに違う）から、違いを 1 つ 1 行の文で集める */
+export function differences(report) {
+  const found = []
+  const text = (d) => (typeof d === 'string' ? d : JSON.stringify(d))
+  const walk = (value, label) => {
+    if (Array.isArray(value)) for (const v of value) walk(v, label)
+    else if (value && typeof value === 'object') {
+      const own = [label, typeof value.id === 'string' ? value.id : ''].filter(Boolean).join(' ')
+      // 置き方の報告（place.mjs）は、1 通りごとに結果を持つ
+      if (value.result === 'differ') found.push(own)
+      for (const [key, v] of Object.entries(value)) {
+        if (/^(differ|onlyApp|onlyGame|otherType)$/.test(key) && Array.isArray(v)) found.push(...v.map((d) => `${own}${own && ' '}${key === 'differ' ? '' : `${key} `}${text(d)}`))
+        else if (key === 'differ' && typeof v === 'number' && v !== 0) found.push(`${own} 数の違い ${v}`.trim())
+        else walk(v, own)
+      }
+    }
+  }
+  walk(report, '')
+  return found
+}

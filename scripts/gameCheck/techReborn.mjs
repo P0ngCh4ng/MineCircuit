@@ -21,7 +21,8 @@ const server = resolve(serverArg)
 const rigsDir = resolve(rigsArg)
 /** 数え始めるまでの tick。電線と機械にたまる電気が落ち着くまで待つ組では長くする */
 const SETTLE = Number(process.env.SETTLE_TICKS ?? 240)
-const TIMEOUT_MS = 400_000 + SETTLE * 60
+/** 止めるまでの時間。ほかのサーバーと同時に動かすときは、GAME_TIMEOUT_SCALE で延ばす */
+const TIMEOUT_MS = (400_000 + SETTLE * 60) * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)
 const CONFIG_FILES = ['generators.json', 'machines.json', 'items.json', 'misc.json']
 const WORLD = 'minecircuit-check'
 if (!existsSync(join(server, 'eula.txt'))) {

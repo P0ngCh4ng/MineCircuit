@@ -80,6 +80,7 @@ export function writeReport(r) {
     out.push('## まだ分けていない Mod', '', '「計算する」「計算しない（理由）」「未対応」のどれかに分ける。', '', '| Mod | ID | 版 | ブロック | レシピの種類 | ソース |', '| --- | --- | --- | --- | --- | --- |')
     out.push(...fresh.map((o) => `| ${o.name} | \`${o.id}\` | ${o.version} | ${o.blocks} | ${o.recipeTypes} | ${o.openLicense ? '公開ライセンスの表示' : '利用者に聞く'}（${o.license || '表示なし'}） |`), '')
   }
+  if (r.kind === 'mod') for (const o of r.others.filter((x) => x.kind !== 'new')) out.push(`${o.name}（\`${o.id}\`）は計算しない：${o.reason ?? 'ブロックを足さない'}。`, '')
   if (r.kind === 'pack') {
     const rest = r.others.filter((o) => o.kind !== 'new')
     out.push(`計算しないと決めてある Mod ${rest.filter((o) => o.kind === 'excluded').length} 個。ブロックを足さない Mod ${rest.filter((o) => o.kind === 'noBlocks').length} 個。`, '')
@@ -90,7 +91,15 @@ export function writeReport(r) {
   if (r.results.length > 0) {
     out.push('| 比べ方 | 結果 | 秒 | 内容 |', '| --- | --- | --- | --- |')
     out.push(...r.results.map((x) => `| ${r.suites[x.name]}${x.dir && x.dir !== '.' ? `（${x.dir}）` : ''} | ${{ ok: '違いなし', differ: '違いあり', failed: '動かなかった' }[x.status]} | ${x.seconds ?? ''} | ${(x.summary ?? '').replaceAll('|', '｜')} |`), '')
-    for (const x of r.results.filter((y) => y.differ?.length > 0)) out.push(`### 違い：${r.suites[x.name]}（${x.dir}）`, '', `全部の出力は ${x.log}。違いのほかに、比べていないものの行も混ざる。`, '', ...x.differ, '')
+    for (const x of r.results.filter((y) => y.status === 'differ')) {
+      const old = new Set(x.sameAsBefore ?? [])
+      const rows = (x.differ ?? []).filter((d) => !old.has(d))
+      const list = (ds) => [...ds.slice(0, 100).map((d) => `- ${d.slice(0, 400)}`), ...(ds.length > 100 ? [`- ほか ${ds.length - 100} 個（report.json）`] : [])]
+      out.push(`### 違い：${r.suites[x.name]}（${x.dir}）`, '', `全部の出力は ${x.log}。`, '')
+      if (x.sameAsBefore) out.push(`この版だけの違い ${rows.length} 個。前の版でも同じ違い ${old.size} 個。`, '')
+      out.push(...list(rows), '')
+      if (old.size > 0) out.push('前の版でも同じ：', '', ...list([...old]), '')
+    }
   }
   if (r.dropped.length > 0) out.push(`この版と合わないので、サーバーから外した Mod：${some(r.dropped)}`, '')
   if (r.skipped.length > 0) out.push('動かしていない比べ方：', '', ...r.skipped.map((s) => `- ${r.suites[s.name]}：${s.skip}`), '')
