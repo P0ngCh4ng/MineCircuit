@@ -932,7 +932,7 @@ class CreateStressPlugin implements CalcPlugin {
   2. 作業台のレシピと同じに動くほかの Mod の種類を、本体の種類にする（`recipes/index.ts` の `asCrafting`）。スクリプトが元の種類で探せるように、それまでは `ProcessingRecipe.type` に元の種類を持つ。
   3. Yttr の代わりに使える物を、材料に足す（`withSubstitutes`）。`io/modpack/itemData.ts` が読み、`ItemDataFiles` の `substitutes`（元の物 → 代わりの物）と `replaceSubstitutes`（下のファイルの分を捨てる）に持つ。どちらも省略できる。重ねる順は、ほかの物のデータと同じ（`mergeItemData`）。
   - 読む種類と `ItemDataFiles` の形を変えたので、jar の保存の版（`JAR_SUMMARY_FORMAT`）を 27 にした。
-- **データパック（#334）。** 利用者が画面で選んだワールドの `saves/<ワールド>/datapacks/` と、データパックを足す Mod（1.21.1 の OpenLoader）のフォルダを読む（`io/modpack/dataPacks.ts`）。読むのは選んだ Modpack のフォルダの中だけで、Tauri の許可も外部への通信も足さない。
+- **データパック（#334）。** 利用者が画面で選んだワールドの `saves/<ワールド>/datapacks/` と、データパックを足す Mod（1.18.2・1.20.1・1.21.1 の OpenLoader）のフォルダを読む（`io/modpack/dataPacks.ts`）。読むのは選んだ Modpack のフォルダの中だけで、Tauri の許可も外部への通信も足さない。
   - ワールドは `ModpackLoader` の `world` で渡す（既定は null で、ワールドのデータパックは読まない）。画面の状態（選んだワールド）は `view/stores/modpackContent.ts` が持ち、変わると読み直す。Modpack を選び直すと null に戻す。
   - 並びは `level.dat` の `Data.DataPacks` で決める（NBT は `io/nbt/` で読む）。フォルダのパックの `data/` は `kubejs/data/` と同じ処理（`readDataFolder`）で読み、zip のパックは jar と同じく開いて保存する（保存の鍵は `datapack|<パス>`。zip の中に `pack.mcmeta`・`data/` があるかを `JarSummary.packFiles` に持つので、保存の版を 18 にした）。エンチャントと NeoForge の物の data map（#333）も、`kubejs/data/` と同じく読み、レシピと同じ順に重ねる。
   - レシピとタグは、jar → データパックと `kubejs/data/`（版で決まる順）の順に重ねる（`modpack.ts` の `recipeSourceOrder`）。スクリプトに渡すレシピとタグも同じ。レシピのファイルの ID は `RecipeOrderInfo.ids` に入れ、ゲームがレシピを探す順に使う。

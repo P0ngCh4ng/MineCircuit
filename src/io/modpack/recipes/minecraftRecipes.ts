@@ -21,7 +21,7 @@ const COOKING_TICKS: Readonly<Record<CookingRecipeType, number>> = { smelting: 2
 /** 料理のレシピ（`event.smelting(出る物, 材料)`）。出る物は1つ。処理時間は、かまどごとの既定の時間 */
 function cookingBuilder(type: CookingRecipeType): RecipeScriptBuilder {
   return (ctx, [output, input]) => {
-    const { items, tags } = toIngredients(input)
+    const { items, tags } = toIngredients(ctx.expand?.(input) ?? input)
     return { id: ctx.nextId(), type: `minecraft:${type}`, items, tags, duration: COOKING_TICKS[type], results: toResults(output).slice(0, 1) }
   }
 }
@@ -29,14 +29,14 @@ function cookingBuilder(type: CookingRecipeType): RecipeScriptBuilder {
 /** 作業台のレシピ（`event.shaped(出る物, パターン, キー)`・`event.shapeless(出る物, 材料)`） */
 function craftingBuilder(type: CraftingRecipeType): RecipeScriptBuilder {
   return (ctx, [output, inputs, key]) => {
-    const json = craftingJsonFromScript(`minecraft:${type}`, type === 'crafting_shapeless', output, inputs, key)
+    const json = craftingJsonFromScript(`minecraft:${type}`, type === 'crafting_shapeless', output, type === 'crafting_shapeless' ? (ctx.expand?.(inputs) ?? inputs) : inputs, ctx.expand?.(key) ?? key)
     return MINECRAFT_RECIPES.read(ctx.nextId(), type, json)
   }
 }
 
 /** 石切台のレシピ（`event.stonecutting(出る物, 材料)`）。出る物は1つ（個数つき） */
 const stonecuttingBuilder: RecipeScriptBuilder = (ctx, [output, input]) => {
-  const { items, tags } = toIngredients(input)
+  const { items, tags } = toIngredients(ctx.expand?.(input) ?? input)
   return { id: ctx.nextId(), type: 'minecraft:stonecutting', items, tags, duration: 0, results: toResults(output).slice(0, 1) }
 }
 

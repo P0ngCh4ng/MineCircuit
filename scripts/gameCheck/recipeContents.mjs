@@ -36,6 +36,7 @@ let registered = null
 /** ゲームと違うと分かっていて、そのままにするもの（docs/create-verification.md に理由を書く） */
 const KNOWN = {
   '1.18.2': ['check:seq/empty'],
+  '1.20.1': ['check:seq/empty', 'check:tag/regex_result', 'check:tag/unknown_result'],
 }
 
 const known = new Set(KNOWN[setup.minecraft] ?? [])
@@ -97,8 +98,9 @@ function normal({ id, type, ingredients, time, results, heat, fluids, fluidResul
   return {
     id: id.startsWith('kubejs:') || id.startsWith('create:kjs') ? '（KubeJS が決めた ID）' : id,
     type,
-    ingredients: ingredients.map(sorted),
-    results: results.map((r) => `${r.id}*${r.count}@${chance(r.chance)}`),
+    // 空のタグの材料を、1.20.1 はバリアブロックと書き出す。空気のできる物は、何も出さないのと同じ
+    ingredients: ingredients.map((ids) => sorted(ids.length === 1 && ids[0] === 'minecraft:barrier' ? [] : ids)),
+    results: results.filter((r) => r.id !== 'minecraft:air').map((r) => `${r.id}*${r.count}@${chance(r.chance)}`),
     ...(seq ? { loops, transitionalItem, steps } : { time: type === 'create:mixing' && time === 0 ? 100 : time, fluidResults }),
     // 熱はベイスンのレシピだけが使う
     ...(basin ? { heat } : {}),
@@ -139,7 +141,7 @@ function gameRecipe(r) {
 }
 
 /** 繰り返しを書かない組み立て工程の、Create の初期値（TP-SEQ-READ） */
-const DEFAULT_LOOPS = { '1.18.2': 5, '1.21.1': 1 }
+const DEFAULT_LOOPS = { '1.18.2': 5, '1.20.1': 5, '1.21.1': 1 }
 /** 登録にない物は、タグに書いてあっても外す */
 const installed = (ids, items = registered) => ids.filter((id) => (items ? items.has(id) : namespaces.has(id.slice(0, id.indexOf(':')))))
 /** 液体の一覧は書き出していないので、namespace で見分ける */

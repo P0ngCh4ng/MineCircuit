@@ -14,8 +14,8 @@ const json = (v: unknown) => strToU8(JSON.stringify(v))
 
 /** パック1つの中身を作るもの */
 function packs(line: ScriptLine) {
-  const old = line === '1802'
-  const meta = { 'pack.mcmeta': json({ pack: { pack_format: old ? 9 : 48, description: 'check' } }) }
+  const old = line !== '2101'
+  const meta = { 'pack.mcmeta': json({ pack: { pack_format: line === '1802' ? 9 : line === '2001' ? 15 : 48, description: 'check' } }) }
   const milling = (ingredient: unknown, result: string) => json({ type: 'create:milling', ingredients: [ingredient], processing_time: 100, processingTime: 100, results: [old ? { item: result } : { id: result }] })
   /** recipes は「ID → できる物」。tags は「タグ → 中身」 */
   const data = (recipes: Record<string, string>, tags: Record<string, unknown> = {}): Files => ({
@@ -32,7 +32,7 @@ const under = (dir: string, files: Files): Files => Object.fromEntries(Object.en
 /** 試すデータパック。Modpack のフォルダからのパス → 中身 */
 export function checkDataPacks(line: ScriptLine): Files {
   const { meta, data } = packs(line)
-  const old = line === '1802'
+  const old = line !== '2101'
   const root = old ? 'config/openloader/data' : 'config/openloader/packs'
   const zip = (files: Files) => zipSync(files)
   return {

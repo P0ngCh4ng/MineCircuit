@@ -77,7 +77,7 @@ function otherContents(r: ProcessingRecipe, book: RecipeBook): Record<string, un
 
 it.runIf(OUT !== '' && MODPACK_DIR !== '')('スクリプトを当てはめたレシピの中身を書き出す', { timeout: 600_000 }, async () => {
   const setup = JSON.parse(readFileSync(join(MODPACK_DIR, 'minecircuit-server.json'), 'utf8')) as { minecraft: string }
-  const line = setup.minecraft === '1.18.2' ? '1802' : '2101'
+  const line = setup.minecraft === '1.18.2' ? '1802' : setup.minecraft === '1.20.1' ? '2001' : '2101'
   const files = join(OUT, 'files')
   rmSync(files, { recursive: true, force: true })
   if (OWN_SCRIPTS) mkdirSync(OUT, { recursive: true })

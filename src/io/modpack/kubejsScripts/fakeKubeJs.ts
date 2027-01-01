@@ -26,6 +26,7 @@ import type { ModLoader } from '../modMetadata'
 import { CustomRecipeFilter, isMapLike, recipeFilter, type FilterEnv, type RecipeMatch } from './scriptFilters'
 import { isKubeJs6, kubejsVersionLine, registryKey, type ScriptError, type ScriptRunInput, type UnsupportedCall } from './scriptTypes'
 import { snakeCase } from './scriptRecipes'
+import { kubeRegexOf } from './scriptRegex'
 import { scriptJson, unwrapJson } from './scriptJson'
 import { scriptTicks, type ScriptTimeRules } from './scriptTime'
 import { isSvalInternalName } from './svalNames'
@@ -172,6 +173,8 @@ export class FakeKubeJs {
   private readonly kubejs1802: boolean
   /** KubeJS 2101 の決まりで動かす（物にならない条件はエラー、Create のできる物の置き換え。#342） */
   private readonly kubejs2101: boolean
+  /** エラーのあと、同じイベントの残りの関数を動かさない（2001。TP-KJS-ERRORS。#494） */
+  private readonly stopsAtError: boolean
   /** スクリプトで足したレシピの ID（どの版も、消す・置き換える相手にならない。TP-KJS-FILTERS） */
   private readonly scriptIds = new Set<string>()
   /** 登録の手がかり。読めない jar があるとき・渡されないときは null */
@@ -206,6 +209,7 @@ export class FakeKubeJs {
     const line = kubejsVersionLine(this.modVersions.kubejs)
     this.kubejs1802 = line === '1802'
     this.kubejs2101 = line === '2101'
+    this.stopsAtError = line === '2001'
     this.noChance = this.kubejs2101
     this.kubejs6 = isKubeJs6(this.modVersions.kubejs)
     const reg = input.registry ?? null
@@ -322,7 +326,10 @@ export class FakeKubeJs {
         if (this.kubejs2101 && typeof id === 'string' && /^(?:\d+\s*x\s+)?#/i.test(id.trim())) {
           throw new Error(`Item.of('${id}') はタグなので物にできません（Minecraft 1.21 の KubeJS ではエラーになります。Ingredient.of を使う）`)
         }
-        return this.scriptItem(itemOf(id, count))
+        // KubeJS 6 はタグの最初の物になる（TP-KJS-ITEMS。#494）
+        const made = itemOf(id, count)
+        const first = this.kubejs6 && made.id.startsWith('#') ? this.tagItems(made.id.slice(1))[0] : undefined
+        return this.scriptItem(first === undefined ? made : new ScriptItem(first, made.count, made.chance))
       },
       empty: new ScriptItem('minecraft:air'),
       getEmpty: () => new ScriptItem('minecraft:air'),
@@ -331,6 +338,8 @@ export class FakeKubeJs {
     }
     const ingredient = {
       of: (v: unknown, count?: unknown) => {
+        const matched = this.kubejs6 ? this.matching(v) : null
+        if (matched) return this.withStacks(this.scriptItem(matched.map((id) => new ScriptItem(id))))
         if (v instanceof RegExp) this.note('Ingredient.of(/正規表現/)')
         const items = toScriptItems(v)
         if (items.length === 0) return new ScriptItem('minecraft:air')
@@ -428,7 +437,10 @@ export class FakeKubeJs {
   fireEvents(): void {
     for (const h of this.tagHandlers) this.call(h, this.tagEvent(h.kind))
     this.flatTags = flattenItemTags(this.itemTags)
-    for (const h of this.recipeHandlers) this.call(h, this.recipeEvent())
+    for (const h of this.recipeHandlers) {
+      // KubeJS 2001 は、エラーのあと同じイベントの残りの関数を動かさない（ほかのファイルの分も。TP-KJS-ERRORS。#494）
+      if (!this.call(h, this.recipeEvent()) && this.stopsAtError) break
+    }
     this.dropUnreadable()
   }
 
@@ -444,13 +456,16 @@ export class FakeKubeJs {
     }
   }
 
-  private call(h: Handler, event: unknown): void {
+  /** 登録した関数を1つ呼ぶ。エラーになれば記録して false */
+  private call(h: Handler, event: unknown): boolean {
     this.currentPath = h.path
     this.legacyEvent = h.legacy
     try {
       h.fn(event)
+      return true
     } catch (e) {
       this.errors.push({ path: h.path, message: e instanceof Error ? e.message : String(e) })
+      return false
     }
   }
 
@@ -649,8 +664,35 @@ export class FakeKubeJs {
       modVersion: (modId: string) => this.modVersion(modId),
       loader: this.loader,
       isFluid: (id: string) => id === 'minecraft:water' || id === 'minecraft:lava' || (this.registry?.ids.fluid.has(registryKey(id)) ?? false),
+      isItem: (id: string) => this.registry?.ids.item.has(registryKey(id)) ?? false,
+      firstOfTag: (tag: string) => this.tagItems(tag)[0] ?? null,
+      expand: (v: unknown) => this.expand(v),
       note: (name: string) => this.note(name),
     }
+  }
+
+  /** RecipeScriptContext.expand */
+  private expand(value: unknown): unknown {
+    if (!this.kubejs6 || !this.registry) return value
+    if (Array.isArray(value)) return value.map((v: unknown) => this.expand(v))
+    if (value instanceof ScriptItem || value instanceof ScriptFluid) return value
+    if (typeof value === 'string') {
+      const m = /^(?:(\d+)x )?([@/].*)$/.exec(value)
+      const ids = m ? this.matching(m[2]) : null
+      return ids ? { ingredients: ids, count: m?.[1] ? Number(m[1]) : 1 } : value
+    }
+    if (value instanceof RegExp) return { ingredients: this.matching(value) ?? [], count: 1 }
+    return isPlainObject(value) && !this.builders.has(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, this.expand(v)])) : value
+  }
+
+  /** `/正規表現/`・`@Mod` に合うアイテム。どちらでもなければ null。登録の手がかりのアイテム（ID の path の `/` は `.` になっている。registryKey）から選ぶ */
+  private matching(value: unknown): readonly string[] | null {
+    if (!this.registry) return null
+    const ids = [...this.registry.ids.item]
+    if (typeof value === 'string' && value.startsWith('@')) return ids.filter((id) => id.startsWith(`${value.slice(1)}:`))
+    if (typeof value !== 'string' && !(value instanceof RegExp)) return null
+    const re = kubeRegexOf(value, this.filterEnv().rules)
+    return re ? ids.filter((id) => re.test(id)) : null
   }
 
   /** JSON で書いたレシピを足す（`event.custom(json)`・引数が1つの JSON）。読めなければ何もしない値 */
@@ -723,7 +765,13 @@ export class FakeKubeJs {
     // `Fluid.of(…)` をそのまま書いた JSON は、1802 と 2101 では Create が読めない形になり、レシピは足されない（TP-KJS-FLUIDS。#376）
     const custom = (given: unknown) => {
       const json = unwrapJson(given)
-      return (this.kubejs1802 || this.kubejs2101) && containsScriptFluid(json) ? NOOP : this.addJson(toPlainJson(json))
+      if ((this.kubejs1802 || this.kubejs2101) && containsScriptFluid(json)) return NOOP
+      if (!this.kubejs6 || !isPlainObject(json) || !containsScriptFluid(json)) return this.addJson(toPlainJson(json))
+      // KubeJS 6 は、材料の液体なら読めず、できる物の液体なら空の物になる（#494）
+      const { results, ...rest } = json as Record<string, unknown>
+      if (containsScriptFluid(rest)) return NOOP
+      const list = (Array.isArray(results) ? results : [results]).filter((v) => !containsScriptFluid(v))
+      return this.addJson(toPlainJson({ ...rest, results: list }))
     }
     const remove = (filter: unknown) => {
       const match = this.filter(filter)

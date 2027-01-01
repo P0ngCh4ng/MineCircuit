@@ -15,7 +15,10 @@ import {
   ScriptFluid,
   ScriptItem,
   fluidsFirst,
+  hasEmptyFluid,
   itemOf,
+  kubejs6Inputs,
+  kubejs6Outputs,
   rhinoDouble,
   toFluidIngredientAmount,
   unreadable2101,
@@ -193,16 +196,6 @@ function processingOutputs(value: unknown, cap: boolean): RecipeResult[] {
     .map((r) => (cap ? { ...r, chance: Math.min(r.chance, 1) } : r))
 }
 
-/**
- * KubeJS 6 のできる物（TP-KJS-ITEMS。#340）。スクリプトのオブジェクト `{ item, chance }` の確率は読まない
- * （`OutputItem.of` が確率を読むのは Gson の JsonObject だけ）。`Item.of(…).withChance(…)` の確率はそのまま
- */
-function kubejs6Outputs(value: unknown): unknown[] {
-  return (Array.isArray(value) ? value : [value]).map((v: unknown) =>
-    isObject(v) && !(v instanceof ScriptItem) && !(v instanceof ScriptFluid) && 'chance' in v ? { ...v, chance: undefined } : v,
-  )
-}
-
 /** 繰り返しの数。書いていない・読めなければ null */
 function loopsOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) ? value : null
@@ -248,14 +241,16 @@ function heatOf(value: unknown): HeatRequirement | null {
 /**
  * スクリプトで書いた熱の条件（`.heatRequirement(熱)`・KubeJS 6 の4つ目の引数。TP-KJS-SETTERS。#344）。
  * 1802 は書いた文字をそのまま JSON に書き、Create は一字一句合うものだけを読む。KubeJS 6 は大文字・小文字によらず
- * `none`・`heated`・`superheated` のどれでもなければ投げる。2101 は Rhino の変え方（heat2101）。版の分からないときは小文字にして読む
+ * `none`・`heated`・`superheated` のどれでもなければ投げ、大文字のあるものは熱なしになる。2101 は Rhino の変え方（heat2101）。版の分からないときは小文字にして読む
  */
 function scriptHeat(value: unknown, rules: KubeJsCreateRules, note?: (name: string) => void): HeatRequirement | null {
   if (rules === '1802') return heatOf(value)
   if (rules === '2101') return heat2101(value, note)
   const text = typeof value === 'string' ? value.toLowerCase() : value
-  if (rules === 'kubejs6' && text !== 'none' && heatOf(text) === null) {
-    throw new Error(`熱の条件「${String(value)}」を読めません（none・heated・superheated のどれかを書く）`)
+  if (rules === 'kubejs6') {
+    if (text !== 'none' && heatOf(text) === null) throw new Error(`熱の条件「${String(value)}」を読めません（none・heated・superheated のどれかを書く）`)
+    // 調べるときは大文字・小文字を見ないが、書いた文字をそのまま渡すので、Create が読むのは小文字だけ（#494）
+    return heatOf(value)
   }
   return heatOf(text)
 }
@@ -397,8 +392,7 @@ function withEmptied(recipe: ProcessingRecipe, fluids: string[], amount: number 
 
 /** スクリプトの処理のレシピのできる物（版ごとの確率の読み方。TP-KJS-ITEMS） */
 function scriptResults(rules: KubeJsCreateRules, outputs: unknown): RecipeResult[] {
-  if (rules === '2101') return processingOutputs(outputs, true)
-  return toResults(rules === 'kubejs6' ? kubejs6Outputs(outputs) : outputs)
+  return rules === '2101' ? processingOutputs(outputs, true) : toResults(outputs)
 }
 
 /**
@@ -433,11 +427,11 @@ function processingBuilder(type: CreateRecipeType): RecipeScriptBuilder {
  * 液体を抜くレシピはできる液体と量（`Fluid.of('create:honey', 250)`。TP-KJS-FLUIDS。#322）、ベイスンのレシピはできる液体も
  */
 function withScriptOutputs(recipe: ProcessingRecipe, type: CreateRecipeType, rules: KubeJsCreateRules, value: unknown, ctx: RecipeScriptContext): ProcessingRecipe {
-  const outputs = scriptComponents(rules, value, ctx)
+  const outputs = rules === 'kubejs6' ? kubejs6Outputs(value, ctx) : scriptComponents(rules, value, ctx)
   const { fluidResults: _fluids, fluidResultAmount: _amount, ...rest } = recipe
   const base = { ...rest, results: scriptResults(rules, outputs) }
-  // 2101 は、どの種類もできる液体を持つ（種類の上限を超えれば、ゲームは読まない。readable）
-  if (rules === '2101' && type !== 'emptying') {
+  // KubeJS 6・2101 は、どの種類もできる液体を持つ（2101 は種類の上限を超えれば、ゲームは読まない。readable）
+  if (isSchemaRules(rules) && type !== 'emptying') {
     const fluids = toFluidResults(outputs)
     return fluids.length > 0 ? { ...base, fluidResults: fluids } : base
   }
@@ -452,12 +446,12 @@ function withScriptOutputs(recipe: ProcessingRecipe, type: CreateRecipeType, rul
  * スパウトとベイスンのレシピは液体の材料も持つ（`Fluid.of('minecraft:water', 250)`。#235・#283）
  */
 function withScriptInputs(recipe: ProcessingRecipe, type: CreateRecipeType, rules: KubeJsCreateRules, value: unknown, ctx: RecipeScriptContext): ProcessingRecipe {
-  const inputs = emptyFluids1802(rules, scriptComponents(rules, value, ctx), ctx)
+  const inputs = rules === 'kubejs6' ? kubejs6Inputs(ctx.expand?.(value) ?? value, ctx) : emptyFluids1802(rules, scriptComponents(rules, value, ctx), ctx)
   const { fluids: _fluids, fluidTags: _tags, fluidIngredients: _list, fluidAmount: _amount, ...rest } = recipe
   const base = { ...rest, ...toIngredients(inputs), ingredients: toIngredientList(inputs, rules !== 'kubejs6' || UNWRAPPED_TYPES.includes(type)) }
   const fluidIngredients = toFluidIngredientList(inputs)
-  // 2101 は、どの種類も液体の材料を持つ（種類の上限を超えれば、ゲームは読まない。readable）
-  if (!FLUID_INGREDIENT_TYPES.includes(type)) return rules === '2101' && fluidIngredients.length > 0 ? { ...base, fluidIngredients } : base
+  // KubeJS 6・2101 は、どの種類も液体の材料を持つ（種類の上限を超えれば、ゲームは読まない。readable）
+  if (!FLUID_INGREDIENT_TYPES.includes(type)) return isSchemaRules(rules) && fluidIngredients.length > 0 ? { ...base, fluidIngredients } : base
   const amount = toFluidIngredientAmount(inputs)
   return { ...base, ...toFluidIngredients(inputs), fluidIngredients, ...(amount !== null ? { fluidAmount: amount } : {}) }
 }
@@ -508,8 +502,11 @@ const RECIPE_LIMITS: Readonly<Record<string, RecipeLimits>> = {
  * 0.5.1 はログに書くだけで使うので、調べない
  */
 function readable(recipe: ProcessingRecipe, ctx: RecipeScriptContext): boolean {
-  if (kubejsCreateRules(ctx) !== '2101') return true
+  const rules = kubejsCreateRules(ctx)
+  if (!isSchemaRules(rules)) return true
   if (recipe.sequence) return recipe.sequence.every((s) => readable(s, ctx))
+  // KubeJS 6 が空の液体にした値（kubejs6Inputs・kubejs6Outputs）があれば、Create は読まない（#494）
+  if (rules === 'kubejs6') return !hasEmptyFluid(recipe.fluidResults ?? []) && !(recipe.fluidIngredients ?? []).some((f) => hasEmptyFluid(f.fluids))
   const limits = RECIPE_LIMITS[recipe.type.slice('create:'.length)]
   if (!limits) return true
   return (
@@ -522,8 +519,8 @@ function readable(recipe: ProcessingRecipe, ctx: RecipeScriptContext): boolean {
 }
 
 /** 組み立て工程のできる物（作るときの1つ目の引数と `.results(…)`。重みを確率にする） */
-function sequencedResults(rules: KubeJsCreateRules, outputs: unknown): RecipeResult[] {
-  return weightsToChances(rules === '2101' ? processingOutputs(outputs, false) : toWeightedResults(rules === 'kubejs6' ? kubejs6Outputs(outputs) : outputs))
+function sequencedResults(rules: KubeJsCreateRules, outputs: unknown, ctx: RecipeScriptContext): RecipeResult[] {
+  return weightsToChances(rules === '2101' ? processingOutputs(outputs, false) : toWeightedResults(rules === 'kubejs6' ? kubejs6Outputs(outputs, ctx) : outputs))
 }
 
 /** 組み立て工程の材料（作るときの2つ目の引数と `.ingredient(…)`。材料は1つ） */
@@ -551,7 +548,7 @@ function setterMethod(change: (recipe: ProcessingRecipe, rules: KubeJsCreateRule
 }
 
 const resultsSetter = setterMethod((recipe, rules, value, ctx) => {
-  if (recipe.type === 'create:sequenced_assembly') return { ...recipe, results: sequencedResults(rules, value) }
+  if (recipe.type === 'create:sequenced_assembly') return { ...recipe, results: sequencedResults(rules, value, ctx) }
   const type = processingTypeOf(recipe)
   return type ? withScriptOutputs(recipe, type, rules, value, ctx) : null
 })
@@ -561,7 +558,7 @@ const ingredientsSetter = setterMethod((recipe, rules, value, ctx) => {
   return type ? withScriptInputs(recipe, type, rules, value, ctx) : null
 })
 
-const ingredientSetter = setterMethod((recipe, _rules, value) => (recipe.type === 'create:sequenced_assembly' ? withSequencedInput(recipe, value) : null))
+const ingredientSetter = setterMethod((recipe, _rules, value, ctx) => (recipe.type === 'create:sequenced_assembly' ? withSequencedInput(recipe, ctx.expand?.(value) ?? value) : null))
 
 /**
  * `.sequence([段…])`（KubeJS 6・2101 の組み立て工程。TP-KJS-SETTERS。#344）。段は3つ目の引数と同じに読む（schemaSteps）。
@@ -571,6 +568,11 @@ const sequenceSetter: RecipeScriptMethod = (recipe, [steps], ctx) => {
   if (recipe.type !== 'create:sequenced_assembly' || !isSchemaRules(kubejsCreateRules(ctx))) return recipe
   const sequence = schemaSteps(ctx, Array.isArray(steps) ? steps : [steps])
   return sequence ? { ...recipe, sequence } : null
+}
+
+/** KubeJS 6 の、引数のない関数（`.heated()`・`.superheated()`・`.keepHeldItem()`）に引数を書くとエラー（TP-KJS-SETTERS。#494） */
+function noArguments(name: string, args: readonly unknown[], rules: KubeJsCreateRules): void {
+  if (rules === 'kubejs6' && args.length > 0) throw new TypeError(`.${name}(…) に引数は書けません（1.19.2・1.20.1 の KubeJS ではエラーになります）`)
 }
 
 /** 熱の条件を付ける呼び出し（`.heated()`・`.superheated()`・`.heatRequirement('heated')`）。熱を使うのはベイスンのレシピだけ */
@@ -584,10 +586,11 @@ function heatMethod(heat: (args: readonly unknown[], rules: KubeJsCreateRules, c
 
 /**
  * `.keepHeldItem()`（デプロイヤーのレシピで、手の物を減らさない）。1802 の `keepHeldItem(false)` は減らすに戻す
- * （`ItemApplicationRecipeJS.keepHeldItem(boolean)`）。KubeJS 6・2101 の引数は確かめていないので、いつも減らさない
+ * （`ItemApplicationRecipeJS.keepHeldItem(boolean)`）。KubeJS 6 は引数を書くとエラー（noArguments）、2101 の引数は見ない
  */
 const keepHeldItemMethod: RecipeScriptMethod = (recipe, args, ctx) => {
   if (!HELD_TYPES.some((t) => recipe.type === `create:${t}`)) return recipe
+  noArguments('keepHeldItem', args, kubejsCreateRules(ctx))
   if (kubejsCreateRules(ctx) === '1802' && args.length > 0 && !args[0]) {
     const { keepHeldItem: _old, ...rest } = recipe
     return rest
@@ -628,7 +631,7 @@ function methodError(recipe: ProcessingRecipe, name: string, ctx: RecipeScriptCo
 
 /** `event.recipes.create.mechanical_crafting(出る物, パターン, キー)`。レシピ JSON にして読む（#235） */
 const mechanicalCraftingBuilder: RecipeScriptBuilder = (ctx, [output, pattern, key]) =>
-  read(ctx.nextId(), 'mechanical_crafting', craftingJsonFromScript('create:mechanical_crafting', false, output, pattern, key))
+  read(ctx.nextId(), 'mechanical_crafting', craftingJsonFromScript('create:mechanical_crafting', false, output, pattern, ctx.expand?.(key) ?? key))
 
 /**
  * `event.recipes.create.sequenced_assembly(できる物, 材料, [段のレシピ…])`（1.18 は `createSequencedAssembly`）。
@@ -652,11 +655,11 @@ const sequencedBuilder: RecipeScriptBuilder = (ctx, args) => {
       items: [],
       tags: [],
       duration: 0,
-      results: sequencedResults(rules, outputs),
+      results: sequencedResults(rules, outputs, ctx),
       sequence,
       ...(rules === '1802' ? { transitionalItem: LEGACY_TRANSITIONAL_ITEM, loops: LEGACY_LOOPS } : {}),
     },
-    input,
+    ctx.expand?.(input) ?? input,
   )
   return isSchemaRules(rules) ? setLoops(setTransitionalItem(recipe, transit), loopCount) : recipe
 }
@@ -733,8 +736,14 @@ export const CREATE_RECIPES: RecipeFormat = {
       CreateProcessingOutput: createProcessingOutput(),
     }),
     recipeMethods: {
-      heated: heatMethod(() => 'heated'),
-      superheated: heatMethod(() => 'superheated'),
+      heated: heatMethod((args, rules) => {
+        noArguments('heated', args, rules)
+        return 'heated'
+      }),
+      superheated: heatMethod((args, rules) => {
+        noArguments('superheated', args, rules)
+        return 'superheated'
+      }),
       heatRequirement: heatMethod(([v], rules, ctx) => scriptHeat(v, rules, (name) => ctx.note?.(name))),
       keepHeldItem: keepHeldItemMethod,
       transitionalItem: sequencedMethod((recipe, [item]) => setTransitionalItem(recipe, item)),

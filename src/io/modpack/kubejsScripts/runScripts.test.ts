@@ -1128,7 +1128,7 @@ describe('runKubeJsScripts の KubeJS 6（1902・2001）の決まり（#340）',
             e.recipes.create.pressing('minecraft:a', '2x minecraft:b').id('pack:press')
             e.recipes.create.milling([Item.of('minecraft:a').withChance(2), { item: 'minecraft:d', count: 2, chance: 0.5 }], 'minecraft:b').id('pack:mill')
             e.recipes.create.crushing('minecraft:a', 'minecraft:b').id('pack:crush')
-            e.recipes.create.mixing('minecraft:a', 'minecraft:b', 40.5, 'HEATED').id('pack:heat')
+            e.recipes.create.mixing('minecraft:a', 'minecraft:b', 40.5, 'heated').id('pack:heat')
             e.recipes.create.compacting('minecraft:a', 'minecraft:b', 40, 'none').id('pack:none')
             e.recipes.create.deploying('minecraft:a', ['minecraft:b', 'minecraft:c'], 100, 'none', true).id('pack:keep')
             e.recipes.create.milling('minecraft:a', 'minecraft:b', 100, 'none', true).id('pack:five')
@@ -1653,7 +1653,8 @@ describe('runKubeJsScripts の条件の形・関数の条件・値の関数・�
     }
     expect(heatOf(`'heated'`, KJS_1802, true)).toBe('heated')
     expect(heatOf(`'HEATED'`, KJS_1802, true)).toBe('none')
-    expect(heatOf(`'HEATED'`, KJS_2001)).toBe('heated')
+    // 調べるときは大文字・小文字を見ないが、Create が読むのは小文字だけ（#494）
+    expect(heatOf(`'HEATED'`, KJS_2001)).toBe('none')
     expect(heatOf(`'None'`, KJS_2001)).toBe('none')
     expect(heatOf(`'hot'`, KJS_2001)).toBe('error')
     expect(heatOf(`'SuperHeated'`, KJS_2101)).toBe('superheated')
@@ -1829,6 +1830,62 @@ describe('runKubeJsScripts の条件の形・関数の条件・値の関数・�
     const none = run(script, { itemTags, fluidTags, registry: null })
     expect(none.itemTags['pack:out'].values).toEqual(['minecraft:x', 'gone:y', 'pack:unknown', 'pack:sub/item'])
     expect(none.summary.unsupported).toEqual([{ name: 'getObjectIds で登録にあるか分からない ID', count: 6 }])
+  })
+})
+
+describe('runKubeJsScripts の KubeJS 2001 を、Forge 1.20.1 のゲームと比べて分かった決まり（#494）', () => {
+  const registry = { namespaces: ['create', 'minecraft'], items: ['minecraft:oak_planks', 'minecraft:birch_planks', 'minecraft:dirt', 'create:wrench'], blocks: ['minecraft:water'], fluids: ['create:honey'] }
+  const itemTags = { 'minecraft:planks': { replace: false, values: ['minecraft:oak_planks', 'minecraft:birch_planks'] } }
+  const run2001 = (body: string) => run({ 's.js': `ServerEvents.recipes(e => { ${body} })` }, { modVersions: KJS_2001, registry, itemTags, loader: 'forge', fluidBucket: 1000 })
+  const mixing = (out: string, input: string) => byId(run2001(`e.recipes.create.mixing(${out}, ${input}).id('pack:x')`), 'pack:x')
+
+  it('[TP-KJS-ERRORS] レシピのイベントのエラーは、ほかのファイルの残りも止める。1902・2101 は止めない', () => {
+    const scripts = {
+      'a.js': `ServerEvents.recipes(e => { e.recipes.create.milling('minecraft:a', 'minecraft:b').id('pack:before'); throw new Error('x') })`,
+      'b.js': `ServerEvents.recipes(e => { e.recipes.create.milling('minecraft:a', 'minecraft:b').id('pack:after') })`,
+    }
+    const out = run(scripts, { modVersions: KJS_2001 })
+    expect(byId(out, 'pack:before')).toBeDefined()
+    expect(byId(out, 'pack:after')).toBeUndefined()
+    expect(out.summary.errors.map((e) => e.path)).toEqual(['a.js'])
+    for (const modVersions of [KJS_1902, KJS_2101]) expect(byId(run(scripts, { modVersions }), 'pack:after')).toBeDefined()
+  })
+
+  it('[TP-KJS-FLUID-FIRST] 物を先に読む。材料の液体の文字は読めず、できる物の液体の文字は 1 バケツ', () => {
+    expect(mixing(`'minecraft:dirt'`, `['minecraft:water', 'minecraft:dirt']`)).toBeUndefined()
+    expect(mixing(`'create:honey'`, `'minecraft:dirt'`)).toMatchObject({ results: [], fluidResults: ['create:honey'] })
+    expect(mixing(`'250x create:honey'`, `'minecraft:dirt'`)).toBeUndefined()
+    expect(mixing(`{ id: 'create:honey', amount: 250 }`, `'minecraft:dirt'`)).toBeUndefined()
+    // 物でも液体でもないオブジェクトの材料は、何を入れても合わない
+    expect(mixing(`'minecraft:dirt'`, `['minecraft:dirt', { id: 'minecraft:water', amount: 250 }]`)?.ingredients).toEqual([{ items: ['minecraft:dirt'], tags: [] }, { items: [], tags: [] }])
+    expect(mixing(`'minecraft:dirt'`, `['minecraft:dirt', { tag: 'minecraft:water', amount: 250 }]`)?.ingredients?.[1]).toEqual({ items: [], tags: ['minecraft:water'] })
+    expect(byId(run2001(`e.recipes.create.milling(['minecraft:dirt', Fluid.of('minecraft:lava', 10)], 'minecraft:dirt').id('pack:x')`), 'pack:x')?.fluidResults).toEqual(['minecraft:lava'])
+  })
+
+  it('[TP-KJS-ITEMS] 正規表現と @Mod は合う物のどれか。タグのできる物は最初の物', () => {
+    const planks = { items: ['minecraft:oak_planks', 'minecraft:birch_planks'], tags: [] }
+    expect(mixing(`'minecraft:dirt'`, `['2x /.*_planks/', 'minecraft:dirt']`)?.ingredients).toEqual([planks, planks, { items: ['minecraft:dirt'], tags: [] }])
+    expect(mixing(`'minecraft:dirt'`, `/.*_planks/`)?.ingredients).toEqual([planks])
+    expect(mixing(`'minecraft:dirt'`, `Ingredient.of(/.*_planks/)`)?.items).toEqual(planks.items)
+    expect(mixing(`'minecraft:dirt'`, `'@create'`)?.ingredients).toEqual([{ items: ['create:wrench'], tags: [] }])
+    expect(byId(run2001(`e.smelting('minecraft:dirt', '/.*_planks/').id('pack:x')`), 'pack:x')?.items).toEqual(planks.items)
+    expect(byId(run2001(`e.shapeless('minecraft:dirt', ['/.*_planks/']).id('pack:x')`), 'pack:x')?.items).toEqual(planks.items)
+    expect(mixing(`'3x #minecraft:planks'`, `'minecraft:dirt'`)?.results).toEqual([{ item: 'minecraft:oak_planks', count: 3, chance: 1 }])
+    expect(mixing(`'minecraft:dirt'`, `Item.of('#minecraft:planks')`)?.items).toEqual(['minecraft:oak_planks'])
+  })
+
+  it('[TP-KJS-SETTERS] 引数のない関数に引数を書くとエラー', () => {
+    for (const call of ['heated(true)', 'superheated(1)']) expect(run2001(`e.recipes.create.mixing('minecraft:a', 'minecraft:b').${call}`).summary.errors).toHaveLength(1)
+    expect(run2001(`e.recipes.create.deploying('minecraft:a', ['minecraft:b', 'minecraft:c']).keepHeldItem(false)`).summary.errors).toHaveLength(1)
+  })
+
+  it('[TP-KJS-FLUIDS] event.custom の中の Fluid.of は、材料なら読めず、できる物なら空になる', () => {
+    const custom = (ingredients: string, results: string) => byId(run2001(`e.custom({ type: 'create:mixing', ingredients: ${ingredients}, results: ${results} }).id('pack:x')`), 'pack:x')
+    expect(custom(`[Fluid.of('minecraft:water', 250)]`, `[{ item: 'minecraft:dirt' }]`)).toBeUndefined()
+    expect(custom(`[Fluid.of('minecraft:water', 250).toJson()]`, `[{ item: 'minecraft:dirt' }]`)?.fluids).toEqual(['minecraft:water'])
+    const empty = custom(`[{ item: 'minecraft:dirt' }]`, `[Fluid.of('minecraft:lava', 250)]`)
+    expect(empty?.results).toEqual([])
+    expect(empty?.fluidResults).toBeUndefined()
   })
 })
 
