@@ -14,6 +14,7 @@ import { HEPHAESTUS_RECIPES } from './hephaestusRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
 import { TECH_REBORN_RECIPES } from './techRebornRecipes'
 import { AD_ASTRA_RECIPES } from './adAstraRecipes'
+import { VINERY_RECIPES } from './vineryRecipes'
 import { YTTR_RECIPES } from './yttrRecipes'
 import type { ItemTagFiles } from '../itemTags'
 import {
@@ -47,6 +48,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   ASTRAL_ADDITIONS_RECIPES,
   YTTR_RECIPES,
   AD_ASTRA_RECIPES,
+  VINERY_RECIPES,
 ]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))

@@ -57,7 +57,8 @@
 | Yttr（YT） | 32 | 32 | 0 | 0 | 0 |
 | Ad Astra（AS） | 29 | 29 | 0 | 0 | 0 |
 | Cooking for Blockheads（CB） | 12 | 11 | 0 | 1 | 0 |
-| 合計 | 587 | 582 | 0 | 5 | 57 |
+| Vinery（VN） | 22 | 21 | 0 | 1 | 0 |
+| 合計 | 609 | 603 | 0 | 6 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -266,6 +267,7 @@ TypeScript の構文木を読んで次を調べる。
 | Lootr | [LootrMinecraft/Lootr](https://github.com/LootrMinecraft/Lootr) の `fabric-1.18` | commit `cc70613`（0.3.28.65。MIT） |
 | CC: Restitched | [cc-tweaked/cc-restitched](https://github.com/cc-tweaked/cc-restitched) の `mc-1.18.x/stable` | commit `69a2c28`（1.100.8。ComputerCraft Public License。利用者が今回だけ読むことを許可した） |
 | Cooking for Blockheads | [TwelveIterationMods/CookingForBlockheads](https://github.com/TwelveIterationMods/CookingForBlockheads) の `1.18.x` | commit `43ece2b`（12.2.2。All Rights Reserved。利用者が今回だけ読むことを許可した） |
+| Vinery | [Let-s-Do-Collection/Vinery](https://github.com/Let-s-Do-Collection/Vinery) の `1.19.2` の履歴 | commit `95be6f12`（1.1.4。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | FTB Quests | [FTBTeam/FTB-Quests](https://github.com/FTBTeam/FTB-Quests) の `1.18/main` | commit `432babe`（1802.3.16。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | Drink Beer | [lekavar/DrinkBeer](https://github.com/lekavar/DrinkBeer) の `1.17` | commit `0d34b54`（3.0.2。AGPL-3.0） |
 | Milk Lib | [TropheusJ/milk-lib](https://github.com/TropheusJ/milk-lib) の `1.18` ブランチ | commit `3e37af3` |

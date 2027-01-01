@@ -2,13 +2,13 @@
 
 作成日: 2026-12-31 / Issue: #440
 
-Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算の要るものと要らないものに分けた。順番に対応する。「完了」の意味は [verification.md](verification.md)「完了の基準」。
+Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算の要るものと要らないものに分けた。計算の要るものは、全部対応した。「完了」の意味は [verification.md](verification.md)「完了の基準」。
 
 - 対象は、利用者の PC の Create Astral の `mods/` にある jar（169 個の Mod。2026-12-31）。
 - ブロックの数は、画面なしのサーバーで起動した Create Astral の登録の一覧から数えた。
-- 「計算しない」は、名前とブロックの一覧を見て決めた。「ソースを読んで決めたもの」のほかは、ソースを読んでいない。間違いが見つかったら「これから」に移す。
+- 「計算しない」は、名前とブロックの一覧を見て決めた。「ソースを読んで決めたもの」のほかは、ソースを読んでいない。間違いが見つかったら、対応する。
 
-## 対応したもの（32 個）
+## 対応したもの（33 個）
 
 | Mod | ID | 版 | 内容 |
 | --- | --- | --- | --- |
@@ -40,18 +40,11 @@ Create Astral（Minecraft 1.18.2、Fabric）に入っている Mod を、計算�
 | Lootr | `lootr` | 0.3.28.65 | [containers.md](containers.md)（実装済み。まだ完了ではない） |
 | CC: Restitched | `computercraft` | 1.100.8 | [containers.md](containers.md)（物の枠だけを実装済み。まだ完了ではない）。プログラムは設計図に入らないので、動きは計算しない |
 | Cooking for Blockheads | `cookingforblockheads` | 12.2.0 | [cooking-for-blockheads.md](cooking-for-blockheads.md)（実装済み。まだ完了ではない） |
+| Vinery | `vinery` | 1.1.4 | [vinery.md](vinery.md)（実装済み。まだ完了ではない） |
 | Milk Lib | `milk` | 0.3.2 | 牛乳の液体は、Create の計算が読む（[create-throughput.md](create-throughput.md) の `TP-SPOUT-BUCKET`）。ほかに計算するものはない |
 | KubeJS | `kubejs` | 1802.5.5-build.569 | スクリプトで変えたレシピとタグを読む（実装済み） |
 | KubeJS Create | `kubejs_create` | 1802.2.4-build.23 | 同上 |
 | Compressor | `compressor` | 0.2.0 | 起動のときに足すレシピを読む（実装済み） |
-
-## これから（1 個）
-
-上から順に進める。MIT などの公開ライセンスの Mod のソースは、公式の置き場所から取り寄せて読んでよい（2026-12-31 に利用者が決めた）。それ以外のライセンスの Mod は、取り寄せる前に毎回利用者に確かめる。
-
-| 順 | Mod | ID | 版 | ブロック | 見るもの |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Vinery | `vinery` | 1.1.4 | 104 | 加熱・発酵のレシピ |
 
 ## 計算しないもの：ソースを読んで決めたもの（11 個）
 

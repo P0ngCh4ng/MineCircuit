@@ -39,6 +39,7 @@ export default mergeConfig(
           // Ad Astra（docs/ad-astra.md、#468）も同じ扱い
           'src/calc/adastra/**/*.ts',
           'src/calc/cookingforblockheads/**/*.ts',
+          'src/calc/vinery/**/*.ts',
           'src/calc/energyFlow.ts',
           'src/calc/serverConfig.ts',
           'src/calc/tomlSubset.ts', 
