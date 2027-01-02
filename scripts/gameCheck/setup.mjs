@@ -24,19 +24,37 @@ if (!profile || !dirArg) {
 const dir = resolve(dirArg)
 mkdirSync(join(dir, 'mods'), { recursive: true })
 
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+
 /** 取り寄せる。URL は公式の配布元だけ。応答が失敗なら止める */
-async function get(url) {
+async function getOnce(url) {
   const res = await fetch(url, { headers: { 'User-Agent': 'generic-client' } })
   if (!res.ok) throw new Error(`${url} を取り寄せられません（${res.status}）`)
   return res
 }
+
+/** 失敗したら待ってやり直すときの、待つ秒数。Forge の配布元は、数分の間、ある物にも 404 や 502 を返すことがある */
+const RETRY_SECONDS = [2, 5, 15, 30, 60, 120]
+
+/** work が失敗したら、間をあけてやり直す */
+async function retry(work) {
+  for (let n = 0; ; n++) {
+    try {
+      return await work()
+    } catch (e) {
+      if (n === RETRY_SECONDS.length) throw e
+      await sleep(RETRY_SECONDS[n] * 1000)
+    }
+  }
+}
+const get = (url) => retry(() => getOnce(url))
 const json = async (url) => (await get(url)).json()
 
 /** ハッシュを確かめて保存する。同じ物がもうあれば取り寄せない */
-async function download(url, file, algorithm, want) {
+async function download(url, file, algorithm, want, from = get) {
   const hash = (b) => createHash(algorithm).update(b).digest('hex')
   if (existsSync(file) && hash(readFileSync(file)) === want) return
-  const data = Buffer.from(await (await get(url)).arrayBuffer())
+  const data = Buffer.from(await (await from(url)).arrayBuffer())
   if (hash(data) !== want) throw new Error(`${url} のハッシュが合いません`)
   writeFileSync(file, data)
 }
@@ -106,16 +124,12 @@ async function libraries(installer) {
     for (let a = queue.shift(); a; a = queue.shift()) {
       const file = join(dir, 'libraries', a.path)
       mkdirSync(dirname(file), { recursive: true })
-      for (let left = 7; ; left--) {
-        try {
-          // Forge の配布元は、よその部品に 404 を返すことがある。同じ物が Maven Central にもあるので、交互に試す
-          await download(left % 2 === 1 ? a.url : `https://repo1.maven.org/maven2/${a.path}`, file, 'sha1', a.sha1)
-          break
-        } catch (e) {
-          if (left === 0) throw e
-          await new Promise((done) => setTimeout(done, 2000))
-        }
-      }
+      // Forge の配布元は、よその部品に 404 を返すことがある。同じ物が Maven Central にもあるので、続けて試す
+      await retry(() =>
+        download(a.url, file, 'sha1', a.sha1, getOnce).catch((e) =>
+          download(`https://repo1.maven.org/maven2/${a.path}`, file, 'sha1', a.sha1, getOnce).catch(() => Promise.reject(e)),
+        ),
+      )
     }
   }
   await Promise.all(Array.from({ length: 6 }, work))
