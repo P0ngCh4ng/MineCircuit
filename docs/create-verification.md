@@ -745,10 +745,10 @@ node scripts/gameCheck/recipeContents.mjs <サーバーのフォルダ> <書き�
 | 種類 | どちらにあるか | 理由 |
 | --- | --- | --- |
 | 作業台の特別なレシピ（材料が空のもの、`minecraft:map_extending`、`campanion:wool_tarp`、`computercraft:printed_book`・`printed_pages`、`tconstruct:tools/modifiers/stringy_crafting_table`） | ゲームだけ | Mod や本体のコードが材料を決める。JSON から並びを読めない |
+| `computercraft` のタートル・ポケットコンピューターの改造と、色つきのディスク（`disk_<番号>`） | ゲームだけ | ComputerCraft が見本として出す。ゲームでも作れない |
 | `phonos` のレシピ | ゲームだけ | Mod のコードが起動のときに作る。jar にはない |
 | `yttr:crafting/screeper_nest`・`yttr:crafting/transfungus` | ゲームだけ | 生き物を材料にする |
 | `techreborn` の `uu_matter` のレシピ | ゲームだけ | まわりの空きも照合する。メカニカルクラフターでは作れないので、アプリは読まない（`TP-RECIPE-CRAFTING-KINDS`） |
-| `tconstruct` の石切りのレシピの一部 | アプリだけ | `forge:difference` の材料を、Fabric のゲームは読めずに捨てる |
 | 1.21.1 の Crafts & Additions の機械のレシピ | どちらも | 1.21.1 の版の機械は、計算に入れていない（`AD-CA-VERSION`） |
 
 2026-12-30 の結果（どれも、説明できない違いは 0 個）：
