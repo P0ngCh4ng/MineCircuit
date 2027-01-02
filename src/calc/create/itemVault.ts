@@ -4,6 +4,7 @@
 import type { Blueprint } from '../../domain/blueprint'
 import { addVec3, equalsVec3, type Vec3 } from '../../domain/vec3'
 import { nbtNumber, nbtPos } from '../nbtValues'
+import { addonView } from './addonView'
 
 /** 金庫 */
 export const VAULT = 'create:item_vault'
@@ -14,7 +15,7 @@ const MAX_WIDTH = 3
 /** 組の長さの上限。幅の 3 倍（ItemVaultBlockEntity.getMaxLength） */
 const maxLength = (width: number): number => width * 3
 
-/** y の負の向きに探す深さ（formMulti の minY − getMaxWidth） */
+/** 長さに垂直な負の向きに探す深さ（formMulti の minY − getMaxWidth など） */
 const SEARCH_DEPTH = MAX_WIDTH
 
 /** 金庫のつながり1つ分の組 */
@@ -25,7 +26,10 @@ export interface VaultLayout {
   readonly assumption: string | null
 }
 
-type Axis = 'x' | 'z'
+type Axis = 'x' | 'y' | 'z'
+
+/** 長さの向きに垂直な、断面の 2 つの軸の番号（x=0・y=1・z=2） */
+const ACROSS: Readonly<Record<Axis, readonly [number, number]>> = { x: [1, 2], y: [0, 2], z: [0, 1] }
 
 /** ゲームの ItemVaultBlockEntity の、組に関わる値 */
 interface Part {
@@ -40,23 +44,30 @@ interface Part {
 
 const key = (p: Vec3): string => p.join(',')
 
-/** controller から、長さの向きに l、断面に a・b 進んだ位置（ConnectivityHandler の offset。axis=x は (l, a, b)、z は (a, b, l)） */
+/** controller から、長さの向きに l、断面に a・b 進んだ位置（ConnectivityHandler の offset。axis=x は (l, a, b)、y は (a, l, b)、z は (a, b, l)） */
 function offset(origin: Vec3, axis: Axis, l: number, a: number, b: number): Vec3 {
-  return addVec3(origin, axis === 'x' ? [l, a, b] : [a, b, l])
+  return addVec3(origin, axis === 'x' ? [l, a, b] : axis === 'y' ? [a, l, b] : [a, b, l])
+}
+
+/** 組になる入れ物の種類。金庫か、アドオンの金庫（AD-VAULT）。ほかは null */
+export function vaultKind(bp: Blueprint, pos: Vec3): string | null {
+  const id = bp.get(pos)?.id.toString()
+  return id === VAULT || addonView(bp)?.vaultAxisAt(pos) ? id! : null
 }
 
 function vaultAxis(bp: Blueprint, pos: Vec3): Axis {
-  return bp.get(pos)?.properties.axis === 'z' ? 'z' : 'x'
+  return addonView(bp)?.vaultAxisAt(pos) ?? (bp.get(pos)?.properties.axis === 'z' ? 'z' : 'x')
 }
 
 /** pos を含む、面で隣り合う金庫のつながり（向きは問わない）。y・z・x の小さい順 */
 function component(bp: Blueprint, pos: Vec3): Vec3[] {
+  const kind = vaultKind(bp, pos)
   const list: Vec3[] = [pos]
   const seen = new Set([key(pos)])
   for (let i = 0; i < list.length; i++) {
     for (const d of NEIGHBORS) {
       const n = addVec3(list[i]!, d)
-      if (seen.has(key(n)) || bp.get(n)?.id.toString() !== VAULT) continue
+      if (seen.has(key(n)) || vaultKind(bp, n) !== kind) continue
       seen.add(key(n))
       list.push(n)
     }
@@ -124,7 +135,8 @@ function savedControllers(bp: Blueprint, members: readonly Vec3[]): Map<string, 
     const box = boxes.get(key(c))
     if (!box || vaultAxis(bp, c) !== vaultAxis(bp, p)) return null
     const r = [p[0] - c[0], p[1] - c[1], p[2] - c[2]]
-    const [l, a, b] = vaultAxis(bp, c) === 'x' ? [r[0]!, r[1]!, r[2]!] : [r[2]!, r[0]!, r[1]!]
+    const axis = vaultAxis(bp, c)
+    const [l, a, b] = [r[axis === 'x' ? 0 : axis === 'y' ? 1 : 2]!, r[ACROSS[axis][0]]!, r[ACROSS[axis][1]]!]
     if (l < 0 || l >= box.length || a < 0 || a >= box.size || b < 0 || b >= box.size) return null
   }
   return controllers
@@ -216,7 +228,8 @@ class VaultFormer {
     const queue = new LargestFirst()
     const cache = new Map<string, Part | null>()
     const visited = new Set<string>()
-    const minY = start.pos[1] - SEARCH_DEPTH
+    // 横に長い組は y の負の向き、縦に長い組は x・z の負の向きに、幅の上限まで探す
+    const limited = start.axis === 'y' ? [0, 2] : [1]
     const frontier: Part[] = [start]
     while (frontier.length > 0) {
       const part = frontier.shift()!
@@ -231,7 +244,7 @@ class VaultFormer {
         [0, 0, -1],
       ] as const) {
         const next = addVec3(part.pos, d)
-        if (next[1] <= minY || visited.has(key(next))) continue
+        if (limited.some((i) => next[i]! <= start.pos[i]! - SEARCH_DEPTH) || visited.has(key(next))) continue
         const n = this.parts.get(key(next))
         if (n) frontier.push(n)
       }
@@ -293,10 +306,8 @@ class VaultFormer {
           if (controller.axis !== axis) break search
           const c = controller.pos
           if (!equalsVec3(c, origin)) {
-            // 横に長い組（金庫）：断面の2つの軸で、controller が origin より小さい側や、幅の外にはみ出さないこと
-            const across = axis === 'z' ? 0 : 2
-            if (c[across] < origin[across] || c[1] < origin[1]) break search
-            if (c[across] + other > origin[across] + width || c[1] + other > origin[1] + width) break search
+            // 断面の2つの軸で、controller が origin より小さい側や、幅の外にはみ出さないこと
+            if (ACROSS[axis].some((i) => c[i]! < origin[i]! || c[i]! + other > origin[i]! + width)) break search
           }
         }
       }

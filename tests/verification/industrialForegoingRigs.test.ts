@@ -15,7 +15,8 @@ import { IF_CATALOG } from '../fixtures/industrialforegoing/ifBuild'
 import { addonRigs, machineRigs, oreBaseRigs, plantRigs, powerRigs, randomRigs, recipeRigs, ruleRigs, stoneworkRigs, TEST_BOOK, TEST_RECIPES, TEST_TAGS, type IfRig } from '../fixtures/industrialforegoing/ifRigs'
 import type { CatalogBlock } from './createBlockCatalog'
 import { ifChecks, SNAPSHOTS } from './industrialForegoingExpected'
-import { savedStateRigs } from './modStates'
+import { MkBuild } from '../fixtures/mekanism/mkBuild'
+import { placeable, savedStateRigs } from './modStates'
 import { NodeFileSource } from './nodeFileSource'
 
 const OUT = process.env.MINECIRCUIT_IF_OUT ?? ''
@@ -31,6 +32,14 @@ const change = (text: string): string =>
     const by = key === 'maxProgress' || key.startsWith('ticksFor') ? 0.63 : /^(powerPer|extraction)/.test(key) ? 1.3 : key === 'catalystModifier' ? 2 : 1.5
     return `${space}${key} = ${Math.round(Number(v) * by)}`
   })
+
+/** Powah がない Modpack では、電気の元を Mekanism のクリエイティブのキューブに替える。どちらも、機械が受け取れるだけ出す。期待値は元の試験台から作る */
+function cubePowered(r: IfRig): IfRig {
+  const fixture = r.fixture.clone()
+  const [cube] = new MkBuild().device([0, 0, 0], 'creative_energy_cube', { energy: 1e15, ejects: true, sides: { front: 4, left: 4, right: 4, back: 4, top: 4, bottom: 4 } }).fx.sortedBlocks()
+  for (const { pos, state: s } of r.fixture.sortedBlocks()) if (s.id.toString() === 'powah:energy_cell_creative') fixture.place(pos, cube!.state, cube!.nbt!)
+  return { ...r, fixture }
+}
 
 describe('Industrial Foregoing の試験台', () => {
   it('ID が重ならず、どの試験台にも比べる値がある', async () => {
@@ -59,7 +68,9 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Industrial Foregoing の試験台の書�
       ['plants', [...plantRigs(), ...randomRigs(120)], pack, full],
       ['changed', [...machineRigs(), ...powerRigs().filter((r) => r.gains && !r.id.startsWith('gen-full'))], changed, TEST_BOOK],
     ]
-    for (const [name, rigs, config, book] of sets) {
+    for (const [name, all, config, book] of sets) {
+      const fits = new Map(placeable(pack.hasNamespace('powah') || !pack.hasNamespace('mekanism') ? all : all.map(cubePowered), pack).map((r) => [r.id, r.fixture]))
+      const rigs = all.filter((r) => fits.has(r.id))
       const values = await loadIfValues(config)
       const dir = join(OUT, name)
       rmSync(dir, { recursive: true, force: true })
@@ -67,7 +78,7 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Industrial Foregoing の試験台の書�
       if (name === 'changed') for (const [path, text] of files) writeFileSync(join(dir, path.split('/').at(-1)!), text)
       const rows = []
       for (const r of rigs) {
-        writeFileSync(join(dir, `${r.id}.nbt`), await r.fixture.toNbtBytes())
+        writeFileSync(join(dir, `${r.id}.nbt`), await fits.get(r.id)!.toNbtBytes())
         rows.push({ id: r.id, rules: r.rules, size: r.fixture.toBlueprint().size, checks: ifChecks(r, values, book), ...(r.entities ? { entities: true } : {}) })
       }
       writeFileSync(join(dir, 'expected.json'), JSON.stringify({ rigs: rows, snapshots: SNAPSHOTS, recipe: TEST_RECIPES, tags: TEST_TAGS, biome: 'minecraft:plains' }), 'utf8')

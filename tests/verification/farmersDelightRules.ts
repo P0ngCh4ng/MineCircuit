@@ -7,6 +7,8 @@ import type { Rule } from './rules'
 const compared = (source: string): Rule => ({ doc: 'farmers-delight.md', source, stages: ['A', 'B', 'D'] })
 
 export const FARMERS_DELIGHT_RULES: Readonly<Record<string, Rule>> = {
+  // FD-VERSION のパスは src/main/java/vectorwing/farmersdelight/common/ から
+  'FD-VERSION': compared('1.3.2：block/entity/（AbstractStove・Skillet・CuttingBoard）BlockEntity.java・block/entity/inventory/CookingPotItemHandler.java・mixin/CuttingBoardDispenserMixin.java・Configuration.java'),
   'FD-HEAT': compared('entity/block/HeatableBlockEntity.java・data/farmersdelight/tags/blocks/heat_sources.json'),
   'FD-CONDUCT': compared('entity/block/HeatableBlockEntity.java・data/farmersdelight/tags/blocks/heat_conductors.json'),
   'FD-POT-SLOTS': compared('entity/block/CookingPotBlockEntity.java'),

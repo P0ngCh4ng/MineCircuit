@@ -25,7 +25,7 @@ import { pipeRigs, pipeTierRigs } from '../fixtures/mekanism/mkPipeRigs'
 import type { CatalogBlock } from './createBlockCatalog'
 import { COMMANDS, evaluateRig, FAST_SNAPSHOTS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
 import { PLAIN } from './modBlockReasons'
-import { savedStateRigs } from './modStates'
+import { placeable, savedStateRigs } from './modStates'
 import { NodeFileSource } from './nodeFileSource'
 
 const OUT = process.env.MINECIRCUIT_MEKANISM_OUT ?? ''
@@ -108,7 +108,8 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
       ['plants', plantRigs(), pack],
       ['changed', [...rules().filter(changeable), ...pipeRigs(), ...heatRigs(), ...itemRigs().filter((r) => r.items), ...sorterRigs().filter((r) => r.items), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs().filter((r) => !r.id.includes('-ignite-'))], changed],
     ]
-    for (const [name, rigs, config, snapshots = SNAPSHOTS] of sets) {
+    for (const [name, all, config, snapshots = SNAPSHOTS] of sets) {
+      const rigs = placeable(all, pack)
       const values = await loadMkValues(config)
       const dir = join(OUT, name)
       rmSync(dir, { recursive: true, force: true })

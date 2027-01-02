@@ -21,6 +21,10 @@ export interface CheckedRig {
   readonly after?: readonly { readonly pos: Vec3; readonly block: string }[]
 }
 
+/** Modpack にない Mod のブロックを使う試験台を除く。ないブロックは、ゲームが置かない */
+export const placeable = <R extends { readonly fixture: BlueprintFixture }>(rigs: readonly R[], pack: CalcModpack): R[] =>
+  rigs.filter((r) => r.fixture.sortedBlocks().every(({ state }) => state.id.namespace === 'minecraft' || pack.hasNamespace(state.id.namespace)))
+
 /** 組み合わせがこれより多いブロックは、プロパティを 1 つずつ変える */
 const MAX_STATES = 300
 

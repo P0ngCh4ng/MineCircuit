@@ -104,4 +104,4 @@ export const STATE_COVERAGE: readonly StateCoverage[] = CATALOGS.map(stateCovera
 export const FORGE_STATE_COVERAGE: StateCoverage = stateCoverage(FORGE_1_20_1)
 
 /** 試験台の生データを、その版のゲームが読む形にする */
-export const forGameOf = (c: Catalog, fx: BlueprintFixture): BlueprintFixture => (c.name === FORGE_1_20_1.name ? fx.mapNbt(forgeFluids) : fx)
+export const forGameOf = (c: Catalog, fx: BlueprintFixture): BlueprintFixture => (c.name.replace(/-addons$/, '') === FORGE_1_20_1.name ? fx.mapNbt(forgeFluids) : fx)

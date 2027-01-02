@@ -230,6 +230,8 @@ export class KineticGraph {
     private readonly log: AssumptionLog,
     /** build の中で見つけた問題（仮の入出力をつなげなかった、など） */
     private readonly buildIssues: readonly CalcIssue[],
+    /** シャフトの口の先のブロックの位置（shaftNeighborOf） */
+    private readonly shaftNeighbor: (pos: Vec3, d: Direction) => Vec3,
   ) {}
 
   /**
@@ -300,6 +302,11 @@ export class KineticGraph {
     const realCount = nodes.length
     const at = (p: Vec3): number | undefined => byPos.get(posKey(p))
     const inside = (p: Vec3): boolean => bp.locate(p) !== null
+    const shaftNeighbor = (pos: Vec3, d: Direction): Vec3 => {
+      const next = addVec3(pos, directionVector(d))
+      const namespace = bp.get(next)?.id.namespace
+      return (namespace === undefined ? undefined : addons.get(namespace)?.shaftNeighbor?.(pos, d)) ?? next
+    }
 
     // 2. 辺を作る
     const edges: KineticEdge[] = []
@@ -322,6 +329,14 @@ export class KineticGraph {
           if (back) link = { ratio: 1 / back.ratio, kind: back.kind }
         }
         if (link) addEdge(a, b, link.ratio, link.kind)
+      }
+      // 間のブロックがシャフトを通すなら、その先のシャフトとつながる（AD-PASS）
+      for (const d of A.shaftFaces) {
+        const far = shaftNeighbor(A.pos, d)
+        const b = at(far)
+        if (b === undefined || b === a || posKey(far) === posKey(addVec3(A.pos, directionVector(d)))) continue
+        const back = oppositeDirection(d)
+        if (nodes[b].shaftFaces.includes(back)) addEdge(a, b, faceFactor(A.shape, d) / faceFactor(nodes[b].shape, back), 'shaft')
       }
     }
 
@@ -391,7 +406,7 @@ export class KineticGraph {
       const node = nodes[a]
       // 仮の入出力を付けたブロックは、外とのつながりを仮の入出力で表したとみなす
       const outside =
-        !portBlocks.has(posKey(node.pos)) && node.shaftFaces.some((f) => !inside(addVec3(node.pos, directionVector(f))))
+        !portBlocks.has(posKey(node.pos)) && node.shaftFaces.some((f) => !inside(shaftNeighbor(node.pos, f)))
       // 歯車は、回転軸に垂直な面の上の隣と斜めにかみ合う
       const cogOutside =
         node.cog !== 'none' &&
@@ -413,7 +428,7 @@ export class KineticGraph {
       controllers.push({ controller: c, cog: g, target })
     }
 
-    return new KineticGraph(nodes, edges, controllers, log, issues)
+    return new KineticGraph(nodes, edges, controllers, log, issues, shaftNeighbor)
   }
 
   /** 回転数・応力・容量を求める */
@@ -439,8 +454,8 @@ export class KineticGraph {
           queue.push(to)
           const node = this.nodes[to]
           if (!node.shape.faceFactors) continue
-          const from = this.nodes[a].pos
-          const face = unitDirection([from[0] - node.pos[0], from[1] - node.pos[1], from[2] - node.pos[2]])
+          const from = posKey(this.nodes[a].pos)
+          const face = node.shaftFaces.find((f) => posKey(this.shaftNeighbor(node.pos, f)) === from)
           if (face) factors[to] = faceFactor(node.shape, face)
         }
       }
@@ -456,7 +471,7 @@ export class KineticGraph {
     const result = new Map<number, number>()
     this.nodes.forEach(({ pos, shape: { cutFace } }, i) => {
       if (!cutFace || theoretical[i] !== 0) return
-      const side = posKey(addVec3(pos, directionVector(cutFace)))
+      const side = posKey(this.shaftNeighbor(pos, cutFace))
       const from = this.nodes.findIndex((o) => o.portId === null && posKey(o.pos) === side && o.shaftFaces.includes(oppositeDirection(cutFace)))
       if (from !== -1) result.set(i, from)
     })
@@ -630,8 +645,9 @@ export class KineticGraph {
     // 10. 応力と容量を足す、11. 判定する
     const stressOf = (i: number): number => {
       const node = this.nodes[i]
+      // 応力は、ブロック自身の回転数で決まる（ST-FACE-OWN-SPEED）
       const fixed = node.fixedStress && theoretical[i] !== 0 ? node.fixedStress.value : 0
-      return node.impact.value * Math.abs(theoretical[i]) + fixed
+      return node.impact.value * Math.abs(theoretical[i] * ownFactor[i]) + fixed
     }
     const nodeNetwork = new Array<number>(n).fill(0)
     const networks: NetworkResult[] = networkNodes.map((members, net) => {
@@ -1011,7 +1027,7 @@ function makeNode(
   if (ns !== 'create') {
     // アドオンの表があれば、その表で回るブロックを作る（#276）。表が答えないブロックは回らない
     const table = addons.get(ns)
-    if (table) return addonNode(pos, state, be, table, mode, log, mediumSpeed)
+    if (table) return addonNode(pos, state, be, table, mode, log, mediumSpeed, values)
     // 表のない Create の追加 Mod（create_enchantment_industry など）は自分の設定で値を持つ。対象外
     if (ns.startsWith('create') && !NOT_KINETIC.has(ns)) log.add(`${state.id.toString()} は Create の追加 Mod のブロックなので、計算に入れていない`, pos)
     return null
@@ -1068,7 +1084,7 @@ function gantryCarriageSupported(bp: Blueprint, pos: Vec3, state: BlockState, lo
   return false
 }
 
-/** アドオンの表のブロックからノードを作る（#276・#362）。面の係数・チェーンは持たない */
+/** アドオンの表のブロックからノードを作る（#276・#362） */
 function addonNode(
   pos: Vec3,
   state: BlockState,
@@ -1077,12 +1093,20 @@ function addonNode(
   mode: CalcMode,
   log: AssumptionLog,
   mediumSpeed: number,
+  values: CreateValueResolver,
 ): KineticNode | null {
   const block = table.block(state, be, mode, pos)
   if (!block) return null
   for (const note of block.notes) log.add(note, pos)
   const cog = block.cog ?? 'none'
-  const shape: KineticShape = { axis: block.axis, shaftFaces: block.shaftFaces, cog, faceFactors: null, chain: null }
+  const shape: KineticShape = {
+    axis: block.axis,
+    shaftFaces: block.shaftFaces,
+    cog,
+    faceFactors: block.faceFactors ?? null,
+    chain: block.chain ?? null,
+    ...(block.cutFace ? { cutFace: block.cutFace } : {}),
+  }
   return {
     pos,
     id: state.id.toString(),
@@ -1090,9 +1114,9 @@ function addonNode(
     shaftFaces: block.shaftFaces,
     cog,
     shape,
-    impact: block.impact,
+    impact: block.stressLike === undefined ? block.impact : values.impact(block.stressLike),
     fixedStress: null,
-    source: block.source,
+    source: block.source && block.stressLike !== undefined ? { ...block.source, capacity: values.capacity(block.stressLike) } : block.source,
     minSpeed: block.minSpeed === 'medium' ? mediumSpeed : (block.minSpeed ?? 0),
     remoteKey: block.remoteKey === undefined ? null : `${state.id.namespace}|${block.remoteKey}`,
     portId: null,

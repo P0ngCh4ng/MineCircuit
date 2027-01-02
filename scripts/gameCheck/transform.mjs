@@ -39,7 +39,12 @@ const BELL = '1.21 より前のゲームは向きを変えない（本体の鐘�
 const PORTAL = 'ゲームはポータルの線路の向き（te・tn・ts・tw）を変えない。回した先にポータルがないので、線路は消える。アプリは、ポータルと一緒に線路の向きも回す'
 const PILLAR = 'ゲームは、柱を回してもつながりの名前（north など）を変えず、次の tick に柱の列を見てつなぎ直す。アプリは、つながりも回す'
 const GIRDER = '横に並べた縦の桁どうしのつながりは、ゲームでは x の向きだけ残り、z の向きは消える（回さずに置いても同じ）。アプリは、つながりをそのまま回す。桁の先をつないだ置き方では違いがない'
+const GIRDER_TURN = 'Create の回し方の不具合で、90° 回すと z のつながりが元のまま残る（GirderBlock.rotate）。ふつうは、置いたあとの形の直しで消えるので比べていない。形の直しが遅れる Modpack（Desolate Planet）では残って見える。アプリは、つながりをそのまま回す'
+const SCAFFOLD = '足場の bottom は、まわりの支えで決まり、向きによらない。形の直しが遅れる Modpack（Desolate Planet）では、調べる時によって変わる'
 const KNOWN = [
+  { id: 'create:metal_girder', rotation: 'CLOCKWISE_90', reason: GIRDER_TURN, how: /^(alone|floor|held1)$/ },
+  { id: 'create:metal_girder', rotation: 'COUNTERCLOCKWISE_90', reason: GIRDER_TURN, how: /^(alone|floor|held1)$/ },
+  { id: 'create:andesite_scaffolding', how: 'alone', reason: SCAFFOLD },
   { id: 'create:metal_girder', how: 'held0', reason: GIRDER },
   { id: /^create:\w+_pillar$/, how: /^held\d$/, reason: PILLAR },
   { id: 'create:track', state: /shape=t[ensw]\b/, reason: PORTAL },
@@ -48,6 +53,7 @@ const KNOWN = [
   { id: 'create:crushing_wheel_controller', reason: `${NO_ROTATE}。回さないと、粉砕ホイールの並びと合わなくなる` },
   { id: 'create:water_wheel_structure', reason: `${NO_ROTATE}。回さないと、大きい水車の中心を指さなくなる` },
   { id: 'create:minecart_anchor', reason: NO_ROTATE },
+  { id: 'create_connected:inventory_bridge', reason: `${NO_ROTATE}。回さないと、両側の入れ物から外れる` },
   { id: 'create:haunted_bell', before: 21, reason: BELL },
   { id: 'create:peculiar_bell', before: 21, reason: BELL },
   { id: 'create:controller_rail', before: 20, rotation: 'CLOCKWISE_180', reason: RAIL_180 },
@@ -188,6 +194,12 @@ async function runSheet(sheet) {
           const found = new Map([...(await finish('is')).matchAll(/minecircuit-is-(\d+)-(\d+)-/g)].map((m) => [Number(m[1]), Number(m[2])]))
           for (const i of wrong) {
             const n = found.get(i)
+            // 支えなしで置いたものが消えるのは、向きの計算と関係がない
+            if (n === undefined && data.how[i] === 'alone') {
+              kept.delete(c.expected[i])
+              compared--
+              continue
+            }
             const actual = n === undefined ? null : sameBlock.get(data.states[i].split('[')[0])[n]
             ;(isKnown(data.states[i], data.how[i], c) ? known : differ).push({ how: data.how[i], rotation: c.rotation, mirror: c.mirror, state: data.states[i], expected: c.expected[i], actual })
           }

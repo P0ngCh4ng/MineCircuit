@@ -1,8 +1,20 @@
 # Farmer's Delight の計算の規則
 
-作成日: 2026-12-31 / Issue: #460 / 状態: 完了（2027-01-01。[verification.md](verification.md)「完了にした組」）
+作成日: 2026-12-31 / Issue: #460 / 状態: 1.2.5 は完了（2027-01-01。[verification.md](verification.md)「完了にした組」）。1.3.2（1.20.1 の Forge）は実装済み
 
 Farmer's Delight（Fabric 版）1.18.2-1.2.5 の、調理鍋・コンロ・フライパン・まな板・かご・戸棚を計算する。ソース（MIT License）を読んで規則を書いた。コードは `src/calc/farmersdelight/`、レシピの読み取りは `src/io/modpack/recipes/farmersDelightRecipes.ts`。
+
+## 版の違い
+
+`FD-VERSION` 設計図の DataVersion で、規則の版を決める。1.20 より前は 1.2（Fabric 1.18.2 の 1.2.5）、1.20 からは 1.3（Forge 1.20.1 の 1.3.2）。下の規則は 1.2 のもの。1.3 では次が違う。
+
+- コンロの中身は、生データの `Inventory` の中にある。1.2 は一番上の `Items`。1.3 も、`Inventory` がなければ一番上から読む。
+- フライパンに `waterlogged` がある。水に浸かると、中の物を落とす。
+- まな板は、同じ物を 64 個まで重ねて持つ。1 回に 1 個を切る。ホッパーやファンネルからも入る。まな板の下のホッパーは、まだ切っていない物を取り出す。切ってできた物は、まな板の上に落ちたままで、下のホッパーは拾わない。できた物は、`facing` の左の向きへ飛ぶ。
+- ディスペンサーは、どの物でもまな板に使う。レシピの道具に合えば切れる。合わなければ、物は出ない。
+- 調理鍋は、上のほかの全部の面から枠 8 を取り出せる。
+- かごは `wooden_basket` と `bamboo_basket` の 2 種。戸棚に `mangrove`・`bamboo`・`cherry` がある。
+- 設定は `config/farmersdelight-common.toml`。`overrides.enableCuttingBoardDispenserBehavior`、`overrides.stack_size.enableStackableSoupItems`、`overrides.stack_size.soupItemList`（重ねるスープの一覧）を読む。
 
 ## 熱
 
@@ -71,6 +83,12 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
   - 12 個は、試験台が選んだ道具が Hephaestus の `tconstruct:kama` だったため。材料の生データがない道具では切れない。6 個のレシピを `minecraft:shears` で動かし直し、全部合った。
   - 4 個は、比べる間に終わる回数を、試験台が端数で期待していたため。終わる回数は、ゲームが整数の 2 回で、計算の速さと合う。
   - 試験台を直し、199 個を全部動かし直した。違いは、Lithium の 1 個だけ。
+
+1.3.2（Forge 47.4、1.20.1）は、画面なしのサーバーで比べた（2027-01-02）。
+
+- 初期の設定で、試験台は 202 個、比べた値は 630 個。違いは 0 個。
+- 設定を変えた組も比べた。ディスペンサーで切る動きとスープの重なりを止めたもの（468 個）と、重ねるスープをキノコシチューだけにしたもの（630 個）。どちらも違いは 0 個。
+- 利用者のゲームではまだ見ていない。
 
 ## 対象外
 

@@ -13,6 +13,7 @@
 | [docs/create-throughput.md](docs/create-throughput.md) | Createの輸送量と処理時間の規則。ベルト・アーム・ファンネル・機械、レシピの読み方 |
 | [docs/almost-unified.md](docs/almost-unified.md) | Almost Unified（同じ素材の物を 1 つにまとめる Mod）が変えるタグとレシピの規則 |
 | [docs/create-addons.md](docs/create-addons.md) | Create のアドオン（Copycats+・Ender Transmission・Estrogen・Big Cannons）の計算の規則と数値 |
+| [docs/create-connected.md](docs/create-connected.md) | Create: Connected の計算の規則。ギアボックス、クラッチ、電池、回転の橋、真鍮のシュート、縦の保管庫、入れ物の接続口と橋、横置きのタンク、ゲームとの比べ方 |
 | [docs/custom-machinery.md](docs/custom-machinery.md) | Custom Machinery の機械（Create Astral 独自の機械）の計算の規則。レシピ、周りの形、応力 |
 | [docs/ae2.md](docs/ae2.md) | AE2 のネットワークの計算の規則。つながり、チャンネル、電力、ゲームとの比べ方 |
 | [docs/techreborn.md](docs/techreborn.md) | TechReborn と GearReborn の電気と機械の計算の規則。発電機、電線、レシピ、組み立てる機械、ゲームとの比べ方 |

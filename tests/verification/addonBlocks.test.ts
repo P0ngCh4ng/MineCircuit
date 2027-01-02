@@ -32,6 +32,7 @@ const UNHANDLED: Readonly<Record<string, readonly string[]>> = {
   'createaddition-1.18.2': [],
   'custommachinery-1.18.2': ['custom_machine_block'],
   'createaddition-1.21.1': ['electric_pump', 'liquid_blaze_burner', 'rolling_mill', 'tesla_coil'],
+  'create_connected-1.20.1': [],
 }
 
 for (const [create, { dataVersion, files }] of Object.entries(ADDON_FILES)) {
@@ -79,7 +80,7 @@ for (const [create, { dataVersion, files }] of Object.entries(ADDON_FILES)) {
           // どの状態でも同じ扱い
           expect(new Set(reasons).size, id).toBe(1)
           if (reasons[0] !== undefined) unhandled.push(id.split(':')[1]!)
-          else if ((b.ports?.item || b.ports?.fluid) && !states.every((s) => table.itemMachine?.(s) || table.fluidMachine?.(s, null) || table.sharedStorage?.(s, null))) silent.push(id)
+          else if ((b.ports?.item || b.ports?.fluid) && !states.every((s) => table.itemMachine?.(s) || table.fluidMachine?.(s, null) || table.sharedStorage?.(s, null) || table.asCreate?.(s) || table.vaultAxis?.(s) || table.passThrough?.(s, null))) silent.push(id)
         }
         // 砲弾は、ふつうの入れ物として扱う（AD-BC-PORTS）
         expect(silent.filter((id) => !/^createbigcannons:(?:\w+_(?:shell|shot)|traffic_cone)$/.test(id))).toEqual([])

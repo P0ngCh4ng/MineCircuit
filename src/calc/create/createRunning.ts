@@ -27,6 +27,8 @@ import { DEFAULT_FLUID_RANGES, spoutFluid } from './spoutDrain'
 import { faceKey, PipePressure, type PipeFace, type PumpSpeed } from './pipePressure'
 import { smartPipeAxis, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
 import { createVersionOf, type CauldronRule } from './createVersion'
+import { addonView } from './addonView'
+import type { CreateAddonTank } from './createAddons'
 import { engineAttachedDirection } from './steamBoiler'
 
 export { engineAttachedDirection }
@@ -47,10 +49,17 @@ function key(p: Vec3): string {
 /** ボイラーになるタンク（ST-RUN-BOILER-TANK）。組は同じブロックだけでできる */
 const TANK_IDS = new Set(['create:fluid_tank', 'create:creative_fluid_tank'])
 
-/** タンクのブロックの ID。タンクでなければ null */
-function tankId(state: BlockState | null): string | null {
-  const id = state?.id.toString()
-  return id !== undefined && TANK_IDS.has(id) ? id : null
+/** タンクの種類。同じ種類どうしだけが組になる。軸の違う横置きのタンク（AD-TANK）は、別の種類とする。タンクでなければ null */
+function tankId(bp: Blueprint, pos: Vec3): string | null {
+  const id = bp.get(pos)?.id.toString()
+  if (id === undefined || !TANK_IDS.has(id)) return null
+  const lying = addonView(bp)?.tankAt(pos)
+  return lying ? `${id}|${lying.axis}` : id
+}
+
+/** 組の角から、長さの向きに l、断面に a・b 進んだ位置。縦のタンクは長さの向きが y */
+function inTank(origin: Vec3, lying: CreateAddonTank | null, l: number, a: number, b: number): Vec3 {
+  return addVec3(origin, !lying ? [a, l, b] : lying.axis === 'x' ? [l, a, b] : [a, b, l])
 }
 
 /** 熱：'passive' は弱い熱。数は強い熱の量。なしは 0 */
@@ -256,14 +265,17 @@ interface TankGroup {
   readonly members: readonly Vec3[]
   /** クリエイティブの流体タンクの組。水は管がなくても足りる */
   readonly creative: boolean
+  /** 横置きのタンクの規則（AD-TANK）。縦のタンクなら null */
+  readonly lying: CreateAddonTank | null
 }
 
 /** 設計図のタンクを組に分ける（ST-RUN-BOILER-TANK） */
 function tankGroups(bp: Blueprint, log: AssumptionLog): TankGroup[] {
   const tanks: Vec3[] = []
   for (const region of bp.regions) {
-    region.forEachBlock((x, y, z, state) => {
-      if (tankId(state)) tanks.push(addVec3([x, y, z], region.offset))
+    region.forEachBlock((x, y, z) => {
+      const pos = addVec3([x, y, z], region.offset)
+      if (tankId(bp, pos)) tanks.push(pos)
     })
   }
   const assigned = new Set<string>()
@@ -274,53 +286,58 @@ function tankGroups(bp: Blueprint, log: AssumptionLog): TankGroup[] {
     const width = nbtNumber(be, 'Size')
     const height = nbtNumber(be, 'Height')
     if (width === null || height === null || width < 1 || height < 1 || assigned.has(key(pos))) continue
-    const id = tankId(bp.get(pos))
+    const id = tankId(bp, pos)
+    const lying = addonView(bp)?.tankAt(pos) ?? null
     const members: Vec3[] = []
     let outside = false
-    for (let dy = 0; dy < height; dy++) {
-      for (let dx = 0; dx < width; dx++) {
-        for (let dz = 0; dz < width; dz++) {
-          const p: Vec3 = [pos[0] + dx, pos[1] + dy, pos[2] + dz]
+    for (let l = 0; l < height; l++) {
+      for (let a = 0; a < width; a++) {
+        for (let b = 0; b < width; b++) {
+          const p = inTank(pos, lying, l, a, b)
           if (bp.locate(p) === null) outside = true
-          if (tankId(bp.get(p)) !== id || assigned.has(key(p))) continue
+          if (tankId(bp, p) !== id || assigned.has(key(p))) continue
           assigned.add(key(p))
           members.push(p)
         }
       }
     }
     if (outside) log.add('タンクの組の一部が設計図の外にあるので、中にある分だけをボイラーの大きさに数えた', pos)
-    groups.push({ min: pos, width, height, members, creative: id === 'create:creative_fluid_tank' })
+    groups.push({ min: pos, width, height, members, creative: isCreative(bp, pos), lying })
   }
   // 主の生データがないタンクは、ゲームが置いたときに組を作り直す（ConnectivityHandler.formMulti）。
   // 下の段から角を選び、角から上へ続く幅 × 幅の段に入るタンクが一番多い幅で組にする（tryToFormNewMulti）
   const rest = tanks.filter((p) => !assigned.has(key(p))).sort((a, b) => a[1] - b[1] || comparePos(a, b))
   for (const pos of rest) {
     if (assigned.has(key(pos))) continue
-    const id = tankId(bp.get(pos))
+    const id = tankId(bp, pos)
+    const lying = addonView(bp)?.tankAt(pos) ?? null
     let best: Vec3[] = []
     let bestWidth = 1
     for (let width = 1; width <= FLUID_TANK_MAX_WIDTH; width++) {
-      const members = tankLayers(bp, pos, width, id, assigned)
+      const members = tankLayers(bp, pos, lying, width, id, assigned)
       if (members.length < best.length) continue
       best = members
       bestWidth = width
     }
     for (const p of best) assigned.add(key(p))
     log.add(`タンクの組の生データ（Size・Height）がないので、ゲームが置いたときに作る組（幅 ${bestWidth}）とみなした`, pos)
-    groups.push({ min: pos, width: bestWidth, height: best.length / (bestWidth * bestWidth), members: best, creative: id === 'create:creative_fluid_tank' })
+    groups.push({ min: pos, width: bestWidth, height: best.length / (bestWidth * bestWidth), members: best, creative: isCreative(bp, pos), lying })
   }
   return groups
 }
 
-/** 角 origin から上へ続く、幅 × 幅の段がすべて同じタンク（組に入っていないもの）である間のタンク（tryToFormNewMultiOfWidth） */
-function tankLayers(bp: Blueprint, origin: Vec3, width: number, id: string | null, assigned: ReadonlySet<string>): Vec3[] {
+/** 組がクリエイティブのタンクか */
+const isCreative = (bp: Blueprint, pos: Vec3): boolean => bp.get(pos)?.id.toString() === 'create:creative_fluid_tank'
+
+/** 角 origin から上（横置きは長さの向き）へ続く、幅 × 幅の段がすべて同じタンク（組に入っていないもの）である間のタンク（tryToFormNewMultiOfWidth） */
+function tankLayers(bp: Blueprint, origin: Vec3, lying: CreateAddonTank | null, width: number, id: string | null, assigned: ReadonlySet<string>): Vec3[] {
   const members: Vec3[] = []
-  for (let dy = 0; dy < FLUID_TANK_MAX_HEIGHT; dy++) {
+  for (let l = 0; l < FLUID_TANK_MAX_HEIGHT; l++) {
     const layer: Vec3[] = []
-    for (let dx = 0; dx < width; dx++) {
-      for (let dz = 0; dz < width; dz++) {
-        const p: Vec3 = [origin[0] + dx, origin[1] + dy, origin[2] + dz]
-        if (tankId(bp.get(p)) === id && !assigned.has(key(p))) layer.push(p)
+    for (let a = 0; a < width; a++) {
+      for (let b = 0; b < width; b++) {
+        const p = inTank(origin, lying, l, a, b)
+        if (tankId(bp, p) === id && !assigned.has(key(p))) layer.push(p)
       }
     }
     if (layer.length < width * width) break
@@ -354,15 +371,19 @@ export function runningSteamEngines(
     let active = 0
     let passive = false
     const fuel = new Set<Exclude<FuelNote, null>>()
-    for (let dx = 0; dx < group.width; dx++) {
-      for (let dz = 0; dz < group.width; dz++) {
-        const below: Vec3 = [group.min[0] + dx, group.min[1] - 1, group.min[2] + dz]
+    const { lying } = group
+    for (let l = 0; l < (lying ? group.height : group.width); l++) {
+      for (let b = 0; b < group.width; b++) {
+        // 一番下の段の真下
+        const below = addVec3(group.min, lying?.axis === 'z' ? [b, -1, l] : [l, -1, b])
         const h = heatOf(bp.get(below), bp.blockEntityAt(below), tags, liquid.get(key(below)) ?? null)
         if (h.heat === 'passive') passive = true
         else active += h.heat
         if (h.fuel) fuel.add(h.fuel)
       }
     }
+    // 横置きのタンクは、熱に倍率をかけて小数を切り捨ててから、弱い熱かを決める（AD-TANK）
+    if (lying) active = Math.min(MAX_BOILER_LEVEL, Math.floor(active * lying.heat))
     passive = passive && active === 0
 
     // 付いたエンジン
@@ -414,13 +435,13 @@ export function runningSteamEngines(
     // 段階と効率
     const size = group.members.length
     const forSize = Math.min(MAX_BOILER_LEVEL, Math.floor(size / 4))
-    const level = Math.min(active, forWater, forSize)
+    const level = Math.min(active, forWater, forSize, lying?.maxLevel ?? MAX_BOILER_LEVEL)
     const n = engines.length
     let efficiency: number
     if (passive && forSize > 0 && forWater > 0) efficiency = PASSIVE_ENGINE_EFFICIENCY / n
     else if (active === 0) efficiency = 0
     else efficiency = n <= level ? 1 : level / n
-    efficiency = Math.max(0, Math.min(1, efficiency))
+    efficiency = Math.max(0, Math.min(1, efficiency * (lying?.stress ?? 1)))
 
     // Create 6 のエンジンは、付いた先が流体タンクのときだけ動く。クリエイティブの流体タンクでは回らない（SteamEngineBlockEntity.isValid）
     if (group.creative && createVersionOf(bp) === '6.0') {

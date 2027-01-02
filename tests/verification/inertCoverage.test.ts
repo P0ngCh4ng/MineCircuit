@@ -26,7 +26,9 @@ const INERT_FOLDER = 800
 const SHIFT = Number(process.env.MINECIRCUIT_INERT_SHIFT ?? 0)
 /** 書き出す版を名前で選ぶ（正規表現） */
 const CATALOG = new RegExp(process.env.MINECIRCUIT_CATALOG ?? '')
-const INERT = [...[...CATALOGS, FORGE_1_20_1].map((c) => inertCoverage(c, SHIFT)), ...(await Promise.all(CATALOGS.map((c) => addonInertCoverage(c.name, SHIFT))))]
+/** 回らないが、シャフトを通すので、外すと回転が変わるブロック（AD-CN-CROSS） */
+const PASSES_SHAFTS = /^create_connected:(.+_)?cross_connector$/
+const INERT = [...[...CATALOGS, FORGE_1_20_1].map((c) => inertCoverage(c, SHIFT)), ...(await Promise.all([...CATALOGS, FORGE_1_20_1].map((c) => addonInertCoverage(c.name, SHIFT))))]
 
 describe('回らない・物を運ばない・液体を通さないブロックの、状態ごとの試験台', () => {
   for (const c of INERT) {
@@ -51,6 +53,7 @@ describe('回らない・物を運ばない・液体を通さないブロック�
       const byId = new Map<string, InertStateRig[]>()
       for (const r of c.rigs) {
         const id = r.state.split('[')[0]!
+        if (PASSES_SHAFTS.test(id)) continue
         byId.set(id, [...(byId.get(id) ?? []), r])
       }
       const some = [...byId.values()].flatMap((rigs) => [...new Set([rigs[0]!, rigs.at(-1)!])])

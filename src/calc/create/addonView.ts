@@ -3,8 +3,9 @@
 
 import type { BlockState } from '../../domain/blockState'
 import { Blueprint } from '../../domain/blueprint'
+import { directionVector } from '../../domain/direction'
 import { addVec3, type Vec3 } from '../../domain/vec3'
-import type { CreateAddonContact, CreateAddonFan, CreateAddonFluidMachine, CreateAddonHopper, CreateAddonItemMachine, CreateAddonItemRoute, CreateAddonTables, SharedStorageKind } from './createAddons'
+import type { CreateAddonContact, CreateAddonFan, CreateAddonFluidMachine, CreateAddonHopper, CreateAddonItemMachine, CreateAddonItemRoute, CreateAddonPassThrough, CreateAddonTables, CreateAddonTank, SharedStorageKind } from './createAddons'
 
 const key = (p: Vec3): string => p.join(',')
 
@@ -22,6 +23,9 @@ export class AddonBlueprint extends Blueprint {
   /** 計算で扱わない動きのあるブロックの ID → その動き（AD-CONTACT） */
   readonly unhandled: ReadonlyMap<string, string>
 
+  /** 入れ物の位置 → その入れ物の口になるブロックの位置（AD-PASSTHROUGH） */
+  private readonly passThroughs: ReadonlyMap<string, readonly Vec3[]>
+
   constructor(
     bp: Blueprint,
     private readonly tables: CreateAddonTables,
@@ -31,6 +35,7 @@ export class AddonBlueprint extends Blueprint {
     const shared = { item: new Map<string, readonly Vec3[]>(), fluid: new Map<string, readonly Vec3[]>() }
     const machines: PlacedFluidMachine[] = []
     const unhandled = new Map<string, string>()
+    const passThroughs = new Map<string, Vec3[]>()
     for (const region of bp.regions) {
       region.forEachBlock((x, y, z, state) => {
         const table = tables.get(state.id.namespace)
@@ -41,6 +46,10 @@ export class AddonBlueprint extends Blueprint {
         if (machine) machines.push({ pos, machine })
         const reason = table.contact?.(state)?.unhandled
         if (reason) unhandled.set(state.id.toString(), reason)
+        for (const { dir } of table.passThrough?.(state, be)?.openings ?? []) {
+          const to = key(addVec3(pos, directionVector(dir)))
+          passThroughs.set(to, [...(passThroughs.get(to) ?? []), pos])
+        }
         const storage = table.sharedStorage?.(state, be)
         if (!storage) return
         const name = `${state.id.namespace}|${storage.kind}|${storage.key}`
@@ -53,6 +62,7 @@ export class AddonBlueprint extends Blueprint {
     this.shared = shared
     this.fluidMachines = machines
     this.unhandled = unhandled
+    this.passThroughs = passThroughs
   }
 
   override get(pos: Vec3): BlockState | null {
@@ -93,6 +103,35 @@ export class AddonBlueprint extends Blueprint {
   hopperAt(pos: Vec3): CreateAddonHopper | null {
     const state = super.get(pos)!
     return this.tables.get(state.id.namespace)?.hopper?.(state) ?? null
+  }
+
+  /** pos のシュートが 1 回に取り出す数。Create のシュートと同じなら null */
+  chuteAmountAt(pos: Vec3): number | null {
+    const state = super.get(pos)
+    return (state && this.tables.get(state.id.namespace)?.chuteAmount?.(state)) ?? null
+  }
+
+  /** pos のブロックが、アドオンの金庫なら、組の長い向き（AD-VAULT） */
+  vaultAxisAt(pos: Vec3): 'x' | 'y' | 'z' | null {
+    const state = super.get(pos)
+    return (state && this.tables.get(state.id.namespace)?.vaultAxis?.(state)) ?? null
+  }
+
+  /** pos のブロックが、アドオンの横置きのタンクなら、その規則（AD-TANK） */
+  tankAt(pos: Vec3): CreateAddonTank | null {
+    const state = super.get(pos)
+    return (state && this.tables.get(state.id.namespace)?.tank?.(state)) ?? null
+  }
+
+  /** pos のブロックが、隣の入れ物への通り抜けなら、その規則（AD-PASSTHROUGH） */
+  passThroughAt(pos: Vec3): CreateAddonPassThrough | null {
+    const state = super.get(pos)
+    return (state && this.tables.get(state.id.namespace)?.passThrough?.(state, this.blockEntityAt(pos))) ?? null
+  }
+
+  /** 入れ物 pos の口になっている、止まっていないブロックの位置（AD-PASSTHROUGH）。pos は、通り抜けでない入れ物 */
+  openingsTo(pos: Vec3): readonly Vec3[] {
+    return (this.passThroughs.get(key(pos)) ?? []).filter((p) => this.passThroughAt(p)!.powered !== true)
   }
 
   /** pos のブロックが、物を処理するアドオンの機械なら、その規則 */

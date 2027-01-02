@@ -6,6 +6,7 @@ import { nbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import { readRecipe, type RecipeBook } from '../../io/modpack/recipes'
 import type { CalcModpack } from '../calcPlugin'
+import { readFdConfig } from './fdBlocks'
 import { farmersDelightPlugin, runFarmersDelight } from './fdPlugin'
 import { FARMERS_DELIGHT_TRANSPORT } from './fdTransport'
 
@@ -179,6 +180,47 @@ describe('Lithium', () => {
   })
 })
 
+describe('1.20.1 の Farmer\'s Delight 1.3', () => {
+  const at = (make: (fx: BlueprintFixture) => void, config: string | null = null) => {
+    const fx = blueprintFixture({ dataVersion: 3465 })
+    make(fx)
+    return runFarmersDelight(fx.toBlueprint(), { pack: packOf(bookOf(), config), ports: [] }).then((r) => ({ probe: Object.fromEntries((r.probes!.at(-1)?.values ?? []).map((v) => [v.label, v.value.value])), messages: r.issues.map((i) => i.message) }))
+  }
+
+  it('[FD-VERSION][FD-STOVE] コンロの中身は Inventory から読む', async () => {
+    const r = await at((fx) => void fx.place(P, `${FD}stove`, { facing: 'north', lit: 'true' }, inner(`${FD}stove`, 6, { 0: ['minecraft:beef', 1] })))
+    expect(r.probe['焼いている物']).toBe('minecraft:beef 1 個')
+  })
+
+  it('[FD-VERSION][FD-SKILLET] 水に浸かったフライパンは、物を落とす', async () => {
+    const wet = await at((fx) => void fx.place([1, 0, 1], 'minecraft:magma_block').place(P, `${FD}skillet`, { facing: 'north', support: 'false', waterlogged: 'true' }, inner(`${FD}skillet`, 1, { 0: ['minecraft:beef', 2] }, { CookTimeTotal: nbt.int(100) })))
+    expect(wet.messages[0]).toContain('水に浸かっている')
+    expect(wet.probe).not.toHaveProperty('速さ')
+  })
+
+  it('[FD-VERSION][FD-BOARD-CUT][FD-BOARD-DISPENSER] まな板は重なった物を持ち、どの道具でも切れる。設定は TOML', async () => {
+    const board = (config: string | null) =>
+      at((fx) => {
+        fx.place(P, `${FD}cutting_board`, { facing: 'north', waterlogged: 'false' }, inner(`${FD}cutting_board`, 1, { 0: ['minecraft:beef', 3] }))
+        fx.place([0, 1, 1], 'minecraft:dispenser', { facing: 'east', triggered: 'false' }, plain('minecraft:dispenser', { 0: ['t:knife', 1] }))
+      }, config)
+    expect((await board(null)).probe).toMatchObject({ 置いてある物: 'minecraft:beef 3 個', 't:knife で切ると': 't:patty 2 個、t:fat 1 個（1 個ずつ 25%）' })
+    expect((await board('[overrides]\n\tenableCuttingBoardDispenserBehavior = false\n')).probe['t:knife で切ると']).toBe('切れない')
+  })
+
+  it('[FD-VERSION][FD-POT-FULL] 重なるスープは、設定の一覧で決まる', () => {
+    const soups = (text: string | null) => readFdConfig(text, '1.3').soups.length
+    expect([soups(null), soups('[overrides.stack_size]\nenableStackableSoupItems = false'), soups('[overrides.stack_size]\nsoupItemList = ["minecraft:rabbit_stew"]')]).toEqual([3, 0, 1])
+  })
+
+  it('[FD-VERSION][FD-POT-SIDES][FD-BASKET] かごは 2 種。まな板に物が入る。鍋は横からも取り出せる', async () => {
+    const table = await FARMERS_DELIGHT_TRANSPORT.load(null, blueprintFixture({ dataVersion: 3465 }).toBlueprint())
+    expect(table.contact(state(`${FD}cutting_board`))).toMatchObject({ items: true, keepsItems: true })
+    expect(table.contact(state(`${FD}cooking_pot`))).toMatchObject({ unhandled: expect.stringContaining('上のほかの面から取り出せる') as string })
+    for (const name of ['wooden_basket', 'bamboo_basket']) expect((await at((fx) => void fx.place(P, FD + name, { facing: 'up', enabled: 'true' }, plain(FD + name, {})))).probe['落ちた物を拾う所']).toBe('up の側と、かごの中')
+  })
+})
+
 describe('入れ物', () => {
   it('[FD-STORAGE-SLOTS][FD-BASKET] 枠と中身、かごが拾う所を出す', async () => {
     const store = (name: string, props: Record<string, string>) => run((fx) => void fx.place(P, FD + name, props, plain(FD + name, { 0: ['minecraft:stick', 5], 26: ['minecraft:stick', 2], 27: ['t:a', 1] })))
@@ -188,7 +230,7 @@ describe('入れ物', () => {
   })
 
   it('[FD-POT-SIDES][FD-STORAGE-SLOTS] Create から見た口を答える', async () => {
-    const table = await FARMERS_DELIGHT_TRANSPORT.load()
+    const table = await FARMERS_DELIGHT_TRANSPORT.load(null, blueprintFixture().toBlueprint())
     const contact = (id: string) => table.contact(state(id))
     expect(contact(`${FD}cooking_pot`)).toMatchObject({ items: true, unhandled: expect.stringContaining('下から取り出せる') as string })
     expect(contact(`${FD}basket`)).toMatchObject({ items: true, unhandled: expect.stringContaining('拾う') as string })

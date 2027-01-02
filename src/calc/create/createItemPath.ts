@@ -120,14 +120,14 @@ import { axisDirections, clockwise, directionAxis } from './kineticBlocks'
 import { ITEM_INPUT_PORT_KIND, nextBeltSegment, weakerSource } from './kineticGraph'
 import { addonRecipes, batchTimes, chooseAddonRecipe } from './addonRecipes'
 import { addonView } from './addonView'
-import type { CreateAddonFan, CreateAddonItemMachine } from './createAddons'
+import type { CreateAddonFan, CreateAddonItemMachine, CreateAddonPassThrough } from './createAddons'
 import { armPointProblem } from './armPoints'
 import { beltChains, type BeltChains } from './beltChain'
 import { tunnelProblem } from './createPlacement'
 import { directBeltInput, hasItemStorage, isInventory, picksUpDropped } from './itemReceivers'
 import { createRulesOf, createVersionOf, defaultLoopsOf, millstoneSpills, type CreateRules, type CreateVersion } from './createVersion'
 import { BONE_MEAL, boneMealRate, compostChance, itemsPerBoneMeal } from './composter'
-import { VAULT, vaultLayout } from './itemVault'
+import { vaultKind, vaultLayout } from './itemVault'
 import { itemLabel, parseCanVariant } from './itemVariant'
 import { deployerRecipe, type DeployerPick } from './deployerRecipes'
 import { sequencedStep, type SeqStep } from './sequencedAssembly'
@@ -2569,12 +2569,49 @@ class ItemTracer {
     return partner ? [pos, partner] : this.vaultGroup(pos)
   }
 
+  /** pos と1つの入れ物になる位置と、その口になるブロックの位置（AD-PASSTHROUGH） */
+  private openParts(pos: Vec3, item: string): readonly Vec3[] {
+    const parts = this.inventoryParts(pos, item)
+    const addon = addonView(this.env.bp)
+    return addon ? [...parts, ...parts.flatMap((p) => addon.openingsTo(p))] : parts
+  }
+
+  /**
+   * 隣の入れ物への通り抜け（AD-PASSTHROUGH）。つながる隣のうち、フィルターの決まりに合うものへ渡す。
+   * 2 つとも合えば、先の方に入り、いっぱいになったら後の方に入る
+   */
+  private passOn(pos: Vec3, through: CreateAddonPassThrough, flow: Flow, from: Vec3 | null, carry: Carry): void {
+    if (this.signalled(pos, through.powered, through.name)) {
+      this.refuse(pos, `${through.name}に信号が入っているので、物を受け取らない`)
+      return
+    }
+    const sides = through.openings.map(({ dir, filter }) => {
+      const to = addVec3(pos, directionVector(dir))
+      const item = nbtCompound(filter, 'Filter')
+      const empty = (nbtString(item, 'id') ?? 'minecraft:air') === 'minecraft:air'
+      return { to, dir, empty, pass: empty || this.filterPasses(item, filterItemOf(flow), pos), attached: this.insertable(to) && !addonView(this.env.bp)!.passThroughAt(to) }
+    })
+    if (!sides.some((s) => s.attached)) {
+      this.refuse(pos, `${through.name}の先に入れ物がないので、物を受け取らない`)
+      return
+    }
+    // フィルターのある方が合うなら、フィルターのない方には入らない
+    const open = sides.filter((s) => s.attached && s.pass && !(s.empty && sides.some((o) => !o.empty && o.pass)))
+    if (open.length === 0) {
+      this.refuse(pos, `${flow.item} は${through.name}のフィルターに合わないので、物を受け取らない`)
+      return
+    }
+    if (open.length > 1) this.env.log.add(`${through.name}の両側の入れ物に入るので、先に入る側だけに入るとした。いっぱいになると、もう片方に入る`, pos)
+    this.arrive(pos, flow, from, carry)
+    this.deliver(open[0]!.to, flow, pos, oppositeDirection(open[0]!.dir), INSTANT)
+  }
+
   /**
    * 同じ組の金庫（TP-BLOCK-VAULT）。ゲームは、組になった金庫を1つの入れ物にする。組は生データか、ゲームの組み方で決める
    * （TP-VAULT-SAVED・TP-VAULT-FORM）。金庫でなければ [pos]
    */
   private vaultGroup(pos: Vec3): readonly Vec3[] {
-    if (this.env.bp.get(pos)?.id.toString() !== VAULT) return [pos]
+    if (vaultKind(this.env.bp, pos) === null) return [pos]
     let group = this.vaultGroups.get(posKey(pos))
     if (!group) {
       const layout = vaultLayout(this.env.bp, pos)
@@ -2648,6 +2685,8 @@ class ItemTracer {
    */
   private inventory(pos: Vec3, state: BlockState, id: string, flow: Flow, from: Vec3 | null, carry: Carry): void {
     const addon = addonView(this.env.bp)
+    const through = addon?.passThroughAt(pos)
+    if (through) return this.passOn(pos, through, flow, from, carry)
     const contact = addon?.contactAt(pos)
     if (contact?.items && contact.unhandled !== undefined && !contact.keepsItems) {
       this.arrive(pos, flow, from, carry)
@@ -2809,12 +2848,12 @@ class ItemTracer {
     const bp = this.env.bp
     if (opts.chuteBelow) {
       // つながった入れ物（ラージチェスト・金庫・中身を共有する送信機）は、どの部分の下のシュートも取り出す
-      for (const part of this.inventoryParts(pos, flow.item)) {
+      for (const part of this.openParts(pos, flow.item)) {
         const below = addVec3(part, [0, -1, 0])
         const s = bp.get(below)
         // スマートシュートが受け取らないなら、取り出さずに溜まる（TP-BLOCK-SMART-CHUTE）
         if (s && (s.id.toString() === 'create:chute' || this.smartChuteAccepts(below, s, flow)) && !this.behindOther(below, part, flow.item)) {
-          dests.push({ to: below, face: 'up', via: null, from: part, carry: INSTANT, load: { name: 'シュート', amount: CHUTE_AMOUNT } })
+          dests.push({ to: below, face: 'up', via: null, from: part, carry: INSTANT, load: { name: 'シュート', amount: addonView(bp)?.chuteAmountAt(below) ?? CHUTE_AMOUNT } })
         }
       }
     }
@@ -2835,7 +2874,7 @@ class ItemTracer {
       }
     }
     // ラージチェストはもう片方の半分（TP-BLOCK-DOUBLE-CHEST）、金庫はつながった金庫（TP-BLOCK-VAULT）に付いたものからも出す
-    for (const p of this.inventoryParts(pos, flow.item)) dests.push(...this.containerOutputs(p, flow, opts.multiSlot === true, opts.bottomOnly === true))
+    for (const p of this.openParts(pos, flow.item)) dests.push(...this.containerOutputs(p, flow, opts.multiSlot === true, opts.bottomOnly === true))
     return opts.behind ? this.withoutBlockedArms(pos, flow, dests, opts.behind) : dests
   }
 

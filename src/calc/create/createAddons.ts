@@ -9,8 +9,39 @@ import type { Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe } from '../../io/modpack/recipes'
+import type { BlockEntityTransform } from '../../edit/regionTransform'
 import type { CalcMode, CalcModpack } from '../calcPlugin'
 import type { Resolved } from '../provenance'
+import type { ChainInfo } from './kineticBlocks'
+
+/** 隣の入れ物への通り抜け 1 つ分（AD-PASSTHROUGH） */
+export interface CreateAddonOpening {
+  /** つながる隣の向き */
+  readonly dir: Direction
+  /** 入れる物を決めるフィルター（`Filter` を持つ生データ）。なければ null */
+  readonly filter: RawNbt | null
+}
+
+/** 自分では物を持たず、隣の入れ物の口になるブロック（AD-PASSTHROUGH） */
+export interface CreateAddonPassThrough {
+  /** 名前（仮定の文に使う） */
+  readonly name: string
+  /** つながる隣。物は、並べた順に入る */
+  readonly openings: readonly CreateAddonOpening[]
+  /** 保存した信号で止まっているか。分からなければ null */
+  readonly powered: boolean | null
+}
+
+/** 横置きの流体タンク（AD-TANK） */
+export interface CreateAddonTank {
+  /** 組の長い向き。幅は 3 まで、長さは流体タンクの高さの上限まで */
+  readonly axis: 'x' | 'z'
+  readonly creative: boolean
+  /** ボイラーにしたときの、熱の倍率・供給の倍率・段階の上限 */
+  readonly heat: number
+  readonly stress: number
+  readonly maxLevel: number
+}
 
 /** アドオンの回るブロック1つ分 */
 export interface CreateAddonKineticBlock {
@@ -22,6 +53,8 @@ export interface CreateAddonKineticBlock {
   readonly impact: Resolved<number>
   /** 動力源なら、生む回転数（Create のゲームの中の符号）と 1 RPM あたりの供給（SU/RPM）。動力源でなければ null */
   readonly source: { readonly speed: Resolved<number>; readonly capacity: Resolved<number> } | null
+  /** 応力と供給を、Create のこのブロック（`copper_valve_handle` など）の値にする。impact と capacity は使わない。省略は使う */
+  readonly stressLike?: string
   /** このブロックについて仮定に載せること */
   readonly notes: readonly string[]
   /** 歯車なら、その大きさ（#362）。Create の歯車・大歯車とかみ合う。省略は歯車ではない */
@@ -30,6 +63,12 @@ export interface CreateAddonKineticBlock {
   readonly minSpeed?: number | 'medium'
   /** 離れていても、同じ namespace の同じ文字列のブロックと、同じ回転数でつながる（#362。Ender Transmission の送信機）。省略はつながらない */
   readonly remoteKey?: string
+  /** 面ごとの係数（Create のギアボックスと同じ決まり）。省略はすべて 1 */
+  readonly faceFactors?: Partial<Record<Direction, number>>
+  /** チェーンドライブなら、チェーンのつながり（Create のチェーンドライブともつながる）。省略はつながらない */
+  readonly chain?: ChainInfo
+  /** 2つの面の間を切っているなら、shaftFaces から外した側の面（Create の信号を受けたクラッチと同じ）。省略は切らない */
+  readonly cutFace?: Direction
 }
 
 /** 中身を共有する入れ物の種類 */
@@ -132,9 +171,15 @@ export interface CreateAddonKineticTable {
   block(state: BlockState, be: RawNbt | null, mode: CalcMode, pos: Vec3): CreateAddonKineticBlock | null
   /**
    * 回転の結果を受け取り、答え（block）を変えたら true を返す（#286）。true なら Create は回転を計算し直して、また呼ぶ。
-   * 何度も true を返し続けないこと（Crafts & Additions は止めるモーターが増えたときだけ true。止めたものは戻さない）
+   * 何度も true を返し続けないこと（Crafts & Additions は止めるモーターが増えたときだけ true。止めたものは戻さない）。
+   * overloadedAt は、その位置のブロックのネットワークが、応力が足りずに止まっているか
    */
-  settle?(rpmAt: (pos: Vec3) => number | null, mode: CalcMode): boolean
+  settle?(rpmAt: (pos: Vec3) => number | null, mode: CalcMode, overloadedAt: (pos: Vec3) => boolean): boolean
+  /**
+   * 自分は回らずに、隣のシャフトを先のブロックへ通すブロックの、先の位置（Create: Connected のクロスコネクター）。
+   * pos のシャフトの口から d の向きの隣が、この namespace のブロックのときに聞く。省略は通さない（隣の位置のまま）
+   */
+  shaftNeighbor?(pos: Vec3, d: Direction): Vec3
   /** 物・液体の通り道の計算で、Create のどのブロックと同じに扱うか（#364。Copycats+ の管）。省略・null は同じに扱わない */
   asCreate?(state: BlockState): BlockState | null
   /**
@@ -152,6 +197,14 @@ export interface CreateAddonKineticTable {
   itemMachine?(state: BlockState): CreateAddonItemMachine | null
   /** 扇風機の風の種類を決めるブロックなら、その種類。Create の種類より先に決まる */
   fan?(state: BlockState): CreateAddonFan | null
+  /** asCreate で `create:chute` として返すシュートの、1 回に取り出す数。省略・null は Create のシュートと同じ */
+  chuteAmount?(state: BlockState): number | null
+  /** Create の金庫と同じに組になる入れ物なら、組の長い向き（AD-VAULT）。違う種類の入れ物とは組にならない */
+  vaultAxis?(state: BlockState): 'x' | 'y' | 'z' | null
+  /** 隣の入れ物への通り抜けなら、その規則（AD-PASSTHROUGH） */
+  passThrough?(state: BlockState, be: RawNbt | null): CreateAddonPassThrough | null
+  /** 横置きの流体タンクなら、その規則（AD-TANK）。asCreate で Create の流体タンクとして返すこと */
+  tank?(state: BlockState): CreateAddonTank | null
   /** ホッパーなら、その規則。asCreate で Minecraft のホッパーとして返すこと */
   hopper?(state: BlockState): CreateAddonHopper | null
   /** 液体を処理する機械なら、その規則（#364） */
@@ -168,11 +221,18 @@ export interface CreateKineticAddon {
   load(pack: CalcModpack | null, bp: Blueprint): Promise<CreateAddonKineticTable>
   /** 範囲を回す・反転するときの、このアドオンだけの規則（#362）。共通の規則（facing・axis）でよいなら持たない */
   transformState?(state: BlockState, t: BlockTransform): BlockState
+  /** 範囲を回す・反転するとき、生データの中の向きを合わせて変える。変えるものがなければ null */
+  transformBlockEntity?(state: BlockState, be: RawNbt, t: BlockTransform): BlockEntityTransform | null
 }
 
 /** アドオンのブロック状態を、範囲の回転・反転に合わせて変える。アドオンの規則がなければ null（共通の規則で変える） */
 export function transformAddonState(addons: readonly CreateKineticAddon[], state: BlockState, t: BlockTransform): BlockState | null {
   return addons.find((a) => a.namespace === state.id.namespace)?.transformState?.(state, t) ?? null
+}
+
+/** アドオンの生データの中の向きを、範囲の回転・反転に合わせて変える。変えるものがなければ null */
+export function transformAddonBlockEntity(addons: readonly CreateKineticAddon[], state: BlockState, be: RawNbt, t: BlockTransform): BlockEntityTransform | null {
+  return addons.find((a) => a.namespace === state.id.namespace)?.transformBlockEntity?.(state, be, t) ?? null
 }
 
 /** 計算1回分の、namespace ごとの表 */
@@ -194,8 +254,13 @@ export async function loadAddonTables(
 }
 
 /** どれかの表が答えを変えたら true（#286。回転を計算し直す） */
-export function settleAddons(tables: CreateAddonTables, rpmAt: (pos: Vec3) => number | null, mode: CalcMode): boolean {
+export function settleAddons(
+  tables: CreateAddonTables,
+  rpmAt: (pos: Vec3) => number | null,
+  mode: CalcMode,
+  overloadedAt: (pos: Vec3) => boolean,
+): boolean {
   let changed = false
-  for (const table of tables.values()) if (table.settle?.(rpmAt, mode)) changed = true
+  for (const table of tables.values()) if (table.settle?.(rpmAt, mode, overloadedAt)) changed = true
   return changed
 }

@@ -12,12 +12,12 @@ import { runCreateStress } from '../../src/calc/create/createStressPlugin'
 import { runPlugins } from '../../src/calc/pluginRegistry'
 import type { VirtualPort } from '../../src/calc/virtualPort'
 import type { Blueprint } from '../../src/domain/blueprint'
-import type { Vec3 } from '../../src/domain/vec3'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { expectedBlocks } from './expectedBlocks'
+import { itemRun } from './itemRun'
 import { NodeFileSource } from './nodeFileSource'
-import { addonCoverage } from './addonCoverage'
+import { addonChuteCoverage, addonCoverage } from './addonCoverage'
 import { FORGE_STATE_COVERAGE, forGameOf, STATE_COVERAGE, type StateCoverage } from './stateCoverage'
 
 const OUT = process.env.MINECIRCUIT_STATES_OUT ?? ''
@@ -31,40 +31,14 @@ function row(c: StateCoverage): string {
   return `| ${c.catalog.name} | ${part(c.kinetic.length, c.missing.size, c.rigs.length)} | ${part(c.items.length, c.itemMissing.size, c.itemRigs.length)} | ${part(c.fluids.length, c.fluidMissing.size, c.fluidRigs.length)} |`
 }
 
-/** ゲームの生データから中身を読める入れ物 */
-const CONTAINERS = new Set(['minecraft:chest', 'minecraft:barrel', 'minecraft:hopper', 'create:depot', 'create:item_vault'])
-
 const calc = (bp: Blueprint, ports: readonly VirtualPort[] = [], pack: CalcModpack | null = null, mode: CalcMode = 'saved') =>
   runCreateStress(bp, { pack, ports: [...ports], mode })
 
 /** アプリと同じ組（アドオンの表つき）で計算する */
-async function calcWithAddons(bp: Blueprint, pack: CalcModpack | null = null): Promise<CalcResult> {
-  const [create] = await runPlugins(createBuiltinRegistry(), bp, pack, [], 'saved')
+async function calcWithAddons(bp: Blueprint, pack: CalcModpack | null = null, ports: readonly VirtualPort[] = []): Promise<CalcResult> {
+  const [create] = await runPlugins(createBuiltinRegistry(), bp, pack, [...ports], 'saved')
   if (create?.status !== 'ok') throw new Error('Create の計算に失敗した')
   return create.result
-}
-
-/** 物を入れる位置と、入れ物ごとに届くと計算した物 */
-function itemRun(bp: Blueprint, result: CalcResult, ports: readonly VirtualPort[], touch: readonly (Vec3 | null)[]) {
-  const moves = result.itemMoves ?? []
-  const drops = ports.map((p, i) => {
-    const id = String(bp.get(p.pos)?.id)
-    // 処理しない粉砕ホイールの中心は、物を中に入れない。物は中心の上に残るか、はじかれる。下のデポに届かないことを比べる
-    const refused = id === 'create:crushing_wheel_controller' && !moves.some((m) => m.from.join() === p.pos.join())
-    return { pos: p.pos, item: p.items!.item!, id, ...(refused ? { refused } : {}), ...(touch[i] ? { touch: touch[i] } : {}) }
-  })
-  const containers: { pos: Vec3; id: string; items: string[]; passes?: true }[] = []
-  for (let y = 0; y < bp.size[1]; y++) {
-    bp.forEachInLayer(y, (pos, state) => {
-      const at = pos.join()
-      if (!CONTAINERS.has(String(state.id)) || drops.some((d) => d.pos.join() === at)) return
-      const got = moves.filter((m) => m.to.join() === at && m.from.join() !== at).map((m) => m.item)
-      // すぐ先へ出す入れ物は、中を読んだときに空のことがある。余分な物が届いていないかだけを比べる
-      const passes = moves.some((m) => m.from.join() === at && m.to.join() !== at)
-      containers.push({ pos: [...pos], id: String(state.id), items: [...new Set(got)].sort(), ...(passes ? { passes: true as const } : {}) })
-    })
-  }
-  return { drops, containers }
 }
 
 describe('状態ごとの試験台', () => {
@@ -107,7 +81,7 @@ describe('状態ごとの試験台', () => {
   }
 
   it('アドオンの回るブロックのすべての状態に、試験台か、ない理由がある。どの試験台でも、確かめるブロックが計算の上で回る', { timeout: 120_000 }, async () => {
-    for (const c of STATE_COVERAGE) {
+    for (const c of ALL) {
       const addons = await addonCoverage(c.catalog.name)
       expect([...addons.missing].filter(([, reason]) => reason === '')).toEqual([])
       expect(new Set(addons.rigs.map((r) => r.id)).size).toBe(addons.rigs.length)
@@ -139,17 +113,25 @@ describe('状態ごとの試験台', () => {
 })
 
 describe.skipIf(!OUT)('状態ごとの試験台の書き出し', () => {
-  for (const c of ALL.filter((x) => CATALOG.test(x.catalog.name))) {
-    it(c.catalog.name, { timeout: 600_000 }, async () => {
-      const dir = join(OUT, c.catalog.name)
+  // Forge 1.20.1 のアドオンは、Create だけのサーバーでは置けないので、別のフォルダにする
+  const folders = ALL.flatMap((c) =>
+    c === FORGE_STATE_COVERAGE
+      ? [{ c, name: c.catalog.name, own: true, addon: false }, { c, name: `${c.catalog.name}-addons`, own: false, addon: true }]
+      : [{ c, name: c.catalog.name, own: true, addon: true }],
+  )
+  for (const { c, name, own, addon } of folders.filter((x) => CATALOG.test(x.name))) {
+    it(name, { timeout: 600_000 }, async () => {
+      const dir = join(OUT, name)
       mkdirSync(dir, { recursive: true })
       const pack: CalcModpack | null = MODPACK_DIR ? await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load() : null
       const expected: unknown[] = []
-      const addons = (c === FORGE_STATE_COVERAGE ? [] : (await addonCoverage(c.catalog.name)).rigs).map((x) => ({ ...x, ports: [], touch: [], addon: true }))
-      for (const r of [...addons, ...c.rigs.map((x) => ({ ...x, ports: [], touch: [], addon: false })), ...[...c.itemRigs, ...c.fluidRigs, ...c.nbtRigs, ...c.fanRigs].map((x) => ({ ...x, actions: undefined, mode: undefined, addon: false }))]) {
+      const addons = (addon ? (await addonCoverage(c.catalog.name)).rigs : []).map((x) => ({ ...x, ports: [], touch: [], addon: true }))
+      const chutes = (addon ? (await addonChuteCoverage(c.catalog.name)).rigs : []).map((x) => ({ ...x, actions: undefined, mode: undefined, addon: true }))
+      const rigs = [...c.rigs.map((x) => ({ ...x, ports: [], touch: [], addon: false })), ...[...c.itemRigs, ...c.fluidRigs, ...c.nbtRigs, ...c.fanRigs].map((x) => ({ ...x, actions: undefined, mode: undefined, addon: false }))]
+      for (const r of [...addons, ...chutes, ...(own ? rigs : [])]) {
         const fx = forGameOf(c.catalog, r.build())
         const bp = fx.toBlueprint()
-        const result = r.addon ? await calcWithAddons(bp, pack) : await calc(bp, r.ports, pack, r.mode)
+        const result = r.addon ? await calcWithAddons(bp, pack, r.ports) : await calc(bp, r.ports, pack, r.mode)
         writeFileSync(join(dir, `${r.id}.nbt`), await fx.toNbtBytes())
         expected.push({
           id: r.id,

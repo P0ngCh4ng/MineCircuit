@@ -54,8 +54,8 @@ const LOADED = [-2, -1, 0, 1, 2].flatMap((dx) => [-2, -1, 0, 1, 2].map((dz) => [
 /** 物を流し続ける設計図（factoryRigs.ts）で、数え始めるまでに流す秒数と、数える秒数 */
 const FLOW_WARM_SECONDS = Number(process.env.FLOW_WARM_SECONDS ?? 240)
 const FLOW_SECONDS = Number(process.env.FLOW_SECONDS ?? 240)
-/** 物を流す間に、燃料を足して途中の値を読む間隔（秒） */
-const FLOW_STEP = 60
+/** 物を流す間に、物と燃料を足して途中の値を読む間隔（秒）。速い流れは短くする（1回に足すのは、チェスト1つ分の 1,728 個） */
+const FLOW_STEP = Number(process.env.FLOW_STEP ?? 60)
 /** 止めるまでの時間。ほかのサーバーと同時に動かすときは、GAME_TIMEOUT_SCALE で延ばす */
 const TIMEOUT_MS = (540_000 + (rigs.some((r) => r.flow) ? (FLOW_WARM_SECONDS + FLOW_SECONDS) * 2000 : 0)) * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)
 /** 電気モーターが回っているかを数える tick 数 */

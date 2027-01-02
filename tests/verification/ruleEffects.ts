@@ -5,6 +5,7 @@
 // 応力の値・供給の値は、過負荷で止まるかを変えるので detail に入れない。ポンプの量も、ボイラーが動くかを変えるので入れない。
 
 import { ADDON_RULES } from './createAddonRules'
+import { CREATE_CONNECTED_RULES } from './createConnectedRules'
 import { CA_RULES } from './createAdditionRules'
 import { CUSTOM_MACHINERY_RULES } from './customMachineryRules'
 import { AE2_RULES } from './ae2Rules'
@@ -28,7 +29,7 @@ import { POWAH_RULES } from './powahRules'
 import { RULES as CREATE_RULES, type Rule } from './rules'
 
 /** すべての規則。Create、Crafts & Additions（#286）、ほかのアドオン（#362）、Custom Machinery（#363）、AE2（#441）、TechReborn（#443）、Astral Generators（#446）、Hephaestus（#449）、Extractinator（#451）、Extended Drawers（#453）、入れ物の Mod（#456）、溶岩が固まる所（#458）、Farmer's Delight（#460）、Astral Additions（#464）、Yttr（#466）、Ad Astra（#468）、Cooking for Blockheads（#470）、Mekanism・Powah・GregTech（#494） */
-export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES, ...AE2_RULES, ...TECH_REBORN_RULES, ...ASTRAL_GENERATORS_RULES, ...HEPHAESTUS_RULES, ...EXTRACTINATOR_RULES, ...EXTENDED_DRAWERS_RULES, ...CONTAINER_RULES, ...COBBLEGEN_RULES, ...FARMERS_DELIGHT_RULES, ...ASTRAL_ADDITIONS_RULES, ...YTTR_RULES, ...AD_ASTRA_RULES, ...COOKING_FOR_BLOCKHEADS_RULES, ...VINERY_RULES, ...MEKANISM_RULES, ...POWAH_RULES, ...INDUSTRIAL_FOREGOING_RULES, ...GREGTECH_RULES }
+export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CREATE_CONNECTED_RULES, ...CUSTOM_MACHINERY_RULES, ...AE2_RULES, ...TECH_REBORN_RULES, ...ASTRAL_GENERATORS_RULES, ...HEPHAESTUS_RULES, ...EXTRACTINATOR_RULES, ...EXTENDED_DRAWERS_RULES, ...CONTAINER_RULES, ...COBBLEGEN_RULES, ...FARMERS_DELIGHT_RULES, ...ASTRAL_ADDITIONS_RULES, ...YTTR_RULES, ...AD_ASTRA_RULES, ...COOKING_FOR_BLOCKHEADS_RULES, ...VINERY_RULES, ...MEKANISM_RULES, ...POWAH_RULES, ...INDUSTRIAL_FOREGOING_RULES, ...GREGTECH_RULES }
 
 export type RuleEffect = 'run' | 'detail'
 
@@ -39,7 +40,7 @@ const HELPER = '置く操作の補助。置いた結果は設計図に見えて�
 
 /** 数値・表示の時間だけを決める規則 → 理由。画面に出す数に、比べるまで「ゲームで未確認」の印を付ける */
 export const NUMBER_RULES: Readonly<Record<string, string>> = {
-  'ST-FACE-OWN-SPEED': 'ブロック自身の回転数の表示だけを決める。面の回転数と応力は変えない',
+  'ST-FACE-OWN-SPEED': 'Create のブロックでは、ブロック自身の回転数の表示だけを決める。面の回転数と応力は変えない',
   'TP-BELT-RATE': AMOUNT,
   'TP-BELT-ENTRY': AMOUNT,
   'TP-LUMP': AMOUNT,

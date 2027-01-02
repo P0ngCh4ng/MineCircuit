@@ -194,11 +194,11 @@ export function readModList(doc) {
   return lists
 }
 
-/** この版で動かす比べ方。skip は動かさない理由 */
+/** この版で動かす比べ方。skip は動かさない理由。suite.mayMiss の Mod はなくてもよい（その Mod のブロックを使う試験台だけを除く） */
 export function chooseSuites(suites, names, installed, minecraft, ownFiles) {
   return names.map((name) => {
     const suite = suites[name]
-    const missing = suite.needs.filter((id) => !installed.has(id))
+    const missing = suite.needs.filter((id) => !installed.has(id) && !suite.mayMiss?.includes(id))
     if (!suite.dirs[minecraft]) return { name, skip: `Minecraft ${minecraft} 用の試験台がない（あるのは ${Object.keys(suite.dirs).join('・')}）` }
     if (missing.length > 0) return { name, skip: `サーバーに ${missing.join('・')} がない` }
     if (ownFiles && suite.changesConfig === true) return { name, skip: '設定かスクリプトを書き換えるので、実物の Modpack では動かさない' }

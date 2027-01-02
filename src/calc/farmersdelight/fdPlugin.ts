@@ -6,20 +6,21 @@ import { addVec3 } from '../../domain/vec3'
 import { SCRIPT_RECIPE_ID_PREFIX, servingOf, type ProcessingRecipe } from '../../io/modpack/recipes'
 import { AssumptionLog } from '../assumptionLog'
 import type { CalcContext, CalcIssue, CalcPlugin, CalcProbe, CalcResult, CalcSummaryItem } from '../calcPlugin'
-import { nbtNumber } from '../nbtValues'
+import { nbtCompound, nbtNumber } from '../nbtValues'
 import { resolved } from '../provenance'
 import type { RecipeOrder } from '../recipeOrder'
 import {
-  BASKET,
   boardRecipes,
   CONTAINER_SLOT,
   COOKING_POT,
   CUTTING_BOARD,
   dispensersFacing,
-  FD_CONFIG,
+  FD_CONFIGS,
+  fdVersionOf,
   findFdBlocks,
   heatBelow,
   INPUTS,
+  isBasket,
   isBoardTool,
   MEAL_SLOT,
   OUTPUT_SLOT,
@@ -56,7 +57,8 @@ const recipeName = (r: ProcessingRecipe): string => (r.id.startsWith(SCRIPT_RECI
 
 export async function runFarmersDelight(bp: Blueprint, ctx: CalcContext): Promise<CalcResult> {
   const book = (await ctx.pack?.recipeBook?.()) ?? null
-  const config = readFdConfig((await ctx.pack?.config(FD_CONFIG)) ?? null)
+  const version = fdVersionOf(bp)
+  const config = readFdConfig((await ctx.pack?.config(FD_CONFIGS[version])) ?? null, version)
   const log = new AssumptionLog()
   const issues: CalcIssue[] = []
   const value = (label: string, text: string, source: 'blueprint' | 'builtin' | 'modpack' = 'blueprint'): CalcSummaryItem => ({ label, value: resolved(text, source) })
@@ -109,7 +111,8 @@ export async function runFarmersDelight(bp: Blueprint, ctx: CalcContext): Promis
   }
 
   const stove = (b: FdBlock): CalcSummaryItem[] => {
-    const items = readItems(b.data, INPUTS)
+    // 1.3 は Inventory の中に保存する。前の版の形も読む
+    const items = readItems(b.data, INPUTS, nbtCompound(b.data, 'Inventory') !== null)
     const above = bp.get(addVec3(b.pos, [0, 1, 0]))?.id.toString() ?? 'minecraft:air'
     const blocked = !['minecraft:air', 'minecraft:water', 'minecraft:lava'].includes(above)
     const lit = b.state.properties.lit !== 'false'
@@ -124,16 +127,18 @@ export async function runFarmersDelight(bp: Blueprint, ctx: CalcContext): Promis
     const items = readItems(b.data, 1, true)
     const heat = heatBelow(bp, book, b.pos)
     const total = nbtNumber(b.data, 'CookTimeTotal') ?? 0
-    if (items.length > 0 && !heat.on) warn(b, `フライパンに物が入っていますが、${heat.text}ので焼けません。`)
-    return [value('熱', heat.text, 'builtin'), value('焼いている物', listText(items)), ...(items.length > 0 && heat.on && total > 0 ? [value('速さ', `1 分に ${number(TICKS_PER_MINUTE / total)} 個（1 個 ${number(total / 20)} 秒）`)] : [])]
+    const wet = b.state.properties.waterlogged === 'true'
+    if (items.length > 0 && wet) warn(b, `フライパンが水に浸かっているので、中の物（${listText(items)}）は飛び出します。水を抜いてください。`)
+    else if (items.length > 0 && !heat.on) warn(b, `フライパンに物が入っていますが、${heat.text}ので焼けません。`)
+    return [value('熱', heat.text, 'builtin'), value('焼いている物', listText(items)), ...(items.length > 0 && heat.on && !wet && total > 0 ? [value('速さ', `1 分に ${number(TICKS_PER_MINUTE / total)} 個（1 個 ${number(total / 20)} 秒）`)] : [])]
   }
 
   const board = (b: FdBlock): CalcSummaryItem[] => {
     const item = readItems(b.data, 1, true)[0]
     const tools = dispensersFacing(bp, b.pos).flatMap((d) => d.items)
-    const values = [value('置いてある物', item ? item.id : 'なし'), value('ディスペンサーの道具', listText(tools))]
+    const values = [value('置いてある物', item ? `${item.id}${item.count > 1 ? ` ${item.count} 個` : ''}` : 'なし'), value('ディスペンサーの道具', listText(tools))]
     if (!item || !book) return values
-    const cuts = [...new Set(tools.map((t) => t.id))].map((tool) => ({ tool, recipe: config.boardTools && isBoardTool(tool) ? pick(b, boardRecipes(book, item.id, tool)) : null }))
+    const cuts = [...new Set(tools.map((t) => t.id))].map((tool) => ({ tool, recipe: config.boardTools && isBoardTool(tool, version) ? pick(b, boardRecipes(book, item.id, tool)) : null }))
     return [
       ...values,
       ...cuts.map(({ tool, recipe }) =>
@@ -144,7 +149,7 @@ export async function runFarmersDelight(bp: Blueprint, ctx: CalcContext): Promis
 
   const storage = (b: FdBlock): CalcSummaryItem[] => {
     const items = readItems(b.data, STORAGE_SLOTS)
-    const basket = b.id === BASKET ? [value('落ちた物を拾う所', b.state.properties.enabled === 'false' ? '赤石の信号で止まっている' : `${b.state.properties.facing} の側と、かごの中`)] : []
+    const basket = isBasket(b.id) ? [value('落ちた物を拾う所', b.state.properties.enabled === 'false' ? '赤石の信号で止まっている' : `${b.state.properties.facing} の側と、かごの中`)] : []
     return [value('枠', `${STORAGE_SLOTS} 枠（空き ${STORAGE_SLOTS - items.length} 枠）`, 'builtin'), value('中身', listText(items)), ...basket]
   }
 

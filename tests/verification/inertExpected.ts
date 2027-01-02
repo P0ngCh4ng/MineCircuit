@@ -16,7 +16,7 @@ import { ADDONS } from './addonCoverage'
 import { expectedBlocks } from './expectedBlocks'
 
 /** 液体を受けるが、自分のタンクを持たないブロック。クリエイティブのタンクは入れた分を捨て（TP-PUMP-SHARE）、ポータブル液体インターフェースは、つながった仕掛けのタンクへ渡す。液体の送信機の中身はワールドに保存される（AD-ET-FLUID）。Custom Machinery の機械は、機械の種類を決めないとタンクがない */
-const NO_OWN_TANK = new Set(['create:creative_fluid_tank', 'create:portable_fluid_interface', 'createendertransmission:fluid_transmitter', 'custommachinery:custom_machine_block'])
+const NO_OWN_TANK = new Set(['create:creative_fluid_tank', 'create_connected:creative_fluid_vessel', 'create:portable_fluid_interface', 'createendertransmission:fluid_transmitter', 'custommachinery:custom_machine_block'])
 
 /** 計算で pos に届く物。扱わないブロックで「物はここで止まるとした」という仮定は、受け取るとは数えない */
 function itemsAt(result: CalcResult, pos: Vec3): string[] {
@@ -33,7 +33,8 @@ export async function inertExpected(rig: InertStateRig, bp: Blueprint, pack: Cal
   const result = await calcInert(rig, bp, pack)
   const tested = bp.get(rig.water)!
   const id = tested.id.toString()
-  const contact = new AddonBlueprint(bp, await loadAddonTables(ADDONS, bp, pack)).contactAt(rig.water)
+  const view = new AddonBlueprint(bp, await loadAddonTables(ADDONS, bp, pack))
+  const contact = view.contactAt(rig.water)
   const box = (pos: Vec3) => ({ pos, id: String(bp.get(pos)!.id), items: itemsAt(result, pos) })
   return {
     id: rig.id,
@@ -51,7 +52,7 @@ export async function inertExpected(rig: InertStateRig, bp: Blueprint, pack: Cal
       tanks: rig.waterGroup,
       from: rig.waterFrom,
       // 別の液体が入ったタンクは受け取らない
-      filled: (contact ? contact.fluids.includes(rig.waterFrom) : createHandler(tested, rig.waterFrom)) && !NO_OWN_TANK.has(id) && rig.waterGroup.every((p) => tankFluid(bp.blockEntityAt(p)) === null),
+      filled: (contact ? contact.fluids.includes(rig.waterFrom) : createHandler(view.get(rig.water)!, rig.waterFrom)) && !NO_OWN_TANK.has(id) && rig.waterGroup.every((p) => tankFluid(bp.blockEntityAt(p)) === null),
     },
     itemRuns: [
       {

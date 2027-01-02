@@ -690,7 +690,11 @@
       "license": "GNU Affero General Public License v3.0",
       "openLicense": true,
       "status": "new",
-      "reason": "回転の部品と入れ物（jar のブロックの一覧・クラスの名前・レシピを見た）"
+      "reason": "回転の部品と入れ物（jar のブロックの一覧・クラスの名前・レシピを見た）",
+      "criteria": {
+        "blocks": "92 個のブロックを tests/verification/blocks/addons/create_connected-1.20.1.json に書き出し、全部に扱いを付けた（2027-01-02）",
+        "rules": "23 個の規則に、出典・テスト・ゲームとの比較がある（docs/create-connected.md。2027-01-02）"
+      }
     },
     "create_mechanical_extruder": {
       "name": "Create Mechanical Extruder",

@@ -3,7 +3,7 @@ import { directionVector, DIRECTIONS, type Direction } from '../../../src/domain
 import { nbt, type NbtTag, type RawNbt } from '../../../src/domain/nbt'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import type { CalcModpack } from '../../../src/calc/calcPlugin'
-import { boardRecipes, potRecipes, readFdConfig, servedStack } from '../../../src/calc/farmersdelight/fdBlocks'
+import { boardRecipes, potRecipes, readFdConfig, servedStack, type FdConfig, type FdVersion } from '../../../src/calc/farmersdelight/fdBlocks'
 import type { RecipeOrder } from '../../../src/calc/recipeOrder'
 import { readRecipe, servingOf, type CraftingIngredient, type ProcessingRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
@@ -33,6 +33,14 @@ export interface FdRig {
 }
 
 export type Slots = Readonly<Record<number, readonly [string, number]>>
+
+/** 試験台を作る版。ゲームの版が違うと、ブロックの名前・プロパティ・生データの形が違う（FD-VERSION） */
+let rigsFor: FdVersion = '1.2'
+/** 期待値に使う設定 */
+let config: FdConfig = readFdConfig(null, '1.2')
+const DATA_VERSION_1_20_1 = 3465
+const fixture = (): BlueprintFixture => (rigsFor === '1.3' ? blueprintFixture({ dataVersion: DATA_VERSION_1_20_1 }) : blueprintFixture())
+
 type More = Readonly<Record<string, NbtTag>>
 const stacks = (items: Slots, slot: (n: number) => NbtTag): NbtTag =>
   nbt.list('compound', Object.entries(items).map(([n, [id, count]]) => nbt.compound({ Slot: slot(Number(n)), id: nbt.string(id), Count: nbt.byte(count) })))
@@ -53,7 +61,7 @@ export const pot = (fx: BlueprintFixture, pos: Vec3, items: Slots, more: More = 
 const hopper = (fx: BlueprintFixture, pos: Vec3, facing: string, items: Slots = {}): BlueprintFixture =>
   fx.place(pos, 'minecraft:hopper', { facing, enabled: 'true' }, plain('minecraft:hopper', items, { TransferCooldown: nbt.int(0) }))
 const stoveAt = (fx: BlueprintFixture, pos: Vec3, lit: boolean, items: Slots = {}, more: More = {}): BlueprintFixture =>
-  fx.place(pos, `${FD}stove`, { facing: 'north', lit: String(lit) }, plain(`${FD}stove`, items, more))
+  fx.place(pos, `${FD}stove`, { facing: 'north', lit: String(lit) }, rigsFor === '1.3' ? inner(`${FD}stove`, 6, items, more) : plain(`${FD}stove`, items, more))
 const thrower = (fx: BlueprintFixture, pos: Vec3, block: 'dropper' | 'dispenser', facing: Direction, item: string): BlueprintFixture =>
   fx.place(pos, `minecraft:${block}`, { facing, triggered: 'false' }, plain(`minecraft:${block}`, { 0: [item, 1] }))
 
@@ -94,7 +102,7 @@ function heatRigs(): FdRig[] {
     none: [false],
   }
   return Object.entries(cases).map(([name, [on, ...below]]) => {
-    const build = blueprintFixture()
+    const build = fixture()
     below.forEach((f, i) => f(build, [1, 1 + i, 1]))
     const top: Vec3 = [1, 1 + below.length, 1]
     pot(build, top, { 2: [RICE, MANY], 7: [BOWL, MANY] })
@@ -105,15 +113,15 @@ function heatRigs(): FdRig[] {
 function potRigs(): FdRig[] {
   const P: Vec3 = [1, 1, 1]
   const rig = (id: string, rules: readonly string[], items: Slots, checks: readonly FdCheck[], more: More = {}, heat = true): FdRig => {
-    const build = blueprintFixture()
+    const build = fixture()
     if (heat) build.place([1, 0, 1], MAGMA)
     return { id: `pot-${id}`, rules, build: pot(build, P, items, more), checks }
   }
   const still = (path = 'Inventory.Items[0].Count') => change(path, 0, P)
   const runs = change('Inventory.Items[0].Count', -TICKS / 100, P)
-  const sides = hopper(hopper(hopper(blueprintFixture().place([1, 0, 1], MAGMA), [1, 1, 1], 'down'), [1, 3, 1], 'down', { 0: [RICE, 6] }), [0, 2, 1], 'east', { 0: [BOWL, 6] })
+  const sides = hopper(hopper(hopper(fixture().place([1, 0, 1], MAGMA), [1, 1, 1], 'down'), [1, 3, 1], 'down', { 0: [RICE, 6] }), [0, 2, 1], 'east', { 0: [BOWL, 6] })
   pot(sides, [1, 2, 1], {})
-  const drain = (items: Slots) => hopper(pot(blueprintFixture(), P, items), [1, 0, 1], 'down')
+  const drain = (items: Slots) => hopper(pot(fixture(), P, items), [1, 0, 1], 'down')
   return [
     rig('serve', ['FD-POT-SLOTS', 'FD-POT-SERVE', 'FD-POT-TICK'], { 0: [RICE, MANY], 7: [BOWL, 2] }, [
       runs,
@@ -128,7 +136,7 @@ function potRigs(): FdRig[] {
     rig('full', ['FD-POT-FULL'], { 0: [RICE, MANY], 6: [COOKED, 64] }, [still(), at('Inventory.Items[1].Count', 64, P)]),
     rig('almost-full', ['FD-POT-FULL'], { 0: [RICE, MANY], 6: [COOKED, 62] }, [at('Inventory.Items[0].Count', MANY - 2, P), at('Inventory.Items[1].Count', 64, P)]),
     rig('out-full', ['FD-POT-FULL'], { 0: [RICE, MANY], 6: [COOKED, 64], 7: [BOWL, 5], 8: [COOKED, 16] }, [still(), change('Inventory.Items[2].Count', 0, P)]),
-    rig('served', ['FD-POT-FULL'], { 0: [RICE, MANY], 6: [COOKED, 64], 7: [BOWL, MANY] }, [runs]),
+    rig('served', ['FD-POT-FULL'], { 0: [RICE, MANY], 6: [COOKED, 64], 7: [BOWL, MANY] }, [runs], rigsFor === '1.3' ? { Container: nbt.compound({ id: nbt.string(BOWL), Count: nbt.byte(1) }) } : {}),
     rig('two-slots', ['FD-POT-RECIPE'], { 0: [RICE, MANY], 1: [RICE, MANY] }, [still(), still('Inventory.Items[1].Count')]),
     rig('extra', ['FD-POT-RECIPE'], { 0: [RICE, MANY], 5: ['minecraft:dirt', MANY] }, [still()]),
     rig('cool', ['FD-POT-TICK'], { 0: [RICE, MANY] }, [change('CookTime', -40, P, 0, 1), at('CookTime', 0, P)], { CookTime: nbt.int(150), CookTimeTotal: nbt.int(200) }, false),
@@ -141,26 +149,28 @@ function potRigs(): FdRig[] {
 function otherRigs(): FdRig[] {
   const BEEF = 'minecraft:beef'
   const S: Vec3 = [0, 0, 0]
+  const modern = rigsFor === '1.3'
+  const own = modern ? 'Inventory.' : ''
   const stove = (id: string, lit: boolean, above: string | null, checks: readonly FdCheck[], props: Record<string, string> = {}): FdRig => {
-    const build = stoveAt(blueprintFixture(), S, lit, { 0: [BEEF, 1], 5: [BEEF, 1] }, { CookingTimes: nbt.intArray(Int32Array.from([10, 0, 0, 0, 0, 0])), CookingTotalTimes: nbt.intArray(Int32Array.from([600, 0, 0, 0, 0, 2000])) })
+    const build = stoveAt(fixture(), S, lit, { 0: [BEEF, 1], 5: [BEEF, 1] }, { CookingTimes: nbt.intArray(Int32Array.from([10, 0, 0, 0, 0, 0])), CookingTotalTimes: nbt.intArray(Int32Array.from([600, 0, 0, 0, 0, 2000])) })
     if (above) build.place([0, 1, 0], above, props)
     return { id: `stove-${id}`, rules: ['FD-STOVE'], build, checks }
   }
-  const skillet = (id: string, heat: boolean): FdRig => {
+  const skillet = (id: string, heat: boolean, wet = false): FdRig => {
     const data = inner(`${FD}skillet`, 1, { 0: [BEEF, MANY] }, { CookTime: nbt.int(0), CookTimeTotal: nbt.int(100), Skillet: nbt.compound({ id: nbt.string(`${FD}skillet`), Count: nbt.byte(1) }) })
-    const build = blueprintFixture().place([0, 1, 0], `${FD}skillet`, { facing: 'north', support: 'false' }, data)
+    const build = fixture().place([0, 1, 0], `${FD}skillet`, { facing: 'north', support: 'false', ...(modern ? { waterlogged: String(wet) } : {}) }, data)
     if (heat) build.place([0, 0, 0], MAGMA)
-    return { id: `skillet-${id}`, rules: ['FD-SKILLET', 'FD-HEAT'], build, checks: [change('Inventory.Items[0].Count', heat ? -TICKS / 100 : 0, [0, 1, 0])] }
+    return { id: `skillet-${id}`, rules: ['FD-SKILLET', 'FD-HEAT'], build, checks: [wet ? at('Inventory.Items[0].id', null, [0, 1, 0], 0) : change('Inventory.Items[0].Count', heat ? -TICKS / 100 : 0, [0, 1, 0])] }
   }
   /** かごの向く先のマスに、ドロッパーで物を落とす。against は、逆の側に落とす */
-  const basket = (facing: Direction, powered: boolean, against: boolean): FdRig => {
+  const basket = (facing: Direction, powered: boolean, against: boolean, name = modern ? 'wooden_basket' : 'basket'): FdRig => {
     const B: Vec3 = [4, 4, 4]
     const f = directionVector(facing)
     const back: Vec3 = [-f[0], -f[1], -f[2]]
     const side: Vec3 = f[0] === 0 ? [1, 0, 0] : [0, 0, 1]
     const cell = addVec3(B, against ? back : f)
     const from = addVec3(cell, side)
-    const build = blueprintFixture().place(B, `${FD}basket`, { facing, enabled: String(!powered), waterlogged: 'false' }, plain(`${FD}basket`, {}, { TransferCooldown: nbt.int(0) }))
+    const build = fixture().place(B, FD + name, { facing, enabled: String(!powered), waterlogged: 'false' }, plain(FD + name, {}, { TransferCooldown: nbt.int(0) }))
     thrower(build, from, 'dropper', side[0] ? 'west' : 'north', 'minecraft:diamond').place(addVec3(from, side), 'minecraft:redstone_block')
     const taken = new Set([B, from].map(String))
     for (const d of DIRECTIONS) {
@@ -168,27 +178,28 @@ function otherRigs(): FdRig[] {
       if (!taken.has(String(p))) build.place(p, 'minecraft:glass')
     }
     if (powered) build.place(addVec3(B, back), 'minecraft:redstone_block')
-    return { id: `basket-${facing}${powered ? '-powered' : ''}${against ? '-against' : ''}`, rules: ['FD-BASKET'], build, checks: [sum(B, 'minecraft:diamond', powered || against ? 0 : 1), sum(from, 'minecraft:diamond', 0)] }
+    return { id: `${name}-${facing}${powered ? '-powered' : ''}${against ? '-against' : ''}`, rules: ['FD-BASKET'], build, checks: [sum(B, 'minecraft:diamond', powered || against ? 0 : 1), sum(from, 'minecraft:diamond', 0)] }
   }
   // 27 枠の最後だけを空けて、上のホッパーから 2 種類を入れる。1 種類だけ入る
   const slots = Object.fromEntries(Array.from({ length: 26 }, (_, i): [number, readonly [string, number]] => [i, ['minecraft:stick', 64]]))
   const store = (name: string, props: Record<string, string>): FdRig => {
-    const build = hopper(blueprintFixture().place([0, 0, 0], FD + name, props, plain(FD + name, slots)), [0, 1, 0], 'down', { 0: ['minecraft:diamond', 1], 1: ['minecraft:emerald', 1] })
+    const build = hopper(fixture().place([0, 0, 0], FD + name, props, plain(FD + name, slots)), [0, 1, 0], 'down', { 0: ['minecraft:diamond', 1], 1: ['minecraft:emerald', 1] })
     return { id: `store-${name}`, rules: ['FD-STORAGE-SLOTS'], build, checks: [at('Items[26].Slot', 26, [0, 0, 0]), at('Items[26].id', 'minecraft:diamond', [0, 0, 0]), at('Items[27].Slot', null, [0, 0, 0]), sum([0, 1, 0], 'minecraft:emerald', 1), sum([0, 1, 0], 'minecraft:diamond', 0)] }
   }
   return [
-    stove('lit', true, null, [at('Items[0].Slot', 5, S), at('Items[1].id', null, S), change('CookingTimes[5]', 20, S, 0, 1)]),
-    stove('off', false, null, [at('Items[1].Slot', 5, S), at('CookingTimes[0]', 0, S)]),
-    stove('stone', true, 'minecraft:stone', [at('Items[0].id', null, S, 0)]),
-    stove('pot', true, `${FD}cooking_pot`, [at('Items[0].id', null, S, 0)], { facing: 'north', support: 'none', waterlogged: 'false' }),
-    stove('water', true, 'minecraft:water', [at('Items[0].Slot', 0, S, 0)], { level: '0' }),
+    stove('lit', true, null, [at(own + 'Items[0].Slot', 5, S), at(own + 'Items[1].id', null, S), change('CookingTimes[5]', 20, S, 0, 1)]),
+    stove('off', false, null, [at(own + 'Items[1].Slot', 5, S), at('CookingTimes[0]', 0, S)]),
+    stove('stone', true, 'minecraft:stone', [at(own + 'Items[0].id', null, S, 0)]),
+    stove('pot', true, `${FD}cooking_pot`, [at(own + 'Items[0].id', null, S, 0)], { facing: 'north', support: 'none', waterlogged: 'false' }),
+    stove('water', true, 'minecraft:water', [at(own + 'Items[0].Slot', 0, S, 0)], { level: '0' }),
     skillet('hot', true),
     skillet('cold', false),
     ...DIRECTIONS.map((d) => basket(d, false, false)),
     basket('up', true, false),
     basket('north', false, true),
-    store('basket', { facing: 'up', enabled: 'true', waterlogged: 'false' }),
-    ...['oak', 'birch', 'spruce', 'jungle', 'acacia', 'dark_oak', 'crimson', 'warped'].map((w) => store(`${w}_cabinet`, { facing: 'north', open: 'false' })),
+    ...(modern ? [skillet('wet', true, true), basket('up', false, false, 'bamboo_basket'), basket('west', false, true, 'bamboo_basket')] : []),
+    ...(modern ? ['wooden_basket', 'bamboo_basket'] : ['basket']).map((name) => store(name, { facing: 'up', enabled: 'true', waterlogged: 'false' })),
+    ...['oak', 'birch', 'spruce', 'jungle', 'acacia', 'dark_oak', 'crimson', 'warped', ...(modern ? ['mangrove', 'bamboo', 'cherry'] : [])].map((w) => store(`${w}_cabinet`, { facing: 'north', open: 'false' })),
   ]
 }
 
@@ -220,7 +231,7 @@ function recipeRigs(book: RecipeBook, pack: Pack): FdRig[] {
     const items: Record<number, readonly [string, number]> = Object.fromEntries([...ids].reverse().map((id, i) => [i, [id, MANY] as const]))
     if (serving) items[7] = [serving, 64]
     const all = Math.floor(SNAPSHOTS[2] / use.duration) * result.count
-    const made = serving ? Math.min(all, servedStack(result.item, readFdConfig(null))) : all
+    const made = serving ? Math.min(all, servedStack(result.item, config)) : all
     // よそえない分は、料理の枠に残る
     const cups = ids.length + (made < all ? 1 : 0)
     const out = cups + (serving ? 1 : 0)
@@ -228,7 +239,7 @@ function recipeRigs(book: RecipeBook, pack: Pack): FdRig[] {
       {
         id: `cook-${n}`,
         rules: ['FD-RECIPE-READ', 'FD-POT-RECIPE', 'FD-POT-TICK', 'FD-POT-SERVE', 'FD-POT-PICK'],
-        build: pot(blueprintFixture().place([1, 0, 1], MAGMA), P, items),
+        build: pot(fixture().place([1, 0, 1], MAGMA), P, items),
         checks: [
           ...ids.map((_, i) => change(`Inventory.Items[${i}].Count`, -runs(use.duration), P)),
           ...(serving ? [at(`Inventory.Items[${cups}].Count`, 64 - made, P)] : []),
@@ -242,21 +253,50 @@ function recipeRigs(book: RecipeBook, pack: Pack): FdRig[] {
 }
 
 /** ディスペンサーの道具で、まな板の物を切る。落ちた物は、下のホッパーが受ける */
-function boardRig(id: string, item: string, tool: string, r: ProcessingRecipe | null): FdRig {
-  const B: Vec3 = [2, 1, 1]
-  const build = hopper(blueprintFixture(), [2, 0, 1], 'down')
-  build.place(B, `${FD}cutting_board`, { facing: 'north', waterlogged: 'false' }, inner(`${FD}cutting_board`, 1, { 0: [item, 1] }, { IsItemCarved: nbt.byte(0) }))
-  for (const p of [[3, 1, 1], [2, 1, 0], [2, 1, 2], [2, 2, 1]] as const) build.place(p, 'minecraft:glass')
-  thrower(build, [1, 1, 1], 'dispenser', 'east', tool).place([0, 1, 1], 'minecraft:redstone_block')
+function boardRig(id: string, item: string, tool: string, recipe: ProcessingRecipe | null, count = 1): FdRig {
+  const r = config.boardTools ? recipe : null
+  const modern = rigsFor === '1.3'
+  // 1.3 のまな板は入れ物なので、下のホッパーは、まな板の物を取り出し、落ちた物を拾わない。できた物は、facing の左（北）のマスで拾う
+  const B: Vec3 = modern ? [2, 1, 2] : [2, 1, 1]
+  const C: Vec3 = [2, 0, 1]
+  const build = hopper(fixture(), C, 'down')
+  build.place(B, `${FD}cutting_board`, { facing: modern ? 'east' : 'north', waterlogged: 'false' }, inner(`${FD}cutting_board`, 1, { 0: [item, count] }, { IsItemCarved: nbt.byte(0) }))
+  if (modern) build.place([2, 0, 2], 'minecraft:stone')
+  for (const p of modern ? ([[3, 1, 2], [2, 1, 3], [2, 2, 2], [1, 1, 1], [3, 1, 1], [2, 1, 0], [2, 2, 1]] as const) : ([[3, 1, 1], [2, 1, 0], [2, 1, 2], [2, 2, 1]] as const)) build.place(p, 'minecraft:glass')
+  thrower(build, [1, 1, B[2]], 'dispenser', 'east', tool).place([0, 1, B[2]], 'minecraft:redstone_block')
   const range = new Map<string, [number, number]>()
   for (const x of r?.results ?? []) {
     const [min, max] = range.get(x.item) ?? [0, 0]
     range.set(x.item, [min + (x.chance >= 1 ? x.count : 0), max + x.count])
   }
-  return { id, rules: ['FD-BOARD-DISPENSER', 'FD-BOARD-CUT', 'FD-RECIPE-READ'], build, checks: [at('Inventory.Items[0].id', r ? null : item, B), ...[...range].map(([i, [min, max]]) => sum([2, 0, 1], i, min, max))] }
+  return { id, rules: ['FD-BOARD-DISPENSER', 'FD-BOARD-CUT', 'FD-RECIPE-READ'], build, checks: [r && count > 1 ? at('Inventory.Items[0].Count', count - 1, B) : at('Inventory.Items[0].id', r ? null : item, B), ...[...range].map(([i, [min, max]]) => sum(C, i, min, max))] }
 }
 
-export const farmersDelightRigs = (book: RecipeBook, pack: Pack): FdRig[] => [
+/** 1.3 だけの動き。まな板は重なった物を 1 個ずつ切り、ホッパーからも入る。調理鍋は横からも料理を取り出せる */
+function modernRigs(book: RecipeBook): FdRig[] {
+  const [B, P]: [Vec3, Vec3] = [[0, 1, 0], [1, 2, 1]]
+  const put = fixture().place([0, 0, 0], 'minecraft:stone').place(B, `${FD}cutting_board`, { facing: 'north', waterlogged: 'false' }, inner(`${FD}cutting_board`, 1, {}, { IsItemCarved: nbt.byte(0) }))
+  hopper(put, [0, 2, 0], 'down', { 0: ['minecraft:beef', 5] })
+  const drain = hopper(fixture(), [0, 0, 0], 'down').place(B, `${FD}cutting_board`, { facing: 'north', waterlogged: 'false' }, inner(`${FD}cutting_board`, 1, { 0: ['minecraft:beef', 5] }, { IsItemCarved: nbt.byte(0) }))
+  const side = hopper(pot(fixture(), P, { 7: [BOWL, 5], 8: [COOKED, 5] }), [2, 1, 1], 'down')
+  side.place([2, 2, 1], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false', waterlogged: 'false' }, nbt.compound({ id: nbt.string('create:funnel') }))
+  for (const p of [[3, 2, 1], [2, 2, 0], [2, 2, 2], [3, 1, 1]] as const) side.place(p, 'minecraft:glass')
+  const beef = boardRecipes(book, 'minecraft:beef', `${FD}iron_knife`).recipes[0]
+  return [
+    ...(beef ? [boardRig('cut-stack', 'minecraft:beef', `${FD}iron_knife`, beef, 5)] : []),
+    { id: 'board-hopper', rules: ['FD-BOARD-CUT'], build: put, checks: [at('Inventory.Items[0].Count', 5, B), sum([0, 2, 0], 'minecraft:beef', 0)] },
+    { id: 'board-drain', rules: ['FD-BOARD-CUT'], build: drain, checks: [at('Inventory.Items[0].id', null, B), sum([0, 0, 0], 'minecraft:beef', 5)] },
+    { id: 'pot-drain-side', rules: ['FD-POT-SIDES'], build: side, checks: [sum([2, 1, 1], COOKED, 5), at('Inventory.Items[0].Count', 5, P), at('Inventory.Items[1].id', null, P)] },
+  ]
+}
+
+export function farmersDelightRigs(book: RecipeBook, pack: Pack, version: FdVersion = '1.2', configText: string | null = null): FdRig[] {
+  rigsFor = version
+  config = readFdConfig(configText, version)
+  return [...(version === '1.3' ? modernRigs(book) : []), ...sharedRigs(book, pack)]
+}
+
+const sharedRigs = (book: RecipeBook, pack: Pack): FdRig[] => [
   ...heatRigs(),
   ...potRigs(),
   ...otherRigs(),
