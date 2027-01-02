@@ -11,9 +11,10 @@ import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScript
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { mkCatalog } from '../fixtures/mekanism/mkBuild'
 import { faceRigs, flowRigs, fluxRecipeRigs, fluxRigs, generatorRigs, machineRigs, otherRigs, plantRigs, randomRigs, recipeRigs, TEST_BOOK, TEST_RECIPES, type MkRig } from '../fixtures/mekanism/mkRigs'
+import { heatRigs, preheat } from '../fixtures/mekanism/mkHeatRigs'
 import { pipeRigs, pipeTierRigs } from '../fixtures/mekanism/mkPipeRigs'
 import type { CatalogBlock } from './createBlockCatalog'
-import { COMMANDS, FAST_SNAPSHOTS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
+import { COMMANDS, evaluateRig, FAST_SNAPSHOTS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
 import { PLAIN } from './modBlockReasons'
 import { savedStateRigs } from './modStates'
 import { NodeFileSource } from './nodeFileSource'
@@ -38,7 +39,7 @@ const CHANGED: Readonly<Record<string, string>> = {
 describe('Mekanism の試験台', () => {
   it('ID が重ならず、どの試験台にも比べる値がある', async () => {
     const values = await loadMkValues(null)
-    const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...randomRigs(10), ...plantRigs()]
+    const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...heatRigs(), ...randomRigs(10), ...plantRigs()]
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
     expect(rigs.filter((r) => mekanismChecks(r, values, TEST_BOOK).length === 0).map((r) => r.id)).toEqual([])
   })
@@ -62,6 +63,7 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
     const sets: readonly (readonly [string, readonly MkRig[], Parameters<typeof loadMkValues>[0], (readonly number[])?])[] = [
       ['rules', rules(), pack],
       ['fast', fluxRigs().filter((r) => !r.id.startsWith('flux-dry')), pack, FAST_SNAPSHOTS],
+      ['heat', heatRigs(), pack],
       ['pipes', pipeRigs(), pack],
       ['pipes-fast', pipeTierRigs(), pack, FAST_SNAPSHOTS],
       ['random', randomRigs(200), pack],
@@ -79,7 +81,8 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
       const rows = []
       for (const r of rigs) {
         writeFileSync(join(dir, `${r.id}.nbt`), await r.fixture.toNbtBytes())
-        rows.push({ id: r.id, rules: r.rules, size: r.fixture.toBlueprint().size, checks: mekanismChecks(r, values, name === 'recipes' ? full : TEST_BOOK, snapshots) })
+        const after = r.heat ? { after: preheat(evaluateRig(r.fixture.toBlueprint(), values, TEST_BOOK).heat) } : {}
+        rows.push({ id: r.id, ...after, rules: r.rules, size: r.fixture.toBlueprint().size, checks: mekanismChecks(r, values, name === 'recipes' ? full : TEST_BOOK, snapshots) })
       }
       writeFileSync(join(dir, 'expected.json'), JSON.stringify({ rigs: rows, snapshots, recipe: name === 'recipes' ? [] : TEST_RECIPES, commands: COMMANDS, y: RIG_HEIGHT }), 'utf8')
       console.log(name, rigs.length, rows.reduce((n, r) => n + r.checks.length, 0))

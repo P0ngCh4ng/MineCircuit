@@ -14,6 +14,7 @@ import { findFlux, fluxRates, type FluxFound, type FluxRates } from './mkFlux'
 import { FLUX_MACHINES, type FluxMachine } from './mkFluxMachines'
 import { baseEnergy, findJobs, nbtEntries, readStacks, readTank, readUpgrades, slotsOf, times, upgraded, type Jobs, type Rates, type Stack } from './mkMachines'
 import type { MkValues } from './mkValues'
+import type { HeatEvaluation } from './mkHeat'
 
 /** 気候。太陽光と熱の発電機の量が変わる（MK-CLIMATE） */
 export interface Climate {
@@ -141,7 +142,7 @@ function energySides(c: Common, initial: (side: Side) => number): { input: Direc
 
 const shared = (c: Common) => ({ pos: c.pos, id: c.id, stored: c.stored, make: 0, use: 0, unknownUse: 0, eject: [], pull: [], ejectRate: 0, ...(c.on ? {} : { paused: true as const }) })
 
-export function readDevice(ctx: DeviceContext, pos: Vec3, state: BlockState, data: RawNbt | null): MkDevice | null {
+export function readDevice(ctx: DeviceContext, pos: Vec3, state: BlockState, data: RawNbt | null, heat: HeatEvaluation): MkDevice | null {
   const id = state.id.path
   const known = id in FLUX_MACHINES || id in GENERATORS || id in CUBES || id in PROCESS_MACHINES || id in OTHER_MACHINES
   if (!known) return null
@@ -154,7 +155,7 @@ export function readDevice(ctx: DeviceContext, pos: Vec3, state: BlockState, dat
     on: allowed(ctx, pos, data),
     logged: state.properties.fluid_logged ?? 'empty',
   }
-  if (id in GENERATORS) return generator(ctx, c, GENERATORS[id]!)
+  if (id in GENERATORS) return generator(ctx, c, GENERATORS[id]!, heat)
   if (id in CUBES) return cube(ctx, c)
   if (id in FLUX_MACHINES) return flux(ctx, c, FLUX_MACHINES[id]!)
   return id in PROCESS_MACHINES ? machine(ctx, c, PROCESS_MACHINES[id]!) : other(ctx, c, OTHER_MACHINES[id]!)
@@ -236,7 +237,7 @@ function flux(ctx: DeviceContext, c: Common, m: FluxMachine): MkDevice {
 /** 使う量だけを出す機械（MK-OTHER） */
 function other(ctx: DeviceContext, c: Common, spec: OtherMachine): MkDevice {
   const { values } = ctx
-  const heater = Number(nbtString(nbtEntries(c.data, 'EnergyContainers')[0] ?? null, 'energyUsage') ?? HEATER_USAGE)
+  const heater = heaterUsage(c.data)
   const usage = spec.usage === 'heater' ? heater : values.get(spec.usage)
   const storage = spec.storage === 'heater' ? heater * HEATER_TICKS : values.get(spec.storage)
   const rates = upgraded(values, readUpgrades(c.data, spec.upgrades ?? []), usage, storage)
@@ -253,11 +254,12 @@ function other(ctx: DeviceContext, c: Common, spec: OtherMachine): MkDevice {
 /** 抵抗加熱器の、初期の使う量と、ためる量（使う量の 400 tick 分） */
 const HEATER_USAGE = 100
 const HEATER_TICKS = 400
+export const heaterUsage = (data: RawNbt | null): number => Number(nbtString(nbtEntries(data, 'EnergyContainers')[0] ?? null, 'energyUsage') ?? HEATER_USAGE)
 
 /** 発電機。作る量と、出す量の上限（MK-GEN-OUT） */
-function generator(ctx: DeviceContext, c: Common, spec: GeneratorSpec): MkDevice {
+function generator(ctx: DeviceContext, c: Common, spec: GeneratorSpec, heat: HeatEvaluation): MkDevice {
   const { values } = ctx
-  const made = generated(ctx, c, spec)
+  const made = generated(ctx, c, spec, heat)
   const faces = spec.faces.map((s) => directionOf(s, c.facing))
   return {
     ...shared(c),
@@ -280,13 +282,16 @@ interface Made {
   readonly idle?: 'sky' | 'fuel'
 }
 
-function generated(ctx: DeviceContext, c: Common, spec: GeneratorSpec): Made {
+/** 燃料があるか。「動いているとき」の計算では、入っていなくても足りるとみなす */
+export function assumeFuel({ mode, log }: Pick<DeviceContext, 'mode' | 'log'>, has: boolean): boolean {
+  if (has || mode === 'saved') return has
+  log.add('燃料の入っていない発電機と加熱器に、燃料が足りるだけ入るとみなした')
+  return true
+}
+
+function generated(ctx: DeviceContext, c: Common, spec: GeneratorSpec, found: HeatEvaluation): Made {
   const { values, climate, bp, log } = ctx
-  const fueled = (has: boolean): boolean => {
-    if (has || ctx.mode === 'saved') return has
-    log.add('燃料の入っていない発電機に、燃料が足りるだけ入るとみなした')
-    return true
-  }
+  const fueled = (has: boolean): boolean => assumeFuel(ctx, has)
   switch (spec.kind) {
     case 'solar':
     case 'advancedSolar': {
@@ -314,7 +319,7 @@ function generated(ctx: DeviceContext, c: Common, spec: GeneratorSpec): Made {
       return fueled(has) ? { make: rate, rate } : { make: 0, rate, idle: 'fuel' }
     }
     case 'heat':
-      return heat(ctx, c, fueled(tankAmount(c.data) >= values.get('generators.heat_generator.heatGenerationFluidRate') || readStacks(c.data).has(0)))
+      return heat(ctx, c, found)
     case 'gas':
       return gas(ctx, c, fueled)
   }
@@ -330,7 +335,7 @@ const WORLD_HEIGHT = 384
 /** 発展型ソーラー発電機のパネルの位置 */
 const PANEL: readonly Vec3[] = [-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z): Vec3 => [x, 2, z]))
 
-const tankAmount = (data: RawNbt | null): number => nbtNumber(nbtCompound(nbtEntries(data, 'FluidTanks')[0] ?? null, 'stored'), 'Amount') ?? 0
+export const tankAmount = (data: RawNbt | null): number => nbtNumber(nbtCompound(nbtEntries(data, 'FluidTanks')[0] ?? null, 'stored'), 'Amount') ?? 0
 
 /** 上のマスが全部、光を通すと分かっているブロックか（MK-SKY） */
 const CLEAR = /^(minecraft:(air|(?!tinted)(\w+_)?glass(_pane)?|\w*(torch|lantern|rail)|chain|iron_bars|ladder|lever|redstone_wire)|mekanism:(bounding_block|\w+_(universal_cable|mechanical_pipe|pressurized_tube|logistical_transporter|thermodynamic_conductor)))$/
@@ -339,32 +344,14 @@ function underSky(bp: Blueprint, pos: Vec3): boolean {
   return true
 }
 
-const HEAT_CAPACITY = 10
-/** 空気へ逃げる熱の割り算の数。下の面だけ断熱がない */
-const AIR = [10_105, 10_105, 10_105, 10_105, 10_105, 10_005]
-/** この回数で、温度はつり合う */
-const HEAT_TICKS = 2000
-
-/** 熱の発電機（MK-HEAT）。つり合った温度での量 */
-function heat(ctx: DeviceContext, c: Common, burning: boolean): Made {
-  const { values, bp, climate, log } = ctx
-  const lava = (s: BlockState | null): boolean => s?.id.toString() === 'minecraft:lava' || s?.properties.fluid_logged === 'lava'
-  const around = [bp.get(c.pos), ...DIRECTIONS.map((d) => bp.neighbor(c.pos, d))].filter(lava).length
-  const [boost, burn] = [around * values.get('generators.heat_generator.heatGenerationLava'), values.get('generators.heat_generator.heatGeneration')]
-  const ambient = 300 + 25 * (climate.temperature - PLAINS.temperature)
-  const gained = boost + (burning && c.on ? burn : 0)
-  let t = ambient
-  let made = 0
-  for (let i = 0; i < HEAT_TICKS; i++) {
-    // 熱の出入りは、次の tick にまとめて温度に入る
-    const over = t - ambient
-    made = (over / 2) * (1 - ambient / t)
-    t += (gained - over / 2) / HEAT_CAPACITY - AIR.reduce((sum, inverse) => sum + over / inverse, 0)
-  }
-  log.add('熱の発電機の量は、温度がつり合ったあとの量とした。動き始めの約 10 秒は、これより少ない')
+/** 熱の発電機（MK-HEAT）。つり合った温度での量。下の面からもらう熱も入る（MK-HEAT-FLOW） */
+function heat(ctx: DeviceContext, c: Common, found: HeatEvaluation): Made {
+  const { values, log } = ctx
   // 隣の 6 面と自分、ネザーの分も入れた上限
-  const most = 7 * values.get('generators.heat_generator.heatGenerationLava') + values.get('generators.heat_generator.heatGenerationNether') + burn
-  return made > 0 ? { make: made, rate: most } : { make: 0, rate: most, idle: 'fuel' }
+  const most = 7 * values.get('generators.heat_generator.heatGenerationLava') + values.get('generators.heat_generator.heatGenerationNether') + values.get('generators.heat_generator.heatGeneration')
+  const { over, temperature } = found.at.get(c.pos.join())!
+  log.add('熱の発電機の量は、温度がつり合ったあとの量とした。動き始めは、これより少ない')
+  return over > 0 ? { make: Math.min((over / 2) * (over / temperature), most), rate: most } : { make: 0, rate: most, idle: 'fuel' }
 }
 
 /** 気体を燃やす発電機（MK-GAS-BURN）。中の気体が減ると、燃やす量も減る */

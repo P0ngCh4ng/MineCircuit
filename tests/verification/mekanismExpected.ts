@@ -63,6 +63,9 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
     const got = feeds.filter((f) => f.device === null && f.kind === kind).reduce((n, f) => n + f.got, 0)
     made.push({ name: `タンク ${at} に入った量`, terms: [{ k: 1, pos: rig.drain, path: `${TANK_KEYS[kind][0]}[{Tank:0b}].stored.${TANK_KEYS[kind][2]}` }], from: 0, to: 1, change: got * (snapshots[1]! - snapshots[0]!) })
   }
+  if (rig.heat) {
+    for (const n of e.heat.at.values()) made.push({ name: `${n.id} の熱`, terms: [{ k: 1, pos: n.pos, path: 'HeatCapacitors[0].stored' }], from: 1, to: 3, change: 0, within: Math.max(0.5, n.over * n.capacity * 0.001) })
+  }
   if (rig.flows) {
     const runs = e.devices.flatMap((d) => (d.id === 'isotopic_centrifuge' ? [d] : []))
     // 2 台で分けるときは、合計だけが決まる

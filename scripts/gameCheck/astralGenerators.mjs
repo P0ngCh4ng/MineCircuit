@@ -63,9 +63,13 @@ const reads = rigs.flatMap((r, i) => r.checks.flatMap(wanted).map(([t, pos, path
 const paths = [...new Set(reads)]
 const blocks = rigs.flatMap((r, i) => r.checks.filter((c) => c.block).map((c) => ({ t: c.at, line: `execute if block ${world(i, c.pos).join(' ')} ${c.block} run data modify storage rigs:out s${c.at}.${cell(i, c.pos)}.${blockKey(c.block)} set value 1` })))
 const write = (name, lines) => writeFileSync(join(data, 'functions', `${name}.mcfunction`), lines.join('\n') + '\n')
-// 置いたあとに置き直すブロック（隣の更新で変わった状態を、元に戻す）
-write('after', rigs.flatMap((r, i) => (r.after ?? []).map((b) => `setblock ${world(i, b.pos).join(' ')} ${b.block}`)).concat('# end'))
-write('start', [...place, 'schedule function rigs:after 5t', ...snapshots.map((t, k) => `schedule function rigs:snap${k} ${t}t`)])
+// 置いたあとに置き直すブロック（隣の更新で変わった状態を、元に戻す）。data があれば、生データだけを変える
+const after = (f) => rigs.flatMap((r, i) => (r.after ?? []).flatMap((b) => f(b, world(i, b.pos).join(' ')))).concat('# end')
+const merge = (b, at) => (b.data ? [`data merge block ${at} ${b.data}`] : [])
+write('after', after((b, at) => (b.data ? merge(b, at) : [`setblock ${at} ${b.block}`])))
+// 隣へ送る途中の熱は生データにない。次の tick にもう一度入れて、途中の熱をそろえる
+write('again', after(merge))
+write('start', [...place, 'schedule function rigs:after 5t', 'schedule function rigs:again 6t', ...snapshots.map((t, k) => `schedule function rigs:snap${k} ${t}t`)])
 snapshots.forEach((_, k) => write(`snap${k}`, [...[...cells].map(([pos, name]) => `data modify storage rigs:out s${k}.${name} set from block ${pos}`), ...blocks.filter((b) => b.t === k).map((b) => b.line), ...(k === snapshots.length - 1 ? ['setblock 0 90 0 minecraft:diamond_block'] : [])]))
 writeFileSync(
   join(server, 'server.properties'),

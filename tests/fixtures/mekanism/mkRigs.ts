@@ -25,6 +25,8 @@ export interface MkRig {
   readonly full?: true
   /** 管から届く量を比べるタンク */
   readonly drain?: Vec3
+  /** つり合いの熱が変わらないことを比べる */
+  readonly heat?: true
   readonly drainKind?: 'slurry'
   /** 管から届く量で決まる、機械の速さを比べる */
   readonly flows?: true

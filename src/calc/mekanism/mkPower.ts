@@ -6,6 +6,7 @@ import { addVec3, type Vec3 } from '../../domain/vec3'
 import { crowdedAt, groups, reachable, solveFlow, type EnergyEdge } from '../energyFlow'
 import { nbtNumber, nbtString } from '../nbtValues'
 import { CABLES, isMekanism, POWER_PORTS } from './mkBlocks'
+import { evaluateHeat, type HeatEvaluation } from './mkHeat'
 import { evaluatePipes, type PipeEvaluation } from './mkPipes'
 import { powered, readDevice, type DeviceContext, type MkDevice } from './mkDevices'
 
@@ -36,6 +37,8 @@ export interface MkEvaluation {
   readonly devices: readonly MkDevice[]
   readonly networks: readonly MkNetwork[]
   readonly supply: ReadonlyMap<MkDevice, Supply>
+  /** 熱の導体と加熱器 */
+  readonly heat: HeatEvaluation
   /** 液体のパイプと気体の管 */
   readonly pipes: PipeEvaluation
   /** 1 tick に受け取れる量（平均）。使う量の分かる機械だけ */
@@ -58,6 +61,7 @@ const key = (p: Vec3): string => p.join(',')
 
 export function evaluateMk(ctx: DeviceContext): MkEvaluation {
   const { bp, values, log } = ctx
+  const heat = evaluateHeat(ctx)
   const devices: MkDevice[] = []
   const cables = new Map<string, Cable>()
   bp.forEachBlock((pos, state) => {
@@ -75,7 +79,7 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
       })
       return
     }
-    const device = readDevice(ctx, pos, state, data)
+    const device = readDevice(ctx, pos, state, data, heat)
     if (device) devices.push(device)
   })
   const deviceAt = new Map(devices.map((d, i) => [key(d.pos), i]))
@@ -170,7 +174,7 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
     else supply.set(d, best.short.has(i) || crowdedCharged(i) ? 'short' : takers(i).length > 0 ? 'filling' : 'battery')
     if (d.use > 0) received.set(d, flow.met[i]!)
   })
-  return { devices, pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
+  return { devices, heat, pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
 }
 
 /**
