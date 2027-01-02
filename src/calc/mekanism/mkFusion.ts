@@ -37,6 +37,8 @@ export interface Fusing extends Fusion {
   readonly plasma: number
   readonly casing: number
   readonly steam: number
+  /** 壁から空気と水へ逃げる熱の割合 */
+  readonly out: number
   /** 温度が足りて、燃え続ける */
   readonly lasts: boolean
   readonly device: MkDevice
@@ -49,7 +51,7 @@ export interface Sps extends Shape {
 }
 
 /** 燃える温度（K） */
-const IGNITION = 100_000_000
+export const IGNITION = 100_000_000
 /** プラズマから壁へ伝わる割合 */
 const TO_CASING = 0.2
 const EFFICIENCY = 0.2
@@ -57,6 +59,13 @@ const EFFICIENCY = 0.2
 const FASTEST = 98
 /** 始めの速さ */
 const FIRST = 2
+
+/** 火のついていない炉で、レーザー 1 J が上げるプラズマの温度（K） */
+const PER_JOULE = 0.1
+const PLASMA_CAPACITY = 100
+
+/** shot（J）を period（tick）ごとに受け続けたとき、プラズマが届く温度（MK-IGNITE）。壁から逃げる割合は out */
+export const peakOf = (shot: number, period: number, out: number): number => (shot * PER_JOULE) / (1 - (1 - (TO_CASING * out) / (TO_CASING + out) / PLASMA_CAPACITY) ** period)
 
 const key = (p: Vec3): string => p.join()
 
@@ -106,7 +115,7 @@ export function evaluateFusions(ctx: DeviceContext, list: readonly Fusion[]): re
     const lasts = rate > 0 && plasma >= IGNITION
     const doors = f.valves.map((v) => ({ pos: v.pos, input: [], eject: f.outlets.includes(v) ? [v.side] : [], pull: [v.side] }))
     const device: MkDevice = { pos: f.min, id: 'fusion_reactor', kind: 'generator', input: [], eject: [], pull: [], doors, ejectRate: Infinity, capacity: values.get('generators.fusion_reactor.energyCapacity'), stored: 0, make: lasts ? over * air * values.get('generators.fusion_reactor.thermocoupleEfficiency') : 0, use: 0, unknownUse: 0 }
-    return { ...f, rate, watered, cooled, plasma, casing: ambient + over, lasts, steam: lasts ? Math.trunc((EFFICIENCY * water * over) / values.get('general.energy_conversion.maxEnergyPerSteam')) : 0, device }
+    return { ...f, out: air + water, rate, watered, cooled, plasma, casing: ambient + over, lasts, steam: lasts ? Math.trunc((EFFICIENCY * water * over) / values.get('general.energy_conversion.maxEnergyPerSteam')) : 0, device }
   })
 }
 

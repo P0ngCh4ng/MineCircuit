@@ -81,6 +81,8 @@ export interface OtherMachine {
   readonly upgrades?: readonly UpgradeName[]
   /** 使う量が、設定・距離・レシピで usage より増える */
   readonly more?: true
+  /** 電気がある限り、いつも使う（MK-LASER） */
+  readonly always?: true
 }
 
 export const OTHER_MACHINES: Readonly<Record<string, OtherMachine>> = {
@@ -90,9 +92,8 @@ export const OTHER_MACHINES: Readonly<Record<string, OtherMachine>> = {
   electric_pump: { usage: 'usage.electricPump', storage: 'storage.electricPump', faces: ['back'], upgrades: TWO },
   fluidic_plenisher: { usage: 'usage.fluidicPlenisher', storage: 'storage.fluidicPlenisher', faces: ['back'], upgrades: TWO },
   formulaic_assemblicator: { usage: 'usage.formulaicAssemblicator', storage: 'storage.formulaicAssemblicator', upgrades: TWO },
-  laser: { usage: 'usage.laser', storage: 'storage.laser', faces: ['back'] },
+  laser: { usage: 'usage.laser', storage: 'storage.laser', faces: ['back'], always: true },
   modification_station: { usage: 'usage.modificationStation', storage: 'storage.modificationStation', faces: ['back'] },
-  nutritional_liquifier: { usage: 'usage.nutritionalLiquifier', storage: 'storage.nutritionalLiquifier', upgrades: TWO },
   resistive_heater: { usage: 'heater', storage: 'heater', faces: ['left', 'right'] },
   seismic_vibrator: { usage: 'usage.seismicVibrator', storage: 'storage.seismicVibrator', faces: ['back'] },
   teleporter: { usage: 'usage.teleporter.teleporterBase', storage: 'storage.teleporter', more: true },

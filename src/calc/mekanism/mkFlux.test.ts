@@ -47,7 +47,7 @@ const withRecipes = (...list: readonly (readonly [string, object])[]): RecipeBoo
 
 describe('気体と液体の機械', () => {
   it('[MK-FLUX-TANKS] 入れ物の番号と種類で中身を読む。量のない入れ物は空とみなす', async () => {
-    expect(Object.keys(FLUX_MACHINES)).toHaveLength(14)
+    expect(Object.keys(FLUX_MACHINES)).toHaveLength(15)
     expect((await one('chemical_washer', { tanks: [lava(), ['slurry', 0, 'mekanism:dirty_iron', 50]] })).id).toBe('rigs:wash')
     expect((await one('isotopic_centrifuge', { tanks: [gas(1, 'hydrogen')] })).found.empty).toBe(true)
     const bare = nbt.list('compound', [nbt.compound({ Tank: nbt.byte(0), stored: nbt.compound({ gasName: nbt.string('mekanism:hydrogen') }) })])
@@ -71,6 +71,15 @@ describe('気体と液体の機械', () => {
     const paint = async (item: string) => (await one('painting_machine', { items: { 1: [item, 1] }, tanks: [['pigment', 0, 'mekanism:red', 50]] }))
     expect([(await paint('minecraft:nether_star')).id, (await paint('minecraft:heart_of_the_sea')).problems]).toEqual(['rigs:paint_except', ['noRecipe']])
     expect((await one('chemical_oxidizer', { items: { 0: [A, 64] } }, { book: null })).problems).toEqual(['noBook'])
+  })
+
+  it('[MK-FOOD] 食べ物の栄養の値 × 50 mB のペーストができる', async () => {
+    const eat = (item: string, n = 9) => one('nutritional_liquifier', { items: { 0: [item, n] } })
+    expect((await eat('minecraft:bread')).found.outputs).toEqual([{ kind: 'fluid', id: 'mekanism:nutritional_paste', amount: 250 }])
+    expect((await eat('minecraft:bread')).rates).toMatchObject({ ticks: 100, times: 1, power: 200 })
+    expect((await eat('minecraft:cake')).problems).toEqual(['noRecipe'])
+    expect((await eat('farmersdelight:hamburger')).problems).toEqual(['unknownFood'])
+    expect((await run('nutritional_liquifier', { items: { 0: ['farmersdelight:hamburger', 1] } })).issues).toContain('本体の食べ物だけを計算します')
   })
 
   it('[MK-FLUX-PICK] タグの液体と気体', async () => {
