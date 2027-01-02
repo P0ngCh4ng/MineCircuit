@@ -5,14 +5,14 @@ import { contentOf, usedPerSecond } from '../../src/calc/mekanism/mkFlux'
 import { PROCESSES } from '../../src/calc/mekanism/mkBlocks'
 import { evaluatePipes } from '../../src/calc/mekanism/mkPipes'
 import type { Climate, DeviceContext, MkDevice } from '../../src/calc/mekanism/mkDevices'
-import { chemicalPerRun, readStacks, readTank } from '../../src/calc/mekanism/mkMachines'
+import { chemicalPerRun, nbtEntries, readStacks, readTank } from '../../src/calc/mekanism/mkMachines'
 import { evaluateMk, type MkEvaluation } from '../../src/calc/mekanism/mkPower'
 import type { MkValues } from '../../src/calc/mekanism/mkValues'
 import type { Blueprint } from '../../src/domain/blueprint'
 import type { RawNbt } from '../../src/domain/nbt'
 import type { Vec3 } from '../../src/domain/vec3'
 import type { RecipeBook } from '../../src/io/modpack/recipes'
-import { nbtNumber } from '../../src/calc/nbtValues'
+import { nbtCompound, nbtNumber, nbtString } from '../../src/calc/nbtValues'
 import { TANK_KEYS } from '../fixtures/mekanism/mkBuild'
 import type { MkRig } from '../fixtures/mekanism/mkRigs'
 
@@ -63,6 +63,10 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
     const got = feeds.filter((f) => f.device === null && f.kind === kind).reduce((n, f) => n + f.got, 0)
     made.push({ name: `タンク ${at} に入った量`, terms: [{ k: 1, pos: rig.drain, path: `${TANK_KEYS[kind][0]}[{Tank:0b}].stored.${TANK_KEYS[kind][2]}` }], from: 0, to: 1, change: got * (snapshots[1]! - snapshots[0]!) })
   }
+  if (rig.heat) {
+    for (const n of e.heat.at.values()) made.push({ name: `${n.id} の熱`, terms: [{ k: 1, pos: n.pos, path: 'HeatCapacitors[0].stored' }], from: 1, to: 3, change: 0, within: Math.max(0.5, n.over * n.capacity * 0.001) })
+  }
+  if (rig.items) made.push(...itemChecks(bp, e))
   if (rig.flows) {
     const runs = e.devices.flatMap((d) => (d.id === 'isotopic_centrifuge' ? [d] : []))
     // 2 台で分けるときは、合計だけが決まる
@@ -95,6 +99,48 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
     made.push({ name: '電気の合計', terms: all, from: 0, to: 1, change, within: 1 })
   }
   return [...made, ...(rig.checks ?? [])]
+}
+
+const isVanilla = (bp: Blueprint, pos: Vec3): boolean => bp.get(pos)!.id.namespace === 'minecraft'
+const itemTerm = (bp: Blueprint, pos: Vec3, id: string): MkTerm => ({ k: 1, pos, path: isVanilla(bp, pos) ? `Items[{id:"${id}"}].Count` : `Items[{Item:{id:"${id}"}}].Item.Count` })
+function itemCount(bp: Blueprint, pos: Vec3, id: string): number {
+  const data = bp.blockEntityAt(pos)
+  if (!isVanilla(bp, pos)) return [...readStacks(data).values()].filter((s) => s.id === id).reduce((n, s) => n + s.count, 0)
+  return nbtEntries(data, 'Items').filter((e) => nbtString(e, 'id') === id).reduce((n, e) => n + nbtNumber(e, 'Count')!, 0)
+}
+
+/** 物が、計算した行き先に全部着いたか。行き先のない物は動かない */
+export function itemChecks(bp: Blueprint, e: MkEvaluation): MkCheck[] {
+  const made: MkCheck[] = []
+  /** 出どころと物 → 1 番近い行き先。同じ近さなら全部 */
+  const moved = new Map<string, { readonly from: Vec3; readonly id: string; readonly to: Map<string, Vec3> }>()
+  const gone = new Set<string>()
+  for (const f of e.items.flows) {
+    for (const { id, ends } of f.items) {
+      // 気体などに変わる物は、枠からすぐになくなる
+      if (ends[0]?.extra || e.items.voids.some((v) => v.join() === ends[0]?.pos.join())) gone.add(`${id} ${ends[0]!.pos.join()}`)
+      const k = `${f.from.join()} ${id}`
+      if (!moved.has(k)) moved.set(k, { from: f.from, id, to: new Map() })
+      for (const x of ends) if (x.cost === ends[0]!.cost && x.length === ends[0]!.length) moved.get(k)!.to.set(x.pos.join(), x.pos)
+    }
+  }
+  const held: { readonly pos: Vec3; readonly id: string }[] = []
+  bp.forEachBlock((pos) => {
+    for (const entry of nbtEntries(bp.blockEntityAt(pos), 'Items')) held.push({ pos, id: nbtString(entry, 'id') ?? nbtString(nbtCompound(entry, 'Item'), 'id')! })
+  })
+  const into = new Map<string, { terms: MkTerm[]; change: number }>()
+  for (const { pos, id } of held) {
+    const to = [...(moved.get(`${pos.join()} ${id}`)?.to.values() ?? [])]
+    const n = itemCount(bp, pos, id)
+    if (to.length > 0) {
+      made.push({ name: `${pos.join()} に残った ${id}`, terms: [itemTerm(bp, pos, id)], to: 3, change: 0 })
+      const k = `${id} ${to.map((p) => p.join()).sort().join(' ')}`
+      const old = into.get(k) ?? { terms: to.map((p) => itemTerm(bp, p, id)), change: 0 }
+      into.set(k, { ...old, change: old.change + n })
+    } else if (![...into.values()].some((v) => v.terms.some((t) => t.pos.join() === pos.join()))) made.push({ name: `動かない ${id}（${pos.join()}）`, terms: [itemTerm(bp, pos, id)], from: 0, to: 3, change: 0, within: [...moved.values()].some((m) => m.id === id && m.to.has(pos.join())) ? 64 : 0 })
+  }
+  for (const [k, { terms, change }] of into) if (!gone.has(k)) made.push({ name: `届いた ${k}`, terms, to: 3, change: change + terms.reduce((n, t) => n + itemCount(bp, t.pos, k.split(' ')[0]!), 0) })
+  return made
 }
 
 /** 進んだ tick の数。できた回数と、途中の進み具合から出す */

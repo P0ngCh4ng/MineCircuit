@@ -51,6 +51,7 @@ export const PLAIN: Readonly<Record<string, readonly (readonly [RegExp, string])
     [/^(polished_|chiseled_)?(seared|scorched)_(stone|cobble|paver|road|glass|ladder|bricks|(cracked|fancy|triangle)_bricks)$/, PART],
   ],
   mekanism: [
+    [/_bin$/, 'つながった輸送管か、下の入れ物があるときに計算する'],
     [/_universal_cable$/, WIRE],
     [/^bounding_block$/, '大きい機械の一部。元のブロックを計算する'],
     [/^(cardboard_box|security_desk)$/, '人が使うブロック。設計図の中で動かない'],

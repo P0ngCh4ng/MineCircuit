@@ -155,7 +155,7 @@ export const TAGGED: Readonly<Record<string, readonly string[]>> = {
 }
 
 /** レシピの気体か注入物が、id を受け付けるか */
-function takes(recipe: ProcessingRecipe, id: string): boolean {
+export function takesChemical(recipe: ProcessingRecipe, id: string): boolean {
   const want = recipe.measured!.chemical!
   return want.id === id || (want.tag === true && (TAGGED[want.id]?.includes(id) ?? false))
 }
@@ -195,7 +195,7 @@ export function findJobs(m: ProcessMachine, data: RawNbt | null, stacks: Readonl
   for (const lane of used) {
     const input = stacks.get(lane.input)
     const byItem = recipes.filter((r) => accepts(book, ingredientOf(r, 0), countOf(r, 0), input) && (m.process !== 'combining' || accepts(book, ingredientOf(r, 1), countOf(r, 1), extraStack)))
-    const matched = !spec.tank || supplied ? byItem : byItem.filter((r) => chemical !== null && takes(r, chemical.id) && chemical.amount >= r.measured!.chemical!.amount)
+    const matched = !spec.tank || supplied ? byItem : byItem.filter((r) => chemical !== null && takesChemical(r, chemical.id) && chemical.amount >= r.measured!.chemical!.amount)
     const order = gameRecipeOrder(book, matched)
     const recipe = order.recipes[0]
     if (!recipe) problems.push(byItem.length > 0 ? 'noChemical' : 'noRecipe')
