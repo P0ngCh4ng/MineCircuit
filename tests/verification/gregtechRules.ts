@@ -33,6 +33,7 @@ export const GREGTECH_RULES: Readonly<Record<string, Rule>> = {
   'GT-BUFFER-OUT': compared('common/machine/electric/BatteryBufferMachine.java'),
   'GT-CHARGER': compared('common/machine/electric/ChargerMachine.java'),
   'GT-GENERATOR': compared('api/machine/SimpleGeneratorMachine.java・api/recipe/modifier/ParallelLogic.java'),
+  'GT-GENERATOR-TANK': compared('common/data/GTMachines.java（genericGeneratorTankSizeFunction・steamGeneratorTankSizeFunction）・api/recipe/modifier/ParallelLogic.java'),
   'GT-FUELS': compared('data/recipe/misc/FuelRecipes.java'),
   'GT-RECIPE-DUMP': compared('data/pack/GTDynamicDataPack.java・config/ConfigHolder.java（dumpRecipes）'),
   'GT-RECIPE-READ': compared('api/recipe/GTRecipeSerializer.java・api/recipe/content/'),
@@ -56,5 +57,10 @@ export const GREGTECH_RULES: Readonly<Record<string, Rule>> = {
   'GT-STEAM-RUN': compared('api/machine/steam/SimpleSteamMachine.java'),
   'GT-STEAM-VENT': compared('api/machine/feature/IExhaustVentMachine.java'),
   'GT-STEAM-SLOTS': compared('common/data/GTMachines.java（registerSimpleSteamMachines）'),
+  'GT-PIPE-VALUES': compared('common/data/materials/（fluidPipeProperties）・common/pipelike/fluidpipe/FluidPipeType.java'),
+  'GT-PIPE-CONNECT': compared('api/blockentity/PipeBlockEntity.java・common/pipelike/fluidpipe/PipeTankList.java'),
+  'GT-PIPE-SPREAD': compared('common/blockentity/FluidPipeBlockEntity.java（update・distributeFluid）'),
+  'GT-PIPE-FIT': compared('common/blockentity/FluidPipeBlockEntity.java（checkAndDestroy）・api/data/chemical/material/properties/FluidPipeProperties.java'),
+  'GT-DRUM': compared('common/machine/storage/DrumMachine.java'),
   'GT-PORTS': compared('（blockDump.mjs でゲームに聞いた面と、modBlocks.test.ts で比べる）'),
 }

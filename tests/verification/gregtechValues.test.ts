@@ -1,6 +1,6 @@
 // GregTech の試験台の、最後に比べる tick の値（docs/gregtech.md「ゲームと比べる」）。画面なしのサーバーのゲームと合った値を、そのまま書き写した。
 import { describe, expect, it } from 'vitest'
-import { blastRigs, boxRigs, cableRigs, generatorRigs, heatRigs, machineRigs, outputRigs, randomRigs, steamRigs, TEST_BOOK, wireRigs } from '../fixtures/gregtech/gtRigs'
+import { blastRigs, boxRigs, cableRigs, generatorRigs, heatRigs, machineRigs, outputRigs, pipeRigs, proofRigs, randomRigs, steamRigs, TEST_BOOK, wireRigs } from '../fixtures/gregtech/gtRigs'
 import { EARLY_SNAPSHOTS, gregtechChecks, SNAPSHOTS, type GtCheck } from './gregtechExpected'
 
 /** 規則・試験台・値。電池は、始めの量から増えた電気。同じ値が続けば 1 つにまとめ、初めの 12 個だけを書く。確率でできる物は、標準偏差の 5 倍まで多いときの数 */
@@ -62,10 +62,26 @@ const VALUES: readonly (readonly [rule: string, rig: string, values: readonly (n
   ['GT-STEAM-VENT', 'vent-lp-stone-needs', [16000, 0]],
   ['GT-STEAM-VENT', 'vent-hp-snow', [4352, 64]],
   ['GT-STEAM-SLOTS', 'steam-lp-macerator', [9484, 32]],
+  ['GT-PIPE-VALUES', 'pipe-line-tiny-90000', [64000, 24600, 300, 90000]],
+  ['GT-PIPE-VALUES', 'size-aluminium_huge_fluid_pipe', [999952000, 48000, 1000000000]],
+  ['GT-PIPE-VALUES', 'pipe-channels-nonuple', [235, 150, 10, 235, 0, 630]],
+  ['GT-PIPE-CONNECT', 'pipe-side-north', [0, 1500, 0, 1500]],
+  ['GT-PIPE-CONNECT', 'pipe-blocked-in-east', [2250, 0, 9000]],
+  ['GT-PIPE-CONNECT', 'pipe-blocked-out-east', [1500, 0, 1500]],
+  ['GT-PIPE-SPREAD', 'pipe-split-3-1003', [401.5, 31700.5, 401.5, 0, 32503]],
+  ['GT-PIPE-SPREAD', 'pipe-loop', [9000, 0, 9000]],
+  ['GT-PIPE-FIT', 'proof-bronze-sulfuric_acid', ['minecraft:air']],
+  ['GT-PIPE-FIT', 'proof-gold-sulfuric_acid', ['gtceu:gold_huge_fluid_pipe']],
+  ['GT-PIPE-FIT', 'proof-wood_drum-oxygen', [0, 1000000000]],
+  ['GT-DRUM', 'drum-from-up', [1700, 0, 1700]],
+  ['GT-DRUM', 'drum-from-down', [0, 1700]],
+  ['GT-GENERATOR-TANK', 'fuel-tank-steam_turbine-mv', [8192, 32000, 999968000]],
+  ['GT-GENERATOR-TANK', 'fuel-wrong', [0, 4000, 999996000]],
+  ['GT-GENERATOR-TANK', 'fuel-pipe-combustion-hv-37', [352, 0, 1088, 0]],
   ['GT-CHANCE', 'chance-mv-warped_button', [247, 541, 881]],
 ]
 
-const rigs = new Map([...cableRigs(), ...boxRigs(), ...generatorRigs(), ...machineRigs(), ...outputRigs(), ...heatRigs(), ...blastRigs(), ...wireRigs(), ...steamRigs(), ...randomRigs(1)].map((r) => [r.id, r]))
+const rigs = new Map([...cableRigs(), ...boxRigs(), ...generatorRigs(), ...machineRigs(), ...outputRigs(), ...heatRigs(), ...blastRigs(), ...wireRigs(), ...steamRigs(), ...pipeRigs(), ...proofRigs(), ...randomRigs(1)].map((r) => [r.id, r]))
 /** 電池に始めに入っている電気 */
 const HALF = 2 ** 49
 
