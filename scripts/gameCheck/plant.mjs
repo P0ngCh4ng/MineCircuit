@@ -11,6 +11,7 @@ import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, plantArg, worldArg] = process.argv.slice(2)
 if (!serverArg || !plantArg) {
@@ -30,6 +31,7 @@ const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), '
 const checks = JSON.parse(readFileSync(join(plant, 'plant.json'), 'utf8'))
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 if (worldArg) cpSync(resolve(worldArg), join(server, WORLD), { recursive: true })
 // Mod がワールドに保存する値（Mekanism の原子炉の中身）は、開く前に置く
 else if (existsSync(join(plant, 'world'))) cpSync(join(plant, 'world'), join(server, WORLD), { recursive: true })

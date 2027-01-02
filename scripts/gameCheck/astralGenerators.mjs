@@ -13,6 +13,7 @@ import { createInterface } from 'node:readline'
 import { blockKey, compareCheck, readValue, wanted } from './astralGeneratorsCompare.mjs'
 import { rigGrid } from './compare.mjs'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -38,6 +39,7 @@ const origin = (i) => (height === undefined ? grid(i) : [grid(i)[0], height, gri
 const world = (i, pos) => pos.map((v, k) => v + origin(i)[k])
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD), biome)
 const pack = join(server, WORLD, 'datapacks', 'rigs')
 const data = join(pack, 'data', 'rigs')
 for (const dir of ['structures', 'functions', 'recipes']) mkdirSync(join(data, dir), { recursive: true })

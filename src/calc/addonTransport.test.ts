@@ -239,6 +239,9 @@ describe('Crafts & Additions の機械（#364）', () => {
     expect((await go('west', -8, [2, 1, 1])).sinks).toEqual({ '2,1,1 x:pin': 0.2 })
     expect((await go('north', 64, [1, 1, 2])).sinks).toEqual({ '1,1,2 x:pin': 0.2 })
     expect((await go('south', -64, [3, 1, 2])).sinks).toEqual({ '3,1,2 x:pin': 0.2 })
+    // 1.20.1 の初期値は 120 tick
+    const forge = await trace(mill().dataVersion(3465).place([2, 1, 3], 'create:depot'), [port([2, 1, 2], 'minecraft:gold_nugget')], { '2,1,2': 64 }, book(pin))
+    expect(at(forge.result, '2,1,2')?.capacityPerMinute).toBe(1200 / 31)
     // 反対側には出さない
     expect((await go('east', 64, [2, 1, 1])).sinks).toEqual({ '2,1,2 x:pin': 0.2 })
   })
@@ -282,6 +285,8 @@ describe('Crafts & Additions の機械（#364）', () => {
     expect(at((await trace(fx, [port([0, 0, 0], 'x:pin')], {}, book({ ...charging(), energy: undefined }))).result, '0,2,0')?.capacityPerMinute).toBe(1200)
     expect(sinks((await trace(fx, [port([0, 0, 0], 'x:other')], {}, book(charging(1)))).result)).toEqual({ '0,0,0 x:other': 0.1 })
     expect((await trace(fx, [port([0, 0, 0], 'x:pin')], {}, null)).notes).toContain('テスラコイルのレシピが分からない')
+    // レシピの maxChargeRate のほうが小さければ、そちらで割る
+    expect(at((await trace(fx, [port([0, 0, 0], 'x:pin')], {}, book({ ...charging(5000), maxChargeRate: 100 }))).result, '0,2,0')?.capacityPerMinute).toBe(24)
     // 上向きでなければ、物は変わらない
     const side = fx.place([0, 2, 0], 'createaddition:tesla_coil', { facing: 'down', powered: 'false' })
     const passed = await trace(side, [port([0, 0, 0], 'x:pin')], {}, book(charging(5000)))
@@ -324,6 +329,9 @@ describe('Crafts & Additions の機械（#364）', () => {
     expect(probe(await run(burner(fuelNbt(1, 5, tank('minecraft:lava'))), book(lava)), '0,0,0')).toBe('minecraft:lava 3.33 mB/秒')
     const two = await run(burner(fuelNbt(1, 5, tank('minecraft:lava'))), book({ ...lava, id: 'x:other', duration: 12000 }, lava))
     expect(two.assumptions.map((a) => a.message)).toContain('液体のバーナーの液体 minecraft:lava に合うレシピが 2 つあるので、ID の名前順で最初の x:lava を使った')
+    // Forge の量は mB
+    const forge = burner(nbt.compound({ fuelLevel: nbt.int(1), burnTimeRemaining: nbt.int(5), TankContent: nbt.compound({ FluidName: nbt.string('minecraft:lava'), Amount: nbt.int(1000) }) })).dataVersion(3465)
+    expect(probe(await run(forge, book(lava)), '0,0,0')).toBe('minecraft:lava 3.33 mB/秒')
     const dud = { ...lava, duration: 0 }
     expect(probe(await run(burner(fuelNbt(1, 5, tank('minecraft:lava'))), book(dud)), '0,0,0')).toBe('minecraft:lava を使うレシピがないので動かない')
     expect(probe(await run(burner(fuelNbt(1, 5, tank('minecraft:water'))), book(lava)), '0,0,0')).toBe('minecraft:water を使うレシピがないので動かない')

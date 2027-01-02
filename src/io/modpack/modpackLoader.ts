@@ -29,7 +29,7 @@ import {
   type LoadedDataPacks,
 } from './dataPacks'
 import { KUBEJS_DATA_DIR, KUBEJS_SERVER_DIR, readKubeJsRecipes } from './kubejsRecipes'
-import { orderScripts, readScriptFolder, readsRecipes, usesGlobal } from './kubejsScripts/scriptFiles'
+import { orderScripts, readScriptFolder, readsRecipeJson, readsRecipes, usesGlobal } from './kubejsScripts/scriptFiles'
 import { kubejsFluidBucket, registryKey, type ScriptRegistry, type ScriptRunner, type ScriptRunOutput } from './kubejsScripts/scriptTypes'
 import { dumpedRecipesOf, readDumpedRecipes } from './dumpedRecipes'
 import { emptyItemData } from './itemData'
@@ -256,7 +256,10 @@ export class ModpackLoader {
    */
   async load(): Promise<Modpack> {
     const jars = (await this.source.list(MODS_DIR)).filter(isJar).sort()
-    this.keepRecipeSource = jars.some((j) => /almost[-_ ]?unified/i.test(j)) || (await this.source.list('config').catch((): string[] => [])).includes(`${ALMOST_UNIFIED}/`)
+    this.keepRecipeSource =
+      jars.some((j) => /almost[-_ ]?unified/i.test(j)) ||
+      (await this.source.list('config').catch((): string[] => [])).includes(`${ALMOST_UNIFIED}/`) ||
+      (this.scripts !== null && (await readScriptFolder(this.source, KUBEJS_SERVER_DIR)).files.some(readsRecipeJson))
     const packLocations = await findLangPacks(this.source)
     // 最後の 1 は Minecraft 本体
     const total = jars.length + packLocations.length + 1

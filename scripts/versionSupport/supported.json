@@ -91,6 +91,55 @@
         }
       ]
     },
+    "create_connected": {
+      "name": "Create: Connected",
+      "modrinth": [
+        "create-connected"
+      ],
+      "docs": [
+        "create-connected.md"
+      ],
+      "rules": [
+        "createConnectedRules.ts"
+      ],
+      "suites": [
+        "create-connected",
+        "create-connected-states",
+        "create-connected-inert",
+        "create-connected-transforms"
+      ],
+      "checked": [
+        {
+          "version": "1.2.2-mc1.20.1",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "1.2.2-mc1.20.1"
+        }
+      ]
+    },
+    "create_mechanical_extruder": {
+      "name": "Create Mechanical Extruder",
+      "modrinth": [
+        "create-mechanical-extruder"
+      ],
+      "docs": [
+        "create-mechanical-extruder.md"
+      ],
+      "rules": [
+        "extruderRules.ts"
+      ],
+      "suites": [
+        "create-extruder"
+      ],
+      "checked": [
+        {
+          "version": "1.20.1-1.6.11-6.0.6",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "1.20.1-1.6.11-6.0.6"
+        }
+      ]
+    },
     "estrogen": {
       "name": "Create: Estrogen",
       "modrinth": [
@@ -153,7 +202,11 @@
       "suites": [
         "electric",
         "wires",
-        "addons"
+        "addons",
+        "crafts-machines",
+        "create-connected-states",
+        "create-connected-inert",
+        "create-connected-transforms"
       ],
       "checked": [
         {
@@ -161,6 +214,12 @@
           "minecraft": "1.18.2",
           "loader": "fabric",
           "modrinth": "1.18.2-20230704a"
+        },
+        {
+          "version": "1.3.3",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "forge-1.20.1-1.3.3"
         },
         {
           "version": "1.7.2",
@@ -470,7 +529,8 @@
     "farmersdelight": {
       "name": "Farmer's Delight",
       "modrinth": [
-        "farmers-delight-fabric"
+        "farmers-delight-fabric",
+        "farmers-delight"
       ],
       "docs": [
         "farmers-delight.md"
@@ -487,6 +547,12 @@
           "minecraft": "1.18.2",
           "loader": "fabric",
           "modrinth": "1.2.5"
+        },
+        {
+          "version": "1.20.1-1.3.2",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "1.20.1-1.3.2"
         }
       ]
     },
@@ -912,6 +978,105 @@
     }
   },
   "suites": {
+    "create-connected": {
+      "title": "Create: Connected の回るブロック",
+      "test": "createConnectedRigs",
+      "env": "MINECIRCUIT_CONNECTED_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create",
+        "create_connected"
+      ],
+      "dirs": {
+        "1.20.1": [
+          "."
+        ]
+      },
+      "flow": {
+        "step": 5,
+        "warm": 20,
+        "seconds": 40
+      }
+    },
+    "create-connected-states": {
+      "title": "Create: Connected と Crafts & Additions の回るブロックの状態",
+      "test": "stateCoverage",
+      "env": "MINECIRCUIT_STATES_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create",
+        "create_connected",
+        "createaddition"
+      ],
+      "mayMiss": [
+        "create_connected",
+        "createaddition"
+      ],
+      "dirs": {
+        "1.20.1": [
+          "create-6.0.8-forge-addons"
+        ]
+      }
+    },
+    "create-connected-inert": {
+      "title": "Create: Connected と Crafts & Additions の回らないブロックの状態",
+      "test": "inertCoverage",
+      "env": "MINECIRCUIT_INERT_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create",
+        "create_connected",
+        "createaddition"
+      ],
+      "mayMiss": [
+        "create_connected",
+        "createaddition"
+      ],
+      "dirs": {
+        "1.20.1": [
+          "create-6.0.8-forge-addons/01",
+          "create-6.0.8-forge-addons/02",
+          "create-6.0.8-forge-addons/03",
+          "create-6.0.8-forge-addons/04",
+          "create-6.0.8-forge-addons/05"
+        ]
+      }
+    },
+    "create-connected-transforms": {
+      "title": "Create: Connected と Crafts & Additions の回転と反転",
+      "test": "transformExport",
+      "env": "MINECIRCUIT_TRANSFORMS_OUT",
+      "runner": "transform.mjs",
+      "needs": [
+        "create",
+        "create_connected",
+        "createaddition"
+      ],
+      "mayMiss": [
+        "create_connected",
+        "createaddition"
+      ],
+      "dirs": {
+        "1.20.1": [
+          "create-6.0.8-forge-addons"
+        ]
+      }
+    },
+    "create-extruder": {
+      "title": "Create Mechanical Extruder の機械",
+      "test": "extruderRigs",
+      "env": "MINECIRCUIT_EXTRUDER_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "create_mechanical_extruder"
+      ],
+      "dirs": {
+        "1.20.1": [
+          "."
+        ]
+      }
+    },
     "create-rigs": {
       "title": "Create の規則の試験台",
       "test": "createTestRigsExport",
@@ -1115,6 +1280,10 @@
           "fabric-1.18/default",
           "fabric-1.18/limited"
         ],
+        "1.20.1": [
+          "1.20.1/default",
+          "1.20.1/limited"
+        ],
         "1.21.1": [
           "1.7/default",
           "1.7/limited"
@@ -1134,6 +1303,9 @@
       "dirs": {
         "1.18.2": [
           "fabric-1.18.json"
+        ],
+        "1.20.1": [
+          "1.20.1.json"
         ],
         "1.21.1": [
           "1.7.json"
@@ -1157,6 +1329,22 @@
         "1.18.2": [
           "rules",
           "loader"
+        ]
+      },
+      "changesConfig": true
+    },
+    "crafts-machines": {
+      "title": "Crafts & Additions の機械（Forge）",
+      "test": "craftsRuleRigs",
+      "env": "MINECIRCUIT_CRAFTS_OUT",
+      "runner": "run.mjs",
+      "needs": [
+        "create",
+        "createaddition"
+      ],
+      "dirs": {
+        "1.20.1": [
+          "rules"
         ]
       },
       "changesConfig": true
@@ -1374,6 +1562,9 @@
       "dirs": {
         "1.18.2": [
           "."
+        ],
+        "1.20.1": [
+          "."
         ]
       }
     },
@@ -1533,6 +1724,9 @@
         "mekanism",
         "mekanismgenerators"
       ],
+      "mayMiss": [
+        "mekanismgenerators"
+      ],
       "dirs": {
         "1.20.1": [
           "rules",
@@ -1583,6 +1777,9 @@
       "needs": [
         "powah",
         "industrialforegoing"
+      ],
+      "mayMiss": [
+        "powah"
       ],
       "dirs": {
         "1.20.1": [

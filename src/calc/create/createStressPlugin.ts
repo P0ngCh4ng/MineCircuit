@@ -22,7 +22,7 @@ import type {
 } from '../calcPlugin'
 import { resolved, type Provenance } from '../provenance'
 import { AddonBlueprint } from './addonView'
-import { loadAddonTables, settleAddons, transformAddonState, type CreateKineticAddon } from './createAddons'
+import { loadAddonTables, settleAddons, transformAddonBlockEntity, transformAddonState, type CreateKineticAddon } from './createAddons'
 import { loadCreateConfig } from './createConfig'
 import { MAX_BOILER_LEVEL } from './createDefaults'
 import { BoilerWaterFlow } from './createRunning'
@@ -94,7 +94,7 @@ export function createStressPlugin(addons: readonly CreateKineticAddon[] = []): 
     connectTools: [CREATE_BELT_TOOL],
     basicBlocks: CREATE_BASIC_BLOCKS,
     transformState: (state, t, near) => transformCreateState(state, t, near) ?? transformAddonState(addons, state, t),
-    transformBlockEntity: transformCreateBlockEntity,
+    transformBlockEntity: (state, be, t, from, to, source) => transformCreateBlockEntity(state, be, t, from, to, source) ?? transformAddonBlockEntity(addons, state, be, t),
   }
 }
 
@@ -139,7 +139,7 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
   }
   let { graph, evaluation } = solve()
   // アドオンの表が回転の結果で答えを変えたら、計算し直す（#286。電気が足りない Crafts & Additions のモーターを止める）
-  while (settleAddons(addonTables, runningSpeeds(graph, evaluation), mode)) ({ graph, evaluation } = solve())
+  while (settleAddons(addonTables, runningSpeeds(graph, evaluation), mode, overloadedNodes(graph, evaluation))) ({ graph, evaluation } = solve())
   // ポンプで水を送るボイラーがあれば、回転の結果のポンプの回転数で水の量を決め、段階が変わらなくなるまで計算し直す
   // 段階が下がるとエンジンの回転数も下がる（増えはしない）ので、段階は下がる一方で、組ごとに 18 回までに決まる
   let before = [...boilerWater.levels].join(';')
@@ -193,6 +193,16 @@ export async function runCreateStress(bp: Blueprint, ctx: CalcContext, addons: r
     itemMovesUnverified: MOTION_UNVERIFIED,
     sources: flow.sources,
   }
+}
+
+/** その位置の回るブロックのネットワークが、応力が足りずに止まっているか */
+function overloadedNodes(graph: KineticGraph, ev: KineticEvaluation): (pos: Vec3) => boolean {
+  const stopped = new Set<string>()
+  graph.nodes.forEach((node, i) => {
+    const r = ev.nodes[i]!
+    if (ev.networks[r.network]!.overloaded && r.theoreticalSpeed !== 0) stopped.add(node.pos.join(','))
+  })
+  return (pos) => stopped.has(pos.join(','))
 }
 
 /** 回るブロックの、動いているときの回転数（過負荷・回転数が足りないなら 0）。回るブロックでなければ null */

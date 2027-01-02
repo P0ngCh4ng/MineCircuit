@@ -365,6 +365,69 @@ function verticalStairsAround(s: BlockState): Around {
   return { mates: [{ at: vec(side), state: block('minecraft:stone_stairs', { facing, half: low === right ? 'top' : 'bottom', shape: 'straight', ...W }) }] }
 }
 
+/** 横置きのタンク。窓の形は、組の幅と、窓の種類と、断面の中の場所で決まる（FluidVesselBlockEntity.setWindows） */
+function vesselAround(s: BlockState): Around {
+  const { shape, axis } = s.properties
+  const high = shape!.includes('_top') || shape!.includes('_bottom') ? 2 : shape!.includes('_middle') ? 3 : 1
+  const row = shape!.includes('_top') ? 0 : shape!.includes('_bottom') || shape!.includes('_middle') ? 1 : 0
+  const before = yes(s, 'negative') ? 0 : 1
+  const length = before + 1 + (yes(s, 'positive') ? 0 : 1)
+  // 細い窓は、両端か、真ん中の寄り（長さ 3 なら真ん中）にできる
+  const type = !shape!.endsWith('_single') ? 'SIDE_WIDE' : length === 3 ? 'SIDE_NARROW_THIRDS' : 'SIDE_NARROW_ENDS'
+  // 窓の種類は、組の角のタンクの生データで決まる
+  const data = (at: Vec3): { nbt?: RawNbt } =>
+    at.every((v) => v === 0)
+      ? { nbt: nbt.compound({ Window: nbt.byte(shape === 'plain' ? 0 : 1), WindowType: nbt.string(type), Size: nbt.int(1), Height: nbt.int(1), Uninitialized: nbt.byte(1) }) }
+      : {}
+  const shapeAt = (y: number, l: number, w: number): string => {
+    if (shape === 'plain' || (w !== 0 && w !== high - 1)) return 'plain'
+    if (type === 'SIDE_NARROW_THIRDS' && l !== 1) return 'plain'
+    const part = high === 1 ? '' : y === 0 ? '_top' : y === high - 1 ? '_bottom' : '_middle'
+    return `window${part}${type !== 'SIDE_WIDE' ? '_single' : ''}`
+  }
+  const mates: Mate[] = []
+  for (let y = 0; y < high; y++) for (let l = 0; l < length; l++) for (let w = 0; w < high; w++) {
+    const at: Vec3 = axis === 'x' ? [l - before, y - row, w] : [w, y - row, l - before]
+    if (key(at) === key(ZERO)) continue
+    mates.push({ at, state: same(s, { shape: shapeAt(y, l, w), negative: String(l === 0), positive: String(l === length - 1) }), ...data([l, y, w]) })
+  }
+  return { mates, ...data([before, row, 0]), group: [ZERO, ...mates.map((m) => m.at)] }
+}
+
+/** Create: Connected のブロックの、まわりのブロック。ほかと同じ決まりなら null */
+function connectedAroundOf(s: BlockState): Around | null {
+  const { path } = s.id
+  if (/^linked_.*(?:button|lever)$/.test(path)) return { solid: [attachedFace(s)] }
+  switch (path) {
+    case 'fluid_vessel':
+    case 'creative_fluid_vessel':
+      return vesselAround(s)
+    case 'inventory_access_port':
+      // 入口のホッパーにつながらないように、先を入れ物でないブロックでふさぐ
+      return { solid: [targetFace(s)] }
+    case 'inventory_bridge':
+      return { solid: axisDirections(s.properties.axis as 'x' | 'y' | 'z') }
+    case 'item_silo': {
+      if (!yes(s, 'large')) return {}
+      const mates: Mate[] = []
+      // 中身は、組の角の保管庫が持つ
+      for (const x of [0, 1, 2]) for (const z of [0, 1, 2]) if (x !== 0 || z !== 0) mates.push({ at: [x, 0, z], state: s })
+      return { mates }
+    }
+    case 'sequenced_pulse_generator': {
+      const facing = facingOf(s)
+      const signal = [...(yes(s, 'powered') ? [facing] : []), ...(yes(s, 'powered_side') ? [clockwise(facing)] : [])]
+      if (!yes(s, 'powering')) return { solid: ['down'], signal }
+      // 長く出し続ける命令の途中にする
+      const output = nbt.compound({ ID: nbt.string('output'), Signal: nbt.int(15), Value: nbt.int(1_000_000), Progress: nbt.int(0) })
+      const input = yes(s, 'powered') ? 15 : 0
+      return { solid: ['down'], signal, nbt: nbt.compound({ InstructionIndex: nbt.int(0), PrevInput: nbt.int(input), CurrentInput: nbt.int(input), CurrentSignal: nbt.int(15), Instructions: nbt.list('compound', [output]) }) }
+    }
+    default:
+      return null
+  }
+}
+
 function addonAroundOf(s: BlockState): Around | null {
   const { path } = s.id
   const p = s.properties
@@ -384,8 +447,12 @@ function addonAroundOf(s: BlockState): Around | null {
         }),
       }
     case 'copycats:copycat_fence':
+    case 'create_connected:copycat_fence':
+    case 'create_connected:wrapped_copycat_fence':
       return { solid: connected(s) }
     case 'copycats:copycat_fence_gate':
+    case 'create_connected:copycat_fence_gate':
+    case 'create_connected:wrapped_copycat_fence_gate':
       // in_wall は、横に塀があるときに立つ
       return { ...powered, mates: yes(s, 'in_wall') ? [{ at: vec(clockwise(facingOf(s))), state: block('minecraft:cobblestone_wall', { east: 'none', north: 'none', south: 'none', west: 'none', up: 'true', ...W }) }] : [] }
     case 'copycats:copycat_door':
@@ -426,6 +493,7 @@ function addonAroundOf(s: BlockState): Around | null {
       return { mates }
     }
   }
+  if (s.id.namespace === 'create_connected') return connectedAroundOf(s)
   if (s.id.namespace === 'copycats' && /_pressure_plate$/.test(path)) return { solid: ['down'] }
   return null
 }
@@ -782,10 +850,10 @@ export function swapInert(rig: InertStateRig, fx: BlueprintFixture): void {
 
 const slug = (s: string): string => s.replace(/^create:/, '').replace(/[^a-z0-9_]+/g, '-').replace(/-+$/, '')
 
-/** Create と Copycats+ の状態が、置いたあとも残るまわりのブロック（相対の位置）。回転・反転の比べで使う（transformHolds.ts） */
+/** Create・Copycats+・Create: Connected の状態が、置いたあとも残るまわりのブロック（相対の位置）。回転・反転の比べで使う（transformHolds.ts） */
 export function heldBy(s: BlockState, dataVersion: number): readonly { readonly offset: Vec3; readonly state: BlockState }[] {
   const { namespace, path } = s.id
-  if (namespace !== 'create' && (namespace !== 'copycats' || addonStateReason(s) !== null)) return []
+  if (namespace !== 'create' && ((namespace !== 'copycats' && namespace !== 'create_connected') || addonStateReason(s) !== null)) return []
   if (path === 'copycat_fluid_pipe') {
     return DIRECTIONS.filter((d) => yes(s, d)).map((d) => ({ offset: vec(d), state: block('create:glass_fluid_pipe', { axis: directionAxis(d), alt: 'false', ...W }) }))
   }
@@ -872,7 +940,13 @@ function addonStateReason(s: BlockState): string | null {
   if (s.id.toString() === 'createaddition:tesla_coil' && yes(s, 'powered')) {
     return '物を充電している間だけ true。残り時間（poweredTimer）は保存されないので、読み込むと false に戻る（TeslaCoilBlockEntity）'
   }
-  if (s.id.toString() === 'copycats:copycat_wall') return wallPostReason(s)
+  if (/^(?:copycats|create_connected):(?:wrapped_)?copycat_wall$/.test(s.id.toString())) return wallPostReason(s)
+  if (s.id.namespace === 'create_connected' && [p.attached, p.attached_negative, p.attached_positive].includes('true')) {
+    return 'attached は、隣の入れ物から知らせが来たときだけ決め直される。設計図を置いただけでは false のまま。物の通り道は attached によらない。通り道は ccStorageRigs.ts で比べる'
+  }
+  if (/^create_connected:(?:creative_)?fluid_vessel$/.test(s.id.toString()) && p.shape!.endsWith('_single') && yes(s, 'negative') && yes(s, 'positive')) {
+    return '長さ 1 のタンクの窓は、いつも広い窓になる（FluidVesselBlockEntity.setWindows）'
+  }
   if (p.level !== undefined && p.level !== '0') return '流れている液体の段（1〜15）。水源との位置で決まる。計算は、水源（0）かどうかだけを見る'
   return null
 }

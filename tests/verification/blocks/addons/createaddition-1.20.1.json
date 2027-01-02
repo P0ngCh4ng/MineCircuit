@@ -1,0 +1,399 @@
+{
+  "source": "createaddition-1.20.1-1.3.3.jar",
+  "namespace": "createaddition",
+  "blocks": {
+    "createaddition:alternator": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "createaddition:alternator",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "createaddition:barbed_wire": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "vertical": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "createaddition:bioethanol": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "createaddition:biomass_pellet_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "createaddition:chocolate_cake": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    "createaddition:connector": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "mode": [
+          "none",
+          "passive",
+          "pull",
+          "push"
+        ],
+        "rotation": [
+          "none",
+          "x_clockwise_180",
+          "x_clockwise_90",
+          "x_counterclockwise_90",
+          "y_clockwise_180",
+          "y_clockwise_90",
+          "y_counterclockwise_90",
+          "z_clockwise_180",
+          "z_clockwise_90",
+          "z_counterclockwise_90"
+        ],
+        "variant": [
+          "default",
+          "girder"
+        ]
+      },
+      "blockEntityId": "createaddition:connector",
+      "ports": {
+        "energy": "d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w"
+      }
+    },
+    "createaddition:creative_energy": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "createaddition:creative_energy",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "createaddition:digital_adapter": {
+      "properties": {},
+      "blockEntityId": "createaddition:digital_adapter",
+      "solid": "dunswe"
+    },
+    "createaddition:electric_motor": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "createaddition:electric_motor",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "createaddition:electrum_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "createaddition:honey_cake": {
+      "properties": {
+        "bites": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6"
+        ]
+      }
+    },
+    "createaddition:large_connector": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "mode": [
+          "none",
+          "passive",
+          "pull",
+          "push"
+        ],
+        "rotation": [
+          "none",
+          "x_clockwise_180",
+          "x_clockwise_90",
+          "x_counterclockwise_90",
+          "y_clockwise_180",
+          "y_clockwise_90",
+          "y_counterclockwise_90",
+          "z_clockwise_180",
+          "z_clockwise_90",
+          "z_counterclockwise_90"
+        ],
+        "variant": [
+          "default",
+          "girder"
+        ]
+      },
+      "blockEntityId": "createaddition:large_connector",
+      "ports": {
+        "energy": "d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w"
+      }
+    },
+    "createaddition:liquid_blaze_burner": {
+      "properties": {
+        "blaze": [
+          "fading",
+          "kindled",
+          "none",
+          "seething",
+          "smouldering"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "createaddition:liquid_blaze_burner",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "d"
+    },
+    "createaddition:modular_accumulator": {
+      "properties": {
+        "bottom": [
+          "false",
+          "true"
+        ],
+        "top": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "createaddition:modular_accumulator",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "u"
+    },
+    "createaddition:portable_energy_interface": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "createaddition:portable_energy_interface",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "u,w,s,n,d,e"
+    },
+    "createaddition:redstone_relay": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "rotation": [
+          "none",
+          "x_clockwise_180",
+          "x_clockwise_90",
+          "x_counterclockwise_90",
+          "y_clockwise_180",
+          "y_clockwise_90",
+          "y_counterclockwise_90",
+          "z_clockwise_180",
+          "z_clockwise_90",
+          "z_counterclockwise_90"
+        ],
+        "vertical": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "createaddition:redstone_relay",
+      "solid": "d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,e,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,n,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,s,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w,d,w"
+    },
+    "createaddition:rolling_mill": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "createaddition:rolling_mill",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "d"
+    },
+    "createaddition:seed_oil": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "createaddition:small_light_connector": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "mode": [
+          "none",
+          "passive",
+          "pull",
+          "push"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ],
+        "rotation": [
+          "none",
+          "x_clockwise_180",
+          "x_clockwise_90",
+          "x_counterclockwise_90",
+          "y_clockwise_180",
+          "y_clockwise_90",
+          "y_counterclockwise_90",
+          "z_clockwise_180",
+          "z_clockwise_90",
+          "z_counterclockwise_90"
+        ],
+        "variant": [
+          "default",
+          "girder"
+        ]
+      },
+      "blockEntityId": "createaddition:small_light_connector",
+      "ports": {
+        "energy": "d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,d,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,e,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,n,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,s,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,u,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w,w"
+      }
+    },
+    "createaddition:tesla_coil": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "powered": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "createaddition:tesla_coil",
+      "ports": {
+        "energy": "dnswe,dnswe,dunse,dunse,dunwe,dunwe,duswe,duswe,unswe,unswe,dunsw,dunsw"
+      },
+      "solid": "d,d,e,e,n,n,s,s,u,u,w,w"
+    }
+  }
+}

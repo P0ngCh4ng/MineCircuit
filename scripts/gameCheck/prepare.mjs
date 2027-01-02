@@ -31,7 +31,21 @@ function supplyWater(at, modern, loader) {
 /** 風車の軸受に、次の tick で組み立てさせる（保存した風車を読み直すときと同じ印） */
 const assembleWindmill = (at) => [`data merge block ${at(2, 2, 2)} {QueueAssembly:1b}`]
 
+/**
+ * クリエイティブの電源を置き直す（Forge 1.20.1 の Crafts & Additions）。電源は隣の電気の口を最初の tick に一度だけ覚える。
+ * 隣の蓄電池が組を作ると口が新しくなり、隣のブロックが変わるかワールドを読み直すまで電気を渡さない（CA-CREATIVE）
+ */
+const replaceCreative = (pos) => (at, modern, loader) =>
+  loader === 'forge' ? [`setblock ${at(...pos)} minecraft:air`, `setblock ${at(...pos)} createaddition:creative_energy`] : []
+
 const PREPARE = [
+  [/^el-accumulator-from-down$/, [replaceCreative([4, 3, 4])]],
+  [/^el-accumulator-from-up$/, [replaceCreative([4, 5, 4])]],
+  [/^el-accumulator-from-north$/, [replaceCreative([4, 4, 3])]],
+  [/^el-accumulator-from-south$/, [replaceCreative([4, 4, 5])]],
+  [/^el-accumulator-from-west$/, [replaceCreative([3, 4, 4])]],
+  [/^el-accumulator-from-east$/, [replaceCreative([5, 4, 4])]],
+  [/^el-stack-(2x1x2|3x1x3|2x2x2-missing)$/, [replaceCreative([1, 1, 1])]],
   [/^stress-6-/, [addFuel, replaceEngine([1, 1, 2], 'south'), supplyWater]],
   [/^power-2-boiler-working$|^power-3-/, [replaceEngine([2, 1, 1], 'east'), supplyWater]],
   [/^power-2-boiler-no-water$/, [replaceEngine([2, 1, 1], 'east')]],

@@ -15,6 +15,7 @@ import { createInterface } from 'node:readline'
 import { unzipSync } from 'fflate'
 import { readRecipeList } from './recipeList.mjs'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -84,6 +85,7 @@ const KINDS = {
 }
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 const packs = join(server, WORLD, 'datapacks')
 cpSync(data.datapacks, packs, { recursive: true })
 const own = join(packs, 'zz-check')

@@ -8,11 +8,13 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const server = resolve(process.argv[2] ?? '.')
 const WORLD = 'minecircuit-grapes'
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 writeFileSync(
   join(server, 'server.properties'),
   [`level-name=${WORLD}`, 'level-type=flat', 'generator-settings={"layers":[],"biome":"minecraft:the_void"}', 'generate-structures=false', 'spawn-monsters=false', 'online-mode=false', 'server-ip=127.0.0.1', `server-port=${process.env.GAME_PORT ?? 25565}`, 'max-tick-time=-1', 'gamemode=survival'].join('\n') + '\n',

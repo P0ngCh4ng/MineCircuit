@@ -9,6 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, rigsArg, reportArg, roundsArg = '10'] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -33,6 +34,7 @@ const at = (r, pos) => pos.map((v, k) => v + r.origin[k]).join(' ')
 const run = (r, cmd) => `execute in ${r.dimension} run ${cmd}`
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 const pack = join(server, WORLD, 'datapacks', 'rigs')
 mkdirSync(join(pack, 'data', 'rigs', 'structures'), { recursive: true })
 writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: 9, description: 'MineCircuit' } }))

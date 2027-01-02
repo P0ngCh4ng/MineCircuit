@@ -62,6 +62,8 @@ export interface ProcessingRecipe {
   readonly machine?: MachineRecipe
   /** 1回に使う電気（Crafts & Additions の `charging` の `energy`）。その種類だけが持つ（#364。AD-CA-CHARGING） */
   readonly energy?: number
+  /** 1 tick に使える電気の上限（Crafts & Additions 1.3.3 からの `charging` の `maxChargeRate`）。書いてあるときだけ持つ（AD-CA-CHARGING） */
+  readonly maxChargeRate?: number
   /** 電気で動く機械のレシピ（TechReborn）だけが持つ。時間は duration、できる物は results（docs/techreborn.md「レシピ」） */
   readonly powered?: PoweredRecipe
   /** 物を溶かす・溶けた液体を混ぜる・型に流すレシピ（Hephaestus）だけが持つ。時間は duration、型からできる物は results（docs/hephaestus.md「レシピ」） */
@@ -84,6 +86,8 @@ export interface ProcessingRecipe {
   readonly drill?: DrillRecipe
   /** 石工工場で作る石のレシピ（Industrial Foregoing）だけが持つ。できる物は results（docs/industrial-foregoing.md「石工工場」） */
   readonly stonework?: StoneworkRecipe
+  /** 左右のブロックから物を作るレシピ（Create Mechanical Extruder）だけが持つ。材料は ingredients と fluidIngredients（docs/create-mechanical-extruder.md） */
+  readonly extruding?: ExtrudingRecipe
   /** 電圧の段のある機械のレシピ（GregTech）だけが持つ。時間は duration（docs/gregtech.md「レシピ」） */
   readonly tiered?: TieredRecipe
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
@@ -92,8 +96,20 @@ export interface ProcessingRecipe {
   readonly wrapper?: Readonly<Record<string, unknown>>
   /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
   readonly otherwise?: ProcessingRecipe
-  /** レシピの JSON の文字。素材をまとめる Mod（Almost Unified）のある Modpack を読むあいだだけ持つ */
+  /** レシピの JSON の文字。素材をまとめる Mod（Almost Unified）か、`recipe.json` を使うスクリプトのある Modpack を読むあいだだけ持つ */
   readonly source?: string
+}
+
+/** 左右のブロックから物を作るレシピの条件（Create Mechanical Extruder。CX-RECIPE-READ） */
+export interface ExtrudingRecipe {
+  /** 真下に置くブロックの ID。null は何でもよい */
+  readonly catalyst: string | null
+  /** 1 つ作るのに押す回数 */
+  readonly bonks: number
+  /** 要る回転数。書いていなければ 0 */
+  readonly minSpeed: number
+  /** 高さとバイオームの条件（書いてあるまま） */
+  readonly world: readonly string[]
 }
 
 /** レーザーの基部で出る物の中身（Industrial Foregoing。IF-RECIPE-READ） */
@@ -327,6 +343,8 @@ export interface CraftingIngredient {
   readonly tags: string[]
   /** 代わりに使える物を足さない（Yttr の `yttr:no_substitution`。TP-RECIPE-SUBSTITUTES）。書いてあるものだけが持つ */
   readonly exact?: true
+  /** 物の NBT の条件（Forge の `forge:nbt` と `forge:partial_nbt`。TP-RECIPE-INGREDIENTS。#494）。partial は、書いた項目だけを比べる */
+  readonly nbt?: { readonly snbt: string; readonly partial: boolean }
 }
 
 /** 作業台などのレシピの材料の並び（docs/create-throughput.md `TP-RECIPE-CRAFTING`） */
@@ -659,7 +677,9 @@ export function readIngredient(value: unknown): CraftingIngredient | null {
   const tags = new Set<string>()
   collectIngredients(value, items, tags)
   const exact = isObject(value) && value['yttr:no_substitution'] === true
-  return items.size + tags.size > 0 ? { items: [...items], tags: [...tags], ...(exact ? { exact } : {}) } : null
+  const wanted = isObject(value) && (value.type === 'forge:nbt' || value.type === 'forge:partial_nbt') ? resultNbt(value, true) : null
+  const nbt = wanted ? { nbt: { snbt: wanted.snbt, partial: (value as Record<string, unknown>).type === 'forge:partial_nbt' } } : {}
+  return items.size + tags.size > 0 ? { items: [...items], tags: [...tags], ...(exact ? { exact } : {}), ...nbt } : null
 }
 
 /**
@@ -840,6 +860,8 @@ export function collectIngredients(value: unknown, items: Set<string>, tags: Set
     return
   }
   if (typeof value.item === 'string') items.add(withDefaultNamespace(value.item))
+  // `forge:partial_nbt` は、物を並べて書ける。NBT の条件は readIngredient が読む
+  if (value.type === 'forge:partial_nbt') collectIngredients(value.items, items, tags)
   if (typeof value.tag === 'string') tags.add(BLOCK_TAG_TYPES.has(value.type) ? `${BLOCK_TAG_PREFIX}${value.tag}` : value.tag)
 }
 

@@ -43,7 +43,7 @@
 | 物の流れと処理時間（TP） | 141 | 141 | 0 | 0 | 40 |
 | 設計図の回転と反転（TF） | 19 | 19 | 0 | 0 | 6 |
 | 置き方（PL） | 15 | 15 | 0 | 0 | 6 |
-| アドオンと Custom Machinery（CA・AD・CM） | 64 | 64 | 0 | 0 | 1 |
+| アドオンと Custom Machinery（CA・AD・CM） | 87 | 87 | 0 | 0 | 1 |
 | AE2（AE） | 32 | 32 | 0 | 0 | 3 |
 | TechReborn（TR） | 41 | 41 | 0 | 0 | 0 |
 | Astral Generators（AG） | 14 | 14 | 0 | 0 | 0 |
@@ -52,17 +52,18 @@
 | Extended Drawers（ED） | 14 | 14 | 0 | 0 | 0 |
 | 入れ物の Mod（CT） | 22 | 22 | 0 | 0 | 0 |
 | 溶岩が固まる所（CG） | 11 | 11 | 0 | 0 | 0 |
-| Farmer's Delight（FD） | 16 | 16 | 0 | 0 | 0 |
+| Farmer's Delight（FD） | 17 | 17 | 0 | 0 | 0 |
 | Astral Additions（AA） | 11 | 11 | 0 | 0 | 0 |
 | Yttr（YT） | 33 | 33 | 0 | 0 | 0 |
 | Ad Astra（AS） | 29 | 29 | 0 | 0 | 0 |
 | Cooking for Blockheads（CB） | 12 | 12 | 0 | 0 | 0 |
 | Vinery（VN） | 22 | 22 | 0 | 0 | 0 |
 | Mekanism（MK） | 87 | 87 | 0 | 0 | 0 |
+| Create Mechanical Extruder（CX） | 13 | 13 | 0 | 0 | 0 |
 | Powah（PW） | 34 | 34 | 0 | 0 | 0 |
 | Industrial Foregoing（IF） | 62 | 62 | 0 | 0 | 0 |
 | GregTech（GT） | 50 | 50 | 0 | 0 | 0 |
-| 合計 | 855 | 855 | 0 | 0 | 57 |
+| 合計 | 892 | 892 | 0 | 0 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -241,10 +242,13 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ3> <
 
 - AE2 15.4.12（Forge 1.20.1）は、チャンネルと電力の計算を画面なしのサーバーで比べ、違いは 0 個。利用者のゲームでは、まだ確かめていない（[ae2.md](ae2.md)「Forge 1.20.1 の結果」）。
 - Mekanism（Forge 1.20.1）は、電気と、物・気体・液体を作る機械と、液体と気体の管と、物の輸送管と、熱と、誘導マトリクス・ダイナミックタンク・蒸発塔・ボイラー・蒸気タービン・核分裂炉・核融合炉・SPSだけを計算する（[mekanism.md](mekanism.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
+- Create: Connected（Forge 1.20.1）は、サーバーでは合った（[create-connected.md](create-connected.md)）。利用者のゲームではまだ見ていない（2027-01-02）。
+- Create Mechanical Extruder（Forge 1.20.1）は、サーバーでは合った（[create-mechanical-extruder.md](create-mechanical-extruder.md)）。利用者のゲームではまだ見ていない（2027-01-02）。
 - Powah（Forge 1.20.1）は、電気とエナジャイジングオーブだけを計算する（[powah.md](powah.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Industrial Foregoing（Forge 1.20.1）は、機械と発電機とレーザードリルを計算する。コンベヤなどの物の流れは計算しない（[industrial-foregoing.md](industrial-foregoing.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - GregTech CEu Modern 7.5.3（Forge 1.20.1）は、電気と、1 ブロックの機械と、蒸気のボイラーと機械と、液体のパイプだけを計算する（[gregtech.md](gregtech.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Create 6.0（ATM10）は、規則と設計図と、ブロックの全部の状態をゲームと比べて合った。完了とするかは、まだ決めていない。
+- Crafts & Additions 1.3.3（Forge 1.20.1）は、サーバーでは合った（[createaddition-power.md](createaddition-power.md)・[create-addons.md](create-addons.md)）。利用者のゲームではまだ見ていない（2027-01-02）。
 - Crafts & Additions の 1.21.1 の版（ATM10）は、一部だけを計算する（[create-addons.md](create-addons.md) の `AD-CA-VERSION`）。まだ完了にしていない。
 
 ## 「網羅した」の意味
@@ -404,6 +408,7 @@ TypeScript の構文木を読んで次を調べる。
 | Packages | [quat1024/packages](https://github.com/quat1024/packages) の `1.18.2` ブランチ | commit `0d3e8c4`（3.4.0.1） |
 | Project Table Refabricated | [Erdragh/ProjectTableRefabricated](https://github.com/Erdragh/ProjectTableRefabricated) のタグ `1.0.3-build.100+mc1.18.2` | 1.0.3 |
 | CobbleGen | [null2264/CobbleGen](https://github.com/null2264/CobbleGen) のタグ `v5.3.4` | commit `98738ac` |
+| Farmer's Delight（Forge） | [vectorwing/FarmersDelight](https://github.com/vectorwing/FarmersDelight) のブランチ `1.20` | commit `e854d56d`（1.3.4。1.3.2 から変わったコードは `ModBlocks.java` だけで、計算に関係しない。MIT） |
 | Farmer's Delight | [newhoryzon/farmers-delight-fabric](https://github.com/newhoryzon/farmers-delight-fabric) のタグ `1.18.2-1.2.5` | commit `241b8f4` |
 | More Fluid Cans | [MikoTheBoi/morefluidcans](https://github.com/MikoTheBoi/morefluidcans) | commit `e9b6d5c`（1.0.2） |
 | Astral Additions | [ethanicusss/AstralAdditions](https://github.com/ethanicusss/AstralAdditions) | commit `cdde321`（1.5.3。CC0-1.0） |
@@ -415,6 +420,9 @@ TypeScript の構文木を読んで次を調べる。
 | Cooking for Blockheads | [TwelveIterationMods/CookingForBlockheads](https://github.com/TwelveIterationMods/CookingForBlockheads) の `1.18.x` | commit `43ece2b`（12.2.2。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | Vinery | [Let-s-Do-Collection/Vinery](https://github.com/Let-s-Do-Collection/Vinery) の `1.19.2` の履歴 | commit `95be6f12`（1.1.4。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | Mekanism・Mekanism Generators | [mekanism/Mekanism](https://github.com/mekanism/Mekanism) の `1.20.x` ブランチ | 10.4.16（MIT） |
+| Create Crafts & Additions | [mrh0/createaddition](https://github.com/mrh0/createaddition) | commit `42b6f2d`（1.3.3。Forge 1.20.1。MIT） |
+| Create: Connected | [hlysine/create_connected](https://github.com/hlysine/create_connected) | commit `868374d`（1.2.2。AGPL v3.0） |
+| Create Mechanical Extruder | [oierbravo/create-mechanical-extruder](https://github.com/oierbravo/create-mechanical-extruder) の枝 `mc1.20.1/dev` | commit `073408c`（1.6.11。LGPL v3.0） |
 | Powah | [Technici4n/Powah](https://github.com/Technici4n/Powah) のタグ `v5.0.11` | 5.0.11（`b7343d0`。LGPL v3.0） |
 | Industrial Foregoing | [InnovativeOnlineIndustries/Industrial-Foregoing](https://github.com/InnovativeOnlineIndustries/Industrial-Foregoing) の枝 `release-1.20` | 3.5.28（`87708b8`。MIT License） |
 | Titanium | [InnovativeOnlineIndustries/Titanium](https://github.com/InnovativeOnlineIndustries/Titanium) の枝 `1.20` | 3.8.37（`a1a3166`。LGPL v3.0） |
@@ -434,7 +442,7 @@ TypeScript の構文木を読んで次を調べる。
 | Sense（Astral Generators が使う） | [tobynguyen27/sense](https://github.com/tobynguyen27/sense) の `legacy` ブランチ | commit `c5a9631` |
 | Minecraft・NeoForge・Fabric API | 利用者の PC の jar（Modpack のフォルダ）のクラスファイルとデータ | Minecraft 1.18.2・1.21.1、NeoForge 21.1、Fabric API 1.6.4 |
 
-- **新しいソースを取り寄せる前に、利用者に確かめる。** 何を、どこから取るかを伝えてから取る。Create Crafts & Additions のソースは取り寄せていない（電力の規則はソースと照合していない。createaddition-power.md）。
+- **新しいソースを取り寄せる前に、利用者に確かめる。** 何を、どこから取るかを伝えてから取る。
 - **取り寄せたソースは読むだけにする。** ビルドも実行もしない。zip は空のフォルダに1つずつ展開し、読むためのスクリプトは別のフォルダに置く。
 - jar のクラスファイルは `javap` で読む。jar も、そこから書き出したものも、リポジトリに入れない。
 - **読んだコードを写さない。** 規則を書類に書き、書類から自分で組む。手順・変数の名前・関数の分け方をなぞらない。とくに MIT でないもの（JDK・KubeJS・Custom Machinery・Estrogen・Copycats+・Minecraft 本体）は、書いたあとに見比べる。

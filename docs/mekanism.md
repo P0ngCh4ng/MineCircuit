@@ -116,6 +116,7 @@ Mekanism と Mekanism Generators 10.4.16（Forge 1.20.1）の、電気と、物�
 
 - `MK-FLUX-READ` 読む種類は `separating`・`chemical_infusing`・`pigment_mixing`・`washing`・`centrifuging`・`activating`・`oxidizing`・`pigment_extracting`・`dissolution`・`crystallizing`・`painting`・`reaction`・`nucleosynthesizing`・`rotary`。塗装の材料は、`forge:difference`（ある物の中から、ほかの物を除く）も読む。
 - `MK-FOOD` 栄養液化機は、食べ物 1 個から、栄養の値 × 50 mB の栄養ペーストを作る。レシピのファイルはない。栄養の値もファイルから分からないので、本体の食べ物 40 種類の値を表で持つ（`mkFoods.ts`）。ほかの Mod の食べ物は計算しない。注意に出す。ケーキは入らない。
+- `MK-FOOD-SCRIPT` KubeJS の起動のスクリプトは、食べ物の栄養の値を変えられる（`food.nutrition = …`）。起動のスクリプトは動かさないので、変えた値は分からない。その書き方があれば、本体の値で計算し、仮定に載せる。Desolate Planet 1.8.6.0 は、食べ物の値を半分にしている。
 - `MK-FLUX-PICK` 全部の材料の種類と量が合うレシピで動く。化学注入器と顔料混合機は、左右のどちらに入れてもよい。回転式凝縮機は、生データの `mode` が 1 なら液体を気体に、0 なら気体を液体にする。液体のタグの中身が分からないときは、同じ名前の液体が入るとみなす。
 - `MK-FLUX-ROOM` できる物・気体・液体の 1 回分が、出口に全部入らないと止まる。違う種類が入っていても止まる。
 - `MK-FLUX-DUMP` 電気分解装置の `dumpLeft`・`dumpRight` は、0 が捨てない、1 があふれた分だけ捨てる、2 が全部捨てる。1 か 2 の出口は詰まらない。両方が 1 のときは、両方が容量の 9 割（設定の `dumpExcessKeepRatio`）に届くと止まる。

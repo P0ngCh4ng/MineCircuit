@@ -9,6 +9,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg] = process.argv.slice(2)
 if (!serverArg) {
@@ -27,6 +28,7 @@ if (!existsSync(join(server, 'eula.txt'))) {
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 writeFileSync(
   join(server, 'server.properties'),
   [

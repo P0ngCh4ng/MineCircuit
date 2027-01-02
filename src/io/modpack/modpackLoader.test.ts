@@ -480,6 +480,20 @@ describe('ModpackLoader（KubeJS のスクリプトを動かす。#145）', () =
     expect(book.scripts).toMatchObject({ files: 2, added: 1, removed: 1, replaced: 0, errors: [], failed: null })
   })
 
+  it('[TP-KJS-FOR-EACH] recipe.json を使うスクリプトがあれば、読み方の表にある種類のレシピの JSON も渡す（#494）', async () => {
+    const { inlineScriptRunner } = await import('./kubejsScripts/runScripts')
+    const load = async (body: string) => {
+      const source = new MemoryFileSource([
+        ['mods/create.jar', createJar()],
+        ['kubejs/server_scripts/a.js', strToU8(`onEvent('recipes', (e) => { e.forEachRecipe({ id: 'create:milling/wheat' }, (r) => { ${body} }) })`)],
+      ])
+      return (await new ModpackLoader(source, { scripts: inlineScriptRunner }).load()).recipeBook()
+    }
+    const book = await load("if (!r.json.toString().includes('create:milling')) throw new Error('JSON が違う')")
+    expect(book.scripts).toMatchObject({ errors: [], unsupported: [] })
+    expect(book.recipes.every((r) => r.source === undefined)).toBe(true)
+  })
+
   it('[TP-KJS-FOR-EACH][TP-RECIPE-SOURCES] forEachRecipe を使うスクリプトがあれば、読み方の表にない種類のレシピも渡す。後のファイルと条件に従う', async () => {
     const { inlineScriptRunner } = await import('./kubejsScripts/runScripts')
     const json = (type: string, more = {}) => JSON.stringify({ type, ...more })

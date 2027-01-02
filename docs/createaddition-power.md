@@ -10,12 +10,13 @@ Create Crafts & Additions（namespace `createaddition`。以下 C&A）の電力�
 | --- | --- | --- | --- |
 | ATM10 | NeoForge 1.21.1 | 1.7.2 | 手元の ATM10 の `mods/createaddition-1.7.2.jar`（`META-INF/neoforge.mods.toml` の `version = "1.7.2"`） |
 | Create Astral | Fabric 1.18.2 | 20230704a | 手元の Create Astral の `mods/createaddition-fabric-1.18.2-20230704a.jar`（`fabric.mod.json` の `version`） |
+| Desolate Planet 1.8.6.0 | Forge 1.20.1 | 1.3.3 | 公式のソース（[mrh0/createaddition](https://github.com/mrh0/createaddition) の `42b6f2d`。MIT。リポジトリの外に置き、読むだけ。#494） |
 
-- どちらも jar のクラスファイルを `javap -c` で読み、定数と分岐を確かめた（2026-11-28）。ソースのリポジトリ（[mrh0/createaddition](https://github.com/mrh0/createaddition)）は取得していない。
+- 1.7.2 と Fabric 版は、jar のクラスファイルを `javap -c` で読み、定数と分岐を確かめた（2026-11-28）。
 - C&A のコードは MIT License（`neoforge.mods.toml`・`fabric.mod.json` の `license`）。数値はコードの中の定数なので、README の注記に出典を書いて内蔵する。テクスチャ・モデルなどの assets は使わない。
 - 以下、クラス名は `com/mrh0/createaddition/` からの相対で書く。1.7.2 のクラス名（`…BlockEntity`）で書き、Fabric 版（`…TileEntity`）で違うところは「バージョンの違い」に書く。
 
-**規則 ID。** 規則ごとに `CA-` で始まる ID を付ける。テストの名前に `[CA-…]` の形で入れる。規則の一覧にも入れる（#286。Mod ごとに分けて `tests/verification/createAdditionRules.ts`。`tests/verification/rules.test.ts` が Create の一覧と一緒に調べる）。C&A のソースはまだ読んでいないので、どの規則もソースとの照合（A）はない。固定のテスト（B）と、画面なしのサーバーで比べたもの（D。#376・#237）だけ。比べ方と結果は [create-verification.md](create-verification.md)「電気をゲームと比べる」。出典は jar のクラス名か、このアプリが決めたものかを書く。
+**規則 ID。** 規則ごとに `CA-` で始まる ID を付ける。テストの名前に `[CA-…]` の形で入れる。規則の一覧にも入れる（#286。Mod ごとに分けて `tests/verification/createAdditionRules.ts`。`tests/verification/rules.test.ts` が Create の一覧と一緒に調べる）。どの規則も、ソースとの照合（A）ではなく、固定のテスト（B）と、画面なしのサーバーで比べたもの（D。#376・#237。1.3.3 は #494）で確かめた。比べ方と結果は [create-verification.md](create-verification.md)「電気をゲームと比べる」。出典は jar のクラス名か、このアプリが決めたものかを書く。
 
 ## 単位
 
@@ -40,11 +41,11 @@ design.md の「値の出どころ」に当てはめる。
 2. なければ `defaultconfigs/createaddition-common.toml`
 3. なければ内蔵の初期値を使い、仮定に載せる
 
-`CA-PROFILE` **版の見分け。** 規則と初期値は版で違うものがある（下の「バージョンの違い」）。Modpack からは C&A の版が分からないので、設計図の Minecraft の版（DataVersion）で選ぶ。2975（1.18.2）以下なら Fabric 1.18.2 版、それより新しければ 1.7.2 とみなし、どちらを選んだかを仮定に載せる。手元の2つの Modpack（Create Astral・ATM10）はこれで正しく分かれる。ほかの版（Forge の 1.18.2〜1.20.1 など）は確かめていない。設定ファイルにある項目は、版によらずその値を使う（Fabric 版の項目名 `connector_max_input`・`wire_length` も読む）。
+`CA-PROFILE` **版の見分け。** 規則と初期値は版で違うものがある（下の「バージョンの違い」）。Modpack からは C&A の版が分からないので、設計図の Minecraft の版（DataVersion）で選ぶ。2975（1.18.2）以下なら Fabric 1.18.2 版、3700（1.20.4）以下なら 1.3.3（1.20.1）、それより新しければ 1.7.2 とみなし、どれを選んだかを仮定に載せる。手元の Modpack（Create Astral・Desolate Planet・ATM10）はこれで正しく分かれる。ほかの版（Forge の 1.18.2・1.19.2 など）は確かめていない。設定ファイルにある項目は、版によらずその値を使う（Fabric 版の項目名 `connector_max_input`・`wire_length` も読む）。
 
 ## 数値の表
 
-設定ファイルの表 `[…]` と項目名。どの版も1つのファイルに入る。
+設定ファイルの表 `[…]` と項目名。どの版も1つのファイルに入る。1.20.1（1.3.3）の初期値は 1.7.2 と同じ。
 
 | 項目 | 表・項目名 | 1.7.2 | Fabric 1.18.2 |
 | --- | --- | --- | --- |
@@ -94,7 +95,7 @@ design.md の「値の出どころ」に当てはめる。
 | 規則 | ブロック | 回転軸 | 軸の口 | 値 |
 | --- | --- | --- | --- | --- |
 | `CA-KIN-MOTOR` | 電気モーター | `facing` の軸 | `facing` の面だけ | 動力源。生む回転数は下、容量は `max_stress / 256` = 64 SU/RPM |
-| `CA-KIN-ALTERNATOR` | 発電機 | `facing` の軸 | 1.7.2 は軸の両側、Fabric は `facing` の面だけ | 消費 `max_stress / 256` = 64 SU/RPM |
+| `CA-KIN-ALTERNATOR` | 発電機 | `facing` の軸 | 1.7.2 は軸の両側、Fabric と 1.20.1 は `facing` の面だけ | 消費 `max_stress / 256` = 64 SU/RPM |
 | `CA-KIN-ROLLING-MILL` | 圧延機 | `facing` の軸 | 軸の両側 | 消費 `rolling_mill_stress`（1.7.2 は 8、Fabric は 16 SU/RPM） |
 
 - `CA-MOTOR-SPEED` **モーターの回転数。** 生データの `ScrollValue`（−256〜256）。生データに `ScrollValue` がなければ 0（ゲームは項目がないと 0 と読む）。生データそのものがなければ、置いたときの初期値の 32。符号は Create のクリエイティブモーターと同じで、`facing` が軸の負の向き（`down`・`north`・`west`）なら逆にする（`GeneratingKineticBlockEntity.convertToDirection`）。
@@ -118,24 +119,24 @@ design.md の「値の出どころ」に当てはめる。
 ### 作る量と使う量
 
 - `CA-ALT-OUTPUT` **発電機の作る量。** `floor(fe_at_max_rpm × |回転数| / 256 × generator_efficiency)` FE/t。回転数は整数に切り捨ててから使う（`AlternatorBlockEntity.getEnergyProductionRate`）。回っていない・過負荷で止まっているなら 0。初期値で 256 RPM なら 360 FE/t、32 RPM なら 45 FE/t。画面なしのサーバー（Fabric 版）で 30〜64 RPM の7通りを測り、隣のモーターに溜まる量が一致した（#376）。
-- `CA-ALT-MIN-SPEED` **発電機が動く回転数。** Fabric 1.18.2 版の発電機は、Create の中速（`create-server.toml` の `kinetics.stats.mediumSpeed`。初期値 30 RPM）より遅いと電気を作らない（`AlternatorBlock.getMinimumRequiredSpeedLevel` が `MEDIUM`）。画面なしのサーバーで、29 RPM では 0、30 RPM では上の式どおりだった。1.7.2 版にはこの条件がなく、16 RPM でも作った（#376）。Create の応力のプラグインが `CalcRotation.tooSlow` で渡す。
+- `CA-ALT-MIN-SPEED` **発電機が動く回転数。** Fabric 1.18.2 版と 1.20.1 の発電機は、Create の中速（`create-server.toml` の `kinetics.stats.mediumSpeed`。初期値 30 RPM）より遅いと電気を作らない（`AlternatorBlock.getMinimumRequiredSpeedLevel` が `MEDIUM`）。画面なしのサーバーで、29 RPM では 0、30 RPM では上の式どおりだった。1.7.2 版にはこの条件がなく、16 RPM でも作った（#376）。Create の応力のプラグインが `CalcRotation.tooSlow` で渡す。
 - `CA-MOTOR-USE` **モーターの使う量。** `max(fe_at_max_rpm × |設定の回転数| / 256, motor_min_consumption)` を整数に切り捨てた FE/t（`ElectricMotorBlockEntity.getEnergyConsumptionRate`）。ネットワークの回転数ではなく、モーターの設定の回転数で決まる。初期値で 32 RPM なら 60 FE/t、256 RPM なら 480 FE/t、4 RPM なら 8 FE/t。設定が 0 RPM か、回っていなければ 0。
 - `CA-LIGHT-USE` **明かり付きの接続。** `small_light_connector_consumption`（1 FE/t）。
-- `CA-CREATIVE` **クリエイティブの電源。** いくらでも出す。
+- `CA-CREATIVE` **クリエイティブの電源。** いくらでも出す。1.20.1 の電源は、隣の電気の口を最初の tick に一度だけ覚える。隣に蓄電池を置いたあとで蓄電池が組を作ると、口が新しくなり、電源は出すのをやめる。隣のブロックが変わるか、電源を置き直すと、また出す（画面なしのサーバーで確かめた。#494）。計算では、いつも出すとする。
 
 ### 電気の通り道
 
 - `CA-ADJ-OUTPUT` **隣へ出す。** 発電機とクリエイティブの電源は、6面の隣のブロックのうち電気を受け取れるものへ、毎 tick 出す（`AlternatorBlockEntity.tick`。発電機は1つの面あたり `generator_max_output` まで）。モーター・蓄電池は、どの面からでも受け取る。接続が受け取るかは `CA-CONNECTOR-SIDE`・`CA-CONNECTOR-MODE`。
-- `CA-CONNECTOR-SIDE` **接続が付いているブロック。** 接続は `facing` の向きの隣のブロック（`pos + facing`）と電気をやりとりする（`AbstractConnectorBlockEntity.updateExternalEnergyStorage`）。1.7.2 の `pull` の接続は、付いていない面でも、隣の発電機・クリエイティブの電源・蓄電池が自分から出した電気を受け取る。Fabric 版は受け取らない。
+- `CA-CONNECTOR-SIDE` **接続が付いているブロック。** 接続は `facing` の向きの隣のブロック（`pos + facing`）と電気をやりとりする（`AbstractConnectorBlockEntity.updateExternalEnergyStorage`）。1.7.2 の `pull` の接続は、付いていない面でも、隣の発電機・クリエイティブの電源・蓄電池が自分から出した電気を受け取る。Fabric 版と 1.20.1 は受け取らない。
 - `CA-CONNECTOR-MODE` **接続の向き。** `mode` が `pull` なら付いているブロックから電線へ取り込み（1 tick に入力の上限まで）、`push` なら電線から付いているブロックへ出す（出力の上限まで）。`none` ならやりとりしない（`AbstractConnectorBlockEntity.networkTick`）。
-  - `passive` は Fabric 版だけで働く。自分からは動かず、隣が出した電気だけを受け取る：発電機・クリエイティブの電源からは取り込み、蓄電池からは取り込まない。付いているブロックがモーター・蓄電池なら、`push` と同じに電線から出す。1.7.2 には `passive` がなく、設計図にあれば `none` とみなす。
+  - `passive` は Fabric 版だけで働く。自分からは動かず、隣が出した電気だけを受け取る：発電機・クリエイティブの電源からは取り込み、蓄電池からは取り込まない。付いているブロックがモーター・蓄電池なら、`push` と同じに電線から出す。1.7.2 と 1.20.1 の `passive` の接続は電気を通さないので、`none` とみなす。
 - `CA-CONNECTOR-PAIR` **接続から接続へ。** 接続が、別の接続に付いているとき（`facing` の隣が接続のとき）も電気が通る。
   - Fabric 版：互いに向かい合っていて、出す側が `push`・`passive`、受ける側が `pull`・`passive` のとき。
-  - 1.7.2：`push` の接続が `pull` の接続に付いているか、`pull` の接続が `push` の接続に付いているとき。相手の `facing` は問わない。`pull` のほうだけが付いているときは、使う量が相手の電線の網に伝わらず、網がためておける分（網の接続1つにつき 10 FE/t）までしか通らない。
+  - 1.7.2 と 1.20.1：`push` の接続が `pull` の接続に付いているか、`pull` の接続が `push` の接続に付いているとき。1.7.2 は相手の `facing` を問わない。1.20.1 は、互いに向かい合っているときだけ。`pull` のほうだけが付いているときは、使う量が相手の電線の網に伝わらず、網がためておける分（網の接続1つにつき 10 FE/t）までしか通らない。
 - `CA-WIRE-NODES` **電線。** 接続の生データの `nodes` に、電線1本につき1つの項目がある：`id`（この接続の口の番号）・`other`（相手の口の番号）・`type`（電線の種類。0 銅・1 金・2 エレクトラム・3 飾り）・`x`・`y`・`z`（相手の接続の位置。**この接続からの相対位置**）。相手が設計図の範囲の外なら、その電線は計算に入れず、警告に出す。相手の位置に接続がないときも警告。
-- `CA-WIRE-MUTUAL` **両端の電線。** ゲームは電線を張ると、両方の接続の `nodes` に書く。片方にしかない電線は、版で扱いが違う。Fabric 版は、片方にあれば電気が通る。1.7.2 は、相手の `nodes` に、こちらを指し、口の番号（`id` と `other`）も合う項目がなければ通らない。通らない電線は計算に入れず、警告に出す。
+- `CA-WIRE-MUTUAL` **両端の電線。** ゲームは電線を張ると、両方の接続の `nodes` に書く。片方にしかない電線は、版で扱いが違う。Fabric 版と 1.20.1 は、片方にあれば電気が通る。1.7.2 は、相手の `nodes` に、こちらを指し、口の番号（`id` と `other`）も合う項目がなければ通らない。通らない電線は計算に入れず、警告に出す。
 - `CA-WIRE-LENGTH` **電線の長さ。** 2つの接続の位置の距離の2乗が、2つの接続の長さの上限の小さいほうの2乗を超える電線は、ゲームでは張れない（`IWireNode.connect` の `LONG`）。設計図にあればエラーに出す。設計図を読み込んで置いたときは、長すぎる電線でも電気は通るので、電気の計算には入れる。
-- `CA-WIRE-LARGE` **大きい接続どうし。** 大きい接続どうしを銅の電線・飾りの電線でつなぐことはできない（`REQUIRES_HIGH_CURRENT`）。設計図にあればエラーに出す。これも、置いてしまえば電気は通るので、電気の計算には入れる。
+- `CA-WIRE-LARGE` **大きい接続どうし。** 大きい接続どうしを銅の電線でつなぐことはできない（`REQUIRES_HIGH_CURRENT`）。1.7.2 は、飾りの電線でもつなげない。設計図にあればエラーに出す。これも、置いてしまえば電気は通るので、電気の計算には入れる。
 - `CA-ACC-FORM` **蓄電池の組。** 並んだ `modular_accumulator` は、ゲームが置いたときに1つの組にまとめる（`CAConnectivityHandler`）。底は正方形で幅 3 まで、高さ 5 まで。1つの角から、入る数が一番多い幅で作り、組に入らなかった蓄電池は別の組になる。組の中は、どのブロックからも電気を出し入れできる。計算では、生データの `Controller` を見ずに組を作り直し、仮定に載せる。
 - `CA-ACC-OUTPUT` **蓄電池から隣へ出す。** 蓄電池は、組の一番上の段の上と、一番下の段の下の隣へ、自分から電気を出す（`accumulator_max_output` まで）。横へは出さない。`top`・`bottom` は、ゲームが組を作るときに書き直すので、設計図の値を使わない。
 - `CA-NET-GROUP` **ネットワーク。** 電気の道（`CA-ADJ-OUTPUT`・`CA-CONNECTOR-…`・`CA-WIRE-…`・`CA-ACC-…`）でつながったブロックを1つの電力のネットワークにする。道には向きがあるので、同じネットワークでも電気が届くとは限らない（`CA-FLOW`）。
@@ -211,6 +212,16 @@ design.md の「値の出どころ」に当てはめる。
 | 圧延機の応力 | 8 SU/RPM | 16 SU/RPM |
 | 電線の網の中の蓄え | ネットワークごとに 80,000 FE（`connector_network_internal_buffer`）。計算では、`CA-CONNECTOR-PAIR` の引き出す側にだけ使う | なし |
 | 小さい接続の上限・電線の長さ | 1000 FE/t・16 | 5000 FE/t・12 |
+
+1.20.1（1.3.3）は、次のほかは 1.7.2 と同じ。
+
+- 接続は、付いている面だけで電気をやりとりする（`CA-CONNECTOR-SIDE`・`CA-CONNECTOR-PAIR`）
+- 片方の `nodes` にだけある電線も通る（`CA-WIRE-MUTUAL`）
+- 大きい接続どうしを、飾りの電線でつなげる（`CA-WIRE-LARGE`）
+- 発電機の軸の口は `facing` の面だけで、中速より遅いと電気を作らない（`CA-ALT-MIN-SPEED`）
+- サーボモーター（`servo_motor`）と電動ポンプ（`electric_pump`）がない
+
+Forge 1.20.1 のサーバーで、電気の試験台 456 個と、上限を変えた設定の 36 個、電線の置き方 1,008 通りを比べ、違いは 0 個だった（#494）。
 
 計算は `CA-PROFILE` で選んだ版の値を使う。
 

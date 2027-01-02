@@ -56,6 +56,7 @@ export async function runIndustrialForegoing(bp: Blueprint, ctx: CalcContext): P
   const e = evaluateIf({ bp, values, book, mode: ctx.mode ?? 'saved', log }, made)
   for (const d of e.devices) {
     if (d.plan?.idle === 'noBook') log.add('Modpack のレシピがないので、この機械が動くかは分からない', d.pos)
+    if (book?.itemChanges?.foods && d.make > 0 && bp.get(d.pos)!.id.path === 'mycelial_culinary') log.add('KubeJS の起動のスクリプトが、食べ物の栄養の値を変えている。変えた値は分からないので、Minecraft 本体の値で発電の量を出した', d.pos)
     if (d.plan?.uncertain) log.add('材料に合うレシピが2つ以上あり、ゲームがどれを使うか分からない。1 つを選んだ', d.pos)
   }
   const links = new Map([...e.devices, ...e.bases].map((d) => [key(d.pos), linksOf(bp, d.pos, bp.get(d.pos)!)]))

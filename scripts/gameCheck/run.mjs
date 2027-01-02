@@ -16,6 +16,7 @@ import { createInterface } from 'node:readline'
 import { compareFlow, compareItems, compareLoaded, compareMotors, compareRig, compareWater, countsIn, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 import { prepareCommands } from './prepare.mjs'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -54,8 +55,8 @@ const LOADED = [-2, -1, 0, 1, 2].flatMap((dx) => [-2, -1, 0, 1, 2].map((dz) => [
 /** 物を流し続ける設計図（factoryRigs.ts）で、数え始めるまでに流す秒数と、数える秒数 */
 const FLOW_WARM_SECONDS = Number(process.env.FLOW_WARM_SECONDS ?? 240)
 const FLOW_SECONDS = Number(process.env.FLOW_SECONDS ?? 240)
-/** 物を流す間に、燃料を足して途中の値を読む間隔（秒） */
-const FLOW_STEP = 60
+/** 物を流す間に、物と燃料を足して途中の値を読む間隔（秒）。速い流れは短くする（1回に足すのは、チェスト1つ分の 1,728 個） */
+const FLOW_STEP = Number(process.env.FLOW_STEP ?? 60)
 /** 止めるまでの時間。ほかのサーバーと同時に動かすときは、GAME_TIMEOUT_SCALE で延ばす */
 const TIMEOUT_MS = (540_000 + (rigs.some((r) => r.flow) ? (FLOW_WARM_SECONDS + FLOW_SECONDS) * 2000 : 0)) * Number(process.env.GAME_TIMEOUT_SCALE ?? 1)
 /** 電気モーターが回っているかを数える tick 数 */
@@ -63,6 +64,7 @@ const MOTOR_TICKS = 400
 
 // ワールドは毎回作り直す（前の回の結果を残さない）。何もない平らなワールドで、生き物も天気も動かさない
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 const pack = join(server, WORLD, 'datapacks', 'rigs')
 // 試験台だけのレシピ（createTestRigsExport.test.ts が書き出す）
 const rigPacks = join(rigsDir, 'saves', 'check', 'datapacks')

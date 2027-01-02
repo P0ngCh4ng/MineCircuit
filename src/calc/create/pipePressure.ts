@@ -392,7 +392,9 @@ function basinUse(bp: Blueprint, pos: Vec3): MachineUse {
 
 /** 液体タンクの組（生データの `Controller` が同じ、隣り合う同じタンク。TP-PUMP-SHARE の 4） */
 export function tankGroup(bp: Blueprint, pos: Vec3): Vec3[] {
-  const id = bp.get(pos)!.id.toString()
+  // 横置きのタンク（AD-TANK）は、Create のタンクとは組にならない
+  const kind = (p: Vec3): string => `${bp.get(p)?.id.toString()}|${addonView(bp)?.tankAt(p) ? 'addon' : ''}`
+  const id = kind(pos)
   const controller = (p: Vec3): string | null => {
     const be = bp.blockEntityAt(p)
     const c = nbtPos(be, 'Controller')
@@ -404,7 +406,7 @@ export function tankGroup(bp: Blueprint, pos: Vec3): Vec3[] {
   for (let i = 0; i < members.length; i++) {
     for (const d of DIRECTIONS) {
       const p = addVec3(members[i]!, directionVector(d))
-      if (seen.has(key(p)) || bp.get(p)?.id.toString() !== id || controller(p) !== mine) continue
+      if (seen.has(key(p)) || kind(p) !== id || controller(p) !== mine) continue
       seen.add(key(p))
       members.push(p)
     }

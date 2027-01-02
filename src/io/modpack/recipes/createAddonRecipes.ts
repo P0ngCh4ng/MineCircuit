@@ -55,7 +55,8 @@ export const CREATE_ADDITION_RECIPES: RecipeFormat = {
       return { ...base, items: [], tags: [], duration: positive(data.burnTime), results: [], ...fluidInputs(data.input), heat }
     }
     const recipe = { ...base, ...itemInputs(data.input), duration: 0, results: readResults([data.result]) }
-    return type === 'charging' ? { ...recipe, energy: positive(data.energy) } : recipe
+    if (type !== 'charging') return recipe
+    return { ...recipe, energy: positive(data.energy), ...(typeof data.maxChargeRate === 'number' ? { maxChargeRate: data.maxChargeRate } : {}) }
   },
 }
 

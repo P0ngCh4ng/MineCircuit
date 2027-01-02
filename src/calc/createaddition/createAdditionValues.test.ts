@@ -11,9 +11,12 @@ const NEW = blueprintFixture().dataVersion(3955).place([0, 0, 0], 'createadditio
 const OLD = blueprintFixture().dataVersion(2975).place([0, 0, 0], 'createaddition:alternator', { facing: 'east' }).toBlueprint()
 
 describe('Crafts & Additions の定数', () => {
-  it('[CA-PROFILE] 1.18.2 までの設計図は Fabric 1.18.2 版、それより新しいものは 1.7.2 の初期値', () => {
+  it('[CA-PROFILE] 1.18.2 までの設計図は Fabric 1.18.2 版、1.20.4 までは 1.3.3、それより新しいものは 1.7.2 の初期値', () => {
     expect(caProfile(OLD)).toBe('fabric-1.18')
     expect(caProfile(NEW)).toBe('1.7')
+    expect(caProfile(blueprintFixture().dataVersion(3465).toBlueprint())).toBe('1.20.1')
+    const forge = new CaValues('1.20.1', null, null)
+    expect([forge.value('rollingMillStress'), forge.value('smallConnectorMaxInput'), forge.value('rollingMillDuration')]).toEqual([8, 1000, 120])
     const fabric = new CaValues('fabric-1.18', null, null)
     const v17 = new CaValues('1.7', null, null)
     expect([fabric.value('rollingMillStress'), fabric.value('smallConnectorMaxInput'), fabric.value('smallConnectorWireLength')]).toEqual([16, 5000, 12])

@@ -12,6 +12,7 @@ import { blueprintFixture, state } from '../fixtures/blueprintFixture'
 const OUT = process.env.MINECIRCUIT_WIRES_OUT ?? ''
 const VERSIONS = [
   { name: 'fabric-1.18', dataVersion: 2975, connectors: ['connector'], spools: ['copper', 'gold', 'festive'] },
+  { name: '1.20.1', dataVersion: 3465, connectors: ['connector', 'small_light_connector', 'large_connector'], spools: ['copper', 'gold', 'electrum', 'festive'] },
   { name: '1.7', dataVersion: 3955, connectors: ['connector', 'small_light_connector', 'large_connector'], spools: ['copper', 'gold', 'electrum', 'festive'] },
 ] as const
 /** 生データの電線の種類 */

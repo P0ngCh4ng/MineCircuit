@@ -32,6 +32,11 @@ export class ScriptItem {
     })
   }
 
+  /** `Item.of(id, NBT)` の NBT。`.weakNBT()`・`.strongNBT()` のあとだけ、材料の条件になる */
+  nbtValue: unknown = undefined
+  /** NBT の条件の種類 */
+  nbtType: 'forge:nbt' | 'forge:partial_nbt' | null = null
+
   withChance(...args: unknown[]): ScriptItem {
     if (this.noChance) throw new Error(KUBEJS_2101_NO_CHANCE)
     const chance = rhinoDouble(args, '.withChance')
@@ -39,12 +44,16 @@ export class ScriptItem {
   }
 
   withCount(...args: unknown[]): ScriptItem {
-    return new ScriptItem(this.id, positiveInt(rhinoInt(args, '.withCount')) ?? 1, this.chance, this.noChance)
+    const made = new ScriptItem(this.id, positiveInt(rhinoInt(args, '.withCount')) ?? 1, this.chance, this.noChance)
+    made.nbtValue = this.nbtValue
+    return made
   }
 
   /** 1.18 の KubeJS の別名 */
-  withNBT(): ScriptItem {
-    return this
+  withNBT(tag?: unknown): ScriptItem {
+    const made = new ScriptItem(this.id, this.count, this.chance, this.noChance)
+    made.nbtValue = tag
+    return made
   }
 
   withName(): ScriptItem {
@@ -53,15 +62,17 @@ export class ScriptItem {
 
   /** KubeJS 6 の `.weakNBT()`・`.strongNBT()`。その物だけを受け付ける材料になり、物の一覧を読める（#494） */
   weakNBT(): ScriptItem {
-    return this.asIngredient()
+    return this.asIngredient('forge:partial_nbt')
   }
 
   strongNBT(): ScriptItem {
-    return this.asIngredient()
+    return this.asIngredient('forge:nbt')
   }
 
-  private asIngredient(): ScriptItem {
+  private asIngredient(type: 'forge:nbt' | 'forge:partial_nbt'): ScriptItem {
     const made = new ScriptItem(this.id, this.count, this.chance, this.noChance)
+    made.nbtValue = this.nbtValue
+    if (made.nbtValue !== undefined) made.nbtType = type
     const ids = () => [this.id]
     const stacks = () => [this]
     return Object.defineProperties(made, { getItemIds: { value: ids }, itemIds: { get: ids }, getStacks: { value: stacks }, stacks: { get: stacks } })
@@ -167,11 +178,16 @@ export function parseItemString(text: string): ScriptItem | null {
   return new ScriptItem(withNamespace(t))
 }
 
-/** `Item.of(id, count?)`。読めなければ空気 */
-export function itemOf(id: unknown, count?: unknown): ScriptItem {
+/** `Item.of(id, count?, nbt?)`・`Item.of(id, nbt)`。読めなければ空気 */
+export function itemOf(id: unknown, count?: unknown, nbt?: unknown): ScriptItem {
   const base = id instanceof ScriptItem ? id : typeof id === 'string' ? parseItemString(id) : (toScriptItems(id)[0] ?? null)
   if (!base) return new ScriptItem('minecraft:air')
-  return typeof count === 'number' ? base.withCount(count) : base
+  const made = typeof count === 'number' ? base.withCount(count) : base
+  const tag = typeof count === 'number' ? nbt : count
+  if (typeof tag !== 'string' && !isObject(tag)) return made
+  const tagged = new ScriptItem(made.id, made.count, made.chance)
+  tagged.nbtValue = tag
+  return tagged
 }
 
 /** スクリプトに返す物を、`.withChance(…)` を受け付けない物にする（KubeJS 2101。配列はそれぞれ）。物でなければそのまま */
@@ -448,6 +464,7 @@ export function toSingleId(value: unknown): string | null {
 /** スクリプトの値を JSON にできる素のデータにする（`event.custom` の中の ScriptItem など） */
 export function toPlainJson(value: unknown, depth = 0): unknown {
   if (depth > 32) return null
+  if (value instanceof ScriptItem && value.nbtType) return { type: value.nbtType, item: value.id, count: value.count, nbt: toPlainJson(value.nbtValue, depth + 1) }
   if (value instanceof ScriptItem) return value.id.startsWith('#') ? { tag: value.id.slice(1) } : { item: value.id, count: value.count, chance: value.chance }
   // 量を書かない液体は amount を付けない（量が分からない。TP-KJS-FLUIDS）
   if (value instanceof ScriptFluid) return value.amount === null ? { fluid: value.id } : { fluid: value.id, amount: value.amount }

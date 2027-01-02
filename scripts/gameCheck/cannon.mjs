@@ -11,6 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -68,6 +69,7 @@ function schematic(p) {
 }
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 const pack = join(server, WORLD, 'datapacks', 'rigs')
 const functions = join(pack, 'data', 'rigs', modern ? 'function' : 'functions')
 mkdirSync(functions, { recursive: true })
@@ -132,6 +134,14 @@ async function ask(commands) {
   return log.slice(from)
 }
 
+/** ゲームの時間で n tick 待つ。Modpack 全体では 1 秒に 20 tick 進まないことがある */
+async function ticks(n) {
+  const now = async () => Number(/The time is (\d+)/.exec((await ask(['time query gametime'])).join('\n'))[1])
+  const end = (await now()) + n
+  do await sleep(500)
+  while ((await now()) < end)
+}
+
 /** 生データの1項目を読む。なければ null */
 const VALUE = /has the following block data: (.*)$/
 async function read(p, w, f) {
@@ -154,7 +164,7 @@ try {
     'gamerule doMobSpawning false',
     ...prints.map((p) => `forceload add ${p.origin[0] - 1} -1 ${p.origin[0] + SPACING - 2} 40`),
   ])
-  await sleep(5000)
+  await ticks(100)
   await ask(['function rigs:cannons'])
   // 全部のキャノンが印刷し終わるまで待つ
   let left = prints.map((_, n) => n)
@@ -164,7 +174,8 @@ try {
     const done = new Set(lines.flatMap((l) => /minecircuit-done-(\d+)-/.exec(l)?.[1] ?? []).map(Number))
     left = left.filter((n) => !done.has(n))
   }
-  await sleep(5000)
+  // 最後に打った物が着くまで待つ
+  await ticks(100)
   const out = (await ask(prints.map((_, n) => `function rigs:check${n}`))).join('\n')
   const checked = new Set([...out.matchAll(/minecircuit-checked-(\d+)-/g)].map((m) => Number(m[1])))
   if (checked.size < prints.length) throw new Error('調べる命令が動かなかった所があります')

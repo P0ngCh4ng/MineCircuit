@@ -92,6 +92,7 @@ export const MEKANISM_RULES: Readonly<Record<string, Rule>> = {
   'MK-AMPLIFIER': compared('tile/laser/TileEntityLaserAmplifier.java・TileEntityLaserTractorBeam.java'),
   'MK-IGNITE': compared('gen/content/fusion/FusionReactorMultiblockData.java'),
   'MK-FOOD': compared('tile/machine/TileEntityNutritionalLiquifier.java'),
+  'MK-FOOD-SCRIPT': app('KubeJS の起動のスクリプトは動かさないので、変えた栄養の値は分からない'),
   'MK-QIO': compared('tile/qio/TileEntityQIOImporter.java・TileEntityQIOExporter.java・TileEntityQIOFilterHandler.java'),
   'MK-QIO-DRIVE': compared('content/qio/QIOFrequency.java・QIODriveData.java・tier/QIODriveTier.java'),
   'MK-QIO-SIGNAL': compared('tile/qio/TileEntityQIORedstoneAdapter.java'),

@@ -83,7 +83,7 @@ export function caKineticBlock(state: BlockState, be: RawNbt | null, mode: CalcM
       return { axis, shaftFaces: [facing], impact: resolved(0, 'builtin'), source: { speed, capacity: stressPerRpm(values) }, notes: note ? [note] : [] }
     }
     case 'alternator':
-      // CA-KIN-ALTERNATOR・CA-ALT-MIN-SPEED。Fabric 1.18.2 版は facing の面だけで、Create の中速より遅いと電気を作らない
+      // CA-KIN-ALTERNATOR・CA-ALT-MIN-SPEED。1.20.1 までの版は facing の面だけで、Create の中速より遅いと電気を作らない
       return values.profile === '1.7'
         ? { axis, shaftFaces: both, impact: stressPerRpm(values), source: null, notes: [] }
         : { axis, shaftFaces: [facing], impact: stressPerRpm(values), source: null, notes: [], minSpeed: 'medium' }

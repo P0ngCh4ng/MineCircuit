@@ -6,8 +6,8 @@ import { nbt, type NbtTag, type RawNbt } from '../../../src/domain/nbt'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 
-/** 1.18.2（Fabric 版）と 1.21.1（1.7.2） */
-export const ELECTRIC_VERSIONS = { 'fabric-1.18': 2975, '1.7': 3955 } as const
+/** 1.18.2（Fabric 版）と 1.20.1（1.3.3）と 1.21.1（1.7.2） */
+export const ELECTRIC_VERSIONS = { 'fabric-1.18': 2975, '1.20.1': 3465, '1.7': 3955 } as const
 export type ElectricVersion = keyof typeof ELECTRIC_VERSIONS
 
 export interface ElectricRig {
@@ -89,7 +89,7 @@ class Build {
         ),
       ),
     })
-    const more: Record<string, string> = this.version === '1.7' ? { rotation: 'none', variant: 'default' } : {}
+    const more: Record<string, string> = this.version !== 'fabric-1.18' ? { rotation: 'none', variant: 'default' } : {}
     const light: Record<string, string> = path === 'small_light_connector' ? { powered: 'false' } : {}
     return this.put(pos, CA(path), { facing, mode, ...more, ...light }, be)
   }
@@ -123,7 +123,7 @@ export function electricRigs(version: ElectricVersion): ElectricRig[] {
   const add = (id: string, rules: readonly string[], make: (b: Build) => Build, limited = false): void => {
     rigs.push({ id: `el-${id}`, rules, fixture: make(new Build(version)).fx, limited })
   }
-  const modern = version === '1.7'
+  const modern = version !== 'fabric-1.18'
 
   // モーターの向き・回転数・信号
   for (const facing of DIRECTIONS) {

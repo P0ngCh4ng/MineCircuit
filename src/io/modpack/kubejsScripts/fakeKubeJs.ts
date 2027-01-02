@@ -149,6 +149,10 @@ function otherEntry({ id, type, json: text }: OtherRecipe): OtherEntry {
 /** 作り物の KubeJS の状態。1回の実行につき1つ作る */
 export class FakeKubeJs {
   readonly recipes = new Map<string, ProcessingRecipe>()
+  /** 読み方の表にある種類のレシピの、元の JSON の文字（TP-KJS-FOR-EACH。#494）。recipe が今のレシピと違えば、ほかの関数で変えたあとなので使わない */
+  private readonly sources = new Map<string, { readonly recipe: ProcessingRecipe; readonly text: string }>()
+  /** スクリプトに渡した `recipe.json`（読み方の表にある種類のレシピ。TP-KJS-FOR-EACH。#494） */
+  private readonly jsonViews = new Map<string, { recipe: ProcessingRecipe; text: string; readonly data: Record<string, unknown> }>()
   /** 読み方の表にない種類のレシピ（TP-KJS-FOR-EACH。#376） */
   private readonly others = new Map<string, OtherEntry>()
   readonly itemTags: ItemTagFiles
@@ -178,6 +182,8 @@ export class FakeKubeJs {
   private readonly kubejs2101: boolean
   /** エラーのあと、同じイベントの残りの関数を動かさない（2001。TP-KJS-ERRORS。#494） */
   private readonly stopsAtError: boolean
+  /** `recipe.json` を変えると、レシピが変わる版か（2001。TP-KJS-FOR-EACH。#494） */
+  private readonly editsJson: boolean
   /** スクリプトで足したレシピの ID（どの版も、消す・置き換える相手にならない。TP-KJS-FILTERS） */
   private readonly scriptIds = new Set<string>()
   /** 登録の手がかり。読めない jar があるとき・渡されないときは null */
@@ -201,7 +207,7 @@ export class FakeKubeJs {
   private noted = 0
 
   constructor(private readonly input: ScriptRunInput) {
-    for (const r of input.recipes) this.recipes.set(r.id, r)
+    for (const r of input.recipes) this.keepRecipe(r)
     for (const r of input.otherRecipes ?? []) this.others.set(r.id, otherEntry(r))
     const copy = (tags: ItemTagFiles): ItemTagFiles =>
       Object.fromEntries(Object.entries(tags).map(([k, v]) => [k, { replace: v.replace, values: [...v.values] }]))
@@ -216,6 +222,7 @@ export class FakeKubeJs {
     this.kubejs1802 = line === '1802'
     this.kubejs2101 = line === '2101'
     this.stopsAtError = line === '2001'
+    this.editsJson = line === '2001'
     this.noChance = this.kubejs2101
     this.kubejs6 = isKubeJs6(this.modVersions.kubejs)
     const reg = input.registry ?? null
@@ -328,13 +335,13 @@ export class FakeKubeJs {
     // ほかのイベントの入れ物（StartupEvents など）。登録だけ受け付けて呼ばない
     const otherEvents = new Proxy(Object.create(null) as Record<string, unknown>, { get: () => () => undefined })
     const item = {
-      of: (id: unknown, count?: unknown) => {
+      of: (id: unknown, count?: unknown, nbt?: unknown) => {
         // 2101 はタグを物にできずエラー（TP-KJS-ITEMS。#376）
         if (this.kubejs2101 && typeof id === 'string' && /^(?:\d+\s*x\s+)?#/i.test(id.trim())) {
           throw new Error(`Item.of('${id}') はタグなので物にできません（Minecraft 1.21 の KubeJS ではエラーになります。Ingredient.of を使う）`)
         }
         // KubeJS 6 はタグの最初の物になる（TP-KJS-ITEMS。#494）
-        const made = itemOf(id, count)
+        const made = itemOf(id, count, nbt)
         const first = this.kubejs6 && made.id.startsWith('#') ? this.tagItems(made.id.slice(1))[0] : undefined
         return this.scriptItem(first === undefined ? made : new ScriptItem(first, made.count, made.chance))
       },
@@ -451,7 +458,50 @@ export class FakeKubeJs {
       const before = this.noted
       if (!this.call(h, this.recipeEvent()) && this.stopsAtError && this.noted === before) break
     }
+    this.applyJsonEdits()
     this.dropUnreadable()
+  }
+
+  /** 元からあるレシピを入れる。JSON の文字は、結果に入れないように分けて持つ */
+  private keepRecipe({ source, ...recipe }: ProcessingRecipe): void {
+    this.recipes.set(recipe.id, recipe)
+    if (source !== undefined) this.sources.set(recipe.id, { recipe, text: source })
+  }
+
+  /** 読み方の表にある種類のレシピの `recipe.json`。JSON を持たないか、ほかの関数で変えたあとなら null */
+  private recipeJson(r: ProcessingRecipe): Record<string, unknown> | null {
+    const view = this.jsonViews.get(r.id)
+    if (view) return view.recipe === this.recipes.get(r.id) ? view.data : null
+    const source = this.sources.get(r.id)
+    if (!source || source.recipe !== this.recipes.get(r.id)) return null
+    const data = JSON.parse(source.text) as Record<string, unknown>
+    this.jsonViews.set(r.id, { recipe: source.recipe, text: JSON.stringify(data), data })
+    return data
+  }
+
+  /**
+   * スクリプトが `recipe.json` の中身を変えたレシピを、読み直す（TP-KJS-FOR-EACH。#494）。KubeJS 2001 は、イベントのあとで、変えた JSON からレシピを作る。
+   * 読めなくなれば消す。ほかの版では確かめていないので、変えずに数える
+   */
+  private applyJsonEdits(): void {
+    for (const [id, view] of this.jsonViews) {
+      const text = JSON.stringify(view.data)
+      if (text === view.text || this.recipes.get(id) !== view.recipe) continue
+      view.text = text
+      if (!this.editsJson) {
+        this.note('recipe.json の書き換え')
+        continue
+      }
+      const next = readRecipe(id, structuredClone(view.data))
+      if (next) {
+        view.recipe = next
+        this.recipes.set(id, next)
+        this.replacedIds.add(id)
+      } else {
+        this.recipes.delete(id)
+        this.removed++
+      }
+    }
   }
 
   /** 素材をまとめる（docs/almost-unified.md）。ゲームは、KubeJS のタグのイベントのあと、レシピのイベントの前に行う */
@@ -462,9 +512,14 @@ export class FakeKubeJs {
     Object.assign(this.itemTags, itemTags)
     Object.assign(this.blockTags, blockTags)
     const others = [...this.others.values()].map((o) => ({ id: o.recipe.id, type: o.recipe.type, json: JSON.stringify(o.json) }))
-    const unified = unifyRecipes(unify, replacements, { recipes: this.recipes.values(), otherRecipes: others, unregistered })
+    const recipes = [...this.recipes.values()].map((r) => {
+      const source = this.sources.get(r.id)
+      return source ? { ...r, source: source.text } : r
+    })
+    const unified = unifyRecipes(unify, replacements, { recipes, otherRecipes: others, unregistered }, true)
     this.recipes.clear()
-    for (const r of unified.recipes) this.recipes.set(r.id, r)
+    this.sources.clear()
+    for (const r of unified.recipes) this.keepRecipe(r)
     this.others.clear()
     for (const r of unified.otherRecipes) this.others.set(r.id, otherEntry(r))
   }
@@ -669,6 +724,7 @@ export class FakeKubeJs {
    * （1802 の `RecipeEventJS`、KubeJS 6 の `RecipesEventJS.recipeStream`、2101 の `RecipesKubeEvent.recipeStream` が `originalRecipes` だけを見る。#340・#342）
    */
   private targets(): ProcessingRecipe[] {
+    this.applyJsonEdits()
     return [...this.recipes.values()].filter((r) => !this.scriptIds.has(r.id))
   }
 
@@ -908,6 +964,8 @@ export class FakeKubeJs {
       get: (_t, key) => {
         if (typeof key === 'string' && Object.hasOwn(known, key)) return known[key]
         if (typeof key === 'symbol' || key === 'then') return undefined
+        const json = key === 'json' ? this.recipeJson(r) : null
+        if (json) return scriptJson(json, (n) => this.unsupportedValue(n))
         const method = this.valueMethod(key)
         if (method && scriptApiOf(current)?.editsExisting?.(current, this.context())) {
           return (...args: unknown[]) => {

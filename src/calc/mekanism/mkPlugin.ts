@@ -73,6 +73,8 @@ const NO_BOOK = 'Modpack のレシピがないので、機械が動くかは分�
 const SUPPLIED = '気体・液体・注入物の入っていない機械に、合うものが足りるだけ来るとみなした'
 const KEEPS = '気体・液体・注入物は、使う速さで来続けるとみなした。速い機械では、物から変わる量が追いつかないことがある'
 
+const FOODS_CHANGED = 'KubeJS の起動のスクリプトが、食べ物の栄養の値を変えている。変えた値は分からないので、Minecraft 本体の値で栄養ペーストの量を出した'
+
 export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<CalcResult> {
   const log = new AssumptionLog()
   const values = await loadMkValues(ctx.pack)
@@ -86,6 +88,7 @@ export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<Calc
     if (found?.jobs.some((j) => j.recipe.measured?.chemical) && !isFed(pipes, d, 1)) log.add(found.supplied ? SUPPLIED : KEEPS, d.pos)
     const flux = d.flux?.found
     if (flux?.problems.includes('noBook')) log.add(NO_BOOK)
+    if (book?.itemChanges?.foods && flux?.recipe && bp.get(d.pos)!.id.path === 'nutritional_liquifier') log.add(FOODS_CHANGED, d.pos)
     if (flux?.inputs.length && !isFed(pipes, d, flux.inputs.length)) log.add(flux.supplied ? SUPPLIED : KEEPS, d.pos)
     const unsure = [...(found?.jobs ?? []).filter((j) => j.uncertain).map((j) => j.recipe), ...(flux?.uncertain ? [flux.recipe!] : [])]
     for (const r of unsure) log.add(`材料に合うレシピが2つ以上あり、ゲームがどれを使うか分からない。${r.id} とみなした`, d.pos)

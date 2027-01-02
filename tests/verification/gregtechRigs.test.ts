@@ -19,10 +19,19 @@ const DAY = ['gamerule doDaylightCycle false', 'gamerule doWeatherCycle false', 
 const early = (): GtRig[] => [...heatRigs(), ...ampRigs(), ...blastRigs()]
 
 describe('GregTech の試験台', () => {
-  it('ID が重ならず、どの試験台にも比べる値がある', { timeout: 60_000 }, () => {
-    const rigs = [...rules(), ...early(), ...steamRigs(), ...wireRigs(), ...randomRigs(5), ...plantRigs(), ...pipeRigs(), ...proofRigs()]
-    expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
-    expect(rigs.filter((r) => gregtechChecks(r, TEST_BOOK, r.early ? EARLY_SNAPSHOTS : [20, 60, 100]).length === 0).map((r) => r.id)).toEqual([])
+  // 組ごとに分ける。1 つにまとめると、網羅率を調べる CI で時間切れになる
+  const groups: Readonly<Record<string, () => readonly GtRig[]>> = {
+    cables: cableRigs, boxes: boxRigs, generators: generatorRigs, machines: machineRigs, outputs: outputRigs, heat: heatRigs, amps: ampRigs, blast: blastRigs,
+    steam: steamRigs, wires: wireRigs, random: () => randomRigs(5), plants: plantRigs, pipes: pipeRigs, proofs: proofRigs,
+  }
+
+  it('ID が重ならない', { timeout: 60_000 }, () => {
+    const ids = Object.values(groups).flatMap((g) => g().map((r) => r.id))
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it.each(Object.entries(groups))('どの試験台にも比べる値がある（%s）', { timeout: 60_000 }, (_, rigs) => {
+    expect(rigs().filter((r) => gregtechChecks(r, TEST_BOOK, r.early ? EARLY_SNAPSHOTS : [20, 60, 100]).length === 0).map((r) => r.id)).toEqual([])
   })
 })
 

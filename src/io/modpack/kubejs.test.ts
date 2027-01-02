@@ -35,6 +35,7 @@ describe('readKubeJsStartup', () => {
       namespaces: [],
       blocks: [],
       durability: [],
+      foods: false,
       problems: [],
     })
   })

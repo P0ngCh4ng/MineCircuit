@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { rigGrid } from './compare.mjs'
 import { compareTechReborn } from './techRebornCompare.mjs'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -43,6 +44,7 @@ const world = (i, pos) => pos.map((v, k) => v + origin(i)[k])
 
 const scripts = join(server, 'kubejs')
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 if (!setup.ownFiles) rmSync(scripts, { recursive: true, force: true })
 // 試験台が使う設定。なければ、TechReborn が初期値で作り直す
 const config = join(server, 'config', 'techreborn')

@@ -83,7 +83,7 @@ describe('Crafts & Additions のアドオンの表', () => {
     ])
   })
 
-  it('[CA-ALT-MIN-SPEED] Fabric 1.18.2 版の発電機は、30 RPM より遅いと電気を作らない。1.7.2 版は遅くても作る', async () => {
+  it('[CA-ALT-MIN-SPEED] Fabric 1.18.2 版と 1.20.1 の発電機は、30 RPM より遅いと電気を作らない。1.7.2 版は遅くても作る', async () => {
     const at = async (dataVersion: number, rpm: number) => {
       const fx = blueprintFixture().dataVersion(dataVersion).place([0, 0, 0], 'create:creative_motor', { facing: 'east' }, nbt.compound({ ScrollValue: nbt.int(rpm) }))
       fx.place([1, 0, 0], 'createaddition:alternator', { facing: 'west' })
@@ -95,6 +95,7 @@ describe('Crafts & Additions のアドオンの表', () => {
     // 画面なしのサーバーで測った境目（#376）
     expect(await at(2975, 29)).toEqual({ rpm: '29 RPM', output: '0 FE/t', slow: true })
     expect(await at(2975, 30)).toEqual({ rpm: '30 RPM', output: '42 FE/t', slow: false })
+    expect(await at(3465, 29)).toEqual({ rpm: '29 RPM', output: '0 FE/t', slow: true })
     expect(await at(3955, 16)).toEqual({ rpm: '16 RPM', output: '22 FE/t', slow: false })
   })
 

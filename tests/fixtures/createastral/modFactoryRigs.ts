@@ -143,7 +143,7 @@ function kitchen({ lithium }: FactorySetup): ModFactory {
   const roast = ['minecraft:beef', 'minecraft:potato', 'minecraft:cod']
   roast.forEach((food, i) => {
     const x = 1 + 3 * i
-    oven(hopper(fx, [x, 3, 5], 'down', five(food)), [x, 2, 5], { slots: { 0: [food, 64], ...(i === 2 ? {} : { 3: [COAL, 4] }) } as Slots, ...(i === 2 ? { energy: 10_000 } : {}) })
+    oven(hopper(fx, [x, 3, 5], 'down', five(food)), [x, 2, 5], { slots: { 0: [food, 64], ...(i === 2 ? {} : { 3: [COAL, 4] }) } as Record<number, readonly [string, number]>, ...(i === 2 ? { energy: 10_000 } : {}) })
     if (i < 2) hopper(fx, [x - 1, 2, 5], 'east', { 0: [COAL, 64] })
     hopper(fx, [x, 1, 5])
     store(fx, [x, 0, 5], ['fridge', 'counter', 'fruit_basket'][i]!, 27)

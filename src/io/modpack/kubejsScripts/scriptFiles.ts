@@ -121,3 +121,8 @@ export function usesGlobal(file: KubeJsScriptFile): boolean {
 export function readsRecipes(file: KubeJsScriptFile): boolean {
   return /\b(?:forEachRecipe|findRecipes|containsRecipe|countRecipes)\b/.test(file.text)
 }
+
+/** もとからあるレシピの JSON（`recipe.json`）を使うスクリプトか。使うときだけ、読み方の表にある種類のレシピも JSON の文字を持つ（TP-KJS-FOR-EACH。#494） */
+export function readsRecipeJson(file: KubeJsScriptFile): boolean {
+  return readsRecipes(file) && /\.json\b/.test(file.text)
+}

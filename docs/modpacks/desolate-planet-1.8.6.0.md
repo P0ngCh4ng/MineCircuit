@@ -24,8 +24,8 @@ Minecraft 1.20.1、forge。Mod 151 個。状態：途中（残り 30 件）。
 16. MrCrayfish 7.0.0-pre36：新しく計算を作る。残りの基準 5 個
 17. CFM Refurbished: Watt About Power? 1.2.0：新しく計算を作る。残りの基準 5 個
 18. Compressed Creativity 1.20.1-0.2.0：新しく計算を作る。残りの基準 5 個
-19. Create: Connected 1.2.2-mc1.20.1：新しく計算を作る。残りの基準 5 個
-20. Create Mechanical Extruder 1.20.1-1.6.10-6.0.6：新しく計算を作る。残りの基準 5 個
+19. Create: Connected 1.2.2-mc1.20.1：新しく計算を作る。残りの基準 3 個
+20. Create Mechanical Extruder 1.20.1-1.6.10-6.0.6：新しく計算を作る。残りの基準 3 個
 21. Ex Deorum 1.50：新しく計算を作る。残りの基準 5 個
 22. Functional Storage 1.20.1-1.2.13：新しく計算を作る。残りの基準 5 個
 23. Industrial Foregoing 3.5.22：新しく計算を作る。残りの基準 5 個
@@ -75,8 +75,8 @@ Minecraft 1.20.1、forge。Mod 151 個。状態：途中（残り 30 件）。
 | MrCrayfish | `cfm` | 7.0.0-pre36 | 0/5 |
 | CFM Refurbished: Watt About Power? | `cfm_wap` | 1.2.0 | 0/5 |
 | Compressed Creativity | `compressedcreativity` | 1.20.1-0.2.0 | 0/5 |
-| Create: Connected | `create_connected` | 1.2.2-mc1.20.1 | 0/5 |
-| Create Mechanical Extruder | `create_mechanical_extruder` | 1.20.1-1.6.10-6.0.6 | 0/5 |
+| Create: Connected | `create_connected` | 1.2.2-mc1.20.1 | 2/5 |
+| Create Mechanical Extruder | `create_mechanical_extruder` | 1.20.1-1.6.10-6.0.6 | 2/5 |
 | Ex Deorum | `exdeorum` | 1.50 | 0/5 |
 | Functional Storage | `functionalstorage` | 1.20.1-1.2.13 | 0/5 |
 | Industrial Foregoing | `industrialforegoing` | 3.5.22 | 0/5 |

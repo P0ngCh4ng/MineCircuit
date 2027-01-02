@@ -3,11 +3,15 @@
 import type { Blueprint } from '../../domain/blueprint'
 import type { BlockState } from '../../domain/blockState'
 import { directionVector, DIRECTIONS } from '../../domain/direction'
-import type { RawNbt } from '../../domain/nbt'
+import type { NbtCompound, RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import { gameRecipeOrder, unknownOrder, type RecipeOrder } from '../recipeOrder'
 import type { CraftingIngredient, RecipeBook } from '../../io/modpack/recipes'
+import { nbtContains } from '../../io/nbt/nbtContains'
+import { nbtEquals } from '../../io/nbt/nbtEquals'
+import { parseSnbtCompound } from '../../io/nbt/snbt'
 import { parseJson5, type Json5Value } from '../json5Subset'
+import { parseTomlSubset } from '../tomlSubset'
 import { nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 
 const FD = 'farmersdelight:'
@@ -15,8 +19,14 @@ export const COOKING_POT = `${FD}cooking_pot`
 export const STOVE = `${FD}stove`
 export const SKILLET = `${FD}skillet`
 export const CUTTING_BOARD = `${FD}cutting_board`
-export const BASKET = `${FD}basket`
+/** かご。1.20.1 には、木と竹の 2 つがある（FD-VERSION） */
+export const isBasket = (id: string): boolean => [`${FD}basket`, `${FD}wooden_basket`, `${FD}bamboo_basket`].includes(id)
 export const isCabinet = (id: string): boolean => id.startsWith(FD) && id.endsWith('_cabinet')
+
+/** Farmer's Delight の版（FD-VERSION）。'1.2' は Fabric 1.18.2 の 1.2.5、'1.3' は Forge 1.20.1 の 1.3.2 で確かめた規則。設計図の DataVersion から決める */
+export type FdVersion = '1.2' | '1.3'
+const DATA_VERSION_1_20 = 3463
+export const fdVersionOf = (bp: Blueprint): FdVersion => (bp.dataVersion < DATA_VERSION_1_20 ? '1.2' : '1.3')
 
 /** 調理鍋の枠（FD-POT-SLOTS） */
 export const INPUTS = 6
@@ -38,7 +48,7 @@ export function findFdBlocks(bp: Blueprint): FdBlock[] {
   for (const region of bp.regions) {
     region.forEachBlock((x, y, z, state, data) => {
       const id = state.id.toString()
-      if (![COOKING_POT, STOVE, SKILLET, CUTTING_BOARD, BASKET].includes(id) && !isCabinet(id)) return
+      if (![COOKING_POT, STOVE, SKILLET, CUTTING_BOARD].includes(id) && !isBasket(id) && !isCabinet(id)) return
       const pos = addVec3([x, y, z], region.offset)
       // 重なる位置は、先のリージョンだけを使う
       if (bp.locate(pos)?.region === region) found.push({ pos, id, state, data })
@@ -51,6 +61,8 @@ export interface FdItem {
   readonly slot: number
   readonly id: string
   readonly count: number
+  /** 物の NBT。なければ null */
+  readonly tag: NbtCompound | null
 }
 
 /** 生データの Items。inner は、その中の Inventory に入っているとき */
@@ -60,7 +72,7 @@ export function readItems(data: RawNbt | null, size: number, inner = false): FdI
   return list.value.flatMap((t) => {
     const stack = t.type === 'compound' ? t : null
     const [id, slot, count] = [nbtString(stack, 'id'), nbtNumber(stack, 'Slot'), nbtNumber(stack, 'Count')]
-    return id !== null && id !== 'minecraft:air' && slot !== null && slot >= 0 && slot < size && count !== null && count > 0 ? [{ id, slot, count }] : []
+    return id !== null && id !== 'minecraft:air' && slot !== null && slot >= 0 && slot < size && count !== null && count > 0 ? [{ id, slot, count, tag: nbtCompound(stack, 'tag') }] : []
   })
 }
 
@@ -93,20 +105,28 @@ export function heatBelow(bp: Blueprint, book: RecipeBook | null, pos: Vec3): He
   return through ?? { on: false, text: '下に熱源がない' }
 }
 
-const accepts = (book: RecipeBook, i: CraftingIngredient, id: string): boolean => i.items.includes(id) || i.tags.some((t) => book.itemTags[t]?.includes(id))
+/** 材料と比べる物 */
+export type FdThing = Pick<FdItem, 'id' | 'tag'>
+
+const accepts = (book: RecipeBook, i: CraftingIngredient, { id, tag }: FdThing): boolean => {
+  if (!i.items.includes(id) && !i.tags.some((t) => book.itemTags[t]?.includes(id))) return false
+  if (!i.nbt) return true
+  const want = parseSnbtCompound(i.nbt.snbt)!
+  return tag !== null && (i.nbt.partial ? nbtContains : nbtEquals)(want, tag)
+}
 
 /** 物と材料を、余りなく 1 対 1 に組にできるか（FD-POT-RECIPE） */
-export function pairs(book: RecipeBook, ingredients: readonly CraftingIngredient[], ids: readonly string[]): boolean {
-  if (ingredients.length !== ids.length) return false
+export function pairs(book: RecipeBook, ingredients: readonly CraftingIngredient[], things: readonly FdThing[]): boolean {
+  if (ingredients.length !== things.length) return false
   const [first, ...rest] = ingredients
-  return !first || ids.some((id, i) => accepts(book, first, id) && pairs(book, rest, ids.filter((_, k) => k !== i)))
+  return !first || things.some((t, i) => accepts(book, first, t) && pairs(book, rest, things.filter((_, k) => k !== i)))
 }
 
 /** 調理鍋の材料に合うレシピ。ゲームが探す順（FD-POT-PICK） */
-export const potRecipes = (book: RecipeBook, ids: readonly string[]): RecipeOrder => gameRecipeOrder(book, book.recipes.filter((r) => r.type === `${FD}cooking` && pairs(book, r.ingredients!, ids)))
+export const potRecipes = (book: RecipeBook, things: readonly FdThing[]): RecipeOrder => gameRecipeOrder(book, book.recipes.filter((r) => r.type === `${FD}cooking` && pairs(book, r.ingredients!, things)))
 /** まな板の物と道具に合うレシピ。ゲームは、できる物の翻訳キーの順に並べ直す。翻訳キーはブロックか物かで変わるので、できる物が違うと順は分からない（FD-BOARD-CUT） */
-export function boardRecipes(book: RecipeBook, id: string, tool: string): RecipeOrder {
-  const found = book.recipes.filter((r) => r.type === `${FD}cutting` && accepts(book, r.ingredients![0]!, id) && accepts(book, r.tool!, tool))
+export function boardRecipes(book: RecipeBook, item: FdThing, tool: string): RecipeOrder {
+  const found = book.recipes.filter((r) => r.type === `${FD}cutting` && accepts(book, r.ingredients![0]!, item) && accepts(book, r.tool!, { id: tool, tag: null }))
   return new Set(found.map((r) => r.results[0]?.item)).size > 1 ? unknownOrder(found, null) : gameRecipeOrder(book, found)
 }
 
@@ -114,26 +134,34 @@ export function boardRecipes(book: RecipeBook, id: string, tool: string): Recipe
 export interface FdConfig {
   /** ディスペンサーの道具で、まな板の物を切れるか */
   readonly boardTools: boolean
-  /** Minecraft のスープが重なるか */
-  readonly soupStacks: boolean
-}
-
-export const FD_CONFIG = 'config/farmersdelight.json'
-
-export function readFdConfig(text: string | null): FdConfig {
-  const v = parseJson5(text ?? '') as Readonly<Record<string, Json5Value>> | null
-  // 書いていない項目は、初期値の true
-  const field = (key: string): boolean => v?.[key] !== false
-  return { boardTools: field('dispenserToolsCuttingBoard'), soupStacks: field('enableStackableSoupSize') }
+  /** 16 個まで重なる、Minecraft のスープ */
+  readonly soups: readonly string[]
 }
 
 const SOUPS = ['minecraft:mushroom_stew', 'minecraft:beetroot_soup', 'minecraft:rabbit_stew']
+export const FD_CONFIGS: Readonly<Record<FdVersion, string>> = { '1.2': 'config/farmersdelight.json', '1.3': 'config/farmersdelight-common.toml' }
+
+export function readFdConfig(text: string | null, version: FdVersion): FdConfig {
+  if (version === '1.3') {
+    const values = parseTomlSubset(text ?? '')
+    const list = /^\s*soupItemList\s*=\s*\[([^\]]*)\]/m.exec(text ?? '')?.[1]
+    return {
+      boardTools: values.get('overrides.enableCuttingBoardDispenserBehavior') !== false,
+      soups: values.get('overrides.stack_size.enableStackableSoupItems') === false ? [] : SOUPS.filter((id) => list === undefined || list.includes(`"${id}"`)),
+    }
+  }
+  const v = parseJson5(text ?? '') as Readonly<Record<string, Json5Value>> | null
+  // 書いていない項目は、初期値の true
+  const field = (key: string): boolean => v?.[key] !== false
+  return { boardTools: field('dispenserToolsCuttingBoard'), soups: field('enableStackableSoupSize') ? SOUPS : [] }
+}
 
 /** よそった料理が、出口の枠に重なる数（FD-POT-FULL）。料理のほとんどは 16 個 */
-export const servedStack = (id: string, config: FdConfig): number => (id === `${FD}stuffed_pumpkin_block` || (SOUPS.includes(id) && !config.soupStacks) ? 1 : 16)
+export const servedStack = (id: string, config: FdConfig): number => (id === `${FD}stuffed_pumpkin_block` || (SOUPS.includes(id) && !config.soups.includes(id)) ? 1 : 16)
 
-/** ディスペンサーから出して、まな板で使える道具（FD-BOARD-DISPENSER）。Mod が登録しているものだけ */
-export const isBoardTool = (id: string): boolean =>
+/** ディスペンサーから出して、まな板で使える道具（FD-BOARD-DISPENSER）。1.2 は、Mod が登録しているものだけ。1.3 は、どの物でもよい */
+export const isBoardTool = (id: string, version: FdVersion): boolean =>
+  version === '1.3' ||
   /^minecraft:((wooden|stone|iron|diamond|golden|netherite)_(pickaxe|axe|shovel)|shears)$/.test(id) || /^farmersdelight:(flint|iron|diamond|golden|netherite)_knife$/.test(id)
 
 /** まな板を向いているディスペンサーと、その中の道具（FD-BOARD-DISPENSER） */

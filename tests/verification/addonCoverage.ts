@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { COPYCATS_KINETICS } from '../../src/calc/copycats/copycatsKinetics'
 import { CREATE_ADDITION_KINETICS } from '../../src/calc/createaddition/createAdditionKinetics'
 import { BIG_CANNONS_KINETICS } from '../../src/calc/createbigcannons/bigCannonsKinetics'
+import { CREATE_CONNECTED_KINETICS } from '../../src/calc/createconnected/ccKinetics'
 import { ENDER_TRANSMISSION_KINETICS } from '../../src/calc/createendertransmission/enderTransmissionKinetics'
 import type { CreateKineticAddon } from '../../src/calc/create/createAddons'
 import { CUSTOM_MACHINERY_KINETICS } from '../../src/calc/custommachinery/machineKinetics'
@@ -11,13 +12,15 @@ import { ESTROGEN_KINETICS } from '../../src/calc/estrogen/estrogenKinetics'
 import type { BlockState } from '../../src/domain/blockState'
 import { addonLayoutReason, addonStateRigs, type AddonKineticBlock } from '../fixtures/create/addonStateRigs'
 import { inertStateRig, type InertStateRig } from '../fixtures/create/inertStateRigs'
+import { EXTRUDER_KINETICS } from '../../src/calc/createextruder/exKinetics'
+import { itemStateRigs, type ItemStateRig } from '../fixtures/create/itemStateRigs'
 import type { StateRig } from '../fixtures/create/stateRigs'
 import { blueprintFixture } from '../fixtures/blueprintFixture'
 import { stateCombinations, type CatalogBlock } from './createBlockCatalog'
 import type { InertCoverage } from './stateCoverage'
 
 /** Create の計算に渡すアドオンの全部 */
-export const ADDONS: readonly CreateKineticAddon[] = [COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CREATE_ADDITION_KINETICS, CUSTOM_MACHINERY_KINETICS]
+export const ADDONS: readonly CreateKineticAddon[] = [COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CREATE_ADDITION_KINETICS, CUSTOM_MACHINERY_KINETICS, CREATE_CONNECTED_KINETICS, EXTRUDER_KINETICS]
 
 /** Create の版の名前 → いっしょに比べるアドオンの一覧と DataVersion */
 export const ADDON_FILES: Readonly<Record<string, { readonly dataVersion: number; readonly files: readonly string[] }>> = {
@@ -25,8 +28,7 @@ export const ADDON_FILES: Readonly<Record<string, { readonly dataVersion: number
     dataVersion: 2975,
     files: ['copycats-1.18.2', 'createendertransmission-1.18.2', 'estrogen-1.18.2', 'createbigcannons-1.18.2', 'createaddition-1.18.2', 'custommachinery-1.18.2'],
   },
-  // アドオンはまだ比べていない
-  'create-6.0.8-forge': { dataVersion: 3465, files: [] },
+  'create-6.0.8-forge': { dataVersion: 3465, files: ['create_connected-1.20.1', 'createaddition-1.20.1'] },
   'create-6.0.10': { dataVersion: 3955, files: ['createaddition-1.21.1'] },
 }
 
@@ -72,8 +74,45 @@ export async function addonCoverage(createCatalog: string): Promise<AddonCoverag
   return { states, rigs, missing }
 }
 
+export interface AddonChuteCoverage {
+  readonly states: readonly BlockState[]
+  readonly rigs: readonly ItemStateRig[]
+  readonly missing: ReadonlyMap<string, string>
+}
+
+/** Create のシュートと同じに扱うアドオンのシュート（真鍮のシュート）の、状態と試験台。Create のシュートの試験台の、シュートだけを替える */
+export async function addonChuteCoverage(createCatalog: string): Promise<AddonChuteCoverage> {
+  const { dataVersion, files } = ADDON_FILES[createCatalog]!
+  const empty = blueprintFixture({ dataVersion }).toBlueprint()
+  const states: BlockState[] = []
+  const rigs: ItemStateRig[] = []
+  const missing = new Map<string, string>()
+  for (const file of files) {
+    const catalog = loadAddonCatalog(file)
+    const table = await addonFor(catalog).load(null, empty)
+    for (const s of Object.entries(catalog.blocks).flatMap(([id, b]) => stateCombinations(id, b))) {
+      if (!table.chuteAmount?.(s) || s.properties.waterlogged === 'true') continue
+      states.push(s)
+      const plain = table.asCreate!(s)!
+      const made = itemStateRigs(plain, dataVersion)
+      if (made.rigs.length === 0) missing.set(s.key, made.reason)
+      rigs.push(...made.rigs.map((r) => ({
+        ...r,
+        id: `addon-${s.id.path}-${r.id}`,
+        states: r.states.map((k) => (k === plain.key ? s.key : k)),
+        build: () => {
+          const fx = r.build()
+          for (const b of fx.sortedBlocks()) if (b.state.key === plain.key) fx.place(b.pos, s)
+          return fx
+        },
+      })))
+    }
+  }
+  return { states, rigs, missing }
+}
+
 /**
- * アドオンのブロックのうち、回らず、Create の管と同じに扱うのでもないものの、状態と試験台（docs/create-verification.md「状態ごとにゲームと比べる」）。
+ * アドオンのブロックのうち、回らず、Create の管やシュートと同じに扱うのでもないものの、状態と試験台（docs/create-verification.md「状態ごとにゲームと比べる」）。
  * shift を変えると、水とモーターを付ける面が変わる
  */
 export async function addonInertCoverage(createCatalog: string, shift = 0): Promise<InertCoverage> {
@@ -91,7 +130,7 @@ export async function addonInertCoverage(createCatalog: string, shift = 0): Prom
       blocks[id] = b
       n++
       stateCombinations(id, b).filter((s) => s.properties.waterlogged !== 'true').forEach((s, i) => {
-        if (table.block(s, null, 'saved', [0, 0, 0]) || table.asCreate?.(s)) return
+        if (table.block(s, null, 'saved', [0, 0, 0]) || (table.asCreate?.(s) && !table.tank?.(s))) return
         states.push(s)
         const made = inertStateRig(s, dataVersion, n + i + shift)
         if (typeof made === 'string') missing.set(s.key, made)

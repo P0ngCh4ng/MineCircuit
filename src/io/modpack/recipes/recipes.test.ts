@@ -100,6 +100,7 @@ describe('readRecipe', () => {
       'createaddition:liquid_burning',
       'estrogen:centrifuging',
       'createbigcannons:melting',
+      'create_mechanical_extruder:extruding',
       'techreborn:alloy_smelter',
       'techreborn:assembling_machine',
       'techreborn:blast_furnace',
