@@ -66,6 +66,7 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
   if (rig.heat) {
     for (const n of e.heat.at.values()) made.push({ name: `${n.id} の熱`, terms: [{ k: 1, pos: n.pos, path: 'HeatCapacitors[0].stored' }], from: 1, to: 3, change: 0, within: Math.max(0.5, n.over * n.capacity * 0.001) })
   }
+  if (rig.shapes) made.push(...shapeChecks(bp, e))
   if (rig.items) made.push(...itemChecks(bp, e))
   if (rig.flows) {
     const runs = e.devices.flatMap((d) => (d.id === 'isotopic_centrifuge' ? [d] : []))
@@ -290,6 +291,29 @@ function sinkCheck(pos: Vec3, e: MkEvaluation): MkCheck {
   demand[i] = 1e9
   const met = solveFlow(e.graph.edges, e.graph.charged.map((v, k) => (k === i ? 0 : v)), demand).met[i]!
   return { name: 'キューブに入った電気', terms: [energy(1, pos)], from: 2, to: 3, change: met * (SNAPSHOTS[3] - SNAPSHOTS[2]), within: 1 }
+}
+
+/** 誘導マトリクスのセルにたまる電気と、タンクから入れ物へ出た残り。組み上がらなければ、どちらも変わらない */
+function shapeChecks(bp: Blueprint, e: MkEvaluation): MkCheck[] {
+  const made: MkCheck[] = []
+  const cells: Vec3[] = []
+  bp.forEachBlock((pos, { id }) => void (id.path.endsWith('_induction_cell') && cells.push(pos)))
+  if (cells.length > 0) {
+    const [matrix] = e.shapes.matrices
+    const [start, room] = matrix ? [matrix.device.stored, matrix.device.capacity] : [0, 0]
+    const into = matrix ? Math.min(sinkCheck(matrix.device.pos, e).change, matrix.device.ejectRate * (SNAPSHOTS[3] - SNAPSHOTS[2])) : 0
+    const terms = cells.map((p) => energy(1, p))
+    if (matrix && room - start < 1e6) made.push({ name: 'セルに満ちた電気', terms, to: 3, change: room, within: 1 })
+    else made.push({ name: 'セルに入った電気', terms, from: 2, to: 3, change: into, within: 1 })
+  }
+  for (const s of e.pipes.stores) {
+    if (!s.content || s.rate === 0) continue
+    const [tank] = e.shapes.tanks
+    const room = tank?.valves.length ? (s.content.kind === 'fluid' ? tank.fluid : tank.chemical) : 0
+    const [list, , amount] = TANK_KEYS[s.content.kind]
+    made.push({ name: 'タンクに残った量', terms: [{ k: 1, pos: s.pos, path: `${list}[0].stored.${amount}` }], to: 3, change: Math.max(0, s.content.amount - room) })
+  }
+  return made
 }
 
 /** 始めに電気を満たした機械。足りる機械は減らず、届かない機械は使った分だけ減る */

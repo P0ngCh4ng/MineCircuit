@@ -10,7 +10,8 @@ import { CABLES, isMekanism, POWER_PORTS } from './mkBlocks'
 import { evaluateHeat, type HeatEvaluation } from './mkHeat'
 import { arrivals, evaluateItems, type ItemEvaluation } from './mkItems'
 import { evaluatePipes, type PipeEvaluation } from './mkPipes'
-import { powered, readDevice, type DeviceContext, type GivenItems, type MkDevice } from './mkDevices'
+import { evaluateShapes, type ShapeEvaluation } from './mkMatrix'
+import { doorsOf, powered, readDevice, type DeviceContext, type GivenItems, type MkDevice } from './mkDevices'
 
 /** つながったケーブルの網（MK-CABLE-NET） */
 export interface CableNet {
@@ -43,6 +44,8 @@ export interface MkEvaluation {
   readonly heat: HeatEvaluation
   /** 液体のパイプと気体の管 */
   readonly pipes: PipeEvaluation
+  /** 組み立てる形 */
+  readonly shapes: ShapeEvaluation
   /** 物の輸送管と自動の搬出 */
   readonly items: ItemEvaluation
   /** 1 tick に受け取れる量（平均）。使う量の分かる機械だけ */
@@ -88,7 +91,9 @@ function devicesOf(ctx: DeviceContext, heat: HeatEvaluation): { readonly devices
 export function evaluateMk(ctx: DeviceContext): MkEvaluation {
   const { bp, values, log } = ctx
   const heat = evaluateHeat(ctx)
-  const { devices, items } = devicesOf(ctx, heat)
+  const { devices: single, items } = devicesOf(ctx, heat)
+  const shapes = evaluateShapes(ctx)
+  const devices = [...single, ...shapes.matrices.map((m) => m.device)]
   const cables = new Map<string, Cable>()
   bp.forEachBlock((pos, state) => {
     if (!isMekanism(state.id.namespace)) return
@@ -106,9 +111,9 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
       return
     }
   })
-  const deviceAt = new Map(devices.map((d, i) => [key(d.pos), i]))
-  // 電気を受ける口。採掘機の左右の口は、外枠のブロックにある（MK-MINER-PORT）
-  const ports = devices.flatMap((device, to) => device.input.map((d) => ({ to, d, pos: device.wide && d !== 'down' ? addVec3(device.pos, directionVector(d)) : device.pos })))
+  const deviceAt = new Map(devices.flatMap((d, i) => doorsOf(d).map((o) => [key(o.pos), i] as const)))
+  // 電気を受ける口
+  const ports = devices.flatMap((device, to) => doorsOf(device).flatMap(({ pos, input }) => input.map((d) => ({ to, d, pos }))))
   const portAt = new Map(ports.map((p) => [`${key(p.pos)} ${p.d}`, p.to]))
   const nets: CableNet[] = []
   const netAt = new Map<string, number>()
@@ -145,21 +150,21 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
   nets.forEach((n, i) => link(inlet(i), outlet(i), n.capacity))
   devices.forEach((device, i) => {
     link(i, mouth(i), device.ejectRate)
-    for (const d of DIRECTIONS) {
-      const at = key(addVec3(device.pos, directionVector(d)))
+    for (const [door, d] of doorsOf(device).flatMap((o) => DIRECTIONS.map((d) => [o, d] as const))) {
+      const at = key(addVec3(door.pos, directionVector(d)))
       const back = oppositeDirection(d)
       const other = deviceAt.get(at)
       const port = portAt.get(`${at} ${back}`)
-      if (port !== undefined && device.eject.includes(d)) link(mouth(i), port, Infinity)
-      if (other !== undefined && device.kind !== 'machine') touching.push({ from: i, to: other, cap: 0 })
+      if (port !== undefined && door.eject.includes(d)) link(mouth(i), port, Infinity)
+      if (other !== undefined && other !== i && device.kind !== 'machine') touching.push({ from: i, to: other, cap: 0 })
       const cable = cables.get(at)
       if (!cable) continue
       const net = netAt.get(at)!
       const side = cable.side(back)
       if (device.kind !== 'machine') touching.push({ from: i, to: inlet(net), cap: 0 })
-      if ((side === NORMAL || side === PULL) && device.eject.includes(d)) link(mouth(i), inlet(net), Infinity)
-      // 引き出す面は、出す量の上限を受けない（MK-PULL）
-      if (side === PULL && device.pull.includes(d)) link(i, inlet(net), cable.capacity)
+      if ((side === NORMAL || side === PULL) && door.eject.includes(d)) link(mouth(i), inlet(net), Infinity)
+      // 引き出す面は、出す量の上限を受けない（MK-PULL）。誘導マトリクスでは受ける（MK-MATRIX）
+      if (side === PULL && door.pull.includes(d)) link(device.doors ? mouth(i) : i, inlet(net), cable.capacity)
     }
   })
   for (const { to, d, pos } of ports) {
@@ -198,7 +203,7 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
     else supply.set(d, best.short.has(i) || crowdedCharged(i) ? 'short' : takers(i).length > 0 ? 'filling' : 'battery')
     if (d.use > 0) received.set(d, flow.met[i]!)
   })
-  return { devices, heat, items, pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
+  return { devices, heat, items, shapes, pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
 }
 
 /**
@@ -207,7 +212,7 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
  */
 function takersOf(devices: readonly MkDevice[], count: number, edges: readonly EnergyEdge[], charged: readonly number[]): (i: number) => readonly number[] {
   const back = edges.map(({ from, to, cap }) => ({ from: to, to: from, cap }))
-  const room = devices.flatMap((d, i) => (d.kind === 'storage' && d.stored < d.capacity ? [i] : []))
+  const room = devices.flatMap((d, i) => (d.kind === 'storage' && d.stored < d.capacity && d.ejectRate > 0 ? [i] : []))
   return (i) => {
     if (room.length === 0) return []
     const before = reachable(count, back, [i])
@@ -226,7 +231,8 @@ function starvedAt(devices: readonly MkDevice[], count: number, edges: readonly 
     const key = list.join()
     let test = known.get(key)
     if (!test) {
-      const more = demand.map((v, j) => (list.includes(j) ? most : v))
+      // 誘導マトリクスは、口ごとに 1 台分を受け取る
+      const more = demand.map((v, j) => (list.includes(j) ? Math.min(most * doorsOf(devices[j]!).filter((o) => o.input.length > 0).length, devices[j]!.doors ? devices[j]!.ejectRate : Infinity) : v))
       const { short } = solveFlow(edges, supply, more)
       const crowded = crowdedAt(count, edges, supply, more)
       known.set(key, (test = (j) => short.has(j) || crowded(j)))

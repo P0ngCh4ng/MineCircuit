@@ -13,6 +13,7 @@ import { mkCatalog } from '../fixtures/mekanism/mkBuild'
 import { faceRigs, flowRigs, fluxRecipeRigs, fluxRigs, generatorRigs, machineRigs, otherRigs, plantRigs, randomRigs, recipeRigs, TEST_BOOK, TEST_RECIPES, type MkRig } from '../fixtures/mekanism/mkRigs'
 import { heatRigs, preheat } from '../fixtures/mekanism/mkHeatRigs'
 import { binRigs, itemRandomRigs, itemRigs, itemSideRigs } from '../fixtures/mekanism/mkItemRigs'
+import { shapeRigs } from '../fixtures/mekanism/mkShapeRigs'
 import { pipeRigs, pipeTierRigs } from '../fixtures/mekanism/mkPipeRigs'
 import type { CatalogBlock } from './createBlockCatalog'
 import { COMMANDS, evaluateRig, FAST_SNAPSHOTS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
@@ -32,8 +33,8 @@ const flows = (r: MkRig): boolean => r.fixture.sortedBlocks().some(({ state }) =
 const CHANGED: Readonly<Record<string, string>> = {
   'machine-usage': '[usage]\n\tchemicalInfuser = "130"\n\tpaintingMachine = "70"\n\tpressurizedReactionBase = "25"\n\tcrusher = "80"\n\tprecisionSawmill = "30.5"\n\tosmiumCompressor = "120"\n',
   'machine-storage': '[storage]\n\tchemicalWasher = "500"\n\telectrolyticSeparator = "3000"\n\tcrusher = "9000"\n\tcombiner = "60"\n',
-  tiers: '[tier]\n\t[tier.energy_cubes]\n\t\tbasicOutput = "5000"\n\t[tier.transmitters]\n\t\t[tier.transmitters.energy]\n\t\t\tbasicCapacity = "3000"\n\t\t\tultimateCapacity = "9000"\n\t\t[tier.transmitters.fluid]\n\t\t\tbasicCapacity = 3000\n\t\t\tbasicPullAmount = 300\n\t\t[tier.transmitters.chemical]\n\t\t\tbasicCapacity = 5000\n\t\t\tbasicPullAmount = 900\n\t\t[tier.transmitters.heat]\n\t\t\tbasicInverseConduction = 7.0\n\t\t\tbasicHeatCapacity = 2.0\n\t\t\tadvancedInsulation = 900.0\n\t\t[tier.transmitters.items]\n\t\t\tbasicPullAmount = 3\n\t\t\tbasicSpeed = 8\n\t\t\tultimateSpeed = 40\n\t\t\tultimatePullAmount = 20\n\t[tier.fluid_tanks]\n\t\tbasicOutput = 1300\n\t[tier.chemical_tanks]\n\t\tbasicOutput = 700\n',
-  general: '[general]\n\tmaxUpgradeMultiplier = 4\n\tmaxSolarNeutronActivatorRate = 9\n\theatPerFuelTick = 250.0\n\tfuelwoodTickMultiplier = 2\n\tresistiveHeaterEfficiency = 0.4\n\t[general.auto_eject]\n\t\tdumpExcessKeepRatio = 0.95\n\t[general.energy_conversion]\n\t\tHydrogenEnergyDensity = "150"\n',
+  tiers: '[tier]\n\t[tier.induction]\n\t\tbasicOutput = "50000"\n\t\tadvancedStorage = "700000000"\n\t[tier.energy_cubes]\n\t\tbasicOutput = "5000"\n\t[tier.transmitters]\n\t\t[tier.transmitters.energy]\n\t\t\tbasicCapacity = "3000"\n\t\t\tultimateCapacity = "9000"\n\t\t[tier.transmitters.fluid]\n\t\t\tbasicCapacity = 3000\n\t\t\tbasicPullAmount = 300\n\t\t[tier.transmitters.chemical]\n\t\t\tbasicCapacity = 5000\n\t\t\tbasicPullAmount = 900\n\t\t[tier.transmitters.heat]\n\t\t\tbasicInverseConduction = 7.0\n\t\t\tbasicHeatCapacity = 2.0\n\t\t\tadvancedInsulation = 900.0\n\t\t[tier.transmitters.items]\n\t\t\tbasicPullAmount = 3\n\t\t\tbasicSpeed = 8\n\t\t\tultimateSpeed = 40\n\t\t\tultimatePullAmount = 20\n\t[tier.fluid_tanks]\n\t\tbasicOutput = 1300\n\t[tier.chemical_tanks]\n\t\tbasicOutput = 700\n',
+  general: '[general]\n\tmaxUpgradeMultiplier = 4\n\tmaxSolarNeutronActivatorRate = 9\n\theatPerFuelTick = 250.0\n\tfuelwoodTickMultiplier = 2\n\tresistiveHeaterEfficiency = 0.4\n\t[general.dynamic_tank]\n\t\tfluidPerTank = 400\n\t\tchemicalPerTank = 1000\n\t[general.auto_eject]\n\t\tdumpExcessKeepRatio = 0.95\n\t[general.energy_conversion]\n\t\tHydrogenEnergyDensity = "150"\n',
   generators: '[generators]\n\tsolarGeneration = "70"\n\tadvancedSolarGeneration = "200"\n\t[generators.bio_generator]\n\t\tbioGeneration = "500"\n\t[generators.heat_generator]\n\t\theatGeneration = "300"\n\t\theatGenerationLava = "50"\n\t[generators.wind_generator]\n\t\twindGenerationMin = "100"\n\t\tgenerationMax = "900"\n\t\tminY = 10\n\t\tmaxY = 200\n',
 }
 
@@ -49,13 +50,13 @@ function settles(r: MkRig): boolean {
 describe('Mekanism の試験台', () => {
   it('ID が重ならず、どの試験台にも比べる値がある', async () => {
     const values = await loadMkValues(null)
-    const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...heatRigs(), ...itemRigs(), ...itemSideRigs(), ...randomRigs(10), ...plantRigs()]
+    const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...heatRigs(), ...itemRigs(), ...itemSideRigs(), ...shapeRigs(), ...randomRigs(10), ...plantRigs()]
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
     expect(rigs.filter((r) => mekanismChecks(r, values, TEST_BOOK).length === 0).map((r) => r.id)).toEqual([])
   })
 
   it('計算するブロックの全部の状態を、規則の試験台から作れる', () => {
-    const { noTemplate } = savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs()], BLOCKS)
+    const { noTemplate } = savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...shapeRigs()], BLOCKS)
     const left = noTemplate.filter((id) => {
       const [ns, path] = id.split(':') as [string, string]
       return uncalculatedReason(UNCALCULATED_TABLES, ns, path) === null && !(PLAIN[ns] ?? []).some(([r]) => r.test(path))
@@ -76,13 +77,14 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
       ['heat', heatRigs(), pack],
       ['items', [...itemRigs(), ...itemRandomRigs(150, settles)], pack],
       ['item-sides', itemSideRigs(), pack],
+      ['shapes', shapeRigs(), pack],
       ['pipes', pipeRigs(), pack],
       ['pipes-fast', pipeTierRigs(), pack, FAST_SNAPSHOTS],
       ['random', randomRigs(200), pack],
-      ['states', savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
+      ['states', savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...shapeRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
       ['recipes', [...recipeRigs(full), ...fluxRecipeRigs(full)], pack],
       ['plants', plantRigs(), pack],
-      ['changed', [...rules().filter(changeable), ...pipeRigs(), ...heatRigs(), ...itemRigs().filter((r) => r.items)], changed],
+      ['changed', [...rules().filter(changeable), ...pipeRigs(), ...heatRigs(), ...itemRigs().filter((r) => r.items), ...shapeRigs()], changed],
     ]
     for (const [name, rigs, config, snapshots = SNAPSHOTS] of sets) {
       const values = await loadMkValues(config)
