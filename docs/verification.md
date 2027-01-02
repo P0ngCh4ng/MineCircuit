@@ -248,6 +248,7 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ3> <
 - Industrial Foregoing（Forge 1.20.1）は、機械と発電機とレーザードリルを計算する。コンベヤなどの物の流れは計算しない（[industrial-foregoing.md](industrial-foregoing.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - GregTech CEu Modern 7.5.3（Forge 1.20.1）は、電気と、1 ブロックの機械と、蒸気のボイラーと機械だけを計算する（[gregtech.md](gregtech.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Create 6.0（ATM10）は、規則と設計図と、ブロックの全部の状態をゲームと比べて合った。完了とするかは、まだ決めていない。
+- Crafts & Additions 1.3.3（Forge 1.20.1）は、サーバーでは合った（[createaddition-power.md](createaddition-power.md)・[create-addons.md](create-addons.md)）。利用者のゲームではまだ見ていない（2027-01-02）。
 - Crafts & Additions の 1.21.1 の版（ATM10）は、一部だけを計算する（[create-addons.md](create-addons.md) の `AD-CA-VERSION`）。まだ完了にしていない。
 
 ## 「網羅した」の意味
@@ -419,6 +420,7 @@ TypeScript の構文木を読んで次を調べる。
 | Cooking for Blockheads | [TwelveIterationMods/CookingForBlockheads](https://github.com/TwelveIterationMods/CookingForBlockheads) の `1.18.x` | commit `43ece2b`（12.2.2。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | Vinery | [Let-s-Do-Collection/Vinery](https://github.com/Let-s-Do-Collection/Vinery) の `1.19.2` の履歴 | commit `95be6f12`（1.1.4。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | Mekanism・Mekanism Generators | [mekanism/Mekanism](https://github.com/mekanism/Mekanism) の `1.20.x` ブランチ | 10.4.16（MIT） |
+| Create Crafts & Additions | [mrh0/createaddition](https://github.com/mrh0/createaddition) | commit `42b6f2d`（1.3.3。Forge 1.20.1。MIT） |
 | Create: Connected | [hlysine/create_connected](https://github.com/hlysine/create_connected) | commit `868374d`（1.2.2。AGPL v3.0） |
 | Create Mechanical Extruder | [oierbravo/create-mechanical-extruder](https://github.com/oierbravo/create-mechanical-extruder) の枝 `mc1.20.1/dev` | commit `073408c`（1.6.11。LGPL v3.0） |
 | Powah | [Technici4n/Powah](https://github.com/Technici4n/Powah) のタグ `v5.0.11` | 5.0.11（`b7343d0`。LGPL v3.0） |
@@ -440,7 +442,7 @@ TypeScript の構文木を読んで次を調べる。
 | Sense（Astral Generators が使う） | [tobynguyen27/sense](https://github.com/tobynguyen27/sense) の `legacy` ブランチ | commit `c5a9631` |
 | Minecraft・NeoForge・Fabric API | 利用者の PC の jar（Modpack のフォルダ）のクラスファイルとデータ | Minecraft 1.18.2・1.21.1、NeoForge 21.1、Fabric API 1.6.4 |
 
-- **新しいソースを取り寄せる前に、利用者に確かめる。** 何を、どこから取るかを伝えてから取る。Create Crafts & Additions のソースは取り寄せていない（電力の規則はソースと照合していない。createaddition-power.md）。
+- **新しいソースを取り寄せる前に、利用者に確かめる。** 何を、どこから取るかを伝えてから取る。
 - **取り寄せたソースは読むだけにする。** ビルドも実行もしない。zip は空のフォルダに1つずつ展開し、読むためのスクリプトは別のフォルダに置く。
 - jar のクラスファイルは `javap` で読む。jar も、そこから書き出したものも、リポジトリに入れない。
 - **読んだコードを写さない。** 規則を書類に書き、書類から自分で組む。手順・変数の名前・関数の分け方をなぞらない。とくに MIT でないもの（JDK・KubeJS・Custom Machinery・Estrogen・Copycats+・Minecraft 本体）は、書いたあとに見比べる。

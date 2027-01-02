@@ -28,7 +28,7 @@ export const ADDON_FILES: Readonly<Record<string, { readonly dataVersion: number
     dataVersion: 2975,
     files: ['copycats-1.18.2', 'createendertransmission-1.18.2', 'estrogen-1.18.2', 'createbigcannons-1.18.2', 'createaddition-1.18.2', 'custommachinery-1.18.2'],
   },
-  'create-6.0.8-forge': { dataVersion: 3465, files: ['create_connected-1.20.1'] },
+  'create-6.0.8-forge': { dataVersion: 3465, files: ['create_connected-1.20.1', 'createaddition-1.20.1'] },
   'create-6.0.10': { dataVersion: 3955, files: ['createaddition-1.21.1'] },
 }
 

@@ -32,6 +32,7 @@ const UNHANDLED: Readonly<Record<string, readonly string[]>> = {
   'createaddition-1.18.2': [],
   'custommachinery-1.18.2': ['custom_machine_block'],
   'createaddition-1.21.1': ['electric_pump', 'liquid_blaze_burner', 'rolling_mill', 'tesla_coil'],
+  'createaddition-1.20.1': [],
   'create_connected-1.20.1': [],
 }
 

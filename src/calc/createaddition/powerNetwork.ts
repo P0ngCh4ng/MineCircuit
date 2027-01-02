@@ -138,7 +138,7 @@ function makeDevice(
     case 'small_light_connector': {
       const size: ConnectorSize = state.id.path === 'connector' ? 'small' : state.id.path === 'large_connector' ? 'large' : 'light'
       const m = state.properties.mode
-      const connectorMode: ConnectorMode = m === 'push' || m === 'pull' || (m === 'passive' && values.profile !== '1.7') ? m : 'none'
+      const connectorMode: ConnectorMode = m === 'push' || m === 'pull' || (m === 'passive' && values.profile === 'fabric-1.18') ? m : 'none'
       const large = size === 'large'
       const connector = {
         size,
@@ -236,9 +236,9 @@ export function wireNodes(be: RawNbt | null): WireNode[] {
   return result
 }
 
-/** 銅（0）と飾り（3）の電線。大きい接続どうしには張れない（CA-WIRE-LARGE） */
-function isLowCurrentWire(type: number): boolean {
-  return type === 0 || type === 3
+/** 大きい接続どうしには張れない電線。銅（0）と、1.7.2 では飾り（3）（CA-WIRE-LARGE） */
+function isLowCurrentWire(type: number, values: CaValues): boolean {
+  return type === 0 || (type === 3 && values.profile === '1.7')
 }
 
 /** 秒を「N 秒」か「N 分」（小数1桁）にする */
@@ -319,7 +319,7 @@ export function evaluatePower(bp: Blueprint, values: CaValues, mode: CalcMode, r
           message: `電線が長すぎます（${formatFe(Math.sqrt(distSq))} ブロック。上限 ${limit}）。ゲームではこの電線を張れません。`,
         })
       }
-      if (d.connector.size === 'large' && other.connector.size === 'large' && isLowCurrentWire(node.type)) {
+      if (d.connector.size === 'large' && other.connector.size === 'large' && isLowCurrentWire(node.type, values)) {
         issues.push({
           pos: d.pos,
           positions: [d.pos, other.pos],
@@ -332,7 +332,9 @@ export function evaluatePower(bp: Blueprint, values: CaValues, mode: CalcMode, r
     }
   })
 
-  const fabric = values.profile !== '1.7'
+  const fabric = values.profile === 'fabric-1.18'
+  /** 接続は、付いている面だけで電気をやりとりする（CA-CONNECTOR-SIDE）。1.7.2 だけ、ほかの面からも受け取る */
+  const facingOnly = values.profile !== '1.7'
   const facings = devices.map((d) => (d.connector ? caFacing(bp.get(d.pos)!) : null))
   /** 接続が、付いているブロックから電線へ取り込める量。Fabric 版は、取り込んだ電気を出力の上限までしか電線へ渡さない（CA-CONNECTOR-LIMIT） */
   const intake = (c: NonNullable<PowerDevice['connector']>): number => (fabric ? Math.min(c.maxIn, c.maxOut) : c.maxIn)
@@ -350,10 +352,11 @@ export function evaluatePower(bp: Blueprint, values: CaValues, mode: CalcMode, r
     const { mode: own, maxOut } = d.connector
     const other = devices[j]!
     if (other.connector) {
-      // CA-CONNECTOR-PAIR。接続から接続へ。1.7.2 は相手の向きを問わず、Fabric 版は向かい合わせのときだけ
+      // CA-CONNECTOR-PAIR。接続から接続へ。1.7.2 は相手の向きを問わず、ほかの版は向かい合わせのときだけ
       const next = other.connector
+      if (facingOnly && facings[j] !== oppositeDirection(facing)) return
       if (fabric) {
-        if (facings[j] === oppositeDirection(facing) && own !== 'pull' && next.mode !== 'push' && next.mode !== 'none') join(i, j, Math.min(maxOut, intake(next)))
+        if (own !== 'pull' && next.mode !== 'push' && next.mode !== 'none') join(i, j, Math.min(maxOut, intake(next)))
       } else if (own === 'push' && next.mode === 'pull') join(i, j, Math.min(maxOut, next.maxIn))
       else if (own === 'pull' && next.mode === 'push') {
         // 引き出す側は、相手の電線の網に使う量を伝えない。網がためておける分（接続1つにつき 10 FE）だけが通る
@@ -397,8 +400,9 @@ export function evaluatePower(bp: Blueprint, values: CaValues, mode: CalcMode, r
       if (takes(other)) join(i, j, Math.min(cap, accepts(other)))
       else if (other.connector) {
         const { mode: m } = other.connector
+        if (facingOnly && facings[j] !== oppositeDirection(dir)) continue
         // 1.7.2 の取り込む接続は、付いていない面からも受け取る。付いているブロックからは、自分で取り込む分と合わせて2倍まで入る
-        if (fabric ? m === 'passive' && d.kind !== 'accumulator' && facings[j] === oppositeDirection(dir) : m === 'pull') join(i, j, Math.min(cap, intake(other.connector)))
+        if (fabric ? m === 'passive' && d.kind !== 'accumulator' : m === 'pull') join(i, j, Math.min(cap, intake(other.connector)))
       }
     }
   })

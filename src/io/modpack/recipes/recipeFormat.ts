@@ -62,6 +62,8 @@ export interface ProcessingRecipe {
   readonly machine?: MachineRecipe
   /** 1回に使う電気（Crafts & Additions の `charging` の `energy`）。その種類だけが持つ（#364。AD-CA-CHARGING） */
   readonly energy?: number
+  /** 1 tick に使える電気の上限（Crafts & Additions 1.3.3 からの `charging` の `maxChargeRate`）。書いてあるときだけ持つ（AD-CA-CHARGING） */
+  readonly maxChargeRate?: number
   /** 電気で動く機械のレシピ（TechReborn）だけが持つ。時間は duration、できる物は results（docs/techreborn.md「レシピ」） */
   readonly powered?: PoweredRecipe
   /** 物を溶かす・溶けた液体を混ぜる・型に流すレシピ（Hephaestus）だけが持つ。時間は duration、型からできる物は results（docs/hephaestus.md「レシピ」） */

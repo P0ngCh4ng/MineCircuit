@@ -6,7 +6,7 @@ Create の上に作られた Mod（アドオン）のうち、Create Astral に�
 
 ## 対象のバージョンと出典
 
-どれも、手元の Create Astral（Fabric 1.18.2）の jar のクラスファイルを `javap` で読んだ（2026-12-26）。ソースのリポジトリは取得していない。ほかの版（ATM10 など）は確かめていない。
+どれも、手元の Create Astral（Fabric 1.18.2）の jar のクラスファイルを `javap` で読んだ（2026-12-26）。ソースのリポジトリは取得していない。Crafts & Additions は、Forge 1.20.1 の 1.3.3 の公式のソース（[mrh0/createaddition](https://github.com/mrh0/createaddition) の `42b6f2d`。MIT）も読んだ（#494）。ほかの Mod のほかの版は確かめていない。
 
 | Mod | namespace | 版 | ライセンス |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Create の上に作られた Mod（アドオン）のうち、Create Astral に�
 | Create Ender Transmission | `createendertransmission` | 2.0.6 | MIT |
 | Create: Estrogen | `estrogen` | 4.1.0 | LGPL-3.0 |
 | Create Big Cannons | `createbigcannons` | 5.5.1 | MIT（コード）、CC BY-NC-SA（素材） |
-| Create Crafts & Additions | `createaddition` | 20230704a | MIT |
+| Create Crafts & Additions | `createaddition` | 20230704a、1.3.3（Forge 1.20.1） | MIT |
 
 Create Astral の Mod を全部調べた（Create の回転のクラスを継ぐブロックを探した）。回るブロックを足しているのは、この4つと Crafts & Additions・Custom Machinery Create だけ。Steam 'n' Rails・Create Deco・Create: Interiors・CC:C Bridge に回るブロックはない。Create Deco 1.3.3 には、液体の管や物を運ぶブロックもない。
 
@@ -123,19 +123,21 @@ Create は、ブロックの応力を namespace ごとの窓口に聞く。窓�
 
 電気と回転の規則は [createaddition-power.md](createaddition-power.md)。ここには、物・液体・熱の規則を書く。
 
-- `AD-CA-VERSION` ここの規則は Fabric 1.18.2 版だけで確かめた。1.21.1 の版（`CA-PROFILE` が 1.7.2）では、これらの機械を物・液体の計算に入れない。
-- `AD-CA-ROLLING` 圧延機（`rolling_mill`）は、入った物を圧延のレシピ（`createaddition:rolling`）で1個ずつ変える。1回の時間は、設定の `rolling_mill.rolling_mill_processing_duration`（初期値 100 tick）÷ `|回転数| ÷ 16`（切り捨て。1〜512）を切り上げた tick に、次の物が入るまでの 1 tick を足す。どの面からも入り、ベルト・シュートなどから直接入れられ、落ちた物も拾う。できた物は、ベルトから入れられるブロックが次の向きにあれば、そこへ出す。なければ中に残り、ファンネルなどで取り出す。
+- `AD-CA-VERSION` ここの規則は Fabric 1.18.2 版と Forge 1.20.1 の 1.3.3 で確かめた。1.21.1 の版（`CA-PROFILE` が 1.7.2）では、これらの機械を物・液体の計算に入れない。
+- `AD-CA-ROLLING` 圧延機（`rolling_mill`）は、入った物を圧延のレシピ（`createaddition:rolling`）で1個ずつ変える。1回の時間は、設定の `rolling_mill.rolling_mill_processing_duration`（初期値は Fabric 版が 100 tick、1.20.1 が 120 tick）÷ `|回転数| ÷ 16`（切り捨て。1〜512）を切り上げた tick に、次の物が入るまでの 1 tick を足す。どの面からも入り、ベルト・シュートなどから直接入れられ、落ちた物も拾う。できた物は、ベルトから入れられるブロックが次の向きにあれば、そこへ出す。なければ中に残り、ファンネルなどで取り出す。
 
   | 向き（`facing`）の軸 | 回転数が 0 以上 | 回転数が負 |
   | --- | --- | --- |
   | x | 南 | 北 |
   | z | 西 | 東 |
 
-- `AD-CA-CHARGING` テスラコイル（`tesla_coil`）は、2段下のベルト・デポの物を、充電のレシピ（`createaddition:charging`）で1個ずつ変える。時間は、レシピの `energy` ÷ 設定の `tesla_coil.tesla_coil_recipe_charge_rate`（初期値 2000 E/t）を切り上げた tick。ベルトの上では、次の物が着くまでの時間も足す（create-throughput.md の `TP-BELT-MACHINE-GAP`）。レシピのない物は通す。動くのは `facing=up` のときだけで、ほかの向きでは物は変わらずに通る。要る電気は足りているとして、仮定に載せる。
+- `AD-CA-CHARGING` テスラコイル（`tesla_coil`）は、2段下のベルト・デポの物を、充電のレシピ（`createaddition:charging`）で1個ずつ変える。時間は、レシピの `energy` ÷ 設定の `tesla_coil.tesla_coil_recipe_charge_rate`（初期値 2000 E/t）を切り上げた tick。1.20.1 は、レシピに `maxChargeRate` があれば、小さいほうで割る。ベルトの上では、次の物が着くまでの時間も足す（create-throughput.md の `TP-BELT-MACHINE-GAP`）。レシピのない物は通す。動くのは `facing=up` のときだけで、ほかの向きでは物は変わらずに通る。要る電気は足りているとして、仮定に載せる。
 - `AD-CA-BURNER` 液体のバーナー（`liquid_blaze_burner`）の熱の強さは、保存した `blaze` と、生データの `fuelLevel`・`burnTimeRemaining`・`isCreative` で決まる。タンクに燃やせる液体があるか、管で入るときは、`AD-CA-BURNING` の熱を使う。決め方は、Create のブレイズバーナーと同じ（create-throughput.md の `TP-BURNER-HEAT`）。ベイスンとボイラーの両方を熱する。扇風機の触媒になるかは確かめていないので、ならないとする。
 - `AD-CA-BURNING` 液体のバーナーは、残りの時間が少なくなると、タンクの液体を 100 mB 使い、レシピ（`createaddition:liquid_burning`）の `burnTime` ÷ 10 の tick だけ燃える時間を足す。レシピの `superheated` が true なら強く熱する。プローブに、1秒に使う量を出す。燃やせる液体があるか、管で届くなら、保存した熱によらず、その液体の熱になる。ベイスンもボイラーも同じ。液体は入り続けるとみなし、仮定に載せる。
 - `AD-CA-PORTS` 物の口は圧延機（`rolling_mill`）の全部の面、液体の口は液体のバーナー（`liquid_blaze_burner`）の全部の面。`bioethanol`・`seed_oil` は液体のブロック。電動ポンプ（`electric_pump`。1.21.1）は両端が管とつながるが、先へは送らないとして、行き止まりにする。
 - `AD-CA-TRANSFORM` 範囲を回す・反転すると、サーボモーター（`servo_motor`。1.21.1 の版だけ）の `roll`（0〜3）も変わる。`facing` が上下なら、90° ごとに 1 つ増える。横向きなら、南北の向きから 90° 回すたびに逆の値（4 − `roll`）になり、東西の向きからは変わらない。反転は、上下向きなら x の反転で 2 − `roll`、z の反転で 4 − `roll`。横向きなら、向きの軸と違う軸の反転だけ 4 − `roll` になる。どれも 4 で割った余り。反転してから回す。ほかのブロックは共通の規則で変わる。
+
+Forge 1.20.1 の 1.3.3 は、試験台 `CRAFTS_RULE_RIGS`（`tests/fixtures/create/addonRuleRigs.ts`。書き出しは `craftsRuleRigs.test.ts`）で比べる。圧延機 13 個・テスラコイル 8 個と、液体のバーナーで熱するボイラー 8 個で、違いは 0 個だった（#494）。燃料のないバーナーは、計算が「燃料を入れた」とみなすので、1.20.1 の組には入れていない。
 - 設定の `connector_ignore_face_check` は、接続を置くときに付ける面を確かめるかどうかだけを変える。計算には関係しない。
 
 ## レシピ

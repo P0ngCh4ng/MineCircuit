@@ -432,14 +432,21 @@ const MELTS: readonly AddonRuleRig[] = [
 
 /** 幅1・高さ8のボイラーと、エンジン2台。液体のバーナーの熱が 1 なら 32 RPM、2 なら 64 RPM */
 /** 液体のバーナーで熱するボイラー。burned は燃やす液体 */
-export const liquidBoiler = (name: 'normal' | 'super', burned: string): AddonRuleRig => ({
+export const liquidBoiler = (name: string, burned: string | null, b: Pick<Burner, 'blaze' | 'fuel' | 'tank'> = {}): AddonRuleRig => ({
   id: `boiler-liquid-${name}`,
-  title: `ボイラー：液体のバーナーに ${burned} を送る`,
+  title: burned ? `ボイラー：液体のバーナーに ${burned} を送る` : `ボイラー：液体のバーナー（${name}）`,
   rules: ['AD-CA-BURNER', 'AD-CA-BURNING'],
   build: () => {
-    const fx = rig().size([9, 11, 6]).place(BURNER, LIQUID, { blaze: 'smouldering', facing: 'south' }, nbt.compound({ id: nbt.string(LIQUID), fuelLevel: nbt.int(0), burnTimeRemaining: nbt.int(0) }))
-    creativeTank(fx, go(BURNER, 'north', 2), burned)
-    pump(fx, go(BURNER, 'north'), 'south', 'east')
+    const fx = rig().size([9, 11, 6]).place(BURNER, LIQUID, { blaze: b.blaze ?? 'smouldering', facing: 'south' }, nbt.compound({
+      id: nbt.string(LIQUID),
+      fuelLevel: nbt.int(b.fuel ?? 0),
+      burnTimeRemaining: nbt.int(b.fuel ? 10000 : 0),
+      ...(b.tank ? { TankContent: nbt.compound({ Variant: nbt.compound({ fluid: nbt.string(b.tank) }), Amount: nbt.long(81000n) }) } : {}),
+    }))
+    if (burned) {
+      creativeTank(fx, go(BURNER, 'north', 2), burned)
+      pump(fx, go(BURNER, 'north'), 'south', 'east')
+    }
     for (let i = 1; i <= 8; i++) fx.place(go(BURNER, 'up', i), 'create:fluid_tank', { ...TANK, bottom: String(i === 1), top: String(i === 8) })
     const inlet = go(BURNER, 'up', 4)
     creativeTank(fx, go(inlet, 'north', 2))
@@ -556,3 +563,34 @@ const DRILLS: readonly AddonRuleRig[] = [
 ]
 
 export const ADDON_RULE_RIGS: readonly AddonRuleRig[] = [...TRANSMITTERS, ...CENTRIFUGES, ...MILLS, ...COILS, ...MELTS, ...BOILERS, ...MOUNTS, ...DRILLS, ...copycatPipes()]
+
+// ---- Crafts & Additions だけの組（Forge 1.20.1。大砲の Mod のふたがないので、熱はボイラーで見る。
+// 燃料のないバーナーは、計算が「燃料を入れた」とみなすので入れない） ----
+
+const HOT = { kindled: { blaze: 'kindled', fuel: 1 }, seething: { blaze: 'seething', fuel: 2 } } as const
+
+export const CRAFTS_RULE_RIGS: readonly AddonRuleRig[] = [
+  ...MILLS,
+  ...COILS,
+  coilRig('own-rate', 'レシピに 1 tick の上限がある', 'up', 'minecraft:andesite'),
+  ...BOILERS,
+  liquidBoiler('kindled', null, HOT.kindled),
+  liquidBoiler('seething', null, HOT.seething),
+  liquidBoiler('tank-normal', null, { tank: 'create:honey' }),
+  liquidBoiler('tank-super', null, { tank: 'create:chocolate' }),
+  liquidBoiler('seething-normal', 'create:honey', HOT.seething),
+  liquidBoiler('kindled-super', 'create:chocolate', HOT.kindled),
+]
+
+/** その組が使うレシピ。液体の量は mB で書く */
+export function craftsRuleFiles(): Map<string, string> {
+  const mb = (r: ReturnType<typeof burning>) => ({ ...r, input: { ...r.input, amount: 1000 } })
+  const recipes: Readonly<Record<string, unknown>> = {
+    rolling: RECIPES.rolling,
+    charging: RECIPES.charging,
+    charging_own_rate: { type: 'createaddition:charging', input: { item: 'minecraft:andesite' }, result: { item: 'minecraft:diorite', count: 1 }, energy: 4000, maxChargeRate: 100 },
+    burning_normal: mb(burning('create:honey', false)),
+    burning_super: mb(burning('create:chocolate', true)),
+  }
+  return new Map(Object.entries(recipes).map(([name, json]) => [`kubejs/data/${NS}/recipes/${name}.json`, JSON.stringify(json)]))
+}

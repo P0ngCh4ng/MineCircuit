@@ -224,6 +224,14 @@ describe('電力のネットワーク', () => {
     expect(r.networkAt.get('0,3,0')).not.toBe(r.networkAt.get('3,3,0'))
   })
 
+  it('[CA-WIRE-LARGE] 1.7.2 は、大きい接続どうしを飾りの電線でつなげない。1.20.1 はつなげる', () => {
+    const fx = blueprintFixture().dataVersion(3465)
+    connector(fx, [0, 0, 0], 'none', [wire([3, 0, 0], 3)], 'large_connector')
+    connector(fx, [3, 0, 0], 'none', [wire([-3, 0, 0], 3)], 'large_connector')
+    expect(evaluate(fx, 64, { values: new CaValues('1.20.1', null, null) }).messages).toEqual([])
+    expect(evaluate(fx).messages).toEqual(['error:大きい接続どうしは、銅の電線ではつなげません。金かエレクトラムの電線にしてください。'])
+  })
+
   it('[CA-LIGHT-USE] [CA-UNKNOWN-BLOCK] 明かり付きの接続は 1 FE/t 使う。電気を受け取れない知らないブロックは仮定に載せ、圧延機は載せない', () => {
     const fx = blueprintFixture().dataVersion(3955)
     fx.place([1, 0, 0], 'createaddition:alternator', { facing: 'east' })
@@ -291,36 +299,36 @@ describe('電力のネットワーク', () => {
   // ゲームと比べた試験台（tests/verification/electricRigsExport.test.ts）から、規則ごとに代表を選んだもの
   it.each([
     // 接続の passive は Fabric 版だけで働く。発電機・電源が押し込んだ分は取り込むが、蓄電池からは取り込まない
-    ['mode-creative-passive-passive', 'on', 'no-input'],
-    ['mode-stored-passive-push', 'no-source', 'no-source'],
-    ['mode-stored-pull-passive', 'on', 'no-input'],
-    ['mode-creative-none-push', 'no-source', 'no-source'],
+    ['mode-creative-passive-passive', 'on', 'no-input', 'no-input'],
+    ['mode-stored-passive-push', 'no-source', 'no-source', 'no-source'],
+    ['mode-stored-pull-passive', 'on', 'no-input', 'no-input'],
+    ['mode-creative-none-push', 'no-source', 'no-source', 'no-source'],
     // 向かい合わせの接続どうし
-    ['facing-push-pull', 'on', 'on'],
-    ['facing-passive-passive', 'on', 'no-source'],
-    ['facing-pull-push', 'no-source', 'no-source'],
+    ['facing-push-pull', 'on', 'on', 'on'],
+    ['facing-passive-passive', 'on', 'no-source', 'no-source'],
+    ['facing-pull-push', 'no-source', 'no-source', 'no-source'],
     // 片方だけが向いている接続どうし。1.7.2 だけ通る。引き出す側へは、網の接続 1 つにつき 10 FE/t まで
-    ['one-way-push-pull-left', 'no-source', 'on'],
-    ['one-way-draw-2-10', 'no-source', 'on'],
-    ['one-way-draw-2-13', 'no-source', 'short'],
-    ['one-way-draw-3-15', 'no-source', 'on'],
-    ['beside-alternator-pull-east', 'no-source', 'on'],
+    ['one-way-push-pull-left', 'no-source', 'no-source', 'on'],
+    ['one-way-draw-2-10', 'no-source', 'no-source', 'on'],
+    ['one-way-draw-2-13', 'no-source', 'no-source', 'short'],
+    ['one-way-draw-3-15', 'no-source', 'no-source', 'on'],
+    ['beside-alternator-pull-east', 'no-source', 'no-source', 'on'],
     // 電線：Fabric 版は片方だけに書かれていても通す。1.7.2 は口の番号まで合わせる
-    ['wire-only-source', 'on', 'no-source'],
-    ['wire-other-index', 'on', 'no-source'],
+    ['wire-only-source', 'on', 'on', 'no-source'],
+    ['wire-other-index', 'on', 'on', 'no-source'],
     // 蓄電池：上下の隣へ自分から出す。組は正方形で、高さ 5 まで
-    ['accumulator-beside-up-false-true', 'on', 'on'],
-    ['accumulator-beside-east-true-true', 'no-input', 'no-input'],
-    ['stack-2x1x1', 'no-source', 'no-source'],
-    ['stack-2x3x2', 'on', 'on'],
-    ['stack-3x1x2', 'no-source', 'no-source'],
-    ['stack-1x6', 'on', 'on'],
+    ['accumulator-beside-up-false-true', 'on', 'on', 'on'],
+    ['accumulator-beside-east-true-true', 'no-input', 'no-input', 'no-input'],
+    ['stack-2x1x1', 'no-source', 'no-source', 'no-source'],
+    ['stack-2x3x2', 'on', 'on', 'on'],
+    ['stack-3x1x2', 'no-source', 'no-source', 'no-source'],
+    ['stack-1x6', 'on', 'on', 'on'],
     // 接続を1つ挟むと2倍まで通る（1.7.2）。Fabric 版は入力も出力の上限で頭打ち
-    ['limit-out-double-26', 'short', 'on'],
-    ['limit-in-creative-19', 'short', 'on'],
-    ['limit-in-stored-26', 'short', 'on'],
-  ] as const)('[CA-FLOW] [CA-CONNECTOR-PAIR] [CA-CONNECTOR-MODE] [CA-ACC-OUTPUT] [CA-ACC-FORM] 試験台 %s：Fabric 版は %s、1.7.2 は %s', (id, fabric, modern) => {
-    for (const [version, want] of [['fabric-1.18', fabric], ['1.7', modern]] as const) {
+    ['limit-out-double-26', 'short', 'on', 'on'],
+    ['limit-in-creative-19', 'short', 'on', 'on'],
+    ['limit-in-stored-26', 'short', 'on', 'on'],
+  ] as const)('[CA-FLOW] [CA-CONNECTOR-PAIR] [CA-CONNECTOR-MODE] [CA-ACC-OUTPUT] [CA-ACC-FORM] 試験台 %s：Fabric 版は %s、1.20.1 は %s、1.7.2 は %s', (id, fabric, forge, modern) => {
+    for (const [version, want] of [['fabric-1.18', fabric], ['1.20.1', forge], ['1.7', modern]] as const) {
       const rig = electricRigs(version).find((r) => r.id === `el-${id}`)!
       const values = new CaValues(version, rig.limited ? parseTomlSubset(LIMITED_CONFIG) : null, null)
       const r = evaluate(rig.fixture, 128, { values, mode: 'running' })

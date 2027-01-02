@@ -51,7 +51,7 @@ export const ADDON_RULES: Readonly<Record<string, Rule>> = {
   'AD-BC-MOUNT': jar('CannonMountBlock.getRotationAxis・hasShaftTowards、CannonMountBlockEntity.calculateStressApplied', ['B', 'D']),
   'AD-BC-YAW': jar('YawControllerBlock.hasShaftTowards、YawControllerBlockEntity.calculateStressApplied', ['B', 'D']),
   'AD-BC-MELTING': jar('BasinFoundryBlockEntity（Create の BasinOperatingBlockEntity を継ぐ）・MeltingRecipe', ['B', 'D']),
-  'AD-CA-VERSION': app('Fabric 1.18.2 版の jar だけで確かめた'),
+  'AD-CA-VERSION': app('Fabric 1.18.2 版と Forge 1.20.1 の 1.3.3 で確かめた'),
   'AD-CA-ROLLING': jar('RollingMillTileEntity・RollingRecipe・Config', ['B', 'D']),
   'AD-CA-CHARGING': jar('TeslaCoilTileEntity・ChargingRecipe・Config', ['B', 'D']),
   'AD-CA-BURNER': jar('LiquidBlazeBurnerTileEntity.tick・getHeatLevel、CreateAddition.setup（BoilerHeaters）', ['B', 'D']),

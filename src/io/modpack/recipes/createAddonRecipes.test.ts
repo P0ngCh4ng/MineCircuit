@@ -16,7 +16,9 @@ describe('Create のアドオンの機械のレシピ（#364）', () => {
   it('[AD-CA-CHARGING] 充電：要る電気は energy。書いていなければ 0', () => {
     const json = { type: 'createaddition:charging', input: { item: 'x:a', count: 1 }, result: { item: 'x:b' } }
     expect(readRecipe('x:r', { ...json, energy: 4000 })).toMatchObject({ items: ['x:a'], energy: 4000, results: [{ item: 'x:b', count: 1 }] })
-    expect(readRecipe('x:r', json)?.energy).toBe(0)
+    expect(readRecipe('x:r', json)).toMatchObject({ energy: 0 })
+    expect(readRecipe('x:r', json)).not.toHaveProperty('maxChargeRate')
+    expect(readRecipe('x:r', { ...json, maxChargeRate: 100 })).toMatchObject({ maxChargeRate: 100 })
   })
 
   it('[AD-CA-BURNING] 液体の燃料：燃える時間と、強く熱するか。液体はタグでも書ける', () => {
