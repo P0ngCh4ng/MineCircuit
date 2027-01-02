@@ -19,6 +19,7 @@ import type { ModInfo, ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
 import { asCrafting, BLOCK_TAG_PREFIX, BUILTIN_MODS, isOtherRegistered, mergeRecipes, registeredRecipe, type ConditionConfigs, type ConditionContext, type CraftingIngredient, type DataPackSummary, type OtherRecipe, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
 import type { LoadedDataPacks } from './dataPacks'
+import { dumpedRecipesOf } from './dumpedRecipes'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
 
 /** KubeJS のスクリプトから組み立てた資産の場所の名前（problems に出る） */
@@ -203,7 +204,8 @@ export function recipeOrderInfo(
     if (singular !== false) for (const id of files.recipe) ids.add(id)
     if (singular !== true) for (const id of files.recipes) ids.add(id)
   }
-  return { minecraft, kubejs, files: ids.size, ids: [...ids] }
+  const [changer] = dumpedRecipesOf(new Set(summaries.flatMap((s) => s.mods.map((m) => m.modId))))
+  return { minecraft, kubejs, files: ids.size, ids: [...ids], ...(changer ? { changedBy: changer.modId } : {}) }
 }
 
 /**

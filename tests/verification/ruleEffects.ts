@@ -21,11 +21,12 @@ import { HEPHAESTUS_RULES } from './hephaestusRules'
 import { TECH_REBORN_RULES } from './techRebornRules'
 import { AD_ASTRA_RULES } from './adAstraRules'
 import { YTTR_RULES } from './yttrRules'
+import { GREGTECH_RULES } from './gregtechRules'
 import { MEKANISM_RULES } from './mekanismRules'
 import { RULES as CREATE_RULES, type Rule } from './rules'
 
 /** すべての規則。Create、Crafts & Additions（#286）、ほかのアドオン（#362）、Custom Machinery（#363）、AE2（#441）、TechReborn（#443）、Astral Generators（#446）、Hephaestus（#449）、Extractinator（#451）、Extended Drawers（#453）、入れ物の Mod（#456）、溶岩が固まる所（#458）、Farmer's Delight（#460）、Astral Additions（#464）、Yttr（#466）、Ad Astra（#468）、Cooking for Blockheads（#470）、Mekanism（#494） */
-export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES, ...AE2_RULES, ...TECH_REBORN_RULES, ...ASTRAL_GENERATORS_RULES, ...HEPHAESTUS_RULES, ...EXTRACTINATOR_RULES, ...EXTENDED_DRAWERS_RULES, ...CONTAINER_RULES, ...COBBLEGEN_RULES, ...FARMERS_DELIGHT_RULES, ...ASTRAL_ADDITIONS_RULES, ...YTTR_RULES, ...AD_ASTRA_RULES, ...COOKING_FOR_BLOCKHEADS_RULES, ...VINERY_RULES, ...MEKANISM_RULES }
+export const ALL_RULES: Readonly<Record<string, Rule>> = { ...CREATE_RULES, ...CA_RULES, ...ADDON_RULES, ...CUSTOM_MACHINERY_RULES, ...AE2_RULES, ...TECH_REBORN_RULES, ...ASTRAL_GENERATORS_RULES, ...HEPHAESTUS_RULES, ...EXTRACTINATOR_RULES, ...EXTENDED_DRAWERS_RULES, ...CONTAINER_RULES, ...COBBLEGEN_RULES, ...FARMERS_DELIGHT_RULES, ...ASTRAL_ADDITIONS_RULES, ...YTTR_RULES, ...AD_ASTRA_RULES, ...COOKING_FOR_BLOCKHEADS_RULES, ...VINERY_RULES, ...MEKANISM_RULES, ...GREGTECH_RULES }
 
 export type RuleEffect = 'run' | 'detail'
 

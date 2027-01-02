@@ -57,6 +57,11 @@ export const PLAIN: Readonly<Record<string, readonly (readonly [RegExp, string])
     [/^(cardboard_box|security_desk)$/, '人が使うブロック。設計図の中で動かない'],
     [/^personal_(barrel|chest)$/, STORE],
   ],
+  gtceu: [
+    [/_sign$/, SIGN],
+    [/_(crate)$/, STORE],
+    [/_drum$/, TANK],
+  ],
   vinery: [
     [/_sign$/, SIGN],
   ],

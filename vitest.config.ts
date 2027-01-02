@@ -41,6 +41,7 @@ export default mergeConfig(
           'src/calc/cookingforblockheads/**/*.ts',
           'src/calc/vinery/**/*.ts',
           'src/calc/mekanism/**/*.ts',
+          'src/calc/gregtech/**/*.ts',
           'src/calc/modContact.ts',
           'src/calc/uncalculated.ts',
           'src/calc/energyFlow.ts',

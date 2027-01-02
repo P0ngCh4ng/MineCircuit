@@ -314,6 +314,7 @@ function recipeTable(book: RecipeBook, candidates: readonly ProcessingRecipe[]):
   const info = book.order!
   if (info.minecraft === null) return 'Minecraft の版が分からない'
   if (info.files === null) return 'Minecraft 本体の jar を読めていないので、レシピの数が分からない'
+  if (info.changedBy !== undefined) return `${info.changedBy} が起動のときにレシピを足し引きするので、レシピの数が分からない`
   const version = recipeTableVersion(info.minecraft)
   if (version === null) return `Minecraft ${info.minecraft} の順は調べていない`
   const fileIds = info.ids ?? []

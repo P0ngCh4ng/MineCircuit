@@ -1,0 +1,162 @@
+// GregTech CEu Modern の、電気に関わるブロックの表（docs/gregtech.md「ブロック」。GT-BLOCKS・GT-WIRE-VALUES）。
+// 数値は GregTech CEu Modern 7.5.3（LGPL-3.0）のソースから書き出した（README の注記）。
+
+import type { ResourceLocation } from '../../domain/resourceLocation'
+
+export const GT_NAMESPACE = 'gtceu'
+
+/** 電圧の段の名前。番号が段 */
+export const TIERS = ['ULV', 'LV', 'MV', 'HV', 'EV', 'IV', 'LuV', 'ZPM', 'UV', 'UHV', 'UEV', 'UIV', 'UXV', 'OpV', 'MAX'] as const
+
+/** 段の電圧（EU。GT-TIERS） */
+export function voltageOf(tier: number): number {
+  return 8 * 4 ** tier
+}
+
+/** その電圧が入る段。段の電圧がその電圧以上になる、いちばん下の段（GT-TIERS） */
+export function tierOf(voltage: number): number {
+  const tier = TIERS.findIndex((_, t) => voltage <= voltageOf(t))
+  return tier < 0 ? 14 : tier
+}
+
+export interface Cable {
+  readonly kind: 'cable'
+  readonly material: string
+  readonly voltage: number
+  readonly amps: number
+  /** 1 ブロックで下がる電圧 */
+  readonly loss: number
+  /** 被覆が溶けて裸の電線になったときに下がる電圧。被覆のないものは持たない */
+  readonly bareLoss?: number
+}
+
+/** 素材 → 段・電流・損失（1 本の、被覆のある電線の値） */
+const WIRES: Readonly<Record<string, readonly [tier: number, amps: number, loss: number]>> = {
+  aluminium: [4, 1, 1], annealed_copper: [2, 1, 1], black_steel: [4, 3, 2], blue_alloy: [3, 2, 1], cobalt: [1, 2, 2],
+  copper: [2, 1, 2], cupronickel: [2, 1, 1], electrum: [3, 2, 2], enriched_naquadah_trinium_europium_duranide: [8, 16, 0], europium: [9, 2, 32],
+  gold: [3, 3, 2], graphene: [5, 1, 1], hssg: [6, 4, 2], indium_tin_barium_titanium_cuprate: [6, 8, 0], iron: [2, 2, 3],
+  kanthal: [3, 4, 3], lead: [0, 2, 2], magnesium_diboride: [2, 4, 0], manganese_phosphide: [1, 2, 0], mercury_barium_calcium_cuprate: [3, 4, 0],
+  naquadah: [7, 2, 2], naquadah_alloy: [8, 2, 4], nichrome: [4, 4, 4], nickel: [1, 3, 3], niobium_nitride: [6, 1, 1],
+  niobium_titanium: [6, 4, 2], osmium: [6, 4, 2], platinum: [5, 2, 1], red_alloy: [0, 1, 0], rtm_alloy: [4, 6, 2],
+  ruthenium_trinium_americium_neutronate: [9, 24, 0], samarium_iron_arsenic_oxide: [5, 6, 0], silver: [3, 1, 1], steel: [4, 2, 2], tin: [1, 1, 1],
+  trinium: [7, 6, 4], tritanium: [8, 1, 8], tungsten: [5, 2, 2], tungsten_steel: [5, 3, 2], uranium_rhodium_dinaquadide: [7, 8, 0],
+  uranium_triplatinum: [4, 6, 0], vanadium_gallium: [7, 4, 2], yttrium_barium_cuprate: [8, 4, 4],
+}
+const SUPERCONDUCTORS: ReadonlySet<string> = new Set(Object.keys(WIRES).filter((m) => WIRES[m]![2] === 0 && m !== 'red_alloy'))
+
+/** 太さ → 本数と、被覆のない電線の損失の倍率 */
+const SIZES: Readonly<Record<string, readonly [count: number, bare: number]>> = { single: [1, 2], double: [2, 2], quadruple: [4, 3], octal: [8, 3], hex: [16, 3] }
+
+function cableOf(path: string): Cable | null {
+  const m = /^(.+)_(single|double|quadruple|octal|hex)_(wire|cable)$/.exec(path)
+  const wire = m && Object.hasOwn(WIRES, m[1]!) ? WIRES[m[1]!]! : null
+  if (!m || !wire) return null
+  const material = m[1]!
+  const superconductor = SUPERCONDUCTORS.has(material)
+  if (superconductor && m[3] === 'cable') return null
+  const [tier, amps, loss] = wire
+  const [count, bare] = SIZES[m[2]!]!
+  // 損失が 0 で超伝導でない素材は、倍率の 0.75 倍（切り捨て）になる
+  const lossOf = (factor: number): number => (superconductor ? 0 : loss === 0 ? Math.floor(0.75 * factor) : loss * factor)
+  const base = { kind: 'cable', material, voltage: voltageOf(tier), amps: amps * count } as const
+  return m[3] === 'wire' ? { ...base, loss: lossOf(bare) } : { ...base, loss: lossOf(1), bareLoss: lossOf(bare) }
+}
+
+/** 枠の数（物の材料・物のできる物・液体の材料・液体のできる物）と、タンクの大きさの決まり */
+export interface MachineSpec {
+  readonly recipe: string
+  readonly slots: readonly [itemsIn: number, itemsOut: number, fluidsIn: number, fluidsOut: number]
+  readonly tank: 'default' | 'capped' | 'large' | 'fixed'
+}
+
+const spec = (slots: MachineSpec['slots'], recipe: string, tank: MachineSpec['tank'] = 'default'): MachineSpec => ({ slots, recipe: `${GT_NAMESPACE}:${recipe}`, tank })
+
+/** 名前 → 機械（GT-SLOTS） */
+export const MACHINES: Readonly<Record<string, MachineSpec>> = {
+  air_scrubber: spec([1, 3, 1, 3], 'air_scrubber'),
+  alloy_smelter: spec([2, 1, 0, 0], 'alloy_smelter'),
+  arc_furnace: spec([1, 4, 1, 1], 'arc_furnace', 'capped'),
+  assembler: spec([9, 1, 1, 0], 'assembler', 'capped'),
+  autoclave: spec([2, 2, 1, 1], 'autoclave', 'capped'),
+  bender: spec([2, 1, 0, 0], 'bender'),
+  brewery: spec([1, 0, 1, 1], 'brewery', 'capped'),
+  canner: spec([2, 2, 1, 1], 'canner'),
+  centrifuge: spec([2, 6, 1, 6], 'centrifuge', 'large'),
+  chemical_bath: spec([1, 6, 1, 1], 'chemical_bath', 'capped'),
+  chemical_reactor: spec([2, 2, 3, 2], 'chemical_reactor', 'fixed'),
+  circuit_assembler: spec([6, 1, 1, 0], 'circuit_assembler'),
+  compressor: spec([1, 1, 0, 0], 'compressor'),
+  cutter: spec([1, 2, 1, 0], 'cutter'),
+  distillery: spec([1, 1, 1, 1], 'distillery', 'capped'),
+  electric_furnace: { recipe: 'minecraft:smelting', slots: [1, 1, 0, 0], tank: 'default' },
+  electrolyzer: spec([2, 6, 1, 6], 'electrolyzer', 'large'),
+  electromagnetic_separator: spec([1, 3, 0, 0], 'electromagnetic_separator'),
+  extractor: spec([1, 1, 0, 1], 'extractor'),
+  extruder: spec([2, 1, 0, 0], 'extruder'),
+  fermenter: spec([1, 1, 1, 1], 'fermenter', 'capped'),
+  fluid_heater: spec([1, 0, 1, 1], 'fluid_heater', 'capped'),
+  fluid_solidifier: spec([1, 1, 1, 0], 'fluid_solidifier', 'capped'),
+  forge_hammer: spec([1, 1, 0, 0], 'forge_hammer'),
+  forming_press: spec([6, 1, 0, 0], 'forming_press'),
+  gas_collector: spec([1, 0, 0, 1], 'gas_collector', 'large'),
+  laser_engraver: spec([2, 1, 0, 0], 'laser_engraver'),
+  lathe: spec([1, 2, 0, 0], 'lathe'),
+  macerator: spec([1, 4, 0, 0], 'macerator'),
+  mixer: spec([6, 1, 2, 1], 'mixer', 'capped'),
+  ore_washer: spec([2, 3, 1, 0], 'ore_washer'),
+  packer: spec([2, 2, 0, 0], 'packer'),
+  polarizer: spec([1, 1, 0, 0], 'polarizer'),
+  rock_crusher: spec([1, 4, 0, 0], 'rock_breaker'),
+  scanner: spec([2, 1, 1, 0], 'scanner'),
+  sifter: spec([1, 6, 0, 0], 'sifter'),
+  thermal_centrifuge: spec([1, 3, 0, 0], 'thermal_centrifuge'),
+  wiremill: spec([2, 1, 0, 0], 'wiremill'),
+}
+
+/** 発電機の名前 → レシピの種類（GT-GENERATOR） */
+export const GENERATORS: Readonly<Record<string, string>> = { combustion: 'combustion_generator', steam_turbine: 'steam_turbine', gas_turbine: 'gas_turbine' }
+
+/** タンク 1 つの大きさ（mB。GT-SLOTS） */
+export function tankSize(tank: MachineSpec['tank'], tier: number): number {
+  if (tank === 'fixed') return 16_000
+  const step = Math.min(tier, 3) - 1
+  if (tank === 'large') return 32_000 + 16_000 * step
+  return tank === 'default' && tier > 3 ? (tier === 4 ? 32_000 : 64_000) : 8000 + 4000 * step
+}
+
+export type GtBlock =
+  | Cable
+  | { readonly kind: 'machine'; readonly tier: number; readonly name: string; readonly spec: MachineSpec }
+  | { readonly kind: 'generator'; readonly tier: number; readonly name: string; readonly recipe: string }
+  | { readonly kind: 'buffer' | 'charger'; readonly tier: number; readonly slots: number }
+  | { readonly kind: 'transformer'; readonly tier: number; readonly amps: number }
+  | { readonly kind: 'diode' | 'hull'; readonly tier: number }
+  | { readonly kind: 'creative' }
+
+const TIERED = /^(ulv|lv|mv|hv|ev|iv|luv|zpm|uv|uhv)_(.+)$/
+
+function parse(path: string): GtBlock | null {
+  if (path === 'creative_energy') return { kind: 'creative' }
+  const m = TIERED.exec(path)
+  if (!m) return cableOf(path)
+  const tier = TIERS.findIndex((t) => t.toLowerCase() === m[1])
+  const name = m[2]!
+  if (Object.hasOwn(MACHINES, name)) return { kind: 'machine', tier, name, spec: MACHINES[name]! }
+  if (Object.hasOwn(GENERATORS, name)) return { kind: 'generator', tier, name, recipe: GENERATORS[name]! }
+  const sized = /^(battery_buffer|charger|transformer)_(\d+)[xa]$/.exec(name)
+  if (sized) {
+    const n = Number(sized[2])
+    return sized[1] === 'transformer' ? { kind: 'transformer', tier, amps: n } : { kind: sized[1] === 'charger' ? 'charger' : 'buffer', tier, slots: n }
+  }
+  return name === 'diode' ? { kind: 'diode', tier } : name === 'machine_hull' ? { kind: 'hull', tier } : null
+}
+
+const cache = new Map<string, GtBlock | null>()
+
+/** 電気の計算で扱うブロック。ほかは null */
+export function gtBlockOf(id: ResourceLocation): GtBlock | null {
+  if (id.namespace !== GT_NAMESPACE) return null
+  let block = cache.get(id.path)
+  if (block === undefined) cache.set(id.path, (block = parse(id.path)))
+  return block
+}

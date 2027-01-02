@@ -79,12 +79,58 @@ export interface ProcessingRecipe {
   readonly measured?: MeasuredRecipe
   /** 気体・液体を使うレシピ（Mekanism）だけが持つ（docs/mekanism.md「気体と液体の機械」） */
   readonly flux?: FluxRecipe
+  /** 電圧の段のある機械のレシピ（GregTech）だけが持つ。時間は duration（docs/gregtech.md「レシピ」） */
+  readonly tiered?: TieredRecipe
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
   readonly conditions?: Readonly<Record<string, unknown>>
   /** `forge:conditional` の包みに書いた条件（なければ空）。包みの中のレシピだけが持つ */
   readonly wrapper?: Readonly<Record<string, unknown>>
   /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
   readonly otherwise?: ProcessingRecipe
+}
+
+/** 電圧の段のある機械のレシピの中身（GregTech。GT-RECIPE-READ） */
+export interface TieredRecipe {
+  /** 1 tick に使う電気の電圧（EU）。段もこれで決まる。使わないものは持たない */
+  readonly use?: number
+  /** 使う電流。1 なら持たない */
+  readonly amps?: number
+  /** 1 tick に作る電気（EU）。発電機だけが持つ */
+  readonly make?: number
+  readonly inputs: readonly TieredInput[]
+  readonly fluidsIn: readonly TieredFluid[]
+  readonly outputs: readonly TieredOutput[]
+  readonly fluidsOut: readonly TieredFluid[]
+  /** 動く条件の種類（`cleanroom` など） */
+  readonly conditions?: readonly string[]
+}
+
+/** 材料1つ分。どれか1つが合えばよい */
+export interface TieredInput {
+  readonly items: readonly string[]
+  readonly tags: readonly string[]
+  readonly count: number
+  /** 回路の番号。回路の材料だけが持つ */
+  readonly circuit?: number
+  /** なくなる確率（0〜1）。必ずなくなるものは持たない */
+  readonly chance?: number
+}
+
+export interface TieredFluid {
+  readonly fluids: readonly string[]
+  readonly tags: readonly string[]
+  /** mB */
+  readonly amount: number
+  readonly chance?: number
+}
+
+export interface TieredOutput {
+  readonly item: string
+  readonly count: number
+  /** できる確率（0〜1）。必ずできるものは持たない */
+  readonly chance?: number
+  /** 機械の段がレシピの段より 1 つ上がるごとに足す確率 */
+  readonly boost?: number
 }
 
 /** 気体・液体などの種類（Mekanism） */
@@ -363,6 +409,8 @@ export interface RecipeOrderInfo {
    * Minecraft 本体の jar を読めていなければない
    */
   readonly ids?: readonly string[]
+  /** 起動のときにたくさんのレシピを足し引きする Mod の ID（RecipeFormat の dumped）。あれば、レシピの数は分からない */
+  readonly changedBy?: string
 }
 
 /** jar・データパックにあるレシピのファイルの ID（読まない種類のものも。TP-RECIPE-ORDER）。フォルダの名前ごと */
@@ -481,6 +529,17 @@ export interface RecipeFormat {
   readonly script?: RecipeScriptApi
   /** Mod が起動のときに、登録にある物から作るレシピ。jar にはない。なければ作らない */
   runtime?(context: RuntimeRecipeContext): RuntimeRecipeFiles
+  /** Mod が起動のときに作るレシピのうち、ゲームがフォルダに書き出したもの。アプリで作り直せないほど多い Mod だけが持つ */
+  readonly dumped?: DumpedRecipes
+}
+
+/** Mod がレシピを書き出すフォルダ（`<root>/data/<namespace>/recipes/<folders のどれか>/`） */
+export interface DumpedRecipes {
+  readonly modId: string
+  /** Modpack のフォルダからのパス */
+  readonly root: string
+  readonly namespace: string
+  readonly folders: readonly string[]
 }
 
 /** jar・データパックの中のレシピのパス。1: namespace、2: recipes/ の下のパス（.json なし） */
