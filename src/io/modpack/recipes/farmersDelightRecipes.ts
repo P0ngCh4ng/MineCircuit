@@ -39,4 +39,16 @@ function read(id: string, name: string, data: Record<string, unknown>): Processi
   return results.includes(null) ? null : { id, type, ...flat(ingredients), duration: 0, results: results as RecipeResult[], tool }
 }
 
+/** レシピに入れ物がないとき、できた物の残り（ボウルかガラス瓶）が入れ物になる（FD-POT-SERVE）。この Mod と Legume Delight の物だけ */
+const named = (namespace: string, names: string) => names.split(' ').map((n) => `${namespace}:${n}`)
+const BOTTLED = new Set([...named('farmersdelight', 'milk_bottle hot_cocoa apple_cider melon_juice glow_berry_custard'), ...named('legumedelight', 'bean_paste peanut_butter')])
+const BOWLED = new Set([
+  ...named(
+    'farmersdelight',
+    'tomato_sauce fruit_salad mixed_salad nether_salad cooked_rice bone_broth beef_stew chicken_soup vegetable_soup onion_soup fish_stew fried_rice pumpkin_soup baked_cod_stew noodle_soup bacon_and_eggs pasta_with_meatballs pasta_with_mutton_chop mushroom_rice roasted_mutton_chops vegetable_noodles steak_and_potatoes ratatouille squid_ink_pasta grilled_salmon roast_chicken stuffed_pumpkin honey_glazed_ham shepherds_pie dog_food',
+  ),
+  ...named('legumedelight', 'baked_beans beans_and_rice chili pad_thai pasta_with_tomato_sauce refried_beans'),
+])
+export const servingOf = (r: ProcessingRecipe): string | null => r.servedIn ?? (BOTTLED.has(r.results[0]!.item) ? 'minecraft:glass_bottle' : BOWLED.has(r.results[0]!.item) ? 'minecraft:bowl' : null)
+
 export const FARMERS_DELIGHT_RECIPES: RecipeFormat = { namespace: 'farmersdelight', types: ['cooking', 'cutting'], read }

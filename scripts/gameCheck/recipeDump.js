@@ -94,7 +94,7 @@
       var recipe = modern ? r.value() : r
       var kind = typeOf(recipe)
       if (kind === null) return console.info('BROKEN ' + (modern ? r.id() : r.getId()))
-      var type = kind.replace(/^minecraft:crafting_\w+$|^create:(?:item_copying|toolbox_dyeing)$/, 'minecraft:crafting')
+      var type = kind.replace(/^minecraft:crafting_\w+$|^create:(?:item_copying|toolbox_dyeing)$|^kubejs:shape(?:d|less)$|^mantle:crafting_shaped_retextured$/, 'minecraft:crafting')
       console.info('KIND ' + (modern ? r.id() : r.getId()) + '|' + type)
       if (OTHERS.test(type)) return console.info(other(recipe, modern ? r.id() : r.getId(), type, access))
       if (type.indexOf('create:') !== 0) return

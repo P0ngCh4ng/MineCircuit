@@ -523,6 +523,18 @@ describe('readRecipe', () => {
     expect(r).toMatchObject({ items: ['ae2:fluix_crystal'], tags: ['c:gems/fluix'], duration: 200 })
   })
 
+  it("[TP-RECIPE-INGREDIENTS] Tinkers' Construct の中身のない入れ物の材料は、match の物を読む。物を直に書いたものも読む（#494）", () => {
+    const of = (ingredient: Record<string, unknown>) => readRecipe('a:6', { type: 'crafting_shapeless', ingredients: [{ type: 'tconstruct:no_container', ...ingredient }], result: { item: 'a:b' } })
+    expect(of({ match: [{ item: 'a:can' }, { tag: 'a:cans' }] })).toMatchObject({ items: ['a:can'], tags: ['a:cans'] })
+    expect(of({ item: 'a:can' })).toMatchObject({ items: ['a:can'], tags: [] })
+  })
+
+  it('[TP-RECIPE-INGREDIENTS] PneumaticCraft の液体の入った入れ物の材料は、その液体のバケツとタンク（#494）', () => {
+    const r = readRecipe('a:7', { type: 'crafting_shapeless', ingredients: [{ type: 'pneumaticcraft:fluid', amount: 1000, fluid: 'minecraft:water' }, { item: 'a:flour' }], result: { item: 'a:b' } })
+    const tanks = ['small', 'medium', 'large', 'huge'].map((s) => `pneumaticcraft:${s}_tank`)
+    expect(r?.grid?.ingredients).toEqual([{ items: ['minecraft:water_bucket', ...tanks], tags: [] }, { items: ['a:flour'], tags: [] }])
+  })
+
   it('[TP-RECIPE-INGREDIENTS] 文字列の材料（1.21.2 からの形）は、# で始まればタグ、そうでなければアイテム', () => {
     const r = readRecipe('a:5', { type: 'create:milling', ingredients: ['minecraft:wheat', '#c:crops/wheat', 'oops'] })
     expect(r).toMatchObject({ items: ['minecraft:wheat'], tags: ['c:crops/wheat'] })

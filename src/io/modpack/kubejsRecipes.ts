@@ -38,8 +38,8 @@ export interface KubeJsRecipes {
 }
 
 /** kubejs/data/<namespace>/recipes/ のレシピ、tags/ のアイテム・ブロック・液体のタグと、kubejs/server_scripts/ のスクリプトがレシピを変えているかを読む */
-export async function readKubeJsRecipes(source: FileSource): Promise<KubeJsRecipes> {
-  const data = await readDataFolder(source, KUBEJS_DIR)
+export async function readKubeJsRecipes(source: FileSource, keepRecipeSource = false): Promise<KubeJsRecipes> {
+  const data = await readDataFolder(source, KUBEJS_DIR, keepRecipeSource)
   const problems = [...data.problems]
   const decoder = new TextDecoder('utf-8')
   let scriptsChangeRecipes = false

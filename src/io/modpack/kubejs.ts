@@ -6,6 +6,7 @@
 // ブロックの blockstates とモデルは、ゲームの KubeJS と同じく、ここで組み立てる（kubeJsBlockAssets）。
 // 翻訳と、利用者が置いた見た目の資産は、kubejs/ をフォルダのリソースパックとして読む（langPacks.ts）。
 
+import { durabilityItems } from './itemChanges'
 import { DIRECTIONS, type Direction } from '../../domain/direction'
 import { FileNotFoundError, isDirectoryEntry, type FileSource } from '../fileSource'
 
@@ -122,6 +123,8 @@ export interface KubeJsStartup {
   readonly namespaces: string[]
   /** スクリプトで登録している立方体のブロック（読んだ順。同じ ID は後のものを使う） */
   readonly blocks: KubeJsBlock[]
+  /** スクリプトが最大の耐久を変えたかもしれない物の ID（TP-ITEM-DURABILITY） */
+  readonly durability: string[]
   /** 読めなかったスクリプト（`kubejs/startup_scripts/foo.js: 内容`）。読み込みは続ける */
   readonly problems: string[]
 }
@@ -133,6 +136,7 @@ export interface KubeJsStartup {
 export async function readKubeJsStartup(source: FileSource): Promise<KubeJsStartup> {
   const namespaces = new Set<string>()
   const blocks = new Map<string, KubeJsBlock>()
+  const durability = new Set<string>()
   const problems: string[] = []
   const decoder = new TextDecoder('utf-8')
 
@@ -155,6 +159,7 @@ export async function readKubeJsStartup(source: FileSource): Promise<KubeJsStart
         const script = decoder.decode(await source.read(path))
         for (const ns of registeredNamespaces(script)) namespaces.add(ns)
         for (const b of registeredBlocks(script)) blocks.set(b.id, b)
+        for (const id of durabilityItems(script)) durability.add(id)
       } catch (e) {
         problems.push(`${path}: 読めません（${e instanceof Error ? e.message : String(e)}）`)
       }
@@ -162,5 +167,5 @@ export async function readKubeJsStartup(source: FileSource): Promise<KubeJsStart
   }
 
   await visit(KUBEJS_STARTUP_DIR, 0)
-  return { namespaces: [...namespaces].sort(), blocks: [...blocks.values()], problems }
+  return { namespaces: [...namespaces].sort(), blocks: [...blocks.values()], durability: [...durability], problems }
 }

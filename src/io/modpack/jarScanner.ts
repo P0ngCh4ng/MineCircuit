@@ -17,7 +17,7 @@ import { DataFolderCollector, type DataFolders } from './dataFolders'
 import { readItemTagFile, tagFileOf, type ItemTagFiles } from './itemTags'
 import { emptyItemData, itemDataFileOf, mergeItemData, readItemDataFile, type ItemDataFiles } from './itemData'
 import type { ExtractedZip } from './partialZip'
-import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, otherRecipe, readRecipe, type OtherRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
+import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, otherRecipe, unreadableRecipe, readRecipe, type OtherRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
 
 /** JSON の値 */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
@@ -208,11 +208,11 @@ export function pickNames(data: unknown): LangTable | null {
  * jar を読む。zip として壊れていればエラーを投げる。
  * 中の個々のファイルが読めないときは problems に書いて続ける。
  */
-export function scanJar(jar: string, bytes: Uint8Array): JarSummary {
-  return scan(jar, bytes, 0)
+export function scanJar(jar: string, bytes: Uint8Array, keepRecipeSource = false): JarSummary {
+  return scan(jar, bytes, 0, keepRecipeSource)
 }
 
-function scan(jar: string, bytes: Uint8Array, depth: number): JarSummary {
+function scan(jar: string, bytes: Uint8Array, depth: number, keepSource: boolean): JarSummary {
   const namespaces = new Set<string>()
   const assets: string[] = []
   const names: string[] = []
@@ -225,7 +225,7 @@ function scan(jar: string, bytes: Uint8Array, depth: number): JarSummary {
       return isWantedJarEntry(file.name)
     },
   })
-  const summary = summarize(jar, files, namespaces, depth)
+  const summary = summarize(jar, files, namespaces, depth, keepSource)
   summary.assets.push(...assets)
   return { ...summary, packFiles: packFilesOf(names) }
 }
@@ -234,9 +234,13 @@ function scan(jar: string, bytes: Uint8Array, depth: number): JarSummary {
  * jar の中身。ファイル全体（zip）か、必要な部分だけを読んで取り出したもの（partialZip.ts）。
  * どちらも structured clone で Worker に送れる
  */
-export type JarContent =
+export type JarContent = (
   | { readonly kind: 'zip'; readonly bytes: Uint8Array }
   | { readonly kind: 'entries'; readonly zip: ExtractedZip }
+) & {
+  /** レシピの JSON の文字も残すか（Almost Unified のある Modpack だけ） */
+  readonly keepRecipeSource?: boolean
+}
 
 /**
  * readZipPartially で取り出した項目を展開する。結果は unzipSync に filter を付けたときと同じ。
@@ -255,18 +259,18 @@ export function inflateExtractedZip(zip: ExtractedZip): Record<string, Uint8Arra
 
 /** jar を読む。中身がファイル全体でも、取り出した項目でも、結果は同じ */
 export function scanJarContent(jar: string, content: JarContent): JarSummary {
-  if (content.kind === 'zip') return scanJar(jar, content.bytes)
+  if (content.kind === 'zip') return scanJar(jar, content.bytes, content.keepRecipeSource)
   const namespaces = new Set<string>()
   for (const name of content.zip.names) {
     const ns = ASSETS_NAMESPACE.exec(name)
     if (ns) namespaces.add(ns[1])
   }
-  const summary = summarize(jar, inflateExtractedZip(content.zip), namespaces, 0)
+  const summary = summarize(jar, inflateExtractedZip(content.zip), namespaces, 0, content.keepRecipeSource ?? false)
   summary.assets.push(...content.zip.names.filter(isAssetIndexEntry))
   return { ...summary, packFiles: packFilesOf(content.zip.names) }
 }
 
-function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: Set<string>, depth: number): JarSummary {
+function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: Set<string>, depth: number, keepSource: boolean): JarSummary {
   const summary = emptySummary(jar)
   const problems = summary.problems
   const collector = new DataFolderCollector()
@@ -313,16 +317,16 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
       addRecipeFileId(summary.recipeFiles, name)
       // 読み方の表にない種類のレシピは、JSON のまま残す（KubeJS のスクリプトが元にする。TP-KJS-FOR-EACH）。
       // 読めないレシピは問題にしない（計算は初期値で続く）
+      const id = `${recipe[1]}:${recipe[2]}`
+      let json: unknown = null
       try {
-        const json = parseLenientJson(text(data))
-        const id = `${recipe[1]}:${recipe[2]}`
-        const r = readRecipe(id, json)
-        const other = r ? null : otherRecipe(id, json)
-        if (r) collector.addRecipe(name, r)
-        else if (other) collector.addOther(name, other)
+        json = parseLenientJson(text(data))
       } catch {
-        // 読めないレシピは使わない
+        // 読めないファイルも、優先度の低い同じ ID のレシピを隠す
       }
+      const r = readRecipe(id, json, keepSource)
+      if (r) collector.addRecipe(name, r)
+      else collector.addOther(name, otherRecipe(id, json) ?? unreadableRecipe(id))
       continue
     }
     const tag = tagFileOf(name)
@@ -348,7 +352,7 @@ function summarize(jar: string, files: Record<string, Uint8Array>, namespaces: S
     if (NESTED_JAR_PATH.test(name) && depth < MAX_NESTED_DEPTH) {
       const nestedName = `${jar}!/${name}`
       try {
-        const nested = scan(nestedName, data, depth + 1)
+        const nested = scan(nestedName, data, depth + 1, keepSource)
         mergeInto(summary, nested, namespaces)
         nestedData.push(nested)
         summary.recipeFiles.recipes.push(...(nested.recipeFiles?.recipes ?? []))

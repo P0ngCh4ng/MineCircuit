@@ -2,6 +2,7 @@
 // スクリプトが呼ぶ関数のうち、レシピとアイテムのタグに関わるものだけを本物と同じ意味で受け付け、その場でレシピ・タグに当てはめる。
 // ほかの呼び出しは何もしない値（noop）を返し、名前を数える。スクリプトに渡すのはここで作った値だけにする（runScripts.ts）。
 
+import { unifyRecipes, unifyTags } from '../almostUnified'
 import { flattenItemTags, REMOVE, type ItemTagFiles, type TagKind } from '../itemTags'
 import {
   DIFFERENCE_PREFIX,
@@ -199,7 +200,7 @@ export class FakeKubeJs {
   /** 再現しなかった呼び出しの数（全部の名前の合計） */
   private noted = 0
 
-  constructor(input: ScriptRunInput) {
+  constructor(private readonly input: ScriptRunInput) {
     for (const r of input.recipes) this.recipes.set(r.id, r)
     for (const r of input.otherRecipes ?? []) this.others.set(r.id, otherEntry(r))
     const copy = (tags: ItemTagFiles): ItemTagFiles =>
@@ -442,6 +443,7 @@ export class FakeKubeJs {
   /** 登録したタグのイベント、レシピのイベントの順に呼ぶ（ゲームもタグを先に読む） */
   fireEvents(): void {
     for (const h of this.tagHandlers) this.call(h, this.tagEvent(h.kind))
+    this.unify()
     this.flatTags = flattenItemTags(this.itemTags)
     for (const h of this.recipeHandlers) {
       // KubeJS 2001 は、エラーのあと同じイベントの残りの関数を動かさない（ほかのファイルの分も。TP-KJS-ERRORS。#494）。
@@ -450,6 +452,21 @@ export class FakeKubeJs {
       if (!this.call(h, this.recipeEvent()) && this.stopsAtError && this.noted === before) break
     }
     this.dropUnreadable()
+  }
+
+  /** 素材をまとめる（docs/almost-unified.md）。ゲームは、KubeJS のタグのイベントのあと、レシピのイベントの前に行う */
+  private unify(): void {
+    const { unify, unregistered = [] } = this.input
+    if (!unify) return
+    const { itemTags, blockTags, replacements } = unifyTags(unify, this.itemTags, this.blockTags)
+    Object.assign(this.itemTags, itemTags)
+    Object.assign(this.blockTags, blockTags)
+    const others = [...this.others.values()].map((o) => ({ id: o.recipe.id, type: o.recipe.type, json: JSON.stringify(o.json) }))
+    const unified = unifyRecipes(unify, replacements, { recipes: this.recipes.values(), otherRecipes: others, unregistered })
+    this.recipes.clear()
+    for (const r of unified.recipes) this.recipes.set(r.id, r)
+    this.others.clear()
+    for (const r of unified.otherRecipes) this.others.set(r.id, otherEntry(r))
   }
 
   /** スクリプトで足したレシピのうち、ゲームが読めずに捨てるものを外す（読み方の表の `readable`。TP-KJS-LIMITS。#376） */
@@ -764,12 +781,15 @@ export class FakeKubeJs {
         }),
       )
     }
+    const ownCrafting = Object.fromEntries(['shaped', 'shapeless'].map((name) => [name, (...args: unknown[]) => (methods[name] as (...a: unknown[]) => unknown)(...args)]))
     // `event.recipes.createMilling(…)`（1.18）。表にない Mod の種類は何もしない
     const recipes = new Proxy(Object.create(null) as Record<string, unknown>, {
       get: (_t, key) => {
         if (typeof key !== 'string') return undefined
         if (byNamespace.has(key)) return byNamespace.get(key)
         const b = prefixedBuilder(key)
+        // KubeJS 6 は、本体の種類の代わりに自分の種類を使う書き方も持つ。中身は同じ（#494）
+        if (key === 'kubejs' && this.kubejs6) return ownCrafting
         return b ? this.typedFunction(b) : NOOP
       },
     })

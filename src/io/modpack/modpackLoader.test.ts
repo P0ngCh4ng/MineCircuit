@@ -515,6 +515,28 @@ describe('ModpackLoader（KubeJS のスクリプトを動かす。#145）', () =
     expect(await given(`onEvent('recipes', e => e.remove({ id: 'x:y' }))`)).toEqual([])
   })
 
+  it('[TP-RECIPE-SOURCES] 中身のないファイルや壊れたファイルも、優先度の低い同じ ID のレシピを隠す（#494）', async () => {
+    const jar = fakeJar({
+      forgeMods: [{ modId: 'a' }],
+      files: Object.fromEntries(['empty', 'broken', 'kept'].map((name) => [`data/a/recipes/${name}.json`, JSON.stringify({ type: 'create:milling', ingredients: [{ item: 'a:b' }], results: [{ item: 'a:c' }] })])),
+    })
+    const source = new MemoryFileSource([['mods/a.jar', jar], ['kubejs/data/a/recipes/empty.json', strToU8('{}')], ['kubejs/data/a/recipes/broken.json', strToU8('{"type":')]])
+    expect((await (await new ModpackLoader(source).load()).recipeBook()).recipes.map((r) => r.id)).toEqual(['a:kept'])
+  })
+
+  it('JSON の文字も残す読み方は、ふつうの読み方と別に保存する（Almost Unified。#494）', async () => {
+    const cache = new MemoryJarCache()
+    const scanned = async (...more: [string, Uint8Array][]) => {
+      const source = new MemoryFileSource(more)
+      source.add('mods/a.jar', async () => gearJar().slice().buffer, { size: 100, lastModified: 1 })
+      const { scan, scanned } = countingScanner()
+      await new ModpackLoader(source, { cache, scan }).load()
+      return scanned
+    }
+    const unify: [string, Uint8Array] = ['config/almostunified/unify.json', strToU8('{}')]
+    expect([await scanned(), await scanned(), await scanned(unify), await scanned(unify), await scanned()]).toEqual([['a.jar'], [], ['a.jar'], [], []])
+  })
+
   it('[TP-KJS-CREATE-VERSION] jar に書いた Mod の版を、スクリプトを動かすときに渡す（#338）', async () => {
     const { inlineScriptRunner } = await import('./kubejsScripts/runScripts')
     const kjsCreate = fakeJar({ neoforgeMods: [{ modId: 'kubejs_create', displayName: 'KubeJS Create', version: '2101.3.1' }] })

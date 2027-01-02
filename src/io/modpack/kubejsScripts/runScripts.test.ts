@@ -107,6 +107,7 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
           event.shapeless('minecraft:mushroom_stew', ['minecraft:bowl', '2x minecraft:red_mushroom', ['minecraft:brown_mushroom', 'minecraft:crimson_fungus']]).id('pack:stew')
           event.recipes.create.mechanical_crafting('create:crushing_wheel', [' A ', 'AAA', ' A '], { A: 'create:andesite_alloy' }).id('pack:wheel')
           event.recipes.createMechanicalCrafting('minecraft:diamond', ['AA'], { A: 'minecraft:coal' }).id('pack:diamond')
+          event.shapeless('a:dough', [{ type: 'pneumaticcraft:fluid', amount: 1000, fluid: 'minecraft:water' }, 'a:flour']).id('pack:dough')
           event.recipes.minecraft.crafting_shapeless('minecraft:stick', ['minecraft:bamboo', 'minecraft:bamboo']).id('pack:stick')
         })
       `,
@@ -129,6 +130,10 @@ describe('runKubeJsScripts（1.18 の書き方）', () => {
     expect(byId(out, 'pack:wheel')).toMatchObject({ type: 'create:mechanical_crafting', items: ['create:andesite_alloy'] })
     expect(byId(out, 'pack:wheel')?.grid?.rows?.[0]).toEqual([null, { items: ['create:andesite_alloy'], tags: [] }, null])
     expect(byId(out, 'pack:diamond')).toMatchObject({ type: 'create:mechanical_crafting' })
+    expect(byId(out, 'pack:dough')!.grid!.ingredients).toEqual([
+      { items: ['minecraft:water_bucket', 'pneumaticcraft:small_tank', 'pneumaticcraft:medium_tank', 'pneumaticcraft:large_tank', 'pneumaticcraft:huge_tank'], tags: [] },
+      { items: ['a:flour'], tags: [] },
+    ])
     expect(byId(out, 'pack:stick')).toMatchObject({ type: 'minecraft:crafting_shapeless' })
   })
 
@@ -1860,6 +1865,21 @@ describe('runKubeJsScripts の条件の形・関数の条件・値の関数・�
 })
 
 describe('runKubeJsScripts の KubeJS 2001 を、Forge 1.20.1 のゲームと比べて分かった決まり（#494）', () => {
+  it('[TP-KJS-RECIPE-CALLS] event.recipes.kubejs の shaped・shapeless は、event.shaped・event.shapeless と同じレシピを足す', () => {
+    const of = (call: string) => byId(run2001(`${call}.id('pack:x')`), 'pack:x')
+    for (const call of [`.shaped('create:wrench', ['A'], { A: 'minecraft:dirt' })`, `.shapeless('2x create:wrench', ['minecraft:dirt'])`]) {
+      expect(of(`e.recipes.kubejs${call}`)).toEqual(of(`e${call}`))
+      expect(of(`e${call}`)).toBeDefined()
+    }
+  })
+
+  it('[TP-KJS-RECIPE-CALLS] event.custom の Create のレシピは、できる物を文字で書いてもよい。1.18.2 と 1.21.1 では読まない', () => {
+    const script = `ServerEvents.recipes(e => e.custom({ type: 'create:milling', ingredients: [{ item: 'minecraft:a' }], results: ['2x minecraft:b', { item: 'minecraft:c' }] }).id('pack:x'))`
+    const results = (kubejs_create: string) => byId(run({ 's.js': script }, { modVersions: { kubejs_create } }), 'pack:x')?.results.map((r) => [r.item, r.count])
+    expect(results('2001.3.0-build.8')).toEqual([['minecraft:b', 2], ['minecraft:c', 1]])
+    expect(results('2101.3.1')).toEqual([['minecraft:c', 1]])
+  })
+
   const registry = { namespaces: ['create', 'minecraft'], items: ['minecraft:oak_planks', 'minecraft:birch_planks', 'minecraft:dirt', 'create:wrench'], blocks: ['minecraft:water'], fluids: ['create:honey'] }
   const itemTags = { 'minecraft:planks': { replace: false, values: ['minecraft:oak_planks', 'minecraft:birch_planks'] } }
   const run2001 = (body: string) => run({ 's.js': `ServerEvents.recipes(e => { ${body} })` }, { modVersions: KJS_2001, registry, itemTags, loader: 'forge', fluidBucket: 1000 })
