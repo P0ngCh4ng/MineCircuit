@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { unzipSync } from 'fflate'
 import { readRecipeList } from './recipeList.mjs'
+import { serverEnd } from './serverEnd.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -259,6 +260,6 @@ try {
   process.exitCode = 2
 } finally {
   if (child.exitCode === null) send('stop')
-  await exited
+  await serverEnd(child, exited)
   clearTimeout(killer)
 }

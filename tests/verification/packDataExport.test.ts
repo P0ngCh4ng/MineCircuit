@@ -21,7 +21,8 @@ it.runIf(OUT !== '' && MODPACK_DIR !== '')('Modpack から読んだタグとレ�
   const datapacks = writeDataPack(OUT, TEST_PACK, testPackFiles())
   const pack = await new ModpackLoader(withSaves(new NodeFileSource(MODPACK_DIR), new NodeFileSource(OUT)), { scripts: inlineScriptRunner, world: PACK_WORLD }).load()
   const book = await pack.recipeBook()
-  expect(book.dataPacks?.packs).toEqual([`file/${TEST_PACK}`])
+  // 実物の Modpack は、自分のデータパックも持つ
+  expect(book.dataPacks?.packs).toContain(`file/${TEST_PACK}`)
   const data = {
     datapacks,
     blockTags: book.blockTags,

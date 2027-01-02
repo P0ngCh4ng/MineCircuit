@@ -3,6 +3,8 @@
 
 /** スクリプトのレシピは、ID を KubeJS とアプリがそれぞれ決めるので、ID を外して比べる */
 export const byScript = (id) => /^kubejs:(?:script|custom_machine)\/|^[a-z0-9_.-]+:kjs[_/]/.test(id)
+/** 中身まで比べる種類（gameType の名前）。recipeDump.js の OTHERS と同じにする。ほかの種類は、あるかどうかだけを比べる */
+export const WITH_CONTENTS = /^(?:smelting|blasting|smoking|crafting|stonecutting)$|^create:mechanical_crafting$|createaddition|^(?:rolling|charging|liquid_burning)$|^estrogen:centrifuging$|^createbigcannons:melting$|custommachinery/
 const sorted = (ids) => [...new Set(ids)].sort()
 const list = (s) => (s ? s.split(',') : [])
 
@@ -95,7 +97,6 @@ export function knownOther(side, r, minecraft) {
     if (r.id === 'yttr:crafting/screeper_nest' || r.id === 'yttr:crafting/transfungus') return '生き物を材料にするレシピ'
   }
   if (side === 'game' && mod === 'techreborn' && /\/uu_matter\//.test(r.id)) return 'まわりの空きも照合するレシピ。メカニカルクラフターでは作れない'
-  if (side === 'app' && r.type === 'stonecutting' && mod === 'tconstruct') return 'forge:difference の材料があり、Fabric のゲームが読めずに捨てる'
   return null
 }
 

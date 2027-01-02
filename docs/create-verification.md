@@ -666,6 +666,10 @@ KubeJS 2001 は、エラーのあと、ほかのファイルのレシピも足�
 
 1.21.1 で熱の条件に `null` か空の文字を渡すと、サーバーは起動の途中で止まる。試すスクリプトには入れていない。
 
+実物の Modpack（Desolate Planet 1.8.6.0）でも比べている。途中の結果は [modpack-coverage.md](modpack-coverage.md)「実物の Modpack で試した結果」。
+
+中身まで比べる種類は `otherRecipes.mjs` の `WITH_CONTENTS`。ほかの読む種類（Mekanism・Farmer's Delight など）は、同じ ID のレシピがあるかだけを比べる。
+
 ### 実物の Create Astral で比べる
 
 利用者の PC にある Create Astral（1.18.2。Mod・設定・KubeJS のスクリプトの全部）をサーバーに写し、レシピ・タグ・試験台を比べた（#376。2026-12-28）。PC のファイルは読むだけにした。写したものはリポジトリに入れない。
@@ -741,7 +745,6 @@ node scripts/gameCheck/recipeContents.mjs <サーバーのフォルダ> <書き�
 | 種類 | どちらにあるか | 理由 |
 | --- | --- | --- |
 | 作業台の特別なレシピ（材料が空のもの、`minecraft:map_extending`、`campanion:wool_tarp`、`computercraft:printed_book`・`printed_pages`、`tconstruct:tools/modifiers/stringy_crafting_table`） | ゲームだけ | Mod や本体のコードが材料を決める。JSON から並びを読めない |
-| `computercraft` のタートル・ポケットコンピューターの改造と、色つきのディスク（`disk_<番号>`） | ゲームだけ | ComputerCraft が見本として出す。ゲームでも作れない |
 | `phonos` のレシピ | ゲームだけ | Mod のコードが起動のときに作る。jar にはない |
 | `yttr:crafting/screeper_nest`・`yttr:crafting/transfungus` | ゲームだけ | 生き物を材料にする |
 | `techreborn` の `uu_matter` のレシピ | ゲームだけ | まわりの空きも照合する。メカニカルクラフターでは作れないので、アプリは読まない（`TP-RECIPE-CRAFTING-KINDS`） |

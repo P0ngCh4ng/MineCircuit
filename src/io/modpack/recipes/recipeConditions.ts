@@ -81,11 +81,19 @@ function tagItems(list: unknown, ctx: ConditionContext): (readonly string[])[] |
   return items.includes(null) ? null : (items as (readonly string[])[])
 }
 
+/** Thermal Cultivation が使う印（TP-RECIPE-CONDITIONS）。Mod が入っていないサーバーで、これらの条件のレシピがないことを確かめた（#494） */
+const CULTIVATION_FLAGS: readonly string[] = ['beekeeper_armor', 'device_hive_extractor', 'device_soil_infuser', 'phytogro_explosives']
+
+function thermalFlag(flag: string, loaded: (id: unknown) => boolean | null): boolean | null {
+  const mod = /^mod_(.+)$/.exec(flag)?.[1] ?? (CULTIVATION_FLAGS.includes(flag) ? 'thermal_cultivation' : null)
+  return mod !== null && loaded(mod) === false ? false : null
+}
+
 /** 条件1つ。種類は Fabric は `condition`、Forge・NeoForge は `type` に書く。分からなければ null */
 function evaluate(raw: unknown, ctx: ConditionContext): boolean | null {
   if (!isObject(raw)) return null
   const type = String(raw.condition ?? raw.type)
-  const setting = configCondition(type, raw, ctx.configs)
+  const setting = configCondition(type, raw, ctx.configs, ctx.mods)
   if (setting !== undefined) return setting
   const loaded = (id: unknown): boolean | null => (BUILTIN_MODS.includes(String(id)) || ctx.mods.has(String(id)) ? true : ctx.modsComplete ? false : null)
   switch (type.slice(type.indexOf(':') + 1)) {
@@ -99,6 +107,25 @@ function evaluate(raw: unknown, ctx: ConditionContext): boolean | null {
       return allOf(raw.values, (tag) => ctx.itemTagFilled(String(tag)))
     case 'fluid_tags_populated':
       return allOf(raw.values, (tag) => ctx.fluidTagFilled(String(tag)))
+    case 'item_exists': {
+      // Mod が入っていなければ、物もない。入っていても、登録しない物があるので決められない
+      const item = String(raw.item)
+      return loaded(item.includes(':') ? item.slice(0, item.indexOf(':')) : 'minecraft') === false ? false : null
+    }
+    case 'tag_exists': // CoFH Core が足す条件
+    case 'tag_filled': // Mantle が足す条件
+      return ctx.itemTagFilled(String(raw.tag))
+    case 'tag_combination_filled': {
+      // Mantle が足す条件。match の全部のタグに入っていて、ignore のどれにも入っていない物がある
+      const [match, ignore] = [tagItems([raw.match].flat(), ctx), tagItems(raw.ignore === undefined ? [] : [raw.ignore].flat(), ctx)]
+      return match && ignore && (match[0] ?? []).some((id) => match.every((t) => t.includes(id)) && !ignore.some((t) => t.includes(id)))
+    }
+    case 'fluid_tag_present': // PneumaticCraft が足す条件
+      return ctx.fluidTagFilled(String(raw.tag))
+    case 'flag':
+      // Thermal の、相手の Mod があるかの印。ほかの印は、相手の拡張の Mod が入っていなければ立たない
+      if (type !== 'thermal:flag') return null
+      return thermalFlag(String(raw.flag), loaded)
     case 'has_fluid_tag': // Crafts & Additions が足す条件
       return ctx.fluidTagFilled(String(raw.fluidTag))
     case 'tag_empty':

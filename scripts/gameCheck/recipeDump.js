@@ -81,13 +81,20 @@
     for (var k = 0; k < stacks.length; k++) ids.push(fluid(stacks[k]))
     return ids.join('/') + '*' + f.amount()
   }
+  // 種類を読むと、catch でも finally でも止まらない Java のエラー（AbstractMethodError）を出すレシピ。Create Mechanical Extruder の jar が、ほかの Mod の版と合わないとき。クラスの名前で先に見分ける
+  var BROKEN = /^com\.oierbravo\.createmechanicalextruder\./
+  /** KubeJS 2001 の getType は、RecipeType でなく、ファイルに書く種類（crafting_shaped など）を返す。種類を読めないレシピは null */
+  function typeOf(recipe) {
+    return BROKEN.test(String(recipe)) ? null : String(recipe.getType())
+  }
   function dump(recipes, access) {
     var n = 0
     recipes.forEach(function (r) {
       var modern = typeof r.value === 'function'
       var recipe = modern ? r.value() : r
-      // KubeJS 2001 の getType は、RecipeType でなく、ファイルに書く種類（crafting_shaped など）を返す
-      var type = String(recipe.getType()).replace(/^minecraft:crafting_\w+$|^create:(?:item_copying|toolbox_dyeing)$/, 'minecraft:crafting')
+      var kind = typeOf(recipe)
+      if (kind === null) return console.info('BROKEN ' + (modern ? r.id() : r.getId()))
+      var type = kind.replace(/^minecraft:crafting_\w+$|^create:(?:item_copying|toolbox_dyeing)$/, 'minecraft:crafting')
       console.info('KIND ' + (modern ? r.id() : r.getId()) + '|' + type)
       if (OTHERS.test(type)) return console.info(other(recipe, modern ? r.id() : r.getId(), type, access))
       if (type.indexOf('create:') !== 0) return

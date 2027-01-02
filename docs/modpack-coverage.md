@@ -89,7 +89,36 @@ Forge 47.4.32 と Create 6.0.8 のサーバーで、今ある試験台を置い�
 - OpenLoader のフォルダを読んでいなかった（`TP-RECIPE-DATAPACKS`）。
 - KubeJS 2001 のスクリプトの読み方が、25 個のレシピで違った（`TP-KJS-FLUID-FIRST`・`TP-KJS-ITEMS`・`TP-KJS-SETTERS`・`TP-KJS-ERRORS`）。
 
-まだしていないこと：
+## 実物の Modpack で試した結果（2027-01-02。途中）
+
+Desolate Planet 1.8.6.0（Forge 47.4.20、Mod 151 個）を、`support.mjs` でサーバーに入れて比べた。進み具合は [modpacks/desolate-planet-1.8.6.0.md](modpacks/desolate-planet-1.8.6.0.md)。最初に通す Modpack は、まだ決まっていない。
+
+| 比べたもの | 初めの違い | 直したあとの違い |
+| --- | --- | --- |
+| タグ | 261 個 | 38 個 |
+| レシピの中身（22,233 個） | 6,640 個 | 1,277 個 |
+
+直したアプリの誤り：
+
+- NeoForge の設定も持つ Mod が 1 つでもあると、NeoForge の Modpack とみなしていた。今は、Mod の数が多いほうのローダーにする（`packLoader`）。
+- スクリプトのタグの `add`・`remove` で、2 つ目からの値を読んでいなかった。正規表現と `@Mod` も読んでいなかった（`TP-KJS-TAGS`）。
+- `.weakNBT()` の材料の `itemIds` を読めずにエラーになり、ほかのスクリプトの変更が全部消えていた（`TP-KJS-ITEMS`・`TP-KJS-ERRORS`）。
+- Quark・Create: Connected・Thermal・CoFH Core・Mantle・PneumaticCraft の条件を読んでいなかった（`TP-RECIPE-CONDITIONS`）。
+- 差の材料と、namespace のないレシピの種類を読んでいなかった（`TP-RECIPE-INGREDIENTS`）。
+
+直した道具の誤り：
+
+- Mod の名前を持たない jar（部品の jar）をサーバーに写していなかった。
+- `stop` のあとに終わらないサーバーを待ち続けていた。今は 90 秒で終わらせる（`serverEnd.mjs`）。
+- 種類を読むとエラーになるレシピ（Create Mechanical Extruder）で、書き出しが止まっていた。今は飛ばして、数を出す。
+
+残りの違い：
+
+- Almost Unified（同じ素材の物を 1 つにまとめる Mod）が、起動のときにタグとレシピを変える。アプリはまだ読まない。残りの違いの多くはこれが理由の見込み。
+- Tinkers' Construct 3（1.20.1）の溶かすレシピ。アプリは 1.18.2 の Hephaestus の書き方だけを読む。
+- Mod のコードが起動のときに作るレシピ（Immersive Weathering の葉の山など）。
+
+## まだしていないこと
 
 - 利用者がゲームで見ること（[version-support.md](version-support.md) の終える基準 5）。「完了」とは呼べない。
 - 1.20.1 の Create 0.5.1。アプリは 1.20.1 の設計図を 6.0 とみなす（`TP-VERSION`）。

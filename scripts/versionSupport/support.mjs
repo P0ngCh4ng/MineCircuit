@@ -120,12 +120,15 @@ async function resolveTarget() {
   }
   function fromPack(pack) {
     const jars = new Map()
+    // Mod の名前が書かれていない jar。ほかの Mod を動かす部品（Kotlin for Forge など）
+    const parts = []
     for (const f of readdirSync(join(pack.dir, 'mods')).filter((n) => n.endsWith('.jar'))) {
       const bytes = readFileSync(join(pack.dir, 'mods', f))
       const meta = modMeta(bytes)
       if (meta?.id) jars.set(meta.id, { bytes, meta, file: f })
+      else parts.push(f)
     }
-    return { kind: 'pack', title: positionals[0], ...pack, jars }
+    return { kind: 'pack', title: positionals[0], ...pack, jars, parts }
   }
 }
 
@@ -165,6 +168,7 @@ async function prepareServer(t, suiteNames) {
   if (t.kind === 'pack') {
     const without = new Set(split(opt.without))
     for (const [id, jar] of t.jars) if (!jar.meta.clientOnly && !without.has(id)) copyFileSync(join(t.dir, 'mods', jar.file), join(server, 'mods', safe(jar.file)))
+    for (const file of t.parts) copyFileSync(join(t.dir, 'mods', file), join(server, 'mods', safe(file)))
     for (const name of ['config', 'defaultconfigs', 'kubejs', 'global_packs']) {
       rmSync(join(server, name), { recursive: true, force: true })
       if (existsSync(join(t.dir, name))) cpSync(join(t.dir, name), join(server, name), { recursive: true })
@@ -225,6 +229,8 @@ async function boot({ server, info }, t) {
     if (/Done \(/.test(line)) {
       ready = true
       child.stdin.write('stop\n')
+      // 保存のあとも終わらない Mod がある
+      setTimeout(() => child.kill('SIGKILL'), 90_000).unref()
     }
   }
   clearTimeout(timer)

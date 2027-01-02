@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { serverEnd } from './serverEnd.mjs'
 
 const server = resolve(process.argv[2] ?? '.')
 const WORLD = 'minecircuit-grapes'
@@ -92,7 +93,7 @@ try {
   code = 1
 } finally {
   if (child.exitCode === null) child.stdin.write('stop\n')
-  await exited
+  await serverEnd(child, exited)
   clearTimeout(killer)
   process.exitCode = code
 }
