@@ -332,6 +332,8 @@ function readScriptJson(ctx: RecipeScriptContext, id: string, type: string, data
   let json = data
   if (ALWAYS_WRITTEN_TIME_TYPES.includes(type) && !('processingTime' in json)) json = { ...json, processingTime: SCRIPT_PROCESSING_TIME }
   if (UNWRAPPED_TYPES.includes(type) && Array.isArray(json.ingredients)) json = { ...json, ingredients: json.ingredients.flatMap(unwrapJsonIngredient) }
+  // KubeJS 6 は、できる物を文字（`'2x thermal:copper_dust'`）で書いてもよい（OutputItem として読む。#494）
+  if (Array.isArray(json.results)) json = { ...json, results: json.results.flatMap((v) => (typeof v === 'string' ? toResults(v) : [v])) }
   return read(id, type, json)
 }
 

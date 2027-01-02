@@ -147,6 +147,9 @@ describe('レシピの条件（#376）', () => {
     const on = (flag: string, mods = ['quark'], text: string | null = toml) => meetsConditions(recipe({ 'fabric:load_conditions': [{ type: 'quark:flag', flag }] }), context({ mods: new Set(mods), configs: text === null ? {} : { 'config/quark-common.toml': text } }))
     expect(['variant_chests', 'compressed_blocks', 'charcoal_block', 'apple_crate', 'cocoa_beans_sack', 'dirt_bricks', 'trowel', 'crate'].map((f) => on(f))).toEqual([false, true, true, false, false, false, false, false])
     expect(on('crate', ['quark', 'quarkoddities'])).toBe(true)
+    // 条件の名前と、設定の項目の名前が違うもの
+    const renamed = '[categories]\n\ttools = true\n\tbuilding = true\n[tools]\n\t"Better Stone Tool Crafting" = false\n[building]\n\t"Variant Chests" = false\n\t[building.variant_chests]\n\t\t"Enable Reverting Wooden Chests" = true'
+    expect(['better_stone_tools', 'chest_reversion'].map((f) => [on(f, ['quark'], renamed), on(f, ['quark'], renamed.replaceAll('= false', '= true'))])).toEqual([[false, true], [false, true]])
     // 項目がないか、機能の項目でなければ、決めない
     expect([on('unknown'), on('stray'), on('variant_chests', ['quark'], null)]).toEqual([true, true, true])
   })

@@ -16,6 +16,7 @@
 
 import type { MinecraftVersion } from '../../domain/minecraftVersion'
 import { FileNotFoundError, isDirectoryEntry, type FileSource } from '../fileSource'
+import type { UnifyInput } from './almostUnified'
 import { parseLenientJson, pickNames, type JarSummary, type LangTable } from './jarScanner'
 import { guessMinecraftVersion } from './minecraftVersionGuess'
 import type { ModInfo } from './modMetadata'
@@ -70,6 +71,8 @@ export interface VanillaLoadResult {
   readonly runtime?: RuntimeRecipeSource
   /** レシピの条件が見る Mod の設定ファイル（TP-RECIPE-CONDITIONS） */
   readonly configs?: ConditionConfigs
+  /** 素材をまとめる Mod（Almost Unified）の設定。入っていなければ省略 */
+  readonly unify?: UnifyInput
 }
 
 /** 版の名前の形（`1.20.1`、`1.21`） */

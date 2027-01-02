@@ -2693,7 +2693,7 @@ class ItemTracer {
       this.refuse(pos, 'コンポスターは上の面からしか物を受け取らないので、物を受け取らない')
       return
     }
-    const chance = compostChance(flow.item)
+    const chance = compostChance(flow.item, this.env.recipes?.itemChanges)
     if (chance === null) {
       this.refuse(pos, `${flow.item} は堆肥にできないので、コンポスターは受け取らない`)
       if (!flow.item.startsWith('minecraft:')) {
@@ -3001,7 +3001,7 @@ class ItemTracer {
     if (!state) return true
     const id = state.id.toString()
     if (id === 'minecraft:respawn_anchor') return item.item === GLOWSTONE && Number(state.properties.charges ?? 0) < RESPAWN_ANCHOR_MAX_CHARGES
-    if (id === 'minecraft:composter') return compostChance(item.item) !== null
+    if (id === 'minecraft:composter') return compostChance(item.item, this.env.recipes?.itemChanges) !== null
     if (FUNNELS.has(id) || BELT_FUNNELS.has(id) || id === 'create:smart_chute') {
       return testFilter(nbtCompound(this.env.bp.blockEntityAt(dep), 'Filter'), filterItemOf(item), this.filterFacts).pass
     }

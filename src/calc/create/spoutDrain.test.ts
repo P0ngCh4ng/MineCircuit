@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { blueprintFixture } from '../../../tests/fixtures/blueprintFixture'
+import type { Blueprint } from '../../domain/blueprint'
 import { nbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe } from '../../io/modpack/recipes'
@@ -828,5 +829,32 @@ describe('スマートな液体の管を通る液体（TP-SMART-FLUID-PIPE。#32
     const jar: ProcessingRecipe = { id: 'x:jar', type: 'create:emptying', items: ['x:jar'], tags: [], duration: 0, results: [], fluidResults: ['create:honey'] }
     const book = { recipes: [jar], scriptsChangeRecipes: false, itemTags: {} }
     expect(spoutFluid(rig('x:jar'), [0, 0, 0], () => 64, undefined, undefined, undefined, { book })).toMatchObject({ fluid: null, reasons: ['filtered'] })
+  })
+
+  it('[TP-WATER-PURITY] Thirst Was Taken があると、水源から吸った水は、ただの水入りバケツのフィルターを通らない（#494）', () => {
+    const book = (...tagOwners: string[]) => ({ book: { recipes: [], scriptsChangeRecipes: false, itemTags: {}, tagOwners } })
+    const run = (bp: Blueprint, ...mods: string[]) => spoutFluid(bp, [0, 0, 0], () => 64, undefined, undefined, undefined, book(...mods))
+    expect(run(rig('minecraft:water_bucket'), 'create')).toMatchObject({ fluid: 'minecraft:water', unknownFilters: [] })
+    expect(run(rig('minecraft:water_bucket'), 'create', 'thirst')).toMatchObject({ fluid: null, reasons: ['filtered'] })
+    expect(run(rig(null), 'thirst').supply).toEqual({ 'minecraft:water': supplied(32) })
+    // 水浸しのブロックから吸った水も同じ。大釜の水には付けない
+    const from = (id: string, properties: Record<string, string>) =>
+      run(blueprintFixture({ size: [1, 4, 1] })
+        .place([0, 0, 0], 'create:spout')
+        .place([0, 1, 0], 'create:mechanical_pump', { facing: 'down', waterlogged: 'false' })
+        .place([0, 2, 0], 'create:smart_fluid_pipe', { face: 'wall', facing: 'north', powered: 'false', waterlogged: 'false' }, nbt.compound({ Filter: nbt.compound({ id: nbt.string('minecraft:water_bucket'), Count: nbt.byte(1) }) }))
+        .place([0, 3, 0], id, properties)
+        .toBlueprint(), 'thirst').fluid
+    expect(from('minecraft:oak_fence', { waterlogged: 'true' })).toBeNull()
+    expect(from('minecraft:water_cauldron', { level: '3' })).toBe('minecraft:water')
+    // 清潔さを書いたフィルターは、水の清潔さと比べられない
+    const purity = nbt.compound({ Filter: nbt.compound({ id: nbt.string('minecraft:water_bucket'), Count: nbt.byte(1), tag: nbt.compound({ Purity: nbt.int(1) }) }) })
+    const written = blueprintFixture({ size: [1, 4, 1] })
+      .place([0, 0, 0], 'create:spout')
+      .place([0, 1, 0], 'create:mechanical_pump', { facing: 'down', waterlogged: 'false' })
+      .place([0, 2, 0], 'create:smart_fluid_pipe', { face: 'wall', facing: 'north', powered: 'false', waterlogged: 'false' }, purity)
+    const filtered = run(written.place([0, 3, 0], 'minecraft:water', { level: '0' }).toBlueprint(), 'thirst')
+    expect(filtered.fluid).toBe('minecraft:water')
+    expect(filtered.unknownFilters[0]?.text).toContain('清潔さ')
   })
 })

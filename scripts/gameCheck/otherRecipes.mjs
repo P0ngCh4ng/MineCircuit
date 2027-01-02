@@ -7,6 +7,8 @@ export const byScript = (id) => /^kubejs:(?:script|custom_machine)\/|^[a-z0-9_.-
 export const WITH_CONTENTS = /^(?:smelting|blasting|smoking|crafting|stonecutting)$|^create:mechanical_crafting$|createaddition|^(?:rolling|charging|liquid_burning)$|^estrogen:centrifuging$|^createbigcannons:melting$|custommachinery/
 const sorted = (ids) => [...new Set(ids)].sort()
 const list = (s) => (s ? s.split(',') : [])
+/** `/` で並べた ID を分ける。ID の中にも `/` があるので、次が `namespace:` のものだけを区切りとする */
+export const idsOf = (s) => s.split(/\/(?=[a-z0-9_.-]+:)/)
 
 /** アイテムのほかに並べ方も決まる種類 */
 const isGrid = (type) => type === 'crafting' || type === 'create:mechanical_crafting'
@@ -60,10 +62,10 @@ export function gameOther(r, kindOf) {
   return normal({
     id: r.id,
     type,
-    ingredients: list(r.ingredients).map((c) => (c === '-' ? [] : c.split('/'))),
+    ingredients: list(r.ingredients).map((c) => (c === '-' ? [] : idsOf(c))),
     size: r.size,
     results,
-    fluids: list(r.fluids).map((f) => still(f.slice(0, f.lastIndexOf('*')).split('/'))),
+    fluids: list(r.fluids).map((f) => still(idsOf(f.slice(0, f.lastIndexOf('*'))))),
     fluidResults: list(r.fluidResults).map((f) => still([f.slice(0, f.lastIndexOf('*'))])[0]),
     time: Number(r.time),
     energy: Number(r.energy),

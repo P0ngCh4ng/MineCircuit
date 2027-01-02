@@ -116,6 +116,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - `added_by`：物を足した Mod。0.5.1 は物の ID の namespace（`Registry.ITEM.getKey`）。6.0 は `getCreatorModId`（NeoForge の `CommonHooks.getDefaultCreatorModId`）で、ふつうは ID の namespace だが、本体のエンチャントの本は中のエンチャントが1つならその namespace、ポーション（投げる・残留も）・効能付きの矢は薬の namespace になる。物の NBT が分からなければ決まらない（#323。下の「物の NBT」）。
   - レシピで決まる性質（#308）：洗える（0.5.1 の `standard_trait` の `WASHABLE`、6.0 の `create:washable`）・憑依できる（`HAUNTABLE`・`create:hauntable`）は、物を材料にする `create:splashing`・`create:haunting` のレシピがあるか（扇風機の `canProcess`）。砕ける（`CRUSHABLE`・`create:crushable`）は `create:crushing` か `create:milling`、焼ける（`SMELTABLE`・`create:smeltable`）は `minecraft:smelting`、燻せる（`SMOKABLE`・`create:smokable`）は `minecraft:smoking`、溶鉱炉で焼ける（`BLASTABLE`・`create:blastable`）は `minecraft:blasting` のレシピがあるか（`testRecipe`）。レシピは Modpack のもの（`TP-RECIPE-SOURCES`）で、材料は物の ID とタグで照らす。Modpack がなければ決まらない。
   - 堆肥にできる（`COMPOSTABLE`・`create:compostable`）は、本体の堆肥にできる物の表（`TP-COMPOSTER-CHANCE`）にあれば合う。本体の物（`minecraft:`）で表になければ合わない。Mod の物は、Mod が足しているかもしれないので決まらない。
+  - `TP-ITEM-DURABILITY` KubeJS の起動のスクリプトは、物の最大の耐久を変えられる（`item.maxDamage = …`）。起動のスクリプトは動かさないので、変えた値は分からない。その書き方のあるスクリプトに ID がある物は、傷んでいるかだけを決め、「ひどく傷んでいる」は決まらないとして仮定に載せる（#494）。
     - 6.0（NeoForge 21.1）は、堆肥にできるかを data map（`neoforge:compostables`）だけで決める（`ComposterBlock.getValue` が data map の確率を返し、0 より大きければ合う）。Modpack の data map のファイル（下の「物のデータ」）があれば、NeoForge の分（本体の表と同じ）にそれを当てはめて決める。Mod の物も、どのファイルにもなければ合わない。Modpack がなければ上のとおり。
 - 物のデータ（#333）：属性に使う、物ごとの値を書いたデータのファイルを、Modpack の Minecraft 本体の jar → jar（名前順。jar の中の jar は外の jar のあと）→ データパックと `kubejs/data/`（`TP-RECIPE-DATAPACKS` の順。#334）の順に読む（タグと同じ順。`TP-TAG-SOURCES`。ただし同じ ID のエンチャントが jar とその中の jar にあれば、外の jar のもの）。ワールドのデータパックは、画面で選んだワールドのものだけ読む。
   - エンチャント（1.21 から。`data/<ns>/enchantment/<名前>.json`）：`max_level`（1〜255 の整数）。同じ ID は後のものを使う。`neoforge:conditions` が書いてあるファイルは、使われるか分からないので、そのエンチャントの最大のレベルは決まらない。形が違うファイルは読まない。
@@ -378,11 +379,15 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | 選んだワールドの `saves/<ワールド>/datapacks/`、データパックを足す Mod のフォルダ | データパック（下の `TP-RECIPE-DATAPACKS`。#334）。同じ ID なら jar より優先。kubejs/data/ との順は版で決まる |
 | Modpack の `kubejs/server_scripts/` | KubeJS のスクリプト。作り物の KubeJS の上で動かし、レシピを足す・消す・置き換える操作を集めて、上の2つに当てはめる（下の「KubeJS のスクリプトのレシピ」。#145） |
 
+- 中身のないファイル（`{}`）、種類の書いていないファイル、壊れたファイル（`TP-RECIPE-SOURCES`）：ゲームは、優先度の低い同じ ID のレシピも使わない。データパックで Mod のレシピを消すのに使われる（#494）。
+- 素材をまとめる Mod（Almost Unified）が入っていれば、その設定のとおりにレシピとタグを変える（[almost-unified.md](almost-unified.md)。#494）。
 - `TP-RECIPE-TIME-FIELD` 処理時間の項目は、1.18 は `processingTime`、1.21（Create 6.0）は `processing_time`。どちらも書いていなければ 0。
 - `TP-RECIPE-INGREDIENTS` 材料のうち液体（`amount` を持つもの、`fluid`・`fluidTag`）は、アイテムの材料には入れない。液体を入れるレシピ（`create:filling`）と、ベイスンのレシピ（`create:mixing`・`create:compacting`。#283）は、液体の材料を別に持つ（液体の ID は `fluid`、タグは 1.18 の `fluidTag`・1.21 の `tag`、1.21 の `neoforge:components` は `fluids`）。薬の液体の種類（1.18 の `nbt`・1.21 の `components`）も持ち、スパウトのレシピを選ぶのに使う（`TP-SPOUT`。#376）。
 - `TP-RECIPE-HEAT` ベイスンのレシピ（`create:mixing`・`create:compacting`）の熱の条件は、1.18 は `heatRequirement`、1.21 は `heat_requirement`。値は `none`・`heated`・`superheated`。書いていなければ `none`。KubeJS のスクリプトでは `.heated()`・`.superheated()`・`.heatRequirement("heated")` で付ける（#283）。
 - 材料の形は（`TP-RECIPE-INGREDIENTS`）`{ item }`・`{ tag }`・その配列のほか、NeoForge のいずれかの材料 `{ type: "neoforge:compound", ingredients: [...] }` の中も読む（Create 6.0 の Mod 連携のレシピ。`create:milling/compat/...` など、Create 6.0.10 の加工のレシピ 553 のうち 353 がこの形。2026-10-28 に確認）。1.21.2 からの文字列の形（`"minecraft:wheat"`、`"#c:crops/wheat"`）も読む。`{ item }` の ID に namespace がなければ（`book`）、`minecraft:` とする（できる物も同じ。#376）。NeoForge のブロックのタグ `{ type: "neoforge:block_tag", tag }`（泥を作るミキサーのレシピ。1.20.1 の Create 6.0 では `"create:block_tag_ingredient"`。#494）は、ブロックのタグにある物とする（#376）。
   - 差の材料 `{ type: "forge:difference", base, subtracted }`（NeoForge は `neoforge:difference`）は、`base` に当てはまり `subtracted` に当てはまらない物とする。当てはまる物は、スクリプトのあとのタグで決める。差の中にまた差があるものは読まない。読むのは Forge と NeoForge だけで、Fabric ではそのレシピを使わない（#494）。
+  - Tinkers' Construct の、中身のない入れ物だけを受け取る材料 `{ type: "tconstruct:no_container", match }` は、`match` の物とする。中身があるかは見ない（#494）。
+  - PneumaticCraft の、液体の入った入れ物の材料 `{ type: "pneumaticcraft:fluid", fluid, amount }` は、その液体のバケツ（`<液体の ID>_bucket`）と、PneumaticCraft のタンク 4 種とする（#494）。タンクの中身と量は見ない。液体をタグで書いたものは、当てはまる物が分からないので読まない。
   - レシピの種類に namespace がなければ（`"type": "crafting_shaped"`）、`minecraft:` とする（#494）。
 - `TP-RECIPE-TYPES` 読むのは `type` が `create:milling`・`create:crushing`・`create:cutting`・`create:mixing`・`create:pressing`・`create:compacting`、スパウトとアイテムドレイン（#235）に使う `create:filling`・`create:emptying`、メカニカルクラフター（#235）とベイスン（#283。`TP-BASIN-CRAFTING`）に使う `create:mechanical_crafting`・`minecraft:crafting_shaped`・`minecraft:crafting_shapeless`、ソー（#283。`TP-SAW-STONECUTTING`）に使う `minecraft:stonecutting`、扇風機の処理（#235。下の「扇風機」）に使う `create:splashing`・`create:haunting`・`minecraft:smelting`・`minecraft:blasting`・`minecraft:smoking`、デプロイヤー（#308。`TP-DEPLOYER-RECIPE`）に使う `create:deploying`・`create:item_application`・`create:sandpaper_polishing`、組み立て工程（#308。`TP-SEQ-READ`）の `create:sequenced_assembly` のものだけ。材料（`ingredients` の `item` と `tag`）と処理時間（`processingTime`）とできる物（`results`）だけを持つ。
 - `TP-RECIPE-TYPES` Create の処理のレシピで、できる物を `results` でなく `result` に書いたものは読まない。ゲームも読めずに飛ばす（#376）。
@@ -419,7 +424,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 
     - 設定の値は `true` か `false` だけ。TOML も JSON も、名前が同じ最初の行の値を使う。TOML の見出し（`[general]` など）は見ない。
     - `tconstruct:config` は、条件に書く名前と設定ファイルの名前が違う。`gravel_to_flint` → `addGravelToFlintRecipe`、`cheaper_netherite_alloy` → `cheaperNetheriteAlloy`、`wither_bone_conversion` → `witherBoneConversion`、`slime_recipe_fix` → `slimeRecipeFix`、`glass_recipe_fix` → `glassRecipeFix`。ほかの名前は、そのまま設定ファイルで探す。
-    - Quark の `quark:flag`（`flag`。`config/quark-common.toml`。#494）：`flag` は、設定の項目の名前を小文字にし、空白を `_` にし、初めの `Enable` を除いた名前（`"Variant Chests"` → `variant_chests`）。`[分類.機能]` の細かい項目なら、`[categories]` の分類・`[分類]` の機能・その項目の全部が `true` のときだけ合う。分類 `oddities` は、別の Mod（Quark Oddities。`quarkoddities`）が入っているときだけ合う。名前の違う 11 個は表に持つ（`configConditions.ts`）。見つからない名前は決めない。ソースは読まず、設定ファイルと、Forge 1.20.1 のサーバーに残ったレシピ（1,271 個の条件）から決めた。
+    - Quark の `quark:flag`（`flag`。`config/quark-common.toml`。#494）：`flag` は、設定の項目の名前を小文字にし、空白を `_` にし、初めの `Enable` を除いた名前（`"Variant Chests"` → `variant_chests`）。`[分類.機能]` の細かい項目なら、`[categories]` の分類・`[分類]` の機能・その項目の全部が `true` のときだけ合う。分類 `oddities` は、別の Mod（Quark Oddities。`quarkoddities`）が入っているときだけ合う。名前の違う 13 個は表に持つ（`configConditions.ts`）。見つからない名前は決めない。ソースは読まず、設定ファイルと、Forge 1.20.1 のサーバーに残ったレシピ（1,271 個の条件）から決めた。
     - Create: Connected の `create_connected:feature_enabled`（`feature`。`config/create_connected-common.toml`。#494）：`[features]` のその機能が `false` なら合わない。`copycat_` で始まる機能は、`[feature_categories]` の `copycats` が `false` でも合わない。
     - 設定ファイルか、その名前の行がなければ、分からない条件として扱う（次の項目）。ただし、Mod の初期値が `false` と分かっている設定（Create Deco の `can_press_coins`、Dustrial Decor の `enableVerticalSlabs`）は `false` とする。ゲームを一度起動した Modpack には、設定ファイルがある。
   - 分からない条件（ほかの種類、設定ファイルで決められない条件、読めない jar があるときの一覧にない Mod、KubeJS が入っているか Minecraft 本体の jar を読めないときの空のタグ）があって決められなければ、使えるとみなす。
@@ -474,6 +479,18 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - Compressor 0.2.0 をゲームに入れ、読み込まれたレシピの中身で確かめた。
 - Create 6.0.10 と Crafts & Additions だけのサーバーで、ゲームのログの数（157）と、作った数が同じだった。ソーで原木が剥いだ原木になることも、試験台 8 個でゲームと同じだった（2026-12-27）。板材から先とコンクリートは、ゲームで動かして比べていない。
 
+`TP-RECIPE-SLICE-DICE` Create Slice & Dice が起動のときに作るミキサーのレシピ（#494）。Minecraft 1.20.1 の 3.6.0 で確かめた。ほかの版では作らない。
+
+- Farmer's Delight の調理鍋のレシピ（`farmersdelight:cooking`）の全部から、`create:mixing` を作る。ID の終わりが `_manual_only` のものは除く。KubeJS のスクリプトとタグを当てはめたあとに作るので、スクリプトは当てはまらない。
+- 材料の並びの最後に、よそう入れ物（ボウルかガラス瓶など。`FD-POT-SERVE`）を 1 つ足す。入れ物のない料理には足さない。時間とできる物は元のまま。
+- 液体の入った物の材料は、液体に替える。液体は、`create:emptying` のレシピの 1 つ目のできる液体、なければバケツの中身 1,000 mB。同じ液体の物が 2 つ以上当てはまれば、量の少ないほう。
+- 材料に、液体の入っていない物も当てはまるなら、レシピを 2 つ作る。1 つは液体を使い、もう 1 つは、液体の入っていない物だけを並びの最後に移す。液体が 3 種類以上になるなら、替えない。
+- ID は `sliceanddice:cooking/<namespace>/<path>_<番号>`。番号は 0 から。
+- 設定は `config/sliceanddice-common.toml` の `[basin_cooking]`：`enabled`（作るか。初期値 true）、`replace_fluid_containers`（液体に替えるか。初期値 true）、`heat_condition`（熱。初期値 `HEATED`）。
+- まな板のレシピからは、スライサーのレシピ（`sliceanddice:cutting`）も作る。スライサーの計算はまだないので、アプリは作らない。
+- 確かめ方：Desolate Planet 1.8.6.0 をサーバーで動かし、ゲームが作った 43 個の中身と比べた。全部同じだった。
+- 出典：規則は、1.21.1 用の今のコード（MIT。commit `ec0e681a` の `RecipeInjection`・`MixingRecipeGenerator`）から読んだ。3.6.0 のコードは公開ライセンスでないので読んでいない。
+
 `TP-RECIPE-FOLDER` レシピとタグのフォルダの名前（#376）。1.20.6 までは `recipes/`・`tags/items/`・`tags/blocks/`・`tags/fluids/`、1.21 からは `recipe/`・`tags/item/`・`tags/block/`・`tags/fluid/`。
 
 - ゲームは自分の版のフォルダだけを読む。jar・データパック・`kubejs/data/` がもう片方のフォルダも持つときは、それを使わない（2つの版のサーバーで確かめた）。
@@ -521,6 +538,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   | 1.18.2 | あり | KubeJS が `apply` を置き換え、すべてのレシピの `HashMap` から、種類ごとに新しい `HashMap` を作る（`RecipeManagerMixin`・`RecipeEventJS.post`） | その種類のレシピの数（スクリプトのあと） |
   | 1.20.1 | なし。または、レシピのイベントを受け取るスクリプトがない | 1.18.2 のなしと同じ | すべてのレシピのファイルの数 |
   | 1.20.1 | レシピのイベントを受け取るスクリプトがある | すべてのレシピの `HashMap` から、種類ごとに新しい `HashMap` を作る（KubeJS 2001 の `RecipeManagerMixin`・`RecipesEventJS.post`） | その種類のレシピの数（スクリプトのあと） |
+  | 1.20.1 | Create Slice & Dice がある（KubeJS によらない。#494） | レシピを足したあと、すべてのレシピの `HashMap` を作り直し、その並びで種類ごとの一覧を作る | すべてのレシピの数（起動のときに作るものも入れた、最後の数） |
   | 1.21.1 | なし | 1.18.2 のなしと同じ（フォルダは `recipe/`） | すべてのレシピのファイルの数 |
   | 1.21.1 | あり | KubeJS が、読んだ `HashMap` を空にしてレシピを入れ直し（`RecipesKubeEvent`）、そのあと本体が一覧を作る。空にしても表は小さくならない | ファイルの数と、スクリプトのあとの数（ファイルの数 − 消した数 + 足した数）の大きい方 |
 
@@ -530,6 +548,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 表の作り方は Java の `HashMap`（JDK 17・21 で同じ）のとおり：入れた数が大きさの 0.75 倍を超えると倍にし、入れ物の中を2つに分ける（並びは残る）。1つの入れ物に 9 つ以上集まると、表の大きさが 64 未満なら表を倍にし、64 以上なら入れ物を木にする（`treeifyBin`）。木の中はハッシュ、同じなら `ResourceLocation` の大小で並べ、新しい項目は親のすぐ後ろにつなぎ、根を先頭に移す（`putTreeVal`・`moveRootToFront`）。表を倍にして分けた木は、6 つ以下なら木をやめる（`split`）。
   - 確かめ方：同じキーを JDK 17 と JDK 21 の `HashMap` に入れた `keySet()` の並びと、アプリの並びを比べた（同じ入れ物に 12 個・木にした入れ物・同じハッシュのキー 16 個・木と分けが混ざるもの・3000 個のキー。どれも一致）。アプリの並べ方は、上の決まりだけを元に自前で組んでいて、JDK のコードは写していない。乱数で作った 3600 組のキーでも、JDK 21 の並びとすべて一致した（2026-12-27）。
 - 順が分からないときは、ID の名前順で最初のものを使い、仮定に理由を書く：
+  - Create Slice & Dice があるとき、最後の数ははばでしか分からない。アプリが読んだレシピの数（読まない種類が抜ける）と、ファイルの数に足した数を入れたもの（消えたものが残る）で、表の大きさが同じなら順を決める。違えば分からないとする。Desolate Planet では、どちらでも 65,536 になり、プレス機の試験台の 6 列がゲームと合った。同じ入れ物に入るレシピどうしの順も分からない。
   - KubeJS があって、選ぶレシピのうち2つが同じ入れ物に入るとき。1.18.2 の KubeJS は、すべてのレシピの表（読まない種類も入り、その数が分からない）の並びで種類ごとの表に入れ直す。1.21.1 の KubeJS は、並列に集めた表から入れ直すので、入れた順が決まらない（ファイルのレシピとスクリプトのレシピなら、ファイルのレシピが先。`TP-RECIPE-VARIES`）。表の大きさが 64 未満で1つの入れ物に 9 つ以上集まるとき（入れた順で表の大きさが変わる）も分からないとする。
   - KubeJS がなくても、レシピのファイルの ID の一覧がない（保存した古い読み込みの結果）とき、選ぶレシピがその一覧にないとき。
   - KubeJS のスクリプトが ID を決めずに足したレシピ（アプリの ID は `TP-KJS-IDS`）。ゲームの ID は、1.18.2 では JSON の MD5 から作る（`UtilsJS.getUniqueId`・`JsonIO.getJsonHashBytes`。同じ中身なら起動が違っても同じ）。1.21.1 では、できる物の ID など、種類ごとに決めた項目から作り（`RecipeSchema.buildUniqueId`。なければ JSON から）、同じ ID がもうあれば `_2`・`_3` を付ける（`RecipesKubeEvent.takeId`）。並列に付けるので、できる物が同じレシピが2つ以上あると、どれに付くかが起動ごとに変わった（12 組のうち 11 組。選ばれるレシピは変わらなかった）。
@@ -756,10 +775,11 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
 | --- | --- |
 | `event.recipes.createMilling(出る物, 材料)` など（`create` + 種類の名前。`createSplashing`・`createHaunting` も） | レシピを足す。1.18 の kubejs-create の書き方 |
 | `event.recipes.create.milling(出る物, 材料)` など | レシピを足す。1.19 からの書き方 |
+| `event.recipes.kubejs.shaped(…)`・`.shapeless(…)` | KubeJS 6 だけ。`event.shaped(…)`・`event.shapeless(…)` と同じレシピとして足す。`.modifyResult(…)` で変わるできる物は読まない（#494） |
 | `event.smelting(出る物, 材料)`・`event.blasting(…)`・`event.smoking(…)`、`event.recipes.minecraft.smelting(…)` など | 料理のレシピを足す（扇風機の処理に使う。#235）。出る物は1つ |
 | 上の2つに続く `.processingTime(n)`・`.id(id)` | 処理時間・ID を決める。`.processingTime` を呼ばないときは `TP-KJS-PROCESSING-TIME`。時間を文字で書いたときは `TP-KJS-TIME` |
 | 上に続く、Create のレシピの値の関数（`.results(出る物)`・`.ingredients(材料)`・`.heated()`・`.keepHeldItem()`・`.sequence([…])` など） | `TP-KJS-SETTERS`。Create でないレシピの関数（料理の `.xp(…)` など）は何もしない |
-| `event.custom(json)` | JSON を、jar のレシピ JSON と同じ読み方で読む。KubeJS 6・2101 では、KubeJS がいつも書き出す値を足してから読む（下の `TP-KJS-PROCESSING-TIME`・`TP-RECIPE-INGREDIENT-LIST`）。1802 は JSON をそのまま読む（`RecipeFunction.createRecipe` が JSON を読むだけで、`ProcessingRecipeJS.create` の初期値を書かない。#342） |
+| `event.custom(json)` | JSON を、jar のレシピ JSON と同じ読み方で読む。KubeJS 6・2101 では、KubeJS がいつも書き出す値を足してから読む（下の `TP-KJS-PROCESSING-TIME`・`TP-RECIPE-INGREDIENT-LIST`）。1802 は JSON をそのまま読む（`RecipeFunction.createRecipe` が JSON を読むだけで、`ProcessingRecipeJS.create` の初期値を書かない。#342）。KubeJS 6 の Create のレシピは、できる物を文字（`'2x thermal:copper_dust'`）で書いてもよい（#494） |
 | `event.recipes.create.milling(json)` など、引数が1つのオブジェクト | KubeJS 1802・6・2101 では、その種類のレシピの JSON として `event.custom` と同じに読む（1802 は引数が1つで JSON のオブジェクトのとき。6・2101 は引数の数に合う並びがなく、引数がオブジェクトのとき。`RecipeFunction.createRecipe`・`RecipeTypeFunction.createRecipe`。#340・#342）。版の分からないときは読まない |
 | `event.remove(条件)` | 条件に合うレシピを消す |
 | `event.replaceInput(条件, 元, 先)`・`event.replaceOutput(条件, 元, 先)` | 条件に合うレシピの材料・できる物を置き換える |
@@ -976,6 +996,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
   - 範囲の各金庫を角（一番小さい位置）として、幅 1〜3 のそれぞれで、正の向きに幅×幅の断面を長さの向きに何段並べられるかを数える（長さは幅の 3 倍まで）。断面のどこかが金庫でない、向きが違う、もっと幅の広い組に入っている、同じ幅で長さがいっぱいの組に入っている、ほかの組で角より小さい側か外にはみ出す controller を持つ、のどれかなら、そこで止める。数（幅×幅×段）が一番多い幅を選ぶ（同じなら広い方）。
   - 数が 2 以上の角を、数の多い順に組む（同じ数のときの順も、ゲームに合わせる。角に 0 からの番号を付け、番号 i の下に 2i+1 と 2i+2 を置く。入れるときは最後の番号に置き、上より数が多い間だけ上と入れ替える。取り出すのは番号 0 で、最後の番号の角を 0 に移し、下の方が数が多い間だけ、多い方（同じなら 2i+1）と入れ替える）。もう別の組に入った角は飛ばす。組むときは、範囲の金庫を元の組から外し（外れた金庫はまた組み直しを待つ）、新しい組に入れる。
 - `TP-COMPOSTER-CHANCE` コンポスターに入れた物は、物ごとに決まった確率で `level` を 1 上げる（Minecraft の `ComposterBlock.COMPOSTABLES`）。確率は 0.3（種・葉・苗木など）、0.5（サボテン・サトウキビなど）、0.65（作物・花など）、0.85（干し草の俵・パンなど）、1（ケーキ・パンプキンパイ）で、表は `src/calc/create/composter.ts`。表にない物は堆肥にできないので受け取らない（`minecraft:` でない物は、ほかの Mod が足しているかもしれないので仮定に載せる）。Fabric API の入れ物（0.5.1）は、`level` が 0 のときも確率どおり（`ComposterWrapper.onFinalCommit`）。6.0 の機械アームが入れるときは Minecraft の入れ物（`ComposterBlock.getContainer`）を使い、`level` が 0 のときは必ず上がる（`ComposterBlock.addItem`）。
+- `TP-COMPOSTER-MODS` Minecraft 1.20.1 では、次の Mod が本体の物の決まりを変える（#494）。ゲームの堆肥の表を書き出して確かめた。Immersive Weathering があると、垂れ根（`hanging_roots`）は堆肥にできない。Mod が垂れ根を自分の物に置き換え、表に合わなくなるため。Quark の設定「Compostable Toxins」（`config/quark-common.toml`）が true なら、青くなったジャガイモ（0.85）と腐った肉（0.3）も堆肥にできる。Mod の物は、これまでどおり受け取らないとして仮定に載せる。
 - `TP-COMPOSTER-OUTPUT` `level` が 7 になると 20 tick 後に 8（いっぱい）になり、いっぱいの間は下の面から骨粉（`minecraft:bone_meal`）を 1 個取り出せて、取り出すと 0 に戻る（`ComposterWrapper.BottomStorage`）。入れ物は上の面（入れるだけ）と下の面（骨粉を出すだけ）にしかなく、横の面は入れ物を持たない（`ComposterWrapper.get` は横の面で null）。骨粉を取り出すのは、下のホッパー、下に付いた下向きの取り出すファンネル、下のシュート（`TP-CHUTE-PULL`）。機械アームは、6.0 では下の面から取り出せる（`ComposterPoint.extract`）が、0.5.1 では上の面を使うので取り出せない。骨粉 1 個に要る物の数は、確率 p なら 0.5.1 は 7 / p、6.0 は 1 + 6 / p（期待値）。届く物が r 個/秒なら、骨粉は 1 / (数 / r + 1 秒) 個/秒（いっぱいになるまでの 20 tick を足す）。取り出す先がなければ、骨粉はそこに溜まる（ゲームでは、いっぱいのまま物を受け取らなくなる）。届く物が2種類以上のときは、物ごとに別に数える（仮定に載せる）。
 
 ### 物が止まる所（#282）
@@ -1495,6 +1516,7 @@ Create の物を運ぶブロックが1秒に何個運べるか（輸送量）と
     3. Modpack のレシピがなく、ポーション・バケツでもない物のフィルター（と、液体を書かない `create:emptying` のレシピの物）は、液体が決まらないので、通すとして仮定に載せる。ポーションの中身が分からないときも、通すとして仮定に載せる。リストフィルターの中のリストフィルターは 4 段まで読む（それより深いものは通さない。このアプリの決めごと）。
     4. アイテムドレインから液体を抜く管（`TP-ITEM-DRAIN-RATE`）のスマートな液体の管は、抜いた液体で照らす（`TP-SMART-PIPE-DRAIN`。#332）。
   - 出典：`fluids/pipes/SmartFluidPipeBlock.java`（`getPipeAxis`）、`fluids/pipes/SmartFluidPipeBlockEntity.java`（`SmartPipeBehaviour`）、`foundation/blockEntity/behaviour/filtering/FilteringBehaviour.java`（`write` の `Filter`、`test`）、`content/logistics/filter/FilterItemStack.java`（`test`・`resolveFluid`・`ListFilterItemStack`・`AttributeFilterItemStack`）。Create 6.0 と 0.5.1（Fabric。`730774c`）のソースで確かめた（同じ）。
+- `TP-WATER-PURITY` Thirst Was Taken（Mod の ID `thirst`。1.20.1 の 1.4.0）があると、ポンプが水源か水浸しのブロックから吸った水には、清潔さ（生データの `Purity`）が付く（#494）。清潔さのある水と、ない水は別の液体になる。ただの水入りバケツのフィルターは、吸った水を通さない。フィルターの水入りバケツに清潔さが書いてあれば、値を比べられないので、通すとして仮定に載せる。タンクや大釜の水の清潔さは扱わない。出典：Thirst Was Taken の `MixinOpenEndedPipe`・`MixinGenericItemEmptying`・`MixinFluidBucketWrapper`（MIT。1.20.1 のブランチ）。サーバーの結果とも合った。
 - 出典：`fluids/spout/SpoutBlockEntity.java`（`below(2)`、`onItemReceived`・`whenItemHeld`）、`fluids/spout/FillingBySpout.java`、`fluids/transfer/GenericItemFilling.java`、`kinetics/belt/behaviour/BeltProcessingBehaviour.java`。液体の管のたどり方は、このアプリの決めごと。
 
 #### アイテムドレイン（`create:item_drain`）

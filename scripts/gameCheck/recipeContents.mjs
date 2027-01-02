@@ -11,7 +11,7 @@ import { copyFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync }
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { appOther, byScript, compareOthers, gameOther, knownOther, WITH_CONTENTS } from './otherRecipes.mjs'
+import { appOther, byScript, compareOthers, gameOther, idsOf, knownOther, WITH_CONTENTS } from './otherRecipes.mjs'
 import { serverEnd } from './serverEnd.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
@@ -118,8 +118,8 @@ const byText = (x, y) => (sortKey(x) < sortKey(y) ? -1 : 1)
 const still = (ids) => (ids.every((id) => id.includes(':flowing_')) ? ids.map((id) => id.replace(':flowing_', ':')) : ids.filter((id) => !id.includes(':flowing_')))
 
 function gameRecipe(r) {
-  const amounts = (s) => list(s).map((f) => ({ ids: f.slice(0, f.lastIndexOf('*')).split('/').filter((id) => id !== ''), amount: Number(f.slice(f.lastIndexOf('*') + 1)) }))
-  const cells = (s) => list(s).map((c) => (c === '-' ? [] : c.split('/')))
+  const amounts = (s) => list(s).map((f) => ({ ids: idsOf(f.slice(0, f.lastIndexOf('*'))).filter((id) => id !== ''), amount: Number(f.slice(f.lastIndexOf('*') + 1)) }))
+  const cells = (s) => list(s).map((c) => (c === '-' ? [] : idsOf(c)))
   const fluids = amounts(r.fluids)
   const fluidResults = amounts(r.fluidResults)
   return {

@@ -18,7 +18,7 @@ import { clockwise, directionAxis } from './kineticBlocks'
 import { createRulesOf, createVersionOf, type CauldronRule } from './createVersion'
 import { addonView, type PlacedFluidMachine } from './addonView'
 import { PipePressure, pipeFaces, pumpFront, tankGroup, type MachineDemand, type PipeFace, type PipeNote, type PipePressureOptions, type PipedSupply } from './pipePressure'
-import { SMART_FLUID_PIPE, smartPipeFilter, testFluidFilter } from './smartFluidPipe'
+import { SMART_FLUID_PIPE, smartPipeFilter, testFluidFilter, WORLD_WATER } from './smartFluidPipe'
 import type { CreateTags } from './createBlockTags'
 import type { FedHeat } from './blazeBurner'
 import { BOTTLE_ITEMS, BOTTLE_TYPES, canVariant, parsePotionFluidVariant, potionFluidVariant, potionItemVariant } from './itemVariant'
@@ -510,6 +510,9 @@ export interface PipeExtras {
   readonly tracing?: ReadonlySet<string>
 }
 
+/** 世界の水（水源か、水浸しのブロック） */
+const isWaterSource = (state: BlockState): boolean => state.id.toString() === 'minecraft:water' || state.properties.waterlogged === 'true'
+
 /** PipePressure の決め方（なければ初期値） */
 function pressureOptions(extra: PipeExtras): PipePressureOptions {
   return {
@@ -581,6 +584,7 @@ export function spoutFluid(
   // 決まらないスマートな液体の管のフィルター（位置ごとに1つ）
   const unknownFilters = new Map<string, { readonly pos: Vec3; readonly text: string }>()
   /** スマートな液体の管 pipe が、液体 f（区別 v）を通すか */
+  let worldWater = false
   const filterTest = (pipe: Vec3, f: string, v: string | undefined) => testFluidFilter(smartPipeFilter(bp.blockEntityAt(pipe)), f, v, book, extra.listFilterNbt)
   // 位置と届き方（と、通ったスマートな液体の管）ごとに、ポンプ（かスパウト）からの一番近い距離。近くなったときだけたどり直すので、設計図の大きさで終わる
   const best = new Map<string, number>([[`${key(pos)}|spout|`, 0]])
@@ -644,7 +648,10 @@ export function spoutFluid(
     const v = linked ? linked.variant : fluidVariantAt(bp, next)
     if (reach === 'pumped') {
       // 間のスマートな液体の管のフィルターに合わない液体は届かない
-      const tests = smart.map((pipe) => ({ pipe, t: filterTest(pipe, f, v) }))
+      // 水源から吸った水だけに清潔さが付く（TP-WATER-PURITY）
+      const pure = own === 'minecraft:water' && book?.tagOwners?.includes('thirst') === true && isWaterSource(bp.get(next)!)
+      if (pure) worldWater = true
+      const tests = smart.map((pipe) => ({ pipe, t: filterTest(pipe, f, pure ? WORLD_WATER : v) }))
       if (tests.some((x) => !x.t.pass)) {
         dead.add(f)
         reasons.add('filtered')
@@ -676,7 +683,7 @@ export function spoutFluid(
   // 行き先を数えるときも、液体を通さないスマートな液体の管の先は数えない（TP-SMART-FLUID-PIPE の計算の 2）
   const supplyOf = (f: string): PipedSupply | null => {
     const v = [...(variants.get(f) ?? [])][0]
-    const supply = pressure.supplyFrom(faceList(f), isDestination, (pipe) => filterTest(pipe, f, v).pass, f)
+    const supply = pressure.supplyFrom(faceList(f), isDestination, (pipe) => filterTest(pipe, f, worldWater && f === 'minecraft:water' ? WORLD_WATER : v).pass, f)
     // 出どころの入れ物に入る量より多くは送れない
     const inflow = [...linkedRates].filter(([k]) => linkedFluids.get(k) === f).reduce((sum, [, rate]) => sum + rate, 0)
     return supply && !ownFluids.has(f) && inflow < supply.perTick ? { ...supply, perTick: inflow, pipePerTick: supply.perTick } : supply

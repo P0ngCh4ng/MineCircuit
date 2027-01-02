@@ -34,6 +34,7 @@ describe('readKubeJsStartup', () => {
     expect(await readKubeJsStartup(new MemoryFileSource([['mods/a.jar', new Uint8Array()]]))).toEqual({
       namespaces: [],
       blocks: [],
+      durability: [],
       problems: [],
     })
   })

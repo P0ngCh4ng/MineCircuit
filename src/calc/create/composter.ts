@@ -1,6 +1,7 @@
 // コンポスター（docs/create-throughput.md の TP-COMPOSTER-CHANCE・TP-COMPOSTER-OUTPUT）。
 // 堆肥にできる物と確率は Minecraft の ComposterBlock.COMPOSTABLES（1.18.2 と 1.21.1 で照合。出典は README の「注記」）。
 
+import type { ItemChanges } from '../../io/modpack/itemChanges'
 import type { CreateVersion } from './createVersion'
 
 const CHANCES: readonly (readonly [number, string])[] = [
@@ -31,9 +32,10 @@ const LEVELS = 7
 /** level 7 から 8（いっぱい）になるまでの時間（秒。20 tick） */
 const READY_SECONDS = 1
 
-/** item を入れたとき level が上がる確率。堆肥にできない物（表にない物）は null（TP-COMPOSTER-CHANCE） */
-export function compostChance(item: string): number | null {
-  return COMPOSTABLES.get(item) ?? null
+/** item を入れたとき level が上がる確率。堆肥にできない物（表にない物）は null（TP-COMPOSTER-CHANCE）。Mod が変えた物は changes から（TP-COMPOSTER-MODS） */
+export function compostChance(item: string, changes?: ItemChanges): number | null {
+  const changed = changes?.compost[item]
+  return changed !== undefined ? changed : (COMPOSTABLES.get(item) ?? null)
 }
 
 /**

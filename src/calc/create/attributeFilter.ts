@@ -161,19 +161,20 @@ const ITEM_TRAITS: Readonly<Record<string, (s: Subject, facts: AttributeFacts) =
     if (s.data === undefined) return null
     return s.version === '0.5.1' ? nbtString(nbtCompound(s.data, 'display'), 'Name') !== null : (s.data?.value.has('minecraft:custom_name') ?? false)
   },
-  damaged: (s) => {
-    const d = damageOf(s)
+  damaged: (s, facts) => {
+    const d = damageOf(s, facts)
     return d === null ? null : d !== 'none'
   },
-  badly_damaged: (s) => {
-    const d = damageOf(s)
-    return d === null ? null : d !== 'none' && d.damage / d.max > 3 / 4
+  badly_damaged: (s, facts) => {
+    const d = damageOf(s, facts)
+    if (d === null || d === 'none') return d && false
+    return d.max === null ? null : d.damage / d.max > 3 / 4
   },
-  not_stackable: (s) => {
+  not_stackable: (s, facts) => {
     const max = stackSizeOf(s)
     if (max === null) return null
     if (max <= 1) return true
-    const d = damageOf(s)
+    const d = damageOf(s, facts)
     return d === null ? null : d !== 'none'
   },
   // 1.20.1 は、絨毯と馬鎧の場所が手（体の場所は 1.20.5 から）なので、1.18.2 の表でよい
@@ -204,9 +205,9 @@ function stackSizeOf(s: Subject): number | null {
 
 /**
  * 物の傷み（isDamageableItem・getDamageValue）。傷んでいなければ（耐久がない・壊れない・Damage が 0）'none'、
- * 傷んでいれば値と最大の耐久、分からなければ null
+ * 傷んでいれば値と最大の耐久（KubeJS が変えたかもしれなければ null。TP-ITEM-DURABILITY）、分からなければ null
  */
-function damageOf(s: Subject): { readonly damage: number; readonly max: number } | 'none' | null {
+function damageOf(s: Subject, facts: AttributeFacts): { readonly damage: number; readonly max: number | null } | 'none' | null {
   const patch = componentPatch(s, MAX_DAMAGE)
   const max = patch !== undefined && patch !== 'removed' && patch.type === 'int' ? patch.value : maxDamage(s.id)
   if (s.data === undefined) return max === 0 ? 'none' : null
@@ -216,6 +217,7 @@ function damageOf(s: Subject): { readonly damage: number; readonly max: number }
   if (unbreakable || damage <= 0) return 'none'
   if (max === null) return null
   if (max <= 0) return 'none'
+  if (facts.recipes?.itemChanges?.durability.includes(s.id)) return { damage, max: null }
   // 6.0 の getDamageValue は 0 から最大の耐久までに収める
   return { damage: v1 ? damage : Math.min(damage, max), max }
 }
@@ -238,7 +240,8 @@ function enchantmentIds(s: Subject, stored: boolean): string[] | null {
 
 /** Modpack の data map のファイル。6.0 で Modpack の物のデータがあるときだけ（なければ null） */
 function dataMapFiles(s: Subject, facts: AttributeFacts, id: string): readonly DataMapFile[] | null {
-  const data = s.version === '6.0' ? facts.recipes?.itemData : undefined
+  // data map は NeoForge 1.20.5 から。1.20.1 の Create 6.0 は、本体の表だけで決まる（#494）
+  const data = s.version === '6.0' && facts.recipes?.order?.minecraft !== '1.20.1' ? facts.recipes?.itemData : undefined
   return data ? (data.dataMaps[id] ?? []) : null
 }
 
@@ -265,7 +268,7 @@ function isFuel(s: Subject, facts: AttributeFacts): boolean | null {
 
 /** 堆肥にできるか（TP-FILTER-ATTRIBUTE の COMPOSTABLE） */
 function isCompostable(s: Subject, facts: AttributeFacts): boolean | null {
-  const listed = compostChance(s.id) !== null
+  const listed = compostChance(s.id, facts.recipes?.itemChanges) !== null
   const files = dataMapFiles(s, facts, COMPOSTABLES)
   // 6.0 は data map だけで決まる。NeoForge 自身の data map は本体の表と同じ
   if (files) return dataMapHas(files, listed, s.id, facts.item, (chance) => chance > 0)

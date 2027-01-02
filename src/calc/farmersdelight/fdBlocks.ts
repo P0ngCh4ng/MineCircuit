@@ -6,7 +6,7 @@ import { directionVector, DIRECTIONS } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import { gameRecipeOrder, unknownOrder, type RecipeOrder } from '../recipeOrder'
-import type { CraftingIngredient, ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
+import type { CraftingIngredient, RecipeBook } from '../../io/modpack/recipes'
 import { parseJson5, type Json5Value } from '../json5Subset'
 import { nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 
@@ -109,15 +109,6 @@ export function boardRecipes(book: RecipeBook, id: string, tool: string): Recipe
   const found = book.recipes.filter((r) => r.type === `${FD}cutting` && accepts(book, r.ingredients![0]!, id) && accepts(book, r.tool!, tool))
   return new Set(found.map((r) => r.results[0]?.item)).size > 1 ? unknownOrder(found, null) : gameRecipeOrder(book, found)
 }
-
-/** レシピに入れ物がないとき、できた物の残り（ボウルかガラス瓶）が入れ物になる（FD-POT-SERVE）。この Mod の物だけ */
-const BOTTLED = new Set(['milk_bottle', 'hot_cocoa', 'apple_cider', 'melon_juice', 'glow_berry_custard'].map((n) => FD + n))
-const BOWLED = new Set(
-  'tomato_sauce fruit_salad mixed_salad nether_salad cooked_rice bone_broth beef_stew chicken_soup vegetable_soup fish_stew fried_rice pumpkin_soup baked_cod_stew noodle_soup bacon_and_eggs pasta_with_meatballs pasta_with_mutton_chop mushroom_rice roasted_mutton_chops vegetable_noodles steak_and_potatoes ratatouille squid_ink_pasta grilled_salmon roast_chicken stuffed_pumpkin honey_glazed_ham shepherds_pie dog_food'
-    .split(' ')
-    .map((n) => FD + n),
-)
-export const servingOf = (r: ProcessingRecipe): string | null => r.servedIn ?? (BOTTLED.has(r.results[0]!.item) ? 'minecraft:glass_bottle' : BOWLED.has(r.results[0]!.item) ? 'minecraft:bowl' : null)
 
 /** 設定（docs/farmers-delight.md「設定」） */
 export interface FdConfig {
