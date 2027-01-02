@@ -230,6 +230,12 @@
           "minecraft": "1.18.2",
           "loader": "fabric",
           "modrinth": "fabric-11.7.6"
+        },
+        {
+          "version": "15.4.12",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "15.4.12"
         }
       ]
     },
@@ -560,6 +566,12 @@
           "minecraft": "1.21.1",
           "loader": "neoforge",
           "modrinth": "2101.7.2-build.381"
+        },
+        {
+          "version": "2001.6.5-build.26",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "2001.6.5-build.26+forge"
         }
       ]
     },
@@ -1095,10 +1107,16 @@
         "1.18.2": [
           "default",
           "changed"
+        ],
+        "1.20.1": [
+          "default-1.20.1",
+          "changed-1.20.1",
+          "states-1.20.1"
         ]
       },
       "changesConfig": [
-        "changed"
+        "changed",
+        "changed-1.20.1"
       ]
     },
     "techreborn": {

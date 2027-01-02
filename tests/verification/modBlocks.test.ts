@@ -33,6 +33,7 @@ const alone = (state: BlockState, b: CatalogBlock) =>
 const DIFFERENT: readonly (readonly [RegExp, string])[] = [
   [/^ae2:cable_bus$/, '口は、付けた部品で決まる。一覧は部品のないときなので、口がない'],
   [/^ae2:debug_item_gen$/, '開発用'],
+  [/^ae2:(controller|energy_acceptor|quantum_ring)$/, 'Forge 版は物の口があると答えるが、枠が 0 個なので物は入らない'],
   [/^tconstruct:(seared|scorched)_(drain|chute)$/, '口は、組み上がった炉につながったときだけある。一覧は炉のないときなので、口がない'],
   [/^powah:reactor_(starter|basic|hardened|blazing|niotic|spirited|nitro)$/, '口は、組み上がった形の一部になったときだけある。一覧は 1 個だけのときなので、口がない'],
   [/^techreborn:rubber_plank_stair$/, '階段の形は、タグ（minecraft:stairs）で決める'],
@@ -93,7 +94,8 @@ describe.each(CATALOGS.map((c) => [c.namespace, c] as const))('%s のブロッ�
   })
 
   it('理由の表のブロックは、どれもゲームにある', () => {
-    const names = blocks.map(([id]) => nameOf(id))
+    // 版ごとに一覧が分かれている Mod は、どれかの版にあればよい
+    const names = CATALOGS.filter((c) => c.namespace === namespace).flatMap((c) => Object.keys(c.blocks).map(nameOf))
     const listed = [...(PLAIN[namespace] ?? []).map(([r]) => r), ...(UNCALCULATED_TABLES.find((t) => t.namespace === namespace)?.blocks ?? []).map((b) => b.names)]
     expect(listed.filter((r) => !names.some((n) => r.test(n)) && !PACK_ONLY.test(r.source)).map(String)).toEqual([])
   })

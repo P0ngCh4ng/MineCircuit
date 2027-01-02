@@ -50,7 +50,9 @@ describe('比べる組を選ぶ', () => {
     expect(new Set([...jobs, ...unavailable].map((j) => `${j.name} ${j.minecraft}`)).size).toBe(all.reduce((n, s) => n + Object.keys(supported.suites[s]!.dirs).length, 0))
     expect(jobs.filter((j) => j.name === 'techreborn').map((j) => j.dir)).toEqual(supported.suites.techreborn!.dirs['1.18.2'])
     expect(jobs.find((j) => j.name === 'create-rigs' && j.minecraft === '1.21.1')).toMatchObject({ target: 'create 6.0.10+mc1.21.1', loader: 'neoforge' })
-    expect(jobs.filter((j) => ['machines', 'ae2', 'create-states'].includes(j.name)).every((j) => !j.onlyNeeded)).toBe(true)
+    expect(jobs.filter((j) => j.minecraft !== '1.20.1' && ['machines', 'ae2', 'create-states'].includes(j.name)).every((j) => !j.onlyNeeded)).toBe(true)
+    // 1.20.1 のサーバーには AE2 が入っていないので、要る Mod だけを入れる
+    expect(jobs.filter((j) => j.minecraft === '1.20.1' && j.name === 'ae2').every((j) => j.onlyNeeded)).toBe(true)
     expect(jobs.find((j) => j.name === 'ad-astra')?.onlyNeeded).toBe(true)
     expect(unavailable.every((u) => u.missing.length > 0)).toBe(true)
   })

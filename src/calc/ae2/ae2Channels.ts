@@ -3,6 +3,7 @@
 import { capacity, type ChannelMode } from './ae2Values'
 import type { AeLink, AeNode, MeTunnel } from './ae2Graph'
 import type { Vec3 } from '../../domain/vec3'
+import type { Ae2Version } from './ae2Version'
 
 /** 1つのネットワーク */
 export interface AeGrid {
@@ -57,9 +58,9 @@ export function controllerProblem(cells: readonly Vec3[]): ControllerProblem | n
 /** 並べる順。同じ条件の線や装置のどれを先に見るかを決める（ゲームでは置いた順で変わる） */
 export type Order = (index: number) => number
 
-export function assignChannels(grid: AeGrid, mode: ChannelMode, tunnels: readonly MeTunnel[], order: Order): ChannelResult {
+export function assignChannels(grid: AeGrid, mode: ChannelMode, tunnels: readonly MeTunnel[], order: Order, version: Ae2Version): ChannelResult {
   const controllers = grid.nodes.filter((n) => n.id === 'controller')
-  return controllers.length === 0 ? shareWithoutController(grid, mode, tunnels) : spread(grid, controllers, mode, tunnels, order)
+  return controllers.length === 0 ? shareWithoutController(grid, mode, tunnels, version) : spread(grid, controllers, mode, tunnels, order, version)
 }
 
 /** チャンネルが要るもの1つ分ずつの組。組み立てたものは1つにまとめる */
@@ -76,13 +77,13 @@ export function channelUsers(nodes: readonly AeNode[]): AeNode[][] {
 }
 
 /** コントローラーなし：要る数が上限までなら全部動き、超えたら1つも動かない（AE-AH-*） */
-function shareWithoutController(grid: AeGrid, mode: ChannelMode, tunnels: readonly MeTunnel[]): ChannelResult {
+function shareWithoutController(grid: AeGrid, mode: ChannelMode, tunnels: readonly MeTunnel[], version: Ae2Version): ChannelResult {
   const wanted = channelUsers(grid.nodes).length
   const own = new Set(grid.nodes.map((n) => n.index))
   const nested = tunnels.some((t) => own.has(t.inner.index)) && tunnels.some((t) => own.has(t.outer.index))
   const problem = nested ? 'nested' : wanted > capacity(mode, 'normal') ? 'tooMany' : null
   const total = problem ? 0 : wanted
-  return { kind: 'adhoc', problem, used: new Map(grid.nodes.map((n) => [n.index, total])), total, steps: grid.nodes.length * total }
+  return { kind: 'adhoc', problem, used: new Map(grid.nodes.map((n) => [n.index, version === '15' && n.id === 'quartz_fiber' ? 0 : total])), total, steps: grid.nodes.length * total }
 }
 
 /** 節に着いた道 */
@@ -95,18 +96,19 @@ interface Step {
 }
 
 /** コントローラーから近い順に進み、着いた装置に、通ってきた道の空きがあればチャンネルを渡す（AE-CH-*） */
-function spread(grid: AeGrid, controllers: readonly AeNode[], mode: ChannelMode, tunnels: readonly MeTunnel[], order: Order): ChannelResult {
+function spread(grid: AeGrid, controllers: readonly AeNode[], mode: ChannelMode, tunnels: readonly MeTunnel[], order: Order, version: Ae2Version): ChannelResult {
   const used = new Map(grid.nodes.map((n) => [n.index, 0]))
   const problem = controllerProblem(controllers.map((n) => n.pos))
   if (problem) return { kind: 'controller', problem, used, total: 0, steps: 0 }
 
-  const near = neighbors(grid, order)
+  const near = neighbors(grid, order, version)
   const noTunnelInside = new Set(tunnels.map((t) => t.outer.index))
   const tunnelInner = new Set(tunnels.map((t) => t.inner.index))
   const reached = new Set(controllers.map((n) => n.index))
-  const queue: Step[] = []
+  /** 15 は、dense・ケーブル・装置の3つの列を順に空にする（AE-CH-DENSE-FIRST）。11 は1つの列 */
+  const queues: [Step[], Step[], Step[]] = [[], [], []]
   /** まとめて1つのチャンネルをもらい終わった、組み立てたもの */
-  const served = new Set<unknown>()
+  const served = new Map<unknown, AeNode>()
   let total = 0
   let steps = 0
 
@@ -118,13 +120,14 @@ function spread(grid: AeGrid, controllers: readonly AeNode[], mode: ChannelMode,
     }
     return true
   }
-  const arrive = (node: AeNode, from: Step | null): void => {
+  const arrive = (node: AeNode, from: Step | null, now: number): void => {
     reached.add(node.index)
     const step: Step = { node, from, lineUsed: 0 }
-    queue.push(step)
+    queues[version === '11' ? 0 : Math.max(now, queueOf(node))]!.push(step)
     if (!node.device.needsChannel) return
     if (node.shape && served.has(node.shape)) {
-      used.set(node.index, used.get(node.index)! + 1)
+      // 15 は、組み立てたものの残りの節の数を、割り当てが全部終わってから足す
+      if (version === '11') used.set(node.index, used.get(node.index)! + 1)
       return
     }
     if (!roomOnWay(step)) return
@@ -134,27 +137,38 @@ function spread(grid: AeGrid, controllers: readonly AeNode[], mode: ChannelMode,
       s.lineUsed++
       steps += 2
     }
-    if (node.shape) served.add(node.shape)
+    if (node.shape) served.set(node.shape, node)
   }
 
   // コントローラーのすぐ隣は、線を全部並べてから順に着く。どのコントローラーから先に見るかは、置いた順で変わる
   for (const c of [...controllers].sort((a, b) => order(a.index) - order(b.index))) {
-    for (const n of near.get(c.index)!) if (!reached.has(n.index)) arrive(n, null)
+    for (const n of near.get(c.index)!) if (!reached.has(n.index)) arrive(n, null, 0)
   }
-  for (const step of queue) {
-    for (const n of near.get(step.node.index)!) if (!reached.has(n.index)) arrive(n, step)
+  queues.forEach((queue, now) => {
+    for (const step of queue) {
+      for (const n of near.get(step.node.index)!) if (!reached.has(n.index)) arrive(n, step, now)
+    }
+  })
+  if (version === '15') {
+    for (const n of grid.nodes) if (n.shape && n.device.needsChannel && served.has(n.shape) && served.get(n.shape) !== n) used.set(n.index, used.get(n.index)! + 1)
   }
   return { kind: 'controller', problem: null, used, total, steps }
 }
 
-/** 節ごとの隣。ケーブルが先（AE-CH-CABLE-FIRST）、あとは order の順 */
-function neighbors(grid: AeGrid, order: Order): Map<number, AeNode[]> {
+/** 15 の列の番号。dense が運べる節・ケーブルとトグルバス・そのほか（反転トグルバスは「そのほか」） */
+function queueOf(n: AeNode): number {
+  if (n.device.carry === 'dense') return 0
+  return n.place === 'cable' || n.id === 'toggle_bus' ? 1 : 2
+}
+
+/** 節ごとの隣。11 はケーブルが先（AE-CH-CABLE-FIRST）、あとは order の順 */
+function neighbors(grid: AeGrid, order: Order, version: Ae2Version): Map<number, AeNode[]> {
   const near = new Map<number, AeNode[]>(grid.nodes.map((n) => [n.index, []]))
   for (const { a, b } of grid.links) {
     near.get(a.index)!.push(b)
     near.get(b.index)!.push(a)
   }
-  const rank = (n: AeNode): number => (n.place === 'cable' ? 0 : 1)
+  const rank = (n: AeNode): number => (version === '11' && n.place !== 'cable' ? 1 : 0)
   for (const list of near.values()) list.sort((a, b) => rank(a) - rank(b) || order(a.index) - order(b.index))
   return near
 }
