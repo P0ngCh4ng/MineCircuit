@@ -46,6 +46,8 @@ const TUBES = {
   ultimatePullAmount: 256_000,
 } as const
 
+const TRANSPORTERS = { basicPullAmount: 1, basicSpeed: 5, advancedPullAmount: 16, advancedSpeed: 10, elitePullAmount: 32, eliteSpeed: 20, ultimatePullAmount: 64, ultimateSpeed: 50 } as const
+
 const CONDUCTORS = {
   basicInverseConduction: 5, basicHeatCapacity: 1, basicInsulation: 10, advancedInverseConduction: 5, advancedHeatCapacity: 1, advancedInsulation: 400,
   eliteInverseConduction: 5, eliteHeatCapacity: 1, eliteInsulation: 8000, ultimateInverseConduction: 5, ultimateHeatCapacity: 1, ultimateInsulation: 100_000,
@@ -60,7 +62,7 @@ const GENERATORS = {
   'wind_generator.generationMax': 480, 'wind_generator.minY': 24, 'wind_generator.maxY': 2031,
 } as const
 
-const TABLES = { usage: USAGE, storage: STORAGE, 'tier.energy_cubes': CUBES, 'tier.transmitters.energy': CABLES, 'tier.fluid_tanks': FLUID_TANKS, 'tier.chemical_tanks': CHEMICAL_TANKS, 'tier.transmitters.fluid': PIPES, 'tier.transmitters.chemical': TUBES, 'tier.transmitters.heat': CONDUCTORS, general: GENERAL, generators: GENERATORS } as const
+const TABLES = { usage: USAGE, storage: STORAGE, 'tier.energy_cubes': CUBES, 'tier.transmitters.energy': CABLES, 'tier.fluid_tanks': FLUID_TANKS, 'tier.chemical_tanks': CHEMICAL_TANKS, 'tier.transmitters.fluid': PIPES, 'tier.transmitters.chemical': TUBES, 'tier.transmitters.heat': CONDUCTORS, 'tier.transmitters.items': TRANSPORTERS, general: GENERAL, generators: GENERATORS } as const
 
 type Tables = typeof TABLES
 /** 設定の名前（`usage.crusher`） */

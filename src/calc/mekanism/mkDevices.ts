@@ -43,6 +43,8 @@ export interface DeviceContext {
 export interface GivenItems {
   readonly input?: string
   readonly extra?: string
+  /** 管で届く物。空いている枠だけに入れる（MK-ITEM-FEED） */
+  readonly fills?: true
 }
 
 export interface MkDevice {
@@ -185,7 +187,8 @@ function stacksOf(ctx: DeviceContext, c: Common, lanes: readonly { readonly inpu
   const given = ctx.given.get(c.pos.join())
   if (!given) return readStacks(c.data)
   const put = (id: string): Stack => ({ id, count: GIVEN_COUNT, tagged: false })
-  return new Map([...(given.input ? lanes.map((l) => [l.input, put(given.input!)] as const) : []), ...(given.extra && extra !== undefined ? [[extra, put(given.extra)] as const] : [])])
+  const placed = new Map([...(given.input ? lanes.map((l) => [l.input, put(given.input!)] as const) : []), ...(given.extra && extra !== undefined ? [[extra, put(given.extra)] as const] : [])])
+  return given.fills ? new Map([...placed, ...readStacks(c.data)]) : placed
 }
 
 /** レシピで動く機械と工場（MK-RUN・MK-FACTORY） */

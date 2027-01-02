@@ -43,8 +43,7 @@ const SHAPED = '組み立てる形の機械（誘導マトリクス・ボイラ�
 export const MEKANISM_UNCALCULATED: UncalculatedTable = {
   namespace: MK_NAMESPACE,
   blocks: [
-    { names: /^(.+_logistical_transporter|(diversion|restrictive)_transporter|logistical_sorter)$/, reason: '物を運ぶ管の動き' },
-    { names: /_bin$/, reason: '入れ物からの自動の出し入れ' },
+    { names: /^logistical_sorter$/, reason: '物を仕分けて管に入れる動き' },
     { names: /^(boiler|dynamic|induction|sps|supercharged|superheating|thermal_evaporation)_|_induction_(cell|provider)$|^(pressure_disperser|structural_glass)$/, reason: SHAPED },
     { names: /^qio_/, reason: 'QIO の物の出し入れ' },
     { names: /^laser(_amplifier|_tractor_beam)?$/, reason: 'レーザーの届く所と、受けた電気' },

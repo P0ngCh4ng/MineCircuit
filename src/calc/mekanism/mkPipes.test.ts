@@ -204,6 +204,6 @@ describe('管と自動の搬出', () => {
     const plugin = mekanismPlugin()
     expect(plugin.supports(build((b) => b.pipe([0, 0, 0], 'basic_mechanical_pipe')), null)).toBe(true)
     expect(plugin.supports(build((b) => b.device([0, 0, 0], 'basic_chemical_tank')), null)).toBe(true)
-    expect(plugin.supports(build((b) => b.fx.place([0, 0, 0], 'mekanism:basic_bin', {})), null)).toBe(false)
+    expect(plugin.supports(build((b) => b.fx.place([0, 0, 0], 'mekanism:steel_casing', {})), null)).toBe(false)
   })
 })

@@ -58,7 +58,7 @@ export const mkCatalog = (name: 'mekanism' | 'mekanismgenerators'): Catalog =>
   (JSON.parse(readFileSync(join(process.cwd(), 'tests', 'verification', 'blocks', 'mods', `${name}-10.4.16.json`), 'utf8')) as { blocks: Catalog }).blocks
 const BLOCKS: Catalog = { ...mkCatalog('mekanism'), ...mkCatalog('mekanismgenerators') }
 /** プロパティの初期値。状態は、ゲームが保存するのと同じに全部書く */
-const INITIAL: Readonly<Record<string, string>> = { facing: 'north', active: 'false', fluid_logged: 'empty' }
+const INITIAL: Readonly<Record<string, string>> = { facing: 'north', active: 'false', fluid_logged: 'empty', open: 'false', waterlogged: 'false' }
 
 const one = (key: string, tag: NbtTag): NbtTag => nbt.list('compound', [nbt.compound({ [key]: nbt.byte(0), stored: tag })])
 

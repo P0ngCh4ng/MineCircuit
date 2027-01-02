@@ -1,14 +1,16 @@
 // ケーブルの網と、隣り合うブロックの電気のやりとり（docs/mekanism.md「電気の流れ」）。
 
 import type { Blueprint } from '../../domain/blueprint'
+import type { BlockState } from '../../domain/blockState'
 import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../domain/direction'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import { crowdedAt, groups, reachable, solveFlow, type EnergyEdge } from '../energyFlow'
 import { nbtNumber, nbtString } from '../nbtValues'
 import { CABLES, isMekanism, POWER_PORTS } from './mkBlocks'
 import { evaluateHeat, type HeatEvaluation } from './mkHeat'
+import { arrivals, evaluateItems, type ItemEvaluation } from './mkItems'
 import { evaluatePipes, type PipeEvaluation } from './mkPipes'
-import { powered, readDevice, type DeviceContext, type MkDevice } from './mkDevices'
+import { powered, readDevice, type DeviceContext, type GivenItems, type MkDevice } from './mkDevices'
 
 /** つながったケーブルの網（MK-CABLE-NET） */
 export interface CableNet {
@@ -41,6 +43,8 @@ export interface MkEvaluation {
   readonly heat: HeatEvaluation
   /** 液体のパイプと気体の管 */
   readonly pipes: PipeEvaluation
+  /** 物の輸送管と自動の搬出 */
+  readonly items: ItemEvaluation
   /** 1 tick に受け取れる量（平均）。使う量の分かる機械だけ */
   readonly received: ReadonlyMap<MkDevice, number>
   /** 電気の道。devices の番号のあとに、出す口と、網の入口と出口が並ぶ */
@@ -59,10 +63,32 @@ interface Cable {
 
 const key = (p: Vec3): string => p.join(',')
 
+/** 機械を読む。輸送管で届く物があれば、それで動くかを調べ直す。届く物が増えなくなるまで繰り返す（MK-ITEM-FEED） */
+function devicesOf(ctx: DeviceContext, heat: HeatEvaluation): { readonly devices: readonly MkDevice[]; readonly items: ItemEvaluation } {
+  const found: (readonly [Vec3, BlockState])[] = []
+  ctx.bp.forEachBlock((pos, state) => {
+    if (isMekanism(state.id.namespace)) found.push([pos, state])
+  })
+  let given: ReadonlyMap<string, GivenItems> = ctx.given
+  const size = (m: ReadonlyMap<string, GivenItems>): number => [...m.values()].reduce((n, g) => n + Object.keys(g).length, 0)
+  for (;;) {
+    const devices = found.flatMap(([pos, state]) => readDevice({ ...ctx, given }, pos, state, ctx.bp.blockEntityAt(pos), heat) ?? [])
+    const items = evaluateItems(ctx, devices)
+    const next = new Map(given)
+    for (const [at, a] of arrivals(items, devices)) {
+      const old = given.get(at)
+      // 利用者が付けた仮の物を先に使う
+      next.set(at, old && !old.fills ? old : { ...a, ...old })
+    }
+    if (size(next) === size(given)) return { devices, items }
+    given = next
+  }
+}
+
 export function evaluateMk(ctx: DeviceContext): MkEvaluation {
   const { bp, values, log } = ctx
   const heat = evaluateHeat(ctx)
-  const devices: MkDevice[] = []
+  const { devices, items } = devicesOf(ctx, heat)
   const cables = new Map<string, Cable>()
   bp.forEachBlock((pos, state) => {
     if (!isMekanism(state.id.namespace)) return
@@ -79,8 +105,6 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
       })
       return
     }
-    const device = readDevice(ctx, pos, state, data, heat)
-    if (device) devices.push(device)
   })
   const deviceAt = new Map(devices.map((d, i) => [key(d.pos), i]))
   // 電気を受ける口。採掘機の左右の口は、外枠のブロックにある（MK-MINER-PORT）
@@ -174,7 +198,7 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
     else supply.set(d, best.short.has(i) || crowdedCharged(i) ? 'short' : takers(i).length > 0 ? 'filling' : 'battery')
     if (d.use > 0) received.set(d, flow.met[i]!)
   })
-  return { devices, heat, pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
+  return { devices, heat, items, pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
 }
 
 /**
