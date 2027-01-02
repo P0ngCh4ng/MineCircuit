@@ -2,6 +2,7 @@
 import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../../src/domain/direction'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import { CUBES, FACTORY_PROCESSES, OTHER_MACHINES, PROCESS_MACHINES, PROCESSES, SIDES, TIERS, type Process, type Side } from '../../../src/calc/mekanism/mkBlocks'
+import { FOOD_RECIPES } from '../../../src/calc/mekanism/mkFoods'
 import { loadMkValues } from '../../../src/calc/mekanism/mkValues'
 import { FLUX_MACHINES, type FluxMachine } from '../../../src/calc/mekanism/mkFluxMachines'
 import { TAGGED } from '../../../src/calc/mekanism/mkMachines'
@@ -39,6 +40,8 @@ export interface MkRig {
   readonly rates?: ReadonlyMap<string, number>
   /** 核分裂炉の、熱くなった冷却材・廃棄物・できた蒸気がたまるタンク */
   readonly reactor?: { readonly coolant?: Vec3; readonly waste?: Vec3; readonly steam?: Vec3; readonly power?: Vec3; readonly lamp?: Vec3 }
+  /** レーザーを受けてためる増幅器と、壊れるか残るブロック */
+  readonly laser?: { readonly held?: Vec3; readonly block?: Vec3; /** 炉へ燃料を入れるタンクと、撃つ量（J）・間隔（tick） */ readonly fuel?: { readonly tank: Vec3; readonly shot: number; readonly period: number } }
   /** SPS へ入れるポロニウムのタンクと、反物質のタンク */
   readonly sps?: { readonly from: Vec3; readonly to: Vec3 }
   /** 蒸気タービンから戻った水がたまるタンク */
@@ -105,7 +108,7 @@ export const TEST_RECIPES = [
   test('to_acid', 'mekanism:gas_conversion', { input: item(ACID), output: { gas: 'mekanism:hydrogen_chloride', amount: 150 } }),
   test('to_redstone', 'mekanism:infusion_conversion', { input: item(CONV, 2), output: { infuse_type: 'mekanism:redstone', amount: 30 } }),
 ]
-export const TEST_BOOK: RecipeBook = { recipes: TEST_RECIPES.map((r) => readRecipe(r.id, r.json)!), itemTags: {}, scriptsChangeRecipes: false }
+export const TEST_BOOK: RecipeBook = { recipes: TEST_RECIPES.map((r) => readRecipe(r.id, r.json)!), itemTags: { 'minecraft:coals': ['minecraft:coal', 'minecraft:charcoal'] }, scriptsChangeRecipes: false }
 
 /** どの処理も動く中身 */
 const READY: Readonly<Record<Process, MkOptions>> = {
@@ -219,6 +222,7 @@ const FLUX_READY: Readonly<Record<string, MkOptions>> = {
   solar_neutron_activator: { tanks: [gasIn(0, 'hydrogen')] },
   chemical_oxidizer: { items: { 0: [A, 64] } },
   pigment_extractor: { items: { 0: [A, 64] } },
+  nutritional_liquifier: { items: { 0: ['minecraft:bread', 64] } },
   chemical_dissolution_chamber: { items: { 1: [A, 64] }, tanks: [gasIn(0, 'oxygen')] },
   chemical_crystallizer: { tanks: [['slurry', 0, 'mekanism:dirty_iron', 10_000]] },
   painting_machine: { items: { 1: [A, 64] }, tanks: [['pigment', 0, 'mekanism:red', 10_000]] },
@@ -266,6 +270,9 @@ export function fluxRigs(): MkRig[] {
   pick('crystal-infuse', 'chemical_crystallizer', { tanks: [['infusion', 0, 'mekanism:redstone', 9000]] })
   pick('crystal-few', 'chemical_crystallizer', { tanks: [gasIn(0, 'hydrogen', 49)] })
   pick('crystal-wrong', 'chemical_crystallizer', { tanks: [gasIn(0, 'chlorine')] })
+  for (const { items } of FOOD_RECIPES) add(`food-${items[0]!.split(':')[1]!}`, ['MK-FOOD'], 'nutritional_liquifier', { items: { 0: [items[0]!, /(soup|stew)$/.test(items[0]!) ? 1 : 16] } })
+  for (const id of ['cake', 'dirt']) add(`food-${id}`, ['MK-FOOD'], 'nutritional_liquifier', { items: { 0: [`minecraft:${id}`, 1] } })
+  add('food-room', ['MK-FOOD'], 'nutritional_liquifier', { tanks: [['fluid', 0, 'mekanism:nutritional_paste', 9800]] })
   pick('oxidizer-few', 'chemical_oxidizer', { items: { 0: [A, 1] } })
   pick('oxidizer-wrong', 'chemical_oxidizer', { items: { 0: [D, 9] } })
   pick('dissolve-gas', 'chemical_dissolution_chamber', { items: { 1: [B, 9] }, tanks: [gasIn(0, 'hydrogen')] })

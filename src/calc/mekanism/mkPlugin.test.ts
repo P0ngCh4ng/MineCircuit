@@ -178,9 +178,9 @@ describe('機械', () => {
 
   it('[MK-REDSTONE] 赤石の設定で止まる', async () => {
     // 使う量だけを出す機械も、止まっていれば使わない
-    const liquifier = await one('nutritional_liquifier')
-    expect([liquifier.unknownUse, liquifier.input.length]).toEqual([200, 6])
-    expect((await one('nutritional_liquifier', { control: 1 })).unknownUse).toBe(0)
+    const stopped = await one('formulaic_assemblicator')
+    expect([stopped.unknownUse, stopped.input.length]).toEqual([100, 6])
+    expect((await one('formulaic_assemblicator', { control: 1 })).unknownUse).toBe(0)
     const block: Make = (b) => b.block([3, 4, 3], 'minecraft:redstone_block')
     const on = async (control: number, around?: Make) => (await one('crusher', { ...WORK, control }, around ? { around } : {})).use > 0
     expect([await on(0), await on(1), await on(1, block), await on(2), await on(2, block), await on(3, block)]).toEqual([true, false, true, true, false, false])
@@ -222,7 +222,7 @@ describe('電気の口', () => {
     expect(port('mekanism:steel_casing')?.items ?? false).toBe(false)
     expect(port('mekanism:oxygen')).toMatchObject({ fluidBlock: 'mekanism:oxygen' })
     expect(port('mekanism:basic_mechanical_pipe')).toMatchObject({ items: false, fluids: expect.arrayContaining(['up', 'north']) })
-    expect(uncalculatedReason([MEKANISM_UNCALCULATED], 'mekanism', 'logistical_sorter')).toContain('仕分け')
+    expect(uncalculatedReason([MEKANISM_UNCALCULATED], 'mekanism', 'digital_miner')).toContain('速さ')
   })
 })
 

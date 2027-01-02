@@ -6,6 +6,7 @@ import { nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import { gameRecipeOrder } from '../recipeOrder'
 import { accepts, chemicalOf, countOf, fits, ingredientOf, nbtEntries, TAGGED, upgraded, type Problem, type Rates, type Stack, type Upgrades } from './mkMachines'
 import type { FluxMachine, Tank } from './mkFluxMachines'
+import { unknownFood } from './mkFoods'
 import type { MkValues } from './mkValues'
 
 export interface Content {
@@ -103,6 +104,7 @@ export function findFlux(m: FluxMachine, data: RawNbt | null, stacks: ReadonlyMa
   const enough = byKind.filter((r) => sidesOf(r)!.inputs.every((want, i) => (inside[i] ? inside[i].amount >= want.amount : assumeSupply)))
   const order = gameRecipeOrder(book, enough)
   const recipe = order.recipes[0]
+  if (!recipe && item && unknownFood(m.recipe, item.id)) return { ...none, problems: ['unknownFood'] }
   if (!recipe) return { ...none, problems: [byKind.length > 0 ? 'noChemical' : 'noRecipe'] }
   const { inputs, outputs } = sidesOf(recipe)!
   const dumps = tanksOut.map((_, i) => (m.dumps && nbtNumber(data, m.dumps[i]!)) ?? IDLE)

@@ -52,6 +52,7 @@ export const FLUX_MACHINES: Readonly<Record<string, FluxMachine>> = {
   solar_neutron_activator: { recipe: 'mekanism:activating', speed: 'sun', inputs: [gas(0)], outputs: [gas(1)], upgrades: [] },
   chemical_oxidizer: { recipe: 'mekanism:oxidizing', speed: 100, slots: { input: 0 }, inputs: [], outputs: [gas(0)], upgrades: TWO, power: { usage: 'usage.oxidationChamber', storage: 'storage.oxidationChamber' } },
   pigment_extractor: { recipe: 'mekanism:pigment_extracting', speed: 100, slots: { input: 0 }, inputs: [], outputs: [pigment(0, 20_000)], upgrades: TWO, power: { usage: 'usage.pigmentExtractor', storage: 'storage.pigmentExtractor' } },
+  nutritional_liquifier: { recipe: 'mekanism:liquifying', speed: 100, slots: { input: 0 }, inputs: [], outputs: [fluid()], upgrades: TWO, power: { usage: 'usage.nutritionalLiquifier', storage: 'storage.nutritionalLiquifier' } },
   chemical_dissolution_chamber: {
     recipe: 'mekanism:dissolution', speed: 100, slots: { extra: 0, input: 1 }, inputs: [gas(0)], outputs: [{ at: { gas: 1, infusion: 0, pigment: 0, slurry: 0 }, capacity: K10 }], perTick: true,
     upgrades: ['speed', 'energy', 'gas'], power: { usage: 'usage.chemicalDissolutionChamber', storage: 'storage.chemicalDissolutionChamber' },

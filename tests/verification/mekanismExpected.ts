@@ -1,4 +1,6 @@
 // Mekanism の試験台の、ゲームと比べる値。アプリの計算（evaluateMk）から作る（docs/mekanism.md「ゲームと比べる」）。
+import { IGNITION, peakOf } from '../../src/calc/mekanism/mkFusion'
+import type { Beam } from '../../src/calc/mekanism/mkLasers'
 import { AssumptionLog } from '../../src/calc/assumptionLog'
 import { solveFlow } from '../../src/calc/energyFlow'
 import { contentOf, usedPerSecond } from '../../src/calc/mekanism/mkFlux'
@@ -74,6 +76,7 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
   if (rig.collects) made.push(thermalCheck(bp, rig.collects, e, values))
   if (rig.shapes) made.push(...shapeChecks(bp, e))
   if (rig.reactor) made.push(...reactorChecks(rig.reactor, e))
+  if (rig.laser) made.push(...laserChecks(rig.laser, bp, e))
   if (rig.sps) made.push(...spsChecks(rig.sps, e, values))
   if (rig.water) made.push(waterCheck(rig.water, e, values))
   if (rig.items) made.push(...itemChecks(bp, e))
@@ -125,13 +128,20 @@ export function itemChecks(bp: Blueprint, e: MkEvaluation): MkCheck[] {
   /** 出どころと物 → 1 番近い行き先。同じ近さなら全部 */
   const moved = new Map<string, { readonly from: Vec3; readonly id: string; readonly to: Map<string, Vec3> }>()
   const gone = new Set<string>()
+  const kept = new Set<string>()
   for (const f of e.items.flows) {
-    for (const { id, ends } of f.items) {
+    for (const { id, ends, least = 1 } of f.items) {
+      if (itemCount(bp, f.from, id) < least) continue
       // 気体などに変わる物は、枠からすぐになくなる
       if (ends[0]?.extra || e.items.voids.some((v) => v.join() === ends[0]?.pos.join())) gone.add(`${id} ${ends[0]!.pos.join()}`)
       const k = `${f.from.join()} ${id}`
+      // 搬出機から出ない物は、QIO の中に残る
+      if (f.importer && ends.length === 0) {
+        kept.add(k)
+        continue
+      }
       if (!moved.has(k)) moved.set(k, { from: f.from, id, to: new Map() })
-      for (const x of ends) if (x.cost === ends[0]!.cost && x.length === ends[0]!.length) moved.get(k)!.to.set(x.pos.join(), x.pos)
+      for (const x of ends) if (f.sorter?.turns || x.cost === ends[0]!.cost && x.length === ends[0]!.length) moved.get(k)!.to.set(x.pos.join(), x.pos)
     }
   }
   const held: { readonly pos: Vec3; readonly id: string }[] = []
@@ -142,6 +152,10 @@ export function itemChecks(bp: Blueprint, e: MkEvaluation): MkCheck[] {
   for (const { pos, id } of held) {
     const to = [...(moved.get(`${pos.join()} ${id}`)?.to.values() ?? [])]
     const n = itemCount(bp, pos, id)
+    if (kept.has(`${pos.join()} ${id}`)) {
+      made.push({ name: `QIO に入った ${id}`, terms: [itemTerm(bp, pos, id)], to: 3, change: 0 })
+      continue
+    }
     if (to.length > 0) {
       made.push({ name: `${pos.join()} に残った ${id}`, terms: [itemTerm(bp, pos, id)], to: 3, change: 0 })
       const k = `${id} ${to.map((p) => p.join()).sort().join(' ')}`
@@ -352,6 +366,18 @@ function reactorChecks({ coolant, waste, steam, power, lamp }: NonNullable<MkRig
     ...(steam && fusion && fusion.steam * SNAPSHOTS[1] < 8_000_000 ? [gas('核融合炉の蒸気', steam, fusion.steam, [0, 1], 0.02)] : []),
     ...(power ? [{ name: '核融合炉の電気', terms: [energy(1, power)], from: 0, to: 1, change: fusion?.outlets.length && fusion.device.doors!.some((d) => d.eject.includes('east')) ? fusion.device.make * (SNAPSHOTS[1] - SNAPSHOTS[0]) : 0, within: (fusion?.device.make ?? 0) * 0.5 }] : []),
     ...(lamp ? [{ name: '壊れ始める温度', terms: [], to: 3, change: 0, block: `minecraft:redstone_lamp[lit=${fission!.temperature >= 1200}]`, at: 3, pos: lamp }] : []),
+  ]
+}
+
+/** 最後の増幅器がためる量と、当たったブロックが壊れたか */
+function laserChecks({ held, block, fuel }: NonNullable<MkRig['laser']>, bp: Blueprint, e: MkEvaluation): MkCheck[] {
+  const into = (pos: Vec3): readonly Beam[] => e.lasers.filter((b) => b.target?.pos.join() === pos.join() && b.target.use === 'receive')
+  const gone = (pos: Vec3): boolean => e.lasers.some((b) => b.fired > 0 && b.target?.use === 'dig' && b.target.pos.join() === pos.join())
+  return [
+    ...(held ? [{ name: '増幅器がためた量', terms: [energy(1, held)], from: 1, to: 2, change: into(held).reduce((n, b) => n + b.fired, 0) * (SNAPSHOTS[2] - SNAPSHOTS[1]), within: into(held).reduce((n, b) => n + (b.period > 1 ? b.shot * 1.5 : 0), 1) }] : []),
+    // 点火すると、燃料が減る
+    ...(fuel ? [{ name: '炉が使った燃料', terms: [{ k: 1, pos: fuel.tank, path: 'GasTanks[0].stored.amount' }], from: 2, to: 3, change: peakOf(fuel.shot, fuel.period, e.fusions[0]!.out) >= IGNITION ? (-e.fusions[0]!.rate / 2) * (SNAPSHOTS[3] - SNAPSHOTS[2]) : 0, within: 1 }] : []),
+    ...(block ? [{ name: '当たったブロック', terms: [], to: 3, change: 0, block: gone(block) ? 'minecraft:air' : bp.get(block)!.id.toString(), at: 3, pos: block }] : []),
   ]
 }
 

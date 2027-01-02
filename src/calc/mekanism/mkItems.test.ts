@@ -95,6 +95,8 @@ describe('物の輸送管', () => {
     expect(['front', 'right', 'type4', 'type7'].map((s) => side('eject', 'crusher', s))).toEqual([false, true, true, true])
     expect(side('in0', 'painting_machine', 'bottom')).toBe(false)
     expect([ECHO, STONE].map((i) => taken('enrichment_chamber', {}, i))).toEqual([true, false])
+    // 栄養の値が分からない物は、入るとみなす
+    expect(['minecraft:bread', 'minecraft:stone', 'farmersdelight:hamburger'].map((i) => taken('nutritional_liquifier', {}, i))).toEqual([true, false, true])
     expect([['coal', 1], ['echo_shard', 64], ['echo_shard', 5]].map(([id, n]) => taken('enrichment_chamber', { items: { 0: [`minecraft:${id}`, n as number] } }, ECHO))).toEqual([false, false, true])
     // 結合機は、もう片方の枠の物と合うものだけ
     const EXTRA = { config: { 6: { left: 9 } } }
