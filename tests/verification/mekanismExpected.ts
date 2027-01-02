@@ -70,7 +70,7 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
     made.push({ name: '遠心分離機のできた量', terms: runs.map((d) => ({ k: 1, pos: d.pos, path: 'GasTanks[{Tank:1b}].stored.amount' })), from: 0, to: 1, change: rate * (snapshots[1]! - snapshots[0]!), within: 1 })
   }
   for (const d of e.devices) {
-    if (rig.flows || /^side-(in|out)-/.test(rig.id)) continue
+    if (rig.flows || rig.piped) continue
     if (d.flux) made.push(...fluxChecks(d, e, bp.blockEntityAt(d.pos), snapshots, rig.once === true, values.get('general.auto_eject.dumpExcessKeepRatio')))
     if (!d.process || rig.once) continue
     const supply = e.supply.get(d)

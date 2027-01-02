@@ -1411,6 +1411,8 @@
         "1.20.1": [
           "rules",
           "fast",
+          "pipes",
+          "pipes-fast",
           "random",
           "states",
           "recipes",

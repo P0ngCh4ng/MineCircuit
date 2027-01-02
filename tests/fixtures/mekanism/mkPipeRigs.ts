@@ -64,10 +64,10 @@ export function pipeRigs(): MkRig[] {
     add(`held-${id.slice(9)}`, [NET!], (b) => b.device([0, 1, 1], 'creative_chemical_tank', gasSource).pipe([1, 1, 1], 'basic_pressurized_tube', {}, false, held(H)).pipe([2, 1, 1], 'basic_pressurized_tube', {}, false, held(id)).device([3, 1, 1], 'ultimate_chemical_tank', gasSink), { drain: [3, 1, 1] })
   }
   // 段の低いタンクが、減らないタンクから受けながら出す
-  for (const tier of ['basic', 'advanced']) {
+  for (const tier of ['basic', 'advanced', 'elite']) {
     const filled = (b: MkBuild): MkBuild => b.device([0, 1, 1], 'creative_chemical_tank', gasSource).device([1, 1, 1], `${tier}_chemical_tank`, { ...gasSource, tanks: [['gas', 0, H, 64_000]] })
     add(`tank-tank-${tier}`, [EJECT!], (b) => filled(b).device([2, 1, 1], 'ultimate_chemical_tank', gasSink), { drain: [2, 1, 1] })
-    add(`tank-tube-${tier}`, [EJECT!], (b) => filled(b).pipe([2, 1, 1], 'elite_pressurized_tube').device([3, 1, 1], 'ultimate_chemical_tank', gasSink), { drain: [3, 1, 1] })
+    add(`tank-tube-${tier}`, [EJECT!], (b) => filled(b).pipe([2, 1, 1], `${tier === 'elite' ? 'ultimate' : 'elite'}_pressurized_tube`).device([3, 1, 1], 'ultimate_chemical_tank', gasSink), { drain: [3, 1, 1] })
   }
 
   // 液体。タンクは下へだけ出す
@@ -86,6 +86,8 @@ export function pipeRigs(): MkRig[] {
   fluids('fluid-side', [EJECT!], 'basic_mechanical_pipe', {}, { down: false })
   fluids('fluid-tier', [EJECT!], 'basic_mechanical_pipe', {}, { from: 'basic_fluid_tank' })
   fluids('fluid-tier-2', [EJECT!], 'elite_mechanical_pipe', {}, { from: 'advanced_fluid_tank' })
+  fluids('fluid-tier-elite', [RATE!], 'basic_mechanical_pipe', {}, { from: 'elite_fluid_tank' })
+  fluids('fluid-tier-ultimate', [RATE!], 'ultimate_mechanical_pipe', {}, { from: 'basic_fluid_tank' })
   for (const tier of ['basic', 'advanced']) fluids(`fluid-pull-${tier}`, ['MK-PIPE-PULL'], `${tier}_mechanical_pipe`, { west: PULL }, { down: false, active: false })
   fluids('fluid-pull-both', ['MK-PIPE-PULL'], 'basic_mechanical_pipe', { up: PULL })
 
@@ -112,6 +114,24 @@ export function pipeRigs(): MkRig[] {
     cube(centrifuge(b, [3, 1, 1], 7), [4, 1, 1], 'west')
   }, { once: true, flows: true })
   return [...rigs, ...sideRigs()]
+}
+
+/** 量の多い段。すぐにいっぱいになるので、早い tick で比べる（組 pipes-fast） */
+export function pipeTierRigs(): MkRig[] {
+  const rigs: MkRig[] = []
+  const add = (id: string, drain: Vec3, f: (b: MkBuild) => void): void => {
+    const b = new MkBuild()
+    f(b)
+    rigs.push({ id: `pipe-${id}`, rules: ['MK-PIPE-PULL', 'MK-PIPE-EJECT'], build: b, fixture: b.fx, drain })
+  }
+  const full = (tank: string, kind: 'gas' | 'fluid'): MkOptions => ({ ...(kind === 'gas' ? gasSource : { data: { activeState: nbt.byte(1) } }), tanks: [[kind, 0, kind === 'gas' ? H : 'minecraft:lava', tank === 'ultimate_chemical_tank' ? 8_000_000 : tank === 'elite_fluid_tank' ? 128_000 : kind === 'gas' ? MUCH : 2_147_483_647]] })
+  for (const tier of ['elite', 'ultimate']) {
+    add(`pull-tube-${tier}`, [2, 1, 1], (b) => b.device([0, 1, 1], 'creative_chemical_tank', { ...gasSource, pumps: { 2: false } }).pipe([1, 1, 1], `${tier}_pressurized_tube`, { west: PULL }).device([2, 1, 1], 'ultimate_chemical_tank', gasSink))
+    add(`pull-pipe-${tier}`, [2, 1, 1], (b) => b.device([0, 1, 1], 'creative_fluid_tank', { tanks: [['fluid', 0, 'minecraft:lava', 2_147_483_647]] }).pipe([1, 1, 1], `${tier}_mechanical_pipe`, { west: PULL }).device([2, 1, 1], 'ultimate_fluid_tank'))
+  }
+  add('tank-ultimate', [1, 1, 1], (b) => b.device([0, 1, 1], 'ultimate_chemical_tank', full('ultimate_chemical_tank', 'gas')).device([1, 1, 1], 'ultimate_chemical_tank', gasSink))
+  add('fluid-tank-elite', [1, 1, 1], (b) => b.device([1, 2, 1], 'elite_fluid_tank', full('elite_fluid_tank', 'fluid')).device([1, 1, 1], 'ultimate_fluid_tank'))
+  return rigs
 }
 
 /** 試験台のレシピで受けるもの */
@@ -169,6 +189,7 @@ function sideRigs(): MkRig[] {
               build: b,
               fixture: b.fx,
               once: true,
+              piped: true,
               // 混ぜる機械は、先の番号の入れ物から入る
               checks: inputs.map((t) => {
                 const index = t.at[s.kind]!
@@ -190,6 +211,7 @@ function sideRigs(): MkRig[] {
               build: b,
               fixture: b.fx,
               once: true,
+              piped: true,
               checks: [{ name: '出た量', terms: [{ k: 1, pos: far(d), path: path(s.kind, 0) }], to: 3, // 受けることもできる面では、半分が材料の入れ物に戻る
                 change: !role?.out?.includes(index) || !EJECTING.has(type) ? 0 : role.into && !m.twoWay ? 500 : 1000 }],
             })

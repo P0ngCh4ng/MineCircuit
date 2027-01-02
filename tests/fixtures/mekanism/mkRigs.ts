@@ -28,6 +28,8 @@ export interface MkRig {
   readonly drainKind?: 'slurry'
   /** 管から届く量で決まる、機械の速さを比べる */
   readonly flows?: true
+  /** 管が出し入れするので、動かない機械としては比べない */
+  readonly piped?: true
   /** 1 回で止まる機械。できた物だけを比べる */
   readonly once?: true
   /** 電気の合計の変化が、作る量と使う量の差になる */

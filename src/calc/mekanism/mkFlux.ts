@@ -45,12 +45,12 @@ export function contentAt(stored: RawNbt | null, kind: Substance): Content | nul
 }
 
 /** レシピの気体・液体に合うか。量は見ない。液体のタグの中身が分からなければ、同じ名前の液体だけが入るとみなす */
-function matches(book: RecipeBook, want: FluxAmount, c: Content): boolean {
+export function matches(book: RecipeBook | null, want: Omit<FluxAmount, 'amount'>, c: Omit<Content, 'amount'>): boolean {
   if (want.kind !== c.kind) return false
   if (want.id === c.id) return true
   if (!want.tag) return false
   if (want.kind !== 'fluid') return TAGGED[want.id]?.includes(c.id) ?? false
-  const known = book.fluidTags?.[want.id]
+  const known = book?.fluidTags?.[want.id]
   return known ? known.includes(c.id) : want.id.replace(/^.*:/, '') === c.id.replace(/^.*:/, '')
 }
 
@@ -153,6 +153,8 @@ export interface TankWork {
   readonly kind: Substance
   readonly index: number
   readonly id: string
+  /** id がタグの名前。入れ物が空のときだけ */
+  readonly tag?: true
   readonly perTick: number
 }
 export function fluxTanks(m: FluxMachine, found: FluxFound, rates: FluxRates, data: RawNbt | null): { readonly uses: readonly TankWork[]; readonly makes: readonly TankWork[] } {
@@ -160,8 +162,9 @@ export function fluxTanks(m: FluxMachine, found: FluxFound, rates: FluxRates, da
   const list = (amounts: readonly FluxAmount[], tanks: readonly Tank[], rate: (a: FluxAmount) => number): TankWork[] =>
     amounts.map((a, i) => {
       const index = tanks[i]!.at[a.kind]!
-      // タグの材料は、中に入っているもの
-      return { kind: a.kind, index, id: a.tag ? (contentIn(data, a.kind, index)?.id ?? a.id) : a.id, perTick: rate(a) / 20 }
+      // タグの材料は、中に入っているもの。空なら、タグに合うものを何でも受ける
+      const id = contentIn(data, a.kind, index)?.id
+      return { kind: a.kind, index, id: id ?? a.id, ...(a.tag && !id ? { tag: true } : {}), perTick: rate(a) / 20 }
     })
   return { uses: list(found.inputs, into, (a) => usedPerSecond(m, a.amount, rates)), makes: list(found.outputs, out, (a) => perSecond(a.amount, rates)) }
 }

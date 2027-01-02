@@ -11,7 +11,7 @@ import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScript
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { mkCatalog } from '../fixtures/mekanism/mkBuild'
 import { faceRigs, flowRigs, fluxRecipeRigs, fluxRigs, generatorRigs, machineRigs, otherRigs, plantRigs, randomRigs, recipeRigs, TEST_BOOK, TEST_RECIPES, type MkRig } from '../fixtures/mekanism/mkRigs'
-import { pipeRigs } from '../fixtures/mekanism/mkPipeRigs'
+import { pipeRigs, pipeTierRigs } from '../fixtures/mekanism/mkPipeRigs'
 import type { CatalogBlock } from './createBlockCatalog'
 import { COMMANDS, FAST_SNAPSHOTS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
 import { PLAIN } from './modBlockReasons'
@@ -30,7 +30,7 @@ const flows = (r: MkRig): boolean => r.fixture.sortedBlocks().some(({ state }) =
 const CHANGED: Readonly<Record<string, string>> = {
   'machine-usage': '[usage]\n\tchemicalInfuser = "130"\n\tpaintingMachine = "70"\n\tpressurizedReactionBase = "25"\n\tcrusher = "80"\n\tprecisionSawmill = "30.5"\n\tosmiumCompressor = "120"\n',
   'machine-storage': '[storage]\n\tchemicalWasher = "500"\n\telectrolyticSeparator = "3000"\n\tcrusher = "9000"\n\tcombiner = "60"\n',
-  tiers: '[tier]\n\t[tier.energy_cubes]\n\t\tbasicOutput = "5000"\n\t[tier.transmitters]\n\t\t[tier.transmitters.energy]\n\t\t\tbasicCapacity = "3000"\n\t\t\tultimateCapacity = "9000"\n',
+  tiers: '[tier]\n\t[tier.energy_cubes]\n\t\tbasicOutput = "5000"\n\t[tier.transmitters]\n\t\t[tier.transmitters.energy]\n\t\t\tbasicCapacity = "3000"\n\t\t\tultimateCapacity = "9000"\n\t\t[tier.transmitters.fluid]\n\t\t\tbasicCapacity = 3000\n\t\t\tbasicPullAmount = 300\n\t\t[tier.transmitters.chemical]\n\t\t\tbasicCapacity = 5000\n\t\t\tbasicPullAmount = 900\n\t[tier.fluid_tanks]\n\t\tbasicOutput = 1300\n\t[tier.chemical_tanks]\n\t\tbasicOutput = 700\n',
   general: '[general]\n\tmaxUpgradeMultiplier = 4\n\tmaxSolarNeutronActivatorRate = 9\n\t[general.auto_eject]\n\t\tdumpExcessKeepRatio = 0.95\n\t[general.energy_conversion]\n\t\tHydrogenEnergyDensity = "150"\n',
   generators: '[generators]\n\tsolarGeneration = "70"\n\tadvancedSolarGeneration = "200"\n\t[generators.bio_generator]\n\t\tbioGeneration = "500"\n\t[generators.heat_generator]\n\t\theatGeneration = "300"\n\t\theatGenerationLava = "50"\n\t[generators.wind_generator]\n\t\twindGenerationMin = "100"\n\t\tgenerationMax = "900"\n\t\tminY = 10\n\t\tmaxY = 200\n',
 }
@@ -38,13 +38,13 @@ const CHANGED: Readonly<Record<string, string>> = {
 describe('Mekanism の試験台', () => {
   it('ID が重ならず、どの試験台にも比べる値がある', async () => {
     const values = await loadMkValues(null)
-    const rigs = [...rules(), ...pipeRigs(), ...randomRigs(10), ...plantRigs()]
+    const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...randomRigs(10), ...plantRigs()]
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
     expect(rigs.filter((r) => mekanismChecks(r, values, TEST_BOOK).length === 0).map((r) => r.id)).toEqual([])
   })
 
   it('計算するブロックの全部の状態を、規則の試験台から作れる', () => {
-    const { noTemplate } = savedStateRigs([...rules(), ...otherRigs()], BLOCKS)
+    const { noTemplate } = savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs()], BLOCKS)
     const left = noTemplate.filter((id) => {
       const [ns, path] = id.split(':') as [string, string]
       return uncalculatedReason(UNCALCULATED_TABLES, ns, path) === null && !(PLAIN[ns] ?? []).some(([r]) => r.test(path))
@@ -63,11 +63,12 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
       ['rules', rules(), pack],
       ['fast', fluxRigs().filter((r) => !r.id.startsWith('flux-dry')), pack, FAST_SNAPSHOTS],
       ['pipes', pipeRigs(), pack],
+      ['pipes-fast', pipeTierRigs(), pack, FAST_SNAPSHOTS],
       ['random', randomRigs(200), pack],
-      ['states', savedStateRigs([...rules(), ...otherRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
+      ['states', savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
       ['recipes', [...recipeRigs(full), ...fluxRecipeRigs(full)], pack],
       ['plants', plantRigs(), pack],
-      ['changed', rules().filter(changeable), changed],
+      ['changed', [...rules().filter(changeable), ...pipeRigs()], changed],
     ]
     for (const [name, rigs, config, snapshots = SNAPSHOTS] of sets) {
       const values = await loadMkValues(config)
