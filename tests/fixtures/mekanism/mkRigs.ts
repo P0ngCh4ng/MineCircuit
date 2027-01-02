@@ -2,9 +2,11 @@
 import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../../src/domain/direction'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import { CUBES, FACTORY_PROCESSES, OTHER_MACHINES, PROCESS_MACHINES, PROCESSES, SIDES, TIERS, type Process, type Side } from '../../../src/calc/mekanism/mkBlocks'
-import { FLUX_MACHINES } from '../../../src/calc/mekanism/mkFluxMachines'
+import { loadMkValues } from '../../../src/calc/mekanism/mkValues'
+import { FLUX_MACHINES, type FluxMachine } from '../../../src/calc/mekanism/mkFluxMachines'
+import { TAGGED } from '../../../src/calc/mekanism/mkMachines'
 import { gameRecipeOrder } from '../../../src/calc/recipeOrder'
-import { readRecipe, type ProcessingRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
+import { readRecipe, type FluxAmount, type ProcessingRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
 import type { MkCheck } from '../../verification/mekanismExpected'
 import type { BlueprintFixture } from '../blueprintFixture'
 import { nbt } from '../../../src/domain/nbt'
@@ -197,6 +199,9 @@ const FLUX_READY: Readonly<Record<string, MkOptions>> = {
   antiprotonic_nucleosynthesizer: { items: { 1: [A, 64] }, tanks: [gasIn(0, 'hydrogen')] },
 }
 
+const DEFAULT_VALUES = await loadMkValues(null)
+const FLUX_ENERGY = (m: FluxMachine): number => DEFAULT_VALUES.get(m.power!.storage)
+
 /** 気体・液体を使う機械 */
 export function fluxRigs(): MkRig[] {
   const rigs: MkRig[] = []
@@ -208,7 +213,7 @@ export function fluxRigs(): MkRig[] {
   for (const [id, m] of Object.entries(FLUX_MACHINES)) {
     add(`run-${id}`, ['MK-FLUX-TANKS', 'MK-FLUX-SPEED', 'MK-FLUX-POWER', 'MK-FLUX-PICK'], id)
     if (m.upgrades.length === 0) continue
-    const sets = [{ speed: 1 }, { speed: 4 }, { speed: 8 }, { speed: 8, energy: 8 }, { speed: 3, energy: 5 }, { energy: 8 }, ...(m.perTick ? [{ gas: 8 }, { speed: 4, gas: 4 }] : [])]
+    const sets = [{ speed: 1 }, { speed: 4 }, { speed: 8 }, { speed: 7, energy: 8 }, { speed: 3, energy: 5 }, { energy: 8 }, ...(m.perTick ? [{ gas: 8 }, { speed: 4, gas: 4 }] : [])]
     sets.forEach((upgrades, i) => add(`up-${id}-${i}`, ['MK-FLUX-SPEED', 'MK-FLUX-POWER', 'MK-UPGRADE'], id, { upgrades }))
     for (const control of [1, 2]) add(`redstone-${id}-${control}`, ['MK-REDSTONE'], id, { control })
   }
@@ -549,10 +554,51 @@ export function plantRigs(): MkRig[] {
       for (const y of [2, 4]) b.device([0, y, 1], 'osmium_compressor', charged('osmium_compressor', { facing: 'west' })).device([2, y, 1], 'chemical_injection_chamber', charged('chemical_injection_chamber', { facing: 'east', upgrades: { energy: 8 } }))
       b.device([1, 1, 0], 'combiner', charged('combiner'))
     }),
+    // 気体と液体の機械の列
+    plant('chemistry', (b) => {
+      source(ground(b).line([1, 1, 1], 0, 15, 'elite'), [0, 1, 1], 'east')
+      Object.entries(FLUX_MACHINES).filter(([, m]) => m.power && m.speed !== 'charge').forEach(([id, m], i) => b.device([2 + i, 1, (i % 2) * 2], id, { facing: i % 2 ? 'south' : 'north', energy: FLUX_ENERGY(m), ...FLUX_READY[id], upgrades: i % 3 ? {} : { speed: 2 } }))
+    }),
   ]
 }
 
 const FACTORY = FACTORY_PROCESSES.ultimate
+/** 気体・液体を使う、jar の全部のレシピ。1 回分の材料だけを入れて、できた物を比べる */
+export function fluxRecipeRigs(book: RecipeBook): MkRig[] {
+  const idOf = (a: FluxAmount): string => (!a.tag ? a.id : a.kind === 'fluid' ? book.fluidTags?.[a.id]?.[0] ?? a.id : TAGGED[a.id]?.[0] ?? a.id)
+  const jobs: { readonly id: string; readonly o: MkOptions }[] = []
+  for (const [id, m] of Object.entries(FLUX_MACHINES)) {
+    for (const r of book.recipes.filter((x) => x.type === m.recipe)) {
+      const want = r.measured?.except
+      const among = (from: { items: readonly string[]; tags: readonly string[] }): readonly string[] => [...from.items, ...from.tags.flatMap((t) => book.itemTags[t] ?? [])]
+      const out = want ? among(want) : []
+      const input = m.slots?.input === undefined ? null : among(r).find((i) => !out.includes(i))
+      if (input === undefined) continue
+      for (const back of m.twoWay ? [false, true] : [false]) {
+        const side = back ? r.flux!.back : r.flux
+        if (!side || side.inputs.length + side.outputs.length === 0) continue
+        const tanks = side.inputs.map((a, i): MkTank => [a.kind, (back ? m.outputs : m.inputs)[i]!.at[a.kind]!, idOf(a), m.perTick ? 10_000 : a.amount])
+        jobs.push({
+          id,
+          o: {
+            ...(input === null ? {} : { items: { [m.slots!.input!]: [input, r.measured!.counts[0]!] } }),
+            tanks,
+            ...(m.upgrades.length > 0 ? { upgrades: { speed: 7, energy: 8 } } : {}),
+            ...(m.speed === 'charge' ? { energy: 1e9 } : {}),
+            ...(m.twoWay ? { data: { mode: nbt.byte(back ? 0 : 1) } } : {}),
+          },
+        })
+      }
+    }
+  }
+  const size = FACTORY * 7
+  return Array.from({ length: Math.ceil(jobs.length / size) }, (_, k) =>
+    rig(`recipes-flux-${k}`, ['MK-FLUX-READ', 'MK-FLUX-PICK'], (b) => jobs.slice(k * size, (k + 1) * size).forEach((j, i) => {
+      const [x, z] = [(i % FACTORY) * 3, Math.floor(i / FACTORY) * 2]
+      source(b, [x, 0, z], 'east').device([x + 1, 0, z], j.id, j.o)
+    }), { once: true }))
+}
+
 /** jar の全部のレシピ。満杯の機械で 1 回だけ動かして、できた物を比べる */
 export function recipeRigs(book: RecipeBook): MkRig[] {
   const machines = Object.entries(PROCESS_MACHINES).filter(([, m]) => m.lanes === null)

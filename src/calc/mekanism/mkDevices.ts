@@ -211,7 +211,7 @@ function machine(ctx: DeviceContext, c: Common, m: ProcessMachine): MkDevice {
 function flux(ctx: DeviceContext, c: Common, m: FluxMachine): MkDevice {
   const { values, climate } = ctx
   const { input, extra } = m.slots ?? {}
-  const ready = findFlux(m, c.data, stacksOf(ctx, c, input === undefined ? [] : [{ input }], extra), ctx.book, ctx.mode === 'running')
+  const ready = findFlux(m, c.data, stacksOf(ctx, c, input === undefined ? [] : [{ input }], extra), ctx.book, ctx.mode === 'running', values)
   const sun = values.get('general.maxSolarNeutronActivatorRate') * sunPeak(climate)
   const rates = fluxRates(values, m, readUpgrades(c.data, m.upgrades), ready.recipe, sun)
   const dark = m.speed === 'sun' && !underSky(ctx.bp, addVec3(c.pos, [0, 1, 0]))

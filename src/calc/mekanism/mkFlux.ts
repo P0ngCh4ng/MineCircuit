@@ -63,11 +63,9 @@ export interface FluxFound {
 
 /** 捨てる設定の番号 */
 const [IDLE, DUMPING_EXCESS] = [0, 1]
-/** あふれた分だけ捨てる設定で、残す割合 */
-const KEEP = 0.9
 
 /** 機械の中の物・気体・液体で動くレシピ（MK-FLUX-PICK・MK-FLUX-ROOM） */
-export function findFlux(m: FluxMachine, data: RawNbt | null, stacks: ReadonlyMap<number, Stack>, book: RecipeBook | null, assumeSupply: boolean): FluxFound {
+export function findFlux(m: FluxMachine, data: RawNbt | null, stacks: ReadonlyMap<number, Stack>, book: RecipeBook | null, assumeSupply: boolean, values: MkValues): FluxFound {
   const none = { recipe: null, inputs: [], outputs: [], problems: [], empty: false, supplied: false, uncertain: false }
   // 生データの mode が 0 なら、気体を液体にする
   const back = m.twoWay === true && nbtNumber(data, 'mode') !== 1
@@ -100,7 +98,7 @@ export function findFlux(m: FluxMachine, data: RawNbt | null, stacks: ReadonlyMa
   const held = tanksOut.map((t) => contentOf(data, t))
   const roomy = outputs.every((made, i) => dumps[i] !== IDLE || roomFor(made, tanksOut[i]!, held[i]!))
   // 両方とも、あふれた分だけ捨てる設定なら、両方が残す量に届くと止まる
-  const kept = dumps.length > 0 && dumps.every((d, i) => d === DUMPING_EXCESS && (held[i]?.amount ?? 0) >= Math.floor(tanksOut[i]!.capacity * KEEP))
+  const kept = dumps.length > 0 && dumps.every((d, i) => d === DUMPING_EXCESS && (held[i]?.amount ?? 0) >= Math.floor(tanksOut[i]!.capacity * values.get('general.auto_eject.dumpExcessKeepRatio')))
   if (!roomy || kept || !fits(recipe.results[0], at(output))) return { ...none, problems: ['full'] }
   return { recipe, inputs, outputs, problems: [], empty: false, supplied: inputs.some((_, i) => !inside[i]), uncertain: !order.known }
 }
@@ -130,7 +128,8 @@ export function fluxRates(values: MkValues, m: FluxMachine, up: Upgrades, recipe
   if (m.speed !== 'many') return { ...rates, times: 1 }
   // 電気分解装置の 1 回の電気は、アップグレードで変わらない
   const power = usage === 'separator' ? base : rates.power
-  return { ...rates, ticks: 1, power, times: Math.min(2 ** (up.speed * 8), Math.trunc(rates.capacity / power)) }
+  // 割る前に、ためた電気の小数を切り捨てる
+  return { ...rates, ticks: 1, power, times: Math.min(2 ** (up.speed * 8), Math.trunc(Math.trunc(rates.capacity) / power)) }
 }
 
 /** 1 秒に使う・できる量 */

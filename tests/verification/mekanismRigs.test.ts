@@ -10,7 +10,7 @@ import { uncalculatedReason } from '../../src/calc/uncalculated'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { mkCatalog } from '../fixtures/mekanism/mkBuild'
-import { faceRigs, flowRigs, fluxRigs, generatorRigs, machineRigs, otherRigs, plantRigs, randomRigs, recipeRigs, TEST_BOOK, TEST_RECIPES, type MkRig } from '../fixtures/mekanism/mkRigs'
+import { faceRigs, flowRigs, fluxRecipeRigs, fluxRigs, generatorRigs, machineRigs, otherRigs, plantRigs, randomRigs, recipeRigs, TEST_BOOK, TEST_RECIPES, type MkRig } from '../fixtures/mekanism/mkRigs'
 import type { CatalogBlock } from './createBlockCatalog'
 import { COMMANDS, FAST_SNAPSHOTS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
 import { PLAIN } from './modBlockReasons'
@@ -27,10 +27,10 @@ const flows = (r: MkRig): boolean => r.fixture.sortedBlocks().some(({ state }) =
 
 /** 初期値と違う設定 */
 const CHANGED: Readonly<Record<string, string>> = {
-  'machine-usage': '[usage]\n\tcrusher = "80"\n\tprecisionSawmill = "30.5"\n\tosmiumCompressor = "120"\n',
-  'machine-storage': '[storage]\n\tcrusher = "9000"\n\tcombiner = "60"\n',
+  'machine-usage': '[usage]\n\tchemicalInfuser = "130"\n\tpaintingMachine = "70"\n\tpressurizedReactionBase = "25"\n\tcrusher = "80"\n\tprecisionSawmill = "30.5"\n\tosmiumCompressor = "120"\n',
+  'machine-storage': '[storage]\n\tchemicalWasher = "500"\n\telectrolyticSeparator = "3000"\n\tcrusher = "9000"\n\tcombiner = "60"\n',
   tiers: '[tier]\n\t[tier.energy_cubes]\n\t\tbasicOutput = "5000"\n\t[tier.transmitters]\n\t\t[tier.transmitters.energy]\n\t\t\tbasicCapacity = "3000"\n\t\t\tultimateCapacity = "9000"\n',
-  general: '[general]\n\tmaxUpgradeMultiplier = 4\n',
+  general: '[general]\n\tmaxUpgradeMultiplier = 4\n\tmaxSolarNeutronActivatorRate = 9\n\t[general.auto_eject]\n\t\tdumpExcessKeepRatio = 0.95\n\t[general.energy_conversion]\n\t\tHydrogenEnergyDensity = "150"\n',
   generators: '[generators]\n\tsolarGeneration = "70"\n\tadvancedSolarGeneration = "200"\n\t[generators.bio_generator]\n\t\tbioGeneration = "500"\n\t[generators.heat_generator]\n\t\theatGeneration = "300"\n\t\theatGenerationLava = "50"\n\t[generators.wind_generator]\n\t\twindGenerationMin = "100"\n\t\tgenerationMax = "900"\n\t\tminY = 10\n\t\tmaxY = 200\n',
 }
 
@@ -63,7 +63,7 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
       ['fast', fluxRigs().filter((r) => !r.id.startsWith('flux-dry')), pack, FAST_SNAPSHOTS],
       ['random', randomRigs(200), pack],
       ['states', savedStateRigs([...rules(), ...otherRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
-      ['recipes', recipeRigs(full), pack],
+      ['recipes', [...recipeRigs(full), ...fluxRecipeRigs(full)], pack],
       ['plants', plantRigs(), pack],
       ['changed', rules().filter(changeable), changed],
     ]

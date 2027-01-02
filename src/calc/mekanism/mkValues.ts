@@ -35,7 +35,7 @@ const CUBES = {
 
 const CABLES = { basicCapacity: 8000, advancedCapacity: 128_000, eliteCapacity: 1_024_000, ultimateCapacity: 8_192_000 } as const
 
-const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200, maxSolarNeutronActivatorRate: 64 } as const
+const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200, maxSolarNeutronActivatorRate: 64, 'auto_eject.dumpExcessKeepRatio': 0.9 } as const
 
 const GENERATORS = {
   solarGeneration: 50, advancedSolarGeneration: 300, 'bio_generator.bioGeneration': 350, 'heat_generator.heatGeneration': 200,
