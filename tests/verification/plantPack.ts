@@ -271,10 +271,13 @@ const KNOWN: Readonly<Record<string, { readonly count: number; readonly reason: 
 /** 出口に届く物のうち、名前の翻訳が block. で始まるもの */
 const BLOCK_ITEMS = new Set(['minecraft:oak_planks', 'create:railway_casing', 'minecraft:red_sandstone', 'minecraft:glowstone'])
 
-/** 設計図を置く所を読み込む関数（start・chunks）と、区画へ移動する関数（go/<番号>）。読み込みが終わると build を呼ぶ */
-export function stageFiles(fn: (name: string, lines: readonly string[]) => void, size: Vec3, parts: readonly { readonly number: number; readonly origin: Vec3 }[]): { readonly load: readonly string[]; readonly place: readonly string[] } {
+/**
+ * 設計図を置く所を読み込む関数（start・chunks）と、区画へ移動する関数（go/<番号>）。読み込みが終わると build を呼ぶ。
+ * corner は、設計図の (0,0,0) を置く位置。PLANT_AT と違うときは、parts と比べる位置も、その差だけずらして渡す
+ */
+export function stageFiles(fn: (name: string, lines: readonly string[]) => void, size: Vec3, parts: readonly { readonly number: number; readonly origin: Vec3 }[], corner: Vec3 = PLANT_AT): { readonly load: readonly string[]; readonly place: readonly string[] } {
   const later = (name: string, seconds: number): string => `schedule function ${NS}:${name} ${seconds}s`
-  const [x0, y0, z0] = PLANT_AT
+  const [x0, y0, z0] = corner
   const chunks: Vec3[] = []
   const [cx0, cz0, cx1, cz1] = [x0 - 16, z0 - 16, x0 + size[0] + 16, z0 + size[2] + 16].map((v) => Math.floor(v / 16)) as [number, number, number, number]
   for (let cx = cx0; cx <= cx1; cx++) for (let cz = cz0; cz <= cz1; cz++) chunks.push([cx * 16 + 8, y0 - 4, cz * 16 + 8])
@@ -285,7 +288,7 @@ export function stageFiles(fn: (name: string, lines: readonly string[]) => void,
   fn('start', [
     'scoreboard objectives remove mc',
     'scoreboard objectives add mc dummy',
-    'gamerule maxCommandChainLength 1000000',
+    'gamerule maxCommandChainLength 2147483647',
     'gamerule doMobSpawning false',
     'gamerule doWeatherCycle false',
     'gamerule randomTickSpeed 0',
@@ -328,9 +331,20 @@ export interface PlantGame {
 const FABRIC_1_18_2: PlantGame = { packFormat: 9, forge: false }
 export const FORGE_1_20_1_GAME: PlantGame = { packFormat: 15, forge: true }
 
+/** 同じワールドで一緒に動かす、ほかの Mod の区画（rigPack.ts の rigStage） */
+export interface MoreParts {
+  readonly corner: Vec3
+  readonly checks: readonly PlantCheck[]
+  /** 置く前・置いたあと・結果を出す前に動かす命令 */
+  readonly before: readonly string[]
+  readonly after: readonly string[]
+  readonly result: readonly string[]
+  readonly files: Readonly<Record<string, string>>
+}
+
 /** データパックのファイル。structure（plant.nbt）は別に置く */
-export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: (pos: Vec3) => string, title = '全部を試す設計図', { packFormat, forge }: PlantGame = FABRIC_1_18_2): Record<string, string> {
-  const files: Record<string, string> = { 'pack.mcmeta': JSON.stringify({ pack: { pack_format: packFormat, description: `MineCircuit：${title}` } }) }
+export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: (pos: Vec3) => string, title = '全部を試す設計図', { packFormat, forge }: PlantGame = FABRIC_1_18_2, more?: MoreParts): Record<string, string> {
+  const files: Record<string, string> = { ...more?.files, 'pack.mcmeta': JSON.stringify({ pack: { pack_format: packFormat, description: `MineCircuit：${title}` } }) }
   const fn = (name: string, lines: readonly string[]): void => void (files[`data/${NS}/functions/${name}.mcfunction`] = lines.join('\n') + '\n')
   const all = (folder: string, part: readonly PlantCheck[], make: (c: PlantCheck) => readonly string[]): string[] =>
     part.map((c) => {
@@ -340,10 +354,12 @@ export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: 
   const later = (name: string, seconds: number): string => `schedule function ${NS}:${name} ${seconds}s`
   const flows = checks.filter((c) => c.flow)
 
-  const { load, place } = stageFiles(fn, size, checks)
+  const { load, place } = stageFiles(fn, size, [...(more?.checks ?? []), ...checks], more?.corner)
   fn('build', [
     say('yellow', `設計図を置いて動かします。終わるまで、ゲームの中の時間で約 ${WARM_MINUTES + COUNT_MINUTES + 1} 分です`),
+    ...(more?.before ?? []),
     ...place,
+    ...(more?.after ?? []),
     later('prepare', 2),
     ...SPEED_AT.map((s, i) => later(`speeds${i}`, s)),
     later('poll', DROP_AT + 1),
@@ -380,7 +396,7 @@ export function plantPackFiles(checks: readonly PlantCheck[], size: Vec3, idAt: 
       ...(m === WARM_MINUTES + COUNT_MINUTES ? [`function ${NS}:result`, later('keep', 60)] : [say('gray', `あと ${WARM_MINUTES + COUNT_MINUTES - m} 分`)]),
     ])
   }
-  fn('result', [...all('flow', flows, flowResultLines), ...resultLines(checks)])
+  fn('result', [...all('flow', flows, flowResultLines), ...(more?.result ?? []), ...resultLines([...(more?.checks ?? []), ...checks])])
   // 終わったあとも、見ている間は動かし続ける
   fn('keep', [...fills, later('keep', 60)])
   fn('stop', [`schedule clear ${NS}:keep`, ...load.map((l) => l.replace('add', 'remove')), say('yellow', '材料と燃料を足すのを止めました')])

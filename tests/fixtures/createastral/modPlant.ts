@@ -2,6 +2,7 @@
 // 実際に使う規模の設計図と、規則の試験台から選んだもの。期待値とデータパックは tests/verification/modPlantExport.test.ts が作る。
 import { nbt } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
+import type { Ae2Version } from '../../../src/calc/ae2/ae2Version'
 import { AE2_PLANTS } from '../ae2/ae2Plants'
 import { Ae2Build, inventory, item } from '../ae2/ae2Build'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
@@ -32,9 +33,10 @@ export const AE2_SNAPSHOTS = [600] as const
  * AE2 の設計図 5 つ。つながりとチャンネルは生データに出ないので、搬入の部品に樽を付け、物が運ばれたかで見る。
  * 物を入れるドライブは、コントローラーに直接つなぐ（ほかの装置とチャンネルを取り合わない）。
  */
-export function ae2Sections(): Ae2Section[] {
+export function ae2Sections(version: Ae2Version = '11'): Ae2Section[] {
   const DIRT = 'minecraft:dirt'
-  const drive = (b: Ae2Build, pos: Vec3): void => void b.block(pos, 'drive', inventory(item('ae2:item_storage_cell_64k')))
+  // 15 のドライブは、正面ではつながらない。コントローラーは北か西にある
+  const drive = (b: Ae2Build, pos: Vec3): void => void b.turned(pos, 'drive', 'south', inventory(item('ae2:item_storage_cell_64k')))
   const is = (pos: Vec3, block: string): ModCheck => ({ at: 0, pos, block: `ae2:${block}` })
   /** 樽に残る物の数。運ばれた樽は空になる */
   const left = (barrels: readonly Vec3[], count: number): ModCheck => ({ at: 0, total: barrels, item: DIRT, min: count, max: count })
@@ -68,7 +70,7 @@ export function ae2Sections(): Ae2Section[] {
     },
   }
   return AE2_PLANTS.map((p) => {
-    const b = new Ae2Build()
+    const b = new Ae2Build(version)
     p.build(b)
     const checks = extras[p.id]!(b)
     return { id: p.id, title: `AE2：${p.title}`, ...shifted(b.fx, checks) }

@@ -65,6 +65,8 @@ const world = join(server, WORLD)
 rmSync(world, { recursive: true, force: true })
 mkdirSync(join(world, 'datapacks'), { recursive: true })
 cpSync(join(resolve(plantArg), 'pack'), join(world, 'datapacks', 'minecircuit'), { recursive: true })
+// Mod がワールドに保存する値（Mekanism の原子炉の中身）は、開く前に置く
+if (existsSync(join(resolve(plantArg), 'world'))) cpSync(join(resolve(plantArg), 'world'), world, { recursive: true })
 await boot()
 
 let level = gunzipSync(readFileSync(join(world, 'level.dat')))

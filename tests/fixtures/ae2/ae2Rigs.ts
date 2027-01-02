@@ -299,6 +299,77 @@ export function ae2Rigs(version: Ae2Version = '11'): Ae2Rig[] {
   return rigs
 }
 
+/**
+ * 動くか止まるかが、ブロックの状態で見える試験台（15 だけ）。人のゲームで確かめる設計図に使う。
+ * 分子組立機はつながりと電力、ME IO ポートはチャンネルを見る
+ */
+export function ae2SeenRigs(): Ae2Rig[] {
+  const rigs: Ae2Rig[] = []
+  const rig = (id: string, rule: string, build: (b: Ae2Build) => void): void => {
+    const b = new Ae2Build('15')
+    b.origin = [1, 1, 1]
+    build(b)
+    rigs.push({ id: `seen_${id}`, rules: [rule], fixture: b.fx })
+  }
+  const cell = (b: Ae2Build, pos: Vec3 = [0, 0, 0]): Ae2Build => b.block(pos, 'creative_energy_cell')
+  // ケーブルを通った先の分子組立機
+  for (const [name, first, second] of [['same', 'red', 'red'], ['other', 'red', 'blue'], ['fluix', 'red', 'fluix']] as const) {
+    rig(`color_${name}`, 'AE-NET-COLOR', (b) => cell(b).bus([1, 0, 0], `${first}_glass`).bus([2, 0, 0], `${second}_covered`).block([3, 0, 0], 'molecular_assembler'))
+  }
+  rig('part_open', 'AE-NET-PART', (b) => cell(b).line([1, 0, 0], 0, 2).block([3, 0, 0], 'molecular_assembler'))
+  rig('part_anchor', 'AE-NET-PART', (b) => cell(b).bus([1, 0, 0], 'fluix_glass', { east: 'cable_anchor' }).bus([2, 0, 0], 'fluix_glass').block([3, 0, 0], 'molecular_assembler'))
+  rig('fiber_power', 'AE-NET-FIBER', (b) => cell(b).bus([1, 0, 0], 'fluix_glass', { east: 'quartz_fiber' }).bus([2, 0, 0], 'fluix_glass').block([3, 0, 0], 'molecular_assembler'))
+  rig('fiber_channels', 'AE-NET-FIBER', (b) => {
+    // 合わせて 12 個でも、ネットワークが分かれているので 8 個を超えない
+    cell(b).line([1, 0, 0], 0, 3).bus([4, 0, 0], 'fluix_glass', { east: 'quartz_fiber' }).line([5, 0, 0], 0, 3)
+    for (const x of [1, 2, 3, 5, 6, 7]) b.block([x, 1, 0], 'io_port').block([x, -1, 0], 'io_port')
+  })
+  for (const count of [8, 9]) {
+    rig(`adhoc_${count}`, 'AE-AH-LIMIT', (b) => {
+      cell(b).line([1, 0, 0], 0, count)
+      for (let x = 1; x <= count; x++) b.block([x, 1, 0], 'io_port')
+    })
+  }
+  for (const nested of [false, true]) {
+    rig(`nested_${nested}`, 'AE-AH-NESTED', (b) => {
+      cell(b).line([1, 0, 0], 0, 2).bus([3, 0, 0], 'fluix_glass', { south: meTunnel(9, false) }).block([1, 1, 0], 'io_port').bus([3, 0, 1], 'fluix_glass')
+      if (nested) b.bus([2, 0, 1], 'fluix_glass')
+    })
+  }
+  for (const [name, formed] of [['plain', 'false'], ['saved', 'true']] as const) {
+    rig(`cpu_${name}`, 'AE-MB-CPU-SAVED', (b) => {
+      // ストレージがないので、CPU はできない
+      cell(b).bus([1, 0, 0], 'fluix_glass').block([2, 0, 0], 'crafting_unit', {}, { formed }).bus([3, 0, 0], 'fluix_glass').block([4, 0, 0], 'molecular_assembler')
+    })
+  }
+  for (const [name, count] of [['one', 1], ['two', 2]] as const) {
+    rig(`pylon_${name}`, 'AE-MB-PYLON', (b) => {
+      cell(b).bus([1, 0, 0], 'fluix_glass')
+      for (let x = 2; x < 2 + count; x++) b.block([x, 0, 0], 'spatial_pylon')
+      b.bus([2 + count, 0, 0], 'fluix_glass').block([3 + count, 0, 0], 'molecular_assembler')
+    })
+  }
+  for (const [name, missing, freq] of [['whole', -1, 4101], ['hole', 0, 4102]] as const) {
+    rig(`ring_${name}`, 'AE-QN-SHAPE', (b) => {
+      for (const x of [0, 6]) {
+        for (let u = 0; u < 3; u++) for (let v = 0; v < 3; v++) {
+          const center = u === 1 && v === 1
+          if (x === 6 && u + 3 * v === missing) continue
+          b.block([x + u, v, 0], center ? 'quantum_link' : 'quantum_ring', center ? inventory(item('ae2:quantum_entangled_singularity', 1, { freq: nbt.long(BigInt(freq)) })) : {})
+        }
+      }
+      cell(b, [1, 4, 0]).bus([1, 3, 0], 'fluix_glass').bus([7, 3, 0], 'fluix_glass').block([7, 4, 0], 'molecular_assembler')
+    })
+  }
+  for (const powered of [false, true]) {
+    rig(`power_${powered}`, 'AE-PW-NONE', (b) => {
+      b.block([0, 0, 0], 'controller').line([1, 0, 0], 0, 2).block([3, 0, 0], 'molecular_assembler').block([1, 1, 0], 'io_port')
+      if (powered) cell(b, [0, 1, 0])
+    })
+  }
+  return rigs
+}
+
 export const RANDOM_RIGS = 60
 
 /** ケーブル・部品・装置を、でたらめに置く。決めた形だけでは気づかない組み合わせを見る */

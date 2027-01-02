@@ -2,17 +2,18 @@
 // 人がゲームで打つのと同じ関数（/function minecircuit:start）を動かすので、渡す前の確かめになる
 // （docs/create-verification.md「1つの設計図で全部を試す」）。
 //
-//   node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <plantExport.test.ts が書き出したフォルダ>
+//   node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <plantExport.test.ts が書き出したフォルダ> [人に渡すワールドのフォルダ]
 //
+// ワールドのフォルダ（plantWorld.mjs が作ったもの）を渡すと、その写しを開いて動かす。渡した物そのものは変えない。
 // GAME_PORT でサーバーのポートを変えられる。eula.txt は利用者が自分で同意して置く。
 import { spawn } from 'node:child_process'
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 
-const [serverArg, plantArg] = process.argv.slice(2)
+const [serverArg, plantArg, worldArg] = process.argv.slice(2)
 if (!serverArg || !plantArg) {
-  console.error('使い方: node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <書き出したフォルダ>')
+  console.error('使い方: node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <書き出したフォルダ> [ワールドのフォルダ]')
   process.exit(2)
 }
 const server = resolve(serverArg)
@@ -28,6 +29,9 @@ const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), '
 const checks = JSON.parse(readFileSync(join(plant, 'plant.json'), 'utf8'))
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
+if (worldArg) cpSync(resolve(worldArg), join(server, WORLD), { recursive: true })
+// Mod がワールドに保存する値（Mekanism の原子炉の中身）は、開く前に置く
+else if (existsSync(join(plant, 'world'))) cpSync(join(plant, 'world'), join(server, WORLD), { recursive: true })
 const properties = [
   `level-name=${WORLD}`,
   'level-type=flat',
@@ -75,7 +79,7 @@ async function scores(names) {
 try {
   await waitLine((l) => /Done \([\d.,]+s\)!/.test(l))
   // 人に渡す手順と同じく、ワールドを作ってからデータパックを入れて読み直す
-  cpSync(join(plant, 'pack'), join(server, WORLD, 'datapacks', 'minecircuit'), { recursive: true })
+  if (!worldArg) cpSync(join(plant, 'pack'), join(server, WORLD, 'datapacks', 'minecircuit'), { recursive: true })
   send('reload')
   // 読み直しが終わるまで、関数はない。1.18.2 は「commands」、1.20.1 は「command(s)」と出す
   while (!(await run(['function minecircuit:start'])).some((l) => /Executed \d+ command/.test(l))) await new Promise((r) => setTimeout(r, 2000))

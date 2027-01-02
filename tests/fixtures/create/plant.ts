@@ -45,9 +45,14 @@ const ROW = 280
 /** 看板の1行に入る文字数。4行のうち1行は番号に使う */
 const SIGN_LINE = 9
 
-function signNbt(number: number, title: string) {
+function signNbt(number: number, title: string, dataVersion: number) {
   const line = (text: string) => nbt.string(JSON.stringify({ text }))
   const at = (n: number) => title.slice(n * SIGN_LINE, (n + 1) * SIGN_LINE)
+  // 1.20 から、表と裏に字がある
+  if (dataVersion >= DATA_VERSION_1_20_1) {
+    const side = (texts: readonly string[]) => nbt.compound({ messages: nbt.list('string', texts.map(line)), color: nbt.string('black'), has_glowing_text: nbt.byte(0) })
+    return nbt.compound({ id: nbt.string('minecraft:sign'), is_waxed: nbt.byte(0), front_text: side([`${number} 番`, at(0), at(1), at(2)]), back_text: side(['', '', '', '']) })
+  }
   return nbt.compound({
     id: nbt.string('minecraft:sign'),
     Color: nbt.string('black'),
@@ -61,6 +66,8 @@ function signNbt(number: number, title: string) {
 
 export interface PlantItem extends Omit<PlantPart, 'number' | 'origin' | 'size'> {
   readonly build: () => Blueprint
+  /** 前と違えば、新しい列から始める。なければ kind で決める */
+  readonly group?: string
 }
 
 export interface PlantOptions {
@@ -100,7 +107,7 @@ function layOut(items: readonly (PlantItem & { readonly size: Vec3 })[], row: nu
   const parts: PlantPart[] = []
   let [x, z, depth] = [0, 2, 0]
   items.forEach((item, i) => {
-    if (x > 0 && (x + item.size[0] > row || item.kind !== items[i - 1]!.kind)) {
+    if (x > 0 && (x + item.size[0] > row || (item.group ?? item.kind) !== (items[i - 1]!.group ?? items[i - 1]!.kind))) {
       z += depth + GAP
       ;[x, depth] = [0, 0]
     }
@@ -113,14 +120,14 @@ function layOut(items: readonly (PlantItem & { readonly size: Vec3 })[], row: nu
 
 const registry = createBuiltinRegistry()
 
-/** 区画を1枚に並べる。items を渡さなければ、Create の全部。row は1列の長さの目安 */
-export function buildPlant(items: readonly PlantItem[] = createItems(RIG_DATA_VERSION), row = ROW): { bp: Blueprint; parts: readonly PlantPart[] } {
+/** 区画を1枚に並べる。items を渡さなければ、Create の全部。row は1列の長さの目安。dataVersion は、書き出す設計図のデータの版 */
+export function buildPlant(items: readonly PlantItem[] = createItems(RIG_DATA_VERSION), row = ROW, dataVersion = RIG_DATA_VERSION): { bp: Blueprint; parts: readonly PlantPart[] } {
   const built = items.map((item) => item.build())
   const parts = layOut(items.map((item, i) => ({ ...item, size: built[i]!.size })), row)
   const size = [0, 1, 2].map((a) => Math.max(...parts.map((p) => p.origin[a]! + p.size[a]!))) as unknown as Vec3
-  const fx = blueprintFixture({ size, name: 'plant.nbt', dataVersion: RIG_DATA_VERSION })
+  const fx = blueprintFixture({ size, name: 'plant.nbt', dataVersion })
   // 看板は、区画の北西の角の手前。北から読む
-  for (const p of parts) fx.place([p.origin[0], 0, p.origin[2] - 2], 'minecraft:oak_sign', { rotation: '8', waterlogged: 'false' }, signNbt(p.number, p.title))
+  for (const p of parts) fx.place([p.origin[0], 0, p.origin[2] - 2], 'minecraft:oak_sign', { rotation: '8', waterlogged: 'false' }, signNbt(p.number, p.title, dataVersion))
   const bp = fx.toBlueprint()
   const history = new EditHistory(bp)
   parts.forEach((p, i) => {
