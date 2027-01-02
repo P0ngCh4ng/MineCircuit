@@ -89,6 +89,11 @@ export class Blueprint {
     return this.get(addVec3(pos, directionVector(dir)))
   }
 
+  /** 空きでないブロックを全部、下の段から順に渡す */
+  forEachBlock(fn: (pos: Vec3, state: BlockState) => void): void {
+    for (let y = 0; y < this.size[1]; y++) this.forEachInLayer(y, fn)
+  }
+
   /**
    * 段 y（0 始まり）にある、空きでないブロックを順に渡す。pos は設計図全体の座標。
    * 並びはリージョンの順、その中で z、x の順。重なる位置は先のリージョンだけを渡す。

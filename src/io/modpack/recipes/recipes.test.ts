@@ -142,6 +142,16 @@ describe('readRecipe', () => {
       'vinery:wood_fired_oven_cooking',
       'vinery:pot_cooking',
       'vinery:wine_fermentation',
+      'mekanism:enriching',
+      'mekanism:crushing',
+      'mekanism:sawing',
+      'mekanism:combining',
+      'mekanism:metallurgic_infusing',
+      'mekanism:compressing',
+      'mekanism:purifying',
+      'mekanism:injecting',
+      'mekanism:infusion_conversion',
+      'mekanism:gas_conversion',
     ])
   })
 

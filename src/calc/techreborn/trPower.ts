@@ -4,7 +4,7 @@ import type { Blueprint } from '../../domain/blueprint'
 import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
-import { reachable, solveFlow, type EnergyEdge } from '../energyFlow'
+import { crowdedAt, groups, reachable, solveFlow, type EnergyEdge } from '../energyFlow'
 import { nbtNumber } from '../nbtValues'
 import { CABLE_RATES, TR_NAMESPACE } from './trBlocks'
 import { readDevice, type DeviceContext, type TrDevice } from './trDevices'
@@ -152,31 +152,6 @@ export function evaluateTr(ctx: DeviceContext): TrEvaluation {
     if (d.use > 0) received.set(d, flow.met[i]!)
   })
   return { devices, networks: networksOf(devices, nets, group, inlet), supply, received, fakeJoints, graph: { count, edges, charged } }
-}
-
-/**
- * 受け取る順が悪いと足りなくなる番号（TR-FLOW-ORDER）。
- * 届く発電機が全部ふさがると、その先の機械は足りなくなる。ふさがるのは、その発電機から受け取れる機械の使う量の合計が、作る量より多いとき。
- * ほかの発電機から受け取れる機械も、どちらから受け取るかを選ばない
- */
-function crowdedAt(count: number, edges: readonly EnergyEdge[], supply: readonly number[], demand: readonly number[]): (i: number) => boolean {
-  const back = edges.map(({ from, to, cap }) => ({ from: to, to: from, cap }))
-  return (i) => {
-    const makers = [...reachable(count, back, [i])].filter((j) => supply[j]! > 0)
-    const users = [...reachable(count, edges, makers)]
-    return makers.reduce((s, j) => s + supply[j]!, 0) < users.reduce((s, j) => s + demand[j]!, 0)
-  }
-}
-
-/** 道の向きに関わらず、つながるものに同じ番号を付ける */
-function groups(count: number, edges: readonly EnergyEdge[]): number[] {
-  const parent = Array.from({ length: count }, (_, i) => i)
-  const root = (i: number): number => {
-    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!
-    return i
-  }
-  for (const e of edges) parent[root(e.from)] = root(e.to)
-  return parent.map((_, i) => root(i))
 }
 
 function networksOf(devices: readonly TrDevice[], nets: readonly CableNet[], group: readonly number[], inlet: (n: number) => number): TrNetwork[] {

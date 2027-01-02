@@ -1,0 +1,3376 @@
+{
+  "source": "Mekanism 10.4.16.80（Forge 1.20.1）",
+  "namespace": "mekanism",
+  "blocks": {
+    "mekanism:advanced_bin": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_bin",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:advanced_chemical_tank": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_chemical_tank",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:advanced_combining_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_combining_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:advanced_compressing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_compressing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "we,we,we,ns,ns,ns,ns,ns,ns,we,we,we,we,we,we,ns,ns,ns,ns,ns,ns,we,we,we"
+    },
+    "mekanism:advanced_crushing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_crushing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "ue,ue,ue,un,un,un,us,us,us,uw,uw,uw,ue,ue,ue,un,un,un,us,us,us,uw,uw,uw"
+    },
+    "mekanism:advanced_energy_cube": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_energy_cube",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:advanced_enriching_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_enriching_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:advanced_fluid_tank": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_fluid_tank",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      }
+    },
+    "mekanism:advanced_induction_cell": {
+      "properties": {},
+      "blockEntityId": "mekanism:advanced_induction_cell",
+      "solid": "dunswe"
+    },
+    "mekanism:advanced_induction_provider": {
+      "properties": {},
+      "blockEntityId": "mekanism:advanced_induction_provider",
+      "solid": "dunswe"
+    },
+    "mekanism:advanced_infusing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_infusing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:advanced_injecting_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_injecting_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw,dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw"
+    },
+    "mekanism:advanced_logistical_transporter": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_logistical_transporter",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:advanced_mechanical_pipe": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_mechanical_pipe",
+      "ports": {
+        "fluid": "dunswe"
+      }
+    },
+    "mekanism:advanced_pressurized_tube": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_pressurized_tube"
+    },
+    "mekanism:advanced_purifying_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_purifying_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "ue,ue,ue,un,un,un,us,us,us,uw,uw,uw,ue,ue,ue,un,un,un,us,us,us,uw,uw,uw"
+    },
+    "mekanism:advanced_sawing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_sawing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw,de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw"
+    },
+    "mekanism:advanced_smelting_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_smelting_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "e,e,e,n,n,n,s,s,s,w,w,w,e,e,e,n,n,n,s,s,s,w,w,w"
+    },
+    "mekanism:advanced_thermodynamic_conductor": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_thermodynamic_conductor"
+    },
+    "mekanism:advanced_universal_cable": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:advanced_universal_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:antiprotonic_nucleosynthesizer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:antiprotonic_nucleosynthesizer",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "d"
+    },
+    "mekanism:basic_bin": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_bin",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:basic_chemical_tank": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_chemical_tank",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:basic_combining_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_combining_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:basic_compressing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_compressing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "we,we,we,ns,ns,ns,ns,ns,ns,we,we,we,we,we,we,ns,ns,ns,ns,ns,ns,we,we,we"
+    },
+    "mekanism:basic_crushing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_crushing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "ue,ue,ue,un,un,un,us,us,us,uw,uw,uw,ue,ue,ue,un,un,un,us,us,us,uw,uw,uw"
+    },
+    "mekanism:basic_energy_cube": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_energy_cube",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:basic_enriching_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_enriching_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:basic_fluid_tank": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_fluid_tank",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      }
+    },
+    "mekanism:basic_induction_cell": {
+      "properties": {},
+      "blockEntityId": "mekanism:basic_induction_cell",
+      "solid": "dunswe"
+    },
+    "mekanism:basic_induction_provider": {
+      "properties": {},
+      "blockEntityId": "mekanism:basic_induction_provider",
+      "solid": "dunswe"
+    },
+    "mekanism:basic_infusing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_infusing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:basic_injecting_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_injecting_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw,dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw"
+    },
+    "mekanism:basic_logistical_transporter": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_logistical_transporter",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:basic_mechanical_pipe": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_mechanical_pipe",
+      "ports": {
+        "fluid": "dunswe"
+      }
+    },
+    "mekanism:basic_pressurized_tube": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_pressurized_tube"
+    },
+    "mekanism:basic_purifying_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_purifying_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "ue,ue,ue,un,un,un,us,us,us,uw,uw,uw,ue,ue,ue,un,un,un,us,us,us,uw,uw,uw"
+    },
+    "mekanism:basic_sawing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_sawing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw,de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw"
+    },
+    "mekanism:basic_smelting_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_smelting_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "e,e,e,n,n,n,s,s,s,w,w,w,e,e,e,n,n,n,s,s,s,w,w,w"
+    },
+    "mekanism:basic_thermodynamic_conductor": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_thermodynamic_conductor"
+    },
+    "mekanism:basic_universal_cable": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:basic_universal_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:block_bronze": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_charcoal": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_fluorite": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_lead": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_osmium": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_raw_lead": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_raw_osmium": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_raw_tin": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_raw_uranium": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_refined_glowstone": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_refined_obsidian": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_salt": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_steel": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_tin": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:block_uranium": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:boiler_casing": {
+      "properties": {},
+      "blockEntityId": "mekanism:boiler_casing",
+      "solid": "dunswe"
+    },
+    "mekanism:boiler_valve": {
+      "properties": {
+        "mode": [
+          "input",
+          "output_coolant",
+          "output_steam"
+        ]
+      },
+      "blockEntityId": "mekanism:boiler_valve",
+      "solid": "dunswe"
+    },
+    "mekanism:bounding_block": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:bounding_block"
+    },
+    "mekanism:brine": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:cardboard_box": {
+      "properties": {
+        "storage": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mekanism:cardboard_box",
+      "solid": "dunswe"
+    },
+    "mekanism:chargepad": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:chargepad",
+      "ports": {
+        "energy": "dw,dw,dw,ds,ds,ds,dn,dn,dn,de,de,de,dw,dw,dw,ds,ds,ds,dn,dn,dn,de,de,de"
+      },
+      "solid": "d"
+    },
+    "mekanism:chemical_crystallizer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:chemical_crystallizer",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "du"
+    },
+    "mekanism:chemical_dissolution_chamber": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:chemical_dissolution_chamber",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "duw,duw,duw,dus,dus,dus,dun,dun,dun,due,due,due,duw,duw,duw,dus,dus,dus,dun,dun,dun,due,due,due"
+    },
+    "mekanism:chemical_infuser": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:chemical_infuser",
+      "ports": {
+        "item": "nswe",
+        "energy": "dunswe"
+      },
+      "solid": "d"
+    },
+    "mekanism:chemical_injection_chamber": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:chemical_injection_chamber",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:chemical_oxidizer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:chemical_oxidizer",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dn,dn,dn,dw,dw,dw,de,de,de,ds,ds,ds,dn,dn,dn,dw,dw,dw,de,de,de,ds,ds,ds"
+    },
+    "mekanism:chemical_washer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:chemical_washer",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "d"
+    },
+    "mekanism:chlorine": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:combiner": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:combiner",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:creative_bin": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:creative_bin",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:creative_chemical_tank": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:creative_chemical_tank",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:creative_energy_cube": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:creative_energy_cube",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:creative_fluid_tank": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:creative_fluid_tank",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      }
+    },
+    "mekanism:crusher": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:crusher",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:deepslate_fluorite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:deepslate_lead_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:deepslate_osmium_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:deepslate_tin_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:deepslate_uranium_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:digital_miner": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:digital_miner",
+      "ports": {
+        "energy": "dns,dns,dns,dwe,dwe,dwe,dwe,dwe,dwe,dns,dns,dns,dns,dns,dns,dwe,dwe,dwe,dwe,dwe,dwe,dns,dns,dns"
+      }
+    },
+    "mekanism:dimensional_stabilizer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mekanism:dimensional_stabilizer",
+      "ports": {
+        "item": "s",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:diversion_transporter": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:diversion_transporter",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:dynamic_tank": {
+      "properties": {},
+      "blockEntityId": "mekanism:dynamic_tank",
+      "solid": "dunswe"
+    },
+    "mekanism:dynamic_valve": {
+      "properties": {},
+      "blockEntityId": "mekanism:dynamic_valve",
+      "solid": "dunswe"
+    },
+    "mekanism:electric_pump": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:electric_pump",
+      "ports": {
+        "item": "duw,duw,duw,dus,dus,dus,dun,dun,dun,due,due,due,duw,duw,duw,dus,dus,dus,dun,dun,dun,due,due,due",
+        "fluid": "u",
+        "energy": "w,w,w,s,s,s,n,n,n,e,e,e,w,w,w,s,s,s,n,n,n,e,e,e"
+      }
+    },
+    "mekanism:electrolytic_separator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:electrolytic_separator",
+      "ports": {
+        "item": "nswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dw,dw,dw,ds,ds,ds,dn,dn,dn,de,de,de,dw,dw,dw,ds,ds,ds,dn,dn,dn,de,de,de"
+    },
+    "mekanism:elite_bin": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_bin",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:elite_chemical_tank": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_chemical_tank",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:elite_combining_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_combining_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:elite_compressing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_compressing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "we,we,we,ns,ns,ns,ns,ns,ns,we,we,we,we,we,we,ns,ns,ns,ns,ns,ns,we,we,we"
+    },
+    "mekanism:elite_crushing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_crushing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "ue,ue,ue,un,un,un,us,us,us,uw,uw,uw,ue,ue,ue,un,un,un,us,us,us,uw,uw,uw"
+    },
+    "mekanism:elite_energy_cube": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_energy_cube",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:elite_enriching_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_enriching_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:elite_fluid_tank": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_fluid_tank",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      }
+    },
+    "mekanism:elite_induction_cell": {
+      "properties": {},
+      "blockEntityId": "mekanism:elite_induction_cell",
+      "solid": "dunswe"
+    },
+    "mekanism:elite_induction_provider": {
+      "properties": {},
+      "blockEntityId": "mekanism:elite_induction_provider",
+      "solid": "dunswe"
+    },
+    "mekanism:elite_infusing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_infusing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:elite_injecting_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_injecting_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw,dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw"
+    },
+    "mekanism:elite_logistical_transporter": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_logistical_transporter",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:elite_mechanical_pipe": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_mechanical_pipe",
+      "ports": {
+        "fluid": "dunswe"
+      }
+    },
+    "mekanism:elite_pressurized_tube": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_pressurized_tube"
+    },
+    "mekanism:elite_purifying_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_purifying_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "ue,ue,ue,un,un,un,us,us,us,uw,uw,uw,ue,ue,ue,un,un,un,us,us,us,uw,uw,uw"
+    },
+    "mekanism:elite_sawing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_sawing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw,de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw"
+    },
+    "mekanism:elite_smelting_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_smelting_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "e,e,e,n,n,n,s,s,s,w,w,w,e,e,e,n,n,n,s,s,s,w,w,w"
+    },
+    "mekanism:elite_thermodynamic_conductor": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_thermodynamic_conductor"
+    },
+    "mekanism:elite_universal_cable": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:elite_universal_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:energized_smelter": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:energized_smelter",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:enrichment_chamber": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:enrichment_chamber",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:ethene": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:fluidic_plenisher": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:fluidic_plenisher",
+      "ports": {
+        "item": "duw,duw,duw,dus,dus,dus,dun,dun,dun,due,due,due,duw,duw,duw,dus,dus,dus,dun,dun,dun,due,due,due",
+        "fluid": "u",
+        "energy": "w,w,w,s,s,s,n,n,n,e,e,e,w,w,w,s,s,s,n,n,n,e,e,e"
+      }
+    },
+    "mekanism:fluorite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:formulaic_assemblicator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:formulaic_assemblicator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:fuelwood_heater": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:fuelwood_heater",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:heavy_water": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:hydrofluoric_acid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:hydrogen_chloride": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:hydrogen": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:induction_casing": {
+      "properties": {},
+      "blockEntityId": "mekanism:induction_casing",
+      "solid": "dunswe"
+    },
+    "mekanism:induction_port": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mekanism:induction_port",
+      "solid": "dunswe"
+    },
+    "mekanism:industrial_alarm": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:industrial_alarm"
+    },
+    "mekanism:isotopic_centrifuge": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:isotopic_centrifuge",
+      "ports": {
+        "item": "dnswe",
+        "energy": "dnswe"
+      },
+      "solid": "d"
+    },
+    "mekanism:laser_amplifier": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:laser_amplifier",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:laser_tractor_beam": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:laser_tractor_beam",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:laser": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:laser",
+      "ports": {
+        "energy": "u,u,u,w,w,w,s,s,s,n,n,n,d,d,d,e,e,e,u,u,u,w,w,w,s,s,s,n,n,n,d,d,d,e,e,e"
+      }
+    },
+    "mekanism:lead_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:lithium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:logistical_sorter": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:logistical_sorter",
+      "ports": {
+        "item": "d,d,d,e,e,e,n,n,n,s,s,s,u,u,u,w,w,w,d,d,d,e,e,e,n,n,n,s,s,s,u,u,u,w,w,w"
+      }
+    },
+    "mekanism:metallurgic_infuser": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:metallurgic_infuser",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dw,dw,dw,ds,ds,ds,dn,dn,dn,de,de,de,dw,dw,dw,ds,ds,ds,dn,dn,dn,de,de,de"
+    },
+    "mekanism:modification_station": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:modification_station",
+      "ports": {
+        "item": "dunswe",
+        "energy": "w,w,w,s,s,s,n,n,n,e,e,e"
+      }
+    },
+    "mekanism:nutritional_liquifier": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:nutritional_liquifier",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "n,w,e,s,n,w,e,s",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:nutritional_paste": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:oredictionificator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:oredictionificator",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:osmium_compressor": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:osmium_compressor",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:osmium_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:oxygen": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:painting_machine": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:painting_machine",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:personal_barrel": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "open": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mekanism:personal_barrel",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:personal_chest": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:personal_chest",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:pigment_extractor": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:pigment_extractor",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:pigment_mixer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:pigment_mixer",
+      "ports": {
+        "item": "nswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunse,dunwe,duswe,dunsw,dunse,dunwe,duswe,dunsw"
+    },
+    "mekanism:precision_sawmill": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:precision_sawmill",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:pressure_disperser": {
+      "properties": {},
+      "blockEntityId": "mekanism:pressure_disperser",
+      "solid": "dunswe"
+    },
+    "mekanism:pressurized_reaction_chamber": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:pressurized_reaction_chamber",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dw,dw,dw,ds,ds,ds,dn,dn,dn,de,de,de,dw,dw,dw,ds,ds,ds,dn,dn,dn,de,de,de"
+    },
+    "mekanism:purification_chamber": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:purification_chamber",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:qio_dashboard": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:qio_dashboard"
+    },
+    "mekanism:qio_drive_array": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:qio_drive_array",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "duw,duw,duw,dus,dus,dus,dun,dun,dun,due,due,due,duw,duw,duw,dus,dus,dus,dun,dun,dun,due,due,due"
+    },
+    "mekanism:qio_exporter": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:qio_exporter"
+    },
+    "mekanism:qio_importer": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:qio_importer"
+    },
+    "mekanism:qio_redstone_adapter": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:qio_redstone_adapter"
+    },
+    "mekanism:quantum_entangloporter": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:quantum_entangloporter"
+    },
+    "mekanism:radioactive_waste_barrel": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:radioactive_waste_barrel"
+    },
+    "mekanism:resistive_heater": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:resistive_heater",
+      "ports": {
+        "item": "dunswe",
+        "energy": "ns,ns,ns,we,we,we,we,we,we,ns,ns,ns,ns,ns,ns,we,we,we,we,we,we,ns,ns,ns"
+      },
+      "solid": "dns,dns,dns,dwe,dwe,dwe,dwe,dwe,dwe,dns,dns,dns,dns,dns,dns,dwe,dwe,dwe,dwe,dwe,dwe,dns,dns,dns"
+    },
+    "mekanism:restrictive_transporter": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:restrictive_transporter",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:rotary_condensentrator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:rotary_condensentrator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "du"
+    },
+    "mekanism:security_desk": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:security_desk",
+      "solid": "d"
+    },
+    "mekanism:seismic_vibrator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:seismic_vibrator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "w,w,w,s,s,s,n,n,n,e,e,e,w,w,w,s,s,s,n,n,n,e,e,e"
+      }
+    },
+    "mekanism:sodium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:solar_neutron_activator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:solar_neutron_activator",
+      "ports": {
+        "item": "dnswe"
+      },
+      "solid": "d"
+    },
+    "mekanism:sps_casing": {
+      "properties": {},
+      "blockEntityId": "mekanism:sps_casing",
+      "solid": "dunswe"
+    },
+    "mekanism:sps_port": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mekanism:sps_port",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:steam": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:steel_casing": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:structural_glass": {
+      "properties": {},
+      "blockEntityId": "mekanism:structural_glass",
+      "solid": "dunswe"
+    },
+    "mekanism:sulfur_dioxide": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:sulfur_trioxide": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:sulfuric_acid": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:supercharged_coil": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:supercharged_coil"
+    },
+    "mekanism:superheated_sodium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:superheating_element": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mekanism:superheating_element",
+      "solid": "dunswe"
+    },
+    "mekanism:teleporter_frame": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:teleporter": {
+      "properties": {},
+      "blockEntityId": "mekanism:teleporter",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:thermal_evaporation_block": {
+      "properties": {},
+      "blockEntityId": "mekanism:thermal_evaporation_block",
+      "solid": "dunswe"
+    },
+    "mekanism:thermal_evaporation_controller": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:thermal_evaporation_controller",
+      "solid": "dunswe"
+    },
+    "mekanism:thermal_evaporation_valve": {
+      "properties": {},
+      "blockEntityId": "mekanism:thermal_evaporation_valve",
+      "solid": "dunswe"
+    },
+    "mekanism:tin_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:ultimate_bin": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_bin",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "mekanism:ultimate_chemical_tank": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_chemical_tank",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:ultimate_combining_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_combining_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:ultimate_compressing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_compressing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "we,we,we,ns,ns,ns,ns,ns,ns,we,we,we,we,we,we,ns,ns,ns,ns,ns,ns,we,we,we"
+    },
+    "mekanism:ultimate_crushing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_crushing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "ue,ue,ue,un,un,un,us,us,us,uw,uw,uw,ue,ue,ue,un,un,un,us,us,us,uw,uw,uw"
+    },
+    "mekanism:ultimate_energy_cube": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_energy_cube",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:ultimate_enriching_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_enriching_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:ultimate_fluid_tank": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_fluid_tank",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      }
+    },
+    "mekanism:ultimate_induction_cell": {
+      "properties": {},
+      "blockEntityId": "mekanism:ultimate_induction_cell",
+      "solid": "dunswe"
+    },
+    "mekanism:ultimate_induction_provider": {
+      "properties": {},
+      "blockEntityId": "mekanism:ultimate_induction_provider",
+      "solid": "dunswe"
+    },
+    "mekanism:ultimate_infusing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_infusing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw,due,due,due,dun,dun,dun,dus,dus,dus,duw,duw,duw"
+    },
+    "mekanism:ultimate_injecting_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_injecting_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw,dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw"
+    },
+    "mekanism:ultimate_logistical_transporter": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_logistical_transporter",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "mekanism:ultimate_mechanical_pipe": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_mechanical_pipe",
+      "ports": {
+        "fluid": "dunswe"
+      }
+    },
+    "mekanism:ultimate_pressurized_tube": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_pressurized_tube"
+    },
+    "mekanism:ultimate_purifying_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_purifying_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "ue,ue,ue,un,un,un,us,us,us,uw,uw,uw,ue,ue,ue,un,un,un,us,us,us,uw,uw,uw"
+    },
+    "mekanism:ultimate_sawing_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_sawing_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw,de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw"
+    },
+    "mekanism:ultimate_smelting_factory": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_smelting_factory",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "e,e,e,n,n,n,s,s,s,w,w,w,e,e,e,n,n,n,s,s,s,w,w,w"
+    },
+    "mekanism:ultimate_thermodynamic_conductor": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_thermodynamic_conductor"
+    },
+    "mekanism:ultimate_universal_cable": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanism:ultimate_universal_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "mekanism:uranium_hexafluoride": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanism:uranium_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "mekanism:uranium_oxide": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    }
+  }
+}

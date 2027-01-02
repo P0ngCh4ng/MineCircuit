@@ -50,6 +50,12 @@ export const PLAIN: Readonly<Record<string, readonly (readonly [RegExp, string])
     [/^(cast|part|tinkers)_chest$/, '決まった物だけが入る入れ物。Create の通り道では、物が止まる所として知らせる'],
     [/^(polished_|chiseled_)?(seared|scorched)_(stone|cobble|paver|road|glass|ladder|bricks|(cracked|fancy|triangle)_bricks)$/, PART],
   ],
+  mekanism: [
+    [/_universal_cable$/, WIRE],
+    [/^bounding_block$/, '大きい機械の一部。元のブロックを計算する'],
+    [/^(cardboard_box|security_desk)$/, '人が使うブロック。設計図の中で動かない'],
+    [/^personal_(barrel|chest)$/, STORE],
+  ],
   vinery: [
     [/_sign$/, SIGN],
   ],
