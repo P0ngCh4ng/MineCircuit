@@ -7,6 +7,7 @@ import { BIG_CANNONS_RECIPES, CREATE_ADDITION_RECIPES, ESTROGEN_RECIPES } from '
 import { COMPRESSOR_RECIPES } from './compressorRecipes'
 import { CREATE_RECIPES } from './createRecipes'
 import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
+import { EXTRUDER_RECIPES } from './extruderRecipes'
 import { EXTRACTINATOR_RECIPES } from './extractinatorRecipes'
 import { ASTRAL_ADDITIONS_RECIPES } from './astralAdditionsRecipes'
 import { FARMERS_DELIGHT_RECIPES } from './farmersDelightRecipes'
@@ -45,6 +46,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   CREATE_ADDITION_RECIPES,
   ESTROGEN_RECIPES,
   BIG_CANNONS_RECIPES,
+  EXTRUDER_RECIPES,
   COMPRESSOR_RECIPES,
   TECH_REBORN_RECIPES,
   ASTRAL_GENERATORS_RECIPES,

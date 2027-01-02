@@ -82,6 +82,13 @@ describe('気体と液体の機械', () => {
     expect((await run('nutritional_liquifier', { items: { 0: ['farmersdelight:hamburger', 1] } })).issues).toContain('本体の食べ物だけを計算します')
   })
 
+  it('[MK-FOOD-SCRIPT] スクリプトが食べ物の栄養の値を変えたかもしれなければ、仮定に載せる', async () => {
+    const book: RecipeBook = { ...TEST_BOOK, itemChanges: { compost: {}, durability: [], foods: true } }
+    const notes = async (id: string, o: MkOptions, more: Options = { book }) => (await run(id, o, more)).text.includes('栄養の値を変えている')
+    const bread: MkOptions = { items: { 0: ['minecraft:bread', 9] } }
+    expect([await notes('nutritional_liquifier', bread), await notes('nutritional_liquifier', bread, {}), await notes('nutritional_liquifier', {}), await notes('chemical_oxidizer', { items: { 0: [A, 64] } })]).toEqual([true, false, false, false])
+  })
+
   it('[MK-FLUX-PICK] タグの液体と気体', async () => {
     const wash = withRecipes(['washing', { fluidInput: { tag: 'minecraft:water', amount: 5 }, slurryInput: { slurry: 'a:b', amount: 1 }, output: { slurry: 'a:c', amount: 1 } }])
     const use = async (fluid: string, book: RecipeBook) => (await one('chemical_washer', { tanks: [['fluid', 0, fluid, 100], ['slurry', 0, 'a:b', 9]] }, { book })).id

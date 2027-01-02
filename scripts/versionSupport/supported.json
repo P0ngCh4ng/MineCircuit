@@ -117,6 +117,29 @@
         }
       ]
     },
+    "create_mechanical_extruder": {
+      "name": "Create Mechanical Extruder",
+      "modrinth": [
+        "create-mechanical-extruder"
+      ],
+      "docs": [
+        "create-mechanical-extruder.md"
+      ],
+      "rules": [
+        "extruderRules.ts"
+      ],
+      "suites": [
+        "create-extruder"
+      ],
+      "checked": [
+        {
+          "version": "1.20.1-1.6.11-6.0.6",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "1.20.1-1.6.11-6.0.6"
+        }
+      ]
+    },
     "estrogen": {
       "name": "Create: Estrogen",
       "modrinth": [
@@ -1003,6 +1026,21 @@
       "dirs": {
         "1.20.1": [
           "create-6.0.8-forge-addons"
+        ]
+      }
+    },
+    "create-extruder": {
+      "title": "Create Mechanical Extruder の機械",
+      "test": "extruderRigs",
+      "env": "MINECIRCUIT_EXTRUDER_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "create",
+        "create_mechanical_extruder"
+      ],
+      "dirs": {
+        "1.20.1": [
+          "."
         ]
       }
     },

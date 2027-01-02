@@ -84,6 +84,8 @@ export interface ProcessingRecipe {
   readonly drill?: DrillRecipe
   /** 石工工場で作る石のレシピ（Industrial Foregoing）だけが持つ。できる物は results（docs/industrial-foregoing.md「石工工場」） */
   readonly stonework?: StoneworkRecipe
+  /** 左右のブロックから物を作るレシピ（Create Mechanical Extruder）だけが持つ。材料は ingredients と fluidIngredients（docs/create-mechanical-extruder.md） */
+  readonly extruding?: ExtrudingRecipe
   /** 電圧の段のある機械のレシピ（GregTech）だけが持つ。時間は duration（docs/gregtech.md「レシピ」） */
   readonly tiered?: TieredRecipe
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
@@ -94,6 +96,18 @@ export interface ProcessingRecipe {
   readonly otherwise?: ProcessingRecipe
   /** レシピの JSON の文字。素材をまとめる Mod（Almost Unified）のある Modpack を読むあいだだけ持つ */
   readonly source?: string
+}
+
+/** 左右のブロックから物を作るレシピの条件（Create Mechanical Extruder。CX-RECIPE-READ） */
+export interface ExtrudingRecipe {
+  /** 真下に置くブロックの ID。null は何でもよい */
+  readonly catalyst: string | null
+  /** 1 つ作るのに押す回数 */
+  readonly bonks: number
+  /** 要る回転数。書いていなければ 0 */
+  readonly minSpeed: number
+  /** 高さとバイオームの条件（書いてあるまま） */
+  readonly world: readonly string[]
 }
 
 /** レーザーの基部で出る物の中身（Industrial Foregoing。IF-RECIPE-READ） */

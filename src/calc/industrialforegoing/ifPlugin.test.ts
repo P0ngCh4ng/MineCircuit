@@ -467,6 +467,15 @@ describe('発電機', () => {
     expect(burnOf(type, s, tank ? { id: tank[0], amount: tank[1], ore: null } : null)).toEqual(want)
   })
 
+  it('[IF-MYCELIAL-CULINARY] スクリプトが食べ物の満腹度を変えたかもしれなければ、仮定に載せる', async () => {
+    const changed: RecipeBook = { ...TEST_BOOK, itemChanges: { compost: {}, durability: [], foods: true } }
+    const notes = async (type: string, item: string, book = changed) => {
+      const r = await run((b) => void b.machine(AT, `mycelial_${type}`, { slots: { input_0: { 0: [item, 64] } } }), { pack: packOf('all', book) })
+      return r.assumptions.some((a) => a.message.includes('栄養の値を変えている'))
+    }
+    expect([await notes('culinary', 'minecraft:bread'), await notes('culinary', 'minecraft:bread', TEST_BOOK), await notes('culinary', 'minecraft:dirt'), await notes('furnace', 'minecraft:coal')]).toEqual([true, false, false, false])
+  })
+
   it('[IF-MYCELIAL] 燃料のもつ時間と、燃えている途中の量', async () => {
     const d = await one('mycelial_ender', { slots: { input_0: slot('minecraft:ender_pearl', 3) } })
     expect([d.make, d.capacity, d.burning]).toEqual([40, 100_000, { what: 'minecraft:ender_pearl', unit: '個', each: 1, ticks: 1600, lasts: 4800 }])

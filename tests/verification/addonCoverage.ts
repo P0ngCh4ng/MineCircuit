@@ -12,6 +12,7 @@ import { ESTROGEN_KINETICS } from '../../src/calc/estrogen/estrogenKinetics'
 import type { BlockState } from '../../src/domain/blockState'
 import { addonLayoutReason, addonStateRigs, type AddonKineticBlock } from '../fixtures/create/addonStateRigs'
 import { inertStateRig, type InertStateRig } from '../fixtures/create/inertStateRigs'
+import { EXTRUDER_KINETICS } from '../../src/calc/createextruder/exKinetics'
 import { itemStateRigs, type ItemStateRig } from '../fixtures/create/itemStateRigs'
 import type { StateRig } from '../fixtures/create/stateRigs'
 import { blueprintFixture } from '../fixtures/blueprintFixture'
@@ -19,7 +20,7 @@ import { stateCombinations, type CatalogBlock } from './createBlockCatalog'
 import type { InertCoverage } from './stateCoverage'
 
 /** Create の計算に渡すアドオンの全部 */
-export const ADDONS: readonly CreateKineticAddon[] = [COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CREATE_ADDITION_KINETICS, CUSTOM_MACHINERY_KINETICS, CREATE_CONNECTED_KINETICS]
+export const ADDONS: readonly CreateKineticAddon[] = [COPYCATS_KINETICS, ENDER_TRANSMISSION_KINETICS, ESTROGEN_KINETICS, BIG_CANNONS_KINETICS, CREATE_ADDITION_KINETICS, CUSTOM_MACHINERY_KINETICS, CREATE_CONNECTED_KINETICS, EXTRUDER_KINETICS]
 
 /** Create の版の名前 → いっしょに比べるアドオンの一覧と DataVersion */
 export const ADDON_FILES: Readonly<Record<string, { readonly dataVersion: number; readonly files: readonly string[] }>> = {

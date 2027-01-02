@@ -59,10 +59,11 @@
 | Cooking for Blockheads（CB） | 12 | 12 | 0 | 0 | 0 |
 | Vinery（VN） | 22 | 22 | 0 | 0 | 0 |
 | Mekanism（MK） | 87 | 87 | 0 | 0 | 0 |
+| Create Mechanical Extruder（CX） | 13 | 13 | 0 | 0 | 0 |
 | Powah（PW） | 34 | 34 | 0 | 0 | 0 |
 | Industrial Foregoing（IF） | 62 | 62 | 0 | 0 | 0 |
 | GregTech（GT） | 44 | 44 | 0 | 0 | 0 |
-| 合計 | 873 | 873 | 0 | 0 | 57 |
+| 合計 | 886 | 886 | 0 | 0 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -242,6 +243,7 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ3> <
 - AE2 15.4.12（Forge 1.20.1）は、チャンネルと電力の計算を画面なしのサーバーで比べ、違いは 0 個。利用者のゲームでは、まだ確かめていない（[ae2.md](ae2.md)「Forge 1.20.1 の結果」）。
 - Mekanism（Forge 1.20.1）は、電気と、物・気体・液体を作る機械と、液体と気体の管と、物の輸送管と、熱と、誘導マトリクス・ダイナミックタンク・蒸発塔・ボイラー・蒸気タービン・核分裂炉・核融合炉・SPSだけを計算する（[mekanism.md](mekanism.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Create: Connected（Forge 1.20.1）は、サーバーでは合った（[create-connected.md](create-connected.md)）。利用者のゲームではまだ見ていない（2027-01-02）。
+- Create Mechanical Extruder（Forge 1.20.1）は、サーバーでは合った（[create-mechanical-extruder.md](create-mechanical-extruder.md)）。利用者のゲームではまだ見ていない（2027-01-02）。
 - Powah（Forge 1.20.1）は、電気とエナジャイジングオーブだけを計算する（[powah.md](powah.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Industrial Foregoing（Forge 1.20.1）は、機械と発電機とレーザードリルを計算する。コンベヤなどの物の流れは計算しない（[industrial-foregoing.md](industrial-foregoing.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - GregTech CEu Modern 7.5.3（Forge 1.20.1）は、電気と、1 ブロックの機械と、蒸気のボイラーと機械だけを計算する（[gregtech.md](gregtech.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
@@ -418,6 +420,7 @@ TypeScript の構文木を読んで次を調べる。
 | Vinery | [Let-s-Do-Collection/Vinery](https://github.com/Let-s-Do-Collection/Vinery) の `1.19.2` の履歴 | commit `95be6f12`（1.1.4。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | Mekanism・Mekanism Generators | [mekanism/Mekanism](https://github.com/mekanism/Mekanism) の `1.20.x` ブランチ | 10.4.16（MIT） |
 | Create: Connected | [hlysine/create_connected](https://github.com/hlysine/create_connected) | commit `868374d`（1.2.2。AGPL v3.0） |
+| Create Mechanical Extruder | [oierbravo/create-mechanical-extruder](https://github.com/oierbravo/create-mechanical-extruder) の枝 `mc1.20.1/dev` | commit `073408c`（1.6.11。LGPL v3.0） |
 | Powah | [Technici4n/Powah](https://github.com/Technici4n/Powah) のタグ `v5.0.11` | 5.0.11（`b7343d0`。LGPL v3.0） |
 | Industrial Foregoing | [InnovativeOnlineIndustries/Industrial-Foregoing](https://github.com/InnovativeOnlineIndustries/Industrial-Foregoing) の枝 `release-1.20` | 3.5.28（`87708b8`。MIT License） |
 | Titanium | [InnovativeOnlineIndustries/Titanium](https://github.com/InnovativeOnlineIndustries/Titanium) の枝 `1.20` | 3.8.37（`a1a3166`。LGPL v3.0） |

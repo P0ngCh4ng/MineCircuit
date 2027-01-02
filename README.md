@@ -22,6 +22,7 @@
 - Vinery のかまど・鍋・発酵の樽・圧搾機が動くかと、速さ、できる数を計算する
 - Mekanism の電気が足りるか、機械と工場が動くかと、速さと、気体・液体の量と、管で届く量と、物の輸送管と仕分け機の行き先と、レーザーの届く所と、QIO で運ぶ物と、誘導マトリクス・ボイラー・蒸気タービン・原子炉などが組み上がるかと速さを計算する（Minecraft 1.20.1 の Forge）
 - Create: Connected のギアボックス・クラッチ・電池・入れ物の接続口・横置きのタンクを計算に入れる（Minecraft 1.20.1 の Forge）
+- Create Mechanical Extruder の押し出し機の応力と、動くかと、作る速さを計算する（Minecraft 1.20.1 の Forge）
 - Powah の発電機の作る量と、電気が足りるかと、エナジャイジングオーブの速さを計算する（Minecraft 1.20.1 の Forge）
 - Industrial Foregoing の機械の速さとできる物と、発電機の電気が足りるかと、レーザードリルで掘れる物の割合を計算する（Minecraft 1.20.1 の Forge）
 - GregTech CEu Modern の電気が届いて足りるか、電線が燃えないか、1 ブロックの機械と蒸気の機械が動くかと、速さを計算する（Minecraft 1.20.1 の Forge）
@@ -90,6 +91,7 @@ NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR 
   - Vinery（[docs/vinery.md](docs/vinery.md)、`src/calc/vinery/`。#472）：[Vinery](https://github.com/Let-s-Do-Collection/Vinery) 1.1.4（`95be6f12`。All Rights Reserved）のソースを読んで、枠の番号・時間・材料の減り方・熱源と燃料の ID を書いた。元のコードは含まない。
   - Mekanism（[docs/mekanism.md](docs/mekanism.md)、`src/calc/mekanism/`・`src/io/modpack/recipes/mekanismRecipes.ts`。#494）：[Mekanism](https://github.com/mekanism/Mekanism) 10.4.16（MIT License、Copyright (c) 2017-2023 Aidan C. Brady）のソースを読んで、枠と入れ物の番号・設定の項目名と初期値・電気の量の式・管の容量・熱の伝わり方の数・物の輸送管の速さと行き先の決まり・仕分けの決まり・レーザーの量・QIO の決まり・組み立てる形の決まり・面の設定の初期値・生データの読み方を書いた。元のコードは含まない。
   - Create: Connected（[docs/create-connected.md](docs/create-connected.md)、`src/calc/createconnected/`。#494）：[Create: Connected](https://github.com/hlysine/create_connected) 1.2.2（`868374d`。GNU AGPL v3.0）のソースを読んで、設定の項目名と初期値・ギアボックスの面ごとの向きと速さ・クラッチと電池の動く条件・回転の橋の応力の式・入れ物の口と横置きのタンクの決まり・生データの読み方を書いた。元のコードは含まない。
+  - Create Mechanical Extruder（[docs/create-mechanical-extruder.md](docs/create-mechanical-extruder.md)、`src/calc/createextruder/`・`src/io/modpack/recipes/extruderRecipes.ts`。#494）：[Create Mechanical Extruder](https://github.com/oierbravo/create-mechanical-extruder) 1.6.11（`073408c`。GNU LGPL v3.0）のソースを読んで、設定の項目名と初期値・1 回の動きの時間の式・材料とレシピの選び方・止まる条件・生データの読み方を書いた。元のコードは含まない。
   - Powah（[docs/powah.md](docs/powah.md)、`src/calc/powah/`・`src/io/modpack/recipes/powahRecipes.ts`。#494）：[Powah](https://github.com/Technici4n/Powah) 5.0.11（`b7343d0`。GNU LGPL v3.0）のソースを読んで、設定の項目名と初期値・発電機と原子炉の量の式・冷却材と赤石のもつ量・ケーブルの配り方・ロッドとオーブのつながり方・生データの読み方を書いた。元のコードは含まない。
   - Industrial Foregoing（[docs/industrial-foregoing.md](docs/industrial-foregoing.md)、`src/calc/industrialforegoing/`・`src/io/modpack/recipes/industrialForegoingRecipes.ts`。#494）：[Industrial Foregoing](https://github.com/InnovativeOnlineIndustries/Industrial-Foregoing) 3.5.28（`87708b8`。MIT License、Copyright (c) 2017 Buuz135）と [Titanium](https://github.com/InnovativeOnlineIndustries/Titanium) 3.8.37（`a1a3166`。GNU LGPL v3.0）のソースを読んで、設定の項目名と初期値・機械ごとの材料と時間・燃料の時間と電気の量・範囲と面の決まり・生データの読み方を書いた。元のコードは含まない。本体の食べ物の満腹度・薬の時間・エンチャントの希少度の表を含む。
   - GregTech CEu Modern（[docs/gregtech.md](docs/gregtech.md)、`src/calc/gregtech/`・`src/io/modpack/recipes/gregtechRecipes.ts`。#494）：[GregTech CEu Modern](https://github.com/GregTechCEu/GregTech-Modern) 7.5.3（GNU LGPL v3.0）のソースを読んで、段の電圧・電線の素材ごとの値・電池の容量・燃料の量と時間・蒸気のボイラーの温度と作る量・機械の枠の数・物の重なる数・タグの名前の決まり・電気の受け渡しと機械の動きの決まり・生データの読み方を書いた。元のコードは含まない。レシピは、利用者のゲームが書き出したものを、その場で読む。

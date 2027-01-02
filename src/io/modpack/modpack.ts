@@ -356,7 +356,7 @@ export class Modpack {
     langPacks: readonly LangPack[] = [],
     assetPacks: readonly AssetLocation[] = [],
     vanilla: VanillaLoadResult | null = null,
-    kubejs: (Pick<KubeJsStartup, 'namespaces' | 'blocks'> & Partial<Pick<KubeJsStartup, 'durability'>>) | null = null,
+    kubejs: (Pick<KubeJsStartup, 'namespaces' | 'blocks'> & Partial<Pick<KubeJsStartup, 'durability' | 'foods'>>) | null = null,
     machines: Readonly<Record<string, string>> = {},
     kubejsRecipes:
       | (Pick<KubeJsRecipes, 'recipes' | 'scriptsChangeRecipes'> & Partial<TagFileSet> & Partial<Pick<KubeJsRecipes, 'recipeFiles' | 'itemData'>>)
@@ -432,7 +432,7 @@ export class Modpack {
     const slices = order.minecraft === '1.20.1' && mods.some((m) => m.modId === SLICE_AND_DICE)
     const added = slices ? sliceAndDiceRecipes(loaded, itemTags, vanilla?.configs?.[SLICE_AND_DICE_CONFIG]) : []
     const recipes = [...loaded, ...added]
-    const changes = itemChanges(order.minecraft, new Set(mods.map((m) => m.modId)), vanilla?.configs ?? {}, kubejs?.durability ?? [])
+    const changes = itemChanges(order.minecraft, new Set(mods.map((m) => m.modId)), vanilla?.configs ?? {}, kubejs?.durability ?? [], kubejs?.foods)
     this.worlds = dataPacks?.worlds ?? []
     this.world = dataPacks?.world ?? null
     this.dataPacks = dataPacks?.packs.map((p) => p.id) ?? []

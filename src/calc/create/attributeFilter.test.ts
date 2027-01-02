@@ -75,7 +75,7 @@ describe('属性フィルター：Mod とスクリプトが変えた物（#494�
       ...BOOK,
       order: { minecraft: '1.20.1', kubejs: true, files: null },
       itemData: { enchantments: {}, dataMaps: {} },
-      itemChanges: { compost: { 'minecraft:hanging_roots': null, 'minecraft:rotten_flesh': 0.3 }, durability: ['minecraft:iron_axe'] },
+      itemChanges: { compost: { 'minecraft:hanging_roots': null, 'minecraft:rotten_flesh': 0.3 }, durability: ['minecraft:iron_axe'], foods: false },
     },
   }
 

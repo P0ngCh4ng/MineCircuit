@@ -94,7 +94,7 @@ Industrial Foregoing 3.5.28（Forge 1.20.1）の、電気で動く機械と、�
 | --- | --- | --- |
 | かまど | `IF-MYCELIAL-FURNACE` | かまどで燃える時間、80 FE/t |
 | スライム | `IF-MYCELIAL-SLIMEY` | 牛乳とスライムボール。400 tick、200 FE/t |
-| 食べ物 | `IF-MYCELIAL-CULINARY` | 満腹度 × 160 tick、隠し満腹度の倍率 × 80 FE/t |
+| 食べ物 | `IF-MYCELIAL-CULINARY` | 満腹度 × 160 tick、隠し満腹度の倍率 × 80 FE/t。KubeJS の起動のスクリプトが満腹度を変えていそうなら、本体の値で計算し、仮定に載せる |
 | 薬 | `IF-MYCELIAL-POTION` | 80 + 効果の時間の合計、10 ×（1 + 強さ）の累乗。指数は、飲む薬が 2、投げる薬が 2.5、残る薬が 3 |
 | 解呪 | `IF-MYCELIAL-DISENCHANTMENT` | エンチャントごとの（14 − 希少度の重み）の合計 × 80 tick、（段 ÷ 最大の段）の合計 × 160 FE/t。枠 2 に物が残っていると動かない |
 | エンダー | `IF-MYCELIAL-ENDER` | エンダーパール 1,600 tick・40 FE/t、エンダーアイ 3,200 tick・80 FE/t |
