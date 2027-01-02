@@ -42,7 +42,7 @@ Forge 1.20.1 の Modpack は、47.4 の Forge を使っている（Monifactory �
 1. **1.20.1 Forge の土台**。工業系の Modpack が多い。Create の試験台の違いは 0 にした。
 2. **多くの Modpack に入っている Mod**：Mekanism、Applied Energistics 2、GregTech CEu Modern、Immersive Engineering、Industrial Foregoing、Powah。1.20.1 Forge と 1.21.1 NeoForge の両方に版がある（Modrinth で見た）。Mekanism・Applied Energistics 2・GregTech・Industrial Foregoing・Powah は公開ライセンス。Immersive Engineering は、LICENSE の本文を見てから決める。
    - Applied Energistics 2：15.4.12（Forge 1.20.1）のチャンネルと電力は、計算を作ってゲームと比べた（[ae2.md](ae2.md)）。違い 0。利用者のゲームではまだ。1.21.1 NeoForge はまだ。
-   - Mekanism：電気と、物・気体・液体を作る機械と、液体と気体の管と、物の輸送管と、熱と、誘導マトリクス・ダイナミックタンク・蒸発塔・ボイラーは、計算を作ってゲームと比べた（[mekanism.md](mekanism.md)。2027-01-02）。ほかの組み立てる形は、まだ。
+   - Mekanism：電気と、物・気体・液体を作る機械と、液体と気体の管と、物の輸送管と、熱と、誘導マトリクス・ダイナミックタンク・蒸発塔・ボイラー・蒸気タービン・核分裂炉・核融合炉・SPSは、計算を作ってゲームと比べた（[mekanism.md](mekanism.md)。2027-01-02）。QIO・レーザー・仕分け機などは、まだ。
 3. **1.20.1 Forge の Modpack を 1 つ、最後まで通す**。
 4. **1.21.1 NeoForge**：2 の Mod を使い回す。
 5. **1.19.2・1.18.2・1.16.5 の Forge**。

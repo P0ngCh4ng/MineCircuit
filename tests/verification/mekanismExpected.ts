@@ -40,6 +40,10 @@ export interface MkCheck {
   readonly to: number
   readonly change: number
   readonly within?: number
+  /** この時点に、この位置にあるブロック。terms の代わりに比べる */
+  readonly block?: string
+  readonly at?: number
+  readonly pos?: Vec3
 }
 
 /** 一番上の段のキューブが、比べるときまでに出す量 */
@@ -48,13 +52,13 @@ const ENERGY = 'EnergyContainers[0].stored'
 const count = (slot: number): string => `Items[{Slot:${slot}b}].Item.Count`
 const energy = (k: number, pos: Vec3): MkTerm => ({ k, pos, path: ENERGY })
 
-export const evaluateRig = (bp: Blueprint, values: MkValues, book: RecipeBook | null): MkEvaluation =>
-  evaluateMk(contextOf(bp, values, book))
+export const evaluateRig = (bp: Blueprint, values: MkValues, book: RecipeBook | null, rates: ReadonlyMap<string, number> = new Map()): MkEvaluation =>
+  evaluateMk({ ...contextOf(bp, values, book), rates })
 const contextOf = (bp: Blueprint, values: MkValues, book: RecipeBook | null): DeviceContext => ({ bp, values, book, mode: 'saved', log: new AssumptionLog(), given: new Map(), climate: VOID, height: RIG_HEIGHT })
 
 export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, snapshots: readonly number[] = SNAPSHOTS): readonly MkCheck[] {
   const bp = rig.fixture.toBlueprint()
-  const e = evaluateRig(bp, values, book)
+  const e = evaluateRig(bp, values, book, rig.rates)
   const made: MkCheck[] = []
   if (rig.drain) {
     const at = rig.drain.join()
@@ -69,6 +73,9 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
   }
   if (rig.collects) made.push(thermalCheck(bp, rig.collects, e, values))
   if (rig.shapes) made.push(...shapeChecks(bp, e))
+  if (rig.reactor) made.push(...reactorChecks(rig.reactor, e))
+  if (rig.sps) made.push(...spsChecks(rig.sps, e, values))
+  if (rig.water) made.push(waterCheck(rig.water, e, values))
   if (rig.items) made.push(...itemChecks(bp, e))
   if (rig.flows) {
     const runs = e.devices.flatMap((d) => (d.id === 'isotopic_centrifuge' ? [d] : []))
@@ -89,7 +96,7 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
     if (!runs && (d.paused || supply === 'unreachable' || supply === 'noSource')) made.push(...workChecks(d, false, last))
     if (runs) made.push(...workChecks(d, true, last), ...chemicalChecks(d, chemical, last))
   }
-  if (rig.sink) made.push(sinkCheck(rig.sink, e))
+  if (rig.sink) made.push(rig.boils ? boiled(sinkCheck(rig.sink, e), e.turbines[0]!.fed) : sinkCheck(rig.sink, e))
   if (rig.stores) {
     // 電気を受ける面につないだ機械は、いっぱいまでたまる
     const d = e.devices.find((x) => x.pos.join() === rig.stores!.join())!
@@ -286,6 +293,9 @@ function fluxChecks(d: MkDevice, e: MkEvaluation, data: RawNbt | null, snapshots
   return made
 }
 
+/** ほかの蒸気はないので、届かなければ動かない */
+const boiled = (c: MkCheck, fed: boolean): MkCheck => (fed ? { ...c, within: c.change / 100 } : { ...c, change: 0 })
+
 /** 1 つの受け手に流れ込む量 */
 function sinkCheck(pos: Vec3, e: MkEvaluation): MkCheck {
   const i = e.devices.findIndex((d) => d.pos.join() === pos.join())
@@ -309,7 +319,7 @@ function thermalCheck(bp: Blueprint, pos: Vec3, e: MkEvaluation, values: MkValue
       t += gain - values.get('general.thermal_evaporation.heatDissipation') * Math.sqrt(Math.max(0, t - ambient))
       const speed = ((Math.min(3000, t) - 300) * values.get('general.thermal_evaporation.tempMultiplier') * height) / 18
       made += towerRuns(speed)
-    } else if (boiler?.outlet) {
+    } else if (boiler && boiler.outlets.length > 0) {
       const capacity = 50 * boiler.walls.length
       t += (boiler.heat + pending) / capacity - (t - ambient) / 110_001
       const most = Math.min((t - 373.15) * capacity * values.get('general.boilerWaterConductivity'), values.get('general.superheatingHeatTransfer') * boiler.elements)
@@ -324,6 +334,55 @@ function thermalCheck(bp: Blueprint, pos: Vec3, e: MkEvaluation, values: MkValue
   const late = (n: number): number => seen[SNAPSHOTS[3] - n]! - seen[SNAPSHOTS[2] - n]!
   const wait = tower?.solars ? 40 : 14
   return { name: 'できた量', terms: [{ k: 1, pos, path: bp.get(pos)!.id.path.endsWith('fluid_tank') ? 'FluidTanks[0].stored.Amount' : 'GasTanks[0].stored.amount' }], from: 2, to: 3, change: (late(4) + late(wait)) / 2, within: Math.abs(late(4) - late(wait)) / 2 + 3 * (seen[SNAPSHOTS[3]]! - seen[SNAPSHOTS[3] - 1]!) }
+}
+
+/** 炉から出たもの。廃棄物の樽では、20 tick に 1 mB が消える。組み上がらなければ、何も出ない */
+function reactorChecks({ coolant, waste, steam, power, lamp }: NonNullable<MkRig['reactor']>, e: MkEvaluation): MkCheck[] {
+  const [fission] = e.fissions
+  const [fusion] = e.fusions
+  const gas = (name: string, pos: Vec3, perTick: number, [from, to] = [2, 3], within = 0.005): MkCheck => {
+    const change = perTick * (SNAPSHOTS[to]! - SNAPSHOTS[from]!)
+    return { name, terms: [{ k: 1, pos, path: 'GasTanks[0].stored.amount' }], from, to, change, within: 1 + change * within }
+  }
+  return [
+    ...(coolant ? [gas('熱くなった冷却材', coolant, fission?.coolant ?? 0)] : []),
+    ...(waste ? [gas('廃棄物', waste, fission ? fission.rate - 0.05 : 0)] : []),
+    ...(steam && !fusion ? [gas('ボイラーの蒸気', steam, e.thermal.boilers[0]?.rate ?? 0)] : []),
+    // タンクかキューブがいっぱいになる前の、始めの 40 tick
+    ...(steam && fusion && fusion.steam * SNAPSHOTS[1] < 8_000_000 ? [gas('核融合炉の蒸気', steam, fusion.steam, [0, 1], 0.02)] : []),
+    ...(power ? [{ name: '核融合炉の電気', terms: [energy(1, power)], from: 0, to: 1, change: fusion?.outlets.length && fusion.device.doors!.some((d) => d.eject.includes('east')) ? fusion.device.make * (SNAPSHOTS[1] - SNAPSHOTS[0]) : 0, within: (fusion?.device.make ?? 0) * 0.5 }] : []),
+    ...(lamp ? [{ name: '壊れ始める温度', terms: [], to: 3, change: 0, block: `minecraft:redstone_lamp[lit=${fission!.temperature >= 1200}]`, at: 3, pos: lamp }] : []),
+  ]
+}
+
+/** 減ったポロニウムと、できた反物質 */
+function spsChecks({ from, to }: NonNullable<MkRig['sps']>, e: MkEvaluation, values: MkValues): MkCheck[] {
+  const [power = 0] = e.sps.values()
+  const used = (power / values.get('general.sps.energyPerInput')) * (SNAPSHOTS[3] - SNAPSHOTS[2])
+  const at = (pos: Vec3): MkTerm[] => [{ k: 1, pos, path: 'GasTanks[0].stored.amount' }]
+  return [
+    { name: '減ったポロニウム', terms: at(from), from: 2, to: 3, change: -used, within: 2 },
+    { name: 'できた反物質', terms: at(to), from: 2, to: 3, change: used / values.get('general.sps.inputPerAntimatter'), within: 1 },
+  ]
+}
+
+/** 決まった量の蒸気を 1 tick ずつ使って、戻る水を数える */
+function waterCheck(tanks: readonly Vec3[], e: MkEvaluation, values: MkValues): MkCheck {
+  let [stock, inside, water] = [e.pipes.stores.find((s) => s.content?.kind === 'gas')!.content!.amount, 0, 0]
+  const [turbine] = e.turbines
+  const seen: number[] = []
+  for (let tick = 0; tick <= SNAPSHOTS[3]; tick++) {
+    if (turbine) {
+      const into = Math.min(stock, turbine.steam - inside, values.get('tier.chemical_tanks.ultimateOutput'))
+      ;[stock, inside] = [stock - into, inside + into]
+      const used = Math.floor((Math.min(inside, turbine.most) * inside) / turbine.steam)
+      inside -= used
+      water += Math.min(used, turbine.condensed)
+    }
+    seen.push(water)
+  }
+  const late = (n: number): number => seen[SNAPSHOTS[3] - n]!
+  return { name: '戻った水', terms: tanks.map((pos) => ({ k: 1, pos, path: 'FluidTanks[0].stored.Amount' })), to: 3, change: late(8), within: late(0) - late(16) }
 }
 
 /** 誘導マトリクスのセルにたまる電気と、タンクから入れ物へ出た残り。組み上がらなければ、どちらも変わらない */

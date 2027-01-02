@@ -1435,6 +1435,8 @@
           "item-sides",
           "shapes",
           "thermal",
+          "turbine",
+          "reactor",
           "pipes-fast",
           "random",
           "states",

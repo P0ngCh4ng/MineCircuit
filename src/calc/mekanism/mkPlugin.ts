@@ -22,12 +22,16 @@ import { TRANSPORTER } from './mkItems'
 import { itemAssumptions, itemIssues, itemProbes, itemSummary, sentValues } from './mkItemReport'
 import { heatAssumptions, heatIssues, heatProbes, heatSummary, heatValues } from './mkHeatReport'
 import { thermalAssumptions, thermalIssues, thermalProbes } from './mkThermal'
+import { turbineAssumptions, turbineIssues, turbineValues } from './mkTurbine'
+import { fissionAssumptions, fissionIssues, fissionProbes } from './mkFission'
+import { fusionAssumptions, fusionIssues, fusionValues, spsValues } from './mkFusion'
 import { PIPE, STORE } from './mkPipes'
 import { evaluateMk, type MkEvaluation, type MkNetwork, type Supply } from './mkPower'
 import { loadMkValues, type MkValues } from './mkValues'
 
 export const MK_PLUGIN_ID = 'mekanism-power'
 export const MK_ITEMS_PORT = 'mekanism-items'
+export const MK_RATE_PORT = 'mekanism-reactor-rate'
 
 export function mekanismPlugin(): CalcPlugin {
   return {
@@ -43,6 +47,12 @@ export function mekanismPlugin(): CalcPlugin {
           { key: 'extra', label: '2つ目の材料か、気体・注入物になる物' },
         ],
         description: 'Mekanism の機械の入力の枠に、この物が 64 個ずつあるとみなして計算します。工場では、全部の入力の枠に入れます。設計図に入っている物は使いません。',
+      },
+      {
+        kind: MK_RATE_PORT,
+        label: '原子炉の燃料の速さ（Mekanism）',
+        params: [{ key: 'rate', label: '速さ', unit: 'mB/t', defaultValue: 2, min: 0 }],
+        description: '核分裂炉か核融合炉の壁のブロックに付けます。ゲームの画面で設定する、燃料を燃やす速さ（核融合炉では、入れる速さ）です。',
       },
     ],
     supports: (bp) => [...bp.namespaces].some(isMekanism) && hasPowerBlock(bp),
@@ -66,7 +76,7 @@ export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<Calc
   const values = await loadMkValues(ctx.pack)
   for (const note of values.notes) log.add(note)
   const book = (await ctx.pack?.recipeBook?.()) ?? null
-  const evaluation = evaluateMk({ bp, values, book, mode: ctx.mode ?? 'saved', log, given: givenItems(ctx), climate: PLAINS, height: DEFAULT_HEIGHT })
+  const evaluation = evaluateMk({ bp, values, book, mode: ctx.mode ?? 'saved', log, given: givenItems(ctx), rates: new Map(ctx.ports.flatMap((p) => (p.kind === MK_RATE_PORT ? [[p.pos.join(), p.params.rate ?? 0] as const] : []))), climate: PLAINS, height: DEFAULT_HEIGHT })
   for (const d of evaluation.devices) {
     const found = d.process?.found
     if (found?.problems.includes('noBook')) log.add(NO_BOOK)
@@ -82,12 +92,15 @@ export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<Calc
   heatAssumptions(evaluation.heat, log)
   itemAssumptions(evaluation, log)
   thermalAssumptions(evaluation.thermal, log)
+  turbineAssumptions(evaluation.turbines, log)
+  fissionAssumptions(evaluation.fissions, log)
+  fusionAssumptions(evaluation.fusions, log)
   const networks = evaluation.networks.filter((n) => n.devices.length > 0)
   return {
     summary: [...summarize(networks, values.source), ...pipeSummary(evaluation.pipes, values.source), ...heatSummary(evaluation.heat, values.source), ...itemSummary(evaluation.items, values.source)],
-    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation)), ...pipeIssues(evaluation.pipes), ...heatIssues(evaluation.heat), ...itemIssues(evaluation.items), ...shapeIssues(evaluation.shapes), ...thermalIssues(evaluation.thermal)],
+    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation)), ...pipeIssues(evaluation.pipes), ...heatIssues(evaluation.heat), ...itemIssues(evaluation.items), ...shapeIssues(evaluation.shapes), ...thermalIssues(evaluation.thermal), ...turbineIssues(evaluation.turbines), ...fissionIssues(evaluation.fissions), ...fusionIssues(evaluation.fusions, evaluation.shapes.sps)],
     assumptions: log.list(),
-    probes: [...probes(evaluation, networks, values), ...pipeProbes(evaluation.pipes, networks.length, values.source), ...storeProbes(evaluation.pipes, values.source), ...shapeProbes(evaluation.shapes, values.source), ...thermalProbes(evaluation.thermal, book, values.source), ...heatProbes(evaluation.heat, networks.length + evaluation.pipes.nets.length, values.source), ...itemProbes(evaluation, networks.length + evaluation.pipes.nets.length + evaluation.heat.groups.length, values)],
+    probes: [...probes(evaluation, networks, values), ...pipeProbes(evaluation.pipes, networks.length, values.source), ...storeProbes(evaluation.pipes, values.source), ...shapeProbes(evaluation.shapes, values.source), ...thermalProbes(evaluation.thermal, book, values.source), ...fissionProbes(evaluation.fissions, values.source), ...heatProbes(evaluation.heat, networks.length + evaluation.pipes.nets.length, values.source), ...itemProbes(evaluation, networks.length + evaluation.pipes.nets.length + evaluation.heat.groups.length, values)],
   }
 }
 
@@ -172,9 +185,9 @@ const SUPPLY_TEXT: Readonly<Record<Supply, string>> = {
   noSource: '出どころがない',
 }
 
-function probes({ supply, pipes, heat, items, shapes }: MkEvaluation, networks: readonly MkNetwork[], values: MkValues): CalcProbe[] {
+function probes({ supply, pipes, heat, items, shapes, turbines, fusions, sps }: MkEvaluation, networks: readonly MkNetwork[], values: MkValues): CalcProbe[] {
   return networks.flatMap((n, network) => [
-    ...n.devices.map((d): CalcProbe => ({ pos: d.pos, network, values: [...deviceValues(d, supply.get(d), values.source), ...feedValues(pipes, d, values.source), ...heatValues(heat, d.pos, values.source), ...sentValues(items, d.pos, values.source), ...matrixValues(shapes, d)] })),
+    ...n.devices.map((d): CalcProbe => ({ pos: d.pos, network, values: [...deviceValues(d, supply.get(d), values.source), ...feedValues(pipes, d, values.source), ...heatValues(heat, d.pos, values.source), ...sentValues(items, d.pos, values.source), ...matrixValues(shapes, d), ...turbineValues(turbines, d, values.source), ...fusionValues(fusions, d, values.source), ...spsValues(sps, shapes.sps, d, values)] })),
     ...n.cables.flatMap((c) => c.cells.map((pos): CalcProbe => ({ pos, network, values: [{ label: '網に流れる上限', value: resolved(rate(c.capacity), values.source) }] }))),
   ])
 }
@@ -182,6 +195,7 @@ function probes({ supply, pipes, heat, items, shapes }: MkEvaluation, networks: 
 function deviceValues(d: MkDevice, supply: Supply | undefined, source: Provenance): CalcSummaryItem[] {
   const list: CalcSummaryItem[] = []
   const add = (label: string, value: string, from: Provenance = source, note?: string): void => void list.push({ label, value: resolved(value, from, note) })
+  if (d.id === 'sps') return []
   if (d.kind === 'generator') add('発電', rate(d.make))
   if (d.use > 0) add('使用', rate(d.use))
   else if (d.unknownUse > 0) add(d.more ? '使用（設定・距離・レシピで、さらに増える）' : '使用（動いているとき）', rate(d.unknownUse))
