@@ -1,5 +1,5 @@
 // GregTech の試験台（docs/gregtech.md「ゲームと比べる」）。
-import { gtBlockOf, MACHINES, GENERATORS, TIERS, voltageOf, type MachineSpec } from '../../../src/calc/gregtech/gtBlocks'
+import { gtBlockOf, MACHINES, GENERATORS, STEAM_MACHINES, TIERS, voltageOf, type MachineSpec } from '../../../src/calc/gregtech/gtBlocks'
 import { fluidOfTag, itemsOfTag } from '../../../src/calc/gregtech/gtItems'
 import { DIRECTIONS, type Direction } from '../../../src/domain/direction'
 import { nbt } from '../../../src/domain/nbt'
@@ -92,6 +92,17 @@ export const TEST_RECIPES: readonly { readonly id: string; readonly json: object
       outputs: { item: ['stone_button', 'lever', 'tripwire_hook', 'bell'].map((n) => sized(`minecraft:${n}`)) },
     },
   },
+  // 蒸気の機械で動かす。材料は減らず、1 回でレバーが 1 個できる
+  ...([['lv', 30, 40], ['ulv', 4, 100], ['two', { voltage: 30, amperage: 2 }, 40], ['full', 32, 40], ['quick', 7, 13], ['long', 2, 900]] as const).map(([name, eu, duration]) => ({
+    id: `rigs:steam_${name}`,
+    json: {
+      type: 'gtceu:forge_hammer',
+      duration,
+      tickInputs: { eu: [{ content: eu }] },
+      inputs: { item: [{ ...sized(COUNTERS[name]), chance: 0 }] },
+      outputs: { item: [sized('minecraft:lever')] },
+    },
+  })),
   // 重なる数の少ない物ができるレシピ（GT-STACK）
   ...STACKING.map(({ machine, item }) => ({
     id: `rigs:${machine}`,
@@ -113,6 +124,9 @@ export const TEST_RECIPES: readonly { readonly id: string; readonly json: object
 export const TEST_BOOK: RecipeBook = {
   recipes: [
     ...TEST_RECIPES.map(({ id, json }) => readRecipe(id, json)!),
+    // ゲームが持つ、ボイラーの燃料
+    readRecipe('gtceu:steam_boiler/minecraft_coal', { type: 'gtceu:steam_boiler', duration: 1600, inputs: { item: [sized('minecraft:coal')] } })!,
+    readRecipe('gtceu:steam_boiler/minecraft_lava', { type: 'gtceu:steam_boiler', duration: 900, inputs: { fluid: [{ content: { amount: 100, value: [{ tag: 'forge:lava' }] } }] } })!,
     readRecipe('minecraft:smooth_stone', { type: 'minecraft:smelting', ingredient: { item: 'minecraft:stone' }, result: 'minecraft:smooth_stone', cookingtime: 200 })!,
   ],
   scriptsChangeRecipes: false,
@@ -456,6 +470,70 @@ export function outputRigs(): GtRig[] {
   ]
 }
 
+const P = ['lp', 'hp'] as const
+/** 置いた直後は、空の明るさがまだ変わっていない。その間に冷え始めないようにする */
+const COOLING = { timeBeforeCoolingDown: nbt.int(48) }
+
+/** 蒸気のボイラーと機械 */
+export function steamRigs(): GtRig[] {
+  const rigs: GtRig[] = []
+  const add = (...args: Parameters<typeof rig>): void => void rigs.push(rig(...args))
+  const hammer = (b: GtBuild, pos: Vec3, p: string, name: keyof typeof COUNTERS, steam: number, o: Parameters<GtBuild['steam']>[4] = {}): GtBuild =>
+    b.steam(pos, `${p}_steam_forge_hammer`, [1, 1, 0, 0], steam, { items: [[COUNTERS[name]]], ...o })
+  const FUELS = { solid: { fuel: ['minecraft:coal', 64] }, liquid: { liquid: ['minecraft:lava', 16_000] }, solar: {} } as const
+  const RUN = ['GT-STEAM-RUN', 'GT-STEAM-SLOTS']
+  for (const p of P) {
+    for (const name of ['lv', 'ulv', 'two', 'full', 'quick', 'long'] as const) for (const steam of [16_000, 1000, 20]) add(`steam-${p}-${name}-${steam}`, RUN, (b) => hammer(b, [0, 0, 0], p, name, steam))
+    add(`steam-${p}-furnace`, RUN, (b) => b.steam([0, 0, 0], `${p}_steam_furnace`, [1, 1, 0, 0], 16_000, { items: [['minecraft:stone', 64]] }))
+    add(`steam-${p}-macerator`, RUN, (b) => b.steam([0, 0, 0], `${p}_steam_macerator`, [1, 4, 0, 0], 16_000, { items: [['minecraft:warped_button', 64]] }))
+    add(`steam-${p}-compressor`, RUN, (b) => b.steam([0, 0, 0], `${p}_steam_compressor`, [1, 1, 0, 0], 16_000, { items: [['minecraft:warped_button', 64]] }))
+    const vent = (id: string, block: string | null, o: Parameters<GtBuild['steam']>[4] = {}, props: Record<string, string> = {}): void =>
+      add(`vent-${p}-${id}`, ['GT-STEAM-VENT'], (b) => {
+        hammer(b, [1, 1, 1], p, 'quick', 16_000, o)
+        const front = firstSide([1, 1, 1], o.vent ?? 'south')
+        // 支えがないと落ちるブロックがある。下に石を置く
+        if (block && /carpet|sign|snow$|torch/.test(block)) b.other([front[0], front[1] - 1, front[2]], 'minecraft:stone')
+        if (block) b.other(front, block, props)
+      })
+    vent('free', null)
+    vent('stone', 'minecraft:stone')
+    vent('stone-needs', 'minecraft:stone', { venting: true })
+    vent('free-needs', null, { venting: true })
+    vent('stone-side', 'minecraft:stone', { vent: 'up' })
+    vent('slab', 'minecraft:stone_slab', {}, { type: 'bottom', waterlogged: 'false' })
+    vent('snow', 'minecraft:snow_block')
+    for (const d of DIRECTIONS) vent(`bars-${d}`, 'minecraft:iron_bars', { vent: d, facing: d === 'north' ? 'south' : 'north' }, { north: 'false', south: 'false', east: 'false', west: 'false', waterlogged: 'false' })
+    vent('carpet', 'minecraft:white_carpet')
+    vent('water-sign', 'minecraft:oak_sign', {}, { rotation: '0', waterlogged: 'false' })
+    vent('layer', 'minecraft:snow', {}, { layers: '3' })
+    vent('glass', 'minecraft:glass')
+    vent('torch', 'minecraft:torch')
+    vent('ladder', 'minecraft:iron_bars', {}, { north: 'false', south: 'false', east: 'false', west: 'false', waterlogged: 'false' })
+    add(`vent-${p}-cable`, ['GT-STEAM-VENT'], (b) => hammer(b.cable([1, 1, 2]), [1, 1, 1], p, 'quick', 16_000))
+    add(`vent-${p}-machine`, ['GT-STEAM-VENT'], (b) => hammer(b.device([1, 1, 2], 'lv_machine_hull', { facing: 'north' }), [1, 1, 1], p, 'quick', 16_000))
+    for (const fuel of ['solid', 'liquid', 'solar'] as const) {
+      const id = `${p}_steam_${fuel}_boiler`
+      const top = p === 'hp' ? 1000 : 500
+      const more = FUELS[fuel] as Parameters<GtBuild['boiler']>[2]
+      const boil = (name: string, rules: readonly string[], o: Parameters<GtBuild['boiler']>[2] = {}): void => add(`boiler-${id}-${name}`, rules, (b) => b.boiler([0, 0, 0], id, { water: 16_000, ...more, ...o }))
+      for (const t of [0, 90, 99, 250, top - 3, top]) boil(`heat-${t}`, ['GT-BOILER-HEAT', 'GT-BOILER-OUTPUT', ...(fuel === 'solar' ? ['GT-BOILER-SOLAR'] : ['GT-BOILER-FUEL'])], { temperature: t })
+      boil('full', ['GT-BOILER-OUTPUT'], { temperature: top, steam: 15_900 })
+      boil('dry', ['GT-BOILER-OUTPUT'], { temperature: top, water: 30 })
+      if (fuel !== 'solar') boil('cold', ['GT-BOILER-HEAT'], { temperature: 300, fuel: undefined, liquid: undefined })
+      else add(`boiler-${id}-roof`, ['GT-BOILER-SOLAR'], (b) => b.boiler([0, 0, 0], id, { water: 16_000, temperature: 300, data: COOLING }).other([0, 3, 0], 'minecraft:stone'))
+      if (fuel === 'solar') {
+        add(`boiler-${id}-glass`, ['GT-BOILER-SOLAR'], (b) => b.boiler([0, 0, 0], id, { water: 16_000, temperature: 300 }).other([0, 3, 0], 'minecraft:glass'))
+        add(`boiler-${id}-cable`, ['GT-BOILER-SOLAR'], (b) => b.boiler([0, 0, 0], id, { water: 16_000, temperature: 300 }).cable([0, 3, 0]))
+        add(`boiler-${id}-leaves`, ['GT-BOILER-SOLAR'], (b) => b.boiler([0, 0, 0], id, { water: 16_000, temperature: 300, data: COOLING }).other([0, 3, 0], 'minecraft:oak_leaves', { distance: '7', persistent: 'true', waterlogged: 'false' }))
+      }
+      // 6 面に機械を置き、蒸気の出る面を調べる
+      for (const d of DIRECTIONS) add(`export-${id}-${d}`, ['GT-BOILER-EXPORT'], (b) => hammer(b.boiler([2, 2, 2], id, { water: 16_000, temperature: top, facing: 'east', ...more, ...(fuel === 'solar' && d === 'up' ? { data: COOLING } : {}) }), firstSide([2, 2, 2], d), p, 'quick', 0, { facing: 'north', vent: d === 'up' || d === 'down' ? 'south' : d }))
+      for (const name of ['lv', 'long'] as const) add(`supply-${id}-${name}`, ['GT-BOILER-EXPORT', 'GT-STEAM-RUN'], (b) => hammer(b.boiler([1, 0, 0], id, { water: 16_000, temperature: top, facing: 'north', ...more }), [2, 0, 0], p, name, 0))
+    }
+  }
+  return rigs
+}
+
 /** 決まった種で作る、いろいろなつなぎ方 */
 export function randomRigs(count: number): GtRig[] {
   let seed = 7
@@ -561,6 +639,10 @@ export function stateRigs(): GtRig[] {
         case 'diode':
         case 'hull':
           return [state(facing, (b) => taker(b.device(at, path, { facing, data: block.kind === 'diode' ? { amp_mode: nbt.int(2), workingEnabled: nbt.byte(1) } : {} }), facing, block.tier).creative(firstSide(at, others[block.tier % 5]!), volts, 3))]
+        case 'steam':
+          return [state(facing, (b) => b.steam(at, path, block.spec.slots, 16_000, { facing, items: [[block.name === 'furnace' ? 'minecraft:stone' : madeOf('polished_blackstone'), 64]] }))]
+        case 'boiler':
+          return [state(facing, (b) => b.boiler(at, path, { facing, water: 16_000, temperature: 400, ...(block.fuel === 'solid' ? { fuel: ['minecraft:coal', 64] as const } : block.fuel === 'liquid' ? { liquid: ['minecraft:lava', 16_000] as const } : {}) }))]
         case 'transformer':
           return [false, true].map((up) =>
             state(`${facing}-${up ? 'up' : 'down'}`, (b) => {
@@ -571,6 +653,21 @@ export function stateRigs(): GtRig[] {
             }),
           )
       }
+    })
+  })
+}
+
+/** 蒸気の機械の、全部の種類のレシピから、少しずつ（GT-STEAM-SLOTS） */
+export function steamRecipeRigs(book: RecipeBook, each: number): GtRig[] {
+  return Object.entries(STEAM_MACHINES).flatMap(([name, spec]) => {
+    const list = book.recipes
+      .filter((r) => r.type === spec.recipe && !r.tiered?.conditions && r.duration <= 300 && (r.tiered?.use ?? 4) <= 128 && !r.tiered?.inputs.some((i) => i.chance || i.circuit !== undefined) && !r.results.some(({ item }) => /_lamp$|^gtceu:turbine_rotor$/.test(item)))
+      .sort((a, b) => (a.id < b.id ? -1 : 1))
+    const step = Math.max(1, Math.floor(list.length / each))
+    return list.filter((_, i) => i % step === 0).flatMap((r, i) => {
+      const items = (r.tiered?.inputs ?? [{ items: r.items, tags: r.tags, count: 1 }]).map((x): GtItem => [x.items[0] ?? itemsOfTag(book, x.tags[0]!)[0] ?? '', Math.min(64, x.count * 2)])
+      if (items.some(([id]) => id === '')) return []
+      return P.map((p) => rig(`recipe-${p}-${name}-${i}`, ['GT-STEAM-RUN', 'GT-STEAM-SLOTS', 'GT-RECIPE-PICK'], (b) => b.steam([0, 0, 0], `${p}_steam_${name}`, spec.slots, 16_000, { items })))
     })
   })
 }

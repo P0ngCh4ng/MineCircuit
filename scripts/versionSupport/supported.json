@@ -1575,7 +1575,9 @@
           "random",
           "plants",
           "states",
-          "recipes"
+          "recipes",
+          "steam",
+          "steam-recipes"
         ]
       }
     }

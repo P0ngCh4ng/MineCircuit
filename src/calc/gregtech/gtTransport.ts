@@ -30,7 +30,9 @@ function portOf(state: BlockState): ModPort | null {
   const unhandled = STORES.test(path) ? {} : { unhandled: UNHANDLED }
   if (CHEST.test(path)) return { items: true, unhandled: UNHANDLED }
   if (TANK.test(path)) return { fluids: DIRECTIONS.filter((d) => d !== state.properties.facing) }
-  const kind = gtBlockOf(state.id)?.kind
+  const block = gtBlockOf(state.id)
+  // 蒸気の機械の口は、名前の決まりで下の表に入る
+  const kind = block?.kind === 'steam' || block?.kind === 'boiler' ? undefined : block?.kind
   if (kind === 'machine' || kind === 'generator') return { items: true, fluids: true, unhandled: UNHANDLED }
   if (NONE.test(path) || kind) return null
   if (ITEMS.test(path)) return { items: true, ...unhandled }
@@ -47,7 +49,7 @@ export const GREGTECH_UNCALCULATED: UncalculatedTable = {
   blocks: [
     { names: /^(tiny|small|normal|large|huge|quadruple|nonuple)_duct_pipe$|^(normal)_(laser|optical)_pipe$/, reason: '気体の排出・レーザー・計算のデータを運ぶ管' },
     { names: /_(fluid|item)_pipe$|^long_distance_/, reason: '液体と物の管の流れる量' },
-    { names: /^[lh]p_steam_/, reason: '蒸気のボイラーと、蒸気で動く機械の速さ' },
+    { names: /^[lh]p_steam_miner$/, reason: '蒸気の採掘機の、仕事の速さと使う蒸気' },
     { names: /_energy_converter$/, reason: 'FE と EU を変える機械' },
     { names: /_(block_breaker|fisher|item_collector|miner|bedrock_ore_miner|fluid_drilling_rig|world_accelerator|pump)$/, reason: 'この機械の仕事の速さと、使う電気' },
     { names: /_super_(chest|tank)$|_quantum_(chest|tank)$|_buffer$|^creative_(chest|tank)$/, reason: '自動の搬出で、隣へ物と液体を出す動き' },

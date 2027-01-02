@@ -48,5 +48,13 @@ export const GREGTECH_RULES: Readonly<Record<string, Rule>> = {
   'GT-RECIPE-RUN': compared(LOGIC),
   'GT-RECIPE-WAIT': compared(LOGIC),
   'GT-CHARGER-SLOT': compared('api/machine/SimpleTieredMachine.java・common/item/ の電池'),
+  'GT-BOILER-HEAT': compared('common/machine/steam/SteamBoilerMachine.java'),
+  'GT-BOILER-OUTPUT': compared('common/machine/steam/SteamBoilerMachine.java・config/ConfigHolder.java（steamOutput）'),
+  'GT-BOILER-EXPORT': compared('common/machine/steam/SteamBoilerMachine.java（autoOutput）'),
+  'GT-BOILER-FUEL': compared('data/recipe/misc/FuelRecipes.java（STEAM_BOILER_RECIPES）'),
+  'GT-BOILER-SOLAR': compared('common/machine/steam/SteamSolarBoiler.java'),
+  'GT-STEAM-RUN': compared('api/machine/steam/SimpleSteamMachine.java'),
+  'GT-STEAM-VENT': compared('api/machine/feature/IExhaustVentMachine.java'),
+  'GT-STEAM-SLOTS': compared('common/data/GTMachines.java（registerSimpleSteamMachines）'),
   'GT-PORTS': compared('（blockDump.mjs でゲームに聞いた面と、modBlocks.test.ts で比べる）'),
 }
