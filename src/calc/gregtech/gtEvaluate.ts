@@ -2,18 +2,19 @@
 
 import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
-import { DIRECTIONS, oppositeDirection, type Direction } from '../../domain/direction'
+import { DIRECTIONS, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { RecipeBook } from '../../io/modpack/recipes'
 import type { AssumptionLog } from '../assumptionLog'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import type { Provenance } from '../provenance'
-import { gtBlockOf, voltageOf, type GtBlock } from './gtBlocks'
+import { gtBlockOf, voltageOf, type GtBlock, type MachineSpec, type SteamBlock } from './gtBlocks'
 import { batteryOf, readFluids, readStacks } from './gtItems'
 import { cableNode, neighbor, posKey, COLD, type CableNode } from './gtNet'
-import { fuelOf, overclock, pickRecipe, tiedOutput, type Fuel, type GtRecipe } from './gtRecipes'
+import { boilerFuelOf, fuelOf, overclock, pickRecipe, tiedOutput, type BoilerBurn, type Fuel, type GtRecipe } from './gtRecipes'
 import { Buffer, Converter, Creative, Device, Generator, GtWorld, Machine } from './gtSim'
+import { Boiler, boilerSpec, SteamMachine, steamWork } from './gtSteam'
 
 /** 仮の入出力で決めた、機械の使う電気（EU/t） */
 export type GivenLoads = ReadonlyMap<string, number>
@@ -40,7 +41,11 @@ export interface GtDevice {
   /** 発電機だけが持つ。燃料が分からなければ null */
   readonly fuel?: { readonly fluid: string; readonly use: Fuel } | null
   /** 発電機の、止まっている理由 */
-  readonly stopped?: 'suspended' | 'badFuel'
+  readonly stopped?: 'suspended' | 'badFuel' | 'noSky'
+  /** ボイラーだけが持つ。中の燃料が分からなければ null */
+  readonly burn?: BoilerBurn | null
+  /** 蒸気の機械だけが持つ。排気の面がふさがっている */
+  readonly ventBlocked?: boolean
   /** 調べ始めの電池の中身 */
   charge: number
 }
@@ -73,12 +78,20 @@ export interface GtContext {
   readonly book: RecipeBook | null
   readonly log: AssumptionLog
   readonly loads: GivenLoads
+  /** 蒸気のボイラーが、いちばん熱くなったあとを見る。水と燃料は来続けるとみなす */
+  readonly steady?: boolean
+  /** ボイラーの数える tick の始まり。ゲームでは決まっていないので、試験台で全部を試す */
+  readonly clock?: number
 }
 
 const NO_CONNECTIONS = 'つながりの生データのない電線は、隣の電線と機械の全部につながるとみなした。ゲームで生データのない電線を置くと、どこにもつながらない'
 const COVERS = 'カバーの動き（機械を止める・電気を作るなど）は数えていない'
 const FUELED = '燃料の入っていない発電機に、燃料が足りるだけ来るとみなした'
 const FED = '機械の中の材料が、使う速さで来続けるとみなした'
+const BOILED = '蒸気のボイラーは、水と燃料が来続けて、いちばん熱くなったあとの量で計算した。作る蒸気の量は、GregTech の初めの設定の値'
+const SUNNY = '太陽光のボイラーは、晴れた昼が続いて、いちばん熱くなったあとの量で計算した。夜と雨の間は冷える'
+const STEAM_AWAY = 'ボイラーから、蒸気の機械のほかのブロック（パイプ・タービンなど）に流れる蒸気は数えていない'
+const STEAMED = '隣にボイラーのない蒸気の機械は、蒸気が足りるとみなした。パイプで届く量は計算しない'
 const SCRUBBER = '空気清浄機は、ワールドの空気の汚れで動くので、止まっているとみなした'
 const OUTSIDE = 'ほかの Mod のブロックと、まだ計算しない GregTech のブロック（組み立てる機械の電気の口など）に流れる電気は数えていない'
 
@@ -106,12 +119,14 @@ function savedRecipe(logic: RawNbt | null, book: RecipeBook | null): GtRecipe | 
 
 const IDLE: Job = { recipe: null, problem: null, empty: true, source: 'blueprint', others: 0 }
 
-function noteTied(block: Extract<GtBlock, { kind: 'machine' }>, recipe: GtRecipe, pos: Vec3, log: AssumptionLog): void {
+type Worker = { readonly name: string; readonly tier: number; readonly spec: MachineSpec }
+
+function noteTied(block: Worker, recipe: GtRecipe, pos: Vec3, log: AssumptionLog): void {
   const tied = tiedOutput(block.name, block.tier, recipe)
   if (tied) log.add(`この段の粉砕機は、できる物の一部だけを出す。量の同じ ${tied} が代わりに出ることがある。どちらが出るかは、ゲームの起動ごとに変わりうる`, pos)
 }
 
-function jobOf(block: Extract<GtBlock, { kind: 'machine' }>, pos: Vec3, data: RawNbt | null, { book, loads, log }: GtContext): Job {
+function jobOf(block: Worker, pos: Vec3, data: RawNbt | null, { book, loads, log }: GtContext): Job {
   const load = loads.get(posKey(pos))
   if (load !== undefined) {
     return { ...IDLE, empty: false, source: 'virtual', recipe: { id: '', duration: 200, voltage: load, amps: 1, outputs: [], fluidsOut: [], conditions: [] } }
@@ -167,6 +182,62 @@ function generatorOf(block: Extract<GtBlock, { kind: 'generator' }>, pos: Vec3, 
   return { pos, block, device, fuel: fluid && use ? { fluid: fluid.id, use } : null, ...(stopped ? { stopped } : {}), charge: 0 }
 }
 
+/** 光が通り、上にあっても空が見えるもの */
+const CLEAR = /(^|_)(glass|glass_pane|barrier|light)$|_(cable|wire|pipe)$/
+/** 当たり判定がなく、排気の面の前にあってもふさがないもの。雪は、排気で壊れる（GT-STEAM-VENT） */
+const OPEN = /(^|_)(snow|snow_block|water|lava|torch|rail|button|lever|sign|pressure_plate|grass|fern|flower|sapling|redstone_wire|tripwire|vine|fire)$/
+
+function ventBlocked(bp: Blueprint, pos: Vec3): boolean {
+  const state = bp.get(pos)
+  return state !== null && !isAir(bp, pos) && !OPEN.test(state.id.path)
+}
+
+/** 上の全部のブロックが、空の光を通すか（GT-BOILER-SOLAR） */
+function seesSky(bp: Blueprint, [x, y, z]: Vec3): boolean {
+  for (let up = y + 1; up < bp.size[1]; up++) if (!isAir(bp, [x, up, z]) && !CLEAR.test(bp.get([x, up, z])!.id.path)) return false
+  return true
+}
+
+function boilerOf(block: Extract<SteamBlock, { kind: 'boiler' }>, pos: Vec3, data: RawNbt | null, front: Direction, { bp, book, log, steady, clock = 0 }: GtContext): GtDevice {
+  const solar = block.fuel === 'solar'
+  const fuel = block.fuel === 'solid' ? readStacks(nbtCompound(data, 'fuelHandler'))[0] : solar ? undefined : readFluids(nbtCompound(data, 'fuelTank'))[0]
+  const burn = fuel ? boilerFuelOf(book, fuel, block.tier) : null
+  const suspended = nbtString(nbtCompound(data, 'recipeLogic'), 'status') === 'suspend'
+  const stopped = solar ? (seesSky(bp, pos) ? undefined : 'noSky') : suspended ? 'suspended' : burn === 'unusable' ? 'badFuel' : undefined
+  const spec = boilerSpec(block.fuel, block.tier)
+  const tankOf = (key: string): number => readFluids(nbtCompound(data, key))[0]?.amount ?? 0
+  // 設計図を調べるときは、水と燃料が来続けて、いちばん熱くなったあとを見る
+  const known = burn !== 'unusable' && burn ? burn : null
+  const lasts = solar || steady ? Infinity : known && fuel ? Math.floor(('count' in fuel ? fuel.count : fuel.amount) / known.amount) * known.ticks : 0
+  const burning = stopped ? 0 : lasts
+  const device = steady
+    ? new Boiler(pos, spec, solar ? 'up' : front, 0, stopped ? 0 : spec.hottest, Infinity, burning)
+    : new Boiler(pos, spec, solar ? 'up' : front, tankOf('steamTank'), nbtNumber(data, 'currentTemperature') ?? 0, tankOf('waterTank'), burning, clock)
+  device.wait = steady ? 0 : (nbtNumber(data, 'timeBeforeCoolingDown') ?? 0)
+  if (steady) log.add(solar ? SUNNY : BOILED)
+  if (steady && device.exits.some((d) => !isAir(bp, neighbor(pos, d)) && gtBlockOf(bp.get(neighbor(pos, d))!.id)?.kind !== 'steam')) log.add(STEAM_AWAY)
+  return { pos, block, device, burn: known, ...(stopped ? { stopped } : {}), charge: 0 }
+}
+
+function steamOf(block: Extract<SteamBlock, { kind: 'steam' }>, pos: Vec3, data: RawNbt | null, front: Direction, ctx: GtContext): GtDevice {
+  const { bp, log, steady } = ctx
+  const job = jobOf(block, pos, data, ctx)
+  const work = job.recipe && steamWork(job.recipe, block.tier)
+  const heated = DIRECTIONS.some((d) => {
+    const at = neighbor(pos, d)
+    const near = bp.get(at)
+    return near !== null && gtBlockOf(near.id)?.kind === 'boiler' && d !== 'up' && (/_solar_boiler$/.test(near.id.path) ? d !== 'down' : near.properties.facing !== oppositeDirection(d))
+  })
+  const fed = steady === true && !heated
+  if (fed && work) log.add(STEAMED)
+  const side = nbtString(data, 'outputFacing')
+  const blocked = ventBlocked(bp, neighbor(pos, side !== null && isDirection(side) ? side : oppositeDirection(front)))
+  const device = new SteamMachine(pos, block.tier, steady ? 0 : (readFluids(nbtCompound(data, 'steamTank'))[0]?.amount ?? 0), work, fed)
+  // ふさがっていても、次の排気が要るまでの 1 回は動く
+  if (blocked) device.runsLeft = nbtBoolean(data, 'needsVenting') ? 0 : 1
+  return { pos, block, device, ventBlocked: blocked, job: job.recipe && !work ? { ...job, problem: 'lowTier' } : job, charge: 0 }
+}
+
 function deviceOf(pos: Vec3, state: BlockState, block: GtDevice['block'], data: RawNbt | null, ctx: GtContext): GtDevice {
   const front = state.properties.facing as Direction
   const stored = nbtNumber(nbtCompound(data, 'energyContainer'), 'energyStored') ?? 0
@@ -175,6 +246,10 @@ function deviceOf(pos: Vec3, state: BlockState, block: GtDevice['block'], data: 
   switch (block.kind) {
     case 'machine':
       return machineOf(block, pos, data, stored, ctx)
+    case 'steam':
+      return steamOf(block, pos, data, front, ctx)
+    case 'boiler':
+      return boilerOf(block, pos, data, front, ctx)
     case 'generator':
       return generatorOf(block, pos, data, stored, front, ctx)
     case 'creative': {
@@ -206,6 +281,8 @@ function deviceOf(pos: Vec3, state: BlockState, block: GtDevice['block'], data: 
     }
   }
 }
+
+export const isSteam = (d: GtDevice): boolean => d.block.kind === 'steam' || d.block.kind === 'boiler'
 
 /** 電線と、つながったブロックのまとまり */
 function networksOf(devices: readonly GtDevice[], cables: ReadonlyMap<string, CableNode>): GtNetwork[] {
@@ -283,13 +360,13 @@ export function setUpGt(ctx: GtContext): GtSetup {
 }
 
 export function evaluateGt(ctx: GtContext): GtEvaluation {
-  const { world, devices, cables } = setUpGt(ctx)
+  const { world, devices, cables } = setUpGt({ ...ctx, steady: true })
   const ticks = ticksFor(world, cables)
   world.run(Math.min(WARM_UP, ticks))
   world.reset()
   for (const d of devices) d.charge = chargeOf(d)
   world.run(ticks)
-  return { world, devices, networks: networksOf(devices, cables), ticks }
+  return { world, devices, networks: networksOf(devices.filter((d) => !isSteam(d)), cables), ticks }
 }
 
 export function chargeOf({ device }: Pick<GtDevice, 'device'>): number {

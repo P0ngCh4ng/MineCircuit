@@ -5,6 +5,7 @@ import { setUpGt, type GtDevice } from '../../src/calc/gregtech/gtEvaluate'
 import { fluidInTag, itemInTag, readFluids, readStacks, stackSize } from '../../src/calc/gregtech/gtItems'
 import { limitOutputs, tiedOutput, pickRecipe } from '../../src/calc/gregtech/gtRecipes'
 import { Buffer, Generator, Machine } from '../../src/calc/gregtech/gtSim'
+import { Boiler, SteamMachine } from '../../src/calc/gregtech/gtSteam'
 import { nbtCompound } from '../../src/calc/nbtValues'
 import type { Vec3 } from '../../src/domain/vec3'
 import type { RecipeBook } from '../../src/io/modpack/recipes'
@@ -34,7 +35,7 @@ interface Cell {
 function runsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>, book: RecipeBook): number {
   const { job, block, pos } = d
   const recipe = book.recipes.find((r) => r.id === job?.recipe?.id)
-  if (!recipe || block.kind !== 'machine') return Infinity
+  if (!recipe || (block.kind !== 'machine' && block.kind !== 'steam')) return Infinity
   const mini: RecipeBook = { ...book, recipes: [recipe] }
   const data = rig.blockEntityAt(pos)
   const inputs = recipe.tiered?.inputs ?? [{ items: recipe.items, tags: recipe.tags, count: 1 }]
@@ -83,6 +84,14 @@ function cellsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>):
   if (block.kind === 'creative') return []
   const gone = (): boolean => device.exploded !== null
   const cell = (name: string, path: string, read: () => number): Cell => ({ name: `（${pos.join(', ')}）の${name}`, pos, path, read, gone })
+  if (device instanceof Boiler) {
+    return [
+      cell('温度', 'currentTemperature', () => device.temperature),
+      cell('水', 'waterTank.storages[0].p.Amount', () => device.water),
+      cell('蒸気', 'steamTank.storages[0].p.Amount', () => device.stored),
+    ]
+  }
+  if (device instanceof SteamMachine) return [cell('蒸気', 'steamTank.storages[0].p.Amount', () => device.stored)]
   const cells = [cell('電気', 'energyContainer.energyStored', () => device.stored)]
   if (device instanceof Buffer) {
     const list = block.kind === 'charger' ? 'chargerInventory' : 'batteryInventory'
@@ -105,11 +114,37 @@ function cellsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>):
 
 /** 試験台を動かし、各 tick の値と期待値を作る。置いた次の tick の始めが、計算の 0 tick 目 */
 export function gregtechChecks(r: GtRig, book: RecipeBook, snapshots: readonly number[] = r.early ? EARLY_SNAPSHOTS : SNAPSHOTS): GtCheck[] {
+  const checks = checksFrom(r, book, snapshots, 0)
+  let boiler = false
+  r.fixture.toBlueprint().forEachBlock((_, { id }) => (boiler ||= id.path.endsWith('_boiler')))
+  if (!boiler) return checks
+  // ボイラーの数える tick の始まりは、ゲームでは決まっていない。全部の始まりで動かし、いちばん小さい値と大きい値の間を比べる
+  const runs = Array.from({ length: 239 }, (_, i) => checksFrom(r, book, snapshots, i + 1))
+  return checks.map((c, i) => {
+    const same = [c, ...runs.map((x) => x[i]!)]
+    if (c.total) return { ...c, min: Math.min(...same.map((x) => x.min as number)), max: Math.max(...same.map((x) => x.max as number)) }
+    const values = same.map((x) => x.change as number)
+    const [min, max] = [Math.min(...values), Math.max(...values)]
+    return { ...c, change: (min + max) / 2, within: (max - min) / 2 }
+  })
+}
+
+function checksFrom(r: GtRig, book: RecipeBook, snapshots: readonly number[], clock: number): GtCheck[] {
   const bp = r.fixture.toBlueprint()
-  const { world, devices, cables } = setUpGt({ bp, book, log: new AssumptionLog(), loads: new Map() })
+  const { world, devices, cables } = setUpGt({ bp, book, log: new AssumptionLog(), loads: new Map(), clock })
   // 中の物に合うレシピがいくつもあると、ゲームがどれを使うか決められない
   if (devices.some((d) => (d.job?.others ?? 0) > 0)) return []
-  for (const d of devices) if (d.device instanceof Machine) d.device.runsLeft = runsOf(d, bp, book)
+  for (const d of devices) if (d.device instanceof Machine) d.device.runsLeft = Math.min(d.device.runsLeft, runsOf(d, bp, book))
+  // 蒸気を出す仕事は、最初の tick から動くときと、次の tick から動くときがある
+  for (const { device } of devices) if (device instanceof Boiler) device.exporting = clock >= 120
+  // 空の明るさは、置いてから遅れて変わる。遅れは機械の速さで違うので、100 tick までを試す。その間は温まり、冷えるまでの待ちは進まない
+  for (const { device, stopped } of devices) {
+    if (!(device instanceof Boiler) || stopped !== 'noSky') continue
+    const lag = (clock * 37) % 101
+    const { hottest, heating } = device.spec
+    device.wait += lag
+    device.temperature = Math.min(hottest, device.temperature + Math.floor(((clock % heating) + lag) / heating))
+  }
   const cells = devices.flatMap((d) => cellsOf(d, bp))
   for (const c of cables.values()) {
     if (r.early) cells.push({ name: `（${c.pos.join(', ')}）の温度`, pos: c.pos, path: 'temperature', read: () => c.temperature, gone: () => c.state === 'burnt' })
@@ -134,7 +169,7 @@ export function gregtechChecks(r: GtRig, book: RecipeBook, snapshots: readonly n
     const unsure = [...cables.values()].some((c) => c.melting > 0)
     if (!unsure) for (const c of cells) checks.push({ name: `${tick} tick の${c.name}`, terms: [{ k: 1, pos: c.pos, path: c.path }], to: at, change: c.gone() ? 0 : c.read(), within: 0 })
     for (const d of devices) {
-      if (!(d.device instanceof Machine) || !d.job?.recipe || d.block.kind !== 'machine') continue
+      if (!(d.device instanceof Machine) || !d.job?.recipe || (d.block.kind !== 'machine' && d.block.kind !== 'steam')) continue
       // 量の同じ物のどちらが出るかは、ゲームの起動ごとに変わりうる
       if (tiedOutput(d.block.name, d.block.tier, d.job.recipe)) continue
       const made = limitOutputs(d.block.name, d.block.tier, d.job.recipe.outputs)

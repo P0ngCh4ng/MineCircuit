@@ -131,6 +131,28 @@ export function pickRecipe(book: RecipeBook, name: string, spec: MachineSpec, ti
   return { found: open.find((r) => r.id === last) ?? open[0]!, others: open.length - 1 }
 }
 
+/** ボイラーの燃料 1 回の量と、燃える時間 */
+export interface BoilerBurn {
+  readonly id: string
+  readonly amount: number
+  readonly ticks: number
+}
+
+const BOILER = 'gtceu:steam_boiler'
+
+/** ボイラーの燃料（GT-BOILER-FUEL）。レシピを読んでいなければ null */
+export function boilerFuelOf(book: RecipeBook | null, fuel: Stack | Fluid, tier: 0 | 1): BoilerBurn | 'unusable' | null {
+  const recipes = (book?.recipes ?? []).filter((r) => r.type === BOILER)
+  if (!book || recipes.length === 0) return null
+  for (const { tiered, duration } of recipes) {
+    const item = 'count' in fuel ? tiered!.inputs.find((i) => takesItem(book, i, fuel.id)) : undefined
+    const fluid = 'count' in fuel ? undefined : tiered!.fluidsIn.find((f) => takesFluid(book, f, fuel.id))
+    const amount = item?.count ?? fluid?.amount
+    if (amount !== undefined) return { id: fuel.id, amount, ticks: Math.max(1, Math.trunc(duration / (tier + 1))) }
+  }
+  return 'unusable'
+}
+
 /** 段の高い機械で速くなったあとの値。機械の段が足りなければ null（GT-OVERCLOCK） */
 export function overclock(r: Pick<GtRecipe, 'voltage' | 'amps' | 'duration'>, tier: number, limit: number): Work | null {
   if (tierOf(r.voltage) > tier) return null

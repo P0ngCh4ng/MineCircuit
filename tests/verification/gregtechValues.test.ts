@@ -1,6 +1,6 @@
 // GregTech の試験台の、最後に比べる tick の値（docs/gregtech.md「ゲームと比べる」）。画面なしのサーバーのゲームと合った値を、そのまま書き写した。
 import { describe, expect, it } from 'vitest'
-import { blastRigs, boxRigs, cableRigs, generatorRigs, heatRigs, machineRigs, outputRigs, randomRigs, TEST_BOOK, wireRigs } from '../fixtures/gregtech/gtRigs'
+import { blastRigs, boxRigs, cableRigs, generatorRigs, heatRigs, machineRigs, outputRigs, randomRigs, steamRigs, TEST_BOOK, wireRigs } from '../fixtures/gregtech/gtRigs'
 import { EARLY_SNAPSHOTS, gregtechChecks, SNAPSHOTS, type GtCheck } from './gregtechExpected'
 
 /** 規則・試験台・値。電池は、始めの量から増えた電気。同じ値が続けば 1 つにまとめ、初めの 12 個だけを書く。確率でできる物は、標準偏差の 5 倍まで多いときの数 */
@@ -47,10 +47,25 @@ const VALUES: readonly (readonly [rule: string, rig: string, values: readonly (n
   ['GT-RECIPE-PICK', 'mixer-split', [2048, 1]],
   ['GT-SLOTS', 'out-tank', [2048, 8000]],
   ['GT-STACK', 'stack-forge_hammer', [2048, 16]],
+  ['GT-BOILER-HEAT', 'boiler-lp_steam_solid_boiler-heat-0', [136.5, 15910.5, 1227]],
+  ['GT-BOILER-HEAT', 'boiler-hp_steam_liquid_boiler-cold', [220, 15674.5, 12891]],
+  ['GT-BOILER-OUTPUT', 'boiler-hp_steam_solid_boiler-full', [1000, 15674.5, 14325]],
+  ['GT-BOILER-OUTPUT', 'boiler-lp_steam_liquid_boiler-dry', [500, 0, 3600]],
+  ['GT-BOILER-FUEL', 'boiler-hp_steam_liquid_boiler-heat-250', [521.5, 15674.5, 12234]],
+  ['GT-BOILER-SOLAR', 'boiler-hp_steam_solar_boiler-heat-250', [521.5, 15674.5, 14197]],
+  ['GT-BOILER-SOLAR', 'boiler-hp_steam_solar_boiler-roof', [118.5, 15674.5, 12304.5]],
+  ['GT-BOILER-EXPORT', 'export-lp_steam_solid_boiler-up', [500, 15674.5, 0, 7581, 64]],
+  ['GT-BOILER-EXPORT', 'export-lp_steam_solid_boiler-down', [0, 500, 15674.5, 15450, 0]],
+  ['GT-STEAM-RUN', 'steam-lp-lv-1000', [10, 0]],
+  ['GT-STEAM-RUN', 'steam-hp-two-16000', [40, 3]],
+  ['GT-STEAM-VENT', 'vent-lp-stone', [15818, 1]],
+  ['GT-STEAM-VENT', 'vent-lp-stone-needs', [16000, 0]],
+  ['GT-STEAM-VENT', 'vent-hp-snow', [4352, 64]],
+  ['GT-STEAM-SLOTS', 'steam-lp-macerator', [9484, 32]],
   ['GT-CHANCE', 'chance-mv-warped_button', [247, 541, 881]],
 ]
 
-const rigs = new Map([...cableRigs(), ...boxRigs(), ...generatorRigs(), ...machineRigs(), ...outputRigs(), ...heatRigs(), ...blastRigs(), ...wireRigs(), ...randomRigs(1)].map((r) => [r.id, r]))
+const rigs = new Map([...cableRigs(), ...boxRigs(), ...generatorRigs(), ...machineRigs(), ...outputRigs(), ...heatRigs(), ...blastRigs(), ...wireRigs(), ...steamRigs(), ...randomRigs(1)].map((r) => [r.id, r]))
 /** 電池に始めに入っている電気 */
 const HALF = 2 ** 49
 
