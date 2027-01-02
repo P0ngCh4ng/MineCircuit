@@ -23,6 +23,11 @@ export interface MkRig {
   readonly stores?: Vec3
   /** 全部の機械が、始めから満杯 */
   readonly full?: true
+  /** 管から届く量を比べるタンク */
+  readonly drain?: Vec3
+  readonly drainKind?: 'slurry'
+  /** 管から届く量で決まる、機械の速さを比べる */
+  readonly flows?: true
   /** 1 回で止まる機械。できた物だけを比べる */
   readonly once?: true
   /** 電気の合計の変化が、作る量と使う量の差になる */

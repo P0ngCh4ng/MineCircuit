@@ -11,6 +11,7 @@ import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScript
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { mkCatalog } from '../fixtures/mekanism/mkBuild'
 import { faceRigs, flowRigs, fluxRecipeRigs, fluxRigs, generatorRigs, machineRigs, otherRigs, plantRigs, randomRigs, recipeRigs, TEST_BOOK, TEST_RECIPES, type MkRig } from '../fixtures/mekanism/mkRigs'
+import { pipeRigs } from '../fixtures/mekanism/mkPipeRigs'
 import type { CatalogBlock } from './createBlockCatalog'
 import { COMMANDS, FAST_SNAPSHOTS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
 import { PLAIN } from './modBlockReasons'
@@ -37,7 +38,7 @@ const CHANGED: Readonly<Record<string, string>> = {
 describe('Mekanism の試験台', () => {
   it('ID が重ならず、どの試験台にも比べる値がある', async () => {
     const values = await loadMkValues(null)
-    const rigs = [...rules(), ...randomRigs(10), ...plantRigs()]
+    const rigs = [...rules(), ...pipeRigs(), ...randomRigs(10), ...plantRigs()]
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
     expect(rigs.filter((r) => mekanismChecks(r, values, TEST_BOOK).length === 0).map((r) => r.id)).toEqual([])
   })
@@ -61,6 +62,7 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
     const sets: readonly (readonly [string, readonly MkRig[], Parameters<typeof loadMkValues>[0], (readonly number[])?])[] = [
       ['rules', rules(), pack],
       ['fast', fluxRigs().filter((r) => !r.id.startsWith('flux-dry')), pack, FAST_SNAPSHOTS],
+      ['pipes', pipeRigs(), pack],
       ['random', randomRigs(200), pack],
       ['states', savedStateRigs([...rules(), ...otherRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
       ['recipes', [...recipeRigs(full), ...fluxRecipeRigs(full)], pack],

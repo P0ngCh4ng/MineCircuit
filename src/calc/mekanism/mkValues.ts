@@ -35,7 +35,18 @@ const CUBES = {
 
 const CABLES = { basicCapacity: 8000, advancedCapacity: 128_000, eliteCapacity: 1_024_000, ultimateCapacity: 8_192_000 } as const
 
-const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200, maxSolarNeutronActivatorRate: 64, 'auto_eject.dumpExcessKeepRatio': 0.9 } as const
+const FLUID_TANKS = { basicOutput: 1000, advancedOutput: 4000, eliteOutput: 16_000, ultimateOutput: 64_000, creativeOutput: 1_073_741_823 } as const
+const CHEMICAL_TANKS = { basicOutput: 1000, advancedOutput: 16_000, eliteOutput: 128_000, ultimateOutput: 512_000, creativeOutput: 2 ** 62 } as const
+const PIPES = {
+  basicCapacity: 2000, basicPullAmount: 250, advancedCapacity: 8000, advancedPullAmount: 1000, eliteCapacity: 32_000, elitePullAmount: 8000, ultimateCapacity: 128_000,
+  ultimatePullAmount: 32_000,
+} as const
+const TUBES = {
+  basicCapacity: 4000, basicPullAmount: 750, advancedCapacity: 16_000, advancedPullAmount: 2000, eliteCapacity: 256_000, elitePullAmount: 64_000, ultimateCapacity: 1_024_000,
+  ultimatePullAmount: 256_000,
+} as const
+
+const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200, maxSolarNeutronActivatorRate: 64, 'auto_eject.dumpExcessKeepRatio': 0.9, 'auto_eject.fluid': 1024, 'auto_eject.chemical': 1024 } as const
 
 const GENERATORS = {
   solarGeneration: 50, advancedSolarGeneration: 300, 'bio_generator.bioGeneration': 350, 'heat_generator.heatGeneration': 200,
@@ -44,7 +55,7 @@ const GENERATORS = {
   'wind_generator.generationMax': 480, 'wind_generator.minY': 24, 'wind_generator.maxY': 2031,
 } as const
 
-const TABLES = { usage: USAGE, storage: STORAGE, 'tier.energy_cubes': CUBES, 'tier.transmitters.energy': CABLES, general: GENERAL, generators: GENERATORS } as const
+const TABLES = { usage: USAGE, storage: STORAGE, 'tier.energy_cubes': CUBES, 'tier.transmitters.energy': CABLES, 'tier.fluid_tanks': FLUID_TANKS, 'tier.chemical_tanks': CHEMICAL_TANKS, 'tier.transmitters.fluid': PIPES, 'tier.transmitters.chemical': TUBES, general: GENERAL, generators: GENERATORS } as const
 
 type Tables = typeof TABLES
 /** 設定の名前（`usage.crusher`） */

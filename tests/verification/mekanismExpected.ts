@@ -3,7 +3,8 @@ import { AssumptionLog } from '../../src/calc/assumptionLog'
 import { solveFlow } from '../../src/calc/energyFlow'
 import { contentOf, usedPerSecond } from '../../src/calc/mekanism/mkFlux'
 import { PROCESSES } from '../../src/calc/mekanism/mkBlocks'
-import type { Climate, MkDevice } from '../../src/calc/mekanism/mkDevices'
+import { evaluatePipes } from '../../src/calc/mekanism/mkPipes'
+import type { Climate, DeviceContext, MkDevice } from '../../src/calc/mekanism/mkDevices'
 import { chemicalPerRun, readStacks, readTank } from '../../src/calc/mekanism/mkMachines'
 import { evaluateMk, type MkEvaluation } from '../../src/calc/mekanism/mkPower'
 import type { MkValues } from '../../src/calc/mekanism/mkValues'
@@ -47,13 +48,29 @@ const count = (slot: number): string => `Items[{Slot:${slot}b}].Item.Count`
 const energy = (k: number, pos: Vec3): MkTerm => ({ k, pos, path: ENERGY })
 
 export const evaluateRig = (bp: Blueprint, values: MkValues, book: RecipeBook | null): MkEvaluation =>
-  evaluateMk({ bp, values, book, mode: 'saved', log: new AssumptionLog(), given: new Map(), climate: VOID, height: RIG_HEIGHT })
+  evaluateMk(contextOf(bp, values, book))
+const contextOf = (bp: Blueprint, values: MkValues, book: RecipeBook | null): DeviceContext => ({ bp, values, book, mode: 'saved', log: new AssumptionLog(), given: new Map(), climate: VOID, height: RIG_HEIGHT })
 
 export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, snapshots: readonly number[] = SNAPSHOTS): readonly MkCheck[] {
   const bp = rig.fixture.toBlueprint()
   const e = evaluateRig(bp, values, book)
   const made: MkCheck[] = []
+  if (rig.drain) {
+    const at = rig.drain.join()
+    const id = bp.get(rig.drain)!.id.path
+    const kind = id.endsWith('fluid_tank') ? 'fluid' : (rig.drainKind ?? 'gas')
+    const { feeds } = evaluatePipes(contextOf(bp, values, book), e.devices, rig.drain)
+    const got = feeds.filter((f) => f.device === null && f.kind === kind).reduce((n, f) => n + f.got, 0)
+    made.push({ name: `タンク ${at} に入った量`, terms: [{ k: 1, pos: rig.drain, path: `${TANK_KEYS[kind][0]}[{Tank:0b}].stored.${TANK_KEYS[kind][2]}` }], from: 0, to: 1, change: got * (snapshots[1]! - snapshots[0]!) })
+  }
+  if (rig.flows) {
+    const runs = e.devices.flatMap((d) => (d.id === 'isotopic_centrifuge' ? [d] : []))
+    // 2 台で分けるときは、合計だけが決まる
+    const rate = runs.reduce((n, d) => n + e.pipes.share.get(d)! * d.flux!.rates.times, 0)
+    made.push({ name: '遠心分離機のできた量', terms: runs.map((d) => ({ k: 1, pos: d.pos, path: 'GasTanks[{Tank:1b}].stored.amount' })), from: 0, to: 1, change: rate * (snapshots[1]! - snapshots[0]!), within: 1 })
+  }
   for (const d of e.devices) {
+    if (rig.flows || /^side-(in|out)-/.test(rig.id)) continue
     if (d.flux) made.push(...fluxChecks(d, e, bp.blockEntityAt(d.pos), snapshots, rig.once === true, values.get('general.auto_eject.dumpExcessKeepRatio')))
     if (!d.process || rig.once) continue
     const supply = e.supply.get(d)

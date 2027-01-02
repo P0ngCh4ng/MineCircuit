@@ -83,7 +83,7 @@ export function powered(ctx: Pick<DeviceContext, 'bp' | 'log'>, pos: Vec3): bool
 }
 
 /** 赤石の設定（MK-REDSTONE）。0 は無視、1 は信号があるとき、2 はないとき、3 は信号が来た瞬間だけ */
-function allowed(ctx: DeviceContext, pos: Vec3, data: RawNbt | null): boolean {
+export function allowed(ctx: DeviceContext, pos: Vec3, data: RawNbt | null): boolean {
   const mode = nbtNumber(data, 'controlType') ?? 0
   if (mode === 0) return true
   return mode !== 3 && powered(ctx, pos) === (mode === 1)
