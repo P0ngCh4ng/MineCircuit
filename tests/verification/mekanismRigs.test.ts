@@ -83,7 +83,7 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
     const pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load()
     const full = await pack.recipeBook()
     const changed = { hasNamespace: () => true, config: (path: string) => Promise.resolve(Object.entries(CHANGED).find(([f]) => mkConfigPath(f as 'general') === path)?.[1] ?? null) }
-    const changeable = (r: MkRig): boolean => !/^(gas-|laser-ignite|out-rate|up-.*factory)/.test(r.id)
+    const changeable = (r: MkRig): boolean => !/^(gas-|out-rate|up-.*factory)/.test(r.id)
     const sets: readonly (readonly [string, readonly MkRig[], Parameters<typeof loadMkValues>[0], (readonly number[])?])[] = [
       ['rules', rules(), pack],
       ['fast', fluxRigs().filter((r) => !r.id.startsWith('flux-dry')), pack, FAST_SNAPSHOTS],
@@ -102,7 +102,7 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
       ['states', savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...sorterRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
       ['recipes', [...recipeRigs(full), ...fluxRecipeRigs(full)], pack],
       ['plants', plantRigs(), pack],
-      ['changed', [...rules().filter(changeable), ...pipeRigs(), ...heatRigs(), ...itemRigs().filter((r) => r.items), ...sorterRigs().filter((r) => r.items), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], changed],
+      ['changed', [...rules().filter(changeable), ...pipeRigs(), ...heatRigs(), ...itemRigs().filter((r) => r.items), ...sorterRigs().filter((r) => r.items), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs().filter((r) => !r.id.includes('-ignite-'))], changed],
     ]
     for (const [name, rigs, config, snapshots = SNAPSHOTS] of sets) {
       const values = await loadMkValues(config)
