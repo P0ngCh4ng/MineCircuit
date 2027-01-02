@@ -26,6 +26,8 @@ export interface Boiling extends Boiler {
   readonly heat: number
   /** 1 tick にできる蒸気（mB）。同じ量の水が減る */
   readonly rate: number
+  /** 核分裂炉の熱いナトリウムを受ける */
+  readonly hot: boolean
   /** 過熱器の数で決まる上限に届いている */
   readonly capped: boolean
 }
@@ -49,17 +51,17 @@ const [WALL_HEAT, WALL_AIR] = [50, 110_001]
 
 /** 熱を受ける位置 → 組み立てる形の番号。蒸発塔は口だけ、ボイラーはガラスのほかの壁が受ける（MK-HEAT-SHAPE） */
 export function heatSinks(bp: Blueprint, { towers, boilers }: ShapeEvaluation): ReadonlyMap<string, number> {
-  const walls = boilers.map((b) => b.walls.filter((p) => bp.get(p)!.id.path !== 'structural_glass'))
+  const walls = boilers.map((b) => b.walls.filter((p) => !bp.get(p)!.id.path.endsWith('_glass')))
   return new Map([...towers.map((t) => t.valves.map((v) => v.pos)), ...walls].flatMap((list, i) => list.map((p) => [key(p), i] as const)))
 }
 
-export function evaluateThermal(ctx: DeviceContext, { towers, boilers }: ShapeEvaluation, given: ReadonlyMap<number, number>, devices: readonly MkDevice[]): ThermalEvaluation {
+export function evaluateThermal(ctx: DeviceContext, { towers, boilers }: ShapeEvaluation, given: ReadonlyMap<number, number>, devices: readonly MkDevice[], hot: ReadonlyMap<number, number> = new Map()): ThermalEvaluation {
   const sunny = new Set(devices.flatMap((d) => (d.id === 'advanced_solar_generator' && d.idle !== 'sky' ? [key(d.pos)] : [])))
   const ambient = ambientOf(ctx)
   const heatOf = (i: number): number => given.get(i) ?? 0
   return {
     towers: towers.map((t, i) => towerOf(ctx, t, heatOf(i), ambient, sunny)),
-    boilers: boilers.map((b, i) => boilingOf(ctx, b, heatOf(towers.length + i), ambient)),
+    boilers: boilers.map((b, i) => boilingOf(ctx, b, heatOf(towers.length + i) + (hot.get(i) ?? 0), ambient, hot.has(i))),
   }
 }
 
@@ -76,18 +78,18 @@ function towerOf({ values }: DeviceContext, t: Shape, heat: number, ambient: num
 export const towerRuns = (speed: number): number => (speed <= 0 ? 0 : speed < 1 ? 1 / Math.ceil(1 / speed) : Math.trunc(speed))
 
 /** 沸く温度より高い分の熱の、決まった割合が蒸気になる */
-function boilingOf({ values }: DeviceContext, b: Boiler, heat: number, ambient: number): Boiling {
+function boilingOf({ values }: DeviceContext, b: Boiler, heat: number, ambient: number, hot: boolean): Boiling {
   const capacity = WALL_HEAT * b.walls.length
   const leak = capacity / WALL_AIR
   const perHeat = EFFICIENCY / values.get('general.energy_conversion.maxEnergyPerSteam')
   const most = values.get('general.superheatingHeatTransfer') * b.elements
   const still = ambient + heat / leak
-  if (still <= BOILING) return { ...b, heat, temperature: still, rate: 0, capped: false }
+  if (still <= BOILING) return { ...b, hot, heat, temperature: still, rate: 0, capped: false }
   const used = capacity * values.get('general.boilerWaterConductivity')
   const boiling = (heat + ambient * leak + BOILING * used) / (leak + used)
   const capped = (boiling - BOILING) * used > most
   const temperature = capped ? ambient + (heat - most) / leak : boiling
-  return { ...b, heat, temperature, capped, rate: Math.floor(perHeat * (capped ? most : (boiling - BOILING) * used)) }
+  return { ...b, hot, heat, temperature, capped, rate: Math.floor(perHeat * (capped ? most : (boiling - BOILING) * used)) }
 }
 
 const number = (v: number): string => v.toLocaleString('ja-JP', { maximumFractionDigits: 1 })
@@ -103,7 +105,8 @@ export function thermalIssues(e: ThermalEvaluation): CalcIssue[] {
     ...e.boilers.flatMap((b) => [
       ...(b.rate === 0 ? [warn(b.min, `ボイラーの水が沸きません。温度は ${number(b.temperature)} K で、${BOILING} K 要ります。壁に加熱器か熱の導体をつないでください。`)] : []),
       ...(b.capped ? [warn(b.min, '過熱器が足りないので、熱が余ります。過熱器を増やしてください。')] : []),
-      ...(b.outlet ? [] : [warn(b.min, 'ボイラーに、蒸気を出す設定の口がありません。口を「蒸気を出す」に変えてください。')]),
+      ...(b.hot && !b.returns ? [warn(b.min, 'ボイラーに、冷えたナトリウムを出す設定の口がありません。たまると、熱を受けなくなります。口の設定を変えてください。')] : []),
+      ...(b.outlets.length > 0 ? [] : [warn(b.min, 'ボイラーに、蒸気を出す設定の口がありません。口を「蒸気を出す」に変えてください。')]),
     ]),
   ]
 }

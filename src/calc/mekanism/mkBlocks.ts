@@ -121,7 +121,7 @@ export const CUBES: Readonly<Record<string, Tier | 'creative'>> = Object.fromEnt
 export const CABLES: Readonly<Record<string, Tier>> = Object.fromEntries(TIERS.map((t) => [`${t}_universal_cable`, t]))
 
 /** 電気を出すかもしれないが、作る量を計算しないブロック（MK-OUTSIDE） */
-export const POWER_PORTS = /^(mekanism:(quantum_entangloporter|laser_amplifier|laser_tractor_beam)|mekanismgenerators:(turbine_valve|fusion_reactor_port))$/
+export const POWER_PORTS = /^(mekanism:(quantum_entangloporter|laser_amplifier|laser_tractor_beam))$/
 
 export const isMekanism = (namespace: string): boolean => namespace === MK_NAMESPACE || namespace === MKG_NAMESPACE
 

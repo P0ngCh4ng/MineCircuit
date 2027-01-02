@@ -7,7 +7,7 @@ import { box, type Blocks } from './mkShapeRigs'
 
 const COAL: MkOptions = { data: { burnTime: nbt.int(1_000_000) } }
 /** 西の隣へ熱を送る抵抗加熱器と、そのキューブ */
-const resistive = (b: MkBuild, [x, y, z]: Vec3, usage: number): MkBuild =>
+export const resistive = (b: MkBuild, [x, y, z]: Vec3, usage: number): MkBuild =>
   b
     .device([x, y, z], 'resistive_heater', { facing: 'south', data: { EnergyContainers: nbt.list('compound', [nbt.compound({ Container: nbt.byte(0), stored: nbt.string(String(usage * 400)), energyUsage: nbt.string(String(usage)) })]) } })
     .device([x + 1, y, z], 'ultimate_energy_cube', { facing: 'west', energy: 256_000_000 })
