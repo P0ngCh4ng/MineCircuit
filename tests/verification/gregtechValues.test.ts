@@ -1,6 +1,6 @@
 // GregTech の試験台の、最後に比べる tick の値（docs/gregtech.md「ゲームと比べる」）。画面なしのサーバーのゲームと合った値を、そのまま書き写した。
 import { describe, expect, it } from 'vitest'
-import { blastRigs, boxRigs, cableRigs, generatorRigs, heatRigs, machineRigs, outputRigs, pipeRigs, proofRigs, randomRigs, steamRigs, TEST_BOOK, wireRigs } from '../fixtures/gregtech/gtRigs'
+import { blastRigs, boxRigs, cableRigs, generatorRigs, heatRigs, itemRigs, machineRigs, outputRigs, pipeRigs, proofRigs, randomRigs, steamRigs, TEST_BOOK, wireRigs } from '../fixtures/gregtech/gtRigs'
 import { EARLY_SNAPSHOTS, gregtechChecks, SNAPSHOTS, type GtCheck } from './gregtechExpected'
 
 /** 規則・試験台・値。電池は、始めの量から増えた電気。同じ値が続けば 1 つにまとめ、初めの 12 個だけを書く。確率でできる物は、標準偏差の 5 倍まで多いときの数 */
@@ -78,10 +78,21 @@ const VALUES: readonly (readonly [rule: string, rig: string, values: readonly (n
   ['GT-GENERATOR-TANK', 'fuel-tank-steam_turbine-mv', [8192, 32000, 999968000]],
   ['GT-GENERATOR-TANK', 'fuel-wrong', [0, 4000, 999996000]],
   ['GT-GENERATOR-TANK', 'fuel-pipe-combustion-hv-37', [352, 0, 1088, 0]],
+  ['GT-ITEM-PIPE-VALUES', 'item-priority-3', [0, 5, 0]],
+  ['GT-ITEM-ROUTE', 'item-blocked-in-up', [0, 64, 16, 1, 64]],
+  ['GT-ITEM-ROUTE', 'item-random-7', [0, 64, 6, 64, 0, 27, 0]],
+  ['GT-ITEM-RATE', 'item-rate-tin_small_item_pipe', [0, 384, 0]],
+  ['GT-ITEM-RATE', 'item-two-shared', [0, 768, 0]],
+  ['GT-ITEM-TWICE', 'item-twice-1-1', [0, 256, 248]],
+  ['GT-ITEM-TWICE', 'item-twice-2-1', [0, 256, 240]],
+  ['GT-ITEM-STORE', 'into-machine-east-front-0', [0, 10, 0, 64, 16, 1, 64]],
+  ['GT-ITEM-STORE', 'into-machine-east-front-1', [0, 74, 64, 16, 1, 0, 64]],
+  ['GT-AUTO-OUTPUT', 'exit-running-1', [2048, 0, 32, 0, 64]],
+  ['GT-AUTO-OUTPUT', 'exit-fuel-pipe', [0, 32, 2073, 0, 6485, 0]],
   ['GT-CHANCE', 'chance-mv-warped_button', [247, 541, 881]],
 ]
 
-const rigs = new Map([...cableRigs(), ...boxRigs(), ...generatorRigs(), ...machineRigs(), ...outputRigs(), ...heatRigs(), ...blastRigs(), ...wireRigs(), ...steamRigs(), ...pipeRigs(), ...proofRigs(), ...randomRigs(1)].map((r) => [r.id, r]))
+const rigs = new Map([...cableRigs(), ...boxRigs(), ...generatorRigs(), ...machineRigs(), ...outputRigs(), ...heatRigs(), ...blastRigs(), ...wireRigs(), ...steamRigs(), ...pipeRigs(), ...itemRigs(), ...proofRigs(), ...randomRigs(1)].map((r) => [r.id, r]))
 /** 電池に始めに入っている電気 */
 const HALF = 2 ** 49
 

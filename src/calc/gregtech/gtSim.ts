@@ -4,7 +4,9 @@
 import { DIRECTIONS, oppositeDirection, type Direction } from '../../domain/direction'
 import type { Vec3 } from '../../domain/vec3'
 import { voltageOf } from './gtBlocks'
+import { ItemNet } from './gtItemPipes'
 import { CableNet, neighbor, posKey, type CableNode, type Port } from './gtNet'
+import type { Outbox } from './gtOutbox'
 
 /** 電池 1 つ */
 export interface Battery {
@@ -326,6 +328,8 @@ export class Machine extends Device {
     readonly work: Work | null,
     readonly battery: Battery | null,
     capacity = voltageOf(tier) * 64,
+    /** できた物を自動で出す機械だけが持つ。ほかの機械の、できた物の行き先は調べない */
+    readonly outbox: Outbox | null = null,
   ) {
     super(pos, capacity, stored)
     this.chores.set('battery', this.batteryMoves() !== 0)
@@ -345,9 +349,11 @@ export class Machine extends Device {
   override reset(): void {
     super.reset()
     this.finished = this.working = this.starved = this.furthest = 0
+    this.outbox?.reset()
   }
-  tick(_world: GtWorld): void {
+  tick(world: GtWorld): void {
     this.chores.run((c) => (c === 'recipe' ? this.step() : this.useBattery()))
+    if (this.outbox?.tick(world)) this.changed()
   }
   protected changed(): void {
     this.chores.set('recipe', true)
@@ -381,6 +387,7 @@ export class Machine extends Device {
     }
     if (this.progress < this.work.duration) return
     this.finished++
+    this.outbox?.put()
     this.runsLeft--
     this.attempts = this.delay = 0
     if (this.reused) {
@@ -392,7 +399,7 @@ export class Machine extends Device {
   }
   /** 始めるには、1 tick 分の電気が要る */
   private start(use: number): boolean {
-    const starts = this.stored >= use && this.runsLeft > 0
+    const starts = this.stored >= use && this.runsLeft > 0 && (this.outbox?.fits() ?? true)
     this.status = starts ? 'working' : 'idle'
     this.progress = 0
     return starts
@@ -515,10 +522,12 @@ export class GtWorld {
   private readonly order: readonly (Device | Pipe)[]
   readonly net: CableNet
   private readonly byPos = new Map<string, Device>()
+  private now = 0
   constructor(
     readonly devices: readonly Device[],
     cables: readonly CableNode[],
     readonly pipes: readonly Pipe[] = [],
+    readonly items: ItemNet = new ItemNet(new Map(), new Map()),
   ) {
     this.order = [...devices, ...pipes]
     this.pipeAt = new Map(pipes.map((p) => [posKey(p.pos), p]))
@@ -534,6 +543,11 @@ export class GtWorld {
     const key = posKey(neighbor(pos, side))
     const to = this.pipeAt.get(key) ?? this.byPos.get(key)
     return amount > 0 && to ? to.pour(oppositeDirection(side), fluid, amount, execute) : 0
+  }
+
+  /** pos の side の面から隣へ物を出す。出した個数と、届いた個数を返す */
+  give(pos: Vec3, side: Direction, item: string, amount: number): { readonly sent: number; readonly arrived: number } {
+    return this.items.give(pos, side, item, amount, this.now)
   }
 
   /** pos の side の面の隣に、電線か、電気を受け渡すブロックがあるか */
@@ -554,6 +568,7 @@ export class GtWorld {
 
   /** order は動かす順。ゲームでは、読み込む順で変わる */
   tick(order: readonly (Device | Pipe)[] = this.order): void {
+    this.now++
     for (const d of this.devices) d.startTick()
     for (const x of order) if (!('exploded' in x) || x.exploded === null) x.tick(this)
     this.net.endTick()
@@ -566,7 +581,7 @@ export class GtWorld {
   /** 調べた間の合計を 0 に戻す。温度と、起きたことは残す */
   reset(): void {
     for (const d of this.devices) d.reset()
-    for (const p of this.pipes) p.moved = 0
+    for (const p of [...this.pipes, ...this.items.pipes.values()]) p.moved = 0
     for (const c of this.net.cables) c.totalAmps = c.totalEnergy = c.peakAmps = 0
   }
 }
