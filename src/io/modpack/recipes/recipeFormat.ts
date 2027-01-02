@@ -79,6 +79,10 @@ export interface ProcessingRecipe {
   readonly measured?: MeasuredRecipe
   /** 気体・液体を使うレシピ（Mekanism）だけが持つ（docs/mekanism.md「気体と液体の機械」） */
   readonly flux?: FluxRecipe
+  /** レーザーの基部で出る物のレシピ（Industrial Foregoing）だけが持つ。レンズは items、できる物は results か fluidResults（docs/industrial-foregoing.md「レーザー」） */
+  readonly drill?: DrillRecipe
+  /** 石工工場で作る石のレシピ（Industrial Foregoing）だけが持つ。できる物は results（docs/industrial-foregoing.md「石工工場」） */
+  readonly stonework?: StoneworkRecipe
   /** 電圧の段のある機械のレシピ（GregTech）だけが持つ。時間は duration（docs/gregtech.md「レシピ」） */
   readonly tiered?: TieredRecipe
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
@@ -87,6 +91,22 @@ export interface ProcessingRecipe {
   readonly wrapper?: Readonly<Record<string, unknown>>
   /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
   readonly otherwise?: ProcessingRecipe
+}
+
+/** レーザーの基部で出る物の中身（Industrial Foregoing。IF-RECIPE-READ） */
+export interface DrillRecipe {
+  /** できる物がタグのとき、そのタグ。物なら results に入る */
+  readonly outputTag?: string
+  /** 高さの範囲ごとの重み。前から探して、始めに合うものを使う */
+  readonly depths: readonly { readonly min: number; readonly max: number; readonly weight: number; readonly only: readonly string[]; readonly not: readonly string[] }[]
+  /** 近くに要る生き物の ID */
+  readonly entity?: string
+}
+
+/** 石を作るのに要る量と、減る量（mB。Industrial Foregoing。IF-RECIPE-READ） */
+export interface StoneworkRecipe {
+  readonly water: { readonly need: number; readonly uses: number }
+  readonly lava: { readonly need: number; readonly uses: number }
 }
 
 /** 電圧の段のある機械のレシピの中身（GregTech。GT-RECIPE-READ） */

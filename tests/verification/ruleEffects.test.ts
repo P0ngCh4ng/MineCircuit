@@ -29,6 +29,8 @@ const GROUPS: readonly (readonly [string, RegExp])[] = [
   ['Cooking for Blockheads（CB）', /^CB-/],
   ['Vinery（VN）', /^VN-/],
   ['Mekanism（MK）', /^MK-/],
+  ['Powah（PW）', /^PW-/],
+  ['Industrial Foregoing（IF）', /^IF-/],
   ['GregTech（GT）', /^GT-/],
   ['合計', /^/],
 ]

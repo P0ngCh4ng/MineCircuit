@@ -54,7 +54,7 @@ function port(over: Partial<VirtualPort> = {}): VirtualPort {
 describe('portModel', () => {
   it('プラグインの portKinds から種類を並べる', () => {
     const options = portKindOptions(createBuiltinRegistry().all())
-    expect(options.map((o) => `${o.pluginId}/${o.def.kind}`)).toEqual(['create-stress/rotation-source', 'create-stress/rotation-load', 'create-stress/item-input', 'techreborn-power/machine-items', 'mekanism-power/mekanism-items', 'mekanism-power/mekanism-reactor-rate', 'gregtech-power/gregtech-load'])
+    expect(options.map((o) => `${o.pluginId}/${o.def.kind}`)).toEqual(['create-stress/rotation-source', 'create-stress/rotation-load', 'create-stress/item-input', 'techreborn-power/machine-items', 'mekanism-power/mekanism-items', 'mekanism-power/mekanism-reactor-rate', 'powah-power/powah-orb', 'industrialforegoing-machines/industrialforegoing-items', 'gregtech-power/gregtech-load'])
   })
 
   it('初期値は、省略できない値と、省略できる値の最初の1つだけ', () => {

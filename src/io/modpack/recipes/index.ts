@@ -12,8 +12,10 @@ import { ASTRAL_ADDITIONS_RECIPES } from './astralAdditionsRecipes'
 import { FARMERS_DELIGHT_RECIPES } from './farmersDelightRecipes'
 import { GREGTECH_RECIPES } from './gregtechRecipes'
 import { HEPHAESTUS_RECIPES } from './hephaestusRecipes'
+import { INDUSTRIAL_FOREGOING_RECIPES } from './industrialForegoingRecipes'
 import { MEKANISM_RECIPES } from './mekanismRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
+import { POWAH_RECIPES } from './powahRecipes'
 import { TECH_REBORN_RECIPES } from './techRebornRecipes'
 import { AD_ASTRA_RECIPES } from './adAstraRecipes'
 import { VINERY_RECIPES } from './vineryRecipes'
@@ -52,6 +54,8 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   AD_ASTRA_RECIPES,
   VINERY_RECIPES,
   MEKANISM_RECIPES,
+  POWAH_RECIPES,
+  INDUSTRIAL_FOREGOING_RECIPES,
   GREGTECH_RECIPES,
 ]
 
