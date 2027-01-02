@@ -41,7 +41,7 @@ const DIFFERENT: readonly (readonly [RegExp, string])[] = [
 ]
 
 /** 物の口が一部の面だけにあるブロック。計算では、口があるとだけ答え、物の行き先は計算しないと知らせる */
-const SOME_FACES = /^mekanism:(chemical_infuser|dimensional_stabilizer|electric_pump|electrolytic_separator|fluidic_plenisher|isotopic_centrifuge|logistical_sorter|pigment_mixer|solar_neutron_activator)$/
+const SOME_FACES = /^gtceu:(creative|.+_(super|quantum))_chest$|^mekanism:(chemical_infuser|dimensional_stabilizer|electric_pump|electrolytic_separator|fluidic_plenisher|isotopic_centrifuge|logistical_sorter|pigment_mixer|solar_neutron_activator)$/
 
 describe.each(CATALOGS.map((c) => [c.namespace, c] as const))('%s のブロックの一覧', (namespace, catalog) => {
   const table = (CREATE_TABLES as readonly CreateKineticAddon[]).find((t) => t.namespace === namespace)!

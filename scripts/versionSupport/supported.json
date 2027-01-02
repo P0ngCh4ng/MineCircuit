@@ -874,6 +874,29 @@
           "modrinth": "10.4.16.80"
         }
       ]
+    },
+    "gtceu": {
+      "name": "GregTech CEu Modern",
+      "modrinth": [
+        "gregtechceu-modern"
+      ],
+      "docs": [
+        "gregtech.md"
+      ],
+      "rules": [
+        "gregtechRules.ts"
+      ],
+      "suites": [
+        "gregtech"
+      ],
+      "checked": [
+        {
+          "version": "7.5.3",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "mc1.20.1-7.5.3"
+        }
+      ]
     }
   },
   "suites": {
@@ -1529,6 +1552,30 @@
           "states",
           "recipes",
           "plants"
+        ]
+      }
+    },
+    "gregtech": {
+      "title": "GregTech の電気と機械",
+      "test": "gregtechRigs",
+      "env": "MINECIRCUIT_GREGTECH_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "gtceu",
+        "kubejs"
+      ],
+      "files": {
+        "config/gtceu.yaml": "dev:\n  dumpRecipes: true\n"
+      },
+      "dirs": {
+        "1.20.1": [
+          "rules",
+          "early",
+          "wires",
+          "random",
+          "plants",
+          "states",
+          "recipes"
         ]
       }
     }

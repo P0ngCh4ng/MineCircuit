@@ -43,6 +43,7 @@ export default mergeConfig(
           'src/calc/mekanism/**/*.ts',
           'src/calc/powah/**/*.ts',
           'src/calc/industrialforegoing/**/*.ts',
+          'src/calc/gregtech/**/*.ts',
           'src/calc/modContact.ts',
           'src/calc/uncalculated.ts',
           'src/calc/energyFlow.ts',

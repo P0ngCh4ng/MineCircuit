@@ -4,7 +4,8 @@
 //
 // - 試験台のフォルダ：tests/verification/astralGeneratorsRigs.test.ts が書き出したもの（.nbt と expected.json）。
 // - 全部を同じ tick に置き、決まった tick に生データを /data でコマンドの保管場所に写す。サーバーの設定とスクリプトは変えない。
-//   足すのは、確認用のワールドとデータパックだけ。
+//   足すのは、確認用のワールドとデータパックだけ。expected.json に reload があれば、KubeJS のスクリプト（reloadBlocks.js）も足す。
+//   置いた直後と、ワールドを開き直したあとで動きが違う Mod（GregTech）で、開き直したあとと同じにするため。
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -30,7 +31,7 @@ const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), '
 // Hephaestus の試験台（tests/verification/hephaestusRigs.test.ts）も同じ形。worldPaths は、ワールドの座標が入っている項目
 // commands は、始める前に打つ命令。y は置く高さ
 // worldData は、始める前にワールドの data に置くファイル（名前 → base64）。tags は足すアイテムのタグ（タグ → ID の並び）、biome はワールドのバイオーム
-const { rigs, recipe, snapshots, worldPaths = [], commands = [], worldData = {}, tags = {}, biome = 'minecraft:the_void', y: height } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
+const { rigs, recipe, snapshots, worldPaths = [], commands = [], worldData = {}, tags = {}, biome = 'minecraft:the_void', y: height, reload = false } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
 const grid = rigGrid(rigs)
 const origin = (i) => (height === undefined ? grid(i) : [grid(i)[0], height, grid(i)[2]])
 const world = (i, pos) => pos.map((v, k) => v + origin(i)[k])
@@ -61,6 +62,11 @@ const place = rigs.flatMap((r, i) => {
     ...(r.links ?? []).map((l) => `setblock ${world(i, l.pos).join(' ')} ${l.block}{connectedNodes:${nodes(l.links.map((p) => world(i, p)))}${l.sends === undefined ? '' : `,isSendEnergy:${l.sends ? 1 : 0}b`}}`),
   ]
 })
+if (reload) {
+  mkdirSync(join(server, 'kubejs', 'server_scripts'), { recursive: true })
+  copyFileSync(join(import.meta.dirname, 'reloadBlocks.js'), join(server, 'kubejs', 'server_scripts', 'minecircuit_reload.js'))
+  place.push(...rigs.map((r, i) => `minecircuit_reload ${world(i, [0, 0, 0]).join(' ')} ${world(i, r.size.map((n) => n - 1)).join(' ')}`))
+}
 /** 写したブロックの、保管場所での名前 */
 const cells = new Map()
 const cell = (i, pos) => {

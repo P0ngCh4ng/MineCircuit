@@ -30,6 +30,7 @@ import {
 import { KUBEJS_DATA_DIR, KUBEJS_SERVER_DIR, readKubeJsRecipes } from './kubejsRecipes'
 import { orderScripts, readScriptFolder, readsRecipes, usesGlobal } from './kubejsScripts/scriptFiles'
 import { kubejsFluidBucket, registryKey, type ScriptRegistry, type ScriptRunner, type ScriptRunOutput } from './kubejsScripts/scriptTypes'
+import { dumpedRecipesOf, readDumpedRecipes } from './dumpedRecipes'
 import { emptyItemData } from './itemData'
 import { conditionConfigPaths, emptyRecipeFileIds, runtimeRecipes, type ConditionConfigs } from './recipes'
 import { findLangPacks, hasNames, langPackFromSummary, readFolderLangPack, type LangPack, type LangPackLocation } from './langPacks'
@@ -108,7 +109,7 @@ export interface ModpackLoaderOptions {
 /**
  * 保存した結果の形を変えたら上げる。上げると、保存した結果はすべて読み直しになる。
  */
-export const JAR_SUMMARY_FORMAT = 37
+export const JAR_SUMMARY_FORMAT = 38
 
 /** 読み込みを途中でやめたときのエラー */
 export class ModpackLoadAbortedError extends Error {
@@ -395,7 +396,21 @@ export class ModpackLoader {
         problems.push({ jar: location.path, message: `データパックを読めませんでした（${errorText(e)}）` })
       }
     }
-    return { worlds, world, packs, kubejsIndex: kubejsDataIndex(packs, minecraft), belowMods, skipped, unread }
+    const kubejsIndex = kubejsDataIndex(packs, minecraft)
+    const dumped = await this.loadDumpedRecipes(summaries, problems)
+    return { worlds, world, packs: [...dumped, ...packs], kubejsIndex: dumped.length + kubejsIndex, belowMods: dumped.length + belowMods, skipped, unread }
+  }
+
+  /** Mod が起動のときに作り、フォルダに書き出したレシピを読む（GT-RECIPE-DUMP）。jar やデータパックに同じ ID があれば、そちらを使う */
+  private async loadDumpedRecipes(summaries: readonly JarSummary[], problems: ModpackProblem[]): Promise<LoadedDataPack[]> {
+    const packs: LoadedDataPack[] = []
+    for (const dump of dumpedRecipesOf(new Set(summaries.flatMap((s) => s.mods.map((m) => m.modId))))) {
+      const unreadable: string[] = []
+      const pack = await readDumpedRecipes(this.source, dump, unreadable)
+      problems.push(...unreadable.map((message) => ({ jar: dump.root, message })))
+      if (pack) packs.push(pack)
+    }
+    return packs
   }
 
   /** レシピの条件が見る Mod の設定ファイルを読む（TP-RECIPE-CONDITIONS）。ないものは入れない */

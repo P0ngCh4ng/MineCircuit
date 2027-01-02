@@ -10,6 +10,7 @@ import { CUSTOM_MACHINERY_RECIPES } from './customMachineryRecipes'
 import { EXTRACTINATOR_RECIPES } from './extractinatorRecipes'
 import { ASTRAL_ADDITIONS_RECIPES } from './astralAdditionsRecipes'
 import { FARMERS_DELIGHT_RECIPES } from './farmersDelightRecipes'
+import { GREGTECH_RECIPES } from './gregtechRecipes'
 import { HEPHAESTUS_RECIPES } from './hephaestusRecipes'
 import { INDUSTRIAL_FOREGOING_RECIPES } from './industrialForegoingRecipes'
 import { MEKANISM_RECIPES } from './mekanismRecipes'
@@ -55,6 +56,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   MEKANISM_RECIPES,
   POWAH_RECIPES,
   INDUSTRIAL_FOREGOING_RECIPES,
+  GREGTECH_RECIPES,
 ]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))

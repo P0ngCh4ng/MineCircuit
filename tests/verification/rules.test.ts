@@ -10,10 +10,10 @@ import { ALL_RULES as RULES } from './ruleEffects'
 import { RULES as CREATE_RULES } from './rules'
 
 const ROOT = process.cwd()
-/** 書類では `ST-…`・`TP-…`・`TF-…`・`PL-…`・`CA-…`・`AD-…`・`CM-…`・`AE-…`・`TR-…`・`AG-…`・`HP-…`・`EX-…`・`ED-…`・`CT-…`・`CG-…`・`FD-…`・`AA-…`・`YT-…`・`AS-…`・`CB-…`・`VN-…`・`MK-…`・`PW-…`・`IF-…` の形で規則を書く */
-const DOC_ID = /`((?:ST|TP|TF|PL|CA|AD|CM|AE|TR|AG|HP|EX|ED|CT|CG|FD|AA|YT|AS|CB|VN|MK|PW|IF)-[A-Z0-9]+(?:-[A-Z0-9]+)*)`/g
-/** テストの名前では [ST-…] の形で書く。表で回すテストは、行のデータに 'ST-…' の形で書いて名前に入れる（TP-・TF-・PL-・CA-・AD-・CM-・AE-・TR-・AG-・HP-・EX-・ED-・CT-・CG-・FD-・AA-・YT-・AS-・CB-・VN-・MK-・PW-・IF- も同じ） */
-const TEST_ID = /(?:\[|')((?:ST|TP|TF|PL|CA|AD|CM|AE|TR|AG|HP|EX|ED|CT|CG|FD|AA|YT|AS|CB|VN|MK|PW|IF)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\]|')/g
+/** 書類では `ST-…`・`TP-…`・`TF-…`・`PL-…`・`CA-…`・`AD-…`・`CM-…`・`AE-…`・`TR-…`・`AG-…`・`HP-…`・`EX-…`・`ED-…`・`CT-…`・`CG-…`・`FD-…`・`AA-…`・`YT-…`・`AS-…`・`CB-…`・`VN-…`・`MK-…`・`PW-…`・`IF-…`・`GT-…` の形で規則を書く */
+const DOC_ID = /`((?:ST|TP|TF|PL|CA|AD|CM|AE|TR|AG|HP|EX|ED|CT|CG|FD|AA|YT|AS|CB|VN|MK|PW|IF|GT)-[A-Z0-9]+(?:-[A-Z0-9]+)*)`/g
+/** テストの名前では [ST-…] の形で書く。表で回すテストは、行のデータに 'ST-…' の形で書いて名前に入れる（TP-・TF-・PL-・CA-・AD-・CM-・AE-・TR-・AG-・HP-・EX-・ED-・CT-・CG-・FD-・AA-・YT-・AS-・CB-・VN-・MK-・PW-・IF-・GT- も同じ） */
+const TEST_ID = /(?:\[|')((?:ST|TP|TF|PL|CA|AD|CM|AE|TR|AG|HP|EX|ED|CT|CG|FD|AA|YT|AS|CB|VN|MK|PW|IF|GT)-[A-Z0-9]+(?:-[A-Z0-9]+)*)(?:\]|')/g
 
 function testFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {

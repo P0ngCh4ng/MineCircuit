@@ -1,5 +1,5 @@
 // 数値の一覧（docs/create-verification.md「5. 数値」）の抜けを調べる。
-// src/calc/create/ のテスト以外のファイルの数を構文木から集め、numbers.ts の一覧と比べる。
+// src/calc/create/ と、そこから使う vanillaStackSize.ts の、テスト以外のファイルの数を構文木から集め、numbers.ts の一覧と比べる。
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import ts from 'typescript'
@@ -29,9 +29,10 @@ function ignored(node: ts.NumericLiteral, value: number): boolean {
 /** `ファイル名#宣言の名前` → その宣言にある数 */
 function collectNumbers(): Map<string, number[]> {
   const found = new Map<string, number[]>()
-  const files = readdirSync(DIR).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
-  for (const file of files) {
-    const source = ts.createSourceFile(file, readFileSync(join(DIR, file), 'utf8'), ts.ScriptTarget.Latest, true)
+  const files = readdirSync(DIR).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).map((f): [string, string] => [f, join(DIR, f)])
+  files.push(['vanillaStackSize.ts', join(DIR, '..', 'vanillaStackSize.ts')])
+  for (const [file, path] of files) {
+    const source = ts.createSourceFile(file, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true)
     const visit = (node: ts.Node, owner: string | null): void => {
       const name = ownerName(node, owner)
       if (ts.isNumericLiteral(node) && name !== null) {

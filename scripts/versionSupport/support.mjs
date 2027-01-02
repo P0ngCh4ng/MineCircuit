@@ -19,7 +19,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { totalmem } from 'node:os'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
@@ -171,6 +171,12 @@ async function prepareServer(t, suiteNames) {
     }
     // 実物の設定とスクリプトを使う印。これがないと、比べるスクリプトが kubejs/ と config/ を消す
     info.ownFiles = true
+  } else {
+    // 比べるのに要る設定（起動のときにレシピを書き出させるなど）。実物の Modpack では、設定を変えない
+    for (const [path, text] of suiteNames.flatMap((n) => Object.entries(SUITES[n].files ?? {}))) {
+      mkdirSync(dirname(join(server, path)), { recursive: true })
+      writeFileSync(join(server, path), text)
+    }
   }
   return { server, info, infoFile }
 }

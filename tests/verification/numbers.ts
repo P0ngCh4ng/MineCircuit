@@ -258,7 +258,7 @@ export const NUMBERS: Readonly<Record<string, readonly NumberGroup[]>> = {
       'Minecraft 1.18.2・1.21.1 の物の最大の耐久（利用者の jar で調べた値）',
     ),
   ],
-  'vanillaItems.ts#maxStackSize': [game([16, 64], ['TP-FILTER-ATTRIBUTE'], 'Minecraft の物の最大の数（1 のほかの値）')],
+  'vanillaStackSize.ts#maxStackSize': [game([16, 64], ['TP-FILTER-ATTRIBUTE'], 'Minecraft の物の最大の数（1 のほかの値）')],
   // 属性フィルターのファイルから決まる属性（#333）
   'attributeFilter.ts#enchantmentLevels': [
     game([255, 255], ['TP-FILTER-ATTRIBUTE'], 'エンチャントのレベルの範囲 0〜255（1.18.2 の getEnchantmentLevel、1.21.1 の ItemEnchantments の LEVEL_CODEC）'),

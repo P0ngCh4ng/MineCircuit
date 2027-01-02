@@ -1,0 +1,324 @@
+import { describe, expect, it } from 'vitest'
+import { blueprintFixture, state } from '../../../tests/fixtures/blueprintFixture'
+import { battery, GtBuild, type GtItem, type GtOptions } from '../../../tests/fixtures/gregtech/gtBuild'
+import { COUNTERS, TEST_BOOK } from '../../../tests/fixtures/gregtech/gtRigs'
+import { rotationAbout } from '../../domain/blockTransform'
+import { nbt, type NbtTag, type RawNbt } from '../../domain/nbt'
+import { ResourceLocation } from '../../domain/resourceLocation'
+import type { Vec3 } from '../../domain/vec3'
+import { readRecipe, type RecipeBook } from '../../io/modpack/recipes'
+import { uncalculatedReason } from '../uncalculated'
+import { gtBlockOf, MACHINES, tankSize, tierOf } from './gtBlocks'
+import { batteryOf, fluidInTag, itemInTag, itemsOfTag, readFluids, readStacks, stackSize } from './gtItems'
+import { GT_LOAD_PORT, gregtechPlugin, runGregtech, transformGtBlockEntity } from './gtPlugin'
+import { fuelOf, pickRecipe } from './gtRecipes'
+import { GREGTECH_TRANSPORT, GREGTECH_UNCALCULATED } from './gtTransport'
+
+type Make = (b: GtBuild) => void
+const build = (make: Make) => {
+  const b = new GtBuild()
+  make(b)
+  return b.done().toBlueprint()
+}
+interface Options {
+  readonly book?: RecipeBook | null
+  readonly loads?: readonly (readonly [Vec3, number])[]
+}
+async function run(make: Make | ReturnType<typeof build>, { book = TEST_BOOK, loads = [] }: Options = {}) {
+  const pack = { hasNamespace: () => true, config: async () => null, ...(book ? { recipeBook: async () => book } : {}) }
+  const ports = loads.map(([pos, eu], i) => ({ id: `${i}`, pos, pluginId: 'gregtech-power', kind: GT_LOAD_PORT, params: { eu } }))
+  const r = await runGregtech(typeof make === 'function' ? build(make) : make, { pack, ports } as never)
+  const at = (pos: Vec3) => Object.fromEntries(r.probes!.find((p) => p.pos.join() === pos.join())!.values.map((v) => [v.label, v.value.value]))
+  return { ...r, at, messages: r.issues.map((i) => i.message).join('\n'), notes: r.assumptions.map((a) => a.message).join('\n') }
+}
+const messages = async (make: Make, o?: Options) => (await run(make, o)).messages
+
+const M: Vec3 = [1, 0, 0]
+const machine = (b: GtBuild, name: string, o: GtOptions = {}, tier = 'lv', pos: Vec3 = M): GtBuild => b.machine(pos, `${tier}_${name}`, MACHINES[name]!.slots, o)
+const counter = (item: string, o: GtOptions = {}): GtOptions => ({ items: [[item]], ...o })
+/** 電源の隣に置いた機械 */
+const fed = (name: string, o: GtOptions, tier = 'lv', voltage = 32): Make => (b) => void machine(b.creative([0, 0, 0], voltage, 4), name, o, tier)
+const cells = (n: number, charge: number): GtItem[] => Array.from({ length: n }, () => battery('lv_lithium_battery', charge))
+const box = (b: GtBuild, pos: Vec3, n: number, charge: number, facing: 'east' | 'down' = 'down'): GtBuild => b.box(pos, 'lv_battery_buffer_4x', 4, cells(n, charge), { facing })
+
+describe('発電機・電池箱・電線', () => {
+  it('発電機から機械へ。作る電気・使う電気・燃料の減る速さを出す', async () => {
+    const r = await run((b) => void machine(b.machine([0, 0, 0], 'lv_combustion', [0, 0, 1, 0], { facing: 'east', fluids: [['gtceu:diesel', 8000]] }).cable(M), 'extractor', counter(COUNTERS.lv), 'lv', [2, 0, 0]))
+    expect(r.messages).toBe('')
+    expect(r.summary.map((s) => `${s.label}：${s.value.value}`)).toEqual(['作れる電気（GregTech）：32 EU/t', '機械の使う電気：30 EU/t', 'GregTech の電気 1：作れる 32 EU/t / 使う 30 EU/t'])
+    expect(r.at([0, 0, 0])).toMatchObject({ 段: 'LV（32 EU）', 作る電気: '32 EU/t', 燃料: expect.stringMatching(/^gtceu:diesel 1\.\d+ mB\/秒$/), 出した電気: expect.stringMatching(/^平均 3\d/) })
+    expect(r.at([2, 0, 0])).toMatchObject({ レシピ: 'rigs:lv', 使う電気: '30 EU/t', 電気: '足りる', '1 回の時間': '2 秒', できる液体: 'minecraft:water 0.5 mB/秒' })
+    expect(r.at(M)).toEqual({ 流せる電圧: '32 EU（LV）', 電流: expect.stringMatching(/最大 1 A \/ 1 A$/), 流れる電気: expect.any(String), '1 ブロックで下がる電圧': '1 EU' })
+    expect(r.notes).toContain('gtceu/dumped')
+  })
+
+  it('燃料の入っていない発電機は動くとみなし、燃料にならない液体と、止める設定は知らせる', async () => {
+    const generator = (o: GtOptions): Make => (b) => void box(b.machine([0, 0, 0], 'lv_combustion', [0, 0, 1, 0], { facing: 'east', ...o }), M, 4, 0)
+    expect((await run(generator({}))).notes).toContain('燃料が足りるだけ来る')
+    expect(await messages(generator({ fluids: [['minecraft:water', 100]] }))).toContain('燃料になりません')
+    const off = { recipeLogic: nbt.compound({ status: nbt.string('suspend') }) }
+    expect(await messages(generator({ data: off }))).toContain('止める設定')
+    expect(await messages(fed('extractor', counter(COUNTERS.lv, { data: off })))).toContain('止める設定')
+  })
+
+  it('電池箱の電気が減る速さと、なくなるまでの時間を出す', async () => {
+    const drain = (charge: number, count = 1) => run((b) => void machine(box(b, [0, 0, 0], count, charge, 'east'), 'extractor', counter(COUNTERS.lv)))
+    // 調べている間になくなるときは、なくなった時間を出す
+    expect((await drain(120_000)).messages).toContain('電池箱の電気が、約 3 分でなくなります')
+    expect((await drain(20_000)).messages).toMatch(/電池箱の電気が、3\d(\.\d+)? 秒でなくなります/)
+    const r = await run((b) => void machine(b.box([0, 0, 0], 'lv_battery_buffer_4x', 4, [battery('lv_lithium_battery', 300_000, 400_000)], { facing: 'east' }), 'extractor', counter(COUNTERS.lv)))
+    expect(r.messages).toMatch(/1 tick に 30.* EU ずつ減ります。この速さなら、約 \d+ 分で/)
+    expect(r.at([0, 0, 0])).toMatchObject({ 電池: '1 個', ためた電気: expect.stringContaining('/ 400,000 EU'), 増える電気: expect.stringContaining('平均 -') })
+    const big = (b: GtBuild) => void machine(b.box([0, 0, 0], 'lv_battery_buffer_4x', 4, [battery('lv_lithium_battery', 1e9, 1e9)], { facing: 'east' }), 'extractor', counter(COUNTERS.lv))
+    expect(await messages(big)).toMatch(/約 \d+ 時間で/)
+    // 増えている電池箱は知らせない。機械の充電の枠の電池も数えない
+    expect(await messages((b) => void box(b.creative([0, 0, 0], 32, 1), M, 1, 0))).toBe('')
+  })
+
+  it('電池の入っていない箱と、段の高い電池を知らせる', async () => {
+    expect(await messages((b) => void box(b.creative([0, 0, 0], 32, 1), M, 0, 0))).toContain('電池が入っていない')
+    expect(await messages((b) => void box(b, M, 0, 0))).toBe('')
+    expect(await messages((b) => void b.creative([0, 0, 0], 32, 1).box(M, 'lv_battery_buffer_4x', 4, [battery('hv_lithium_battery', 0)]))).toContain('HV の箱に入れて')
+  })
+
+  it('電線が燃える・溶ける・熱くなる', async () => {
+    const wire = (id: string, voltage: number, amps: number, sinks = 1): Make => (b) => {
+      b.creative([0, 0, 0], voltage, amps).cable([1, 0, 0], id)
+      for (let i = 0; i < sinks; i++) b.box(([[2, 0, 0], [1, 1, 0], [1, 0, 1]] as Vec3[])[i]!, 'hv_battery_buffer_4x', 4, [1, 2, 3, 4].map(() => battery('hv_lithium_battery', 0, 2 ** 40)), { facing: i === 0 ? 'east' : i === 1 ? 'up' : 'south' })
+    }
+    expect(await messages(wire('tin_single_cable', 512, 1))).toMatch(/電線が(燃えてなくなります|被覆が溶けます)。流せる電圧は 32 EU（LV） までですが、512 EU（HV） が来ます/)
+    expect(await messages(wire('tin_single_wire', 32, 4))).toContain('電流が流れすぎて、燃えてなくなります。流せるのは 1 A まで')
+    expect((await run(wire('tin_single_wire', 32, 4))).at([1, 0, 0])['いちばん高い温度']).toMatch(/度から燃える/)
+    expect(await messages(wire('tin_single_cable', 32, 4))).toMatch(/電流が流れすぎて/)
+    // 1500 度から 3000 度までで止まると、被覆だけが溶ける
+    const melted = await run((b) => void box(b.creative([0, 0, 0], 32, 1).cable([1, 0, 0], 'tin_single_cable', null, 1900), [2, 0, 0], 2, 0))
+    expect(melted.messages).toContain('被覆が溶けます')
+    // 機械の電気が半分より減ったときだけ、1 A 多く流れる
+    const warm = await run((b) => void machine(b.creative([0, 0, 0], 32, 3).line([1, 0, 0], 0, 3, 'tin_double_cable'), 'extractor', counter(COUNTERS.two, { energy: 1100 }), 'lv', [4, 0, 0]))
+    expect(warm.messages).toMatch(/度まで熱くなります。今の使い方では燃えません/)
+    // 電圧が高くても、機械の電気がすぐいっぱいになれば燃えない
+    const rare = await run((b) => void machine(b.creative([0, 0, 0], 128, 1).cable([1, 0, 0]), 'extractor', { energy: 1984 }, 'lv', [2, 0, 0]))
+    expect(rare.messages).toContain('今の使い方では燃えません')
+  })
+
+  it('電気が届かない理由を分ける', async () => {
+    const far: Make = (b) => void machine(b.creative([0, 0, 0], 32, 1).line([1, 0, 0], 0, 33), 'extractor', counter(COUNTERS.lv), 'lv', [34, 0, 0])
+    const r = await run(far)
+    expect(r.messages).toContain('電線で下がる電圧が、送る電圧以上です')
+    expect(r.at([34, 0, 0]).電気).toBe('届かない')
+    expect(await messages((b) => void machine(b.cable([0, 0, 0]), 'extractor', counter(COUNTERS.lv)))).toContain('機械 1 台に電気が来ません')
+    const both = await run((b) => void machine(machine(b.cable([1, 0, 0]), 'extractor', counter(COUNTERS.lv), 'lv', [0, 0, 0]), 'extractor', counter(COUNTERS.lv), 'lv', [2, 0, 0]))
+    expect(both.issues.map((i) => i.positions?.length)).toEqual([2])
+    // 空の電池箱
+    expect(await messages((b) => void machine(box(b, [0, 0, 0], 1, 0, 'east'), 'extractor', counter(COUNTERS.lv)))).toContain('機械 1 台に電気が届きません。発電機と電池箱の前面の向き')
+  })
+
+  it('電気が足りない機械。ときどき止まるか、いつまでも終わらないか', async () => {
+    const weak = (voltage: number, item: string): Make => (b) => void machine(b.creative([0, 0, 0], voltage, 1), 'extractor', counter(item))
+    const short = await run(weak(20, COUNTERS.lv))
+    expect(short.messages).toMatch(/機械 1 台がときどき止まります。30 EU\/t 要りますが、届くのは平均 [\d.]+ EU\/t/)
+    expect(short.at(M).電気).toContain('ときどき止まる')
+    const never = await run(weak(8, COUNTERS.long))
+    expect(never.messages).toContain('レシピがいつまでも終わりません')
+    expect(never.at(M).電気).toContain('いつまでも終わらない')
+  })
+
+  it('電圧が高すぎる機械は爆発する', async () => {
+    expect(await messages(fed('extractor', counter(COUNTERS.lv), 'lv', 128))).toContain('128 EU（MV） の電気が来て、爆発します。受けられる電圧は 32 EU（LV） までです。')
+    expect(await messages((b) => void b.creative([0, 0, 0], 128, 1).creative([1, 0, 0], 32, 1, false))).toContain('爆発します。変圧器で')
+    expect(await messages((b) => void b.creative([0, 0, 0], 32, 1).creative([1, 0, 0], 32, 1, false).creative([2, 0, 0], 32, 1))).toBe('')
+    const fx = new GtBuild().done().place([0, 0, 0], 'gtceu:creative_energy', {}, nbt.compound({ active: nbt.byte(1) }))
+    expect((await run(fx.toBlueprint())).messages).toBe('')
+  })
+})
+
+describe('機械', () => {
+  it('タグの材料・精錬・2 つの枠に分けた材料・材料のいらないレシピ', async () => {
+    const of = (json: object): RecipeBook => ({ ...TEST_BOOK, recipes: [readRecipe('a:b', { type: 'gtceu:bender', duration: 20, tickInputs: { eu: [{ content: 16 }] }, outputs: {}, ...json })!] })
+    const plates = of({ inputs: { item: [{ content: { type: 'gtceu:sized', count: 3, ingredient: { tag: 'forge:plates/steel' } } }] } })
+    const two: GtOptions = { items: [['gtceu:steel_plate', 4], ['gtceu:steel_plate', 2]] }
+    expect((await run(fed('bender', two), { book: plates })).at(M).レシピ).toBe('a:b')
+    expect(await messages(fed('bender', { items: [['gtceu:steel_plate', 1], ['a:b', 1]] }), { book: plates })).toContain('レシピがありません')
+    expect(await messages(fed('bender', counter('a:b')), { book: of({ inputs: {} }) })).toContain('レシピがありません')
+    expect((await run(fed('electric_furnace', counter('minecraft:stone')))).at(M)).toMatchObject({ レシピ: 'minecraft:smooth_stone', 使う電気: '4 EU/t' })
+    // 電気を使わないレシピと、タグの液体
+    const free = of({ type: 'gtceu:mixer', tickInputs: {}, inputs: { fluid: [{ content: { amount: 10, value: { tag: 'forge:oxygen' } } }] } })
+    expect((await run(fed('mixer', { fluids: [['gtceu:oxygen', 10]] }), { book: free })).at(M)).toMatchObject({ レシピ: 'a:b', 使う電気: '0 EU/t' })
+  })
+
+  it('カバーの付いた機械・クリエイティブの電池・番号のない回路', async () => {
+    const extra = (data: Record<string, NbtTag>, o: GtOptions = {}): Make => fed('extractor', counter(COUNTERS.lv, { data, ...o }))
+    expect((await run(extra({ cover: nbt.compound({ north: nbt.compound({}) }) }))).notes).toContain('カバーの動き')
+    const self: Make = (b) => void machine(b, 'extractor', counter(COUNTERS.lv, { battery: ['gtceu:lv_lithium_battery', 1, { Charge: nbt.long(100n), Infinite: nbt.byte(1) }] }))
+    expect((await run(self)).at(M).電気).toBe('足りる')
+    expect(batteryOf({ id: 'gtceu:energy_module', count: 1, tag: null })!.charge).toBe(0)
+    expect(await messages(extra({ circuitInventory: nbt.compound({ storage: nbt.compound({ Items: nbt.list('compound', [nbt.compound({ id: nbt.string('gtceu:programmed_circuit') })]) }) }) }))).toBe('')
+  })
+
+  it('[GT-MACERATOR] 分解のレシピで、量の同じ物の一部だけが出るときは、仮定に載せる', async () => {
+    const book = (counts: readonly number[], second = 'minecraft:bell'): RecipeBook => ({
+      ...TEST_BOOK,
+      recipes: TEST_BOOK.recipes.filter((r) => r.type === 'gtceu:macerator').map((r) => ({
+        ...r,
+        id: 'gtceu:macerator/macerate_test',
+        tiered: { ...r.tiered!, outputs: counts.map((count, i) => ({ item: i === 0 ? 'minecraft:lever' : second, count })) },
+      })),
+    })
+    const notes = async (b: RecipeBook, tier = 'lv') => (await run(fed('macerator', counter('minecraft:warped_button'), tier), { book: b })).notes
+    expect(await notes(book([2, 2]))).toContain('量の同じ minecraft:bell が代わりに出る')
+    expect(await notes(book([2, 1]))).not.toContain('代わりに出る')
+    expect(await notes(book([2, 2]), 'hv')).not.toContain('代わりに出る')
+    expect(await notes(book([2, 2], 'gtceu:tiny_bone_dust'))).not.toContain('代わりに出る')
+    expect(await notes(TEST_BOOK)).not.toContain('代わりに出る')
+  })
+
+  it('できる物の速さ。確率でできる物は平均', async () => {
+    const r = await run(fed('sifter', counter('minecraft:warped_button'), 'mv', 128))
+    expect(r.at(M).できる物).toBe('minecraft:string 1,080 個/分')
+    const lathe = await run(fed('lathe', { items: [['minecraft:warped_button', 64]] }))
+    expect(lathe.probes!.find((p) => p.pos === undefined || p.pos[0] === 1)!.values.filter((v) => v.label === 'できる物').map((v) => [v.value.value, v.value.note])).toEqual([['minecraft:stone_button 24 個/分', undefined], ['minecraft:lever 48 個/分', undefined]])
+    expect((await run(fed('extractor', counter(COUNTERS.two), 'mv', 128))).at(M).使う電気).toBe('60 EU/t（2 A）')
+  })
+
+  it('合うレシピがない・出口がふさがっている・段が足りない・条件がある', async () => {
+    expect(await messages(fed('extractor', counter('minecraft:dirt')))).toContain('レシピがありません')
+    expect(await messages(fed('extractor', counter(COUNTERS.lv, { fluidsOut: [['minecraft:lava', 1]] })))).toContain('ふさがっていて動きません')
+    expect(await messages(fed('extractor', counter(COUNTERS.mv)))).toContain('レシピに 120 EU（MV） の機械が要ります')
+    const book = (type: string): RecipeBook => ({ ...TEST_BOOK, recipes: [readRecipe('a:b', { type: 'gtceu:lathe', duration: 20, tickInputs: { eu: [{ content: 16 }] }, inputs: { item: [{ content: { item: 'a:in' } }] }, outputs: { fluid: [{ content: { amount: 1, value: { tag: 'forge:oxygen' } } }] }, recipeConditions: [{ type }] })!] })
+    expect(await messages(fed('lathe', counter('a:in')), { book: book('cleanroom') })).toContain('クリーンルームが要ります')
+    expect(await messages(fed('lathe', counter('a:in')), { book: book('biome') })).toContain('biomeが要ります')
+    expect((await run(fed('lathe', counter('a:in')), { book: book('biome') })).at(M).できる液体).toMatch(/^forge:oxygen/)
+  })
+
+  it('[GT-RECIPE-DUMP] レシピがなければ、書き出し方を知らせる。仮の入出力で電気を決められる', async () => {
+    const r = await run(fed('extractor', counter(COUNTERS.lv)), { book: null })
+    expect(r.notes).toContain('dumpRecipes')
+    expect((await run(fed('extractor', {}))).notes).toContain('止まっているとみなした')
+    const given = await run(fed('extractor', {}, 'mv', 128), { loads: [[M, 30]] })
+    expect(given.at(M)).toMatchObject({ 使う電気: '120 EU/t', 電気: '足りる' })
+    expect(given.at(M).レシピ).toBeUndefined()
+    const unset = await runGregtech(build(fed('extractor', {})), { pack: null, ports: [{ id: 'a', pos: M, pluginId: 'gregtech-power', kind: GT_LOAD_PORT, params: {} }] } as never)
+    expect(unset.probes!.find((p) => p.pos[0] === 1)!.values.find((v) => v.label === '使う電気')?.value.value).toBe('0 EU/t')
+    expect((await run(fed('air_scrubber', counter(COUNTERS.lv)))).notes).toContain('空気の汚れ')
+    // 合うレシピが 2 つあれば、どちらか分からないと知らせる
+    const twice: RecipeBook = { ...TEST_BOOK, recipes: [...TEST_BOOK.recipes, { ...TEST_BOOK.recipes[0]!, id: 'a:other' }] }
+    expect((await run(fed('extractor', counter(COUNTERS.lv)), { book: twice })).notes).toContain('合うレシピが 2 個')
+  })
+
+  it('動いている途中のレシピは、生データから読む', async () => {
+    const saved = (eu: NbtTag | null, body = true, id = true): GtOptions => ({
+      data: {
+        recipeLogic: nbt.compound({
+          status: nbt.string('working'),
+          lastRecipe: nbt.compound({ ...(id ? { id: nbt.string('rigs:x') } : {}), ...(body ? { recipe: nbt.compound({ duration: nbt.int(100), ...(eu ? { tickInputs: nbt.compound({ eu }) } : {}) }) } : {}) }),
+        }),
+      },
+    })
+    const entry = (content: NbtTag): NbtTag => nbt.list('compound', [nbt.compound({ content })])
+    const use = async (o: GtOptions) => (await run(fed('extractor', o))).at(M).使う電気
+    expect(await use(saved(entry(nbt.long(16n))))).toBe('16 EU/t')
+    expect(await use(saved(entry(nbt.compound({ voltage: nbt.long(8n), amperage: nbt.long(2n) }))))).toBe('16 EU/t（2 A）')
+    expect(await use(saved(null))).toBe('0 EU/t')
+    expect(await use(saved(nbt.list('int', [nbt.int(1)])))).toBe('0 EU/t')
+    expect(await use(saved(null, false))).toBeUndefined()
+    expect(await use(saved(null, true, false))).toBeUndefined()
+    const short = nbt.compound({ status: nbt.string('waiting'), lastOriginRecipe: nbt.compound({ id: nbt.string('rigs:lv'), recipe: nbt.compound({}) }) })
+    expect((await run(fed('extractor', { data: { recipeLogic: short } }))).at(M)).toMatchObject({ '1 回の時間': '0.05 秒', できる液体: expect.stringContaining('minecraft:water') })
+  })
+
+  it('生データのないブロックと電線', async () => {
+    const fx = blueprintFixture({ dataVersion: 3465 })
+    const names = ['lv_extractor', 'lv_combustion', 'lv_battery_buffer_4x', 'lv_charger_4x', 'lv_transformer_1a', 'lv_diode', 'lv_machine_hull']
+    names.forEach((n, i) => fx.place([i * 2, 0, 1], `gtceu:${n}`, { facing: 'north' }))
+    fx.place([1, 0, 1], 'gtceu:tin_single_cable', { waterlogged: 'false' }).place([0, 2, 1], 'gtceu:creative_energy', {}).place([1, 1, 1], 'minecraft:stone', {}).place([2, 0, 0], 'minecraft:chest', {})
+    const r = await run(fx.toBlueprint())
+    expect(r.notes).toContain('つながりの生データのない電線')
+    // 発電機の前に、ほかの Mod のブロックがある
+    expect(r.notes).toContain('ほかの Mod のブロックと')
+    expect((await run((b) => void b.cable([0, 0, 0], 'tin_single_cable', ['east']).fx.place([1, 0, 0], 'minecraft:stone', {}))).notes).toContain('ほかの Mod のブロックと')
+    expect((await run((b) => void b.cable([0, 0, 0], 'tin_single_cable', ['east']).fx.place([1, 0, 0], 'minecraft:air', {}))).notes).not.toContain('ほかの Mod のブロックと')
+  })
+})
+
+describe('プラグインと表', () => {
+  it('GregTech の、電気の計算で扱うブロックがあるときだけ動く', () => {
+    const supports = (id: string) => gregtechPlugin().supports(blueprintFixture({ dataVersion: 3465 }).place([0, 0, 0], id, {}).toBlueprint(), null)
+    expect(['gtceu:lv_lathe', 'gtceu:tin_single_wire', 'gtceu:bronze_crate', 'minecraft:stone'].map(supports)).toEqual([true, true, false, false])
+  })
+
+  it('[GT-BLOCKS] 名前から、段・本数・枠の数を決める', () => {
+    const of = (path: string) => gtBlockOf(new ResourceLocation('gtceu', path))
+    expect([of('mv_transformer_4a'), of('ev_charger_4x'), of('hv_steam_turbine')]).toMatchObject([{ kind: 'transformer', tier: 2, amps: 4 }, { kind: 'charger', tier: 4, slots: 4 }, { kind: 'generator', recipe: 'steam_turbine' }])
+    expect([of('lv_fisher'), of('steel_block'), of('unknown_single_wire'), of('iridium_single_wire')]).toEqual([null, null, null, null])
+    // 超伝導の素材には、被覆のある電線がない
+    expect([of('manganese_phosphide_single_cable'), of('manganese_phosphide_single_wire')]).toMatchObject([null, { loss: 0 }])
+    expect(gtBlockOf(new ResourceLocation('minecraft', 'stone'))).toBeNull()
+    expect(tierOf(1e12)).toBe(14)
+    expect([tankSize('fixed', 1), tankSize('large', 5), tankSize('default', 4), tankSize('default', 5), tankSize('capped', 5)]).toEqual([16_000, 64_000, 32_000, 64_000, 16_000])
+  })
+
+  it('[GT-TAGS] タグを、名前の決まりと例外の表で読む', () => {
+    expect(itemInTag(null, 'forge:plates/steel', 'gtceu:steel_plate')).toBe(true)
+    expect(itemsOfTag(null, 'forge:ingots/iron')).toEqual(['minecraft:iron_ingot'])
+    expect(itemsOfTag({ ...TEST_BOOK, itemTags: { 'a:b': ['a:c'] } }, 'a:b')).toEqual(['a:c'])
+    expect([fluidInTag(null, 'forge:water', 'minecraft:water'), fluidInTag(null, 'forge:oxygen', 'gtceu:oxygen'), fluidInTag(null, 'a:x', 'gtceu:x')]).toEqual([true, true, false])
+    expect(fluidInTag({ ...TEST_BOOK, fluidTags: { 'a:x': ['a:y'] } }, 'a:x', 'a:y')).toBe(true)
+  })
+
+  it('物と液体の生データ。形の違う項目は飛ばす', () => {
+    const list = (...tags: RawNbt[]): RawNbt => nbt.compound({ Items: nbt.list('compound', tags) }) as RawNbt
+    expect(readStacks(list(nbt.compound({}) as RawNbt, nbt.compound({ id: nbt.string('a:b') }) as RawNbt))).toEqual([{ id: 'a:b', count: 1, tag: null }])
+    expect(readStacks(nbt.compound({ Items: nbt.list('int', [nbt.int(1)]) }) as RawNbt)).toEqual([])
+    expect(readFluids(nbt.compound({ storages: nbt.list('int', [nbt.int(1)]) }) as RawNbt)).toEqual([])
+    expect(readFluids(nbt.compound({ storages: nbt.list('compound', [nbt.compound({ p: nbt.compound({ FluidName: nbt.string('a:b') }) })]) }) as RawNbt)).toEqual([])
+    const tag = nbt.compound({ Infinite: nbt.byte(1) })
+    expect(batteryOf({ id: 'gtceu:max_battery', count: 1, tag: tag.type === 'compound' ? tag : null })).toMatchObject({ infinite: true, charge: 2 ** 63 })
+    expect([batteryOf({ id: 'a:b', count: 1, tag: null }), batteryOf({ id: 'gtceu:energy_module', count: 2, tag: null })]).toEqual([null, null])
+  })
+
+  it('重なる数と、燃料と、レシピの選び方の端の場合', () => {
+    expect(['minecraft:stone', 'a:b', 'gtceu:steel_gear', 'gtceu:small_steel_gear', 'gtceu:empty_spray_can', 'gtceu:red_dye_spray_can'].map(stackSize)).toEqual([64, 64, 16, 64, 64, 1])
+    const fuel: RecipeBook = { ...TEST_BOOK, recipes: [readRecipe('a:f', { type: 'gtceu:gas_turbine', duration: 7, tickOutputs: { eu: [{ content: 32 }] }, inputs: { fluid: [{ content: { amount: 3, value: { fluid: 'a:gas' } } }] } })!] }
+    expect(fuelOf(fuel, 'gas_turbine', 'a:gas')).toEqual({ amount: 3, ticks: 7, power: 32, source: 'modpack' })
+    expect([fuelOf(fuel, 'gas_turbine', 'a:x'), fuelOf(null, 'gas_turbine', 'a:x'), fuelOf(null, 'gas_turbine', 'gtceu:water')]).toEqual([null, null, null])
+    const empty = { items: [], fluids: [], circuit: null, itemsOut: [], fluidsOut: [] }
+    expect(pickRecipe(TEST_BOOK, 'mixer', MACHINES.mixer!, 1, { ...empty, circuit: 3, items: [{ id: 'minecraft:warped_button', count: 9, tag: null }] }, null)).toEqual({ problem: 'noRecipe' })
+  })
+
+  it('[GT-NBT-TURN] 回すと、電線のつながり・出口の面・カバーの面も移る', () => {
+    const t = rotationAbout({ min: [0, 0, 0], max: [2, 2, 2] }, 1)
+    const data = nbt.compound({
+      connections: nbt.int(0b000100),
+      blockedConnections: nbt.byte(0b000011),
+      outputFacingItems: nbt.string('north'),
+      outputFacingFluids: nbt.string('x'),
+      cover: nbt.compound({ north: nbt.compound({}), id: nbt.int(1) }),
+    }) as RawNbt
+    const moved = transformGtBlockEntity(state('gtceu:tin_single_cable'), data, t)!.nbt
+    const side = (moved.value.get('outputFacingItems') as { value: string }).value
+    expect(['east', 'west']).toContain(side)
+    expect(moved.value.get('connections')).toEqual(nbt.int(side === 'east' ? 0b100000 : 0b010000))
+    expect(moved.value.get('blockedConnections')).toEqual(nbt.byte(0b000011))
+    expect(moved.value.get('outputFacingFluids')).toEqual(nbt.string('x'))
+    expect([...(moved.value.get('cover') as RawNbt).value.keys()]).toEqual([side, 'id'])
+    expect(transformGtBlockEntity(state('minecraft:stone'), data, t)).toBeNull()
+    const odd = nbt.compound({ connections: nbt.long(4n) }) as RawNbt
+    expect(transformGtBlockEntity(state('gtceu:tin_single_cable'), odd, t)!.nbt).toEqual(odd)
+  })
+
+  it('[GT-PORTS] 物と液体の口。物の行き先は計算しない', async () => {
+    const table = await GREGTECH_TRANSPORT.load()
+    const port = (id: string) => table.contact(state(id))
+    expect(port('gtceu:lv_lathe[facing=north]')).toMatchObject({ items: true })
+    expect(port('gtceu:oil')).toMatchObject({ fluidBlock: 'gtceu:oil' })
+    expect(port('gtceu:rubber_leaves')).toBeTruthy()
+    expect(port('gtceu:lv_super_chest[facing=north]')).toMatchObject({ items: true })
+    expect(port('gtceu:lv_super_tank[facing=north]')?.fluids).not.toContain('north')
+    expect(port('gtceu:bronze_crate')).toMatchObject({ items: true })
+    expect(port('gtceu:lv_input_bus[facing=north]')).toMatchObject({ items: true })
+    expect(port('gtceu:bronze_drum')?.fluids).toContain('up')
+    expect(port('gtceu:lv_input_hatch[facing=north]')).toMatchObject({ items: true })
+    expect([port('gtceu:lv_energy_input_hatch[facing=north]')?.items ?? false, port('gtceu:steel_block')?.items ?? false]).toEqual([false, false])
+    expect(uncalculatedReason([GREGTECH_UNCALCULATED], 'gtceu', 'electric_blast_furnace')).toContain('組み立てる形')
+  })
+})
