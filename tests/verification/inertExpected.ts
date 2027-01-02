@@ -9,6 +9,7 @@ import { createVersionOf } from '../../src/calc/create/createVersion'
 import { isOpenEndBlock } from '../../src/calc/create/pipeOpenEnd'
 import { createHandler } from '../../src/calc/create/pipePressure'
 import { tankFluid } from '../../src/calc/create/spoutDrain'
+import { caProfile } from '../../src/calc/createaddition/createAdditionValues'
 import type { Blueprint } from '../../src/domain/blueprint'
 import type { Vec3 } from '../../src/domain/vec3'
 import type { InertStateRig } from '../fixtures/create/inertStateRigs'
@@ -17,6 +18,9 @@ import { expectedBlocks } from './expectedBlocks'
 
 /** 液体を受けるが、自分のタンクを持たないブロック。クリエイティブのタンクは入れた分を捨て（TP-PUMP-SHARE）、ポータブル液体インターフェースは、つながった仕掛けのタンクへ渡す。液体の送信機の中身はワールドに保存される（AD-ET-FLUID）。Custom Machinery の機械は、機械の種類を決めないとタンクがない */
 const NO_OWN_TANK = new Set(['create:creative_fluid_tank', 'create_connected:creative_fluid_vessel', 'create:portable_fluid_interface', 'createendertransmission:fluid_transmitter', 'custommachinery:custom_machine_block'])
+
+/** 1.20.1 の Crafts & Additions の液体のバーナーは、燃やせる液体だけを受け取る（AD-CA-BURNING）。Fabric 版は、燃やせない液体もタンクに入る */
+const refusesWater = (id: string, bp: Blueprint): boolean => id === 'createaddition:liquid_blaze_burner' && caProfile(bp) === '1.20.1'
 
 /** 計算で pos に届く物。扱わないブロックで「物はここで止まるとした」という仮定は、受け取るとは数えない */
 function itemsAt(result: CalcResult, pos: Vec3): string[] {
@@ -52,7 +56,7 @@ export async function inertExpected(rig: InertStateRig, bp: Blueprint, pack: Cal
       tanks: rig.waterGroup,
       from: rig.waterFrom,
       // 別の液体が入ったタンクは受け取らない
-      filled: (contact ? contact.fluids.includes(rig.waterFrom) : createHandler(view.get(rig.water)!, rig.waterFrom)) && !NO_OWN_TANK.has(id) && rig.waterGroup.every((p) => tankFluid(bp.blockEntityAt(p)) === null),
+      filled: (contact ? contact.fluids.includes(rig.waterFrom) : createHandler(view.get(rig.water)!, rig.waterFrom)) && !NO_OWN_TANK.has(id) && !refusesWater(id, bp) && rig.waterGroup.every((p) => tankFluid(bp.blockEntityAt(p)) === null),
     },
     itemRuns: [
       {
