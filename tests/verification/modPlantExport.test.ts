@@ -148,7 +148,7 @@ describe('Create Astral の Mod を全部試す設計図', () => {
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
     for (const name of [...Object.keys(NAMES), 'mods', 'ae2', 'cobblegen']) expect(rigs.some((r) => r.id.startsWith(`${name}-`)), name).toBe(true)
     const inside = (p: Vec3): boolean => p.every((v, k) => v >= 0 && v < bp.size[k]!)
-    for (const r of rigs) for (const c of r.checks) for (const p of 'total' in c ? c.total : 'onlyOne' in c ? c.onlyOne : [c.pos]) expect(inside(p), r.id).toBe(true)
+    for (const r of rigs) for (const c of r.checks) for (const p of 'total' in c ? c.total : 'onlyOne' in c ? c.onlyOne : 'terms' in c ? c.terms.map((t) => t.pos) : [c.pos]) expect(inside(p), r.id).toBe(true)
     expect(Object.values(files).join('\n')).not.toMatch(/undefined|NaN/)
   })
 })

@@ -161,6 +161,30 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ>
 - AE2 のつながりは生データに出ない。搬入の部品に樽を付け、中の物が運ばれたかで見る。
 - 入れないもの：明るさの計算が遅れて 1 回では決まらない太陽光の試験台、動くとゲームが異常終了する下向きの `dopper`、置く時刻で結果が変わる Lootr の置き換え、割合で決まる固まる所、値の並びと比べるボイラーと蒸気タービンの試験台。どれも、試験台を 1 つずつ置いて比べてある。
 
+#### Forge 1.20.1 の Mod を 1 つのワールドで試す
+
+AE2 15.4.12・Mekanism 10.4.16・Powah 5.0.11・Industrial Foregoing 3.5.28 の試験台と、Create 6.0.8 の全部の区画（[create-verification.md](create-verification.md)「1つの設計図で全部を試す」）を、1 枚の設計図に並べる。使い方は上と同じ。区画は `tests/verification/forgePlantParts.ts`、関数は `rigPack.ts` と `plantPack.ts` が作る。
+
+```
+node scripts/gameCheck/setup.mjs scripts/gameCheck/forgePlantServer.json <サーバーのフォルダ> --accept-eula
+export MINECIRCUIT_MODPACK=<サーバーのフォルダ> MINECIRCUIT_RIGS_OUT=<フォルダ1> MINECIRCUIT_FACTORIES_OUT=<フォルダ2> MINECIRCUIT_FORGE_PLANT_OUT=<フォルダ3>
+npx vitest run tests/verification/createTestRigsExport.test.ts tests/verification/factoryRigsExport.test.ts
+npx vitest run tests/verification/forgePlantExport.test.ts
+node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ3>
+node scripts/gameCheck/plantWorld.mjs <サーバーのフォルダ> <フォルダ3> <ワールドを書くフォルダ> "<ワールドの名前>"
+node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ3> <ワールドを書いたフォルダ>
+```
+
+- 最後の行は、渡すワールドの写しを開いて動かす。渡す前に必ず動かす。
+- クラウドのサーバーでは、渡すワールドの写しで 821 区画の全部が合った（2027-01-02）。AE2 78・Mekanism 272・Powah 140・Industrial Foregoing 160・Create 171。Create の外の 650 区画で比べる値は 2,434 個。期待値をわざと間違えると、間違えた 548 区画の全部が「違う」になった。利用者のゲームでは、まだ確かめていない。
+- 規則ごとに 4〜6 個の試験台を選ぶ。期待値は、その Mod の試験台のテストと同じ関数で作る。
+- AE2 のつながりと電力は生データに出ない。`controller`・`growth_accelerator`・`molecular_assembler`・`io_port` などのブロックの状態（`powered`・`state`）で見る。状態に出ない規則のために、`ae2SeenRigs` を足した。
+- Mekanism の電気は、生データに文字列で書いてある。関数が 1 文字ずつ読んで数に直す。大きい数は 32 ビットからあふれるが、差は正しい。
+- Mekanism の原子炉の中身は、ワールドの `data/` に先に置く。だから、渡すのはデータパックだけでなくワールドにする。同じワールドで 2 回目を動かすと、原子炉の区画の中身が始めと違う。もう 1 回試すときは、ワールドを展開し直す。
+- 高さ 60 に置く。高い所は気温が下がり、Mekanism の熱の値が変わる。区画のバイオームは、試験台を比べたときと同じにする（Industrial Foregoing は平原、ほかの 3 つは奈落）。時刻は正午で止める。
+- 入れないもの：動物の要る試験台（同じ規則を、動物の要らない試験台で見る）、設定を変えた組、ブロックの全部の状態、でたらめに作った組。どれも画面なしのサーバーで比べてある。
+- Mod を足すときは、`forgePlantParts.ts` の `FORGE_SUITES` に 1 つ足し、`forgePlantServer.json` に Mod を足す。1 辺は 512 まで（今は 499 × 448）。
+
 ### 計算ではない機能
 
 作り始める前に、結果を何と比べるかを Issue に書く。比べる相手が決まらない機能は、作り始めない。

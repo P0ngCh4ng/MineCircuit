@@ -50,7 +50,7 @@ export function ae2Expected(rig: Ae2Rig, values: Ae2Values) {
   const totals = networks.map((net) => {
     const tries = [net.channels, ...orders.map((o) => assignChannels(net, values.channelMode.value, graph.tunnels, o, graph.version))]
     const range = (f: (t: (typeof tries)[number]) => number) => [Math.min(...tries.map(f)), Math.max(...tries.map(f))]
-    return { channels: range((t) => t.total), channelPower: range((t) => t.steps / 128) }
+    return { conflict: net.channels.kind === 'controller' && net.channels.problem !== null, channels: range((t) => t.total), channelPower: range((t) => t.steps / 128) }
   })
   return { id: rig.id, title: rig.rules.join('・'), size: bp.size, nodes, networks: totals }
 }
