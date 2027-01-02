@@ -5,6 +5,7 @@ import type { BlockState } from '../../domain/blockState'
 import { DIRECTIONS, isDirection, oppositeDirection, type Direction } from '../../domain/direction'
 import type { NbtCompound, RawNbt } from '../../domain/nbt'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
+import type { Ae2Version } from './ae2Version'
 
 export const AE2_NAMESPACE = 'ae2'
 export const CABLE_BUS = 'cable_bus'
@@ -62,6 +63,8 @@ export const BLOCK_DEVICES: Readonly<Record<string, DeviceDef>> = {
   inscriber: device(false, 0),
   molecular_assembler: device(false, 0),
   quartz_growth_accelerator: device(false, 8),
+  growth_accelerator: device(false, 8),
+  crystal_resonance_generator: device(false, 0),
   quantum_ring: QUANTUM_BLOCK,
   quantum_link: QUANTUM_BLOCK,
 }
@@ -89,6 +92,15 @@ export const PART_DEVICES: Readonly<Record<string, DeviceDef>> = {
   quartz_fiber: device(false, 0),
 }
 
+/** 片方の版にしかないブロックと部品（AE-VERSION） */
+export const ONLY_IN: Readonly<Record<string, Ae2Version>> = {
+  security_station: '11',
+  quartz_growth_accelerator: '11',
+  identity_annihilation_plane: '11',
+  growth_accelerator: '15',
+  crystal_resonance_generator: '15',
+}
+
 const CABLE_ID = /^ae2:(\w+?)_(glass|covered|smart|covered_dense|smart_dense)_cable$/
 
 /** ケーブルの色と太さ。色 null は fluix（どの色ともつながる）。ケーブルの ID でなければ null */
@@ -111,10 +123,37 @@ export function savedDirection(data: RawNbt | null, key: 'forward' | 'up', fallb
   return name !== undefined && isDirection(name) ? name : fallback
 }
 
+const except = (d: Direction): Direction[] => DIRECTIONS.filter((x) => x !== d)
+
 /** 節をつなげられる面（AE-NET-FACES）。形が要るブロック（shape）は、形ができているかで変わるので呼び出し側が決める */
-export function openFaces(state: BlockState, data: RawNbt | null): readonly Direction[] {
+export function openFaces(state: BlockState, data: RawNbt | null, version: Ae2Version): readonly Direction[] {
+  return version === '11' ? facesByData(state, data) : facesByState(state)
+}
+
+/** 15 は、向きをブロック状態で持つ */
+function facesByState(state: BlockState): readonly Direction[] {
+  const { facing = '', push_direction: push = 'all' } = state.properties
+  const front = isDirection(facing) ? facing : 'north'
+  switch (state.id.path) {
+    case 'charger':
+    case 'inscriber':
+    case 'drive':
+      return except(front)
+    case 'pattern_provider':
+      return isDirection(push) ? except(push) : DIRECTIONS
+    case 'wireless_access_point':
+    case 'crystal_resonance_generator':
+      return [oppositeDirection(front)]
+    case 'growth_accelerator':
+      return [front, oppositeDirection(front)]
+    default:
+      return DIRECTIONS
+  }
+}
+
+/** 11 は、向きを生データで持つ */
+function facesByData(state: BlockState, data: RawNbt | null): readonly Direction[] {
   const forward = savedDirection(data, 'forward', 'north')
-  const except = (d: Direction): Direction[] => DIRECTIONS.filter((x) => x !== d)
   switch (state.id.path) {
     case 'charger':
     case 'inscriber':
@@ -150,6 +189,12 @@ export function savedItems(data: RawNbt | null): SavedItem[] {
     const id = nbtString(slot, 'id')
     return id === null ? [] : [{ slot: name, id, count: nbtNumber(slot, 'Count') ?? 1, tag: nbtCompound(slot, 'tag') }]
   })
+}
+
+/** 入れたアップグレードカードの枚数（`upgrades`。枠の番号つきの一覧） */
+export function cardCount(data: RawNbt | null, id: string): number {
+  const cards = data?.value.get('upgrades')
+  return cards?.type === 'list' ? cards.value.filter((c) => c.type === 'compound' && nbtString(c, 'id') === id).length : 0
 }
 
 const CELL_SIZES: Readonly<Record<string, number>> = { '1k': 0.5, '4k': 1, '16k': 1.5, '64k': 2, '256k': 2.5 }

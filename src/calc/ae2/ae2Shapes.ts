@@ -4,6 +4,7 @@ import type { BlockState } from '../../domain/blockState'
 import { DIRECTIONS, directionVector, type Direction } from '../../domain/direction'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import { BLOCK_DEVICES, type ShapeKind } from './ae2Blocks'
+import type { Ae2Version } from './ae2Version'
 
 /** CPU の1辺の上限 */
 export const CPU_MAX_SIDE = 17
@@ -26,7 +27,7 @@ interface Cell {
 
 const key = (pos: Vec3): string => pos.join(',')
 
-export function findShapes(blocks: readonly Cell[]): Shape[] {
+export function findShapes(blocks: readonly Cell[], version: Ae2Version): Shape[] {
   const left = new Map<string, Cell & { kind: ShapeKind }>()
   for (const b of blocks) {
     const kind = BLOCK_DEVICES[b.state.id.path]?.shape
@@ -46,12 +47,12 @@ export function findShapes(blocks: readonly Cell[]): Shape[] {
         cells.push(next)
       }
     }
-    shapes.push(makeShape(first.kind, cells))
+    shapes.push(makeShape(first.kind, cells, version))
   }
   return shapes
 }
 
-function makeShape(kind: ShapeKind, cells: readonly Cell[]): Shape {
+function makeShape(kind: ShapeKind, cells: readonly Cell[], version: Ae2Version): Shape {
   const min = [0, 1, 2].map((a) => Math.min(...cells.map((c) => c.pos[a]!)))
   const size = [0, 1, 2].map((a) => Math.max(...cells.map((c) => c.pos[a]!)) - min[a]! + 1)
   const full = size[0]! * size[1]! * size[2]! === cells.length
@@ -64,10 +65,13 @@ function makeShape(kind: ShapeKind, cells: readonly Cell[]): Shape {
     problem,
     formed: problem === null,
     facesAt: (pos) => {
-      // 空間パイロンは、1列になっていなくても隣とつながり、1つずつチャンネルを使う（AE-MB-PYLON）
-      if (kind === 'pylon') return DIRECTIONS
-      if (problem !== null) return []
-      if (kind === 'cpu') return DIRECTIONS
+      // 11 の空間パイロンは、1列になっていなくても隣とつながり、1つずつチャンネルを使う。15 はつながらない（AE-MB-PYLON）
+      if (kind === 'pylon' && version === '11') return DIRECTIONS
+      if (problem !== null) {
+        // 15 は、形ができていなくても、ブロック状態が formed=true のまま置いた CPU はつながる（AE-MB-CPU-SAVED）
+        return kind === 'cpu' && version === '15' && cells.find((c) => key(c.pos) === key(pos))!.state.properties.formed === 'true' ? DIRECTIONS : []
+      }
+      if (kind !== 'quantum') return DIRECTIONS
       // 量子リングの外とつながるのは、辺の中央の4つだけ。角と中心は、リングの中だけでつながる
       const inside = toMembers(pos)
       return inside.length === 3 ? DIRECTIONS : inside
