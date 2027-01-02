@@ -58,6 +58,10 @@ export const PLAIN: Readonly<Record<string, readonly (readonly [RegExp, string])
     [/^(cardboard_box|security_desk)$/, '人が使うブロック。設計図の中で動かない'],
     [/^personal_(barrel|chest)$/, STORE],
   ],
+  powah: [
+    [/^energy_cable_/, WIRE],
+    [/^reactor_/, '原子炉の一部。組み上がった形の、本体のブロックで計算する'],
+  ],
   mekanismgenerators: [
     [/^(turbine_rotor|rotational_complex|electromagnetic_coil|saturating_condenser|fission_fuel_assembly|control_rod_assembly|laser_focus_matrix|reactor_glass)$/, '組み立てる形の一部。組み上がった形の中で計算する'],
   ],

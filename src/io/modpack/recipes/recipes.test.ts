@@ -166,6 +166,13 @@ describe('readRecipe', () => {
       'mekanism:reaction',
       'mekanism:nucleosynthesizing',
       'mekanism:rotary',
+      'powah:energizing',
+      'industrialforegoing:dissolution_chamber',
+      'industrialforegoing:fluid_extractor',
+      'industrialforegoing:laser_drill_ore',
+      'industrialforegoing:laser_drill_fluid',
+      'industrialforegoing:stonework_generate',
+      'industrialforegoing:crusher',
     ])
   })
 

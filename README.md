@@ -21,6 +21,8 @@
 - Cooking for Blockheads のオーブンが動くかと速さ、調理台につながる台所のブロックを計算する
 - Vinery のかまど・鍋・発酵の樽・圧搾機が動くかと、速さ、できる数を計算する
 - Mekanism の電気が足りるか、機械と工場が動くかと、速さと、気体・液体の量と、管で届く量と、物の輸送管と仕分け機の行き先と、レーザーの届く所と、QIO で運ぶ物と、誘導マトリクス・ボイラー・蒸気タービン・原子炉などが組み上がるかと速さを計算する（Minecraft 1.20.1 の Forge）
+- Powah の発電機の作る量と、電気が足りるかと、エナジャイジングオーブの速さを計算する（Minecraft 1.20.1 の Forge）
+- Industrial Foregoing の機械の速さとできる物と、発電機の電気が足りるかと、レーザードリルで掘れる物の割合を計算する（Minecraft 1.20.1 の Forge）
 - 溶岩が水などに触れて固まる所と、できるブロックの割合を計算する（Minecraft の決まりと CobbleGen の設定）
 
 計算の結果は、ゲームと違うことがある。規則は Mod のソースと jar から読み取ったもので、ゲームの中ではまだ確かめ終わっていない。推測で埋めた値は、計算の「仮定」に出る。
@@ -81,6 +83,8 @@ NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR 
   - Cooking for Blockheads（[docs/cooking-for-blockheads.md](docs/cooking-for-blockheads.md)、`src/calc/cookingforblockheads/`。#470）：[Cooking for Blockheads](https://github.com/TwelveIterationMods/CookingForBlockheads) 12.2.2（`43ece2b`。All Rights Reserved、Copyright (c) 2021 BlayTheNinth）のソースを読んで、オーブンの枠と時間・燃料の倍率・台所のつながり方・設定の項目名と初期値を書いた。元のコードは含まない。
   - Vinery（[docs/vinery.md](docs/vinery.md)、`src/calc/vinery/`。#472）：[Vinery](https://github.com/Let-s-Do-Collection/Vinery) 1.1.4（`95be6f12`。All Rights Reserved）のソースを読んで、枠の番号・時間・材料の減り方・熱源と燃料の ID を書いた。元のコードは含まない。
   - Mekanism（[docs/mekanism.md](docs/mekanism.md)、`src/calc/mekanism/`・`src/io/modpack/recipes/mekanismRecipes.ts`。#494）：[Mekanism](https://github.com/mekanism/Mekanism) 10.4.16（MIT License、Copyright (c) 2017-2023 Aidan C. Brady）のソースを読んで、枠と入れ物の番号・設定の項目名と初期値・電気の量の式・管の容量・熱の伝わり方の数・物の輸送管の速さと行き先の決まり・仕分けの決まり・レーザーの量・QIO の決まり・組み立てる形の決まり・面の設定の初期値・生データの読み方を書いた。元のコードは含まない。
+  - Powah（[docs/powah.md](docs/powah.md)、`src/calc/powah/`・`src/io/modpack/recipes/powahRecipes.ts`。#494）：[Powah](https://github.com/Technici4n/Powah) 5.0.11（`b7343d0`。GNU LGPL v3.0）のソースを読んで、設定の項目名と初期値・発電機と原子炉の量の式・冷却材と赤石のもつ量・ケーブルの配り方・ロッドとオーブのつながり方・生データの読み方を書いた。元のコードは含まない。
+  - Industrial Foregoing（[docs/industrial-foregoing.md](docs/industrial-foregoing.md)、`src/calc/industrialforegoing/`・`src/io/modpack/recipes/industrialForegoingRecipes.ts`。#494）：[Industrial Foregoing](https://github.com/InnovativeOnlineIndustries/Industrial-Foregoing) 3.5.28（`87708b8`。MIT License、Copyright (c) 2017 Buuz135）と [Titanium](https://github.com/InnovativeOnlineIndustries/Titanium) 3.8.37（`a1a3166`。GNU LGPL v3.0）のソースを読んで、設定の項目名と初期値・機械ごとの材料と時間・燃料の時間と電気の量・範囲と面の決まり・生データの読み方を書いた。元のコードは含まない。本体の食べ物の満腹度・薬の時間・エンチャントの希少度の表を含む。
   - 溶岩が固まる所（[docs/cobblegen.md](docs/cobblegen.md)、`src/calc/cobblegen/`。#458）：[CobbleGen](https://github.com/null2264/CobbleGen) 5.3.4（`98738ac`。GNU LGPL v3.0）のソースを読んで規則を書いた。元のコードは含まない。設定の初期値も同じ所から
   - Farmer's Delight（[docs/farmers-delight.md](docs/farmers-delight.md)、`src/calc/farmersdelight/`・`src/io/modpack/recipes/farmersDelightRecipes.ts`。#460）：[Farmer's Delight（Fabric 版）](https://github.com/newhoryzon/farmers-delight-fabric) 1.18.2-1.2.5（`241b8f4`。MIT License、Copyright (c) 2020 vectorwing, Zifiv）のソースを読んで規則を書いた。元のコードは含まない。熱源と熱を通すブロックの表、ボウルかガラス瓶によそう料理の ID の表を含む。
   - 液体の缶（[docs/create-throughput.md](docs/create-throughput.md) の `TP-FLUID-CAN`、`src/calc/create/fluidCans.ts`。#462）：[More Fluid Cans](https://github.com/MikoTheBoi/morefluidcans) 1.0.2（`e9b6d5c`。MIT License、Copyright (c) 2026 MikoTheBoi）と Hephaestus（上と同じ版）のソースを読んで、缶に入る量と出し入れの規則を書いた。元のコードは含まない。

@@ -7,7 +7,7 @@
 //   足すのは、確認用のワールドとデータパックだけ。
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { blockKey, compareCheck, readValue, wanted } from './astralGeneratorsCompare.mjs'
 import { rigGrid } from './compare.mjs'
@@ -30,8 +30,8 @@ if (!existsSync(join(server, 'eula.txt'))) {
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
 // Hephaestus の試験台（tests/verification/hephaestusRigs.test.ts）も同じ形。worldPaths は、ワールドの座標が入っている項目
 // commands は、始める前に打つ命令。y は置く高さ
-// worldData は、始める前にワールドの data に置くファイル（名前 → base64）
-const { rigs, recipe, snapshots, worldPaths = [], commands = [], worldData = {}, y: height } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
+// worldData は、始める前にワールドの data に置くファイル（名前 → base64）。tags は足すアイテムのタグ（タグ → ID の並び）、biome はワールドのバイオーム
+const { rigs, recipe, snapshots, worldPaths = [], commands = [], worldData = {}, tags = {}, biome = 'minecraft:the_void', y: height } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
 const grid = rigGrid(rigs)
 const origin = (i) => (height === undefined ? grid(i) : [grid(i)[0], height, grid(i)[2]])
 const world = (i, pos) => pos.map((v, k) => v + origin(i)[k])
@@ -45,6 +45,12 @@ mkdirSync(join(server, WORLD, 'data'), { recursive: true })
 for (const [name, bytes] of Object.entries(worldData)) writeFileSync(join(server, WORLD, 'data', name), Buffer.from(bytes, 'base64'))
 // 足すレシピは、1 つか、その並び
 for (const r of [recipe ?? []].flat()) writeFileSync(join(data, 'recipes', `${r.id.split(':')[1]}.json`), JSON.stringify(r.json))
+for (const [tag, values] of Object.entries(tags)) {
+  const [ns, path] = tag.split(':')
+  const file = join(pack, 'data', ns, 'tags', 'items', `${path}.json`)
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, JSON.stringify({ values }))
+}
 for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(data, 'structures', `${r.id}.nbt`))
 
 const nodes = (links) => `[${links.map(([X, Y, Z]) => `{X:${X},Y:${Y},Z:${Z}}`).join(',')}]`
@@ -80,7 +86,7 @@ writeFileSync(
   [
     `level-name=${WORLD}`,
     'level-type=flat',
-    'generator-settings={"layers":[],"biome":"minecraft:the_void"}',
+    `generator-settings={"layers":[],"biome":"${biome}"}`,
     'generate-structures=false',
     'spawn-monsters=false',
     'online-mode=false',

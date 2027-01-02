@@ -1,0 +1,1800 @@
+{
+  "source": "Powah 5.0.11（Forge 1.20.1）",
+  "namespace": "powah",
+  "blocks": {
+    "powah:blazing_crystal_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:deepslate_uraninite_ore_dense": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:deepslate_uraninite_ore_poor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:deepslate_uraninite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:dry_ice": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:ender_cell_basic": {
+      "properties": {},
+      "blockEntityId": "powah:ender_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:ender_cell_blazing": {
+      "properties": {},
+      "blockEntityId": "powah:ender_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:ender_cell_hardened": {
+      "properties": {},
+      "blockEntityId": "powah:ender_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:ender_cell_niotic": {
+      "properties": {},
+      "blockEntityId": "powah:ender_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:ender_cell_nitro": {
+      "properties": {},
+      "blockEntityId": "powah:ender_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:ender_cell_spirited": {
+      "properties": {},
+      "blockEntityId": "powah:ender_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:ender_cell_starter": {
+      "properties": {},
+      "blockEntityId": "powah:ender_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:ender_gate_basic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:ender_gate",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:ender_gate_blazing": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:ender_gate",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:ender_gate_hardened": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:ender_gate",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:ender_gate_niotic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:ender_gate",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:ender_gate_nitro": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:ender_gate",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:ender_gate_spirited": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:ender_gate",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:ender_gate_starter": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:ender_gate",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:energized_steel_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:energizing_orb": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energizing_orb",
+      "ports": {
+        "item": "dunswe"
+      }
+    },
+    "powah:energizing_rod_basic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energizing_rod",
+      "ports": {
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:energizing_rod_blazing": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energizing_rod",
+      "ports": {
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:energizing_rod_hardened": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energizing_rod",
+      "ports": {
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:energizing_rod_niotic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energizing_rod",
+      "ports": {
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:energizing_rod_nitro": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energizing_rod",
+      "ports": {
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:energizing_rod_spirited": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energizing_rod",
+      "ports": {
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:energizing_rod_starter": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energizing_rod",
+      "ports": {
+        "energy": "d,e,n,s,u,w"
+      }
+    },
+    "powah:energy_cable_basic": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "powah:energy_cable_blazing": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "powah:energy_cable_hardened": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "powah:energy_cable_niotic": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "powah:energy_cable_nitro": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "powah:energy_cable_spirited": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "powah:energy_cable_starter": {
+      "properties": {
+        "down": [
+          "false",
+          "true"
+        ],
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "up": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cable",
+      "ports": {
+        "energy": "dunswe"
+      }
+    },
+    "powah:energy_cell_basic": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_cell_blazing": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_cell_creative": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_cell_hardened": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_cell_niotic": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_cell_nitro": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_cell_spirited": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_cell_starter": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:energy_cell",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_discharger_basic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_discharger",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_discharger_blazing": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_discharger",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_discharger_hardened": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_discharger",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_discharger_niotic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_discharger",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_discharger_nitro": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_discharger",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_discharger_spirited": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_discharger",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_discharger_starter": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_discharger",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:energy_hopper_basic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_hopper",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "u,w,s,n,d,e"
+    },
+    "powah:energy_hopper_blazing": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_hopper",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "u,w,s,n,d,e"
+    },
+    "powah:energy_hopper_hardened": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_hopper",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "u,w,s,n,d,e"
+    },
+    "powah:energy_hopper_niotic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_hopper",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "u,w,s,n,d,e"
+    },
+    "powah:energy_hopper_nitro": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_hopper",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "u,w,s,n,d,e"
+    },
+    "powah:energy_hopper_spirited": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_hopper",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "u,w,s,n,d,e"
+    },
+    "powah:energy_hopper_starter": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "powah:energy_hopper",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "u,w,s,n,d,e"
+    },
+    "powah:furnator_basic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:furnator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:furnator_blazing": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:furnator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:furnator_hardened": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:furnator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:furnator_niotic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:furnator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:furnator_nitro": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:furnator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:furnator_spirited": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:furnator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:furnator_starter": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:furnator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:magmator_basic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:magmator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:magmator_blazing": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:magmator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:magmator_hardened": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:magmator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:magmator_niotic": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:magmator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:magmator_nitro": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:magmator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:magmator_spirited": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:magmator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:magmator_starter": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ],
+        "lit": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:magmator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:niotic_crystal_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:nitro_crystal_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:player_transmitter_basic": {
+      "properties": {
+        "top": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:player_transmitter",
+      "ports": {
+        "item": "dunswe,",
+        "energy": "dunswe,"
+      }
+    },
+    "powah:player_transmitter_blazing": {
+      "properties": {
+        "top": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:player_transmitter",
+      "ports": {
+        "item": "dunswe,",
+        "energy": "dunswe,"
+      }
+    },
+    "powah:player_transmitter_hardened": {
+      "properties": {
+        "top": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:player_transmitter",
+      "ports": {
+        "item": "dunswe,",
+        "energy": "dunswe,"
+      }
+    },
+    "powah:player_transmitter_niotic": {
+      "properties": {
+        "top": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:player_transmitter",
+      "ports": {
+        "item": "dunswe,",
+        "energy": "dunswe,"
+      }
+    },
+    "powah:player_transmitter_nitro": {
+      "properties": {
+        "top": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:player_transmitter",
+      "ports": {
+        "item": "dunswe,",
+        "energy": "dunswe,"
+      }
+    },
+    "powah:player_transmitter_spirited": {
+      "properties": {
+        "top": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:player_transmitter",
+      "ports": {
+        "item": "dunswe,",
+        "energy": "dunswe,"
+      }
+    },
+    "powah:player_transmitter_starter": {
+      "properties": {
+        "top": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:player_transmitter",
+      "ports": {
+        "item": "dunswe,",
+        "energy": "dunswe,"
+      }
+    },
+    "powah:reactor_basic": {
+      "properties": {
+        "core": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:reactor_part",
+      "ports": {
+        "item": ",dunswe",
+        "fluid": ",dunswe",
+        "energy": ",dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:reactor_blazing": {
+      "properties": {
+        "core": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:reactor_part",
+      "ports": {
+        "item": ",dunswe",
+        "fluid": ",dunswe",
+        "energy": ",dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:reactor_hardened": {
+      "properties": {
+        "core": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:reactor_part",
+      "ports": {
+        "item": ",dunswe",
+        "fluid": ",dunswe",
+        "energy": ",dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:reactor_niotic": {
+      "properties": {
+        "core": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:reactor_part",
+      "ports": {
+        "item": ",dunswe",
+        "fluid": ",dunswe",
+        "energy": ",dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:reactor_nitro": {
+      "properties": {
+        "core": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:reactor_part",
+      "ports": {
+        "item": ",dunswe",
+        "fluid": ",dunswe",
+        "energy": ",dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:reactor_spirited": {
+      "properties": {
+        "core": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:reactor_part",
+      "ports": {
+        "item": ",dunswe",
+        "fluid": ",dunswe",
+        "energy": ",dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:reactor_starter": {
+      "properties": {
+        "core": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:reactor_part",
+      "ports": {
+        "item": ",dunswe",
+        "fluid": ",dunswe",
+        "energy": ",dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:solar_panel_basic": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:solar_panel",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d"
+      },
+      "solid": "d"
+    },
+    "powah:solar_panel_blazing": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:solar_panel",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d"
+      },
+      "solid": "d"
+    },
+    "powah:solar_panel_hardened": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:solar_panel",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d"
+      },
+      "solid": "d"
+    },
+    "powah:solar_panel_niotic": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:solar_panel",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d"
+      },
+      "solid": "d"
+    },
+    "powah:solar_panel_nitro": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:solar_panel",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d"
+      },
+      "solid": "d"
+    },
+    "powah:solar_panel_spirited": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:solar_panel",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d"
+      },
+      "solid": "d"
+    },
+    "powah:solar_panel_starter": {
+      "properties": {
+        "east": [
+          "false",
+          "true"
+        ],
+        "north": [
+          "false",
+          "true"
+        ],
+        "south": [
+          "false",
+          "true"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ],
+        "west": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "powah:solar_panel",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d"
+      },
+      "solid": "d"
+    },
+    "powah:spirited_crystal_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:thermo_generator_basic": {
+      "properties": {},
+      "blockEntityId": "powah:thermo_gen",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:thermo_generator_blazing": {
+      "properties": {},
+      "blockEntityId": "powah:thermo_gen",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:thermo_generator_hardened": {
+      "properties": {},
+      "blockEntityId": "powah:thermo_gen",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:thermo_generator_niotic": {
+      "properties": {},
+      "blockEntityId": "powah:thermo_gen",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:thermo_generator_nitro": {
+      "properties": {},
+      "blockEntityId": "powah:thermo_gen",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:thermo_generator_spirited": {
+      "properties": {},
+      "blockEntityId": "powah:thermo_gen",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:thermo_generator_starter": {
+      "properties": {},
+      "blockEntityId": "powah:thermo_gen",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "powah:uraninite_block": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:uraninite_ore_dense": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:uraninite_ore_poor": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "powah:uraninite_ore": {
+      "properties": {},
+      "solid": "dunswe"
+    }
+  }
+}
