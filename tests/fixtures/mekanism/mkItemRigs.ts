@@ -31,7 +31,7 @@ export const tube = (b: MkBuild, pos: Vec3, tier: string, sides: Connections = {
 
 const ITEM: MkItem = ['minecraft:stone', 3]
 const [W, E] = ['west', 'east'] as const
-const slots = (pos: Vec3, n = 27): MkTerm[] => Array.from({ length: n }, (_, i) => ({ k: 1, pos, path: `Items[{Slot:${i}b}].Count` }))
+export const slots = (pos: Vec3, n = 27): MkTerm[] => Array.from({ length: n }, (_, i) => ({ k: 1, pos, path: `Items[{Slot:${i}b}].Count` }))
 
 export function itemRigs(): MkRig[] {
   const rigs: MkRig[] = []

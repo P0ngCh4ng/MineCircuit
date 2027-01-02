@@ -128,12 +128,18 @@ export function itemChecks(bp: Blueprint, e: MkEvaluation): MkCheck[] {
   /** 出どころと物 → 1 番近い行き先。同じ近さなら全部 */
   const moved = new Map<string, { readonly from: Vec3; readonly id: string; readonly to: Map<string, Vec3> }>()
   const gone = new Set<string>()
+  const kept = new Set<string>()
   for (const f of e.items.flows) {
     for (const { id, ends, least = 1 } of f.items) {
       if (itemCount(bp, f.from, id) < least) continue
       // 気体などに変わる物は、枠からすぐになくなる
       if (ends[0]?.extra || e.items.voids.some((v) => v.join() === ends[0]?.pos.join())) gone.add(`${id} ${ends[0]!.pos.join()}`)
       const k = `${f.from.join()} ${id}`
+      // 搬出機から出ない物は、QIO の中に残る
+      if (f.importer && ends.length === 0) {
+        kept.add(k)
+        continue
+      }
       if (!moved.has(k)) moved.set(k, { from: f.from, id, to: new Map() })
       for (const x of ends) if (f.sorter?.turns || x.cost === ends[0]!.cost && x.length === ends[0]!.length) moved.get(k)!.to.set(x.pos.join(), x.pos)
     }
@@ -146,6 +152,10 @@ export function itemChecks(bp: Blueprint, e: MkEvaluation): MkCheck[] {
   for (const { pos, id } of held) {
     const to = [...(moved.get(`${pos.join()} ${id}`)?.to.values() ?? [])]
     const n = itemCount(bp, pos, id)
+    if (kept.has(`${pos.join()} ${id}`)) {
+      made.push({ name: `QIO に入った ${id}`, terms: [itemTerm(bp, pos, id)], to: 3, change: 0 })
+      continue
+    }
     if (to.length > 0) {
       made.push({ name: `${pos.join()} に残った ${id}`, terms: [itemTerm(bp, pos, id)], to: 3, change: 0 })
       const k = `${id} ${to.map((p) => p.join()).sort().join(' ')}`

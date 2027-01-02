@@ -32,8 +32,8 @@ export interface Sorter {
   readonly routes: (item: string) => readonly Route[]
 }
 
-/** 生データの、仕分けの決まりの種類の番号 */
-const [BY_ITEM, BY_MOD, BY_TAG] = [3, 4, 5]
+/** 生データの、仕分けの決まりの種類の番号。物の ID・Mod の ID・タグの順に並ぶ。その始めの番号 */
+const FIRST_FILTER = 3
 const STACK = 64
 
 /** `*` は何文字でも、`?` は 1 文字、`#` は数字 1 文字に合う。`*` の間の文字は、一番左で合った所を使う */
@@ -49,22 +49,28 @@ export function matchesWild(pattern: string, text: string): boolean {
   return at === have.length || want.endsWith('*')
 }
 
-export function readSorter(ctx: DeviceContext, pos: Vec3, facing: Direction): Sorter {
-  const data = ctx.bp.blockEntityAt(pos)
-  const on = (tag: RawNbt | null, name: string): boolean => (nbtNumber(tag, name) ?? 0) !== 0
-  const single = on(data, 'singleItem')
-  const filters = nbtEntries(data, 'filters').filter((f) => (nbtNumber(f, 'enabled') ?? 1) !== 0)
+const on = (tag: RawNbt | null, name: string): boolean => (nbtNumber(tag, name) ?? 0) !== 0
+
+/** 使っている決まりと、物がその決まりに合うか。first は、種類の始めの番号 */
+export function readFilters(ctx: DeviceContext, pos: Vec3, data: RawNbt | null, first: number): { readonly filters: readonly RawNbt[]; readonly matches: (f: RawNbt, item: string) => boolean } {
   const matches = (f: RawNbt, item: string): boolean => {
-    const type = nbtNumber(f, 'type')
-    if (type === BY_ITEM) {
-      if (f.value.has('tag') && !on(f, 'fuzzyMode')) ctx.log.add('仕分け機の、データの付いた物の決まりは、ID だけで比べた', pos)
+    const kind = (nbtNumber(f, 'type') ?? -1) - first
+    if (kind === 0) {
+      if (f.value.has('tag') && !on(f, 'fuzzyMode')) ctx.log.add('データの付いた物の決まりは、ID だけで比べた', pos)
       return nbtString(f, 'id') === item
     }
-    if (type === BY_MOD) return matchesWild(nbtString(f, 'modID') ?? '', item.split(':')[0]!)
-    if (type !== BY_TAG) return false
-    if (!ctx.book) ctx.log.add('Modpack のタグがないので、仕分け機のタグの決まりには、どの物も合わないとみなした', pos)
+    if (kind === 1) return matchesWild(nbtString(f, 'modID') ?? '', item.split(':')[0]!)
+    if (kind !== 2) return false
+    if (!ctx.book) ctx.log.add('Modpack のタグがないので、タグの決まりには、どの物も合わないとみなした', pos)
     return Object.entries(ctx.book?.itemTags ?? {}).some(([tag, items]) => items.includes(item) && matchesWild(nbtString(f, 'tagName') ?? '', tag))
   }
+  return { filters: nbtEntries(data, 'filters').filter((f) => (nbtNumber(f, 'enabled') ?? 1) !== 0), matches }
+}
+
+export function readSorter(ctx: DeviceContext, pos: Vec3, facing: Direction): Sorter {
+  const data = ctx.bp.blockEntityAt(pos)
+  const single = on(data, 'singleItem')
+  const { filters, matches } = readFilters(ctx, pos, data, FIRST_FILTER)
   const rest = on(data, 'eject')
   return {
     pos,

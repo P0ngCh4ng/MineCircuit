@@ -12,7 +12,7 @@ const number = (v: number): string => v.toLocaleString('ja-JP', { maximumFractio
 const same = (a: Vec3, b: Vec3 | null): boolean => b !== null && a.join() === b.join()
 const place = (p: Vec3): string => `(${p.join(', ')})`
 const rateOf = ({ period }: ItemFlow, amount: number): string => `${number((amount * 20) / period)} 個/秒まで`
-const FLOW_TEXT: Readonly<Record<ItemFlow['kind'], string>> = { pull: '引き出す速さ', eject: '自分から出す速さ', sort: '送る速さ' }
+const FLOW_TEXT: Readonly<Record<ItemFlow['kind'], string>> = { pull: '引き出す速さ', eject: '自分から出す速さ', sort: '送る速さ', import: '吸い込む速さ' }
 
 export function itemAssumptions({ items, devices }: MkEvaluation, log: AssumptionLog): void {
   for (const pos of items.unknown) log.add('この入れ物が受け取る物は、計算していない。何でも受け取るとみなした', pos)
@@ -25,7 +25,8 @@ export function itemIssues({ flows, voids, sorters }: ItemEvaluation): CalcIssue
   const gone = voids.map((pos): CalcIssue => ({ pos, message: '空のクリエイティブの箱に入った物は消えます。別の入れ物に替えてください。', severity: 'warning' }))
   return [...gone, ...idle, ...flows.flatMap((f): CalcIssue[] => {
     const lost = f.items.filter((i) => i.ends.length === 0).map((i) => i.id)
-    if (lost.length === 0) return []
+    // 搬出機から出ない物は、QIO の中に残る
+    if (lost.length === 0 || f.importer) return []
     const names = lost.slice(0, 3).join('・') + (lost.length > 3 ? ` など ${lost.length} 種類` : '')
     const message = f.tube
       ? `つながった輸送管の先に、${names} を受け取る所がありません。管の色とつなぎ方、受け取る側の面の設定を確かめてください。`
@@ -43,12 +44,12 @@ export const itemSummary = ({ nets, flows }: ItemEvaluation, source: Provenance)
   })
 
 /** 1 つの面から出ていく物と、行き先 */
-function flowValues(f: ItemFlow, source: Provenance): CalcSummaryItem[] {
+export function flowValues(f: ItemFlow, source: Provenance): CalcSummaryItem[] {
   return [
     { label: FLOW_TEXT[f.kind], value: resolved(rateOf(f, Math.max(0, ...f.items.map((i) => i.amount ?? f.amount))), source) },
     ...f.items.map(({ id, ends, least = 1 }) => ({
       label: `${id} の行き先`,
-      value: resolved(ends.length === 0 ? 'なし' : ends.map((e) => `${place(e.pos)}${e.ticks > 0 ? ` ${number(e.ticks / 20)} 秒` : ''}`).join(' → '), source, [...(ends.length > 1 ? [f.sorter?.turns ? '順番に 1 回ずつ送る' : '近い順。前の行き先がいっぱいになると、次へ行く'] : []), ...(least > 1 ? [`${least} 個そろうまで送らない`] : [])].join('。') || undefined),
+      value: resolved(ends.length === 0 ? (f.importer ? 'QIO の中に残る' : 'なし') : ends.map((e) => `${place(e.pos)}${e.ticks > 0 ? ` ${number(e.ticks / 20)} 秒` : ''}`).join(' → '), source, [...(ends.length > 1 ? [f.importer ? 'どの搬出機から出るかは決まっていない' : f.sorter?.turns ? '順番に 1 回ずつ送る' : '近い順。前の行き先がいっぱいになると、次へ行く'] : []), ...(least > 1 ? [`${least} 個そろうまで送らない`] : [])].join('。') || undefined),
     })),
   ]
 }

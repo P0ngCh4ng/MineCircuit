@@ -122,7 +122,7 @@ export interface Job {
   readonly uncertain?: true
 }
 
-export type Problem = 'noRecipe' | 'noChemical' | 'full' | 'noBook' | 'capacity' | 'noSun'
+export type Problem = 'noRecipe' | 'noChemical' | 'full' | 'noBook' | 'capacity' | 'noSun' | 'unknownFood'
 
 export interface Jobs {
   readonly jobs: readonly Job[]

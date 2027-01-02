@@ -68,7 +68,7 @@ describe('仕分け機', () => {
     const bare = (...filters: Record<string, number | string>[]) => filters.map((f) => nbt.compound(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? nbt.string(v) : nbt.int(v)]))))
     const noted = nbt.compound({ type: nbt.int(3), id: nbt.string(STONE), tag: nbt.compound({}) })
     const b = (list: SorterOptions['filters']) => line({ filters: list })
-    expect(evaluateBuild(b(bare({ type: 4 }, { type: 5 }, { type: 9 }))).items.flows[0]!.items).toEqual([])
+    expect(evaluateBuild(b(bare({ type: 4 }, { type: 5 }, { type: 9 }, {}))).items.flows[0]!.items).toEqual([])
     expect(evaluateBuild(b(bare({ type: 3, id: STONE, sizeMode: 1 }))).items.flows[0]!.items).toEqual([])
     expect(evaluateBuild(b(bare({ type: 3, id: STONE, sizeMode: 1, max: 5 }))).items.flows[0]!.items).toMatchObject([{ amount: 5, least: 1 }])
     expect(evaluateBuild(b([noted])).log.list().map((a) => a.message).join()).toContain('ID だけで比べた')

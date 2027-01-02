@@ -5,6 +5,7 @@ import { addVec3, type Vec3 } from '../../domain/vec3'
 import { nbtNumber } from '../nbtValues'
 import { isMekanism, type Tier } from './mkBlocks'
 import { powered, type DeviceContext, type GivenItems, type MkDevice } from './mkDevices'
+import { evaluateQio, type QioEvaluation } from './mkQio'
 import { readSorter, type Sorter } from './mkSorter'
 import { PLAIN_COLOR, storeOf, type Store } from './mkStores'
 
@@ -49,9 +50,11 @@ export interface ItemFlow {
   readonly from: Vec3
   /** 始めの管。隣の入れ物へ直接出すなら null */
   readonly tube: Vec3 | null
-  readonly kind: 'pull' | 'eject' | 'sort'
+  readonly kind: 'pull' | 'eject' | 'sort' | 'import'
   /** 間にある仕分け機 */
   readonly sorter?: Sorter
+  /** QIO の搬入機 */
+  readonly importer?: Vec3
   /** 1 回に運ぶ数の上限と、間隔（tick） */
   readonly amount: number
   readonly period: number
@@ -63,6 +66,7 @@ export interface ItemEvaluation {
   readonly nets: readonly TubeNet[]
   readonly flows: readonly ItemFlow[]
   readonly sorters: readonly Sorter[]
+  readonly qio: QioEvaluation
   /** 受けるかを計算しない行き先 */
   readonly unknown: readonly Vec3[]
   /** 入った物が消える行き先 */
@@ -166,6 +170,8 @@ const PULL_PERIOD = 11
 const FAILED_PERIOD = 41
 /** 仕分け機の間隔と、1 回に送る数の上限（MK-SORTER） */
 const [SORT_PERIOD, STACK] = [10, 64]
+/** QIO の搬入機と搬出機の間隔（MK-QIO） */
+export const QIO_PERIOD = 11
 
 export function evaluateItems(ctx: DeviceContext, devices: readonly MkDevice[]): ItemEvaluation {
   const tubes = tubesOf(ctx)
@@ -255,8 +261,17 @@ export function evaluateItems(ctx: DeviceContext, devices: readonly MkDevice[]):
     })
     flows.push({ from: source.pos, tube: tube?.pos ?? null, kind: 'sort', sorter: s, amount: STACK, period: SORT_PERIOD, items })
   }
+  // 搬入機が吸い込んだ物は、同じ周波数の搬出機から出る（MK-QIO）
+  const qio = evaluateQio(ctx)
+  for (const i of qio.ports) {
+    const source = i.kind === 'importer' && i.on && i.frequency !== null ? stores.get(step(i.pos, oppositeDirection(i.facing))) : undefined
+    if (!source) continue
+    const outs = qio.ports.flatMap((o) => (o.kind === 'exporter' && o.on && o.frequency === i.frequency ? [{ ...o, next: stores.get(step(o.pos, oppositeDirection(o.facing))) }] : []))
+    const items = source.holds(i.facing).filter(i.moves).map((id) => ({ id, ends: outs.flatMap((o) => (o.next && o.moves(id) ? beside(o.next, o.facing, id) : [])) }))
+    flows.push({ from: source.pos, tube: null, kind: 'import', importer: i.pos, amount: i.amount, period: QIO_PERIOD, items })
+  }
   const reached = new Set(flows.flatMap((f) => f.items.flatMap((i) => i.ends.map((e) => key(e.pos)))))
-  return { nets: netsOf(tubes), flows, sorters, unknown: [...unknown.values()], voids: [...stores.values()].flatMap((s) => (s.voids && reached.has(key(s.pos)) ? [s.pos] : [])) }
+  return { nets: netsOf(tubes), flows, sorters, qio, unknown: [...unknown.values()], voids: [...stores.values()].flatMap((s) => (s.voids && reached.has(key(s.pos)) ? [s.pos] : [])) }
 }
 
 /** 輸送管と自動の搬出で、機械の枠に届く物（MK-ITEM-FEED） */

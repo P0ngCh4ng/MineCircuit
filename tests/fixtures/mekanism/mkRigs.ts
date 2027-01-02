@@ -2,6 +2,7 @@
 import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../../src/domain/direction'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import { CUBES, FACTORY_PROCESSES, OTHER_MACHINES, PROCESS_MACHINES, PROCESSES, SIDES, TIERS, type Process, type Side } from '../../../src/calc/mekanism/mkBlocks'
+import { FOOD_RECIPES } from '../../../src/calc/mekanism/mkFoods'
 import { loadMkValues } from '../../../src/calc/mekanism/mkValues'
 import { FLUX_MACHINES, type FluxMachine } from '../../../src/calc/mekanism/mkFluxMachines'
 import { TAGGED } from '../../../src/calc/mekanism/mkMachines'
@@ -221,6 +222,7 @@ const FLUX_READY: Readonly<Record<string, MkOptions>> = {
   solar_neutron_activator: { tanks: [gasIn(0, 'hydrogen')] },
   chemical_oxidizer: { items: { 0: [A, 64] } },
   pigment_extractor: { items: { 0: [A, 64] } },
+  nutritional_liquifier: { items: { 0: ['minecraft:bread', 64] } },
   chemical_dissolution_chamber: { items: { 1: [A, 64] }, tanks: [gasIn(0, 'oxygen')] },
   chemical_crystallizer: { tanks: [['slurry', 0, 'mekanism:dirty_iron', 10_000]] },
   painting_machine: { items: { 1: [A, 64] }, tanks: [['pigment', 0, 'mekanism:red', 10_000]] },
@@ -268,6 +270,9 @@ export function fluxRigs(): MkRig[] {
   pick('crystal-infuse', 'chemical_crystallizer', { tanks: [['infusion', 0, 'mekanism:redstone', 9000]] })
   pick('crystal-few', 'chemical_crystallizer', { tanks: [gasIn(0, 'hydrogen', 49)] })
   pick('crystal-wrong', 'chemical_crystallizer', { tanks: [gasIn(0, 'chlorine')] })
+  for (const { items } of FOOD_RECIPES) add(`food-${items[0]!.split(':')[1]!}`, ['MK-FOOD'], 'nutritional_liquifier', { items: { 0: [items[0]!, /(soup|stew)$/.test(items[0]!) ? 1 : 16] } })
+  for (const id of ['cake', 'dirt']) add(`food-${id}`, ['MK-FOOD'], 'nutritional_liquifier', { items: { 0: [`minecraft:${id}`, 1] } })
+  add('food-room', ['MK-FOOD'], 'nutritional_liquifier', { tanks: [['fluid', 0, 'mekanism:nutritional_paste', 9800]] })
   pick('oxidizer-few', 'chemical_oxidizer', { items: { 0: [A, 1] } })
   pick('oxidizer-wrong', 'chemical_oxidizer', { items: { 0: [D, 9] } })
   pick('dissolve-gas', 'chemical_dissolution_chamber', { items: { 1: [B, 9] }, tanks: [gasIn(0, 'hydrogen')] })

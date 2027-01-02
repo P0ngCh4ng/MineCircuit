@@ -94,7 +94,6 @@ export const OTHER_MACHINES: Readonly<Record<string, OtherMachine>> = {
   formulaic_assemblicator: { usage: 'usage.formulaicAssemblicator', storage: 'storage.formulaicAssemblicator', upgrades: TWO },
   laser: { usage: 'usage.laser', storage: 'storage.laser', faces: ['back'], always: true },
   modification_station: { usage: 'usage.modificationStation', storage: 'storage.modificationStation', faces: ['back'] },
-  nutritional_liquifier: { usage: 'usage.nutritionalLiquifier', storage: 'storage.nutritionalLiquifier', upgrades: TWO },
   resistive_heater: { usage: 'heater', storage: 'heater', faces: ['left', 'right'] },
   seismic_vibrator: { usage: 'usage.seismicVibrator', storage: 'storage.seismicVibrator', faces: ['back'] },
   teleporter: { usage: 'usage.teleporter.teleporterBase', storage: 'storage.teleporter', more: true },

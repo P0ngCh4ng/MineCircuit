@@ -25,6 +25,7 @@ import { thermalAssumptions, thermalIssues, thermalProbes } from './mkThermal'
 import { turbineAssumptions, turbineIssues, turbineValues } from './mkTurbine'
 import { fissionAssumptions, fissionIssues, fissionProbes } from './mkFission'
 import { fusionAssumptions, fusionIssues, fusionValues, spsValues } from './mkFusion'
+import { QIO, qioAssumptions, qioIssues, qioProbes } from './mkQioReport'
 import { LASER, laserAssumptions, laserIssues, laserProbes } from './mkLasers'
 import { PIPE, STORE } from './mkPipes'
 import { evaluateMk, type MkEvaluation, type MkNetwork, type Supply } from './mkPower'
@@ -64,7 +65,7 @@ export function mekanismPlugin(): CalcPlugin {
 
 function hasPowerBlock(bp: Blueprint): boolean {
   let found = false
-  bp.forEachBlock((_pos, { id }) => (found ||= isPowerBlock(id.namespace, id.path) || (isMekanism(id.namespace) && [PIPE, STORE, HEAT, TRANSPORTER, SHAPED].some((r) => r.test(id.path))) || BIN.test(id.toString()) || SORTER.test(id.toString()) || LASER.test(id.toString())))
+  bp.forEachBlock((_pos, { id }) => (found ||= isPowerBlock(id.namespace, id.path) || (isMekanism(id.namespace) && [PIPE, STORE, HEAT, TRANSPORTER, SHAPED].some((r) => r.test(id.path))) || BIN.test(id.toString()) || SORTER.test(id.toString()) || LASER.test(id.toString()) || QIO.test(id.toString())))
   return found
 }
 
@@ -97,12 +98,13 @@ export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<Calc
   fissionAssumptions(evaluation.fissions, log)
   fusionAssumptions(evaluation.fusions, log)
   laserAssumptions(evaluation.lasers, log)
+  qioAssumptions(evaluation.items.qio, log)
   const networks = evaluation.networks.filter((n) => n.devices.length > 0)
   return {
     summary: [...summarize(networks, values.source), ...pipeSummary(evaluation.pipes, values.source), ...heatSummary(evaluation.heat, values.source), ...itemSummary(evaluation.items, values.source)],
-    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation)), ...pipeIssues(evaluation.pipes), ...heatIssues(evaluation.heat), ...itemIssues(evaluation.items), ...shapeIssues(evaluation.shapes), ...thermalIssues(evaluation.thermal), ...turbineIssues(evaluation.turbines), ...fissionIssues(evaluation.fissions), ...fusionIssues(evaluation.fusions, evaluation.shapes.sps), ...laserIssues(evaluation.lasers, evaluation.fusions)],
+    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation)), ...pipeIssues(evaluation.pipes), ...heatIssues(evaluation.heat), ...itemIssues(evaluation.items), ...shapeIssues(evaluation.shapes), ...thermalIssues(evaluation.thermal), ...turbineIssues(evaluation.turbines), ...fissionIssues(evaluation.fissions), ...fusionIssues(evaluation.fusions, evaluation.shapes.sps), ...laserIssues(evaluation.lasers, evaluation.fusions), ...qioIssues(evaluation.items.qio)],
     assumptions: log.list(),
-    probes: [...probes(evaluation, networks, values), ...pipeProbes(evaluation.pipes, networks.length, values.source), ...storeProbes(evaluation.pipes, values.source), ...shapeProbes(evaluation.shapes, values.source), ...thermalProbes(evaluation.thermal, book, values.source), ...fissionProbes(evaluation.fissions, values.source), ...laserProbes(evaluation.lasers, values), ...heatProbes(evaluation.heat, networks.length + evaluation.pipes.nets.length, values.source), ...itemProbes(evaluation, networks.length + evaluation.pipes.nets.length + evaluation.heat.groups.length, values)],
+    probes: [...probes(evaluation, networks, values), ...pipeProbes(evaluation.pipes, networks.length, values.source), ...storeProbes(evaluation.pipes, values.source), ...shapeProbes(evaluation.shapes, values.source), ...thermalProbes(evaluation.thermal, book, values.source), ...fissionProbes(evaluation.fissions, values.source), ...laserProbes(evaluation.lasers, values), ...qioProbes(evaluation.items, values.source), ...heatProbes(evaluation.heat, networks.length + evaluation.pipes.nets.length, values.source), ...itemProbes(evaluation, networks.length + evaluation.pipes.nets.length + evaluation.heat.groups.length, values)],
   }
 }
 
@@ -140,6 +142,7 @@ function issueAt(positions: readonly Vec3[], message: string, severity?: CalcIss
 const PROBLEM_TEXT: Readonly<Record<Exclude<Problem, 'noBook'>, string>> = {
   noRecipe: '中の物で動くレシピがありません。材料の種類と数を確かめてください。',
   noChemical: '要る気体・液体・注入物が足りません。機械の入れ物に入れるか、変わる物を枠に入れてください。',
+  unknownFood: 'この物の栄養の値は、ファイルから分かりません。ペーストの量は計算していません。本体の食べ物だけを計算します。',
   capacity: '1 tick に使う電気が、ためられる量より多いので動きません。スピードのアップグレードを減らすか、エネルギーのアップグレードを足してください。',
   full: 'できた物の枠か入れ物がふさがっていて動きません。中身を出してください。',
   noSun: '上に空が見えないので動きません。上のブロックを除いてください。',

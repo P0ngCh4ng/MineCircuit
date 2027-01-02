@@ -13,6 +13,7 @@ import { evaluatePipes, type PipeEvaluation } from './mkPipes'
 import { evaluateShapes, type ShapeEvaluation } from './mkMatrix'
 import { evaluateThermal, heatSinks, type ThermalEvaluation } from './mkThermal'
 import { evaluateTurbines, type Spinning } from './mkTurbine'
+import { withFoods } from './mkFoods'
 import { evaluateLasers, type Beam } from './mkLasers'
 import { evaluateFissions, SODIUM_HEAT, type Burning } from './mkFission'
 import { evaluateFusions, spsPower, type Fusing } from './mkFusion'
@@ -102,7 +103,8 @@ function devicesOf(ctx: DeviceContext, heat: HeatEvaluation): { readonly devices
   }
 }
 
-export function evaluateMk(ctx: DeviceContext): MkEvaluation {
+export function evaluateMk(given: DeviceContext): MkEvaluation {
+  const ctx = given.book ? { ...given, book: withFoods(given.book) } : given
   const { bp, values, log } = ctx
   const shapes = evaluateShapes(ctx)
   const heat = evaluateHeat(ctx, heatSinks(bp, shapes))

@@ -41,9 +41,7 @@ export const MEKANISM_GENERATORS_TRANSPORT = portTable(MKG_NAMESPACE, portOf)
 export const MEKANISM_UNCALCULATED: UncalculatedTable = {
   namespace: MK_NAMESPACE,
   blocks: [
-    { names: /^qio_/, reason: 'QIO の物の出し入れ' },
     { names: /^(digital_miner|electric_pump|fluidic_plenisher|formulaic_assemblicator|oredictionificator|quantum_entangloporter|teleporter|dimensional_stabilizer)$/, reason: 'この機械の仕事の速さ' },
-    { names: /^nutritional_liquifier$/, reason: '食べ物からできるペーストの量' },
     { names: /^radioactive_waste_barrel$/, reason: '放射性の廃棄物が減る速さ' },
     { names: /^(chargepad|modification_station|seismic_vibrator)$/, reason: '人が使うときの動き' },
     { names: /^industrial_alarm$/, reason: '赤石の信号で音を鳴らす動き' },

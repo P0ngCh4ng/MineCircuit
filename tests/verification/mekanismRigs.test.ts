@@ -16,6 +16,7 @@ import { faceRigs, flowRigs, fluxRecipeRigs, fluxRigs, generatorRigs, machineRig
 import { heatRigs, preheat } from '../fixtures/mekanism/mkHeatRigs'
 import { binRigs, itemRandomRigs, itemRigs, itemSideRigs, sorterRigs } from '../fixtures/mekanism/mkItemRigs'
 import { shapeRigs } from '../fixtures/mekanism/mkShapeRigs'
+import { ownFrequency, qioRigs } from '../fixtures/mekanism/mkQioRigs'
 import { laserRigs } from '../fixtures/mekanism/mkLaserRigs'
 import { reactorRigs } from '../fixtures/mekanism/mkReactorRigs'
 import { turbineRigs } from '../fixtures/mekanism/mkTurbineRigs'
@@ -63,13 +64,13 @@ function settles(r: MkRig): boolean {
 describe('Mekanism の試験台', () => {
   it('ID が重ならず、どの試験台にも比べる値がある', async () => {
     const values = await loadMkValues(null)
-    const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...heatRigs(), ...itemRigs(), ...itemSideRigs(), ...sorterRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs(), ...randomRigs(10), ...plantRigs()]
+    const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...heatRigs(), ...itemRigs(), ...itemSideRigs(), ...sorterRigs(), ...qioRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs(), ...randomRigs(10), ...plantRigs()]
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
     expect(rigs.filter((r) => mekanismChecks(r, values, TEST_BOOK).length === 0).map((r) => r.id)).toEqual([])
   })
 
   it('計算するブロックの全部の状態を、規則の試験台から作れる', () => {
-    const { noTemplate } = savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...sorterRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], BLOCKS)
+    const { noTemplate } = savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...sorterRigs(), ...qioRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], BLOCKS)
     const left = noTemplate.filter((id) => {
       const [ns, path] = id.split(':') as [string, string]
       return uncalculatedReason(UNCALCULATED_TABLES, ns, path) === null && !(PLAIN[ns] ?? []).some(([r]) => r.test(path))
@@ -94,12 +95,13 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
       ['shapes', shapeRigs(), pack],
       ['thermal', thermalRigs(), pack],
       ['turbine', turbineRigs(), pack],
+      ['qio', qioRigs(), pack],
       ['lasers', laserRigs(), pack],
       ['reactor', reactorRigs(), pack],
       ['pipes', pipeRigs(), pack],
       ['pipes-fast', pipeTierRigs(), pack, FAST_SNAPSHOTS],
       ['random', randomRigs(200), pack],
-      ['states', savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...sorterRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
+      ['states', savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...sorterRigs(), ...qioRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], BLOCKS).rigs.filter((r) => !flows(r)).map(ownFrequency), pack],
       ['recipes', [...recipeRigs(full), ...fluxRecipeRigs(full)], pack],
       ['plants', plantRigs(), pack],
       ['changed', [...rules().filter(changeable), ...pipeRigs(), ...heatRigs(), ...itemRigs().filter((r) => r.items), ...sorterRigs().filter((r) => r.items), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs().filter((r) => !r.id.includes('-ignite-'))], changed],
