@@ -28,6 +28,8 @@ describe.skipIf(!OUT || !MODPACK_DIR)('GregTech の試験台の書き出し', ()
   it('.nbt と期待値を書き出す', { timeout: 900_000 }, async () => {
     const pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load()
     const full = await pack.recipeBook()
+    // dumpRecipes を true にして起動していないと、レシピがない
+    expect(full.recipes.filter((r) => r.tiered).length, 'gtceu/dumped にレシピがない').toBeGreaterThan(10_000)
     const many = [5, 60, 300]
     const sets: readonly (readonly [string, readonly GtRig[], (readonly number[])?, RecipeBook?, (readonly object[])?])[] = [
       ['rules', rules()],

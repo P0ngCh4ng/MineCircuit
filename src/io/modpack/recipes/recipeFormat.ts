@@ -129,8 +129,6 @@ export interface TieredOutput {
   readonly count: number
   /** できる確率（0〜1）。必ずできるものは持たない */
   readonly chance?: number
-  /** 機械の段がレシピの段より 1 つ上がるごとに足す確率 */
-  readonly boost?: number
 }
 
 /** 気体・液体などの種類（Mekanism） */

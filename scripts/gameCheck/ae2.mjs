@@ -3,7 +3,7 @@
 //   node scripts/gameCheck/ae2.mjs <サーバーのフォルダ> <試験台のフォルダ> <報告の .json>
 //
 // - 試験台のフォルダ：tests/verification/ae2RigsExport.test.ts が書き出したもの（.nbt と expected.json。設定を変えた組は common.json も）。
-// - 節の値は、KubeJS のスクリプト（ae2Nodes.js）がログに書き出す。1.18.2 だけ。
+// - 節の値は、KubeJS のスクリプト（ae2Nodes.js）がログに書き出す。1.18.2 と 1.20.1。
 import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -40,7 +40,7 @@ const scripts = join(server, 'kubejs')
 rmSync(join(server, WORLD), { recursive: true, force: true })
 if (!setup.ownFiles) rmSync(scripts, { recursive: true, force: true })
 // 試験台が使う設定。なければ、AE2 が初期値で作り直す
-const config = join(server, 'config', 'appliedenergistics2')
+const config = join(server, 'config', setup.minecraft === '1.20.1' ? 'ae2' : 'appliedenergistics2')
 if (!setup.ownFiles) rmSync(config, { recursive: true, force: true })
 if (existsSync(join(rigsDir, 'common.json'))) {
   mkdirSync(config, { recursive: true })
@@ -49,7 +49,7 @@ if (existsSync(join(rigsDir, 'common.json'))) {
 const pack = join(server, WORLD, 'datapacks', 'rigs')
 const structures = join(pack, 'data', 'rigs', 'structures')
 mkdirSync(structures, { recursive: true })
-writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: 9, description: 'MineCircuit' } }))
+writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: setup.minecraft === '1.20.1' ? 15 : 9, description: 'MineCircuit' } }))
 for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(structures, `${r.id}.nbt`))
 mkdirSync(join(scripts, 'server_scripts'), { recursive: true })
 const blocks = rigs.flatMap((r, i) => [...new Map(r.nodes.map((n) => [n.pos.join(), n.pos])).values()].map((p) => world(i, p)))
@@ -126,7 +126,8 @@ try {
       `setblock ${x + 1} ${y - 2} ${z} minecraft:redstone_block`,
     ]
   }))
-  await sleep(Number(process.env.SETTLE_SECONDS ?? 12) * 1000)
+  // 1.20.1 の振動チャンバーは、ためた電力で止まらずに動くまで、20 秒ほどかかる
+  await sleep(Number(process.env.SETTLE_SECONDS ?? (setup.minecraft === '1.20.1' ? 45 : 12)) * 1000)
   const finished = waitLine((l) => l.includes('AE2-DONE'))
   const from = log.length
   send('setblock 0 90 0 minecraft:diamond_block')

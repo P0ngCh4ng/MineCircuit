@@ -157,7 +157,7 @@ describe('readRecipe', () => {
       'mekanism:pigment_mixing',
       'mekanism:washing',
       'mekanism:centrifuging',
-      'mekanism:activating',
+      'mekanism:evaporating', 'mekanism:activating',
       'mekanism:oxidizing',
       'mekanism:pigment_extracting',
       'mekanism:dissolution',
@@ -166,6 +166,7 @@ describe('readRecipe', () => {
       'mekanism:reaction',
       'mekanism:nucleosynthesizing',
       'mekanism:rotary',
+      ...`air_scrubber alloy_smelter arc_furnace assembler autoclave bender brewery canner centrifuge chemical_bath chemical_reactor circuit_assembler combustion_generator compressor cutter distillery electrolyzer electromagnetic_separator extractor extruder fermenter fluid_heater fluid_solidifier forge_hammer forming_press gas_collector gas_turbine laser_engraver lathe macerator mixer ore_washer packer polarizer rock_breaker scanner sifter steam_turbine thermal_centrifuge wiremill`.split(' ').map((n) => `gtceu:${n}`),
     ])
   })
 

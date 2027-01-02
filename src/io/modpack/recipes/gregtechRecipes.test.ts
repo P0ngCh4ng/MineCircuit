@@ -14,7 +14,7 @@ const LATHE = {
   outputs: { item: [{ content: sized(1, { item: 'gtceu:aluminium_buzz_saw_blade' }) }] },
 }
 
-describe('GregTech のレシピの読み方（GT-RECIPE-READ）', () => {
+describe('[GT-RECIPE-READ] GregTech のレシピの読み方', () => {
   it('電気・時間・材料・できる物を読む', () => {
     expect(readRecipe('gtceu:lathe/a', LATHE)).toEqual({
       id: 'gtceu:lathe/a',
@@ -47,7 +47,7 @@ describe('GregTech のレシピの読み方（GT-RECIPE-READ）', () => {
       amps: 2,
       inputs: [{ items: [], tags: [], count: 1, circuit: 4, chance: 0 }],
       fluidsIn: [{ fluids: [], tags: ['forge:oxygen'], amount: 2000 }],
-      outputs: [{ item: 'gtceu:bio_chaff', count: 1, chance: 0.25, boost: 0.05 }],
+      outputs: [{ item: 'gtceu:bio_chaff', count: 1, chance: 0.25 }],
       fluidsOut: [{ fluids: ['gtceu:acetic_acid'], tags: [], amount: 10 }],
       conditions: ['cleanroom'],
     })
@@ -59,7 +59,7 @@ describe('GregTech のレシピの読み方（GT-RECIPE-READ）', () => {
   })
 })
 
-describe('書き出したレシピ（GT-RECIPE-DUMP）', () => {
+describe('[GT-RECIPE-DUMP] 書き出したレシピ', () => {
   const file = 'gtceu/dumped/data/gtceu/recipes/lathe/a.json'
   const load = async (modId: string) => {
     const source = new MemoryFileSource([

@@ -363,6 +363,7 @@ interface ProcessingRecipe {
 | --- | --- |
 | `io/modpack/recipes/recipeFormat.ts` | 共通の形（`ProcessingRecipe`・`RecipeBook`・`RecipeFormat`）、材料・できる物・作業台の並びを読む共通の関数、レシピのパス、ID でまとめる関数 |
 | `io/modpack/recipes/index.ts` | 表 `RECIPE_FORMATS`、`readRecipe`、jar の中身を読む前の絞り込み（表の種類の ID から作る） |
+| `io/modpack/dumpedRecipes.ts` | Mod が起動のときに作り、ゲームがフォルダに書き出したレシピ（表の `dumped`。GregTech の `gtceu/dumped/`）を読む。jar かデータパックに同じ ID があれば、そちらを使う。レシピの数が分からなくなるので、レシピを探す順は決めない |
 | `io/modpack/recipes/minecraftRecipes.ts` | Minecraft の料理（smelting・blasting・smoking）と作業台（crafting_shaped・crafting_shapeless） |
 | `io/modpack/recipes/createRecipes.ts` | Create の処理の種類（milling など11種）。処理時間・液体の材料・メカニカルクラフターの並び |
 

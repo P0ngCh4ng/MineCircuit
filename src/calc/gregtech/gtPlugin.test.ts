@@ -157,7 +157,7 @@ describe('機械', () => {
 
   it('できる物の速さ。確率でできる物は平均', async () => {
     const r = await run(fed('sifter', counter('minecraft:warped_button'), 'mv', 128))
-    expect(r.at(M).できる物).toBe('minecraft:string 840 個/分')
+    expect(r.at(M).できる物).toBe('minecraft:string 1,080 個/分')
     const lathe = await run(fed('lathe', { items: [['minecraft:warped_button', 64]] }))
     expect(lathe.probes!.find((p) => p.pos === undefined || p.pos[0] === 1)!.values.filter((v) => v.label === 'できる物').map((v) => [v.value.value, v.value.note])).toEqual([['minecraft:stone_button 24 個/分', undefined], ['minecraft:lever 48 個/分', undefined]])
     expect((await run(fed('extractor', counter(COUNTERS.two), 'mv', 128))).at(M).使う電気).toBe('60 EU/t（2 A）')
@@ -225,7 +225,7 @@ describe('機械', () => {
 
 describe('プラグインと表', () => {
   it('GregTech の、電気の計算で扱うブロックがあるときだけ動く', () => {
-    const supports = (id: string) => gregtechPlugin().supports(blueprintFixture({ dataVersion: 3465 }).place([0, 0, 0], id, {}).toBlueprint())
+    const supports = (id: string) => gregtechPlugin().supports(blueprintFixture({ dataVersion: 3465 }).place([0, 0, 0], id, {}).toBlueprint(), null)
     expect(['gtceu:lv_lathe', 'gtceu:tin_single_wire', 'gtceu:bronze_crate', 'minecraft:stone'].map(supports)).toEqual([true, true, false, false])
   })
 

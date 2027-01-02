@@ -9,7 +9,7 @@ import { gameRecipeOrder } from '../../../src/calc/recipeOrder'
 import { readRecipe, type FluxAmount, type ProcessingRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
 import type { MkCheck } from '../../verification/mekanismExpected'
 import type { BlueprintFixture } from '../blueprintFixture'
-import { nbt } from '../../../src/domain/nbt'
+import { nbt, type NbtTag } from '../../../src/domain/nbt'
 import { MkBuild, NONE, PULL, PUSH, type MkItem, type MkOptions, type MkTank } from './mkBuild'
 
 export interface MkRig {
@@ -27,6 +27,22 @@ export interface MkRig {
   readonly drain?: Vec3
   /** 輸送管と自動の搬出で、物が着く所を比べる */
   readonly items?: true
+  /** 組み立てる形に入る電気・液体・気体を比べる */
+  readonly shapes?: true
+  /** 蒸発塔かボイラーの、できた物がたまるタンク */
+  readonly collects?: Vec3
+  /** ボイラーの蒸気だけで回るタービン。sink に入る量は、つり合いに近づいている途中なので、1% まで違ってよい */
+  readonly boils?: true
+  /** 組み立てる形の、ワールドに保存される中身。壁のブロックの番号（reactorId）と組にする */
+  readonly world?: { readonly manager: 'fissionreactor' | 'fusionreactor' | 'sps'; readonly id: number; readonly data: Readonly<Record<string, NbtTag>> }
+  /** ワールドに保存される、原子炉の速さ */
+  readonly rates?: ReadonlyMap<string, number>
+  /** 核分裂炉の、熱くなった冷却材・廃棄物・できた蒸気がたまるタンク */
+  readonly reactor?: { readonly coolant?: Vec3; readonly waste?: Vec3; readonly steam?: Vec3; readonly power?: Vec3; readonly lamp?: Vec3 }
+  /** SPS へ入れるポロニウムのタンクと、反物質のタンク */
+  readonly sps?: { readonly from: Vec3; readonly to: Vec3 }
+  /** 蒸気タービンから戻った水がたまるタンク */
+  readonly water?: readonly Vec3[]
   /** つり合いの熱が変わらないことを比べる */
   readonly heat?: true
   readonly drainKind?: 'slurry'
@@ -116,12 +132,12 @@ function filled(id: string, input: MkItem, extra?: MkItem): Record<number, MkIte
   if (extra) items[lanes === null ? slots.extra! : lanes * width] = extra
   return items
 }
-const ready = (id: string): MkOptions => {
+export const ready = (id: string): MkOptions => {
   const { process } = PROCESS_MACHINES[id]!
   return { ...READY[process], items: filled(id, [A, 64], EXTRA[process]) }
 }
 
-const rig = (id: string, rules: readonly string[], f: (b: MkBuild) => void, more: Partial<MkRig> = {}): MkRig => {
+export const rig = (id: string, rules: readonly string[], f: (b: MkBuild) => void, more: Partial<MkRig> = {}): MkRig => {
   const build = new MkBuild()
   f(build)
   return { id, rules, build, fixture: build.fx, ...more }
@@ -130,10 +146,10 @@ const rig = (id: string, rules: readonly string[], f: (b: MkBuild) => void, more
 const CHARGE = 200_000_000
 const FULL: Readonly<Record<string, number>> = { basic: 4_000_000, advanced: 16_000_000, elite: 64_000_000, ultimate: CHARGE, creative: 1000 }
 /** 電気を出すキューブ。facing の面から出す */
-const source = (b: MkBuild, pos: Vec3, facing: Direction, o: MkOptions = {}, tier = 'ultimate'): MkBuild => b.device(pos, `${tier}_energy_cube`, { facing, energy: FULL[tier]!, ...o })
+export const source = (b: MkBuild, pos: Vec3, facing: Direction, o: MkOptions = {}, tier = 'ultimate'): MkBuild => b.device(pos, `${tier}_energy_cube`, { facing, energy: FULL[tier]!, ...o })
 /** 電気を受けるだけのキューブ */
 const SINK: MkOptions = { ejects: false, sides: Object.fromEntries(SIDES.map((s) => [s, 1])) }
-const sink = (b: MkBuild, pos: Vec3, o: MkOptions = {}): MkBuild => b.device(pos, 'ultimate_energy_cube', { ...SINK, energy: 1000, ...o })
+export const sink = (b: MkBuild, pos: Vec3, o: MkOptions = {}): MkBuild => b.device(pos, 'ultimate_energy_cube', { ...SINK, energy: 1000, ...o })
 
 /** キューブの隣に機械 1 台 */
 const powered = (id: string, rules: readonly string[], machine: string, o: MkOptions, balance = true): MkRig =>

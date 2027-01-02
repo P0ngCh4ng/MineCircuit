@@ -3,7 +3,7 @@ import { AssumptionLog } from '../../src/calc/assumptionLog'
 import { MACHINES } from '../../src/calc/gregtech/gtBlocks'
 import { setUpGt, type GtDevice } from '../../src/calc/gregtech/gtEvaluate'
 import { fluidInTag, itemInTag, readFluids, readStacks, stackSize } from '../../src/calc/gregtech/gtItems'
-import { chanceAt, limitOutputs, pickRecipe } from '../../src/calc/gregtech/gtRecipes'
+import { limitOutputs, pickRecipe } from '../../src/calc/gregtech/gtRecipes'
 import { Buffer, Generator, Machine } from '../../src/calc/gregtech/gtSim'
 import { nbtCompound } from '../../src/calc/nbtValues'
 import type { Vec3 } from '../../src/domain/vec3'
@@ -119,10 +119,10 @@ export function gregtechChecks(r: GtRig, book: RecipeBook, snapshots: readonly n
   if (r.average !== undefined) {
     for (; now < r.average; now++) world.tick()
     const sifters = devices.filter((d) => d.device instanceof Machine)
-    const { outputs, voltage } = sifters[0]!.job!.recipe!
+    const recipe = sifters[0]!.job!.recipe!
     const runs = sifters.reduce((n, d) => n + (d.device as Machine).finished, 0)
-    return outputs.map((o): GtCheck => {
-      const p = chanceAt(o, voltage, sifters[0]!.block.kind === 'machine' ? sifters[0]!.block.tier : 0)
+    return recipe.outputs.map((o): GtCheck => {
+      const p = o.chance ?? 1
       // 標準偏差の 5 倍まで
       const [mean, spread] = [runs * p, 5 * Math.sqrt(runs * p * (1 - p))]
       return { total: sifters.map((d) => d.pos), list: 'exportItems.storage.Items', item: o.item, at: snapshots.indexOf(r.average!), min: Math.floor(mean - spread), max: Math.ceil(mean + spread) }

@@ -55,6 +55,14 @@ const STACKING = [
   { machine: 'forming_press', item: 'minecraft:ender_pearl', count: 14 },
 ] as const
 
+/** 確率でできる物のレシピ */
+const CHANCES = [
+  { name: 'ulv', button: 'warped_button', eu: 8, duration: 1 },
+  { name: 'lv', button: 'mangrove_button', eu: 30, duration: 1 },
+  { name: 'ulv_long', button: 'cherry_button', eu: 8, duration: 10 },
+  { name: 'lv_long', button: 'bamboo_button', eu: 30, duration: 10 },
+] as const
+
 export const TEST_RECIPES: readonly { readonly id: string; readonly json: object }[] = [
   counter('lv', COUNTERS.lv, 30, 40),
   counter('ulv', COUNTERS.ulv, 4, 100),
@@ -89,12 +97,12 @@ export const TEST_RECIPES: readonly { readonly id: string; readonly json: object
     id: `rigs:${machine}`,
     json: { type: `gtceu:${machine}`, duration: 20, tickInputs: { eu: [{ content: 16 }] }, inputs: { item: [sized('minecraft:warped_button')] }, outputs: { item: [sized(item)] } },
   })),
-  // 確率でできる物。機械の段で確率が変わる（GT-CHANCE）
-  ...([['ulv', 'warped_button', 8], ['lv', 'mangrove_button', 30]] as const).map(([name, button, eu]) => ({
+  // 確率でできる物。速くしても確率は変わらない（GT-CHANCE）
+  ...CHANCES.map(({ name, button, eu, duration }) => ({
     id: `rigs:chance_${name}`,
     json: {
       type: 'gtceu:sifter',
-      duration: 1,
+      duration,
       tickInputs: { eu: [{ content: eu }] },
       inputs: { item: [{ ...sized(`minecraft:${button}`), chance: 0 }] },
       outputs: { item: [['stone_button', 2000, 1000], ['lever', 5000, 0], ['tripwire_hook', 9000, 2000], ['string', 9000, -2000]].map(([n, chance, tierChanceBoost]) => ({ ...sized(`minecraft:${n}`), chance, tierChanceBoost })) },
@@ -434,14 +442,14 @@ export function outputRigs(): GtRig[] {
       rig(`stack-${machine}`, ['GT-STACK', 'GT-OUTPUT'], (b) => powered(b, 0, 1, machine, { items: [['minecraft:warped_button', 64]], itemsOut: count === 0 ? [] : [[item, count]] })),
     ),
     ...[1, 2, 3, 5].flatMap((tier) =>
-      (['warped_button', 'mangrove_button'] as const).map((button) =>
+      CHANCES.map(({ button, duration }) =>
         rig(
           `chance-${T[tier]}-${button}`,
           ['GT-CHANCE'],
           (b) => {
             for (let i = 0; i < 16; i++) powered(b, i * 3, tier, 'sifter', { items: [[`minecraft:${button}`]] })
           },
-          { average: 60 },
+          { average: duration > 1 && tier < 3 ? 260 : 60 },
         ),
       ),
     ),

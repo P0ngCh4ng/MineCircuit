@@ -14,7 +14,7 @@ import { resolved, type Provenance } from '../provenance'
 import { gtBlockOf, GT_NAMESPACE, TIERS, tierOf, voltageOf } from './gtBlocks'
 import { chargeOf, evaluateGt, type GtDevice, type GtEvaluation, type GtNetwork } from './gtEvaluate'
 import { BURN, MELT, posKey, type CableNode } from './gtNet'
-import { chanceAt, limitOutputs } from './gtRecipes'
+import { limitOutputs } from './gtRecipes'
 import { Buffer, Creative, Generator, Machine } from './gtSim'
 
 export const GT_PLUGIN_ID = 'gregtech-power'
@@ -236,7 +236,7 @@ function machineValues(d: GtDevice, device: Machine, e: GtEvaluation, add: Add):
   const outputs = limitOutputs(d.block.name, d.block.tier, recipe.outputs)
   const note = outputs.some((o) => o.chance !== undefined) ? '確率でできる物は平均' : undefined
   const totals = new Map<string, number>()
-  for (const o of outputs) totals.set(o.item, (totals.get(o.item) ?? 0) + o.count * chanceAt(o, recipe.voltage, d.block.tier))
+  for (const o of outputs) totals.set(o.item, (totals.get(o.item) ?? 0) + o.count * (o.chance ?? 1))
   for (const [item, count] of totals) add('できる物', `${item} ${number(count * perMinute)} 個/分`, source, note)
   for (const f of recipe.fluidsOut) add('できる液体', `${f.fluids[0] ?? f.tags[0]} ${number((f.amount * perMinute) / 60)} mB/秒`, source)
 }

@@ -47,7 +47,7 @@ const VALUES: readonly (readonly [rule: string, rig: string, values: readonly (n
   ['GT-RECIPE-PICK', 'mixer-split', [2048, 1]],
   ['GT-SLOTS', 'out-tank', [2048, 8000]],
   ['GT-STACK', 'stack-forge_hammer', [2048, 16]],
-  ['GT-CHANCE', 'chance-mv-warped_button', [349, 541, 928, 720]],
+  ['GT-CHANCE', 'chance-mv-warped_button', [247, 541, 881]],
 ]
 
 const rigs = new Map([...cableRigs(), ...boxRigs(), ...generatorRigs(), ...machineRigs(), ...outputRigs(), ...heatRigs(), ...blastRigs(), ...wireRigs(), ...randomRigs(1)].map((r) => [r.id, r]))

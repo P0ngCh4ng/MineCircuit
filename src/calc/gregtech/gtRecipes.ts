@@ -136,14 +136,6 @@ export function overclock(r: Pick<GtRecipe, 'voltage' | 'amps' | 'duration'>, ti
   return { voltage, amps: r.amps, duration: Math.max(1, Math.trunc(r.duration * factor)) }
 }
 
-/** 段の差を足したあとの確率（GT-CHANCE） */
-export function chanceAt(out: TieredOutput, recipeVoltage: number, tier: number): number {
-  if (out.chance === undefined) return 1
-  const needed = tierOf(recipeVoltage)
-  const steps = Math.max(0, tier - needed - (needed === 0 ? 1 : 0))
-  return Math.min(1, Math.max(0, out.chance + (out.boost ?? 0) * steps))
-}
-
 /** 燃料 → 1 回の量（mB）と時間（tick）。どれも 32 EU/t（GT-FUELS） */
 const FUELS: Readonly<Record<string, Readonly<Record<string, readonly [amount: number, ticks: number]>>>> = {
   combustion_generator: {

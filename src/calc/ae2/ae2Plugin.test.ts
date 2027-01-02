@@ -20,11 +20,11 @@ const build = (make: (b: Ae2Build) => void) => {
   make(b)
   return b.fx.toBlueprint()
 }
-const packOf = (config: string | null): CalcModpack => ({ hasNamespace: () => true, config: async (path) => (path === AE2_CONFIG_PATH ? config : null) })
+const packOf = (config: string | null): CalcModpack => ({ hasNamespace: () => true, config: async (path) => (path === AE2_CONFIG_PATH['11'] ? config : null) })
 
 async function evaluate(make: (b: Ae2Build) => void, config: string | null = null) {
   const log = new AssumptionLog()
-  const values = await loadAe2Values(packOf(config))
+  const values = await loadAe2Values(packOf(config), '11')
   const result = evaluateAe2(build(make), values, log)
   /** 位置と面で、節の動きを引く */
   const stateAt = (pos: Vec3, place: Direction | 'cable' | null = null): NodeState | undefined => {
@@ -39,21 +39,21 @@ const runAll = (make: (b: Ae2Build) => void, config: string | null = null) => ru
 /** ケーブルがあれば必ず出る、スキーマティキャノンの知らせを除いた結果 */
 const run = async (make: (b: Ae2Build) => void, config: string | null = null) => {
   const r = await runAll(make, config)
-  return { ...r, issues: r.issues.filter((i) => i.message !== CANNON_MESSAGE) }
+  return { ...r, issues: r.issues.filter((i) => i.message !== CANNON_MESSAGE['11']) }
 }
 const cell = (b: Ae2Build, pos: Vec3 = [0, 0, 0]) => b.block(pos, 'creative_energy_cell')
 
 describe('AE2 の設定', () => {
   it('[AE-CONFIG] common.json のチャンネルの倍率と電力の比を読む。ないとき・読めないときは内蔵の初期値', async () => {
-    const own = await loadAe2Values(packOf('{"general":{"channels":"X3"},"PowerRatios":{"TechReborn":4,"UsageMultiplier":"x"},"wireless":{"wirelessBaseCost":5,"wirelessCostMultiplier":2}}'))
+    const own = await loadAe2Values(packOf('{"general":{"channels":"X3"},"PowerRatios":{"TechReborn":4,"UsageMultiplier":"x"},"wireless":{"wirelessBaseCost":5,"wirelessCostMultiplier":2}}'), '11')
     expect([own.channelMode, own.aePerE, own.usageMultiplier.source, own.notes]).toEqual([{ value: 'x3', source: 'modpack' }, { value: 4, source: 'modpack' }, 'builtin', []])
     expect([own.wirelessBase.value, own.wirelessPerBooster.value]).toEqual([5, 2])
-    expect((await loadAe2Values(packOf('{"wireless":[]}'))).wirelessBase).toEqual({ value: 8, source: 'builtin' })
-    expect((await loadAe2Values(null)).notes[0]).toContain('Modpack がない')
-    expect((await loadAe2Values(packOf(null))).notes[0]).toContain('がないので')
-    const broken = await loadAe2Values(packOf('{'))
+    expect((await loadAe2Values(packOf('{"wireless":[]}'), '11')).wirelessBase).toEqual({ value: 8, source: 'builtin' })
+    expect((await loadAe2Values(null, '11')).notes[0]).toContain('Modpack がない')
+    expect((await loadAe2Values(packOf(null), '11')).notes[0]).toContain('がないので')
+    const broken = await loadAe2Values(packOf('{'), '11')
     expect([broken.notes[0], broken.channelMode.value]).toEqual([expect.stringContaining('読めない'), 'default'])
-    expect((await loadAe2Values(packOf('{"general":{"channels":"many"}}'))).channelMode.source).toBe('builtin')
+    expect((await loadAe2Values(packOf('{"general":{"channels":"many"}}'), '11')).channelMode.source).toBe('builtin')
   })
 
   it.each([['default', 8, 32], ['x2', 16, 64], ['x3', 24, 96], ['x4', 32, 128], ['infinite', Infinity, Infinity]] as const)('[AE-CONFIG] %s の上限', (mode, normal, dense) => {
@@ -89,7 +89,7 @@ describe('AE2 のつながり', () => {
       b.fx.place([0, 0, 0], 'ae2:pattern_provider', { omnidirectional: 'true' })
       b.bus([0, 0, 1], 'fluix_glass').bus([1, 0, 0], 'fluix_glass')
     })
-    expect(evaluateAe2(bp, await loadAe2Values(null), new AssumptionLog()).networks).toHaveLength(1)
+    expect(evaluateAe2(bp, await loadAe2Values(null, '11'), new AssumptionLog()).networks).toHaveLength(1)
   })
 
   it('[AE-NET-COLOR] 色の違うケーブルはつながらず、fluix はどれともつながる', async () => {
@@ -110,7 +110,7 @@ describe('AE2 のつながり', () => {
     expect(r.assumptions.filter((a) => a.includes('知らない'))).toHaveLength(2)
     const other = build((b) => b.fx.place([0, 0, 0], 'ae2:cable_bus', {}, nbt.compound({ up: nbt.compound({ id: nbt.string('other:part') }), down: nbt.compound({}) })))
     const log = new AssumptionLog()
-    evaluateAe2(other, await loadAe2Values(null), log)
+    evaluateAe2(other, await loadAe2Values(null, '11'), log)
     expect(log.list()[0]!.message).toContain('other:part')
   })
 
@@ -413,7 +413,7 @@ describe('AE2 の電力', () => {
 describe('AE2 のプラグイン', () => {
   it('[AE-CANNON] ケーブルか部品があれば、スキーマティキャノンで置けないことを1つだけ知らせる', async () => {
     const r = await runAll((b) => cell(b).line([1, 0, 0], 0, 3))
-    expect(r.issues).toEqual([{ pos: [1, 0, 0], message: CANNON_MESSAGE, severity: 'info' }])
+    expect(r.issues).toEqual([{ pos: [1, 0, 0], message: CANNON_MESSAGE['11'], severity: 'info' }])
     expect((await runAll((b) => cell(b))).issues).toEqual([])
   })
 
@@ -429,7 +429,7 @@ describe('AE2 のプラグイン', () => {
     const [first] = build((b) => cell(b)).regions
     const [second] = build((b) => b.block([0, 0, 0], 'controller')).regions
     const log = new AssumptionLog()
-    const { graph } = evaluateAe2(new Blueprint('x', 'litematic', 2975, [first!, second!]), await loadAe2Values(null), log)
+    const { graph } = evaluateAe2(new Blueprint('x', 'litematic', 2975, [first!, second!]), await loadAe2Values(null, '11'), log)
     expect(graph.nodes.map((n) => n.id)).toEqual(['creative_energy_cell'])
   })
 

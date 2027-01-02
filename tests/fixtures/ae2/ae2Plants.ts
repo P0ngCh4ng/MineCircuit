@@ -12,7 +12,8 @@ export interface Ae2Plant {
 }
 
 const cell = (b: Ae2Build, p: Vec3): Ae2Build => b.block(p, 'creative_energy_cell')
-const drive = (b: Ae2Build, p: Vec3): Ae2Build => b.block(p, 'drive', inventory(...['1k', '4k', '16k', '64k', '256k'].map((s) => item(`ae2:item_storage_cell_${s}`))))
+const drive = (b: Ae2Build, p: Vec3): Ae2Build => (b.version === '11' ? b.block(p, 'drive', cells()) : b.turned(p, 'drive', 'south', cells()))
+const cells = () => inventory(...['1k', '4k', '16k', '64k', '256k'].map((s) => item(`ae2:item_storage_cell_${s}`)))
 
 /** 枝が隣の枝とつながらないように、色を交互に変える */
 const branch = (i: number, kind = 'glass'): string => `${i % 2 ? 'red' : 'blue'}_${kind}`

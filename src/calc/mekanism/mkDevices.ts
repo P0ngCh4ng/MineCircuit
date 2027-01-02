@@ -2,7 +2,7 @@
 
 import type { BlockState } from '../../domain/blockState'
 import type { Blueprint } from '../../domain/blueprint'
-import { DIRECTIONS, oppositeDirection, type Direction } from '../../domain/direction'
+import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../domain/direction'
 import type { RawNbt } from '../../domain/nbt'
 import { addVec3, type Vec3 } from '../../domain/vec3'
 import type { RecipeBook } from '../../io/modpack/recipes'
@@ -36,6 +36,8 @@ export interface DeviceContext {
   readonly log: AssumptionLog
   /** 仮の入出力で機械に入れた物。位置 → 物 */
   readonly given: ReadonlyMap<string, GivenItems>
+  /** 仮の入出力で付けた、原子炉の速さ（mB/t）。位置 → 速さ */
+  readonly rates?: ReadonlyMap<string, number>
   readonly climate: Climate
   readonly height: number
 }
@@ -47,14 +49,18 @@ export interface GivenItems {
   readonly fills?: true
 }
 
+/** 電気の口のあるブロック 1 つ */
+export type Door = Pick<MkDevice, 'pos' | 'input' | 'eject' | 'pull'>
+export const doorsOf = (d: MkDevice): readonly Door[] => d.doors ?? [d]
+
 export interface MkDevice {
   readonly pos: Vec3
   readonly id: string
   readonly kind: 'generator' | 'storage' | 'machine'
   /** 電気を受ける面 */
   readonly input: readonly Direction[]
-  /** 左右の面の口が、隣の外枠のブロックにある（MK-MINER-PORT） */
-  readonly wide?: true
+  /** 電気の口が、ほかの位置にもある。input・eject・pull の代わりに使う（MK-MINER-PORT・MK-MATRIX） */
+  readonly doors?: readonly Door[]
   /** 自分から電気を出す面（MK-EJECT） */
   readonly eject: readonly Direction[]
   /** ケーブルが引き出せる面（MK-PULL） */
@@ -244,14 +250,17 @@ function other(ctx: DeviceContext, c: Common, spec: OtherMachine): MkDevice {
   const usage = spec.usage === 'heater' ? heater : values.get(spec.usage)
   const storage = spec.storage === 'heater' ? heater * HEATER_TICKS : values.get(spec.storage)
   const rates = upgraded(values, readUpgrades(c.data, spec.upgrades ?? []), usage, storage)
+  const input = spec.faces ? spec.faces.map((s) => directionOf(s, c.facing)) : energySides(c, () => 1).input
+  // 採掘機の左右の口は、隣の外枠のブロックにある
+  const doors = input.map((d): Door => ({ pos: d === 'down' ? c.pos : addVec3(c.pos, directionVector(d)), input: [d], eject: [], pull: [] }))
   return {
     ...shared(c),
     kind: 'machine',
-    input: spec.faces ? spec.faces.map((s) => directionOf(s, c.facing)) : energySides(c, () => 1).input,
+    input,
     capacity: rates.capacity,
     unknownUse: c.on ? rates.power : 0,
     ...(spec.more ? { more: true } : {}),
-    ...(c.id === 'digital_miner' ? { wide: true } : {}),
+    ...(c.id === 'digital_miner' ? { doors } : {}),
   }
 }
 /** 抵抗加熱器の、初期の使う量と、ためる量（使う量の 400 tick 分） */

@@ -38,13 +38,10 @@ function portOf(state: BlockState): ModPort | null {
 export const MEKANISM_TRANSPORT = portTable(MK_NAMESPACE, portOf)
 export const MEKANISM_GENERATORS_TRANSPORT = portTable(MKG_NAMESPACE, portOf)
 
-const SHAPED = '組み立てる形の機械（誘導マトリクス・ボイラー・蒸発塔・SPS など）の動き'
-
 export const MEKANISM_UNCALCULATED: UncalculatedTable = {
   namespace: MK_NAMESPACE,
   blocks: [
     { names: /^logistical_sorter$/, reason: '物を仕分けて管に入れる動き' },
-    { names: /^(boiler|dynamic|induction|sps|supercharged|superheating|thermal_evaporation)_|_induction_(cell|provider)$|^(pressure_disperser|structural_glass)$/, reason: SHAPED },
     { names: /^qio_/, reason: 'QIO の物の出し入れ' },
     { names: /^laser(_amplifier|_tractor_beam)?$/, reason: 'レーザーの届く所と、受けた電気' },
     { names: /^(digital_miner|electric_pump|fluidic_plenisher|formulaic_assemblicator|oredictionificator|quantum_entangloporter|teleporter|dimensional_stabilizer)$/, reason: 'この機械の仕事の速さ' },
@@ -53,9 +50,4 @@ export const MEKANISM_UNCALCULATED: UncalculatedTable = {
     { names: /^(chargepad|modification_station|seismic_vibrator)$/, reason: '人が使うときの動き' },
     { names: /^industrial_alarm$/, reason: '赤石の信号で音を鳴らす動き' },
   ],
-}
-
-export const MEKANISM_GENERATORS_UNCALCULATED: UncalculatedTable = {
-  namespace: MKG_NAMESPACE,
-  blocks: [{ names: /^(fission|fusion_reactor|turbine|control_rod|electromagnetic_coil|laser_focus|reactor_glass|rotational|saturating)/, reason: '組み立てる形の発電機（核分裂炉・核融合炉・蒸気タービン）の動き' }],
 }

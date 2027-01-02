@@ -73,7 +73,7 @@ describe('熱', () => {
     expect(await messages((b) => b.device(A, 'fuelwood_heater', FIRE))).toContain('使うブロックがつながっていません')
     const used: Make = (b) => b.device(A, 'fuelwood_heater', FIRE).device([0, 1, 0], 'heat_generator', { facing: 'west' })
     expect(await messages(used)).toBe('')
-    const r = await run((b) => { b.device(A, 'fuelwood_heater', FIRE).pipe([1, 0, 0], WIRE); b.fx.place([2, 0, 0], 'mekanism:boiler_valve', {}) })
+    const r = await run((b) => { b.device(A, 'fuelwood_heater', FIRE).pipe([1, 0, 0], WIRE); b.fx.place([2, 0, 0], 'mekanism:quantum_entangloporter', {}) })
     expect(r.issues).toEqual([])
     expect(r.assumptions.map((a) => a.message).join()).toContain('まだ計算していない')
     expect(r.summary.at(-1)!.label).toBe('Mekanism の熱 1')

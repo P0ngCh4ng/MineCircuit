@@ -12,7 +12,7 @@ import { readStacks } from './mkMachines'
 export const HEAT = /^(.+_thermodynamic_conductor|fuelwood_heater|resistive_heater)$/
 const CONDUCTOR = /^(basic|advanced|elite|ultimate)_thermodynamic_conductor$/
 /** 熱を受け取るが、受け取ったあとをまだ計算しないブロック */
-const SINKS = /^(boiler_(casing|valve)|thermal_evaporation_valve|quantum_entangloporter)$/
+const SINKS = /^quantum_entangloporter$/
 /** つながない面（MK-CABLE-SIDE と同じ番号） */
 const NONE = 3
 /** 空気へ逃げるときに足す数 */
@@ -35,6 +35,10 @@ export interface HeatEvaluation {
   /** つながったブロックごとの組 */
   readonly groups: readonly (readonly HeatNode[])[]
   readonly at: ReadonlyMap<string, HeatNode>
+  /** 組み立てる形の番号 → 1 tick に受ける熱 */
+  readonly given: ReadonlyMap<number, number>
+  /** 組み立てる形へ熱を送る位置 */
+  readonly senders: ReadonlySet<string>
   /** まだ計算しないブロックへつながっている位置 */
   readonly open: readonly Vec3[]
 }
@@ -51,6 +55,8 @@ type Draft = Omit<HeatNode, 'over' | 'temperature'> & {
 const key = (p: Vec3): string => p.join(',')
 /** 抵抗加熱器・薪の加熱器・発電機の、熱の伝わりにくさ */
 const MACHINE_RESISTANCE = 5
+/** ボイラーと蒸発塔の、熱の伝わりにくさ */
+const SHAPE_RESISTANCE = 1
 const SIX = DIRECTIONS.length
 
 /** 周りの温度（MK-CLIMATE） */
@@ -103,7 +109,7 @@ function draftOf(ctx: DeviceContext, pos: Vec3, state: BlockState): Draft | null
  * つり合った温度（MK-HEAT-FLOW）。1 tick に隣へ送る熱は、周りの温度との差 × 熱容量 ÷ 両方の伝わりにくさの和。隣の温度は関係ない。
  * 熱の出入りが等しくなる温度を、連立の一次式で解く
  */
-export function evaluateHeat(ctx: DeviceContext): HeatEvaluation {
+export function evaluateHeat(ctx: DeviceContext, sinks: ReadonlyMap<string, number> = new Map()): HeatEvaluation {
   const drafts: Draft[] = []
   ctx.bp.forEachBlock((pos, state) => {
     const draft = isMekanism(state.id.namespace) ? draftOf(ctx, pos, state) : null
@@ -111,12 +117,15 @@ export function evaluateHeat(ctx: DeviceContext): HeatEvaluation {
   })
   const numbers = new Map(drafts.map((d, i) => [key(d.pos), i]))
   const open: Vec3[] = []
+  const sent: { readonly from: number; readonly to: number; readonly rate: number }[] = []
   // 送る先と、その割合
-  const links = drafts.map((d) =>
+  const links = drafts.map((d, from) =>
     d.sides.flatMap((side) => {
       const at = addVec3(d.pos, directionVector(side))
       const to = numbers.get(key(at))
       if (to === undefined) {
+        const sink = sinks.get(key(at))
+        if (sink !== undefined) sent.push({ from, to: sink, rate: 1 / (d.resistance + SHAPE_RESISTANCE) })
         const next = ctx.bp.get(at)?.id
         if (next && isMekanism(next.namespace) && SINKS.test(next.path)) open.push(d.pos)
         return []
@@ -127,6 +136,8 @@ export function evaluateHeat(ctx: DeviceContext): HeatEvaluation {
   // 行は受ける側、列は送る側。数は、周りより多い熱
   const rows = drafts.map((d, i) => new Map([[i, d.air + links[i]!.reduce((s, l) => s + l.rate, 0)]]))
   links.forEach((list, i) => list.forEach(({ to, rate }) => rows[to]!.set(i, -rate)))
+  // 組み立てる形は、受けた熱を返さない（MK-HEAT-SHAPE）
+  for (const { from, rate } of sent) rows[from]!.set(from, rows[from]!.get(from)! + rate)
   const heat = solveLinear(rows, drafts.map((d) => d.input))
   const ambient = ambientOf(ctx)
   const nodes = drafts.map(({ pos, id, input, capacity, resistance }, i): HeatNode => ({ pos, id, input, capacity, resistance, over: heat[i]! / capacity, temperature: ambient + heat[i]! / capacity }))
@@ -141,7 +152,9 @@ export function evaluateHeat(ctx: DeviceContext): HeatEvaluation {
     for (const k of group) seen.add(k)
     return [[...group].map((k) => nodes[k]!)]
   })
-  return { groups, at: new Map(nodes.map((n) => [key(n.pos), n])), open }
+  const given = new Map<number, number>()
+  for (const s of sent) given.set(s.to, (given.get(s.to) ?? 0) + heat[s.from]! * s.rate)
+  return { given, senders: new Set(sent.map((s) => key(drafts[s.from]!.pos))), groups, at: new Map(nodes.map((n) => [key(n.pos), n])), open }
 }
 
 /** 0 の多い連立一次式を、つながりの少ない行から消して解く。対角の数が一番大きいので、行の入れ替えは要らない */

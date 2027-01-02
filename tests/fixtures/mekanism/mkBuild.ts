@@ -5,7 +5,7 @@ import { DIRECTIONS, type Direction } from '../../../src/domain/direction'
 import { nbt, type NbtTag } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
 import type { Substance } from '../../../src/io/modpack/recipes'
-import { GENERATORS, SIDES, UPGRADE_IDS, type Side, type UpgradeName } from '../../../src/calc/mekanism/mkBlocks'
+import { SIDES, UPGRADE_IDS, type Side, type UpgradeName } from '../../../src/calc/mekanism/mkBlocks'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 
 /** 1.20.1 の DataVersion */
@@ -58,7 +58,7 @@ export const mkCatalog = (name: 'mekanism' | 'mekanismgenerators'): Catalog =>
   (JSON.parse(readFileSync(join(process.cwd(), 'tests', 'verification', 'blocks', 'mods', `${name}-10.4.16.json`), 'utf8')) as { blocks: Catalog }).blocks
 const BLOCKS: Catalog = { ...mkCatalog('mekanism'), ...mkCatalog('mekanismgenerators') }
 /** プロパティの初期値。状態は、ゲームが保存するのと同じに全部書く */
-const INITIAL: Readonly<Record<string, string>> = { facing: 'north', active: 'false', fluid_logged: 'empty', open: 'false', waterlogged: 'false' }
+const INITIAL: Readonly<Record<string, string>> = { facing: 'north', active: 'false', fluid_logged: 'empty', mode: 'input', open: 'false', waterlogged: 'false' }
 
 const one = (key: string, tag: NbtTag): NbtTag => nbt.list('compound', [nbt.compound({ [key]: nbt.byte(0), stored: tag })])
 
@@ -67,7 +67,7 @@ export class MkBuild {
 
   /** mekanism の機械・発電機・エネルギーキューブ。props は、ゲームが保存するものを全部書く */
   device(pos: Vec3, id: string, o: MkOptions = {}): this {
-    const ns = id in GENERATORS ? 'mekanismgenerators' : 'mekanism'
+    const ns = `mekanismgenerators:${id}` in BLOCKS ? 'mekanismgenerators' : 'mekanism'
     const upgrades = Object.entries(o.upgrades ?? {}) as [UpgradeName, number][]
     this.fx.place(
       pos,

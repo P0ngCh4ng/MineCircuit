@@ -23,7 +23,6 @@ const list = (data: unknown, io: string, kind: string): readonly unknown[] => {
 interface Entry {
   readonly content: unknown
   readonly chance: number
-  readonly boost: number
   readonly max: number
 }
 
@@ -32,7 +31,7 @@ const finite = (v: unknown, initial: number): number => (typeof v === 'number' &
 function entryOf(v: unknown): Entry | null {
   if (!isObject(v) || v.content === undefined) return null
   const max = finite(v.maxChance, MAX_CHANCE)
-  return { content: v.content, chance: finite(v.chance, max), boost: finite(v.tierChanceBoost, 0), max }
+  return { content: v.content, chance: finite(v.chance, max), max }
 }
 
 /** 個数の付いた材料（`gtceu:sized`）と、付いていない材料 */
@@ -63,7 +62,7 @@ function readOutput(v: unknown): TieredOutput | null {
   const s = e && sized(e.content)
   const item = s && isObject(s.inner) ? s.inner.item : undefined
   if (!e || !s || typeof item !== 'string') return null
-  return { item, count: s.count, ...(e.chance === e.max ? {} : { chance: e.chance / e.max }), ...(e.boost === 0 ? {} : { boost: e.boost / e.max }) }
+  return { item, count: s.count, ...(e.chance >= e.max ? {} : { chance: e.chance / e.max }) }
 }
 
 function readFluid(v: unknown): TieredFluid | null {

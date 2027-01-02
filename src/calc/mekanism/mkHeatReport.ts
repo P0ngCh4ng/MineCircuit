@@ -14,7 +14,7 @@ const total = (g: readonly HeatNode[]): number => g.reduce((s, n) => s + n.input
 const isHeater = (n: HeatNode): boolean => n.id.endsWith('_heater')
 
 export function heatAssumptions(h: HeatEvaluation, log: AssumptionLog): void {
-  for (const pos of h.open) log.add('ボイラー・蒸発塔・量子もつれ転送装置へ流れる熱は、まだ計算していない。温度は、流れないときの値', pos)
+  for (const pos of h.open) log.add('量子もつれ転送装置へ流れる熱は、まだ計算していない。温度は、流れないときの値', pos)
   for (const n of h.at.values()) if (isHeater(n) && n.input > 0) log.add('加熱器と熱の導体の温度は、つり合ったあとの値とした。つり合うまで数分かかることがある', n.pos)
 }
 
@@ -23,7 +23,7 @@ export function heatIssues(h: HeatEvaluation): CalcIssue[] {
   return h.groups.flatMap((g): CalcIssue[] => {
     const heaters = g.filter(isHeater)
     const cold = heaters.filter((n) => n.id === 'fuelwood_heater' && n.input === 0).map((n): CalcIssue => ({ pos: n.pos, message: '燃料がないので、熱を作りません。燃料を入れてください。', severity: 'warning' }))
-    const used = g.some((n) => n.id === 'heat_generator' || open.has(n.pos.join()))
+    const used = g.some((n) => n.id === 'heat_generator' || h.senders.has(n.pos.join()) || open.has(n.pos.join()))
     if (used || !heaters.some((n) => n.input > 0)) return cold
     return [...cold, { pos: heaters[0]!.pos, positions: heaters.map((n) => n.pos), message: '作った熱を使うブロックがつながっていません。熱の発電機などを、隣か熱の導体の先に置いてください。', severity: 'warning' }]
   })

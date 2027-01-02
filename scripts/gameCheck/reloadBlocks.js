@@ -1,3 +1,4 @@
+/* global Java, ServerEvents, BlockPos -- KubeJS が用意する */
 // 試験用。置いたブロックのブロックエンティティを、ワールドを開き直したときと同じに作り直す
 const $MCBlockEntity = Java.loadClass('net.minecraft.world.level.block.entity.BlockEntity')
 ServerEvents.commandRegistry(event => {

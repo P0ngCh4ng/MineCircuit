@@ -13,8 +13,11 @@ import { resolved, type Provenance, type Resolved } from '../provenance'
 import { AE2_NAMESPACE, CABLE_BUS } from './ae2Blocks'
 import { channelUsers, CONTROLLER_MAX_SIDE } from './ae2Channels'
 import { forEachAeBlock, type AeNode } from './ae2Graph'
+import { generated } from './ae2Power'
 import { evaluateAe2, positionsOf, type Ae2Evaluation, type NetworkReport, type NodeState, type PowerGroup } from './ae2Network'
 import { capacity, loadAe2Values, type Ae2Values } from './ae2Values'
+import { transformAe2State } from './ae2Turn'
+import { ae2VersionOf, type Ae2Version } from './ae2Version'
 
 export const AE2_PLUGIN_ID = 'ae2-network'
 
@@ -26,6 +29,7 @@ export function ae2Plugin(): CalcPlugin {
     supports: (bp) => bp.namespaces.has(AE2_NAMESPACE) && hasNetworkBlock(bp),
     run: runAe2,
     transformBlockEntity: transformAe2BlockEntity,
+    transformState: transformAe2State,
   }
 }
 
@@ -37,7 +41,7 @@ function hasNetworkBlock(bp: Blueprint): boolean {
 
 export async function runAe2(bp: Blueprint, ctx: CalcContext): Promise<CalcResult> {
   const log = new AssumptionLog()
-  const values = await loadAe2Values(ctx.pack)
+  const values = await loadAe2Values(ctx.pack, ae2VersionOf(bp))
   for (const note of values.notes) log.add(note)
   const evaluation = evaluateAe2(bp, values, log)
   for (const n of evaluation.lonelyLinks) log.add('同じ特異点を入れた量子リンクが設計図の中にないので、どこにもつながっていないとみなした', n.pos)
@@ -45,7 +49,7 @@ export async function runAe2(bp: Blueprint, ctx: CalcContext): Promise<CalcResul
   const networks = evaluation.networks.filter(isListed)
   return {
     summary: summarize(networks, values),
-    issues: [...shapeIssues(evaluation), ...networks.flatMap((n) => [...networkIssues(n, values), ...anchorIssues(n)]), ...powerIssues(networks), ...cannonIssues(evaluation)],
+    issues: [...shapeIssues(evaluation), ...networks.flatMap((n) => [...networkIssues(n, values), ...(evaluation.graph.version === '11' ? anchorIssues(n) : [])]), ...powerIssues(networks), ...cannonIssues(evaluation)],
     assumptions: log.list(),
     probes: probes(evaluation, networks, values),
   }
@@ -81,9 +85,9 @@ function summarize(networks: readonly NetworkReport[], values: Ae2Values): CalcS
   ]
 }
 
-/** AE と、外の電気（E）での量 */
+/** AE と、外の電気（E か FE）での量 */
 function powerText(drain: number, values: Ae2Values): Resolved<string> {
-  return resolved(`${ae(drain)}（${number(drain / values.aePerE.value)} E/t）`, values.aePerE.source, '動作中の追加の消費は含まない')
+  return resolved(`${ae(drain)}（${number(drain / values.aePerE.value)} ${values.unit}/t）`, values.aePerE.source, '動作中の追加の消費は含まない')
 }
 
 function channelText(net: NetworkReport, values: Ae2Values): string {
@@ -103,12 +107,14 @@ function issueAt(nodes: readonly AeNode[], message: string, severity?: CalcIssue
 }
 
 /** スキーマティキャノンは、AE2 のブロックの生データを置かない（AE-CANNON） */
-export const CANNON_MESSAGE =
-  'Create のスキーマティキャノンでは、AE2 のケーブルと部品は置かれません。ほかの AE2 のブロックは、向きと中身が消えます。ストラクチャーブロックなどで置いてください。'
+const cannonMessage = (lost: string): string =>
+  `Create のスキーマティキャノンでは、AE2 のケーブルと部品は置かれません。ほかの AE2 のブロックは、${lost}が消えます。ストラクチャーブロックなどで置いてください。`
+/** 15 は向きをブロック状態で持つので、消えるのは中身だけ */
+export const CANNON_MESSAGE: Readonly<Record<Ae2Version, string>> = { '11': cannonMessage('向きと中身'), '15': cannonMessage('中身') }
 
 function cannonIssues({ graph }: Ae2Evaluation): CalcIssue[] {
   const bus = graph.nodes.find((n) => n.place !== null)
-  return bus ? [{ pos: bus.pos, message: CANNON_MESSAGE, severity: 'info' }] : []
+  return bus ? [{ pos: bus.pos, message: CANNON_MESSAGE[graph.version], severity: 'info' }] : []
 }
 
 function shapeIssues({ graph }: Ae2Evaluation): CalcIssue[] {
@@ -167,8 +173,12 @@ function powerIssues(networks: readonly NetworkReport[]): CalcIssue[] {
   return [...groups].flatMap(([power, nodes]): CalcIssue[] => {
     const { supply, drain } = power
     if (supply.creative || supply.inlets > 0) return []
-    if (supply.chambers > 0 && !power.powered) {
-      return [issueAt(nodes, `電力が足りず、このネットワークは動きません。${ae(drain)} 要りますが、振動チャンバーが作るのは最大 ${ae(supply.chambers)} です。`)]
+    if (power.runs !== 'always') {
+      return [issueAt(nodes, `電力が途切れて、${power.runs === 'never' ? 'このネットワークは動きません' : '止まることをくり返します'}。振動チャンバーは 10 tick 以上の間をあけて電力を入れますが、このネットワークがためられるのは ${number(supply.storage)} AE だけです。エネルギーセルをつないでください。`)]
+    }
+    if (generated(supply) > 0 && !power.powered) {
+      const makers = [supply.chambers > 0 ? '振動チャンバー' : '', supply.resonance > 0 ? 'クリスタル共振発電機（何台あっても1台分）' : ''].filter((x) => x !== '').join('と')
+      return [issueAt(nodes, `電力が足りず、このネットワークは動きません。${ae(drain)} 要りますが、${makers}が作るのは最大 ${ae(generated(supply))} です。`)]
     }
     if (!power.powered) {
       const devices = nodes.filter((n) => n.place !== 'cable')
@@ -176,8 +186,8 @@ function powerIssues(networks: readonly NetworkReport[]): CalcIssue[] {
       if (!devices.some((n) => n.device.needsChannel)) return []
       return [issueAt(devices, 'このネットワークには電力が来ません。エネルギーアクセプターなどをつないでください。', 'warning')]
     }
-    if (supply.chambers >= drain) return []
-    const seconds = supply.stored / (drain - supply.chambers) / 20
+    if (generated(supply) >= drain) return []
+    const seconds = supply.stored / (drain - generated(supply)) / 20
     return [issueAt(nodes, `ためた電力が減り続け、約 ${number(Math.floor(seconds))} 秒で止まります。エネルギーアクセプターなどをつないでください。`, 'warning')]
   })
 }
