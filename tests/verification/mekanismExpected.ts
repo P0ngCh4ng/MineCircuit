@@ -69,6 +69,7 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
   }
   if (rig.collects) made.push(thermalCheck(bp, rig.collects, e, values))
   if (rig.shapes) made.push(...shapeChecks(bp, e))
+  if (rig.water) made.push(waterCheck(rig.water, e, values))
   if (rig.items) made.push(...itemChecks(bp, e))
   if (rig.flows) {
     const runs = e.devices.flatMap((d) => (d.id === 'isotopic_centrifuge' ? [d] : []))
@@ -89,7 +90,7 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
     if (!runs && (d.paused || supply === 'unreachable' || supply === 'noSource')) made.push(...workChecks(d, false, last))
     if (runs) made.push(...workChecks(d, true, last), ...chemicalChecks(d, chemical, last))
   }
-  if (rig.sink) made.push(sinkCheck(rig.sink, e))
+  if (rig.sink) made.push(rig.boils ? boiled(sinkCheck(rig.sink, e), e.turbines[0]!.fed) : sinkCheck(rig.sink, e))
   if (rig.stores) {
     // 電気を受ける面につないだ機械は、いっぱいまでたまる
     const d = e.devices.find((x) => x.pos.join() === rig.stores!.join())!
@@ -286,6 +287,9 @@ function fluxChecks(d: MkDevice, e: MkEvaluation, data: RawNbt | null, snapshots
   return made
 }
 
+/** ほかの蒸気はないので、届かなければ動かない */
+const boiled = (c: MkCheck, fed: boolean): MkCheck => (fed ? { ...c, within: c.change / 100 } : { ...c, change: 0 })
+
 /** 1 つの受け手に流れ込む量 */
 function sinkCheck(pos: Vec3, e: MkEvaluation): MkCheck {
   const i = e.devices.findIndex((d) => d.pos.join() === pos.join())
@@ -324,6 +328,25 @@ function thermalCheck(bp: Blueprint, pos: Vec3, e: MkEvaluation, values: MkValue
   const late = (n: number): number => seen[SNAPSHOTS[3] - n]! - seen[SNAPSHOTS[2] - n]!
   const wait = tower?.solars ? 40 : 14
   return { name: 'できた量', terms: [{ k: 1, pos, path: bp.get(pos)!.id.path.endsWith('fluid_tank') ? 'FluidTanks[0].stored.Amount' : 'GasTanks[0].stored.amount' }], from: 2, to: 3, change: (late(4) + late(wait)) / 2, within: Math.abs(late(4) - late(wait)) / 2 + 3 * (seen[SNAPSHOTS[3]]! - seen[SNAPSHOTS[3] - 1]!) }
+}
+
+/** 決まった量の蒸気を 1 tick ずつ使って、戻る水を数える */
+function waterCheck(tanks: readonly Vec3[], e: MkEvaluation, values: MkValues): MkCheck {
+  let [stock, inside, water] = [e.pipes.stores.find((s) => s.content?.kind === 'gas')!.content!.amount, 0, 0]
+  const [turbine] = e.turbines
+  const seen: number[] = []
+  for (let tick = 0; tick <= SNAPSHOTS[3]; tick++) {
+    if (turbine) {
+      const into = Math.min(stock, turbine.steam - inside, values.get('tier.chemical_tanks.ultimateOutput'))
+      ;[stock, inside] = [stock - into, inside + into]
+      const used = Math.floor((Math.min(inside, turbine.most) * inside) / turbine.steam)
+      inside -= used
+      water += Math.min(used, turbine.condensed)
+    }
+    seen.push(water)
+  }
+  const late = (n: number): number => seen[SNAPSHOTS[3] - n]!
+  return { name: '戻った水', terms: tanks.map((pos) => ({ k: 1, pos, path: 'FluidTanks[0].stored.Amount' })), to: 3, change: late(8), within: late(0) - late(16) }
 }
 
 /** 誘導マトリクスのセルにたまる電気と、タンクから入れ物へ出た残り。組み上がらなければ、どちらも変わらない */

@@ -11,19 +11,21 @@ import type { Tier } from './mkBlocks'
 import { findBoilers, type Boiler, type BoilerProblem } from './mkBoiler'
 import type { DeviceContext, MkDevice } from './mkDevices'
 import { nbtEntries } from './mkMachines'
+import { findTurbines, type Turbine, type TurbineProblem } from './mkTurbine'
 import { findShapes, type Shape, type ShapeProblem, type Shapes, type ShapeSpec } from './mkShape'
 
 const MATRIX: ShapeSpec = { frame: 'induction_casing', valve: 'induction_port', inner: /^mekanism:\w+_induction_(cell|provider)$/ }
 const TANK: ShapeSpec = { frame: 'dynamic_tank', valve: 'dynamic_valve' }
 const TOWER: ShapeSpec = { frame: 'thermal_evaporation_block', valve: 'thermal_evaporation_valve', controller: 'thermal_evaporation_controller', tower: true }
-export const SHAPED = /^(induction_(casing|port)|dynamic_(tank|valve)|boiler_(casing|valve)|thermal_evaporation_(block|controller|valve))$/
+export const SHAPED = /^(induction_(casing|port)|dynamic_(tank|valve)|boiler_(casing|valve)|thermal_evaporation_(block|controller|valve)|turbine_(casing|valve|vent))$/
 
 export interface ShapeEvaluation {
   readonly matrices: readonly (Shape & { readonly cells: number; readonly providers: number; readonly device: MkDevice })[]
   readonly tanks: readonly (Shape & { readonly fluid: number; readonly chemical: number })[]
   readonly towers: readonly Shape[]
   readonly boilers: readonly Boiler[]
-  readonly broken: readonly { readonly pos: Vec3; readonly problem: ShapeProblem | BoilerProblem; readonly name: string }[]
+  readonly turbines: readonly Turbine[]
+  readonly broken: readonly { readonly pos: Vec3; readonly problem: ShapeProblem | BoilerProblem | TurbineProblem; readonly name: string }[]
 }
 
 /** 電気を出す口か。ゲームは、生データがあればその値を使う */
@@ -34,6 +36,7 @@ export function evaluateShapes({ bp, values }: Pick<DeviceContext, 'bp' | 'value
   const tanks = findShapes(bp, TANK)
   const towers = findShapes(bp, TOWER)
   const boilers = findBoilers(bp, values)
+  const turbines = findTurbines(bp, values)
   const broken = (s: Pick<Shapes, 'broken'>, name: string) => s.broken.map((b) => ({ ...b, name }))
   return {
     matrices: matrices.formed.map((s) => ({ ...s, ...matrixOf(bp, s, values) })),
@@ -43,7 +46,8 @@ export function evaluateShapes({ bp, values }: Pick<DeviceContext, 'bp' | 'value
     }),
     towers: towers.formed,
     boilers: boilers.formed,
-    broken: [...broken(matrices, '誘導マトリクス'), ...broken(tanks, 'ダイナミックタンク'), ...broken(towers, '蒸発塔'), ...boilers.broken.map((b) => ({ ...b, name: 'ボイラー' }))],
+    turbines: turbines.formed,
+    broken: [...broken(matrices, '誘導マトリクス'), ...broken(tanks, 'ダイナミックタンク'), ...broken(towers, '蒸発塔'), ...boilers.broken.map((b) => ({ ...b, name: 'ボイラー' })), ...turbines.broken.map((b) => ({ ...b, name: '蒸気タービン' }))],
   }
 }
 
@@ -68,14 +72,22 @@ function matrixOf(bp: Blueprint, s: Shape, values: DeviceContext['values']): { r
   return { cells, providers: s.inner.length - cells, device }
 }
 
-const PROBLEM_TEXT: Readonly<Record<ShapeProblem | BoilerProblem, string>> = {
-  size: '外側の大きさは、どの向きも 3〜18 ブロックにしてください。蒸発塔は、横が 4 × 4 ブロックです。',
+const PROBLEM_TEXT: Readonly<Record<ShapeProblem | BoilerProblem | TurbineProblem, string>> = {
+  size: '外側の大きさは、どの向きも 3〜18 ブロックにしてください。蒸発塔は、横が 4 × 4 ブロックです。蒸気タービンの横は、17 ブロックまでです。',
   hole: 'この位置に壁のブロックがありません。壁のブロックが外へ出ているときは、除いてください。',
   edge: '角と辺には、口とガラスを置けません。枠のブロックに替えてください。',
   inner: '中に置けないブロックがあります。除いてください。',
   controller: '制御装置は、壁にちょうど 1 個だけ置いてください。',
   disperser: '圧力分散器は、1 つの段だけに、すき間なく敷き詰めてください。',
   element: '過熱器は、圧力分散器より下に、全部つながるように置いてください。1 個は要ります。',
+  even: '横の大きさは、2 つの向きとも奇数にしてください。',
+  complex: '回転機構を、真ん中の柱に 1 個だけ置いてください。',
+  rotor: 'ローターは、床のすぐ上から回転機構のすぐ下まで、真ん中の柱に、すき間なく置いてください。',
+  narrow: 'ローターの数に対して、横が狭すぎます。横を広げるか、回転機構を下げてください。',
+  coil: '電磁コイルは、回転機構のすぐ上から、全部つながるように置いてください。',
+  ring: '圧力分散器は、回転機構と同じ段だけに、回転機構を囲むように、すき間なく置いてください。',
+  condenser: '復水器は、回転機構より上の段に置いてください。',
+  vent: '通気口は、回転機構と同じ段か、それより上に置いてください。',
 }
 
 export function shapeIssues(e: ShapeEvaluation): CalcIssue[] {

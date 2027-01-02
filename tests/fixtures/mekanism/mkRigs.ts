@@ -31,6 +31,10 @@ export interface MkRig {
   readonly shapes?: true
   /** 蒸発塔かボイラーの、できた物がたまるタンク */
   readonly collects?: Vec3
+  /** ボイラーの蒸気だけで回るタービン。sink に入る量は、つり合いに近づいている途中なので、1% まで違ってよい */
+  readonly boils?: true
+  /** 蒸気タービンから戻った水がたまるタンク */
+  readonly water?: readonly Vec3[]
   /** つり合いの熱が変わらないことを比べる */
   readonly heat?: true
   readonly drainKind?: 'slurry'

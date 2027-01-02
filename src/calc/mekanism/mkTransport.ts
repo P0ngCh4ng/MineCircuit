@@ -57,5 +57,5 @@ export const MEKANISM_UNCALCULATED: UncalculatedTable = {
 
 export const MEKANISM_GENERATORS_UNCALCULATED: UncalculatedTable = {
   namespace: MKG_NAMESPACE,
-  blocks: [{ names: /^(fission|fusion_reactor|turbine|control_rod|electromagnetic_coil|laser_focus|reactor_glass|rotational|saturating)/, reason: '組み立てる形の発電機（核分裂炉・核融合炉・蒸気タービン）の動き' }],
+  blocks: [{ names: /^(fission|fusion_reactor|control_rod|laser_focus|reactor_glass)/, reason: '組み立てる形の発電機（核分裂炉・核融合炉）の動き' }],
 }

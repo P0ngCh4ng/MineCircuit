@@ -69,6 +69,8 @@ const GENERATORS = {
   'heat_generator.heatGenerationLava': 30, 'heat_generator.heatGenerationNether': 100, 'heat_generator.heatGenerationFluidRate': 10, 'gas_generator.tankCapacity': 18_000,
   'gas_generator.ethyleneBurnTicks': 40, 'gas_generator.ethyleneDensityMultiplier': 40, 'wind_generator.windGenerationMin': 60,
   'wind_generator.generationMax': 480, 'wind_generator.minY': 24, 'wind_generator.maxY': 2031,
+  'turbine.turbineBladesPerCoil': 4, 'turbine.turbineVentGasFlow': 32_000, 'turbine.turbineDisperserGasFlow': 1280, 'turbine.energyCapacityPerVolume': 16_000_000, 'turbine.gasPerTank': 64_000,
+  'turbine.condenserRate': 64_000,
 } as const
 
 const TABLES = { usage: USAGE, storage: STORAGE, 'tier.energy_cubes': CUBES, 'tier.transmitters.energy': CABLES, 'tier.fluid_tanks': FLUID_TANKS, 'tier.chemical_tanks': CHEMICAL_TANKS, 'tier.transmitters.fluid': PIPES, 'tier.transmitters.chemical': TUBES, 'tier.transmitters.heat': CONDUCTORS, 'tier.transmitters.items': TRANSPORTERS, 'tier.induction': INDUCTION, general: GENERAL, generators: GENERATORS } as const

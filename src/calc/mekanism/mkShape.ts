@@ -10,6 +10,10 @@ export interface ShapeSpec {
   readonly frame: string
   /** 壁の面に置く、出し入れの口 */
   readonly valve: string
+  /** 壁の面に置ける、ほかのブロック */
+  readonly others?: readonly string[]
+  /** 横の大きさの上限。なければ 18 */
+  readonly widest?: number
   /** 空気のほかに、中に置けるブロック */
   readonly inner?: RegExp
   /** 壁にちょうど 1 個だけ要るブロック */
@@ -44,7 +48,7 @@ const key = (p: Vec3): string => p.join()
 export function findShapes(bp: Blueprint, spec: ShapeSpec): Shapes {
   const walls = new Map<string, { readonly pos: Vec3; readonly id: string }>()
   bp.forEachBlock((pos, { id }) => {
-    if (isMekanism(id.namespace) && [spec.frame, spec.valve, spec.controller, GLASS].includes(id.path)) walls.set(key(pos), { pos, id: id.path })
+    if (isMekanism(id.namespace) && [spec.frame, spec.valve, spec.controller, GLASS, ...(spec.others ?? [])].includes(id.path)) walls.set(key(pos), { pos, id: id.path })
   })
   const seen = new Set<string>()
   const formed: Shape[] = []
@@ -74,7 +78,7 @@ function check(bp: Blueprint, spec: ShapeSpec, cells: readonly { readonly pos: V
   const bound = (f: (...v: number[]) => number): Vec3 => [0, 1, 2].map((a) => solid.reduce((m, p) => f(m, p[a]!), solid[0]![a]!)) as unknown as Vec3
   const [min, max] = [bound(Math.min), bound(Math.max)]
   const size = max.map((v, a) => v - min[a]! + 1) as unknown as Vec3
-  if (size.some((n, a) => n < (spec.tower && a !== 1 ? TOWER : LEAST) || n > (spec.tower && a !== 1 ? TOWER : MOST))) return { pos: solid[0]!, problem: 'size' }
+  if (size.some((n, a) => n < (spec.tower && a !== 1 ? TOWER : LEAST) || n > (a === 1 ? MOST : spec.tower ? TOWER : (spec.widest ?? MOST)))) return { pos: solid[0]!, problem: 'size' }
   const at = new Map(cells.map((c) => [key(c.pos), c.id]))
   const valves: { pos: Vec3; side: Direction }[] = []
   const inner: Vec3[] = []

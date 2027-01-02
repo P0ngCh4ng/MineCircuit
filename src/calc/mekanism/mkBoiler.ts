@@ -22,7 +22,7 @@ export interface Boiler extends Shape {
 const key = (p: Vec3): string => p.join()
 
 /** from からつながった、test に合う位置 */
-function connected(from: Vec3, test: (p: Vec3) => boolean): readonly Vec3[] {
+export function connected(from: Vec3, test: (p: Vec3) => boolean): readonly Vec3[] {
   const seen = new Map([[key(from), from]])
   for (const p of seen.values()) {
     for (const d of DIRECTIONS) {
