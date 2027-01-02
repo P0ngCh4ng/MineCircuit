@@ -76,7 +76,7 @@ export async function runFarmersDelight(bp: Blueprint, ctx: CalcContext): Promis
     const at = (slot: number): FdItem | undefined => items.find((i) => i.slot === slot)
     const inputs = items.filter((i) => i.slot < INPUTS)
     const heat = heatBelow(bp, book, b.pos)
-    const recipe = book && inputs.length > 0 ? pick(b, potRecipes(book, inputs.map((i) => i.id))) : null
+    const recipe = book && inputs.length > 0 ? pick(b, potRecipes(book, inputs)) : null
     const values = [value('熱', heat.text, 'builtin'), value('材料', listText(inputs)), value('できた物', listText(items.filter((i) => i.slot === MEAL_SLOT || i.slot === OUTPUT_SLOT)))]
     if (!recipe) {
       if (book && inputs.length > 0) warn(b, `調理鍋の材料（${inputs.map((i) => i.id).join('、')}）に合うレシピがありません。材料の種類と、入っている枠の数を、レシピと同じにしてください。`)
@@ -138,7 +138,7 @@ export async function runFarmersDelight(bp: Blueprint, ctx: CalcContext): Promis
     const tools = dispensersFacing(bp, b.pos).flatMap((d) => d.items)
     const values = [value('置いてある物', item ? `${item.id}${item.count > 1 ? ` ${item.count} 個` : ''}` : 'なし'), value('ディスペンサーの道具', listText(tools))]
     if (!item || !book) return values
-    const cuts = [...new Set(tools.map((t) => t.id))].map((tool) => ({ tool, recipe: config.boardTools && isBoardTool(tool, version) ? pick(b, boardRecipes(book, item.id, tool)) : null }))
+    const cuts = [...new Set(tools.map((t) => t.id))].map((tool) => ({ tool, recipe: config.boardTools && isBoardTool(tool, version) ? pick(b, boardRecipes(book, item, tool)) : null }))
     return [
       ...values,
       ...cuts.map(({ tool, recipe }) =>

@@ -496,7 +496,8 @@
     "farmersdelight": {
       "name": "Farmer's Delight",
       "modrinth": [
-        "farmers-delight-fabric"
+        "farmers-delight-fabric",
+        "farmers-delight"
       ],
       "docs": [
         "farmers-delight.md"

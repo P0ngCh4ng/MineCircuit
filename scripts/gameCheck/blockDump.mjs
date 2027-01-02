@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { strFromU8, unzipSync } from 'fflate'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, outArg, suffix, ...namespaces] = process.argv.slice(2)
 if (!serverArg || !outArg || !suffix || namespaces.length === 0) {
@@ -57,6 +58,7 @@ clean()
 mkdirSync(join(server, 'kubejs', 'server_scripts'), { recursive: true })
 const script = readFileSync(fileURLToPath(new URL('./blockDump.js', import.meta.url)), 'utf8')
 writeFileSync(join(server, 'kubejs', 'server_scripts', 'block_dump.js'), script.replaceAll('MINECIRCUIT_NAMESPACES.', `${JSON.stringify(namespaces)}.`))
+writeVoidWorld(join(server, WORLD))
 writeFileSync(
   join(server, 'server.properties'),
   [

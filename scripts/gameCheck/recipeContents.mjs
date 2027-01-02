@@ -13,6 +13,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { appOther, byScript, compareOthers, gameOther, idsOf, knownOther, WITH_CONTENTS } from './otherRecipes.mjs'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -64,6 +65,7 @@ for (const [from, to] of Object.entries(COPIED)) {
   if (existsSync(path)) cpSync(path, join(server, to), { recursive: true })
 }
 copyFileSync(fileURLToPath(new URL('./recipeDump.js', import.meta.url)), dumpScript)
+writeVoidWorld(join(server, WORLD))
 writeFileSync(
   join(server, 'server.properties'),
   [

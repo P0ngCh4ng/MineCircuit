@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { blueprintFixture, state, type BlueprintFixture } from '../../../tests/fixtures/blueprintFixture'
 import { inner, plain, pot, type Slots } from '../../../tests/fixtures/farmersdelight/fdRigs'
 import { Blueprint } from '../../domain/blueprint'
-import { nbt } from '../../domain/nbt'
+import { nbt, type NbtCompound, type NbtTag } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import { readRecipe, type RecipeBook } from '../../io/modpack/recipes'
 import type { CalcModpack } from '../calcPlugin'
@@ -64,6 +64,19 @@ describe('調理鍋', () => {
     expect(wrong.messages[0]).toContain(`調理鍋の材料（${FD}rice、${FD}rice）に合うレシピがありません`)
     expect((await boil({ 0: ['minecraft:apple', 1], 1: ['minecraft:apple', 1] })).messages).toHaveLength(1)
     expect(await boil({})).toMatchObject({ messages: [], notes: [], summary: [] })
+  })
+
+  it('[FD-POT-RECIPE] NBT の条件のある材料は、その NBT を持つ物だけが合う', async () => {
+    const potion = (type: string) => ({ type, item: 'minecraft:potion', nbt: '{Potion:"minecraft:water"}' })
+    const tag = (more: Record<string, NbtTag> = {}) => nbt.compound({ Potion: nbt.string('minecraft:water'), ...more })
+    const made = async (type: string, t?: NbtCompound) => (await boil({ 0: ['minecraft:potion', 1, t] }, packOf(bookOf({ recipes: [cook('t:tea', [potion(type)], item('t:tea'))] })))).messages.length === 0
+    for (const type of ['forge:nbt', 'forge:partial_nbt']) {
+      expect(await made(type, tag())).toBe(true)
+      expect(await made(type)).toBe(false)
+      expect(await made(type, nbt.compound({ Potion: nbt.string('minecraft:swiftness') }))).toBe(false)
+    }
+    expect(await made('forge:partial_nbt', tag({ Extra: nbt.int(1) }))).toBe(true)
+    expect(await made('forge:nbt', tag({ Extra: nbt.int(1) }))).toBe(false)
   })
 
   it('[FD-POT-PICK] 合うレシピが 2 つあり、順が分からなければ、仮定に載せる', async () => {

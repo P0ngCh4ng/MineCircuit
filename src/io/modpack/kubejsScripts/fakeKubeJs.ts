@@ -328,13 +328,13 @@ export class FakeKubeJs {
     // ほかのイベントの入れ物（StartupEvents など）。登録だけ受け付けて呼ばない
     const otherEvents = new Proxy(Object.create(null) as Record<string, unknown>, { get: () => () => undefined })
     const item = {
-      of: (id: unknown, count?: unknown) => {
+      of: (id: unknown, count?: unknown, nbt?: unknown) => {
         // 2101 はタグを物にできずエラー（TP-KJS-ITEMS。#376）
         if (this.kubejs2101 && typeof id === 'string' && /^(?:\d+\s*x\s+)?#/i.test(id.trim())) {
           throw new Error(`Item.of('${id}') はタグなので物にできません（Minecraft 1.21 の KubeJS ではエラーになります。Ingredient.of を使う）`)
         }
         // KubeJS 6 はタグの最初の物になる（TP-KJS-ITEMS。#494）
-        const made = itemOf(id, count)
+        const made = itemOf(id, count, nbt)
         const first = this.kubejs6 && made.id.startsWith('#') ? this.tagItems(made.id.slice(1))[0] : undefined
         return this.scriptItem(first === undefined ? made : new ScriptItem(first, made.count, made.chance))
       },

@@ -16,6 +16,7 @@ import { createInterface } from 'node:readline'
 import { compareFlow, compareItems, compareLoaded, compareMotors, compareRig, compareWater, countsIn, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 import { prepareCommands } from './prepare.mjs'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -63,6 +64,7 @@ const MOTOR_TICKS = 400
 
 // ワールドは毎回作り直す（前の回の結果を残さない）。何もない平らなワールドで、生き物も天気も動かさない
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 const pack = join(server, WORLD, 'datapacks', 'rigs')
 // 試験台だけのレシピ（createTestRigsExport.test.ts が書き出す）
 const rigPacks = join(rigsDir, 'saves', 'check', 'datapacks')

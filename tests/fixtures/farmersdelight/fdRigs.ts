@@ -1,9 +1,10 @@
 // Farmer's Delight の試験台（docs/farmers-delight.md「ゲームと比べる」）。
 import { directionVector, DIRECTIONS, type Direction } from '../../../src/domain/direction'
-import { nbt, type NbtTag, type RawNbt } from '../../../src/domain/nbt'
+import { nbt, type NbtCompound, type NbtTag, type RawNbt } from '../../../src/domain/nbt'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import type { CalcModpack } from '../../../src/calc/calcPlugin'
-import { boardRecipes, potRecipes, readFdConfig, servedStack, type FdConfig, type FdVersion } from '../../../src/calc/farmersdelight/fdBlocks'
+import { boardRecipes, potRecipes, readFdConfig, servedStack, type FdConfig, type FdThing, type FdVersion } from '../../../src/calc/farmersdelight/fdBlocks'
+import { parseSnbtCompound } from '../../../src/io/nbt/snbt'
 import type { RecipeOrder } from '../../../src/calc/recipeOrder'
 import { readRecipe, servingOf, type CraftingIngredient, type ProcessingRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
@@ -32,7 +33,8 @@ export interface FdRig {
   readonly checks: readonly FdCheck[]
 }
 
-export type Slots = Readonly<Record<number, readonly [string, number]>>
+/** 枠 → 物の ID と個数と、あれば NBT */
+export type Slots = Readonly<Record<number, readonly [string, number, NbtCompound?]>>
 
 /** 試験台を作る版。ゲームの版が違うと、ブロックの名前・プロパティ・生データの形が違う（FD-VERSION） */
 let rigsFor: FdVersion = '1.2'
@@ -43,7 +45,7 @@ const fixture = (): BlueprintFixture => (rigsFor === '1.3' ? blueprintFixture({ 
 
 type More = Readonly<Record<string, NbtTag>>
 const stacks = (items: Slots, slot: (n: number) => NbtTag): NbtTag =>
-  nbt.list('compound', Object.entries(items).map(([n, [id, count]]) => nbt.compound({ Slot: slot(Number(n)), id: nbt.string(id), Count: nbt.byte(count) })))
+  nbt.list('compound', Object.entries(items).map(([n, [id, count, tag]]) => nbt.compound({ Slot: slot(Number(n)), id: nbt.string(id), Count: nbt.byte(count), ...(tag ? { tag } : {}) })))
 /** 入れ物の Items（枠はバイト） */
 export const plain = (id: string, items: Slots, more: More = {}): RawNbt => nbt.compound({ id: nbt.string(id), Items: stacks(items, nbt.byte), ...more })
 /** この Mod の Inventory（枠は整数） */
@@ -214,22 +216,24 @@ function recipeRigs(book: RecipeBook, pack: Pack): FdRig[] {
     const inputs = (r.ingredients ?? []).map((i) => first(i))
     if (inputs.includes(undefined)) return []
     const ids = inputs as string[]
+    // NBT の条件のある材料は、その NBT を付けて入れる
+    const things = ids.map((id, i): FdThing => ({ id, tag: r.ingredients![i]!.nbt ? parseSnbtCompound(r.ingredients![i]!.nbt!.snbt) : null }))
     // 比べる間に終わる回数
     const runs = (duration: number): number => Math.floor(SNAPSHOTS[2] / duration) - Math.floor(SNAPSHOTS[1] / duration)
     if (r.type === `${FD}cutting`) {
       // Hephaestus の道具は、材料の生データがないと使えない
       const tool = first(r.tool!, (id) => !id.startsWith('tconstruct:'))
-      const use = tool ? chosen(boardRecipes(book, ids[0]!, tool)) : null
-      return use && tool ? [boardRig(`cut-${n}`, ids[0]!, tool, use)] : []
+      const use = tool ? chosen(boardRecipes(book, things[0]!, tool)) : null
+      return use && tool && !things[0]!.tag ? [boardRig(`cut-${n}`, ids[0]!, tool, use)] : []
     }
-    const use = chosen(potRecipes(book, ids))
+    const use = chosen(potRecipes(book, things))
     if (!use) return []
     const P: Vec3 = [1, 1, 1]
     const serving = servingOf(use)
     const result = use.results[0]!
     // レシピと逆の順に入れる
-    const items: Record<number, readonly [string, number]> = Object.fromEntries([...ids].reverse().map((id, i) => [i, [id, MANY] as const]))
-    if (serving) items[7] = [serving, 64]
+    const filled = [...things].reverse().map(({ id, tag }, i) => [i, [id, MANY, tag ?? undefined] as const] as const)
+    const items: Slots = Object.fromEntries<Slots[number]>([...filled, ...(serving ? [[7, [serving, 64]] as const] : [])])
     const all = Math.floor(SNAPSHOTS[2] / use.duration) * result.count
     const made = serving ? Math.min(all, servedStack(result.item, config)) : all
     // よそえない分は、料理の枠に残る
@@ -281,7 +285,7 @@ function modernRigs(book: RecipeBook): FdRig[] {
   const side = hopper(pot(fixture(), P, { 7: [BOWL, 5], 8: [COOKED, 5] }), [2, 1, 1], 'down')
   side.place([2, 2, 1], 'create:andesite_funnel', { facing: 'east', extracting: 'true', powered: 'false', waterlogged: 'false' }, nbt.compound({ id: nbt.string('create:funnel') }))
   for (const p of [[3, 2, 1], [2, 2, 0], [2, 2, 2], [3, 1, 1]] as const) side.place(p, 'minecraft:glass')
-  const beef = boardRecipes(book, 'minecraft:beef', `${FD}iron_knife`).recipes[0]
+  const beef = boardRecipes(book, { id: 'minecraft:beef', tag: null }, `${FD}iron_knife`).recipes[0]
   return [
     ...(beef ? [boardRig('cut-stack', 'minecraft:beef', `${FD}iron_knife`, beef, 5)] : []),
     { id: 'board-hopper', rules: ['FD-BOARD-CUT'], build: put, checks: [at('Inventory.Items[0].Count', 5, B), sum([0, 2, 0], 'minecraft:beef', 0)] },

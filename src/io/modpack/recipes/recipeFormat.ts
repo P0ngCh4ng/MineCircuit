@@ -327,6 +327,8 @@ export interface CraftingIngredient {
   readonly tags: string[]
   /** 代わりに使える物を足さない（Yttr の `yttr:no_substitution`。TP-RECIPE-SUBSTITUTES）。書いてあるものだけが持つ */
   readonly exact?: true
+  /** 物の NBT の条件（Forge の `forge:nbt` と `forge:partial_nbt`。TP-RECIPE-INGREDIENTS。#494）。partial は、書いた項目だけを比べる */
+  readonly nbt?: { readonly snbt: string; readonly partial: boolean }
 }
 
 /** 作業台などのレシピの材料の並び（docs/create-throughput.md `TP-RECIPE-CRAFTING`） */
@@ -659,7 +661,9 @@ export function readIngredient(value: unknown): CraftingIngredient | null {
   const tags = new Set<string>()
   collectIngredients(value, items, tags)
   const exact = isObject(value) && value['yttr:no_substitution'] === true
-  return items.size + tags.size > 0 ? { items: [...items], tags: [...tags], ...(exact ? { exact } : {}) } : null
+  const wanted = isObject(value) && (value.type === 'forge:nbt' || value.type === 'forge:partial_nbt') ? resultNbt(value, true) : null
+  const nbt = wanted ? { nbt: { snbt: wanted.snbt, partial: (value as Record<string, unknown>).type === 'forge:partial_nbt' } } : {}
+  return items.size + tags.size > 0 ? { items: [...items], tags: [...tags], ...(exact ? { exact } : {}), ...nbt } : null
 }
 
 /**
@@ -840,6 +844,8 @@ export function collectIngredients(value: unknown, items: Set<string>, tags: Set
     return
   }
   if (typeof value.item === 'string') items.add(withDefaultNamespace(value.item))
+  // `forge:partial_nbt` は、物を並べて書ける。NBT の条件は readIngredient が読む
+  if (value.type === 'forge:partial_nbt') collectIngredients(value.items, items, tags)
   if (typeof value.tag === 'string') tags.add(BLOCK_TAG_TYPES.has(value.type) ? `${BLOCK_TAG_PREFIX}${value.tag}` : value.tag)
 }
 

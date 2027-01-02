@@ -11,6 +11,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -82,6 +83,7 @@ async function runSheet(sheet) {
   }
 
   rmSync(join(server, WORLD), { recursive: true, force: true })
+  writeVoidWorld(join(server, WORLD))
   const pack = join(server, WORLD, 'datapacks', 'rigs')
   const root = join(pack, 'data', 'rigs')
   const structures = join(root, modern ? 'structure' : 'structures')

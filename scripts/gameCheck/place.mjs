@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -82,6 +83,7 @@ function beltTag(c, i, belt) {
 const PER_FUNCTION = 40
 const parts = Math.ceil(cases.length / PER_FUNCTION)
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 const pack = join(server, WORLD, 'datapacks', 'rigs')
 const functions = join(pack, 'data', 'rigs', modern ? 'function' : 'functions')
 mkdirSync(functions, { recursive: true })

@@ -1920,6 +1920,20 @@ describe('runKubeJsScripts の KubeJS 2001 を、Forge 1.20.1 のゲームと比
     expect(byId(out, 'pack:y')).toMatchObject({ items: ['minecraft:potion'], results: [{ item: 'minecraft:bucket' }] })
   })
 
+  it('[TP-RECIPE-INGREDIENTS] .weakNBT()・.strongNBT() の NBT は、材料の条件になる', () => {
+    const out = run2001(`
+      const cook = (id, ...ingredients) => e.custom({ type: 'farmersdelight:cooking', ingredients, result: { item: 'pack:tea' } }).id(id)
+      const water = '{Potion:"minecraft:water"}'
+      cook('pack:weak', Item.of('minecraft:potion', water).weakNBT(), Item.of('minecraft:potion', water))
+      cook('pack:strong', Item.of('minecraft:potion', 2, water).strongNBT(), Item.of('minecraft:potion').withNBT({ Potion: 'minecraft:water' }).withCount(1).strongNBT())
+      cook('pack:none', Item.of('minecraft:potion').weakNBT())
+    `)
+    const snbt = '{"Potion":"minecraft:water"}'
+    expect(byId(out, 'pack:weak')!.ingredients!.map((i) => i.nbt)).toEqual([{ snbt, partial: true }, undefined])
+    expect(byId(out, 'pack:strong')!.ingredients!.map((i) => i.nbt)).toEqual([{ snbt, partial: false }, { snbt, partial: false }])
+    expect(byId(out, 'pack:none')!.ingredients!.map((i) => i.nbt)).toEqual([undefined])
+  })
+
   it('[TP-KJS-FLUID-FIRST] 物を先に読む。材料の液体の文字は読めず、できる物の液体の文字は 1 バケツ', () => {
     expect(mixing(`'minecraft:dirt'`, `['minecraft:water', 'minecraft:dirt']`)).toBeUndefined()
     expect(mixing(`'create:honey'`, `'minecraft:dirt'`)).toMatchObject({ results: [], fluidResults: ['create:honey'] })

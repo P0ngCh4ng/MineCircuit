@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { compareAe2 } from './ae2Compare.mjs'
 import { rigGrid } from './compare.mjs'
 import { serverEnd } from './serverEnd.mjs'
+import { writeVoidWorld } from './voidWorld.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -39,6 +40,7 @@ const world = (i, pos) => pos.map((v, k) => v + origin(i)[k])
 
 const scripts = join(server, 'kubejs')
 rmSync(join(server, WORLD), { recursive: true, force: true })
+writeVoidWorld(join(server, WORLD))
 if (!setup.ownFiles) rmSync(scripts, { recursive: true, force: true })
 // 試験台が使う設定。なければ、AE2 が初期値で作り直す
 const config = join(server, 'config', setup.minecraft === '1.20.1' ? 'ae2' : 'appliedenergistics2')
