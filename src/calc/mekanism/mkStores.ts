@@ -6,6 +6,7 @@ import type { Vec3 } from '../../domain/vec3'
 import type { ProcessingRecipe, RecipeBook } from '../../io/modpack/recipes'
 import { nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import { isMekanism, PROCESSES, SIDES, type Side } from './mkBlocks'
+import { unknownFood } from './mkFoods'
 import { directionOf, type DeviceContext, type MkDevice } from './mkDevices'
 import { accepts, ingredientOf, nbtEntries, readStacks, readTank, slotsOf, takesChemical, type Stack } from './mkMachines'
 
@@ -143,14 +144,15 @@ const resultsOf = (d: MkDevice): string[] => {
 
 const one = (id: string): Stack => ({ id, count: MAX_STACK, tagged: false })
 type Data = Parameters<typeof readStacks>[0]
+const typeOf = (d: MkDevice): string => (d.process ? PROCESSES[d.process.machine.process].recipe : d.flux!.machine.recipe)
 const recipesOf = (book: RecipeBook, d: MkDevice): readonly ProcessingRecipe[] => {
-  const type = d.process ? PROCESSES[d.process.machine.process].recipe : d.flux!.machine.recipe
+  const type = typeOf(d)
   return book.recipes.filter((r) => r.type === type)
 }
 
 /** 材料の枠に入るか。数は見ない。レシピがなければ、何でも入るとみなす */
 function isMaterial(book: RecipeBook | null, d: MkDevice, item: string, slots: Slots, stacks: ReadonlyMap<number, Stack>, data: Data): boolean {
-  if (!book) return true
+  if (!book || unknownFood(typeOf(d), item)) return true
   const other = d.process?.machine.process === 'combining' && d.process.machine.lanes === null ? stacks.get(slots.extra!) : undefined
   const tank = d.process?.machine.lanes === null && PROCESSES[d.process.machine.process].tank ? readTank(data, PROCESSES[d.process.machine.process].tank!)?.id : undefined
   return recipesOf(book, d).some((r) => accepts(book, ingredientOf(r, 0), 0, one(item), r.measured?.except) && (!other || accepts(book, ingredientOf(r, 1), 0, other)) && (tank === undefined || takesChemical(r, tank)))
