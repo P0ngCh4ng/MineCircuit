@@ -8,7 +8,7 @@ import { accepts, chemicalOf, countOf, fits, ingredientOf, nbtEntries, TAGGED, u
 import type { FluxMachine, Tank } from './mkFluxMachines'
 import type { MkValues } from './mkValues'
 
-interface Content {
+export interface Content {
   readonly kind: Substance
   readonly id: string
   readonly amount: number
@@ -26,22 +26,31 @@ const TANKS: Readonly<Record<Substance, readonly [list: string, name: string, am
 /** 入れ物の中身。空なら null */
 export function contentOf(data: RawNbt | null, tank: Tank): Content | null {
   for (const [kind, index] of Object.entries(tank.at) as [Substance, number][]) {
-    const [list, name, count] = TANKS[kind]
-    const stored = nbtCompound(nbtEntries(data, list).find((e) => nbtNumber(e, 'Tank') === index) ?? null, 'stored')
-    const id = nbtString(stored, name)
-    const amount = nbtNumber(stored, count) ?? 0
-    if (id !== null && amount > 0) return { kind, id, amount }
+    const found = contentIn(data, kind, index)
+    if (found) return found
   }
   return null
 }
 
+/** 番号の付いた入れ物の中身 */
+export const contentIn = (data: RawNbt | null, kind: Substance, index: number): Content | null =>
+  contentAt(nbtCompound(nbtEntries(data, TANKS[kind][0]).find((e) => nbtNumber(e, 'Tank') === index) ?? null, 'stored'), kind)
+
+/** 気体・液体 1 つ分の生データ */
+export function contentAt(stored: RawNbt | null, kind: Substance): Content | null {
+  const [, name, count] = TANKS[kind]
+  const id = nbtString(stored, name)
+  const amount = nbtNumber(stored, count) ?? 0
+  return id !== null && amount > 0 ? { kind, id, amount } : null
+}
+
 /** レシピの気体・液体に合うか。量は見ない。液体のタグの中身が分からなければ、同じ名前の液体だけが入るとみなす */
-function matches(book: RecipeBook, want: FluxAmount, c: Content): boolean {
+export function matches(book: RecipeBook | null, want: Omit<FluxAmount, 'amount'>, c: Omit<Content, 'amount'>): boolean {
   if (want.kind !== c.kind) return false
   if (want.id === c.id) return true
   if (!want.tag) return false
   if (want.kind !== 'fluid') return TAGGED[want.id]?.includes(c.id) ?? false
-  const known = book.fluidTags?.[want.id]
+  const known = book?.fluidTags?.[want.id]
   return known ? known.includes(c.id) : want.id.replace(/^.*:/, '') === c.id.replace(/^.*:/, '')
 }
 
@@ -59,6 +68,8 @@ export interface FluxFound {
   /** 足りない気体・液体が、足りるだけ来るとみなした */
   readonly supplied: boolean
   readonly uncertain: boolean
+  /** 気体を液体にする向き */
+  readonly back: boolean
 }
 
 /** 捨てる設定の番号 */
@@ -66,9 +77,9 @@ const [IDLE, DUMPING_EXCESS] = [0, 1]
 
 /** 機械の中の物・気体・液体で動くレシピ（MK-FLUX-PICK・MK-FLUX-ROOM） */
 export function findFlux(m: FluxMachine, data: RawNbt | null, stacks: ReadonlyMap<number, Stack>, book: RecipeBook | null, assumeSupply: boolean, values: MkValues): FluxFound {
-  const none = { recipe: null, inputs: [], outputs: [], problems: [], empty: false, supplied: false, uncertain: false }
   // 生データの mode が 0 なら、気体を液体にする
   const back = m.twoWay === true && nbtNumber(data, 'mode') !== 1
+  const none = { recipe: null, inputs: [], outputs: [], problems: [], empty: false, supplied: false, uncertain: false, back }
   const [tanksIn, tanksOut] = back ? [m.outputs, m.inputs] : [m.inputs, m.outputs]
   const { input, output, extra: extraSlot } = m.slots ?? {}
   const at = (slot: number | undefined): Stack | undefined => (slot === undefined ? undefined : stacks.get(slot))
@@ -100,7 +111,7 @@ export function findFlux(m: FluxMachine, data: RawNbt | null, stacks: ReadonlyMa
   // 両方とも、あふれた分だけ捨てる設定なら、両方が残す量に届くと止まる
   const kept = dumps.length > 0 && dumps.every((d, i) => d === DUMPING_EXCESS && (held[i]?.amount ?? 0) >= Math.floor(tanksOut[i]!.capacity * values.get('general.auto_eject.dumpExcessKeepRatio')))
   if (!roomy || kept || !fits(recipe.results[0], at(output))) return { ...none, problems: ['full'] }
-  return { recipe, inputs, outputs, problems: [], empty: false, supplied: inputs.some((_, i) => !inside[i]), uncertain: !order.known }
+  return { recipe, inputs, outputs, problems: [], empty: false, supplied: inputs.some((_, i) => !inside[i]), uncertain: !order.known, back }
 }
 
 /** 速さ。1 回の時間と、同時にする回数 */
@@ -136,3 +147,24 @@ export function fluxRates(values: MkValues, m: FluxMachine, up: Upgrades, recipe
 export const perSecond = (amount: number, rates: FluxRates): number => (amount * rates.times * 20) / rates.ticks
 /** 1 秒に使う量。溶解室の気体は 1 tick ごとに使う。平均（MK-GAS-USE） */
 export const usedPerSecond = (m: FluxMachine, amount: number, rates: FluxRates): number => (m.perTick ? amount * rates.gas * 20 : perSecond(amount, rates))
+
+/** 入れ物ごとの、1 tick に使う量と作る量 */
+export interface TankWork {
+  readonly kind: Substance
+  readonly index: number
+  readonly id: string
+  /** id がタグの名前。入れ物が空のときだけ */
+  readonly tag?: true
+  readonly perTick: number
+}
+export function fluxTanks(m: FluxMachine, found: FluxFound, rates: FluxRates, data: RawNbt | null): { readonly uses: readonly TankWork[]; readonly makes: readonly TankWork[] } {
+  const [into, out] = found.back ? [m.outputs, m.inputs] : [m.inputs, m.outputs]
+  const list = (amounts: readonly FluxAmount[], tanks: readonly Tank[], rate: (a: FluxAmount) => number): TankWork[] =>
+    amounts.map((a, i) => {
+      const index = tanks[i]!.at[a.kind]!
+      // タグの材料は、中に入っているもの。空なら、タグに合うものを何でも受ける
+      const id = contentIn(data, a.kind, index)?.id
+      return { kind: a.kind, index, id: id ?? a.id, ...(a.tag && !id ? { tag: true } : {}), perTick: rate(a) / 20 }
+    })
+  return { uses: list(found.inputs, into, (a) => usedPerSecond(m, a.amount, rates)), makes: list(found.outputs, out, (a) => perSecond(a.amount, rates)) }
+}

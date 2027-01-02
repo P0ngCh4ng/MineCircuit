@@ -38,6 +38,10 @@ export interface MkOptions {
   readonly sides?: Readonly<Partial<Record<Side, number>>>
   /** 電気の自動の搬出 */
   readonly ejects?: boolean
+  /** 液体と気体の面の設定。種類の番号（1 液体、2 気体、3 注入物、4 顔料、5 スラリー）→ 面 → 面の種類 */
+  readonly config?: Readonly<Record<number, Readonly<Partial<Record<Side, number>>>>>
+  /** 液体と気体の自動の搬出 */
+  readonly pumps?: Readonly<Record<number, boolean>>
   /** 赤石の設定の番号（0 無視、1 あり、2 なし、3 瞬間） */
   readonly control?: number
   readonly props?: Readonly<Record<string, string>>
@@ -88,10 +92,12 @@ export class MkBuild {
           const tag = (n: number): NbtTag => (kind === 'fluid' ? nbt.int(n) : nbt.long(BigInt(n)))
           return tanks.length === 0 ? [] : [[list, nbt.list('compound', tanks.map(([, i, id, n]) => nbt.compound({ Tank: nbt.byte(i), stored: nbt.compound({ [name]: nbt.string(id), [amount]: tag(n) }) })))] as const]
         })),
-        ...(o.sides || o.ejects !== undefined
+        ...(o.sides || o.ejects !== undefined || o.config || o.pumps
           ? {
               componentConfig: nbt.compound({
                 ...(o.sides ? { config0: nbt.compound(Object.fromEntries(SIDES.flatMap((s, i) => (o.sides![s] === undefined ? [] : [[`side${i}`, nbt.int(o.sides![s]!)]])))) } : {}),
+                ...Object.fromEntries(Object.entries(o.config ?? {}).map(([n, sides]) => [`config${n}`, nbt.compound(Object.fromEntries(SIDES.flatMap((s, i) => (sides[s] === undefined ? [] : [[`side${i}`, nbt.int(sides[s]!)]]))))])),
+                ...Object.fromEntries(Object.entries(o.pumps ?? {}).map(([n, on]) => [`eject${n}`, nbt.byte(on ? 1 : 0)])),
                 ...(o.ejects === undefined ? {} : { eject0: nbt.byte(o.ejects ? 1 : 0) }),
               }),
             }
@@ -108,6 +114,17 @@ export class MkBuild {
       `mekanism:${tier}_universal_cable`,
       { fluid_logged: 'empty' },
       nbt.compound({ id: nbt.string(`mekanism:${tier}_universal_cable`), redstone: nbt.byte(redstone ? 1 : 0), ...Object.fromEntries(DIRECTIONS.map((d, i) => [`connection${i}`, nbt.int(sides[d] ?? 0)])) }),
+    )
+    return this
+  }
+
+  /** 液体のパイプか気体の管。inside は中に残っているもの */
+  pipe(pos: Vec3, id: string, sides: Connections = {}, redstone = false, inside: Readonly<Record<string, NbtTag>> = {}): this {
+    this.fx.place(
+      pos,
+      `mekanism:${id}`,
+      { fluid_logged: 'empty' },
+      nbt.compound({ id: nbt.string(`mekanism:${id}`), redstone: nbt.byte(redstone ? 1 : 0), ...Object.fromEntries(DIRECTIONS.map((d, i) => [`connection${i}`, nbt.int(sides[d] ?? 0)])), ...inside }),
     )
     return this
   }

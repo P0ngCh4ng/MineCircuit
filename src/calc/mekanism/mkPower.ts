@@ -6,6 +6,7 @@ import { addVec3, type Vec3 } from '../../domain/vec3'
 import { crowdedAt, groups, reachable, solveFlow, type EnergyEdge } from '../energyFlow'
 import { nbtNumber, nbtString } from '../nbtValues'
 import { CABLES, isMekanism, POWER_PORTS } from './mkBlocks'
+import { evaluatePipes, type PipeEvaluation } from './mkPipes'
 import { powered, readDevice, type DeviceContext, type MkDevice } from './mkDevices'
 
 /** つながったケーブルの網（MK-CABLE-NET） */
@@ -35,6 +36,8 @@ export interface MkEvaluation {
   readonly devices: readonly MkDevice[]
   readonly networks: readonly MkNetwork[]
   readonly supply: ReadonlyMap<MkDevice, Supply>
+  /** 液体のパイプと気体の管 */
+  readonly pipes: PipeEvaluation
   /** 1 tick に受け取れる量（平均）。使う量の分かる機械だけ */
   readonly received: ReadonlyMap<MkDevice, number>
   /** 電気の道。devices の番号のあとに、出す口と、網の入口と出口が並ぶ */
@@ -167,7 +170,7 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
     else supply.set(d, best.short.has(i) || crowdedCharged(i) ? 'short' : takers(i).length > 0 ? 'filling' : 'battery')
     if (d.use > 0) received.set(d, flow.met[i]!)
   })
-  return { devices, networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
+  return { devices, pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
 }
 
 /**

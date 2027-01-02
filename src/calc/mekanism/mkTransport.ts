@@ -44,10 +44,8 @@ export const MEKANISM_UNCALCULATED: UncalculatedTable = {
   namespace: MK_NAMESPACE,
   blocks: [
     { names: /^(.+_logistical_transporter|(diversion|restrictive)_transporter|logistical_sorter)$/, reason: '物を運ぶ管の動き' },
-    { names: /_mechanical_pipe$/, reason: '液体を運ぶ管の動き' },
-    { names: /_pressurized_tube$/, reason: '気体を運ぶ管の動き' },
     { names: /_thermodynamic_conductor$/, reason: '熱を運ぶ動き' },
-    { names: /_(bin|chemical_tank|fluid_tank)$/, reason: '入れ物からの自動の出し入れ' },
+    { names: /_bin$/, reason: '入れ物からの自動の出し入れ' },
     { names: /^(fuelwood_heater|resistive_heater)$/, reason: '作る熱の量' },
     { names: /^(boiler|dynamic|induction|sps|supercharged|superheating|thermal_evaporation)_|_induction_(cell|provider)$|^(pressure_disperser|structural_glass)$/, reason: SHAPED },
     { names: /^qio_/, reason: 'QIO の物の出し入れ' },

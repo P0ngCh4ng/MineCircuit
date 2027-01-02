@@ -14,6 +14,8 @@ import { isMekanism, isPowerBlock, SIDES } from './mkBlocks'
 import { DEFAULT_HEIGHT, directionOf, PLAINS, type GivenItems, type MkDevice } from './mkDevices'
 import { perSecond, usedPerSecond } from './mkFlux'
 import { chemicalPerRun, type Problem } from './mkMachines'
+import { feedValues, isFed, pipeAssumptions, pipeIssues, pipeProbes, pipeSummary, storeProbes } from './mkPipeReport'
+import { PIPE, STORE } from './mkPipes'
 import { evaluateMk, type MkEvaluation, type MkNetwork, type Supply } from './mkPower'
 import { loadMkValues, type MkValues } from './mkValues'
 
@@ -44,7 +46,7 @@ export function mekanismPlugin(): CalcPlugin {
 
 function hasPowerBlock(bp: Blueprint): boolean {
   let found = false
-  bp.forEachBlock((_pos, { id }) => (found ||= isPowerBlock(id.namespace, id.path)))
+  bp.forEachBlock((_pos, { id }) => (found ||= isPowerBlock(id.namespace, id.path) || (isMekanism(id.namespace) && (PIPE.test(id.path) || STORE.test(id.path)))))
   return found
 }
 
@@ -61,21 +63,21 @@ export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<Calc
   for (const d of evaluation.devices) {
     const found = d.process?.found
     if (found?.problems.includes('noBook')) log.add(NO_BOOK)
-    if (found?.supplied) log.add(SUPPLIED, d.pos)
-    else if (found?.jobs.some((j) => j.recipe.measured?.chemical)) log.add(KEEPS, d.pos)
+    const { pipes } = evaluation
+    if (found?.jobs.some((j) => j.recipe.measured?.chemical) && !isFed(pipes, d, 1)) log.add(found.supplied ? SUPPLIED : KEEPS, d.pos)
     const flux = d.flux?.found
     if (flux?.problems.includes('noBook')) log.add(NO_BOOK)
-    if (flux?.supplied) log.add(SUPPLIED, d.pos)
-    else if (flux?.inputs.length) log.add(KEEPS, d.pos)
+    if (flux?.inputs.length && !isFed(pipes, d, flux.inputs.length)) log.add(flux.supplied ? SUPPLIED : KEEPS, d.pos)
     const unsure = [...(found?.jobs ?? []).filter((j) => j.uncertain).map((j) => j.recipe), ...(flux?.uncertain ? [flux.recipe!] : [])]
     for (const r of unsure) log.add(`材料に合うレシピが2つ以上あり、ゲームがどれを使うか分からない。${r.id} とみなした`, d.pos)
   }
+  pipeAssumptions(evaluation.pipes, log)
   const networks = evaluation.networks.filter((n) => n.devices.length > 0)
   return {
-    summary: summarize(networks, values.source),
-    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation))],
+    summary: [...summarize(networks, values.source), ...pipeSummary(evaluation.pipes, values.source)],
+    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation)), ...pipeIssues(evaluation.pipes)],
     assumptions: log.list(),
-    probes: probes(evaluation, networks, values),
+    probes: [...probes(evaluation, networks, values), ...pipeProbes(evaluation.pipes, networks.length, values.source), ...storeProbes(evaluation.pipes, values.source)],
   }
 }
 
@@ -160,9 +162,9 @@ const SUPPLY_TEXT: Readonly<Record<Supply, string>> = {
   noSource: '出どころがない',
 }
 
-function probes({ supply }: MkEvaluation, networks: readonly MkNetwork[], values: MkValues): CalcProbe[] {
+function probes({ supply, pipes }: MkEvaluation, networks: readonly MkNetwork[], values: MkValues): CalcProbe[] {
   return networks.flatMap((n, network) => [
-    ...n.devices.map((d): CalcProbe => ({ pos: d.pos, network, values: deviceValues(d, supply.get(d), values.source) })),
+    ...n.devices.map((d): CalcProbe => ({ pos: d.pos, network, values: [...deviceValues(d, supply.get(d), values.source), ...feedValues(pipes, d, values.source)] })),
     ...n.cables.flatMap((c) => c.cells.map((pos): CalcProbe => ({ pos, network, values: [{ label: '網に流れる上限', value: resolved(rate(c.capacity), values.source) }] }))),
   ])
 }
