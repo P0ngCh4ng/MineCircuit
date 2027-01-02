@@ -7,12 +7,14 @@
 // - レシピ：1.18.2 は、クライアントのふりをしてつなぎ、サーバーが送ってくるレシピの一覧（種類と ID）を読む。
 //   NeoForge のサーバーは、同じ Mod を持たないクライアントを断るので、ログの「Loaded N recipes」の数を、
 //   アプリのレシピの数と、アプリが読まない種類のレシピのファイルの数の合計と比べる。
+//   1.20.1 の Forge のサーバーも断る。レシピは recipeContents.mjs で比べ、ここではタグだけを比べる。
 import { spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { unzipSync } from 'fflate'
 import { readRecipeList } from './recipeList.mjs'
+import { serverEnd } from './serverEnd.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -227,7 +229,7 @@ try {
   if (modern) {
     const unread = unreadRecipes()
     recipes.count = { game: loaded.at(-1), app: data.recipes.length, unread, differ: loaded.at(-1) - data.recipes.length - unread }
-  } else {
+  } else if (setup.loader !== 'forge') {
     // Mod が多いと、クライアントのふりではつなげないことがある。そのときは recipeContents.mjs で比べる
     const list = await readRecipeList(PORT).catch((e) => {
       recipes.listError = String(e)
@@ -259,6 +261,6 @@ try {
   process.exitCode = 2
 } finally {
   if (child.exitCode === null) send('stop')
-  await exited
+  await serverEnd(child, exited)
   clearTimeout(killer)
 }

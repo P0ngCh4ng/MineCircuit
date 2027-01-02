@@ -801,6 +801,11 @@ export function collectIngredients(value: unknown, items: Set<string>, tags: Set
     collectIngredients(value.ingredients ?? value.children, items, tags)
     return
   }
+  if (DIFFERENCE_TYPES.has(value.type)) {
+    const tag = differenceTag(value.base, value.subtracted)
+    if (tag) tags.add(tag)
+    return
+  }
   if (typeof value.item === 'string') items.add(withDefaultNamespace(value.item))
   if (typeof value.tag === 'string') tags.add(BLOCK_TAG_TYPES.has(value.type) ? `${BLOCK_TAG_PREFIX}${value.tag}` : value.tag)
 }
@@ -810,4 +815,29 @@ export function collectIngredients(value: unknown, items: Set<string>, tags: Set
  * アイテムのタグと区別する印。`Modpack` が、この名前のアイテムのタグに、ブロックのタグの物を入れる
  */
 export const BLOCK_TAG_PREFIX = 'block_tag/'
+/**
+ * 差の材料（Forge の `forge:difference` と NeoForge の `neoforge:difference`。base から subtracted を除く。TP-RECIPE-INGREDIENTS。#494）を、タグの名前にする印。
+ * `difference/<base>|<subtracted>`。どちらも ID と `#` 付きのタグを `,` で並べる。`Modpack` が、この名前のアイテムのタグに、当てはまる物を入れる
+ */
+export const DIFFERENCE_PREFIX = 'difference/'
+const DIFFERENCE_TYPES: ReadonlySet<unknown> = new Set(['forge:difference', 'neoforge:difference'])
+
+/** 差の材料のタグの名前。base が読めないか、差の中にまた差があれば null */
+function differenceTag(base: unknown, subtracted: unknown): string | null {
+  const [from, without] = [base, subtracted].map((v) => {
+    const items = new Set<string>()
+    const tags = new Set<string>()
+    collectIngredients(v, items, tags)
+    return [...items, ...[...tags].map((t) => `#${t}`)].join(',')
+  }) as [string, string]
+  return from === '' || `${from}${without}`.includes('|') ? null : `${DIFFERENCE_PREFIX}${from}|${without}`
+}
+
+/** 差の材料のタグ（DIFFERENCE_PREFIX）の物。tagItems は、ふつうのタグの物 */
+export function differenceItems(tag: string, tagItems: (tag: string) => readonly string[]): string[] {
+  const [from, without] = tag.slice(DIFFERENCE_PREFIX.length).split('|').map((list) => list.split(',').flatMap((id) => (id.startsWith('#') ? tagItems(id.slice(1)) : [id])))
+  const drop = new Set(without)
+  return [...new Set(from)].filter((id) => !drop.has(id))
+}
+
 const BLOCK_TAG_TYPES: ReadonlySet<unknown> = new Set(['neoforge:block_tag', 'create:block_tag_ingredient'])

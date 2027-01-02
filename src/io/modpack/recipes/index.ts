@@ -109,7 +109,8 @@ export function asCrafting(recipe: ProcessingRecipe): ProcessingRecipe {
 function lookup(typeId: string): { format: RecipeFormat; type: string } | null {
   if (isBorrowedCrafting(typeId)) return { format: MINECRAFT_RECIPES, type: CRAFTING_KINDS[typeId]! }
   const i = typeId.indexOf(':')
-  if (i < 0) return null
+  // namespace のない種類（`crafting_shaped`）は、本体の種類（TP-RECIPE-INGREDIENTS。#494）
+  if (i < 0) return lookup(`minecraft:${typeId}`)
   const format = recipeFormat(typeId.slice(0, i))
   const type = typeId.slice(i + 1)
   return format && format.types.includes(type) ? { format, type } : null

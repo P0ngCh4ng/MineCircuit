@@ -1,0 +1,1343 @@
+{
+  "name": "Desolate Planet 1.8.6.0",
+  "title": "Desolate Planet - A Crash Landing Remake 1.8.6.0",
+  "minecraft": "1.20.1",
+  "loader": "forge",
+  "mods": {
+    "farmersdelight": {
+      "name": "Farmer's Delight",
+      "version": "1.20.1-1.3.2",
+      "license": "MIT License",
+      "openLicense": true,
+      "status": "update",
+      "suites": [
+        "farmers-delight"
+      ]
+    },
+    "mekanism": {
+      "name": "Mekanism",
+      "version": "10.4.15",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "update",
+      "suites": [
+        "mekanism"
+      ]
+    },
+    "tconstruct": {
+      "name": "Hephaestus",
+      "version": "3.11.2.166",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "update",
+      "suites": [
+        "hephaestus",
+        "fluid-cans"
+      ]
+    },
+    "ad_astra": {
+      "name": "Ad Astra",
+      "version": "1.15.20",
+      "license": "Terrarium License",
+      "openLicense": false,
+      "status": "update",
+      "suites": [
+        "ad-astra"
+      ]
+    },
+    "ae2": {
+      "name": "Applied Energistics 2",
+      "version": "15.4.10",
+      "license": "See GitHub repository for details",
+      "openLicense": false,
+      "status": "update",
+      "suites": [
+        "ae2"
+      ]
+    },
+    "copycats": {
+      "name": "Create: Copycats+",
+      "version": "3.0.7+mc.1.20.1-forge",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "update",
+      "suites": [
+        "addons"
+      ]
+    },
+    "create": {
+      "name": "Create",
+      "version": "6.0.8",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "update",
+      "suites": [
+        "create-rigs",
+        "create-states",
+        "create-factories",
+        "create-transforms",
+        "create-placements",
+        "create-cannon",
+        "create-conveyor",
+        "pack-data",
+        "recipe-contents"
+      ]
+    },
+    "createaddition": {
+      "name": "Create Crafts & Additions",
+      "version": "1.20.1-1.3.3",
+      "license": "MIT License, Copyright 2022 MRH0",
+      "openLicense": true,
+      "status": "update",
+      "suites": [
+        "electric",
+        "wires",
+        "addons"
+      ]
+    },
+    "kubejs_create": {
+      "name": "KubeJS Create",
+      "version": "2001.3.0-build.8",
+      "license": "GNU LGPLv3",
+      "openLicense": true,
+      "status": "update",
+      "suites": [
+        "recipe-contents"
+      ]
+    },
+    "kubejs": {
+      "name": "KubeJS",
+      "version": "2001.6.5-build.26",
+      "license": "GNU LGPLv3",
+      "openLicense": true,
+      "status": "same",
+      "suites": [
+        "pack-data",
+        "recipe-contents"
+      ]
+    },
+    "ae2netanalyser": {
+      "name": "AE2NetworkAnalyzer",
+      "version": "1.20-1.0.6-forge",
+      "license": "LGPL-3.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "aiimprovements": {
+      "name": "AI-Improvements",
+      "version": "0.5.2",
+      "license": "MIT License https://github.com/BuiltBrokenModding/AI-Improvements/blob/1.20/LICENSE",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "advancedbackups": {
+      "name": "Advanced Backups",
+      "version": "3.7.1",
+      "license": "BSD",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "ali": {
+      "name": "AdvancedLootInfo",
+      "version": "1.12.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "appmek": {
+      "name": "Applied Mekanistics",
+      "version": "1.4.3",
+      "license": "See GitHub repository for details",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "attributefix": {
+      "name": "AttributeFix",
+      "version": "21.0.5",
+      "license": "LGPL V2.1",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "bookshelf": {
+      "name": "Bookshelf",
+      "version": "20.2.15",
+      "license": "LGPL V2.1",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "cb_multipart": {
+      "name": "CBMultipart",
+      "version": "3.3.0.159",
+      "license": "GNU Lesser General Public License v2.1",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "1 マスに部品を重ねる仕組みだけ。部品はほかの Mod が足す（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "cgm": {
+      "name": "MrCrayfish",
+      "version": "1.4.19",
+      "license": "GPL3",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "銃の Mod。ブロックは手で使う作業台だけ（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "chipped_express": {
+      "name": "Chipped-Express",
+      "version": "1.3.2",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "codechickenlib": {
+      "name": "CodeChicken Lib",
+      "version": "4.4.0.516",
+      "license": "GNU Lesser General Public License v2.1",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "cold_sweat": {
+      "name": "Cold Sweat",
+      "version": "2.4.1",
+      "license": "GNU General Public License v3.1",
+      "openLicense": true,
+      "status": "new",
+      "reason": "ボイラー・アイスボックス・暖房に、燃料と物の枠がある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "enderio": {
+      "name": "Ender IO",
+      "version": "6.2.18-beta",
+      "license": "CC0",
+      "openLicense": true,
+      "status": "new",
+      "reason": "機械・電線・タンク（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "enderstorage": {
+      "name": "EnderStorage",
+      "version": "2.11.0.188",
+      "license": "The MIT License (MIT)",
+      "openLicense": true,
+      "status": "new",
+      "reason": "同じ色でつながるチェストとタンク（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "extremesoundmuffler": {
+      "name": "Extreme Sound Muffler",
+      "version": "3.51",
+      "license": "GNU LESSER GENERAL PUBLIC LICENSE",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "fastleafdecay": {
+      "name": "Fast Leaf Decay",
+      "version": "32",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "fastsuite": {
+      "name": "Fast Suite",
+      "version": "5.1.2",
+      "license": "MIT License",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "framedblocks": {
+      "name": "FramedBlocks",
+      "version": "9.4.3",
+      "license": "LGPL v3",
+      "openLicense": true,
+      "status": "new",
+      "reason": "チェストなど、物を入れるブロックがある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "globalgamerules": {
+      "name": "Global GameRules",
+      "version": "8.1.0.12",
+      "license": "LGPLv3",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "glodium": {
+      "name": "Glodium",
+      "version": "1.20-1.5-forge",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "hardcorequesting": {
+      "name": "Hardcore Questing Mode",
+      "version": "1.20.1-5.16.0",
+      "license": "GNU-3.0",
+      "openLicense": true,
+      "status": "new",
+      "reason": "物を受け取る樽がある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "hangglider": {
+      "name": "Hang Glider",
+      "version": "8.0.1",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "jade": {
+      "name": "Jade",
+      "version": "11.13.2+forge",
+      "license": "CC BY-NC-SA 4.0",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "mantle": {
+      "name": "Mantle",
+      "version": "1.11.104",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "mekanismadditions": {
+      "name": "Mekanism: Additions",
+      "version": "10.4.15",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "プラスチックと光るパネルの飾りだけ。ブロックエンティティがない。足したレシピは、Modpack から読む（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "nerb": {
+      "name": "Not Enough Recipe Book",
+      "version": "0.4.1",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "octolib": {
+      "name": "OctoLib",
+      "version": "0.5.0.1",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "openloader": {
+      "name": "OpenLoader",
+      "version": "19.0.5",
+      "license": "LGPL V2.1",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "patchouli": {
+      "name": "Patchouli",
+      "version": "1.20.1-85-FORGE",
+      "license": "CC BY-NC-SA 3.0",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "placebo": {
+      "name": "Placebo",
+      "version": "8.6.3",
+      "license": "MIT License",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "projectred_core": {
+      "name": "ProjectRed Core",
+      "version": "4.21.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "new",
+      "reason": "発電機がある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "projectred_integration": {
+      "name": "ProjectRed Integration",
+      "version": "4.21.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "projectred_transmission": {
+      "name": "ProjectRed Transmission",
+      "version": "4.21.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "puzzleslib": {
+      "name": "Puzzles Lib",
+      "version": "8.1.33",
+      "license": "MPL-2.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "quark": {
+      "name": "Quark",
+      "version": "4.0-462",
+      "license": "https://github.com/VazkiiMods/Quark/blob/master/LICENSE.md",
+      "openLicense": false,
+      "status": "new",
+      "reason": "シュート・箱・管・かまど・自動の作業台がある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "simplyjetpacks": {
+      "name": "Simply Jetpacks 2",
+      "version": "1.20.1-2.11.0.1",
+      "license": "The MIT License (MIT)",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "sfm": {
+      "name": "Super Factory Manager (SFM)",
+      "version": "4.32.0",
+      "license": "Mozilla Public License Version 2.0",
+      "openLicense": false,
+      "status": "new",
+      "reason": "物・液体・電気を決まりで送る機械（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "sync": {
+      "name": "Sync",
+      "version": "0.2.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "new",
+      "reason": "発電する踏み車と、電気を使う装置がある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "thirst": {
+      "name": "Thirst was Taken",
+      "version": "1.20.1-1.4.0",
+      "license": "MIT license",
+      "openLicense": true,
+      "status": "new",
+      "reason": "水をこす砂の入れ物がある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "zeta": {
+      "name": "Zeta",
+      "version": "1.0-31",
+      "license": "https://github.com/VazkiiMods/Zeta/blob/master/LICENSE.md",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "alltheleaks": {
+      "name": "All The Leaks",
+      "version": "1.1.1+1.20.1-forge",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "almostunified": {
+      "name": "AlmostUnified",
+      "version": "1.20.1-0.11.0",
+      "license": "GNU Lesser General Public License v3.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "another_furniture": {
+      "name": "Another Furniture",
+      "version": "1.20.1-3.0.4",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "家具"
+    },
+    "appleskin": {
+      "name": "AppleSkin",
+      "version": "2.5.1+mc1.20.1",
+      "license": "The Unlicense",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "architectury": {
+      "name": "Architectury",
+      "version": "9.2.14",
+      "license": "GNU LGPLv3",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "astages": {
+      "name": "AStages",
+      "version": "2.1.0-1.20.1",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "baguettelib": {
+      "name": "BaguetteLib",
+      "version": "1.1.6",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "balm": {
+      "name": "Balm",
+      "version": "7.3.38",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "bhc": {
+      "name": "Baubley Heart Canisters",
+      "version": "1.20.1-1.2.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "betterblockz": {
+      "name": "BetterBlockZ",
+      "version": "0.2.9-1.20.1-forge",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "飾りのブロックだけ。ブロックエンティティがない（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "biggerreactors": {
+      "name": "Bigger Reactors",
+      "version": "0.6.0-beta.10.5",
+      "license": "LGPL v2.1",
+      "openLicense": true,
+      "status": "new",
+      "reason": "原子炉とタービン（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "botarium": {
+      "name": "Botarium",
+      "version": "2.3.4",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "buildinggadgets2": {
+      "name": "Building Gadgets 2",
+      "version": "1.0.8",
+      "license": "MIT (https://github.com/Direwolf20-MC/BuildingGadgets2/blob/main/LICENSE)",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "手に持つ道具の Mod。ブロックは見本の作業台と、置いた見た目の表示だけ（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "cable_facades": {
+      "name": "Cable Facades",
+      "version": "2.1.0",
+      "license": "ARR",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "cadmus": {
+      "name": "Cadmus",
+      "version": "1.0.8",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "cfm": {
+      "name": "MrCrayfish",
+      "version": "7.0.0-pre36",
+      "license": "GPLv3",
+      "openLicense": true,
+      "status": "new",
+      "reason": "冷蔵庫・冷凍庫・グリルなど、物を入れるか加工するブロックがある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "cfm_wap": {
+      "name": "CFM Refurbished: Watt About Power?",
+      "version": "1.2.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "new",
+      "reason": "電気を切る装置がある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "chipped": {
+      "name": "Chipped",
+      "version": "3.0.7",
+      "license": "Terrarium License",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "飾りのブロックと、切り出しの作業台"
+    },
+    "chunkloaders": {
+      "name": "Chunk Loaders",
+      "version": "1.2.9",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "範囲を読み込んだままにするブロックだけ。物・電気・液体を扱わない（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "cloth_config": {
+      "name": "Cloth Config v10 API",
+      "version": "11.1.136",
+      "license": "GNU LGPLv3",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "cofh_core": {
+      "name": "CoFH Core",
+      "version": "11.0.2",
+      "license": "CoFH - Don",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ほかの Mod が使う部品。ブロックは光や信号の空気だけで、手では置かない（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "collective": {
+      "name": "Collective",
+      "version": "8.27",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "comforts": {
+      "name": "Comforts",
+      "version": "6.4.0+1.20.1",
+      "license": "LGPL-3.0-or-later",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "寝袋とハンモックだけ（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "compressedcreativity": {
+      "name": "Compressed Creativity",
+      "version": "1.20.1-0.2.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "new",
+      "reason": "圧縮空気と回転をつなぐ機械（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "configured": {
+      "name": "Configured",
+      "version": "2.2.3",
+      "license": "GNU Lesser General Public License v3.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "coroutil": {
+      "name": "CoroUtil",
+      "version": "1.20.1-1.3.7",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "corpse": {
+      "name": "Corpse",
+      "version": "1.20.1-1.0.23",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "corpsecurioscompat": {
+      "name": "Corpse Curios Compatibility",
+      "version": "4.0.1",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "crafting_on_a_stick": {
+      "name": "Crafting On A Stick",
+      "version": "1.1.5",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "craftingtweaks": {
+      "name": "CraftingTweaks",
+      "version": "18.2.9",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "create_cold_sweat": {
+      "name": "Create: Cold Sweat",
+      "version": "1.1.2",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "create_connected": {
+      "name": "Create: Connected",
+      "version": "1.2.2-mc1.20.1",
+      "license": "GNU Affero General Public License v3.0",
+      "openLicense": true,
+      "status": "new",
+      "reason": "回転の部品と入れ物（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "create_mechanical_extruder": {
+      "name": "Create Mechanical Extruder",
+      "version": "1.20.1-1.6.10-6.0.6",
+      "license": "LGPL3",
+      "openLicense": true,
+      "status": "new",
+      "reason": "回転で動く機械（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "createdeco": {
+      "name": "Create Deco",
+      "version": "2.0.3-1.20.1-forge",
+      "license": "Insert License Here",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "飾りのブロック。レシピは Create の計算が読む"
+    },
+    "crust": {
+      "name": "Crust",
+      "version": "4.17.28",
+      "license": "GNU General Public License v3.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "地形を作る確認用のブロック 1 個だけ。物・電気・液体を扱わない（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "curios": {
+      "name": "Curios API",
+      "version": "5.14.1+1.20.1",
+      "license": "LGPL-3.0-or-later",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "diet": {
+      "name": "Diet",
+      "version": "3.0.2+1.20.1",
+      "license": "LGPL-3.0-or-later",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "dummmmmmy": {
+      "name": "MmmMmmMmmMmm",
+      "version": "1.20-2.0.11",
+      "license": "Supplementaries Team License v.1.5",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "elevatorid": {
+      "name": "Elevator Mod",
+      "version": "1.20.1-1.9.1-forge",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "プレイヤーを上下の階へ移すブロックだけ（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "enhancedai": {
+      "name": "Enhanced AI",
+      "version": "2.6.4",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "exdeorum": {
+      "name": "Ex Deorum",
+      "version": "1.50",
+      "license": "GNU GPLv3",
+      "openLicense": true,
+      "status": "new",
+      "reason": "ふるい・樽・るつぼ（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "factory_blocks": {
+      "name": "Factory Blocks",
+      "version": "1.4.0+mc1.20.1",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "飾りのブロックだけ。ブロックエンティティがない（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "ferritecore": {
+      "name": "Ferrite Core",
+      "version": "6.0.1",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "forcedseed": {
+      "name": "Forced Seed",
+      "version": "1.1.1",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "framework": {
+      "name": "Framework",
+      "version": "0.8.0",
+      "license": "LGPLv2.1",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "functionalstorage": {
+      "name": "Functional Storage",
+      "version": "1.20.1-1.2.13",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "new",
+      "reason": "引き出しと制御の箱（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "geckolib": {
+      "name": "GeckoLib 4",
+      "version": "4.8.3",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ほかの Mod が使う動きの描画の部品。ブロックは見本だけ（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "guideme": {
+      "name": "GuideME",
+      "version": "20.1.15",
+      "license": "See GitHub repository for details",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "idontwantportalyet": {
+      "name": "I dont want portal yet",
+      "version": "1.20-1.9",
+      "license": "GNU GPL 3.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "immersive_weathering": {
+      "name": "Immersive Weathering",
+      "version": "1.20.1-2.0.5",
+      "license": "LGPLv3",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "風化と飾りのブロックだけ。入れ物や機械はない（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "incontrol": {
+      "name": "InControl",
+      "version": "1.20-9.4.6",
+      "license": "MIT License https://github.com/McJtyMods/FXControl/blob/1.16/LICENCE",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "industrialforegoing": {
+      "name": "Industrial Foregoing",
+      "version": "3.5.22",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "new",
+      "reason": "機械。別のスレッドで計算を作っている（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "insanelib": {
+      "name": "InsaneLib",
+      "version": "1.21.1",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "jei": {
+      "name": "Just Enough Items",
+      "version": "15.20.0.130",
+      "license": "The MIT License (MIT)",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "jeiintegration": {
+      "name": "JEI Integration",
+      "version": "10.0.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "kjsindustrialforegoing": {
+      "name": "KJS Industrial Foregoing",
+      "version": "1.0",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "kubejs_mekanism": {
+      "name": "KubeJS Mekanism",
+      "version": "2001.1.5.1-build.2",
+      "license": "GNU LGPLv3",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "kubejs_thermal": {
+      "name": "KubeJS Thermal",
+      "version": "2001.1.10-build.5",
+      "license": "GNU LGPLv3",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "kubejsadditions": {
+      "name": "KubeJS Addditions (Forge)",
+      "version": "4.3.4",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "laserio": {
+      "name": "LaserIO UEL",
+      "version": "1.5.0",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "new",
+      "reason": "物・液体・電気を送る（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "legumedelight": {
+      "name": "Legume Delight",
+      "version": "1.3.1",
+      "license": "CC BY-NC-SA",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "作物と料理だけ。機械はない。足したレシピは、Modpack から読む（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "lmft": {
+      "name": "Load My F***ing Tags",
+      "version": "1.0.4+1.20.1",
+      "license": "CC0-1.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "mob_grinding_utils": {
+      "name": "Mob Grinding Utils",
+      "version": "1.20.1-1.1.0",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "new",
+      "reason": "ホッパーとタンク（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "modernfix": {
+      "name": "ModernFix",
+      "version": "5.27.51+mc1.20.1",
+      "license": "GNU LGPL 3.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "moonlight": {
+      "name": "Moonlight Library",
+      "version": "1.20-2.16.34",
+      "license": "gplv3",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "nfm": {
+      "name": "Nosiphus Furniture Mod",
+      "version": "2025.09.20a",
+      "license": "GPLv3",
+      "openLicense": true,
+      "status": "new",
+      "reason": "食洗機・電子レンジ・水のタンクなどがある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "phosphophyllite": {
+      "name": "Phosphophyllite",
+      "version": "0.7.0-alpha.0.2",
+      "license": "LGPL v2.1",
+      "openLicense": true,
+      "status": "new",
+      "reason": "物・液体・電気を出すか消すブロックがある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "pneumaticcraft": {
+      "name": "PneumaticCraft: Repressurized",
+      "version": "6.0.22+mc1.20.1",
+      "license": "GNU GPLv3",
+      "openLicense": true,
+      "status": "new",
+      "reason": "圧縮空気の機械と管（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "polymorph": {
+      "name": "Polymorph",
+      "version": "0.49.10+1.20.1",
+      "license": "LGPL-3.0-or-later",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "powerfuljs": {
+      "name": "PowerfulJS",
+      "version": "1.6.1",
+      "license": "GNU LGPL 3.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "quartz": {
+      "name": "Quartz",
+      "version": "0.2.0-alpha.0.1",
+      "license": "LGPL v2.1",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ほかの Mod が使う描画の部品。ブロックは試験用の 1 個だけ（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "rechiseled": {
+      "name": "Rechiseled",
+      "version": "1.2.4",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "飾りのブロックだけ。ブロックエンティティがない（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "rechiseled_chipped": {
+      "name": "Rechiseled: Chipped",
+      "version": "1.2",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "rechiseledcreate": {
+      "name": "Rechiseled: Create",
+      "version": "1.1.0",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "new",
+      "reason": "回転で動く機械（mechanical_chisel）がある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "refurbished_furniture": {
+      "name": "MrCrayfish",
+      "version": "1.0.20",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "new",
+      "reason": "発電機・電気を使う家具・冷凍庫などがある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "resourcefulconfig": {
+      "name": "Resourcefulconfig",
+      "version": "2.1.3",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "resourcefullib": {
+      "name": "Resourceful Lib",
+      "version": "2.1.29",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "rhino": {
+      "name": "Rhino",
+      "version": "2001.2.3-build.10",
+      "license": "MPL-2.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "scarcity": {
+      "name": "Scarcity",
+      "version": "1.1.5",
+      "license": "CC BY-NC-SA",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "simplylight": {
+      "name": "Simply Light",
+      "version": "1.20.1-1.4.6-build.50",
+      "license": "MIT",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "照明だけ。ブロックエンティティがない（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "sliceanddice": {
+      "name": "Create Slice & Dice",
+      "version": "3.6.0",
+      "license": "https://github.com/pssbletrngle/sliceanddice/blob/1.20.x/LICENSE.txt",
+      "openLicense": false,
+      "status": "new",
+      "reason": "回転で動く機械（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "sophisticatedbackpacks": {
+      "name": "Sophisticated Backpacks",
+      "version": "3.24.57.1908",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "new",
+      "reason": "置ける入れ物（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "sophisticatedbackpackscreateintegration": {
+      "name": "Sophisticated Backpacks Create Integration",
+      "version": "0.1.7.112",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "sophisticatedcore": {
+      "name": "Sophisticated Core",
+      "version": "1.3.54.2027",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "sophisticatedstorage": {
+      "name": "Sophisticated Storage",
+      "version": "1.4.57.1848",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "new",
+      "reason": "入れ物と制御の箱（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "sophisticatedstoragecreateintegration": {
+      "name": "Sophisticated Storage Create Integration",
+      "version": "0.1.20.164",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "specialmobs": {
+      "name": "Special Mobs",
+      "version": "1.20.1-4.1.25",
+      "license": "GNU General Public License v3.0",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "生き物の Mod。ブロックは虫食いのサンゴと溶ける氷だけ（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "starterstructure": {
+      "name": "Starter Structure",
+      "version": "4.2",
+      "license": "All Right Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "supermartijn642configlib": {
+      "name": "SuperMartijn642",
+      "version": "1.1.8",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "supermartijn642corelib": {
+      "name": "SuperMartijn642",
+      "version": "1.1.21",
+      "license": "All rights reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "thermal_dynamics": {
+      "name": "Thermal Dynamics",
+      "version": "11.0.1",
+      "license": "CoFH - Don",
+      "openLicense": false,
+      "status": "new",
+      "reason": "電線と液体の管（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "thermal_expansion": {
+      "name": "Thermal Expansion",
+      "version": "11.0.1",
+      "license": "CoFH - Don",
+      "openLicense": false,
+      "status": "new",
+      "reason": "機械と発電機（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "thermal_foundation": {
+      "name": "Thermal Foundation",
+      "version": "11.0.6",
+      "license": "CoFH - Don",
+      "openLicense": false,
+      "status": "new",
+      "reason": "装置とタンク（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "thermal_innovation": {
+      "name": "Thermal Innovation",
+      "version": "11.0.1",
+      "license": "CoFH - Don",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "thermal_integration": {
+      "name": "Thermal Integration",
+      "version": "11.0.1",
+      "license": "CoFH - Don",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ほかの Mod 用のレシピだけ。ブロックがない。レシピは Modpack から読む（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "timecontrol": {
+      "name": "TimeControl",
+      "version": "1.6.0",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "titanium": {
+      "name": "Titanium",
+      "version": "3.8.34",
+      "license": "GNU LESSER GENERAL PUBLIC LICENSE",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ほかの Mod が使う部品。ブロックはクリエイティブ用の発電機と試験用だけ（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "tleveling": {
+      "name": "Tinker",
+      "version": "1.1.1-1.20.1",
+      "license": "MIT License",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    },
+    "torchmaster": {
+      "name": "Torchmaster",
+      "version": "20.1.9",
+      "license": "All Rights Reserved",
+      "openLicense": false,
+      "status": "excluded",
+      "reason": "生き物が湧くのを止める明かりだけ。物・電気・液体を扱わない（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "varkin_system": {
+      "name": "Varkin System",
+      "version": "0.1.0",
+      "license": "CC BY-NC-SA",
+      "openLicense": false,
+      "status": "new",
+      "reason": "物を入れる棚（plasteel_cabinet）がある（jar のブロックの一覧・クラスの名前・レシピを見た）"
+    },
+    "worldedit": {
+      "name": "WorldEdit",
+      "version": "7.2.15+6463-5ca4dff",
+      "license": "GPL3",
+      "openLicense": true,
+      "status": "excluded",
+      "reason": "ブロックを足さない"
+    }
+  },
+  "suites": {
+    "farmers-delight": {
+      "title": "Farmer's Delight",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "mekanism": {
+      "title": "Mekanism の電気と機械",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "hephaestus": {
+      "title": "Hephaestus の溶鉱炉と鋳造",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "fluid-cans": {
+      "title": "液体の缶",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "ad-astra": {
+      "title": "Ad Astra の機械",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "ae2": {
+      "title": "AE2 のネットワーク",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "addons": {
+      "title": "Create のアドオンの規則",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "create-rigs": {
+      "title": "Create の規則の試験台",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "create-states": {
+      "title": "Create のブロックの状態",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "create-factories": {
+      "title": "実際に使う規模の設計図と、機械ごとの速さ",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "create-transforms": {
+      "title": "設計図の回転と反転",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "create-placements": {
+      "title": "歯車とベルトの置き方",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "create-cannon": {
+      "title": "回した設計図の生データ",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "create-conveyor": {
+      "title": "チェーンコンベア",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "pack-data": {
+      "title": "タグとレシピの一覧",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "recipe-contents": {
+      "title": "レシピの中身",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "electric": {
+      "title": "Crafts & Additions の電気",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    },
+    "wires": {
+      "title": "Crafts & Additions の電線の置き方",
+      "status": "skipped",
+      "skip": "--accept-eula を付けていないので、動かしていない"
+    }
+  },
+  "serverError": null,
+  "user": null,
+  "finished": null
+}

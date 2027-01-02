@@ -4,8 +4,10 @@
 
 import { flattenItemTags, REMOVE, type ItemTagFiles, type TagKind } from '../itemTags'
 import {
+  DIFFERENCE_PREFIX,
   RECIPE_FORMATS,
   SCRIPT_RECIPE_ID_PREFIX,
+  differenceItems,
   isBorrowedCrafting,
   readRecipe,
   readScriptJson,
@@ -194,6 +196,9 @@ export class FakeKubeJs {
   /** スクリプトどうしで共有する `global` */
   private readonly sharedGlobal: Record<string, unknown> = Object.create(null) as Record<string, unknown>
 
+  /** 再現しなかった呼び出しの数（全部の名前の合計） */
+  private noted = 0
+
   constructor(input: ScriptRunInput) {
     for (const r of input.recipes) this.recipes.set(r.id, r)
     for (const r of input.otherRecipes ?? []) this.others.set(r.id, otherEntry(r))
@@ -265,6 +270,7 @@ export class FakeKubeJs {
 
   /** 再現しなかった呼び出しを数える */
   note(name: string): void {
+    this.noted++
     this.unsupported.set(name, (this.unsupported.get(name) ?? 0) + 1)
   }
 
@@ -438,8 +444,10 @@ export class FakeKubeJs {
     for (const h of this.tagHandlers) this.call(h, this.tagEvent(h.kind))
     this.flatTags = flattenItemTags(this.itemTags)
     for (const h of this.recipeHandlers) {
-      // KubeJS 2001 は、エラーのあと同じイベントの残りの関数を動かさない（ほかのファイルの分も。TP-KJS-ERRORS。#494）
-      if (!this.call(h, this.recipeEvent()) && this.stopsAtError) break
+      // KubeJS 2001 は、エラーのあと同じイベントの残りの関数を動かさない（ほかのファイルの分も。TP-KJS-ERRORS。#494）。
+      // 再現しない呼び出しのあとのエラーは、ゲームでは起きない見込みなので、続ける
+      const before = this.noted
+      if (!this.call(h, this.recipeEvent()) && this.stopsAtError && this.noted === before) break
     }
     this.dropUnreadable()
   }
@@ -478,11 +486,14 @@ export class FakeKubeJs {
   /** タグのイベント。kind のタグを、イベントの中で書き換える */
   private tagEvent(kind: TagKind): unknown {
     const store = this.tagStore(kind)
-    const values = (v: unknown): string[] => {
+    // 値は、いくつでも並べて書ける（どの版も `add(タグ, 値...)`）。並びを渡してもよい
+    const values = (given: readonly unknown[]): string[] => {
       const out: string[] = []
-      for (const x of Array.isArray(v) ? v : [v]) {
-        if (typeof x === 'string' && (x.startsWith('/') || x.startsWith('@'))) {
-          this.note(`タグの値 ${x.startsWith('/') ? '/正規表現/' : '@Mod'}`)
+      for (const x of given.flat(Infinity)) {
+        if (x instanceof RegExp || (typeof x === 'string' && /^[/@]/.test(x))) {
+          const found = this.matching(x, kind)
+          if (found) out.push(...found)
+          else this.note(`タグの値 ${typeof x === 'string' && x.startsWith('@') ? '@Mod' : '/正規表現/'}`)
           continue
         }
         const id = toSingleId(x)
@@ -492,13 +503,13 @@ export class FakeKubeJs {
     }
     const tagName = (t: unknown): string | null => (typeof t === 'string' ? withNamespace(t.replace(/^#/, '')) : null)
     const file = (tag: string) => (Object.hasOwn(store, tag) ? store[tag] : (store[tag] = { replace: false, values: [] }))
-    const add = (t: unknown, v: unknown) => {
+    const add = (t: unknown, ...v: unknown[]) => {
       const tag = tagName(t)
       if (!tag) return
       const f = file(tag)
       store[tag] = { replace: f.replace, values: [...new Set([...f.values, ...values(v)])] }
     }
-    const remove = (t: unknown, v: unknown) => {
+    const remove = (t: unknown, ...v: unknown[]) => {
       const tag = tagName(t)
       if (!tag) return
       const drop = new Set(values(v))
@@ -509,13 +520,13 @@ export class FakeKubeJs {
       const tag = tagName(t)
       if (tag) store[tag] = { replace: true, values: [] }
     }
-    const removeAllTagsFrom = (v: unknown) => {
+    const removeAllTagsFrom = (...v: unknown[]) => {
       const drop = new Set(values(v))
       for (const [tag, f] of Object.entries(store)) store[tag] = { replace: f.replace, values: f.values.filter((x) => !drop.has(x)) }
     }
     const get = (t: unknown) => ({
-      add: (v: unknown) => add(t, v),
-      remove: (v: unknown) => remove(t, v),
+      add: (...v: unknown[]) => add(t, ...v),
+      remove: (...v: unknown[]) => remove(t, ...v),
       removeAll: () => removeAll(t),
       // 入れ子のタグをたどった ID（前から順に、重ねない。`gatherIdsFor`。登録にない ID は除く。TP-KJS-TAGS。#342・#344）
       getObjectIds: () => {
@@ -685,10 +696,10 @@ export class FakeKubeJs {
     return isPlainObject(value) && !this.builders.has(value) ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, this.expand(v)])) : value
   }
 
-  /** `/正規表現/`・`@Mod` に合うアイテム。どちらでもなければ null。登録の手がかりのアイテム（ID の path の `/` は `.` になっている。registryKey）から選ぶ */
-  private matching(value: unknown): readonly string[] | null {
+  /** `/正規表現/`・`@Mod` に合う ID（kind の種類）。どちらでもなければ null。登録の手がかりの ID（ID の path の `/` は `.` になっている。registryKey）から選ぶ */
+  private matching(value: unknown, kind: TagKind = 'item'): readonly string[] | null {
     if (!this.registry) return null
-    const ids = [...this.registry.ids.item]
+    const ids = [...this.registry.ids[kind]]
     if (typeof value === 'string' && value.startsWith('@')) return ids.filter((id) => id.startsWith(`${value.slice(1)}:`))
     if (typeof value !== 'string' && !(value instanceof RegExp)) return null
     const re = kubeRegexOf(value, this.filterEnv().rules)
@@ -982,6 +993,7 @@ export class FakeKubeJs {
 
   private tagItems(tag: string): readonly string[] {
     this.flatTags ??= flattenItemTags(this.itemTags)
+    if (tag.startsWith(DIFFERENCE_PREFIX)) return differenceItems(tag, (t) => this.tagItems(t))
     return this.flatTags[tag] ?? []
   }
 

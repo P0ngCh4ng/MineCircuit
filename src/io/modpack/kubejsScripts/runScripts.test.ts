@@ -326,6 +326,32 @@ describe('runKubeJsScripts（ブロック・液体のタグ。#310）', () => {
     expect(out.itemTags).toEqual({ 'c:ores/iron': { replace: false, values: ['minecraft:iron_ore'] } })
   })
 
+  it('[TP-KJS-TAGS] 値はいくつでも並べて書ける（足す・外す・全部のタグから外す）', () => {
+    const out = run({
+      'a.js': `
+        ServerEvents.tags('block', e => {
+          e.add('pack:a', 'pack:x', '#pack:y', ['pack:z', 'pack:w'])
+          e.get('pack:b').add('pack:x', 'pack:z', 'pack:w', 'pack:v')
+          e.get('pack:b').remove('pack:x', 'pack:z')
+          e.remove('pack:a', 'pack:z', '#pack:y')
+          e.add('pack:c', 'pack:k', 'pack:w', 'pack:v')
+          e.removeAllTagsFrom('pack:w', 'pack:v')
+        })
+      `,
+    }, tags)
+    expect([out.blockTags['pack:a'].values, out.blockTags['pack:b'].values, out.blockTags['pack:c'].values]).toEqual([['pack:x'], [], ['pack:k']])
+  })
+
+  it('[TP-KJS-TAGS] 正規表現と @Mod は、その種類の登録から選ぶ。登録の手がかりがなければ数える', () => {
+    const script = { 'a.js': `ServerEvents.tags('block', e => { e.add('pack:a', /_ore$/, '@gears', '/^pack:s/'); e.add('pack:b', 'pack:x') })` }
+    const registry = { namespaces: ['gears', 'pack'], items: ['pack:item_ore'], blocks: ['pack:tin_ore', 'gears:box', 'pack:slab', 'pack:log'], fluids: [] }
+    const modVersions = { kubejs: '2001.6.5-build.26' }
+    expect(run(script, { ...tags, registry, modVersions }).blockTags['pack:a'].values).toEqual(['pack:tin_ore', 'gears:box', 'pack:slab'])
+    const none = run(script, { ...tags, registry: null, modVersions })
+    expect([none.blockTags['pack:a'].values, none.blockTags['pack:b'].values]).toEqual([[], ['pack:x']])
+    expect(none.summary.unsupported).toEqual([{ name: 'タグの値 /正規表現/', count: 2 }, { name: 'タグの値 @Mod', count: 1 }])
+  })
+
   it('[TP-KJS-TAGS] 1.19 からの ServerEvents.tags の block・fluid（minecraft: 付きも）。知らない種類は呼ばない', () => {
     const out = run(
       {
@@ -1849,6 +1875,29 @@ describe('runKubeJsScripts の KubeJS 2001 を、Forge 1.20.1 のゲームと比
     expect(byId(out, 'pack:after')).toBeUndefined()
     expect(out.summary.errors.map((e) => e.path)).toEqual(['a.js'])
     for (const modVersions of [KJS_1902, KJS_2101]) expect(byId(run(scripts, { modVersions }), 'pack:after')).toBeDefined()
+  })
+
+  it('[TP-KJS-ERRORS] 再現しない呼び出しのあとのエラーは、ゲームでは起きない見込みなので、ほかのファイルを止めない', () => {
+    const out = run(
+      {
+        'a.js': `ServerEvents.recipes(e => { Java.loadClass('a.B'); throw new Error('x') })`,
+        'b.js': `ServerEvents.recipes(e => { e.recipes.create.milling('minecraft:a', 'minecraft:b').id('pack:after') })`,
+      },
+      { modVersions: KJS_2001 },
+    )
+    expect(out.summary.errors.map((e) => e.path)).toEqual(['a.js'])
+    expect(byId(out, 'pack:after')).toBeDefined()
+  })
+
+  it('[TP-KJS-ITEMS] .weakNBT()・.strongNBT() は、その物だけの材料。物の一覧を読める', () => {
+    const out = run2001(`
+      const weak = Item.of('minecraft:potion', '{Potion:"minecraft:water"}').weakNBT()
+      const strong = Item.of('minecraft:bucket').strongNBT()
+      e.recipes.create.milling(weak.itemIds[0], strong.getStacks()[0]).id('pack:x')
+      e.recipes.create.milling(strong.getItemIds()[0], weak.stacks[0]).id('pack:y')
+    `)
+    expect(byId(out, 'pack:x')).toMatchObject({ items: ['minecraft:bucket'], results: [{ item: 'minecraft:potion' }] })
+    expect(byId(out, 'pack:y')).toMatchObject({ items: ['minecraft:potion'], results: [{ item: 'minecraft:bucket' }] })
   })
 
   it('[TP-KJS-FLUID-FIRST] 物を先に読む。材料の液体の文字は読めず、できる物の液体の文字は 1 バケツ', () => {

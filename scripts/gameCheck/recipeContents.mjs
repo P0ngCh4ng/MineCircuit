@@ -11,7 +11,8 @@ import { copyFileSync, cpSync, existsSync, readFileSync, rmSync, writeFileSync }
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { appOther, byScript, compareOthers, gameOther, knownOther } from './otherRecipes.mjs'
+import { appOther, byScript, compareOthers, gameOther, knownOther, WITH_CONTENTS } from './otherRecipes.mjs'
+import { serverEnd } from './serverEnd.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -183,7 +184,7 @@ function compareOtherContents() {
   const emptyTag = new Set(app.others.filter((r) => r.emptyTag).map((r) => r.id))
   const { compared, onlyGame, onlyApp } = compareOthers(
     otherLines.filter((r) => !emptyTag.has(r.id)).map((r) => gameOther(r, kindOf)),
-    app.others.map((r) => appOther(r, gameType, installed)).filter((t) => t !== null),
+    app.others.filter((r) => WITH_CONTENTS.test(gameType(r.type))).map((r) => appOther(r, gameType, installed)).filter((t) => t !== null),
   )
   const all = [...onlyGame.map((t) => ['game', JSON.parse(t)]), ...onlyApp.map((t) => ['app', JSON.parse(t)])]
   const differ = []
@@ -195,11 +196,12 @@ function compareOtherContents() {
   }
   return { compared, differ, explained }
 }
-/** Create のほかの、アプリが読む種類のレシピがあるかどうか（中身を比べられないときだけ）。種類ごとに、違う ID と、スクリプトのレシピの数の違いを返す */
+/** Create のほかの、アプリが読む種類のレシピがあるかどうか（中身を比べないものだけ）。種類ごとに、違う ID と、スクリプトのレシピの数の違いを返す */
 function compareKinds() {
   const of = (list, type) => [...new Set(list.filter(([id, t]) => t === type && !known.has(id)).map(([id]) => id))]
   const inApp = app.kinds.map(([id, type]) => [id, gameType(type)])
-  const types = otherLines.length > 0 && app.others ? [] : app.readTypes.filter((type) => !type.startsWith('create:') || type === 'create:mechanical_crafting')
+  const contents = otherLines.length > 0 && app.others
+  const types = app.readTypes.filter((type) => (!type.startsWith('create:') || type === 'create:mechanical_crafting') && !(contents && WITH_CONTENTS.test(gameType(type))))
   return [...new Set(types.map(gameType))].map((type) => {
     const [g, a] = [of(kinds, type), of(inApp, type)]
     const [gameIds, appIds] = [new Set(g), new Set(a)]
@@ -219,6 +221,8 @@ const log = []
 const game = []
 /** ゲームのすべてのレシピの [ID, 種類] */
 const kinds = []
+/** Mod の組み合わせが合わず、ゲームでも種類を読めないレシピの ID */
+const broken = []
 /** Create のほかの種類のレシピの中身 */
 const otherLines = []
 let finish
@@ -233,6 +237,8 @@ createInterface({ input: child.stdout }).on('line', (line) => {
   if (kind) kinds.push([kind[1], kindOf(kind[2])])
   const items = /: ITEMS (.*)$/.exec(line)
   if (items) registered = new Set(items[1].split(','))
+  const broke = /: BROKEN (.*)$/.exec(line)
+  if (broke) broken.push(broke[1])
   if (/: RECIPES \d+$/.test(line)) finish()
 })
 const exited = new Promise((r) => child.on('exit', (code) => r(code)))
@@ -273,6 +279,7 @@ try {
     for (const d of contents.differ.slice(0, 40)) console.log(`- ${d.side === 'game' ? 'ゲームだけ' : 'アプリだけ'}：${JSON.stringify(d.recipe).slice(0, 400)}`)
     if (contents.differ.length > 0) process.exitCode = 1
   }
+  if (broken.length > 0) console.log(`ゲームで種類を読めず、比べていないレシピ ${broken.length} 個（${broken.slice(0, 5).join('、')}）`)
   if (differ.length > 0) process.exitCode = 1
 } catch (e) {
   console.error(String(e))
@@ -280,7 +287,7 @@ try {
   process.exitCode = 2
 } finally {
   if (child.exitCode === null) child.stdin.write('stop\n')
-  await exited
+  await serverEnd(child, exited)
   clearTimeout(killer)
   removeCopied()
 }

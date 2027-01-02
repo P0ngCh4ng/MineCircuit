@@ -14,6 +14,9 @@ describe('ローダーの jar を探す（#376）', () => {
   it('Mod の jar から、NeoForge か Forge かを決める', () => {
     expect(packLoader([{ loader: 'forge' }, { loader: 'neoforge' }])).toBe('neoforge')
     expect(packLoader([{ loader: 'forge' }])).toBe('forge')
+    // Forge の Modpack に、NeoForge 用の情報だけを読める jar が混ざっていても、多いほうで決める（#494）
+    expect(packLoader([{ loader: 'neoforge' }, { loader: 'forge' }, { loader: 'forge' }])).toBe('forge')
+    expect(packLoader([])).toBeNull()
     expect(packLoader([{ loader: 'fabric' }])).toBeNull()
     // Fabric 用の jar に mods.toml も入れてある Mod があっても、Fabric の Mod のほうが多ければ Fabric
     expect(packLoader([{ loader: 'fabric' }, { loader: 'fabric' }, { loader: 'forge' }])).toBeNull()
