@@ -1,5 +1,6 @@
 // GregTech の試験台（docs/gregtech.md「ゲームと比べる」）。
-import { gtBlockOf, MACHINES, GENERATORS, STEAM_MACHINES, TIERS, voltageOf, type MachineSpec } from '../../../src/calc/gregtech/gtBlocks'
+import { gtBlockOf, MACHINES, PIPES, GENERATORS, STEAM_MACHINES, TIERS, voltageOf, type MachineSpec } from '../../../src/calc/gregtech/gtBlocks'
+import { fluidNature, HEAT } from '../../../src/calc/gregtech/gtFluids'
 import { fluidOfTag, itemsOfTag } from '../../../src/calc/gregtech/gtItems'
 import { DIRECTIONS, type Direction } from '../../../src/domain/direction'
 import { nbt } from '../../../src/domain/nbt'
@@ -534,6 +535,149 @@ export function steamRigs(): GtRig[] {
   return rigs
 }
 
+const SIZES = ['tiny', 'small', 'normal', 'large', 'huge', 'quadruple', 'nonuple'] as const
+/** 試す間になくならない量 */
+const PLENTY = 1_000_000_000
+const WATER = 'minecraft:water'
+
+/** 液体のパイプとドラム */
+export function pipeRigs(): GtRig[] {
+  const rigs: GtRig[] = []
+  const add = (...args: Parameters<typeof rig>): void => void rigs.push(rig(...args))
+  const source = (b: GtBuild, pos: Vec3, amount = PLENTY, fluid = WATER): GtBuild => b.drum(pos, 'tungsten_steel_drum', [fluid, amount], true)
+  const SPREAD = ['GT-PIPE-SPREAD', 'GT-DRUM']
+  for (const size of SIZES) {
+    // 少ない量と多い量
+    for (const amount of [700, 90_000]) add(`pipe-line-${size}-${amount}`, [...SPREAD, 'GT-PIPE-VALUES'], (b) => source(b, [0, 1, 0], amount).pipe([0, 0, 0], `bronze_${size}_fluid_pipe`, ['up', 'east']).pipes([1, 0, 0], 3, `bronze_${size}_fluid_pipe`).drum([4, 0, 0], 'steel_drum'))
+  }
+  for (const d of DIRECTIONS) {
+    const at: Vec3 = [1, 1, 1]
+    const others = DIRECTIONS.filter((x) => x !== 'up')
+    // 1 つの面だけをつなぐ
+    add(`pipe-side-${d}`, ['GT-PIPE-CONNECT', ...SPREAD], (b) => {
+      b.pipe(at, 'bronze_small_fluid_pipe', [d], [[WATER, 1500]])
+      for (const x of DIRECTIONS) b.drum(firstSide(at, x), 'steel_drum')
+    })
+    // 入れない面からも、出すことはできる
+    add(`pipe-blocked-out-${d}`, ['GT-PIPE-CONNECT', ...SPREAD], (b) => b.pipe(at, 'bronze_small_fluid_pipe', [d], [[WATER, 1500]], [d]).drum(firstSide(at, d), 'steel_drum'))
+    if (d === 'up') continue
+    add(`pipe-blocked-in-${d}`, ['GT-PIPE-CONNECT', ...SPREAD], (b) => {
+      const to = firstSide(at, d)
+      const back = DIRECTIONS.find((x) => firstSide(to, x).join() === at.join())!
+      source(b, [1, 2, 1], 9000).pipe(at, 'bronze_small_fluid_pipe', ['up', ...others]).pipe(to, 'bronze_small_fluid_pipe', [back], [], [back])
+      for (const x of others) if (x !== d) b.drum(firstSide(at, x), 'steel_drum')
+    })
+  }
+  for (const n of [2, 3, 4, 5]) {
+    for (const amount of [1003, 400_000]) {
+      add(`pipe-split-${n}-${amount}`, SPREAD, (b) => {
+        const at: Vec3 = [1, 1, 1]
+        const sides = (['north', 'south', 'east', 'west', 'down'] as const).slice(0, n)
+        source(b, [1, 2, 1], amount).pipe(at, 'bronze_normal_fluid_pipe', ['up', ...sides])
+        // 空きの違うドラム
+        sides.forEach((d, i) => b.drum(firstSide(at, d), i % 2 ? 'bronze_drum' : 'aluminium_drum', i === 1 ? [WATER, 31_500] : null))
+      })
+    }
+  }
+  add('pipe-loop', SPREAD, (b) => source(b, [0, 1, 0], 9000).pipe([0, 0, 0], 'bronze_small_fluid_pipe', ['up', 'east', 'south']).pipe([1, 0, 0], 'bronze_small_fluid_pipe', ['west', 'south']).pipe([0, 0, 1], 'bronze_small_fluid_pipe', ['north', 'east']).pipe([1, 0, 1], 'bronze_small_fluid_pipe', ['north', 'west', 'east']).drum([2, 0, 1], 'steel_drum'))
+  for (const size of ['small', 'quadruple', 'nonuple'] as const) {
+    // 別の液体を同じパイプに流す
+    add(`pipe-channels-${size}`, ['GT-PIPE-VALUES', ...SPREAD], (b) => {
+      const pipe = `tungsten_steel_${size}_fluid_pipe`
+      b.pipe([1, 0, 1], pipe, ['west', 'east'], size === 'small' ? [[WATER, 300]] : [[WATER, 300], ['minecraft:lava', 300]])
+      b.pipe([2, 0, 1], pipe, ['west', 'east', 'south', 'north'])
+      b.drum([3, 0, 1], 'steel_drum', [WATER, 10]).drum([2, 0, 2], 'steel_drum', ['gtceu:diesel', 10]).drum([2, 0, 0], 'steel_drum').drum([0, 0, 1], 'tungsten_steel_drum', ['minecraft:lava', 10])
+    })
+  }
+  // ドラムは、どの面からも入る。下へ出しているドラムにも、下から入るか
+  for (const d of DIRECTIONS) {
+    const at: Vec3 = [1, 1, 1]
+    const side = firstSide(at, d)
+    const back = DIRECTIONS.find((x) => firstSide(side, x).join() === at.join())!
+    add(`drum-from-${d}`, SPREAD, (b) => b.drum(at, 'steel_drum').pipe(side, 'bronze_small_fluid_pipe', [back], [[WATER, 1700]]))
+    add(`drum-emits-from-${d}`, SPREAD, (b) => b.drum(at, 'steel_drum', null, true).pipe(side, 'bronze_small_fluid_pipe', [back], [[WATER, 1700]]))
+  }
+  add('drum-other-fluid', ['GT-DRUM'], (b) => source(b, [0, 1, 0]).drum([0, 0, 0], 'steel_drum', ['gtceu:diesel', 10]))
+  // 発電機の燃料。電気がいっぱいなら、タンクの大きさまでたまる
+  const PER: Readonly<Record<string, string>> = { combustion: 'gtceu:diesel', steam_turbine: 'gtceu:steam', gas_turbine: 'gtceu:methane' }
+  for (const [name, fuel] of Object.entries(PER)) {
+    for (const tier of [1, 2, 3]) {
+      add(`fuel-tank-${name}-${T[tier]}`, ['GT-GENERATOR-TANK'], (b) => generator(source(b, [0, 1, 0], PLENTY, fuel), [0, 0, 0], tier, name, null, { energy: voltageOf(tier) * 64 }))
+      // 途中でなくなる量と、なくならない量
+      for (const amount of [37, 91, 143, 2500, PLENTY]) {
+        add(`fuel-pipe-${name}-${T[tier]}-${amount}`, ['GT-GENERATOR-TANK', ...SPREAD], (b) => sink(generator(source(b, [0, 1, 0], amount, fuel).pipe([0, 0, 0], 'stainless_steel_small_fluid_pipe', ['up', 'east']).pipe([1, 0, 0], 'stainless_steel_small_fluid_pipe', ['west', 'east']), [2, 0, 0], tier, name, null), [3, 0, 0], tier))
+      }
+    }
+  }
+  // いろいろな形。下へ出すドラムから始めて、つながる向きを決まった種で選ぶ
+  for (let seed = 1; seed <= 40; seed++) {
+    add(`pipe-random-${seed}`, [...SPREAD, 'GT-PIPE-CONNECT'], (b) => {
+      let state = seed * 7919
+      const next = (): number => (state = (state * 48_271) % 2_147_483_647) / 2_147_483_647
+      const size = SIZES[Math.floor(next() * 5)]!
+      const pipes = new Map<string, { pos: Vec3; sides: Set<Direction>; blocked: Direction[] }>([['2,2,2', { pos: [2, 2, 2], sides: new Set(['up']), blocked: [] }]])
+      const ends = new Map<string, Vec3>()
+      for (let tries = 0; tries < 14; tries++) {
+        const from = [...pipes.values()][Math.floor(next() * pipes.size)]!
+        const d = DIRECTIONS[Math.floor(next() * 6)]!
+        const to = firstSide(from.pos, d)
+        const key = to.join()
+        if (key === '2,3,2' || to.some((v) => v < 0 || v > 4)) continue
+        from.sides.add(d)
+        const back = DIRECTIONS.find((x) => firstSide(to, x).join() === from.pos.join())!
+        const old = pipes.get(key)
+        if (old) old.sides.add(back)
+        else if (!ends.has(key) && next() < 0.6) pipes.set(key, { pos: to, sides: new Set([back]), blocked: next() < 0.15 ? [back] : [] })
+        else ends.set(key, to)
+      }
+      source(b, [2, 3, 2], Math.floor(200 + next() ** 3 * 200_000))
+      for (const { pos, sides, blocked } of pipes.values()) b.pipe(pos, `bronze_${size}_fluid_pipe`, [...sides], [], blocked)
+      for (const pos of ends.values()) b.drum(pos, next() < 0.5 ? 'bronze_drum' : 'aluminium_drum', next() < 0.3 ? [WATER, Math.floor(next() * 32_000)] : null)
+    })
+  }
+  add('fuel-wrong', ['GT-GENERATOR-TANK'], (b) => generator(source(b, [0, 1, 0], PLENTY, 'gtceu:methane'), [0, 0, 0], 1, 'combustion', null))
+  // 蒸気の機械に、蒸気でない液体は入らない
+  for (const fluid of ['gtceu:steam', 'gtceu:methane', WATER]) add(`steam-from-drum-${fluid.split(':')[1]}`, SPREAD, (b) => source(b, [0, 1, 0], PLENTY, fluid).steam([0, 0, 0], 'lp_steam_forge_hammer', [1, 1, 0, 0], 0, { items: [[COUNTERS.long]] }))
+  // ボイラーの蒸気がパイプを通る
+  for (const p of P) {
+    const boil = (b: GtBuild): GtBuild => b.boiler([0, 0, 0], `${p}_steam_solid_boiler`, { water: 16_000, temperature: p === 'hp' ? 1000 : 500, facing: 'north', fuel: ['minecraft:coal', 64] })
+    const PIPED = ['GT-BOILER-EXPORT', ...SPREAD]
+    add(`steam-pipe-${p}-hammer`, PIPED, (b) => boil(b).pipes([1, 0, 0], 2, 'bronze_small_fluid_pipe').steam([3, 0, 0], `${p}_steam_forge_hammer`, [1, 1, 0, 0], 0, { items: [[COUNTERS.long]] }))
+    add(`steam-pipe-${p}-turbine`, [...PIPED, 'GT-GENERATOR-TANK'], (b) => sink(generator(boil(b).pipes([1, 0, 0], 2, 'bronze_small_fluid_pipe'), [3, 0, 0], 1, 'steam_turbine', null), [4, 0, 0], 1))
+    add(`steam-direct-${p}-turbine`, [...PIPED, 'GT-GENERATOR-TANK'], (b) => sink(generator(boil(b), [1, 0, 0], 1, 'steam_turbine', null), [2, 0, 0], 1))
+  }
+  return rigs
+}
+
+/** 液体の性質を試すもの。h は耐える温度 */
+function probesOf(heat: number): readonly string[] {
+  const temperature = (f: string): number => fluidNature(f)!.temperature
+  const metals = [...HEAT.keys()].map((f) => `gtceu:${f}`).filter((f) => fluidNature(f)!.state === 'liquid' && !fluidNature(f)!.acid && temperature(f) > 200)
+  const below = metals.filter((f) => temperature(f) <= heat).sort((a, b) => temperature(b) - temperature(a))[0]!
+  const above = metals.filter((f) => temperature(f) > heat).sort((a, b) => temperature(a) - temperature(b))[0]
+  return [WATER, 'gtceu:oxygen', 'gtceu:sulfuric_acid', 'gtceu:liquid_oxygen', 'gtceu:helium_plasma', below, ...(above ? [above] : [])]
+}
+
+/** 素材ごとの、通れる液体と通れない液体。どのパイプにも入る量 */
+export function proofRigs(): GtRig[] {
+  const ids = Object.keys(GT_CATALOG)
+  const name = (id: string): string => id.split(':')[1]!
+  const pipes = ids.filter((id) => id.endsWith('_fluid_pipe')).map(name)
+  const drums = ids.filter((id) => id.endsWith('_drum')).map(name)
+  const fill = (b: GtBuild, fluid: string): GtBuild => b.drum([0, 1, 0], 'tungsten_steel_drum', [fluid, PLENTY], true)
+  return [
+    ...pipes.map((id) => rig(`size-${id}`, ['GT-PIPE-VALUES'], (b) => fill(b, WATER).pipe([0, 0, 0], id, ['up']))),
+    ...Object.entries(PIPES).flatMap(([material, [heat]]) => {
+      const id = pipes.find((p) => p.startsWith(`${material}_`) && p.endsWith('_fluid_pipe') && !p.includes('uple'))!
+      return probesOf(heat).map((fluid) => rig(`proof-${material}-${name(fluid)}`, ['GT-PIPE-FIT'], (b) => fill(b, fluid).pipe([0, 0, 0], id, ['up']), { breaks: true }))
+    }),
+    ...drums.flatMap((id) => {
+      const block = gtBlockOf(ResourceLocation.parse(`gtceu:${id}`))
+      return probesOf(block?.kind === 'drum' ? block.proof.heat : 0).map((fluid) => rig(`proof-${id}-${name(fluid)}`, ['GT-PIPE-FIT', 'GT-DRUM'], (b) => fill(b, fluid).drum([0, 0, 0], id)))
+    }),
+  ]
+}
+
 /** 決まった種で作る、いろいろなつなぎ方 */
 export function randomRigs(count: number): GtRig[] {
   let seed = 7
@@ -618,6 +762,15 @@ export function stateRigs(): GtRig[] {
     if (block.kind === 'cable') {
       const tier = Math.min(wireTier(path), 9)
       return [state('wet', (b) => sink(b.creative(west, block.voltage, 1).cable(at, path, null, 293, true), east, tier))]
+    }
+    if (block.kind === 'pipe' || block.kind === 'drum') {
+      return (properties.waterlogged ?? ['']).map((wet) =>
+        state(wet || 'whole', (b) => {
+          if (block.kind === 'drum') b.drum(at, path, [WATER, 900], true)
+          else b.pipe(at, path, ['down'], [[WATER, 90]], [], wet === 'true')
+          b.drum([1, 0, 1], 'steel_drum')
+        }),
+      )
     }
     const volts = voltageOf(block.tier)
     return (properties.facing ?? []).flatMap((f) => {

@@ -16,6 +16,7 @@ import { chargeOf, evaluateGt, isSteam, type GtDevice, type GtEvaluation, type G
 import { BURN, MELT, posKey, type CableNode } from './gtNet'
 import { limitOutputs } from './gtRecipes'
 import { Buffer, Creative, Generator, Machine, type Work } from './gtSim'
+import { Drum, type FluidPipe, type Misfit } from './gtPipes'
 import { Boiler, BOILING, SteamMachine } from './gtSteam'
 
 export const GT_PLUGIN_ID = 'gregtech-power'
@@ -63,12 +64,14 @@ export async function runGregtech(bp: Blueprint, ctx: CalcContext): Promise<Calc
   const networks = e.networks.filter((n) => n.devices.length > 0)
   return {
     summary: summarize(e, networks),
-    issues: [...networks.flatMap((n) => networkIssues(n, e)), ...steamIssues(e), ...e.devices.flatMap((d) => deviceIssues(d, e))],
+    issues: [...networks.flatMap((n) => networkIssues(n, e)), ...steamIssues(e), ...pipeIssues(e), ...fuelIssues(e), ...e.devices.flatMap((d) => deviceIssues(d, e))],
     assumptions: log.list(),
     probes: e.networks.flatMap((n, network): CalcProbe[] => [
       ...n.devices.map((d) => ({ pos: d.pos, network, values: deviceValues(d, e) })),
       ...n.cables.map((c) => ({ pos: c.pos, network, values: cableValues(c, e.ticks) })),
-    ]).concat(e.devices.filter(isSteam).map((d) => ({ pos: d.pos, values: steamValues(d, e) }))),
+    ]).concat(e.devices.filter(isSteam).map((d) => ({ pos: d.pos, values: steamValues(d, e) })))
+      .concat(e.devices.flatMap((d) => (d.device instanceof Drum ? [{ pos: d.pos, values: drumValues(d.device, e) }] : [])))
+      .concat(e.pipes.map((p) => ({ pos: p.pos, values: pipeValues(p, e) }))),
   }
 }
 
@@ -87,7 +90,7 @@ const sum = (devices: readonly GtDevice[], f: (d: GtDevice) => number): number =
 const made = (devices: readonly GtDevice[], ticks: number): number => sum(devices, (d) => (d.device instanceof Creative ? generated(d) / ticks : generated(d)))
 
 function summarize(e: GtEvaluation, networks: readonly GtNetwork[]): CalcSummaryItem[] {
-  const [steam, electric] = [e.devices.filter(isSteam), e.devices.filter((d) => !isSteam(d))]
+  const [steam, electric] = [e.devices.filter(isSteam), e.devices.filter((d) => !isSteam(d) && !(d.device instanceof Drum))]
   return [
     ...(electric.length === 0 ? [] : electricSummary(e, electric, networks)),
     ...(steam.length === 0
@@ -150,10 +153,38 @@ function steamIssues(e: GtEvaluation): CalcIssue[] {
   }
   const short = machines.filter((d) => ['short', 'never', 'unreachable'].includes(steamSupply(d) ?? ''))
   const [need, got] = [sum(short, needed), sum(short, (d) => d.device.received) / e.ticks]
-  report(short, `蒸気が足りず、機械 ${short.length} 台が止まります。${flow(need)} 要りますが、届くのは平均 ${flow(got)} です。ボイラーを増やしてください。`, 'warning')
+  report(short, `蒸気が足りず、機械 ${short.length} 台が止まります。${flow(need)} 要りますが、届くのは平均 ${flow(got)} です。ボイラーかパイプを増やしてください。`, 'warning')
   const blocked = machines.filter((d) => d.ventBlocked)
   report(blocked, `蒸気の機械 ${blocked.length} 台の排気の面がふさがっています。1 回動くと、排気できずに止まります。面の前のブロックをどけるか、排気の向きを変えてください。`)
   return issues
+}
+
+const MISFIT_TEXT: Readonly<Record<Misfit, string>> = {
+  hot: '温度がパイプの上限より高いので、燃えます',
+  gas: '気体なので、漏れて爆発することがあります',
+  acid: '酸なので、溶けます',
+  cold: '低温の液体なので、割れます',
+  plasma: 'プラズマなので、燃えます',
+}
+
+/** GT-PIPE-FIT */
+function pipeIssues(e: GtEvaluation): CalcIssue[] {
+  const groups = new Map<string, FluidPipe[]>()
+  for (const p of e.pipes) {
+    if (!p.broken) continue
+    const text = `${p.broken.fluid} は、${MISFIT_TEXT[p.broken.why]}`
+    groups.set(text, [...(groups.get(text) ?? []), p])
+  }
+  return [...groups].map(([text, pipes]) => issueAt(pipes.map((p) => p.pos), `液体のパイプ ${pipes.length} 本を通れない液体が来ます。${text}。耐える素材のパイプに替えてください。`))
+}
+
+/** パイプから届く燃料が足りない発電機 */
+function fuelIssues(e: GtEvaluation): CalcIssue[] {
+  return e.devices.flatMap(({ pos, device, fuel }) => {
+    if (!(device instanceof Generator) || device.hungry === 0) return []
+    const made = (device.batches * fuel!.use.power * fuel!.use.ticks) / e.ticks
+    return [issueAt([pos], `届く燃料が足りません。作れる電気は平均 ${rate(made)} で、燃料が足りれば ${rate(voltageOf(device.tier))} です。`, 'warning')]
+  })
 }
 
 function cableIssues(cables: readonly CableNode[]): CalcIssue[] {
@@ -244,13 +275,14 @@ function deviceValues(d: GtDevice, e: GtEvaluation): CalcSummaryItem[] {
   const add: Add = (label, value, source = 'builtin', note) => void values.push({ label, value: resolved(value, source, note) })
   const { device, block } = d
   const average = (total: number): string => `平均 ${rate(total / e.ticks)}`
-  if (block.kind !== 'creative') add('段', `${TIERS[block.tier]}（${number(voltageOf(block.tier))} EU）`)
+  if ('tier' in block) add('段', `${TIERS[block.tier]}（${number(voltageOf(block.tier))} EU）`)
   if (device instanceof Generator) {
     add('作る電気', rate(device.power))
     if (d.fuel) {
       const { use } = d.fuel
-      const times = device.power / use.power
-      add('燃料', `${d.fuel.fluid} ${number(((use.amount * times) / use.ticks) * 20 * (device.burning / e.ticks))} mB/秒`, use.source, '調べた間の平均。電気が余ると、燃料は減らない')
+      // 並べる数は、燃料が足りないときに減る
+      const used = device.tank ? (device.batches * use.amount) / e.ticks : ((use.amount * device.power) / use.power / use.ticks) * (device.burning / e.ticks)
+      add('燃料', `${d.fuel.fluid} ${number(used * 20)} mB/秒`, use.source, '調べた間の平均。電気が余ると、燃料は減らない')
     }
   }
   if (device instanceof Machine) machineValues(d, device, e, add)
@@ -324,6 +356,30 @@ function cableValues(c: CableNode, ticks: number): CalcSummaryItem[] {
     value('流れる電気', `平均 ${rate(c.totalEnergy / ticks)}`),
     value('1 ブロックで下がる電圧', `${number(c.loss)} EU`),
     ...(c.peakTemperature > 293 ? [value('いちばん高い温度', `${number(c.peakTemperature)} 度（${number(c.spec.bareLoss === undefined ? BURN : MELT)} 度から${c.spec.bareLoss === undefined ? '燃える' : '被覆が溶ける'}）`)] : []),
+  ]
+}
+
+/** GT-PIPE-VALUES */
+function pipeValues(p: FluidPipe, e: GtEvaluation): CalcSummaryItem[] {
+  const value = (label: string, text: string): CalcSummaryItem => ({ label, value: resolved(text, 'builtin') })
+  const { capacity, channels, heat } = p.spec
+  const inside = p.channels.flatMap((c) => (c.amount > 0 ? [c.fluid] : []))
+  return [
+    value('入る量', `${number(capacity)} mB${channels > 1 ? ` × ${channels} 本` : ''}`),
+    // 半分まで出したあと、来た面を確かめるのに 5 tick 余る。10 tick に 1 回になる
+    value('流せる量', `${flow(capacity / 20)}${channels > 1 ? '（1 本）' : ''}`),
+    value('耐える温度', `${number(heat)} K`),
+    ...(inside.length > 0 ? [value('中の液体', inside.join('、')), value('流れる量', `平均 ${flow(p.moved / e.ticks)}`)] : []),
+  ]
+}
+
+/** GT-DRUM */
+function drumValues(d: Drum, e: GtEvaluation): CalcSummaryItem[] {
+  const value = (label: string, text: string): CalcSummaryItem => ({ label, value: resolved(text, 'builtin') })
+  return [
+    ...(d.fluid ? [value('中の液体', d.fluid)] : []),
+    ...(d.received > 0 ? [value('入る量', `平均 ${flow(d.received / e.ticks)}`)] : []),
+    ...(d.emits ? [value('下へ出す量', `平均 ${flow(d.sent / e.ticks)}`)] : []),
   ]
 }
 

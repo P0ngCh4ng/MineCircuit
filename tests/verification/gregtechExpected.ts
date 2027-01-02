@@ -4,7 +4,8 @@ import { MACHINES } from '../../src/calc/gregtech/gtBlocks'
 import { setUpGt, type GtDevice } from '../../src/calc/gregtech/gtEvaluate'
 import { fluidInTag, itemInTag, readFluids, readStacks, stackSize } from '../../src/calc/gregtech/gtItems'
 import { limitOutputs, tiedOutput, pickRecipe } from '../../src/calc/gregtech/gtRecipes'
-import { Buffer, Generator, Machine } from '../../src/calc/gregtech/gtSim'
+import { Drum } from '../../src/calc/gregtech/gtPipes'
+import { Buffer, Generator, Machine, type GtWorld } from '../../src/calc/gregtech/gtSim'
 import { Boiler, SteamMachine } from '../../src/calc/gregtech/gtSteam'
 import { nbtCompound } from '../../src/calc/nbtValues'
 import type { Vec3 } from '../../src/domain/vec3'
@@ -26,6 +27,8 @@ interface Cell {
   readonly name: string
   readonly pos: Vec3
   readonly path: string
+  /** いくつかの値の合計 */
+  readonly terms?: readonly { readonly pos: Vec3; readonly path: string }[]
   readonly read: () => number
   /** 爆発するか燃えると、ブロックがなくなる */
   readonly gone: () => boolean
@@ -91,6 +94,7 @@ function cellsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>):
       cell('蒸気', 'steamTank.storages[0].p.Amount', () => device.stored),
     ]
   }
+  if (device instanceof Drum) return [cell('中身', 'cache.storages[0].p.Amount', () => device.stored)]
   if (device instanceof SteamMachine) return [cell('蒸気', 'steamTank.storages[0].p.Amount', () => device.stored)]
   const cells = [cell('電気', 'energyContainer.energyStored', () => device.stored)]
   if (device instanceof Buffer) {
@@ -104,7 +108,10 @@ function cellsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>):
     const out = job?.recipe?.fluidsOut[0]
     if (out && block.kind === 'machine' && MACHINES[block.name]!.slots[3] > 0) cells.push(cell('液体', 'exportFluids.storages[0].p.Amount', () => start + device.finished * out.amount))
   }
-  if (device instanceof Generator && d.fuel) {
+  if (device instanceof Generator && device.tank) {
+    const { tank } = device
+    cells.push(cell('燃料', 'importFluids.storages[0].p.Amount', () => tank.amount))
+  } else if (device instanceof Generator && d.fuel) {
     const { amount } = d.fuel.use
     const before = readFluids(nbtCompound(rig.blockEntityAt(pos), 'importFluids'))[0]!.amount
     cells.push(cell('燃料', 'importFluids.storages[0].p.Amount', () => before - device.batches * amount))
@@ -116,22 +123,47 @@ function cellsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>):
 export function gregtechChecks(r: GtRig, book: RecipeBook, snapshots: readonly number[] = r.early ? EARLY_SNAPSHOTS : SNAPSHOTS): GtCheck[] {
   const checks = checksFrom(r, book, snapshots, 0)
   let boiler = false
-  r.fixture.toBlueprint().forEachBlock((_, { id }) => (boiler ||= id.path.endsWith('_boiler')))
-  if (!boiler) return checks
+  let flows = false
+  r.fixture.toBlueprint().forEachBlock((_, { id }) => {
+    boiler ||= id.path.endsWith('_boiler')
+    flows ||= id.path.endsWith('_fluid_pipe') || id.path.endsWith('_drum')
+  })
+  if (!boiler && !flows) return checks
   // ボイラーの数える tick の始まりは、ゲームでは決まっていない。全部の始まりで動かし、いちばん小さい値と大きい値の間を比べる
   const runs = Array.from({ length: 239 }, (_, i) => checksFrom(r, book, snapshots, i + 1))
   return checks.map((c, i) => {
     const same = [c, ...runs.map((x) => x[i]!)]
     if (c.total) return { ...c, min: Math.min(...same.map((x) => x.min as number)), max: Math.max(...same.map((x) => x.max as number)) }
+    if (c.block) return c
     const values = same.map((x) => x.change as number)
     const [min, max] = [Math.min(...values), Math.max(...values)]
-    return { ...c, change: (min + max) / 2, within: (max - min) / 2 }
+    // 液体を配る順は乱数。試した範囲の外にも、少しは出る
+    return { ...c, change: (min + max) / 2, within: ((max - min) / 2) * (flows ? 1.5 : 1) + (flows && max > min ? 2 : 0) }
   })
+}
+
+/** 動かす順。パイプとドラムは、ほかのブロックの前にも後にも入る */
+function orderOf(world: GtWorld, pick: (n: number) => number): (GtWorld['devices'][number] | GtWorld['pipes'][number])[] {
+  const order: ReturnType<typeof orderOf> = world.devices.filter((d) => !(d instanceof Drum))
+  for (const x of [...world.devices.filter((d) => d instanceof Drum), ...world.pipes]) order.splice(pick(order.length + 1), 0, x)
+  return order
+}
+
+/** 種で決まる乱数（液体のパイプの配る順） */
+function pickFrom(start: number): (n: number) => number {
+  let seed = Math.imul(start, 0x9e3779b9)
+  return (n) => {
+    seed = (seed + 0x6d2b79f5) | 0
+    const a = Math.imul(seed ^ (seed >>> 15), seed | 1)
+    const b = a ^ (a + Math.imul(a ^ (a >>> 7), a | 61))
+    return (((b ^ (b >>> 14)) >>> 0) / 4_294_967_296) * n | 0
+  }
 }
 
 function checksFrom(r: GtRig, book: RecipeBook, snapshots: readonly number[], clock: number): GtCheck[] {
   const bp = r.fixture.toBlueprint()
-  const { world, devices, cables } = setUpGt({ bp, book, log: new AssumptionLog(), loads: new Map(), clock })
+  const { world, devices, cables, pipes } = setUpGt({ bp, book, log: new AssumptionLog(), loads: new Map(), clock, pick: pickFrom(clock + 1) })
+  const order = orderOf(world, pickFrom(-clock - 1))
   // 中の物に合うレシピがいくつもあると、ゲームがどれを使うか決められない
   if (devices.some((d) => (d.job?.others ?? 0) > 0)) return []
   for (const d of devices) if (d.device instanceof Machine) d.device.runsLeft = Math.min(d.device.runsLeft, runsOf(d, bp, book))
@@ -145,14 +177,26 @@ function checksFrom(r: GtRig, book: RecipeBook, snapshots: readonly number[], cl
     device.wait += lag
     device.temperature = Math.min(hottest, device.temperature + Math.floor(((clock % heating) + lag) / heating))
   }
-  const cells = devices.flatMap((d) => cellsOf(d, bp))
+  // 壊れるパイプでなくなる量は、乱数で変わる
+  const cells = devices.flatMap((d) => (r.breaks && d.block.kind === 'drum' ? [] : cellsOf(d, bp)))
   for (const c of cables.values()) {
     if (r.early) cells.push({ name: `（${c.pos.join(', ')}）の温度`, pos: c.pos, path: 'temperature', read: () => c.temperature, gone: () => c.state === 'burnt' })
+  }
+  for (const p of pipes.values()) {
+    const terms = p.channels.map((_, i) => ({ pos: p.pos, path: `Fluids[${i}].Amount` }))
+    if (!r.breaks) cells.push({ name: `（${p.pos.join(', ')}）のパイプの中`, pos: p.pos, path: '', terms, read: () => p.channels.reduce((n, c) => n + c.amount, 0), gone: () => false })
+  }
+  // 液体を使うものも作るものもなければ、合計は変わらない
+  const closed = !r.breaks && cells.length > 1 && devices.every((d) => d.device instanceof Drum)
+  if (closed) {
+    const all = cells.slice()
+    const total = all.reduce((n, c) => n + c.read(), 0)
+    cells.push({ name: '液体の合計', pos: [0, 0, 0], path: '', terms: all.flatMap((c) => c.terms ?? [{ pos: c.pos, path: c.path }]), read: () => total, gone: () => false })
   }
   const checks: GtCheck[] = []
   let now = 1
   if (r.average !== undefined) {
-    for (; now < r.average; now++) world.tick()
+    for (; now < r.average; now++) world.tick(order)
     const sifters = devices.filter((d) => d.device instanceof Machine)
     const recipe = sifters[0]!.job!.recipe!
     const runs = sifters.reduce((n, d) => n + (d.device as Machine).finished, 0)
@@ -164,10 +208,10 @@ function checksFrom(r: GtRig, book: RecipeBook, snapshots: readonly number[], cl
     })
   }
   snapshots.forEach((tick, at) => {
-    for (; now < tick; now++) world.tick()
+    for (; now < tick; now++) world.tick(order)
     // 被覆が溶ける tick は決まっていない。熱くなったあとは、終わりの形だけを比べる
     const unsure = [...cables.values()].some((c) => c.melting > 0)
-    if (!unsure) for (const c of cells) checks.push({ name: `${tick} tick の${c.name}`, terms: [{ k: 1, pos: c.pos, path: c.path }], to: at, change: c.gone() ? 0 : c.read(), within: 0 })
+    if (!unsure) for (const c of cells) checks.push({ name: `${tick} tick の${c.name}`, terms: (c.terms ?? [{ pos: c.pos, path: c.path }]).map((t) => ({ k: 1, ...t })), to: at, change: c.gone() ? 0 : c.read(), within: 0 })
     for (const d of devices) {
       if (!(d.device instanceof Machine) || !d.job?.recipe || (d.block.kind !== 'machine' && d.block.kind !== 'steam')) continue
       // 量の同じ物のどちらが出るかは、ゲームの起動ごとに変わりうる
@@ -182,7 +226,8 @@ function checksFrom(r: GtRig, book: RecipeBook, snapshots: readonly number[], cl
     }
   })
   const end = snapshots.length - 1
-  for (const d of devices) if (r.breaks && d.block.kind !== 'creative') checks.push({ block: d.device.exploded === null ? bp.get(d.pos)!.id.toString() : 'minecraft:air', at: end, pos: d.pos })
+  for (const d of devices) if (r.breaks && d.block.kind !== 'creative' && d.block.kind !== 'drum') checks.push({ block: d.device.exploded === null ? bp.get(d.pos)!.id.toString() : 'minecraft:air', at: end, pos: d.pos })
+  if (r.breaks) for (const p of pipes.values()) checks.push({ block: p.broken ? 'minecraft:air' : bp.get(p.pos)!.id.toString(), at: end, pos: p.pos })
   for (const c of cables.values()) if (c.state !== 'whole') checks.push({ block: c.state === 'burnt' ? 'minecraft:air' : bp.get(c.pos)!.id.toString().replace('_cable', '_wire'), at: end, pos: c.pos })
   return checks
 }
