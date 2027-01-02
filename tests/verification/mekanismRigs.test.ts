@@ -10,9 +10,9 @@ import { uncalculatedReason } from '../../src/calc/uncalculated'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import { mkCatalog } from '../fixtures/mekanism/mkBuild'
-import { faceRigs, flowRigs, generatorRigs, machineRigs, otherRigs, plantRigs, randomRigs, recipeRigs, TEST_BOOK, TEST_RECIPES, type MkRig } from '../fixtures/mekanism/mkRigs'
+import { faceRigs, flowRigs, fluxRigs, generatorRigs, machineRigs, otherRigs, plantRigs, randomRigs, recipeRigs, TEST_BOOK, TEST_RECIPES, type MkRig } from '../fixtures/mekanism/mkRigs'
 import type { CatalogBlock } from './createBlockCatalog'
-import { COMMANDS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
+import { COMMANDS, FAST_SNAPSHOTS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
 import { PLAIN } from './modBlockReasons'
 import { savedStateRigs } from './modStates'
 import { NodeFileSource } from './nodeFileSource'
@@ -20,7 +20,7 @@ import { NodeFileSource } from './nodeFileSource'
 const OUT = process.env.MINECIRCUIT_MEKANISM_OUT ?? ''
 const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
 const BLOCKS = { ...mkCatalog('mekanism'), ...mkCatalog('mekanismgenerators') } as Record<string, CatalogBlock>
-const rules = (): MkRig[] => [...machineRigs(), ...faceRigs(), ...flowRigs(), ...generatorRigs()]
+const rules = (): MkRig[] => [...machineRigs(), ...fluxRigs(), ...faceRigs(), ...flowRigs(), ...generatorRigs()]
 
 /** 溶岩に浸かった熱の発電機。溶岩が隣へ流れて、隣の溶岩の数が変わる。囲んだもの（heat-logged）で比べる */
 const flows = (r: MkRig): boolean => r.fixture.sortedBlocks().some(({ state }) => state.id.path === 'heat_generator' && state.properties.fluid_logged === 'lava')
@@ -58,15 +58,16 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
     const full = await pack.recipeBook()
     const changed = { hasNamespace: () => true, config: (path: string) => Promise.resolve(Object.entries(CHANGED).find(([f]) => mkConfigPath(f as 'general') === path)?.[1] ?? null) }
     const changeable = (r: MkRig): boolean => !/^(gas-|out-rate|up-.*factory)/.test(r.id)
-    const sets: readonly (readonly [string, readonly MkRig[], Parameters<typeof loadMkValues>[0]])[] = [
+    const sets: readonly (readonly [string, readonly MkRig[], Parameters<typeof loadMkValues>[0], (readonly number[])?])[] = [
       ['rules', rules(), pack],
+      ['fast', fluxRigs().filter((r) => !r.id.startsWith('flux-dry')), pack, FAST_SNAPSHOTS],
       ['random', randomRigs(200), pack],
       ['states', savedStateRigs([...rules(), ...otherRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
       ['recipes', recipeRigs(full), pack],
       ['plants', plantRigs(), pack],
       ['changed', rules().filter(changeable), changed],
     ]
-    for (const [name, rigs, config] of sets) {
+    for (const [name, rigs, config, snapshots = SNAPSHOTS] of sets) {
       const values = await loadMkValues(config)
       const dir = join(OUT, name)
       rmSync(dir, { recursive: true, force: true })
@@ -75,9 +76,9 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
       const rows = []
       for (const r of rigs) {
         writeFileSync(join(dir, `${r.id}.nbt`), await r.fixture.toNbtBytes())
-        rows.push({ id: r.id, rules: r.rules, size: r.fixture.toBlueprint().size, checks: mekanismChecks(r, values, name === 'recipes' ? full : TEST_BOOK) })
+        rows.push({ id: r.id, rules: r.rules, size: r.fixture.toBlueprint().size, checks: mekanismChecks(r, values, name === 'recipes' ? full : TEST_BOOK, snapshots) })
       }
-      writeFileSync(join(dir, 'expected.json'), JSON.stringify({ rigs: rows, snapshots: SNAPSHOTS, recipe: name === 'recipes' ? [] : TEST_RECIPES, commands: COMMANDS, y: RIG_HEIGHT }), 'utf8')
+      writeFileSync(join(dir, 'expected.json'), JSON.stringify({ rigs: rows, snapshots, recipe: name === 'recipes' ? [] : TEST_RECIPES, commands: COMMANDS, y: RIG_HEIGHT }), 'utf8')
       console.log(name, rigs.length, rows.reduce((n, r) => n + r.checks.length, 0))
     }
   })

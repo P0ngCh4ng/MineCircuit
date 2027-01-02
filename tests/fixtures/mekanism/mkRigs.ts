@@ -2,11 +2,13 @@
 import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../../src/domain/direction'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import { CUBES, FACTORY_PROCESSES, OTHER_MACHINES, PROCESS_MACHINES, PROCESSES, SIDES, TIERS, type Process, type Side } from '../../../src/calc/mekanism/mkBlocks'
+import { FLUX_MACHINES } from '../../../src/calc/mekanism/mkFluxMachines'
 import { gameRecipeOrder } from '../../../src/calc/recipeOrder'
 import { readRecipe, type ProcessingRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
 import type { MkCheck } from '../../verification/mekanismExpected'
 import type { BlueprintFixture } from '../blueprintFixture'
-import { MkBuild, NONE, PULL, PUSH, type MkItem, type MkOptions } from './mkBuild'
+import { nbt } from '../../../src/domain/nbt'
+import { MkBuild, NONE, PULL, PUSH, type MkItem, type MkOptions, type MkTank } from './mkBuild'
 
 export interface MkRig {
   readonly id: string
@@ -48,6 +50,28 @@ export const TEST_RECIPES = [
   test('combine_other', 'mekanism:combining', { mainInput: item(A), extraInput: item(C, 3), output: out('diamond') }),
   test('saw', 'mekanism:sawing', { input: item(A), mainOutput: out('coal'), secondaryOutput: out('diamond'), secondaryChance: 1 }),
   test('saw_plain', 'mekanism:sawing', { input: item(B), mainOutput: out('emerald', 2) }),
+  // 気体・液体の機械。Mekanism のレシピと材料が重ならない
+  test('separate', 'mekanism:separating', { input: { amount: 1, fluid: 'minecraft:lava' }, leftGasOutput: { amount: 2, gas: 'mekanism:hydrogen' }, rightGasOutput: { amount: 1, gas: 'mekanism:oxygen' }, energyMultiplier: 1.5 }),
+  test('mix_gas', 'mekanism:chemical_infusing', { leftInput: { amount: 2, gas: 'mekanism:hydrogen' }, rightInput: { amount: 1, gas: 'mekanism:sodium' }, output: { amount: 3, gas: 'mekanism:ethene' } }),
+  test('wash', 'mekanism:washing', { fluidInput: { amount: 2, fluid: 'minecraft:lava' }, slurryInput: { amount: 1, slurry: 'mekanism:dirty_iron' }, output: { amount: 2, slurry: 'mekanism:clean_tin' } }),
+  test('rotary', 'mekanism:rotary', { fluidInput: { amount: 2, fluid: 'minecraft:lava' }, gasOutput: { amount: 3, gas: 'mekanism:antimatter' }, gasInput: { amount: 3, gas: 'mekanism:antimatter' }, fluidOutput: { amount: 2, fluid: 'minecraft:lava' } }),
+  test('centrifuge', 'mekanism:centrifuging', { input: { amount: 2, gas: 'mekanism:hydrogen' }, output: { amount: 1, gas: 'mekanism:oxygen' } }),
+  test('activate', 'mekanism:activating', { input: { amount: 2, gas: 'mekanism:hydrogen' }, output: { amount: 1, gas: 'mekanism:oxygen' } }),
+  test('mix_color', 'mekanism:pigment_mixing', { leftInput: { amount: 2, pigment: 'mekanism:brown' }, rightInput: { amount: 1, pigment: 'mekanism:cyan' }, output: { amount: 3, pigment: 'mekanism:lime' } }),
+  test('oxidize', 'mekanism:oxidizing', { input: item(A, 2), output: { amount: 100, gas: 'mekanism:hydrogen' } }),
+  test('extract', 'mekanism:pigment_extracting', { input: item(A), output: { amount: 200, pigment: 'mekanism:red' } }),
+  test('dissolve', 'mekanism:dissolution', { itemInput: item(A, 2), gasInput: { amount: 1, gas: 'mekanism:oxygen' }, output: { amount: 500, chemicalType: 'slurry', slurry: 'mekanism:dirty_iron' } }),
+  test('dissolve_gas', 'mekanism:dissolution', { itemInput: item(B), gasInput: { amount: 2, gas: 'mekanism:hydrogen' }, output: { amount: 700, chemicalType: 'gas', gas: 'mekanism:chlorine' } }),
+  test('crystal_gas', 'mekanism:crystallizing', { chemicalType: 'gas', input: { amount: 50, gas: 'mekanism:hydrogen' }, output: out('coal', 2) }),
+  test('crystal_slurry', 'mekanism:crystallizing', { chemicalType: 'slurry', input: { amount: 100, slurry: 'mekanism:dirty_iron' }, output: out('diamond') }),
+  test('crystal_color', 'mekanism:crystallizing', { chemicalType: 'pigment', input: { amount: 30, pigment: 'mekanism:red' }, output: out('emerald') }),
+  test('crystal_infuse', 'mekanism:crystallizing', { chemicalType: 'infuse_type', input: { amount: 20, infuse_type: 'mekanism:redstone' }, output: out('lapis_lazuli') }),
+  test('paint', 'mekanism:painting', { itemInput: item(A), chemicalInput: { amount: 40, pigment: 'mekanism:red' }, output: out('coal') }),
+  test('paint_except', 'mekanism:painting', { itemInput: { ingredient: { type: 'forge:difference', base: [{ item: B }, { item: C }], subtracted: { item: C } } }, chemicalInput: { amount: 40, pigment: 'mekanism:red' }, output: out('diamond') }),
+  test('react', 'mekanism:reaction', { itemInput: item(A, 2), fluidInput: { amount: 20, fluid: 'minecraft:lava' }, gasInput: { amount: 10, gas: 'mekanism:hydrogen' }, duration: 40, energyRequired: 60, itemOutput: out('coal', 2), gasOutput: { amount: 30, gas: 'mekanism:oxygen' } }),
+  test('react_gas', 'mekanism:reaction', { itemInput: item(B), fluidInput: { amount: 20, fluid: 'minecraft:lava' }, gasInput: { amount: 10, gas: 'mekanism:hydrogen' }, duration: 70, gasOutput: { amount: 30, gas: 'mekanism:oxygen' } }),
+  test('react_item', 'mekanism:reaction', { itemInput: item(C), fluidInput: { amount: 20, fluid: 'minecraft:lava' }, gasInput: { amount: 10, gas: 'mekanism:hydrogen' }, duration: 30, itemOutput: out('emerald') }),
+  test('nucleo', 'mekanism:nucleosynthesizing', { itemInput: item(A), gasInput: { amount: 4, gas: 'mekanism:hydrogen' }, output: out('coal'), duration: 50 }),
   test('to_oxygen', 'mekanism:gas_conversion', { input: item(CONV), output: { gas: 'mekanism:oxygen', amount: 150 } }),
   test('to_acid', 'mekanism:gas_conversion', { input: item(ACID), output: { gas: 'mekanism:hydrogen_chloride', amount: 150 } }),
   test('to_redstone', 'mekanism:infusion_conversion', { input: item(CONV, 2), output: { infuse_type: 'mekanism:redstone', amount: 30 } }),
@@ -153,6 +177,109 @@ export function machineRigs(): MkRig[] {
   return rigs
 }
 
+/** 気体・液体の機械が動く中身 */
+const LAVA_IN = (n: number): MkTank => ['fluid', 0, 'minecraft:lava', n]
+const gasIn = (i: number, id: string, n = 10_000): MkTank => ['gas', i, `mekanism:${id}`, n]
+const FLUX_READY: Readonly<Record<string, MkOptions>> = {
+  electrolytic_separator: { tanks: [LAVA_IN(24_000)] },
+  chemical_infuser: { tanks: [gasIn(0, 'hydrogen'), gasIn(1, 'sodium')] },
+  chemical_washer: { tanks: [LAVA_IN(10_000), ['slurry', 0, 'mekanism:dirty_iron', 10_000]] },
+  rotary_condensentrator: { tanks: [LAVA_IN(10_000)], data: { mode: nbt.byte(1) } },
+  isotopic_centrifuge: { tanks: [gasIn(0, 'hydrogen')] },
+  pigment_mixer: { tanks: [['pigment', 0, 'mekanism:brown', 1000], ['pigment', 1, 'mekanism:cyan', 1000]] },
+  solar_neutron_activator: { tanks: [gasIn(0, 'hydrogen')] },
+  chemical_oxidizer: { items: { 0: [A, 64] } },
+  pigment_extractor: { items: { 0: [A, 64] } },
+  chemical_dissolution_chamber: { items: { 1: [A, 64] }, tanks: [gasIn(0, 'oxygen')] },
+  chemical_crystallizer: { tanks: [['slurry', 0, 'mekanism:dirty_iron', 10_000]] },
+  painting_machine: { items: { 1: [A, 64] }, tanks: [['pigment', 0, 'mekanism:red', 10_000]] },
+  pressurized_reaction_chamber: { items: { 0: [A, 64] }, tanks: [LAVA_IN(10_000), gasIn(0, 'hydrogen')] },
+  antiprotonic_nucleosynthesizer: { items: { 1: [A, 64] }, tanks: [gasIn(0, 'hydrogen')] },
+}
+
+/** 気体・液体を使う機械 */
+export function fluxRigs(): MkRig[] {
+  const rigs: MkRig[] = []
+  const add = (name: string, rules: readonly string[], id: string, o: MkOptions = {}, f: (b: MkBuild) => void = () => {}): void =>
+    void rigs.push(rig(`flux-${name}`, rules, (b) => {
+      source(b, [0, 0, 0], 'east').device([1, 0, 0], id, { ...FLUX_READY[id], ...o })
+      f(b)
+    }))
+  for (const [id, m] of Object.entries(FLUX_MACHINES)) {
+    add(`run-${id}`, ['MK-FLUX-TANKS', 'MK-FLUX-SPEED', 'MK-FLUX-POWER', 'MK-FLUX-PICK'], id)
+    if (m.upgrades.length === 0) continue
+    const sets = [{ speed: 1 }, { speed: 4 }, { speed: 8 }, { speed: 8, energy: 8 }, { speed: 3, energy: 5 }, { energy: 8 }, ...(m.perTick ? [{ gas: 8 }, { speed: 4, gas: 4 }] : [])]
+    sets.forEach((upgrades, i) => add(`up-${id}-${i}`, ['MK-FLUX-SPEED', 'MK-FLUX-POWER', 'MK-UPGRADE'], id, { upgrades }))
+    for (const control of [1, 2]) add(`redstone-${id}-${control}`, ['MK-REDSTONE'], id, { control })
+  }
+  const pick = (name: string, id: string, o: MkOptions): void => add(name, ['MK-FLUX-PICK'], id, o)
+  const room = (name: string, id: string, o: MkOptions): void => add(name, ['MK-FLUX-ROOM'], id, o)
+  const more = (id: string, ...tanks: MkTank[]): MkOptions => ({ tanks: [...(FLUX_READY[id]!.tanks ?? []), ...tanks] })
+  // 左右を入れ替える
+  pick('swap-infuser', 'chemical_infuser', { tanks: [gasIn(0, 'sodium'), gasIn(1, 'hydrogen')] })
+  pick('swap-mixer', 'pigment_mixer', { tanks: [['pigment', 0, 'mekanism:cyan', 1000], ['pigment', 1, 'mekanism:brown', 1000]] })
+  pick('one-infuser', 'chemical_infuser', { tanks: [gasIn(0, 'hydrogen')] })
+  pick('same-infuser', 'chemical_infuser', { tanks: [gasIn(0, 'hydrogen'), gasIn(1, 'hydrogen')] })
+  pick('few-infuser', 'chemical_infuser', { tanks: [gasIn(0, 'hydrogen', 1), gasIn(1, 'sodium')] })
+  pick('wrong-separator', 'electrolytic_separator', { tanks: [['fluid', 0, 'minecraft:milk', 5000]] })
+  pick('wrong-wash', 'chemical_washer', { tanks: [LAVA_IN(10_000), ['slurry', 0, 'mekanism:clean_gold', 5000]] })
+  pick('no-fluid-wash', 'chemical_washer', { tanks: [['slurry', 0, 'mekanism:dirty_iron', 5000]] })
+  pick('few-centrifuge', 'isotopic_centrifuge', { tanks: [gasIn(0, 'hydrogen', 1)] })
+  for (const mode of [0, 1]) {
+    pick(`rotary-fluid-${mode}`, 'rotary_condensentrator', { data: { mode: nbt.byte(mode) } })
+    pick(`rotary-gas-${mode}`, 'rotary_condensentrator', { tanks: [gasIn(0, 'antimatter', 9000)], data: { mode: nbt.byte(mode) } })
+  }
+  pick('crystal-gas', 'chemical_crystallizer', { tanks: [gasIn(0, 'hydrogen')] })
+  pick('crystal-color', 'chemical_crystallizer', { tanks: [['pigment', 0, 'mekanism:red', 9000]] })
+  pick('crystal-infuse', 'chemical_crystallizer', { tanks: [['infusion', 0, 'mekanism:redstone', 9000]] })
+  pick('crystal-few', 'chemical_crystallizer', { tanks: [gasIn(0, 'hydrogen', 49)] })
+  pick('crystal-wrong', 'chemical_crystallizer', { tanks: [gasIn(0, 'chlorine')] })
+  pick('oxidizer-few', 'chemical_oxidizer', { items: { 0: [A, 1] } })
+  pick('oxidizer-wrong', 'chemical_oxidizer', { items: { 0: [D, 9] } })
+  pick('dissolve-gas', 'chemical_dissolution_chamber', { items: { 1: [B, 9] }, tanks: [gasIn(0, 'hydrogen')] })
+  pick('dissolve-none', 'chemical_dissolution_chamber', { tanks: [] })
+  pick('dissolve-wrong', 'chemical_dissolution_chamber', { tanks: [gasIn(0, 'hydrogen')] })
+  add('dissolve-item', ['MK-CHEMICAL'], 'chemical_dissolution_chamber', { items: { 0: [CONV, 20], 1: [A, 64] }, tanks: [] })
+  pick('paint-except', 'painting_machine', { items: { 1: [B, 9] } })
+  pick('paint-excepted', 'painting_machine', { items: { 1: [C, 9] } })
+  pick('paint-few', 'painting_machine', { tanks: [['pigment', 0, 'mekanism:red', 39]] })
+  pick('react-gas', 'pressurized_reaction_chamber', { items: { 0: [B, 9] } })
+  pick('react-item', 'pressurized_reaction_chamber', { items: { 0: [C, 20] } })
+  pick('react-few', 'pressurized_reaction_chamber', { items: { 0: [A, 1] } })
+  pick('react-no-gas', 'pressurized_reaction_chamber', { tanks: [LAVA_IN(10_000)] })
+  pick('nucleo-few', 'antiprotonic_nucleosynthesizer', { tanks: [gasIn(0, 'hydrogen', 3)] })
+  // 出口
+  room('separator-left', 'electrolytic_separator', more('electrolytic_separator', gasIn(0, 'hydrogen', 2399)))
+  room('separator-right', 'electrolytic_separator', more('electrolytic_separator', gasIn(1, 'oxygen', 2400)))
+  room('separator-other', 'electrolytic_separator', more('electrolytic_separator', gasIn(0, 'chlorine', 5)))
+  const dump = (left: number, right: number): MkOptions => ({ data: { dumpLeft: nbt.int(left), dumpRight: nbt.int(right) } })
+  for (const [l, r] of [[1, 0], [0, 1], [2, 0], [0, 2], [2, 2], [1, 2]] as const) {
+    add(`dump-${l}-${r}`, ['MK-FLUX-DUMP'], 'electrolytic_separator', { ...more('electrolytic_separator', gasIn(0, 'hydrogen', 2399), gasIn(1, 'oxygen', 2400)), ...dump(l, r) })
+  }
+  add('dump-both-excess', ['MK-FLUX-DUMP'], 'electrolytic_separator', { ...more('electrolytic_separator', gasIn(0, 'hydrogen', 2160), gasIn(1, 'oxygen', 2160)), ...dump(1, 1) })
+  for (const speed of [6, 8]) add(`dump-fast-${speed}`, ['MK-FLUX-DUMP', 'MK-FLUX-POWER'], 'electrolytic_separator', { ...FLUX_READY.electrolytic_separator, ...dump(2, 2), upgrades: { speed } })
+  room('infuser-full', 'chemical_infuser', more('chemical_infuser', gasIn(2, 'ethene', 9998)))
+  room('infuser-other', 'chemical_infuser', more('chemical_infuser', gasIn(2, 'oxygen', 1)))
+  room('infuser-same', 'chemical_infuser', more('chemical_infuser', gasIn(2, 'ethene', 500)))
+  room('rotary-full', 'rotary_condensentrator', { ...more('rotary_condensentrator', gasIn(0, 'antimatter', 9998)), data: { mode: nbt.byte(1) } })
+  room('dissolve-other', 'chemical_dissolution_chamber', more('chemical_dissolution_chamber', gasIn(1, 'chlorine', 1)))
+  room('dissolve-full', 'chemical_dissolution_chamber', more('chemical_dissolution_chamber', ['slurry', 0, 'mekanism:dirty_iron', 9501]))
+  room('dissolve-room', 'chemical_dissolution_chamber', more('chemical_dissolution_chamber', ['slurry', 0, 'mekanism:dirty_iron', 100]))
+  room('crystal-full', 'chemical_crystallizer', { items: { 1: ['minecraft:diamond', 64] } })
+  room('react-item-full', 'pressurized_reaction_chamber', { items: { 0: [A, 64], 1: ['minecraft:coal', 63] } })
+  room('react-gas-full', 'pressurized_reaction_chamber', more('pressurized_reaction_chamber', gasIn(1, 'oxygen', 9971)))
+  // 太陽の光で動く機械
+  const roof = (id: string, y: number): ((b: MkBuild) => void) => (b) => void b.block([1, y, 0], id)
+  add('sun-roof', ['MK-FLUX-SUN'], 'solar_neutron_activator', {}, roof('minecraft:stone', 3))
+  add('sun-glass', ['MK-FLUX-SUN'], 'solar_neutron_activator', {}, roof('minecraft:glass', 3))
+  for (const control of [1, 2]) add(`sun-redstone-${control}`, ['MK-FLUX-SUN', 'MK-REDSTONE'], 'solar_neutron_activator', { control })
+  // たくさん電気をためた合成機
+  rigs.push(rig('flux-charged', ['MK-FLUX-CHARGE'], (b) => b.device([0, 0, 0], 'antiprotonic_nucleosynthesizer', { ...FLUX_READY.antiprotonic_nucleosynthesizer, energy: 1e9 })))
+  // 電気が来ない
+  for (const id of ['chemical_washer', 'chemical_oxidizer']) rigs.push(rig(`flux-dry-${id}`, ['MK-FLUX-POWER'], (b) => b.device([0, 0, 0], id, FLUX_READY[id])))
+  return rigs
+}
+
 /** 電気を受ける面。機械の向きと、つなぐ面を全部変える */
 export function faceRigs(): MkRig[] {
   const rigs: MkRig[] = []
@@ -172,7 +299,7 @@ export function faceRigs(): MkRig[] {
 /** 使う量だけを出す機械。受ける面は、電気が入ったかで比べる */
 export function otherRigs(): MkRig[] {
   const rigs: MkRig[] = []
-  for (const id of Object.keys(OTHER_MACHINES)) {
+  for (const id of [...Object.keys(OTHER_MACHINES), ...Object.entries(FLUX_MACHINES).flatMap(([k, m]) => (m.power ? [k] : []))]) {
     // 採掘機は 3 × 2 × 3。口は外枠の外側にある
     const far = id === 'digital_miner' ? 2 : 1
     for (const d of DIRECTIONS) {

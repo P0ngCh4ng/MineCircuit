@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { DIRECTIONS, type Direction } from '../../../src/domain/direction'
 import { nbt, type NbtTag } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
+import type { Substance } from '../../../src/io/modpack/recipes'
 import { GENERATORS, SIDES, UPGRADE_IDS, type Side, type UpgradeName } from '../../../src/calc/mekanism/mkBlocks'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 
@@ -11,6 +12,16 @@ import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 const DATA_VERSION = 3465
 
 export type MkItem = readonly [id: string, count?: number]
+
+export type MkTank = readonly [kind: Substance, index: number, id: string, amount: number]
+/** 種類 → 生データの並び・名前・量の項目 */
+export const TANK_KEYS: Readonly<Record<Substance, readonly [list: string, name: string, amount: string]>> = {
+  fluid: ['FluidTanks', 'FluidName', 'Amount'],
+  gas: ['GasTanks', 'gasName', 'amount'],
+  infusion: ['InfusionTanks', 'infuseTypeName', 'amount'],
+  pigment: ['PigmentTanks', 'pigmentName', 'amount'],
+  slurry: ['SlurryTanks', 'slurryName', 'amount'],
+}
 
 export interface MkOptions {
   readonly facing?: Direction
@@ -21,6 +32,8 @@ export interface MkOptions {
   readonly gas?: readonly [id: string, amount: number]
   readonly infusion?: readonly [id: string, amount: number]
   readonly fluid?: readonly [id: string, amount: number]
+  /** 番号の付いた入れ物の中身。gas・infusion・fluid の代わりに書く */
+  readonly tanks?: readonly MkTank[]
   /** 面 → 電気の種類の番号（0 なし、1 受ける、4 出す、7 両方、8 枠） */
   readonly sides?: Readonly<Partial<Record<Side, number>>>
   /** 電気の自動の搬出 */
@@ -69,6 +82,12 @@ export class MkBuild {
         ...(o.gas ? { GasTanks: one('Tank', nbt.compound({ gasName: nbt.string(o.gas[0]), amount: nbt.long(BigInt(o.gas[1])) })) } : {}),
         ...(o.infusion ? { InfusionTanks: one('Tank', nbt.compound({ infuseTypeName: nbt.string(o.infusion[0]), amount: nbt.long(BigInt(o.infusion[1])) })) } : {}),
         ...(o.fluid ? { FluidTanks: one('Tank', nbt.compound({ FluidName: nbt.string(o.fluid[0]), Amount: nbt.int(o.fluid[1]) })) } : {}),
+        ...Object.fromEntries((Object.keys(TANK_KEYS) as Substance[]).flatMap((kind) => {
+          const [list, name, amount] = TANK_KEYS[kind]
+          const tanks = (o.tanks ?? []).filter((t) => t[0] === kind)
+          const tag = (n: number): NbtTag => (kind === 'fluid' ? nbt.int(n) : nbt.long(BigInt(n)))
+          return tanks.length === 0 ? [] : [[list, nbt.list('compound', tanks.map(([, i, id, n]) => nbt.compound({ Tank: nbt.byte(i), stored: nbt.compound({ [name]: nbt.string(id), [amount]: tag(n) }) })))] as const]
+        })),
         ...(o.sides || o.ejects !== undefined
           ? {
               componentConfig: nbt.compound({
