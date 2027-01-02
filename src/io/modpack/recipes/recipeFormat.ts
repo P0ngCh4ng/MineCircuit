@@ -96,7 +96,7 @@ export interface ProcessingRecipe {
   readonly wrapper?: Readonly<Record<string, unknown>>
   /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
   readonly otherwise?: ProcessingRecipe
-  /** レシピの JSON の文字。素材をまとめる Mod（Almost Unified）のある Modpack を読むあいだだけ持つ */
+  /** レシピの JSON の文字。素材をまとめる Mod（Almost Unified）か、`recipe.json` を使うスクリプトのある Modpack を読むあいだだけ持つ */
   readonly source?: string
 }
 

@@ -348,8 +348,11 @@ export interface UnifyRecipesInput {
   readonly unregistered: readonly OtherRecipe[]
 }
 
-/** まとめたあとのレシピ（AU-RECIPES・AU-DUPLICATE）。JSON を持たないレシピ（スクリプトなどが作ったもの）は、そのまま返す */
-export function unifyRecipes({ unify, duplicates }: UnifyInput, r: Replacements, input: UnifyRecipesInput): { recipes: ProcessingRecipe[]; otherRecipes: OtherRecipe[] } {
+/**
+ * まとめたあとのレシピ（AU-RECIPES・AU-DUPLICATE）。JSON を持たないレシピ（スクリプトなどが作ったもの）は、そのまま返す。
+ * keepSource なら、置き換えたあとの JSON の文字を残す（スクリプトの `recipe.json`。TP-KJS-FOR-EACH）
+ */
+export function unifyRecipes({ unify, duplicates }: UnifyInput, r: Replacements, input: UnifyRecipesInput, keepSource = false): { recipes: ProcessingRecipe[]; otherRecipes: OtherRecipe[] } {
   const ignoredId = patterns(unify.ignoredRecipes)
   const ignoredType = patterns(unify.ignoredRecipeTypes)
   const comparedOut = { id: patterns(duplicates?.ignoredRecipes), type: patterns(duplicates?.ignoredRecipeTypes) }
@@ -385,6 +388,7 @@ export function unifyRecipes({ unify, duplicates }: UnifyInput, r: Replacements,
     const { conditions, wrapper, otherwise } = recipe
     return {
       ...(read ?? rest),
+      ...(keepSource && source !== undefined ? { source: changed ?? source } : {}),
       ...(conditions ? { conditions } : {}),
       ...(wrapper ? { wrapper } : {}),
       ...(otherwise ? { otherwise: unifyOne(otherwise) } : {}),

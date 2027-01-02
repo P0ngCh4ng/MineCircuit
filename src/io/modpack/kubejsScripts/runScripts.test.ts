@@ -675,6 +675,71 @@ describe('runKubeJsScripts（1.19 からの書き方）', () => {
     expect(out.summary.unsupported).toEqual([{ name: 'getObjectIds で登録にあるか分からない ID', count: 2 }])
   })
 
+  describe('[TP-KJS-FOR-EACH] 読み方の表にある種類のレシピの JSON を、スクリプトが変える', () => {
+    const chamber = (id: string, fluid: string) =>
+      readRecipe(
+        id,
+        {
+          type: 'industrialforegoing:dissolution_chamber',
+          input: [{ item: 'x:ore' }],
+          inputFluid: `{Amount:100,FluidName:"${fluid}"}`,
+          output: { item: 'x:gem', count: 1 },
+          processingTime: 50,
+        },
+        true,
+      )!
+    const recipes = [chamber('x:latex', 'x:latex'), chamber('x:water', 'minecraft:water')]
+    const edit = (body: string, kubejs = '2001.6.5', after = '') =>
+      run(
+        { 'json.js': `ServerEvents.recipes(event => { event.forEachRecipe({ type: 'industrialforegoing:dissolution_chamber' }, recipe => { ${body} }); ${after} })` },
+        { recipes, modVersions: { kubejs } },
+      )
+    const swap = `
+      const fluid = recipe.json.get('inputFluid').asString
+      if (fluid.includes('x:latex')) {
+        recipe.json.remove('inputFluid')
+        recipe.json.addProperty('inputFluid', fluid.replace('x:latex', 'y:plastic'))
+      }`
+
+    it('2001 では、変えた JSON からレシピを作る。結果に JSON の文字は残さない', () => {
+      const out = edit(swap)
+      expect(out.summary.errors).toEqual([])
+      expect(out.summary.unsupported).toEqual([])
+      expect(byId(out, 'x:latex')?.fluids).toEqual(['y:plastic'])
+      expect(byId(out, 'x:water')?.fluids).toEqual(['minecraft:water'])
+      expect(out.recipes.some((r) => r.source !== undefined)).toBe(false)
+    })
+
+    it('2001 では、読めない JSON にすると、レシピがなくなる', () => {
+      const out = edit("recipe.json.remove('inputFluid')", '2001.6.5', "event.custom({ type: 'create:milling', ingredients: [], results: [] }).id('n:' + event.countRecipes({}))")
+      expect(out.recipes.map((r) => r.id)).toEqual(['n:0'])
+    })
+
+    it('ほかの版では、読めるが、変えたことは数えるだけにする', () => {
+      const out = edit(swap, '1902.6.2')
+      expect(byId(out, 'x:latex')?.fluids).toEqual(['x:latex'])
+      expect(out.summary.unsupported).toEqual([{ name: 'recipe.json の書き換え', count: 1 }])
+    })
+
+    it('ほかの関数で変えたあとと、JSON を持たないレシピは、再現しないものとして数える', () => {
+      const out = run(
+        {
+          'json.js': `ServerEvents.recipes(event => {
+            const [view] = event.findRecipes({ id: 'x:latex' })
+            view.json.get('inputFluid')
+            event.replaceInput({}, 'x:ore', 'x:dust')
+            view.json
+            event.forEachRecipe({ id: 'x:water' }, r => { r.json })
+            event.forEachRecipe({ id: 'x:bare' }, r => { r.json })
+          })`,
+        },
+        { recipes: [...recipes, { ...recipes[0]!, id: 'x:bare', source: undefined }], modVersions: { kubejs: '2001.6.5' } },
+      )
+      expect(byId(out, 'x:latex')?.items).toEqual(['x:dust'])
+      expect(out.summary.unsupported).toEqual([{ name: 'レシピの json', count: 3 }])
+    })
+  })
+
   it('[TP-KJS-FOR-EACH][TP-KJS-FILTERS] 読み方の表にない種類のレシピも、消したら渡さない。物・種類・group・ID で選べる', () => {
     const count = (setup: string, filter: string) => {
       const out = run(

@@ -229,6 +229,12 @@ describe('Almost Unified のある Modpack を読む', () => {
     expect(recipes.map((r) => [r.id, r.results[0]!.item])).toEqual([['b:iron', 'x:late']])
   })
 
+  it('[AU-RECIPES][TP-KJS-FOR-EACH] スクリプトの recipe.json は、まとめたあとの JSON', async () => {
+    const script = `ServerEvents.recipes((e) => e.forEachRecipe({ id: 'b:iron' }, (r) => e.custom({ type: 'create:milling', ingredients: [{ item: 'x:in' }], results: [{ item: r.json.toString().includes('a:iron_ingot') ? 'x:after' : 'x:before' }] }).id('x:out')))`
+    const { recipes } = await load({ ...CONFIG, 'kubejs/server_scripts/a.js': script })
+    expect(recipes.find((r) => r.id === 'x:out')?.results[0]!.item).toBe('x:after')
+  })
+
   it('調べていない版と、読めない設定は、まとめずに理由を知らせる', async () => {
     const old = await load(CONFIG, '2.0.0')
     expect(old.recipes).toHaveLength(2)
