@@ -152,6 +152,20 @@ describe('readRecipe', () => {
       'mekanism:injecting',
       'mekanism:infusion_conversion',
       'mekanism:gas_conversion',
+      'mekanism:separating',
+      'mekanism:chemical_infusing',
+      'mekanism:pigment_mixing',
+      'mekanism:washing',
+      'mekanism:centrifuging',
+      'mekanism:activating',
+      'mekanism:oxidizing',
+      'mekanism:pigment_extracting',
+      'mekanism:dissolution',
+      'mekanism:crystallizing',
+      'mekanism:painting',
+      'mekanism:reaction',
+      'mekanism:nucleosynthesizing',
+      'mekanism:rotary',
     ])
   })
 

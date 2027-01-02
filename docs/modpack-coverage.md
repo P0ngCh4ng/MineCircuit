@@ -41,7 +41,7 @@ Forge 1.20.1 の Modpack は、47.4 の Forge を使っている（Monifactory �
 
 1. **1.20.1 Forge の土台**。工業系の Modpack が多い。Create の試験台の違いは 0 にした。
 2. **多くの Modpack に入っている Mod**：Mekanism、Applied Energistics 2、GregTech CEu Modern、Immersive Engineering、Industrial Foregoing、Powah。1.20.1 Forge と 1.21.1 NeoForge の両方に版がある（Modrinth で見た）。Mekanism・GregTech・Industrial Foregoing・Powah は公開ライセンス。ほかの 2 つは、LICENSE の本文を見てから決める。
-   - Mekanism：電気と、電気で物を作る機械は、計算を作ってゲームと比べた（[mekanism.md](mekanism.md)。2027-01-02）。気体・液体・熱・組み立てる形は、まだ。
+   - Mekanism：電気と、物・気体・液体を作る機械は、計算を作ってゲームと比べた（[mekanism.md](mekanism.md)。2027-01-02）。管・熱・組み立てる形は、まだ。
 3. **1.20.1 Forge の Modpack を 1 つ、最後まで通す**。
 4. **1.21.1 NeoForge**：2 の Mod を使い回す。
 5. **1.19.2・1.18.2・1.16.5 の Forge**。
