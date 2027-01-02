@@ -34,6 +34,7 @@ const DIFFERENT: readonly (readonly [RegExp, string])[] = [
   [/^ae2:cable_bus$/, '口は、付けた部品で決まる。一覧は部品のないときなので、口がない'],
   [/^ae2:debug_item_gen$/, '開発用'],
   [/^tconstruct:(seared|scorched)_(drain|chute)$/, '口は、組み上がった炉につながったときだけある。一覧は炉のないときなので、口がない'],
+  [/^powah:reactor_(starter|basic|hardened|blazing|niotic|spirited|nitro)$/, '口は、組み上がった形の一部になったときだけある。一覧は 1 個だけのときなので、口がない'],
   [/^techreborn:rubber_plank_stair$/, '階段の形は、タグ（minecraft:stairs）で決める'],
 ]
 

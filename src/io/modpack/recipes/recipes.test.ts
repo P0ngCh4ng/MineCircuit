@@ -166,6 +166,7 @@ describe('readRecipe', () => {
       'mekanism:reaction',
       'mekanism:nucleosynthesizing',
       'mekanism:rotary',
+      'powah:energizing',
     ])
   })
 

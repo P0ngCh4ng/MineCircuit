@@ -794,6 +794,29 @@
         }
       ]
     },
+    "powah": {
+      "name": "Powah",
+      "modrinth": [
+        "powah"
+      ],
+      "docs": [
+        "powah.md"
+      ],
+      "rules": [
+        "powahRules.ts"
+      ],
+      "suites": [
+        "powah"
+      ],
+      "checked": [
+        {
+          "version": "5.0.11",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "5.0.11-forge"
+        }
+      ]
+    },
     "mekanismgenerators": {
       "name": "Mekanism Generators",
       "modrinth": [
@@ -1418,6 +1441,24 @@
           "shapes",
           "thermal",
           "pipes-fast",
+          "random",
+          "states",
+          "recipes",
+          "plants"
+        ]
+      }
+    },
+    "powah": {
+      "title": "Powah の電気とオーブ",
+      "test": "powahRigs",
+      "env": "MINECIRCUIT_POWAH_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "powah"
+      ],
+      "dirs": {
+        "1.20.1": [
+          "rules",
           "random",
           "states",
           "recipes",

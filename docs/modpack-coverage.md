@@ -18,7 +18,7 @@ Modpack ごとに作ると、終わらない。次の 3 つに分け、作った
 | --- | --- | --- | --- |
 | 1.18.2 Fabric | Create: Astral | ある | 全部の Mod |
 | 1.21.1 NeoForge | All the Mods 10、FTB StoneBlock 4 | ある | Create だけ |
-| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.4） | Create の試験台・全部の状態・規模の大きい設計図・1 枚にまとめた 171 区画と、Mekanism の電気と機械。違い 0。利用者のゲームではまだ |
+| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.4） | Create の試験台・全部の状態・規模の大きい設計図・1 枚にまとめた 171 区画と、Mekanism の電気と機械と、Powah の電気とオーブ。違い 0。利用者のゲームではまだ |
 | 1.18.2 Forge | CABIN | まだ作っていない | ない |
 | 1.19.2 Forge | まだ調べていない | まだ作っていない | ない |
 | 1.16.5 Forge | Create: Above and Beyond | Java 8 が要る | ない |
@@ -42,6 +42,7 @@ Forge 1.20.1 の Modpack は、47.4 の Forge を使っている（Monifactory �
 1. **1.20.1 Forge の土台**。工業系の Modpack が多い。Create の試験台の違いは 0 にした。
 2. **多くの Modpack に入っている Mod**：Mekanism、Applied Energistics 2、GregTech CEu Modern、Immersive Engineering、Industrial Foregoing、Powah。1.20.1 Forge と 1.21.1 NeoForge の両方に版がある（Modrinth で見た）。Mekanism・GregTech・Industrial Foregoing・Powah は公開ライセンス。ほかの 2 つは、LICENSE の本文を見てから決める。
    - Mekanism：電気と、物・気体・液体を作る機械と、液体と気体の管と、物の輸送管と、熱と、誘導マトリクス・ダイナミックタンク・蒸発塔・ボイラーは、計算を作ってゲームと比べた（[mekanism.md](mekanism.md)。2027-01-02）。ほかの組み立てる形は、まだ。
+   - Powah：発電機と原子炉と、ケーブルとエンダーセルと、ロッドとオーブは、計算を作ってゲームと比べた（[powah.md](powah.md)。2027-01-02）。
 3. **1.20.1 Forge の Modpack を 1 つ、最後まで通す**。
 4. **1.21.1 NeoForge**：2 の Mod を使い回す。
 5. **1.19.2・1.18.2・1.16.5 の Forge**。
