@@ -18,13 +18,14 @@ import { feedValues, isFed, pipeAssumptions, pipeIssues, pipeProbes, pipeSummary
 import { HEAT } from './mkHeat'
 import { matrixValues, SHAPED, shapeIssues, shapeProbes } from './mkMatrix'
 import { BIN } from './mkStores'
-import { TRANSPORTER } from './mkItems'
+import { SORTER, TRANSPORTER } from './mkItems'
 import { itemAssumptions, itemIssues, itemProbes, itemSummary, sentValues } from './mkItemReport'
 import { heatAssumptions, heatIssues, heatProbes, heatSummary, heatValues } from './mkHeatReport'
 import { thermalAssumptions, thermalIssues, thermalProbes } from './mkThermal'
 import { turbineAssumptions, turbineIssues, turbineValues } from './mkTurbine'
 import { fissionAssumptions, fissionIssues, fissionProbes } from './mkFission'
 import { fusionAssumptions, fusionIssues, fusionValues, spsValues } from './mkFusion'
+import { LASER, laserAssumptions, laserIssues, laserProbes } from './mkLasers'
 import { PIPE, STORE } from './mkPipes'
 import { evaluateMk, type MkEvaluation, type MkNetwork, type Supply } from './mkPower'
 import { loadMkValues, type MkValues } from './mkValues'
@@ -63,7 +64,7 @@ export function mekanismPlugin(): CalcPlugin {
 
 function hasPowerBlock(bp: Blueprint): boolean {
   let found = false
-  bp.forEachBlock((_pos, { id }) => (found ||= isPowerBlock(id.namespace, id.path) || (isMekanism(id.namespace) && [PIPE, STORE, HEAT, TRANSPORTER, SHAPED].some((r) => r.test(id.path))) || BIN.test(id.toString())))
+  bp.forEachBlock((_pos, { id }) => (found ||= isPowerBlock(id.namespace, id.path) || (isMekanism(id.namespace) && [PIPE, STORE, HEAT, TRANSPORTER, SHAPED].some((r) => r.test(id.path))) || BIN.test(id.toString()) || SORTER.test(id.toString()) || LASER.test(id.toString())))
   return found
 }
 
@@ -95,12 +96,13 @@ export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<Calc
   turbineAssumptions(evaluation.turbines, log)
   fissionAssumptions(evaluation.fissions, log)
   fusionAssumptions(evaluation.fusions, log)
+  laserAssumptions(evaluation.lasers, log)
   const networks = evaluation.networks.filter((n) => n.devices.length > 0)
   return {
     summary: [...summarize(networks, values.source), ...pipeSummary(evaluation.pipes, values.source), ...heatSummary(evaluation.heat, values.source), ...itemSummary(evaluation.items, values.source)],
-    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation)), ...pipeIssues(evaluation.pipes), ...heatIssues(evaluation.heat), ...itemIssues(evaluation.items), ...shapeIssues(evaluation.shapes), ...thermalIssues(evaluation.thermal), ...turbineIssues(evaluation.turbines), ...fissionIssues(evaluation.fissions), ...fusionIssues(evaluation.fusions, evaluation.shapes.sps)],
+    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation)), ...pipeIssues(evaluation.pipes), ...heatIssues(evaluation.heat), ...itemIssues(evaluation.items), ...shapeIssues(evaluation.shapes), ...thermalIssues(evaluation.thermal), ...turbineIssues(evaluation.turbines), ...fissionIssues(evaluation.fissions), ...fusionIssues(evaluation.fusions, evaluation.shapes.sps), ...laserIssues(evaluation.lasers, evaluation.fusions)],
     assumptions: log.list(),
-    probes: [...probes(evaluation, networks, values), ...pipeProbes(evaluation.pipes, networks.length, values.source), ...storeProbes(evaluation.pipes, values.source), ...shapeProbes(evaluation.shapes, values.source), ...thermalProbes(evaluation.thermal, book, values.source), ...fissionProbes(evaluation.fissions, values.source), ...heatProbes(evaluation.heat, networks.length + evaluation.pipes.nets.length, values.source), ...itemProbes(evaluation, networks.length + evaluation.pipes.nets.length + evaluation.heat.groups.length, values)],
+    probes: [...probes(evaluation, networks, values), ...pipeProbes(evaluation.pipes, networks.length, values.source), ...storeProbes(evaluation.pipes, values.source), ...shapeProbes(evaluation.shapes, values.source), ...thermalProbes(evaluation.thermal, book, values.source), ...fissionProbes(evaluation.fissions, values.source), ...laserProbes(evaluation.lasers, values), ...heatProbes(evaluation.heat, networks.length + evaluation.pipes.nets.length, values.source), ...itemProbes(evaluation, networks.length + evaluation.pipes.nets.length + evaluation.heat.groups.length, values)],
   }
 }
 

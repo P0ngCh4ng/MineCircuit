@@ -8,17 +8,18 @@ import { box, type Blocks } from './mkShapeRigs'
 
 const WATER: MkOptions = { fluid: ['minecraft:water', 2_147_483_647], props: { active: 'true' }, data: { activeState: nbt.byte(1) } }
 /** 下か、後ろ（南）へ出すクリエイティブのタンク */
-const gasFrom = (gas: string, side: 'bottom' | 'back'): MkOptions => ({ gas: [`mekanism${/^(deuterium|tritium)$/.test(gas) ? 'generators' : ''}:${gas}`, 2 ** 52], config: { 2: { [side]: 4, front: 1 } } })
+export const gasFrom = (gas: string, side: 'bottom' | 'back'): MkOptions => ({ gas: [`mekanism${/^(deuterium|tritium)$/.test(gas) ? 'generators' : ''}:${gas}`, 2 ** 52], config: { 2: { [side]: 4, front: 1 } } })
+export const BALL = ['  f  ', ' fwf ', 'fwwwf', ' fwf ', '  f  ']
 const BARREL: Vec3 = [1, 3, 0]
 const TANK = 'ultimate_chemical_tank'
-const idOf = (id: number): MkOptions => ({ data: { inventoryID: nbt.intArray([0, 0, 0, id]) } })
-const gases = (list: readonly (readonly [string, number] | null)[]): Record<string, NbtTag> => ({
+export const idOf = (id: number): MkOptions => ({ data: { inventoryID: nbt.intArray([0, 0, 0, id]) } })
+export const gases = (list: readonly (readonly [string, number] | null)[]): Record<string, NbtTag> => ({
   GasTanks_stored: nbt.int(list.length),
   GasTanks: nbt.list('compound', list.flatMap((g, i) => (g ? [nbt.compound({ Tank: nbt.byte(i), stored: nbt.compound({ gasName: nbt.string(g[0]), amount: nbt.long(BigInt(g[1])) }) })] : []))),
 })
 
 /** 面に使う文字の並びから、真ん中の空いた球に近い形を作る */
-const rounded = (b: MkBuild, at: Vec3, grid: readonly string[], frame: string, wall: string, blocks: Blocks): MkBuild => {
+export const rounded = (b: MkBuild, at: Vec3, grid: readonly string[], frame: string, wall: string, blocks: Blocks): MkBuild => {
   const last = grid.length - 1
   const own: Record<string, Blocks[string]> = {}
   for (let x = 0; x <= last; x++) for (let y = 0; y <= last; y++) for (let z = 0; z <= last; z++) {
@@ -109,7 +110,6 @@ export function reactorRigs(): MkRig[] {
   }, { waste: BARREL, steam: [7, 2, 0] })
 
   // 核融合炉
-  const BALL = ['  f  ', ' fwf ', 'fwwwf', ' fwf ', '  f  ']
   const fuse = (id: string, rules: readonly string[], rate: number | undefined, { water, with: blocks = {} }: { readonly water?: true; readonly with?: Blocks } = {}): void => {
     const n = ++count
     const r = 2 * Math.floor((rate ?? 2) / 2)

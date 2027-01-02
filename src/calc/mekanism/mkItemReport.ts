@@ -11,7 +11,8 @@ import type { MkValues } from './mkValues'
 const number = (v: number): string => v.toLocaleString('ja-JP', { maximumFractionDigits: 2 })
 const same = (a: Vec3, b: Vec3 | null): boolean => b !== null && a.join() === b.join()
 const place = (p: Vec3): string => `(${p.join(', ')})`
-const rateOf = (f: ItemFlow): string => `${number((f.amount * 20) / f.period)} 個/秒まで`
+const rateOf = ({ period }: ItemFlow, amount: number): string => `${number((amount * 20) / period)} 個/秒まで`
+const FLOW_TEXT: Readonly<Record<ItemFlow['kind'], string>> = { pull: '引き出す速さ', eject: '自分から出す速さ', sort: '送る速さ' }
 
 export function itemAssumptions({ items, devices }: MkEvaluation, log: AssumptionLog): void {
   for (const pos of items.unknown) log.add('この入れ物が受け取る物は、計算していない。何でも受け取るとみなした', pos)
@@ -19,16 +20,17 @@ export function itemAssumptions({ items, devices }: MkEvaluation, log: Assumptio
   for (const f of items.flows) for (const i of f.items) for (const e of i.ends) if (machines.has(e.pos.join())) log.add('物の輸送管と自動の搬出で届く物は、足りるだけ届くとみなした', e.pos)
 }
 
-export function itemIssues({ flows, voids }: ItemEvaluation): CalcIssue[] {
+export function itemIssues({ flows, voids, sorters }: ItemEvaluation): CalcIssue[] {
+  const idle = sorters.filter((s) => s.filters === 0 && !s.rest).map((s): CalcIssue => ({ pos: s.pos, message: '仕分け機に決まりがなく、自動の搬出も切ってあるので、何も送りません。どちらかを設定してください。', severity: 'warning' }))
   const gone = voids.map((pos): CalcIssue => ({ pos, message: '空のクリエイティブの箱に入った物は消えます。別の入れ物に替えてください。', severity: 'warning' }))
-  return [...gone, ...flows.flatMap((f): CalcIssue[] => {
+  return [...gone, ...idle, ...flows.flatMap((f): CalcIssue[] => {
     const lost = f.items.filter((i) => i.ends.length === 0).map((i) => i.id)
     if (lost.length === 0) return []
     const names = lost.slice(0, 3).join('・') + (lost.length > 3 ? ` など ${lost.length} 種類` : '')
     const message = f.tube
       ? `つながった輸送管の先に、${names} を受け取る所がありません。管の色とつなぎ方、受け取る側の面の設定を確かめてください。`
       : `隣の入れ物が ${names} を受け取らないので、この面から出ません。面の設定を確かめてください。`
-    return [{ pos: f.tube ?? f.from, message, severity: 'warning' }]
+    return [{ pos: f.sorter?.pos ?? f.tube ?? f.from, message, severity: 'warning' }]
   })]
 }
 
@@ -43,10 +45,10 @@ export const itemSummary = ({ nets, flows }: ItemEvaluation, source: Provenance)
 /** 1 つの面から出ていく物と、行き先 */
 function flowValues(f: ItemFlow, source: Provenance): CalcSummaryItem[] {
   return [
-    { label: f.kind === 'pull' ? '引き出す速さ' : '自分から出す速さ', value: resolved(rateOf(f), source) },
-    ...f.items.map(({ id, ends }) => ({
+    { label: FLOW_TEXT[f.kind], value: resolved(rateOf(f, Math.max(0, ...f.items.map((i) => i.amount ?? f.amount))), source) },
+    ...f.items.map(({ id, ends, least = 1 }) => ({
       label: `${id} の行き先`,
-      value: resolved(ends.length === 0 ? 'なし' : ends.map((e) => `${place(e.pos)}${e.ticks > 0 ? ` ${number(e.ticks / 20)} 秒` : ''}`).join(' → '), source, ends.length > 1 ? '近い順。前の行き先がいっぱいになると、次へ行く' : undefined),
+      value: resolved(ends.length === 0 ? 'なし' : ends.map((e) => `${place(e.pos)}${e.ticks > 0 ? ` ${number(e.ticks / 20)} 秒` : ''}`).join(' → '), source, [...(ends.length > 1 ? [f.sorter?.turns ? '順番に 1 回ずつ送る' : '近い順。前の行き先がいっぱいになると、次へ行く'] : []), ...(least > 1 ? [`${least} 個そろうまで送らない`] : [])].join('。') || undefined),
     })),
   ]
 }
@@ -56,8 +58,15 @@ export const sentValues = ({ flows }: ItemEvaluation, pos: Vec3, source: Provena
   flows.flatMap((f) => (f.kind === 'eject' && same(pos, f.from) ? flowValues(f, source) : []))
 
 /** 管と、自分から出す箱の値。機械の値は sentValues で足す */
-export const itemProbes = ({ items: { nets, flows }, devices }: MkEvaluation, first: number, { source }: MkValues): CalcProbe[] => [
+export const itemProbes = ({ items: { nets, flows, sorters }, devices }: MkEvaluation, first: number, { source }: MkValues): CalcProbe[] => [
   ...flows.filter((f) => f.kind === 'eject' && !devices.some((d) => same(d.pos, f.from))).map((f): CalcProbe => ({ pos: f.from, values: flowValues(f, source) })),
+  ...sorters.map((s): CalcProbe => ({
+    pos: s.pos,
+    values: [
+      { label: '仕分けの決まり', value: resolved(`${s.filters} 個${s.rest ? '。ほかの物も送る' : ''}`, 'blueprint') },
+      ...flows.flatMap((f) => (f.sorter === s ? flowValues(f, source) : [])),
+    ],
+  })),
   ...nets.flatMap((n, i) =>
     n.cells.map((pos): CalcProbe => {
       const own = flows.filter((f) => f.kind === 'pull' && same(pos, f.tube))

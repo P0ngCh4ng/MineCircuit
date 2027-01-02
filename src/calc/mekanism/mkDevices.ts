@@ -258,7 +258,7 @@ function other(ctx: DeviceContext, c: Common, spec: OtherMachine): MkDevice {
     kind: 'machine',
     input,
     capacity: rates.capacity,
-    unknownUse: c.on ? rates.power : 0,
+    ...(spec.always ? { use: rates.power } : { unknownUse: c.on ? rates.power : 0 }),
     ...(spec.more ? { more: true } : {}),
     ...(c.id === 'digital_miner' ? { doors } : {}),
   }

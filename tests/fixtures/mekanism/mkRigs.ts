@@ -39,6 +39,8 @@ export interface MkRig {
   readonly rates?: ReadonlyMap<string, number>
   /** 核分裂炉の、熱くなった冷却材・廃棄物・できた蒸気がたまるタンク */
   readonly reactor?: { readonly coolant?: Vec3; readonly waste?: Vec3; readonly steam?: Vec3; readonly power?: Vec3; readonly lamp?: Vec3 }
+  /** レーザーを受けてためる増幅器と、壊れるか残るブロック */
+  readonly laser?: { readonly held?: Vec3; readonly block?: Vec3; /** 炉へ燃料を入れるタンクと、撃つ量（J）・間隔（tick） */ readonly fuel?: { readonly tank: Vec3; readonly shot: number; readonly period: number } }
   /** SPS へ入れるポロニウムのタンクと、反物質のタンク */
   readonly sps?: { readonly from: Vec3; readonly to: Vec3 }
   /** 蒸気タービンから戻った水がたまるタンク */
@@ -105,7 +107,7 @@ export const TEST_RECIPES = [
   test('to_acid', 'mekanism:gas_conversion', { input: item(ACID), output: { gas: 'mekanism:hydrogen_chloride', amount: 150 } }),
   test('to_redstone', 'mekanism:infusion_conversion', { input: item(CONV, 2), output: { infuse_type: 'mekanism:redstone', amount: 30 } }),
 ]
-export const TEST_BOOK: RecipeBook = { recipes: TEST_RECIPES.map((r) => readRecipe(r.id, r.json)!), itemTags: {}, scriptsChangeRecipes: false }
+export const TEST_BOOK: RecipeBook = { recipes: TEST_RECIPES.map((r) => readRecipe(r.id, r.json)!), itemTags: { 'minecraft:coals': ['minecraft:coal', 'minecraft:charcoal'] }, scriptsChangeRecipes: false }
 
 /** どの処理も動く中身 */
 const READY: Readonly<Record<Process, MkOptions>> = {

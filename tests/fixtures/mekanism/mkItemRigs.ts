@@ -1,6 +1,6 @@
 // Mekanism の物の輸送管と、物の自動の搬出の試験台（docs/mekanism.md「ゲームと比べる」）。
 import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../../src/domain/direction'
-import { nbt } from '../../../src/domain/nbt'
+import { nbt, type NbtTag } from '../../../src/domain/nbt'
 import type { Vec3 } from '../../../src/domain/vec3'
 import { PROCESSES, PROCESS_MACHINES, SIDES, type Side } from '../../../src/calc/mekanism/mkBlocks'
 import { directionOf } from '../../../src/calc/mekanism/mkDevices'
@@ -182,6 +182,104 @@ export function itemRigs(): MkRig[] {
     b.device([2, 1, 0], 'ultimate_energy_cube', { facing: 'south', energy: 256_000_000 })
     chest(b, [3, 1, 1])
   }, [{ name: 'できた石炭', terms: [{ k: 1, pos: [3, 1, 1], path: 'Items[{id:"minecraft:coal"}].Count' }], to: 3, change: 10 }])
+  return rigs
+}
+
+/** 仕分けの決まり。種類は、3 が物、4 が Mod、5 がタグ */
+export const filter = (by: { readonly id?: string; readonly modID?: string; readonly tagName?: string }, { color = -1, ...o }: { readonly color?: number; readonly off?: true; readonly rest?: true; readonly size?: readonly [number, number] } = {}): NbtTag =>
+  nbt.compound({
+    type: nbt.int(by.id !== undefined ? 3 : by.modID !== undefined ? 4 : 5),
+    enabled: nbt.byte(o.off ? 0 : 1),
+    allowDefault: nbt.byte(o.rest ? 1 : 0),
+    color: nbt.int(color),
+    sizeMode: nbt.byte(o.size ? 1 : 0),
+    min: nbt.int(o.size?.[0] ?? 0),
+    max: nbt.int(o.size?.[1] ?? 0),
+    ...Object.fromEntries(Object.entries(by).map(([k, v]) => [k, nbt.string(v)])),
+    ...(by.id === undefined ? {} : { Count: nbt.byte(1), fuzzyMode: nbt.byte(0) }),
+  })
+export interface SorterOptions {
+  readonly filters?: readonly NbtTag[]
+  readonly eject?: boolean
+  readonly turns?: boolean
+  readonly single?: boolean
+  readonly color?: number
+  readonly control?: number
+  readonly facing?: Direction
+}
+export const sorter = (b: MkBuild, pos: Vec3, o: SorterOptions = {}): MkBuild =>
+  b.device(pos, 'logistical_sorter', {
+    facing: o.facing ?? 'east',
+    control: o.control ?? 0,
+    data: {
+      eject: nbt.byte(o.eject ? 1 : 0), roundRobin: nbt.byte(o.turns ? 1 : 0), singleItem: nbt.byte(o.single ? 1 : 0), color: nbt.int(o.color ?? -1),
+      ...(o.filters ? { filters: nbt.list('compound', [...o.filters]) } : {}),
+    },
+  })
+
+/** 仕分け機。西のチェストから、東の管の先の、色の違う 2 つの道へ送る */
+export function sorterRigs(): MkRig[] {
+  const rigs: MkRig[] = []
+  const RULES = ['MK-SORTER']
+  const add = (id: string, f: (b: MkBuild) => void, checks?: readonly MkCheck[]): void => {
+    const b = new MkBuild()
+    f(b)
+    rigs.push({ id: `sorter-${id}`, rules: RULES, build: b, fixture: b.fx, piped: true, once: true, ...(checks ? { checks } : { items: true }) })
+  }
+  const MIXED: Readonly<Record<number, MkItem>> = { 0: ITEM, 3: ['minecraft:coal', 5], 9: ['mekanism:ingot_osmium', 4] }
+  /** 赤い道（色 3）は北、青い道（色 5）は南、色のない道は東 */
+  const split = (id: string, o: SorterOptions, more: { readonly items?: Readonly<Record<number, MkItem>>; readonly f?: (b: MkBuild) => void; readonly plain?: false; readonly start?: Connections; readonly color?: number } = {}, checks?: readonly MkCheck[]): void =>
+    add(id, (b) => {
+      sorter(chest(b, [0, 1, 2], more.items ?? MIXED), [1, 1, 2], o)
+      tube(b, [2, 1, 2], 'ultimate', more.start, { color: more.color ?? -1 })
+      chest(tube(b, [2, 1, 1], 'ultimate', {}, { color: 3 }), [2, 1, 0])
+      chest(tube(b, [2, 1, 3], 'ultimate', {}, { color: 5 }), [2, 1, 4])
+      if (more.plain !== false) chest(tube(tube(b, [3, 1, 2], 'ultimate'), [4, 1, 2], 'ultimate'), [5, 1, 2])
+      more.f?.(b)
+    }, checks)
+  const coal = { id: 'minecraft:coal' }
+  split('nothing', {})
+  split('rest', { eject: true })
+  split('rest-color', { eject: true, color: 3 })
+  split('item', { filters: [filter(coal, { color: 3 })] })
+  split('item-rest', { eject: true, color: 5, filters: [filter(coal, { color: 3 })] })
+  split('off', { eject: true, filters: [filter(coal, { color: 3, off: true })] })
+  split('off-only', { filters: [filter(coal, { color: 3, off: true })] })
+  for (const [name, modID] of Object.entries({ same: 'mekanism', head: 'mek*', tail: '*craft', one: 'm?kanism', case: 'MEKANISM', none: 'mek', end: '*m', all: '*', digit: 'mekanis#', empty: '', again: '*n*m' })) split(`mod-${name}`, { filters: [filter({ modID }, { color: 3 })] })
+  for (const [name, tagName] of Object.entries({ same: 'minecraft:coals', wild: '*:coal?', none: 'coals' })) split(`tag-${name}`, { filters: [filter({ tagName }, { color: 5 })] })
+  // 先の決まりの行き先がなければ、次の決まり
+  split('order', { filters: [filter(coal, { color: 3 }), filter({ modID: '*' }, { color: 5 })] })
+  split('next', { filters: [filter(coal, { color: 7 }), filter({ modID: 'minecraft' }, { color: 5 })], eject: true, color: 3 }, { plain: false })
+  for (const rest of [false, true]) split(`blocked-${rest}`, { eject: true, color: 3, filters: [filter(coal, { color: 7, ...(rest ? { rest } : {}) })] }, { plain: false })
+  for (const control of [1, 2]) split(`control-${control}`, { eject: true, control })
+  split('powered', { eject: true, control: 1 }, { f: (b) => b.block([1, 2, 2], 'minecraft:redstone_block') })
+  for (const side of [PUSH, PULL, NONE]) split(`start-${side}`, { eject: true }, { start: { west: side } })
+  for (const color of [3, 5]) split(`start-color-${color}`, { eject: true, color: 3 }, { color })
+  for (const [name, min, max] of [['enough', 3, 64], ['short', 6, 64], ['small', 1, 2], ['none', 0, 0]] as const) split(`size-${name}`, { filters: [filter(coal, { color: 3, size: [min, max] })] })
+  split('size-single', { single: true, filters: [filter(coal, { color: 3, size: [6, 64] })] })
+  split('turns', { eject: true, turns: true }, { f: (b) => chest(tube(b, [3, 1, 3], 'ultimate'), [4, 1, 3]) })
+  // 隣の入れ物へじかに送る
+  const beside = (id: string, o: SorterOptions, f: (b: MkBuild) => void = (b) => chest(b, [2, 1, 0]), items = MIXED, checks?: readonly MkCheck[]): void =>
+    add(`beside-${id}`, (b) => f(sorter(chest(b, [0, 1, 0], items), [1, 1, 0], o)), checks)
+  beside('rest', { eject: true })
+  beside('filter', { filters: [filter(coal, { color: 3 })] })
+  beside('bin', { eject: true }, (b) => b.device([2, 1, 0], 'basic_bin', { items: { 0: ['minecraft:coal', 2] } }))
+  beside('machine', { eject: true }, (b) => b.device([2, 1, 0], 'enrichment_chamber', { facing: 'south' }), { 0: ['minecraft:echo_shard', 2], 1: ['minecraft:dirt', 2] })
+  beside('air', { eject: true }, () => {})
+  add('up', (b) => chest(sorter(chest(b, [0, 0, 0], MIXED), [0, 1, 0], { eject: true, facing: 'up' }), [0, 2, 0]))
+  add('from-bin', (b) => chest(sorter(b.device([0, 0, 0], 'basic_bin', { items: { 0: ITEM } }), [1, 0, 0], { eject: true }), [2, 0, 0]))
+  // 10 tick に 1 回
+  const full = Object.fromEntries(Array.from({ length: 27 }, (_, i) => [i, ['minecraft:stone', 64] as MkItem]))
+  const stone = { id: 'minecraft:stone' }
+  for (const [name, o, n, to] of [['stack', { eject: true }, 64, 1], ['single', { eject: true, single: true }, 1, 3], ['size', { filters: [filter(stone, { size: [2, 5] })] }, 5, 3]] as const) {
+    beside(`rate-${name}`, o, undefined, full, [{ name: '届いた数', terms: slots([2, 1, 0]), from: 0, to, change: (n * (to === 1 ? 40 : 380)) / 10, within: n }])
+  }
+  // 2 つの行き先へ順番に
+  add('turns-rate', (b) => {
+    sorter(chest(b, [0, 0, 1], full), [1, 0, 1], { eject: true, turns: true, single: true })
+    tube(b, [2, 0, 1], 'ultimate')
+    chest(chest(tube(b, [3, 0, 1], 'ultimate'), [2, 0, 0]), [4, 0, 1])
+  }, [[2, 0, 0], [4, 0, 1]].map((pos): MkCheck => ({ name: '届いた数', terms: slots(pos as unknown as Vec3), from: 1, to: 3, change: 17, within: 1 })))
   return rigs
 }
 

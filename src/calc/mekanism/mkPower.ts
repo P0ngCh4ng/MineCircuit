@@ -13,6 +13,7 @@ import { evaluatePipes, type PipeEvaluation } from './mkPipes'
 import { evaluateShapes, type ShapeEvaluation } from './mkMatrix'
 import { evaluateThermal, heatSinks, type ThermalEvaluation } from './mkThermal'
 import { evaluateTurbines, type Spinning } from './mkTurbine'
+import { evaluateLasers, type Beam } from './mkLasers'
 import { evaluateFissions, SODIUM_HEAT, type Burning } from './mkFission'
 import { evaluateFusions, spsPower, type Fusing } from './mkFusion'
 import { doorsOf, powered, readDevice, type DeviceContext, type GivenItems, type MkDevice } from './mkDevices'
@@ -56,6 +57,7 @@ export interface MkEvaluation {
   readonly turbines: readonly Spinning[]
   readonly fissions: readonly Burning[]
   readonly fusions: readonly Fusing[]
+  readonly lasers: readonly Beam[]
   /** SPS が受ける電気 */
   readonly sps: ReadonlyMap<MkDevice, number>
   /** 物の輸送管と自動の搬出 */
@@ -227,7 +229,7 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
     else supply.set(d, best.short.has(i) || crowdedCharged(i) ? 'short' : takers(i).length > 0 ? 'filling' : 'battery')
     if (d.use > 0) received.set(d, flow.met[i]!)
   })
-  return { devices, heat, items, shapes, thermal, turbines, fissions, fusions, sps: spsPower({ count, edges, charged }, devices), pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
+  return { devices, heat, items, shapes, thermal, turbines, fissions, fusions, lasers: evaluateLasers(ctx, (pos) => best.met[deviceAt.get(key(pos))!]!), sps: spsPower({ count, edges, charged }, devices), pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
 }
 
 /**

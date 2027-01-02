@@ -5,11 +5,14 @@ import { addVec3, type Vec3 } from '../../domain/vec3'
 import { nbtNumber } from '../nbtValues'
 import { isMekanism, type Tier } from './mkBlocks'
 import { powered, type DeviceContext, type GivenItems, type MkDevice } from './mkDevices'
+import { readSorter, type Sorter } from './mkSorter'
 import { PLAIN_COLOR, storeOf, type Store } from './mkStores'
 
 /** 面ごとのつなぎ方。番号はケーブルと同じ（MK-CABLE-SIDE） */
 const [NORMAL, PUSH, PULL, NONE] = [0, 1, 2, 3]
 export const TRANSPORTER = /^((basic|advanced|elite|ultimate)_logistical|diversion|restrictive)_transporter$/
+
+export const SORTER = /^mekanism:logistical_sorter$/
 
 interface Tube {
   readonly pos: Vec3
@@ -46,17 +49,20 @@ export interface ItemFlow {
   readonly from: Vec3
   /** 始めの管。隣の入れ物へ直接出すなら null */
   readonly tube: Vec3 | null
-  readonly kind: 'pull' | 'eject'
+  readonly kind: 'pull' | 'eject' | 'sort'
+  /** 間にある仕分け機 */
+  readonly sorter?: Sorter
   /** 1 回に運ぶ数の上限と、間隔（tick） */
   readonly amount: number
   readonly period: number
   /** 物ごとの行き先。近い順。前の行き先がいっぱいになると、次へ行く */
-  readonly items: readonly { readonly id: string; readonly ends: readonly End[] }[]
+  readonly items: readonly { readonly id: string; readonly ends: readonly End[]; /** 仕分け機が 1 回に送る数と、そろうまで待つ数 */ readonly amount?: number; readonly least?: number }[]
 }
 
 export interface ItemEvaluation {
   readonly nets: readonly TubeNet[]
   readonly flows: readonly ItemFlow[]
+  readonly sorters: readonly Sorter[]
   /** 受けるかを計算しない行き先 */
   readonly unknown: readonly Vec3[]
   /** 入った物が消える行き先 */
@@ -158,6 +164,8 @@ function walk(tubes: ReadonlyMap<string, Tube>, start: Tube, color: number, limi
 /** 引き出しに失敗し続けたときの間隔（MK-ITEM-PULL） */
 const PULL_PERIOD = 11
 const FAILED_PERIOD = 41
+/** 仕分け機の間隔と、1 回に送る数の上限（MK-SORTER） */
+const [SORT_PERIOD, STACK] = [10, 64]
 
 export function evaluateItems(ctx: DeviceContext, devices: readonly MkDevice[]): ItemEvaluation {
   const tubes = tubesOf(ctx)
@@ -195,6 +203,11 @@ export function evaluateItems(ctx: DeviceContext, devices: readonly MkDevice[]):
     return [...found.values()].sort((a, b) => a.cost - b.cost || a.length - b.length)
   }
 
+  /** 隣の入れ物 next へ、面 back から直接入れるときの行き先 */
+  const beside = (next: Store, back: Direction, id: string): End[] => {
+    if (next.unknown) unknown.set(key(next.pos), next.pos)
+    return next.takes(back, id, PLAIN_COLOR) ? [{ pos: next.pos, side: back, extra: next.extraAt(back), length: 0, ticks: 0, cost: 0 }] : []
+  }
   const flows: ItemFlow[] = []
   for (const tube of tubes.values()) {
     const pulls = DIRECTIONS.flatMap((d) => {
@@ -218,13 +231,32 @@ export function evaluateItems(ctx: DeviceContext, devices: readonly MkDevice[]):
         const enters = (tube.side(back) === NORMAL || tube.side(back) === PULL) && (tube.color === PLAIN_COLOR || tube.color === color)
         if (enters) flows.push({ ...from, tube: tube.pos, items: items.map((id) => ({ id, ends: endsOf(tube, store.pos, id, color) })) })
       } else if (next) {
-        if (next.unknown) unknown.set(at, next.pos)
-        flows.push({ ...from, tube: null, items: items.map((id) => ({ id, ends: next.takes(back, id, PLAIN_COLOR) ? [{ pos: next.pos, side: back, extra: next.extraAt(back), length: 0, ticks: 0, cost: 0 }] : [] })) })
+        flows.push({ ...from, tube: null, items: items.map((id) => ({ id, ends: beside(next, back, id) })) })
       }
     }
   }
+  const sorters: Sorter[] = []
+  ctx.bp.forEachBlock((pos, { id, properties }) => {
+    if (SORTER.test(id.toString())) sorters.push(readSorter(ctx, pos, (properties.facing ?? 'north') as Direction))
+  })
+  for (const s of sorters) {
+    const back = oppositeDirection(s.facing)
+    const [source, tube, next] = [stores.get(step(s.pos, back)), tubes.get(step(s.pos, s.facing)), stores.get(step(s.pos, s.facing))]
+    if (!s.on || !source || !(tube || next)) continue
+    const enters = (color: number): boolean => (tube!.side(back) === NORMAL || tube!.side(back) === PULL) && (tube!.color === PLAIN_COLOR || tube!.color === color)
+    const items = source.holds(s.facing).flatMap((id) => {
+      const sent = s.routes(id).map((r) => ({ ...r, ends: tube ? (enters(r.color) ? endsOf(tube, s.pos, id, r.color) : []) : beside(next!, back, id) }))
+      if (sent.length === 0) return []
+      const { amount, least } = sent.find((r) => r.ends.length > 0) ?? sent[0]!
+      // 前の決まりの行き先がいっぱいになると、次の決まりの行き先へ行く
+      const all = sent.flatMap((r) => r.ends)
+      const ends = all.filter((e, i) => all.findIndex((o) => key(o.pos) === key(e.pos)) === i)
+      return [{ id, ends, amount, least }]
+    })
+    flows.push({ from: source.pos, tube: tube?.pos ?? null, kind: 'sort', sorter: s, amount: STACK, period: SORT_PERIOD, items })
+  }
   const reached = new Set(flows.flatMap((f) => f.items.flatMap((i) => i.ends.map((e) => key(e.pos)))))
-  return { nets: netsOf(tubes), flows, unknown: [...unknown.values()], voids: [...stores.values()].flatMap((s) => (s.voids && reached.has(key(s.pos)) ? [s.pos] : [])) }
+  return { nets: netsOf(tubes), flows, sorters, unknown: [...unknown.values()], voids: [...stores.values()].flatMap((s) => (s.voids && reached.has(key(s.pos)) ? [s.pos] : [])) }
 }
 
 /** 輸送管と自動の搬出で、機械の枠に届く物（MK-ITEM-FEED） */

@@ -222,7 +222,7 @@ describe('電気の口', () => {
     expect(port('mekanism:steel_casing')?.items ?? false).toBe(false)
     expect(port('mekanism:oxygen')).toMatchObject({ fluidBlock: 'mekanism:oxygen' })
     expect(port('mekanism:basic_mechanical_pipe')).toMatchObject({ items: false, fluids: expect.arrayContaining(['up', 'north']) })
-    expect(uncalculatedReason([MEKANISM_UNCALCULATED], 'mekanism', 'logistical_sorter')).toContain('仕分け')
+    expect(uncalculatedReason([MEKANISM_UNCALCULATED], 'mekanism', 'qio_importer')).toContain('QIO')
   })
 })
 

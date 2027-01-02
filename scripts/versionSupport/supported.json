@@ -1415,6 +1415,8 @@
           "heat",
           "items",
           "item-sides",
+          "sorters",
+          "lasers",
           "shapes",
           "thermal",
           "turbine",
