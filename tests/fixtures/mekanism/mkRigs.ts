@@ -9,7 +9,7 @@ import { gameRecipeOrder } from '../../../src/calc/recipeOrder'
 import { readRecipe, type FluxAmount, type ProcessingRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
 import type { MkCheck } from '../../verification/mekanismExpected'
 import type { BlueprintFixture } from '../blueprintFixture'
-import { nbt } from '../../../src/domain/nbt'
+import { nbt, type NbtTag } from '../../../src/domain/nbt'
 import { MkBuild, NONE, PULL, PUSH, type MkItem, type MkOptions, type MkTank } from './mkBuild'
 
 export interface MkRig {
@@ -31,6 +31,18 @@ export interface MkRig {
   readonly shapes?: true
   /** 蒸発塔かボイラーの、できた物がたまるタンク */
   readonly collects?: Vec3
+  /** ボイラーの蒸気だけで回るタービン。sink に入る量は、つり合いに近づいている途中なので、1% まで違ってよい */
+  readonly boils?: true
+  /** 組み立てる形の、ワールドに保存される中身。壁のブロックの番号（reactorId）と組にする */
+  readonly world?: { readonly manager: 'fissionreactor' | 'fusionreactor' | 'sps'; readonly id: number; readonly data: Readonly<Record<string, NbtTag>> }
+  /** ワールドに保存される、原子炉の速さ */
+  readonly rates?: ReadonlyMap<string, number>
+  /** 核分裂炉の、熱くなった冷却材・廃棄物・できた蒸気がたまるタンク */
+  readonly reactor?: { readonly coolant?: Vec3; readonly waste?: Vec3; readonly steam?: Vec3; readonly power?: Vec3; readonly lamp?: Vec3 }
+  /** SPS へ入れるポロニウムのタンクと、反物質のタンク */
+  readonly sps?: { readonly from: Vec3; readonly to: Vec3 }
+  /** 蒸気タービンから戻った水がたまるタンク */
+  readonly water?: readonly Vec3[]
   /** つり合いの熱が変わらないことを比べる */
   readonly heat?: true
   readonly drainKind?: 'slurry'
