@@ -18,7 +18,7 @@ Modpack ごとに作ると、終わらない。次の 3 つに分け、作った
 | --- | --- | --- | --- |
 | 1.18.2 Fabric | Create: Astral | ある | 全部の Mod |
 | 1.21.1 NeoForge | All the Mods 10、FTB StoneBlock 4 | ある | Create だけ |
-| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.4） | Create の試験台・全部の状態・規模の大きい設計図・1 枚にまとめた 171 区画と、Mekanism の電気と機械と、AE2 のチャンネルと電力と、Powah の電気とオーブと、Industrial Foregoing の機械と発電機と、GregTech の電気と 1 ブロックの機械と蒸気の機械と液体のパイプ。違い 0。利用者のゲームではまだ |
+| 1.20.1 Forge | Monifactory、TerraFirmaGreg-Modern、Star Technology、All the Mods 9 | ある（Forge 47.4） | Create の試験台・全部の状態・規模の大きい設計図・1 枚にまとめた 171 区画と、Mekanism の電気と機械と、AE2 のチャンネルと電力と、Powah の電気とオーブと、Industrial Foregoing の機械と発電機と、GregTech の電気と 1 ブロックの機械と蒸気の機械と、液体と物のパイプ。違い 0。利用者のゲームではまだ |
 | 1.18.2 Forge | CABIN | まだ作っていない | ない |
 | 1.19.2 Forge | まだ調べていない | まだ作っていない | ない |
 | 1.16.5 Forge | Create: Above and Beyond | Java 8 が要る | ない |
@@ -45,7 +45,7 @@ Forge 1.20.1 の Modpack は、47.4 の Forge を使っている（Monifactory �
    - Mekanism：電気と、物・気体・液体を作る機械と、液体と気体の管と、物の輸送管と、熱と、誘導マトリクス・ダイナミックタンク・蒸発塔・ボイラー・蒸気タービン・核分裂炉・核融合炉・SPSと、仕分け機・レーザー・QIO は、計算を作ってゲームと比べた（[mekanism.md](mekanism.md)。2027-01-02）。残りは、mekanism.md の「まだ計算しないもの」に書いた。
    - Powah：発電機と原子炉と、ケーブルとエンダーセルと、ロッドとオーブは、計算を作ってゲームと比べた（[powah.md](powah.md)。2027-01-02）。
    - Industrial Foregoing：機械と発電機とレーザードリルは、計算を作ってゲームと比べた（[industrial-foregoing.md](industrial-foregoing.md)。2027-01-02）。コンベヤ・トランスポーター・ブラックホールの入れ物は、まだ。
-   - GregTech CEu Modern：7.5.3 の電気と 1 ブロックの機械と蒸気の機械と液体のパイプは、計算を作ってゲームと比べた（[gregtech.md](gregtech.md)。2027-01-02）。組み立てる形・物の管・カバーは、まだ。
+   - GregTech CEu Modern：7.5.3 の電気と 1 ブロックの機械と蒸気の機械と、液体と物のパイプは、計算を作ってゲームと比べた（[gregtech.md](gregtech.md)。2027-01-02）。組み立てる形・カバーは、まだ。
 3. **1.20.1 Forge の Modpack を 1 つ、最後まで通す**。
 4. **1.21.1 NeoForge**：2 の Mod を使い回す。
 5. **1.19.2・1.18.2・1.16.5 の Forge**。

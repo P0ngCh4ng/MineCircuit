@@ -24,8 +24,8 @@ if (!profile || !dirArg) {
 const dir = resolve(dirArg)
 mkdirSync(join(dir, 'mods'), { recursive: true })
 
-/** 取り寄せる。URL は公式の配布元だけ。Forge の配布元は、ある物にも 404 を返すことがあるので、間を空けて tries 回まで試す */
-async function get(url, tries = 6) {
+/** 取り寄せる。URL は公式の配布元だけ。Forge の配布元は、ある物にも 404 を返すことがあるので、間を空けて tries 回まで試す（初めの設定で約 6 分） */
+async function get(url, tries = 14) {
   for (let n = 1; ; n++) {
     try {
       const res = await fetch(url, { headers: { 'User-Agent': 'generic-client' } })
@@ -33,7 +33,7 @@ async function get(url, tries = 6) {
       return res
     } catch (e) {
       if (n >= tries) throw e
-      await new Promise((done) => setTimeout(done, n * 5000))
+      await new Promise((done) => setTimeout(done, Math.min(n * 5000, 30_000)))
     }
   }
 }

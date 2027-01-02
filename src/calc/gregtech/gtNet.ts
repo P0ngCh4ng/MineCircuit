@@ -56,6 +56,49 @@ interface Route {
 export const posKey = (p: Vec3): string => p.join(',')
 export const neighbor = (pos: Vec3, d: Direction): Vec3 => addVec3(pos, directionVector(d))
 
+/**
+ * 電線とパイプのつながりを、ゲームと同じ順にたどる（GT-CABLE-ROUTE・GT-ITEM-ROUTE）。
+ * 分かれ道で、分かれた先を 1 歩ずつ順に進める。end は、つながりのない隣に着くたびに呼ぶ
+ */
+export function walkNet<N extends { readonly pos: Vec3; readonly sides: ReadonlySet<Direction> }>(
+  start: N,
+  at: (pos: Vec3) => N | undefined,
+  enters: (node: N, face: Direction) => boolean,
+  end: (path: readonly N[], out: Direction) => void,
+): void {
+  interface Walker {
+    path: readonly N[]
+    from: Direction | null
+    subs: Walker[] | null
+  }
+  const walked = new Set<N>([start])
+  const walk = (w: Walker): boolean => {
+    if (!w.subs) {
+      const node = w.path.at(-1)!
+      walked.add(node)
+      const next: [Direction, N][] = []
+      for (const d of DIRECTIONS) {
+        if (d === w.from || !node.sides.has(d)) continue
+        const other = at(neighbor(node.pos, d))
+        if (!other) end(w.path, d)
+        else if (enters(other, oppositeDirection(d)) && !walked.has(other)) next.push([d, other])
+      }
+      if (next.length === 0) return true
+      if (next.length === 1) {
+        const [d, other] = next[0]!
+        w.path = [...w.path, other]
+        w.from = oppositeDirection(d)
+        return false
+      }
+      w.subs = next.map(([d, other]) => ({ path: [...w.path, other], from: oppositeDirection(d), subs: null }))
+    }
+    w.subs = w.subs.filter((s) => !walk(s))
+    return w.subs.length === 0
+  }
+  const root: Walker = { path: [start], from: null, subs: null }
+  while (!walk(root));
+}
+
 export class CableNet {
   private readonly nodes = new Map<string, CableNode>()
   private routes = new Map<string, readonly Route[]>()
@@ -85,43 +128,19 @@ export class CableNet {
     const known = this.routes.get(key)
     if (known) return known
     const found: Route[] = []
-    const walked = new Set<CableNode>([start])
-    interface Walker {
-      cables: CableNode[]
-      from: Direction | null
-      loss: number
-      subs: Walker[] | null
-    }
-    // 分かれ道で、分かれた先を 1 歩ずつ順に進める
-    const walk = (w: Walker): boolean => {
-      if (!w.subs) {
-        const cable = w.cables.at(-1)!
-        walked.add(cable)
-        w.loss += cable.loss
-        const next: [Direction, CableNode][] = []
-        for (const d of DIRECTIONS) {
-          if (d === w.from || !cable.sides.has(d)) continue
-          const pos = neighbor(cable.pos, d)
-          const other = this.nodes.get(posKey(pos))
-          if (!other || other.state === 'burnt') {
-            const portKey = posKey(pos)
-            if (this.portAt(portKey)) found.push({ cables: [...w.cables], pos: cable.pos, out: d, key: portKey, loss: w.loss })
-          } else if (other.sides.has(oppositeDirection(d)) && !walked.has(other)) next.push([d, other])
-        }
-        if (next.length === 0) return true
-        if (next.length === 1) {
-          const [d, other] = next[0]!
-          w.cables.push(other)
-          w.from = oppositeDirection(d)
-          return false
-        }
-        w.subs = next.map(([d, other]) => ({ cables: [...w.cables, other], from: oppositeDirection(d), loss: w.loss, subs: null }))
-      }
-      w.subs = w.subs.filter((s) => !walk(s))
-      return w.subs.length === 0
-    }
-    const root: Walker = { cables: [start], from: null, loss: 0, subs: null }
-    while (!walk(root));
+    walkNet(
+      start,
+      (pos) => {
+        const c = this.nodes.get(posKey(pos))
+        return c?.state === 'burnt' ? undefined : c
+      },
+      (other, face) => other.sides.has(face),
+      (cables, out) => {
+        const { pos } = cables.at(-1)!
+        const portKey = posKey(neighbor(pos, out))
+        if (this.portAt(portKey)) found.push({ cables, pos, out, key: portKey, loss: cables.reduce((n, c) => n + c.loss, 0) })
+      },
+    )
     const sorted = found.sort((a, b) => a.cables.length - b.cables.length)
     this.routes.set(key, sorted)
     return sorted

@@ -15,9 +15,10 @@ import { AssumptionLog } from '../assumptionLog'
 import { setUpGt } from './gtEvaluate'
 import { GT_LOAD_PORT, gregtechPlugin, runGregtech, transformGtBlockEntity } from './gtPlugin'
 import { fuelOf, pickRecipe } from './gtRecipes'
-import { GtWorld } from './gtSim'
+import { GtWorld, type Machine } from './gtSim'
 import { Boiler, boilerSpec, steamBatch } from './gtSteam'
 import { fluidNature } from './gtFluids'
+import { Outbox } from './gtOutbox'
 import { Drum, FluidPipe, misfitOf } from './gtPipes'
 import { GREGTECH_TRANSPORT, GREGTECH_UNCALCULATED } from './gtTransport'
 
@@ -405,6 +406,121 @@ describe('液体のパイプとドラム', () => {
     expect(pipe.channels[0]!.amount).toBe(66)
     const drum = new Drum([0, 0, 0], 100, proof, WATER, 90, false)
     expect([drum.input(), drum.accepts(), drum.pour('down', WATER, 5, true), drum.pour('up', WATER, 50, true), drum.pour('up', WATER, 5, true)]).toEqual([[0, 0], false, 0, 10, 0])
+  })
+})
+
+describe('物のパイプと、自動の搬出', () => {
+  const auto = (items: string | null, fluids: string | null = null): GtOptions['data'] => ({
+    ...(items === null ? {} : { autoOutputItems: nbt.byte(1), outputFacingItems: nbt.string(items) }),
+    ...(fluids === null ? {} : { autoOutputFluids: nbt.byte(1), outputFacingFluids: nbt.string(fluids) }),
+  })
+  /** 50 tick で、ボタン 1 個とレバー 2 個ができる旋盤 */
+  const lathe = (data: GtOptions['data'], o: GtOptions = {}, pos: Vec3 = M): Make => (b) => void machine(b.creative([pos[0] - 1, pos[1], pos[2]], 32, 2), 'lathe', { items: [['minecraft:warped_button', 64]], data, ...o }, 'lv', pos)
+  const SMALL = 'tin_small_item_pipe'
+
+  it('[GT-AUTO-OUTPUT] 出す面の先の入れ物と、パイプの先を、届く順に出す', async () => {
+    const r = await run((b) => {
+      lathe(auto('east'), {}, [1, 0, 1])(b)
+      b.itemPipe([2, 0, 1], 'brass_normal_item_pipe', ['west', 'north', 'south']).barrel([2, 0, 0]).itemPipe([2, 0, 2], 'osmium_normal_item_pipe', ['north', 'south'])
+      b.barrel([2, 0, 3], [], 'minecraft:chest')
+    })
+    expect(r.messages).toBe('')
+    expect(r.at([1, 0, 1])).toMatchObject({ 物が届く先: '1. minecraft:barrel（2, 0, 0）、2. minecraft:chest（2, 0, 3）' })
+    expect(r.at([2, 0, 1])).toEqual({ 通せる量: '1 秒に 64 個', 優先の値: '2,048（通った合計が小さい先から届く）', 通る物: expect.stringMatching(/^平均 1 分に 7\d(\.\d+)? 個$/) })
+    expect(r.at([2, 0, 2])).not.toHaveProperty('通る物')
+    expect(r.notes).toContain('いつも 1 番目の先に届く')
+    const near = await run((b) => void lathe(auto('east'))(b.barrel([2, 0, 0])))
+    expect(near.at(M)).toMatchObject({ 物が届く先: 'minecraft:barrel（2, 0, 0）' })
+  })
+
+  it('[GT-AUTO-OUTPUT] 出す面の先に、受けるものがないときは知らせる', async () => {
+    const next = async (make: Make): Promise<boolean> => (await messages((b) => (lathe(auto('east'))(b), make(b)))).includes('物を受けるブロックがありません')
+    const mixer = (b: GtBuild, out: string, allow = 0): GtBuild => machine(b, 'mixer', { data: { outputFacingItems: nbt.string(out), allowInputFromOutputSideItems: nbt.byte(allow) } }, 'lv', [2, 0, 0])
+    expect(await Promise.all([
+      next(() => {}),
+      next((b) => b.other([2, 0, 0], 'minecraft:stone')),
+      next((b) => b.itemPipe([2, 0, 0], SMALL, ['up'])),
+      next((b) => b.itemPipe([2, 0, 0], SMALL, ['west', 'east'], ['west']).barrel([3, 0, 0])),
+      next((b) => mixer(b, 'west')),
+      next((b) => b.device([2, 0, 0], 'lv_output_bus')),
+      next((b) => machine(b, 'chemical_reactor', { data: {} }, 'lv', [2, 0, 0]).other([2, 0, 0], 'a:b')),
+    ])).toEqual([true, true, true, true, true, true, true])
+    expect(await Promise.all([
+      next((b) => mixer(b, 'west', 1)),
+      next((b) => mixer(b, 'up')),
+      next((b) => b.device([2, 0, 0], 'lv_input_bus')),
+      next((b) => b.other([2, 0, 0], 'minecraft:furnace')),
+    ])).toEqual([false, false, false, false])
+    // 設定がない機械は、ほかの方法で取り出すとみなす
+    expect(await messages(lathe({}))).toBe('')
+    // 材料がなければ、出すものもない
+    expect(await messages(lathe(auto('east', 'east'), { items: [] }))).toBe('')
+  })
+
+  it('ほかの Mod のブロックは、生データがあれば受けるとみなす', async () => {
+    const r = await run(lathe(auto('east')))
+    expect(r.messages).toContain('1 台')
+    const fx = new GtBuild()
+    lathe(auto('east'))(fx)
+    fx.fx.place([2, 0, 0], 'a:box', {}, nbt.compound({ id: nbt.string('a:box') }))
+    const other = await run(fx.done().toBlueprint())
+    expect([other.messages, other.notes.includes('ほかの Mod のブロックは、生データがあれば')]).toEqual(['', true])
+  })
+
+  it('[GT-ITEM-RATE] パイプの量が足りないときと、同じ入れ物に 2 か所からつながるときは知らせる', async () => {
+    const quick: RecipeBook = { ...TEST_BOOK, recipes: [readRecipe('a:q', { type: 'gtceu:lathe', duration: 20, tickInputs: { eu: [{ content: 8 }] }, inputs: { item: [{ content: { type: 'gtceu:sized', count: 1, ingredient: { item: 'minecraft:dirt' } } }] }, outputs: { item: [{ content: { type: 'gtceu:sized', count: 40, ingredient: { item: 'minecraft:stone' } } }] } })!] }
+    const make = (id: string): Make => (b) => (lathe(auto('east'), { items: [['minecraft:dirt']] })(b), void b.itemPipe([2, 0, 0], id, ['west', 'east']).barrel([3, 0, 0]))
+    expect(await messages(make(SMALL), { book: quick })).toContain('できる物は 1 秒に 40 個ですが、通せるのは 16 個までです')
+    expect(await messages(make('brass_normal_item_pipe'), { book: quick })).toBe('')
+    const twice = await messages((b) => (lathe(auto('east'))(b), void b.itemPipe([2, 0, 0], SMALL, ['west', 'east', 'south']).itemPipe([2, 0, 1], SMALL, ['north', 'east']).itemPipe([3, 0, 1], SMALL, ['west', 'north']).barrel([3, 0, 0])))
+    expect(twice).toContain('2 か所からつながっています')
+    // 2 台が同じパイプに入れる
+    expect(await messages((b) => (make(SMALL)(b), lathe(auto('down'), {}, [2, 1, 0])(b), void b.itemPipe([2, 0, 0], SMALL, ['west', 'up', 'east'])), { book: quick })).toContain('通せるのは 16 個')
+  })
+
+  it('[GT-AUTO-OUTPUT] 機械が出した液体が、発電機の燃料になる', async () => {
+    const gas: RecipeBook = { ...TEST_BOOK, recipes: [readRecipe('a:g', { type: 'gtceu:electrolyzer', duration: 20, tickInputs: { eu: [{ content: 8 }] }, inputs: { item: [{ content: { type: 'gtceu:sized', count: 1, ingredient: { item: 'minecraft:dirt' } } }] }, outputs: { fluid: [{ content: { amount: 2, value: [{ fluid: 'gtceu:methane' }] } }, { content: { amount: 2, value: [{ tag: 'a:none' }] } }] } })!] }
+    const electrolyzer = (b: GtBuild): GtBuild => machine(b.creative([0, 0, 0], 32, 1), 'electrolyzer', { items: [['minecraft:dirt']], data: auto(null, 'east') })
+    const fuel = await run((b) => void box(electrolyzer(b).machine([2, 0, 0], 'lv_gas_turbine', [0, 0, 1, 0], { facing: 'east' }), [3, 0, 0], 4, 0), { book: gas })
+    expect(fuel.at(M)).toMatchObject({ 出した液体: '平均 2 mB/秒' })
+    expect(fuel.at([2, 0, 0])).toMatchObject({ 燃料: 'gtceu:methane 2 mB/秒' })
+    expect(fuel.messages).toContain('届く燃料が足りません')
+    expect(await messages((b) => void electrolyzer(b), { book: gas })).toContain('液体を受けるブロックがありません')
+    expect(await messages((b) => void electrolyzer(b).other([2, 0, 0], 'minecraft:stone'), { book: gas })).toContain('液体を受けるブロック')
+    const foreign = new GtBuild()
+    electrolyzer(foreign).fx.place([2, 0, 0], 'a:tank', {}, nbt.compound({ id: nbt.string('a:tank') }))
+    expect((await run(foreign.done().toBlueprint(), { book: gas })).messages).toBe('')
+    // 届いた先の動きを計算しないタンクには、全部入るとみなす
+    expect((await run((b) => void electrolyzer(b).device([2, 0, 0], 'lv_super_tank'), { book: gas })).at(M)).not.toHaveProperty('出した液体')
+  })
+
+  it('つながりの生データがないパイプは、隣の全部につながるとみなす', async () => {
+    const fx = new GtBuild()
+    lathe(auto('east'))(fx)
+    fx.barrel([3, 0, 0]).fx.place([2, 0, 0], `gtceu:${SMALL}`, { waterlogged: 'false' })
+    const r = await run(fx.done().toBlueprint())
+    expect([r.messages, r.notes.includes('つながりの生データのない物のパイプ')]).toEqual(['', true])
+  })
+
+  it('[GT-AUTO-OUTPUT] 出口がいっぱいなら止まり、空くと動く', () => {
+    const start = (stones: number, make: Make) => {
+      const bp = build((b) => (lathe(auto('east'), { itemsOut: [['minecraft:lever', 64], ['minecraft:stone', stones]], energy: 2048 })(b), make(b)))
+      return setUpGt({ bp, book: TEST_BOOK, log: new AssumptionLog(), loads: new Map() })
+    }
+    const runs = (make: Make): number => {
+      const { world, devices } = start(64, make)
+      world.run(200)
+      return (devices.find((d) => d.block.kind === 'machine')!.device as Machine).finished
+    }
+    expect([runs(() => {}), runs((b) => b.barrel([2, 0, 0]))]).toEqual([0, 3])
+  })
+
+  it('[GT-AUTO-OUTPUT] できた液体は、同じ液体のタンクか、空のタンクに入る', () => {
+    const WATER = 'minecraft:water'
+    const fluids = (ids: readonly string[]) => ids.map((id) => ({ fluids: id ? [id] : [], tags: [], amount: 60 }))
+    const of = (ids: readonly string[], tanks: { id: string; count: number }[]): Outbox => new Outbox([0, 0, 0], null, 'up', [], fluids(ids), { slots: 0, tanks: 2, size: 100 }, [], tanks, 0)
+    const water = (count: number) => ({ id: WATER, count })
+    expect([of([WATER], [water(30)]), of([WATER], [water(50)]), of(['a:b'], [water(1)]), of(['a:b', 'a:c'], [water(1)]), of(['a:b'], [water(1), water(0)]), of([''], [])].map((o) => o.fits())).toEqual([true, false, true, false, true, true])
   })
 })
 

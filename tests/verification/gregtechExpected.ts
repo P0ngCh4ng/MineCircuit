@@ -4,10 +4,11 @@ import { MACHINES } from '../../src/calc/gregtech/gtBlocks'
 import { setUpGt, type GtDevice } from '../../src/calc/gregtech/gtEvaluate'
 import { fluidInTag, itemInTag, readFluids, readStacks, stackSize } from '../../src/calc/gregtech/gtItems'
 import { limitOutputs, tiedOutput, pickRecipe } from '../../src/calc/gregtech/gtRecipes'
+import { SlotStore } from '../../src/calc/gregtech/gtItemPipes'
 import { Drum } from '../../src/calc/gregtech/gtPipes'
 import { Buffer, Generator, Machine, type GtWorld } from '../../src/calc/gregtech/gtSim'
 import { Boiler, SteamMachine } from '../../src/calc/gregtech/gtSteam'
-import { nbtCompound } from '../../src/calc/nbtValues'
+import { nbtBoolean, nbtCompound } from '../../src/calc/nbtValues'
 import type { Vec3 } from '../../src/domain/vec3'
 import type { RecipeBook } from '../../src/io/modpack/recipes'
 import type { GtRig } from '../fixtures/gregtech/gtRigs'
@@ -16,6 +17,8 @@ import type { GtRig } from '../fixtures/gregtech/gtRigs'
 export const SNAPSHOTS = [2, 5, 20, 60, 260, 1260, 3260] as const
 /** 電線の温度など、早く変わるもの */
 export const EARLY_SNAPSHOTS = [2, 5, 12, 16, 24, 40, 80, 300] as const
+/** 自動で出し始めるまでの遅れ */
+const START_DELAYS = [0, 1, 5, 10] as const
 export const RIG_HEIGHT = 100
 
 export interface GtCheck {
@@ -44,10 +47,13 @@ function runsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>, b
   const inputs = recipe.tiered?.inputs ?? [{ items: recipe.items, tags: recipe.tags, count: 1 }]
   const items = readStacks(nbtCompound(data, 'importItems')).map((s) => ({ ...s }))
   const fluids = readFluids(nbtCompound(data, 'importFluids')).map((f) => ({ ...f }))
+  const { outbox } = d.device as Machine
   const itemsOut = readStacks(nbtCompound(data, 'exportItems')).map((s) => ({ ...s }))
   const fluidsOut = readFluids(nbtCompound(data, 'exportFluids')).map((f) => ({ ...f }))
   const circuit = inputs.find((i) => i.circuit !== undefined)?.circuit ?? null
   for (let n = 0; n < 9000; n++) {
+    // 自動で出す機械の空きは、計算が調べる
+    if (outbox) itemsOut.length = fluidsOut.length = 0
     if ('problem' in pickRecipe(mini, block.name, block.spec, block.tier, { items: items.filter((i) => i.count > 0), fluids, circuit, itemsOut, fluidsOut }, null)) return n
     for (const want of inputs) {
       if (want.circuit !== undefined || want.chance === 0) continue
@@ -106,7 +112,9 @@ function cellsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>):
     if (battery) cells.push(cell('電池', 'chargerInventory.Items[0].tag.Charge', () => battery.charge))
     const start = readFluids(nbtCompound(rig.blockEntityAt(pos), 'exportFluids'))[0]?.amount ?? 0
     const out = job?.recipe?.fluidsOut[0]
-    if (out && block.kind === 'machine' && MACHINES[block.name]!.slots[3] > 0) cells.push(cell('液体', 'exportFluids.storages[0].p.Amount', () => start + device.finished * out.amount))
+    const { outbox } = device
+    if (outbox) outbox.tanks.forEach((t, i) => cells.push(cell(`液体 ${i + 1}`, `exportFluids.storages[${i}].p.Amount`, () => t.count)))
+    else if (out && block.kind === 'machine' && MACHINES[block.name]!.slots[3] > 0) cells.push(cell('液体', 'exportFluids.storages[0].p.Amount', () => start + device.finished * out.amount))
   }
   if (device instanceof Generator && device.tank) {
     const { tank } = device
@@ -119,18 +127,25 @@ function cellsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>):
   return cells
 }
 
+/** 比べる値が 1 つでもあるか。始まりを変えずに 1 回だけ動かす */
+export const hasChecks = (r: GtRig, book: RecipeBook, snapshots: readonly number[]): boolean => checksFrom(r, book, snapshots, 0).length > 0
+
 /** 試験台を動かし、各 tick の値と期待値を作る。置いた次の tick の始めが、計算の 0 tick 目 */
 export function gregtechChecks(r: GtRig, book: RecipeBook, snapshots: readonly number[] = r.early ? EARLY_SNAPSHOTS : SNAPSHOTS): GtCheck[] {
   const checks = checksFrom(r, book, snapshots, 0)
   let boiler = false
   let flows = false
-  r.fixture.toBlueprint().forEachBlock((_, { id }) => {
+  let exits = false
+  const bp = r.fixture.toBlueprint()
+  bp.forEachBlock((pos, { id }) => {
+    const data = bp.blockEntityAt([...pos])
+    exits ||= nbtBoolean(data, 'autoOutputItems') === true || nbtBoolean(data, 'autoOutputFluids') === true
     boiler ||= id.path.endsWith('_boiler')
     flows ||= id.path.endsWith('_fluid_pipe') || id.path.endsWith('_drum')
   })
-  if (!boiler && !flows) return checks
+  if (!boiler && !flows && !exits) return checks
   // ボイラーの数える tick の始まりは、ゲームでは決まっていない。全部の始まりで動かし、いちばん小さい値と大きい値の間を比べる
-  const runs = Array.from({ length: 239 }, (_, i) => checksFrom(r, book, snapshots, i + 1))
+  const runs = Array.from({ length: boiler || flows ? 239 : 39 }, (_, i) => checksFrom(r, book, snapshots, i + 1))
   return checks.map((c, i) => {
     const same = [c, ...runs.map((x) => x[i]!)]
     if (c.total) return { ...c, min: Math.min(...same.map((x) => x.min as number)), max: Math.max(...same.map((x) => x.max as number)) }
@@ -168,7 +183,13 @@ function checksFrom(r: GtRig, book: RecipeBook, snapshots: readonly number[], cl
   if (devices.some((d) => (d.job?.others ?? 0) > 0)) return []
   for (const d of devices) if (d.device instanceof Machine) d.device.runsLeft = Math.min(d.device.runsLeft, runsOf(d, bp, book))
   // 蒸気を出す仕事は、最初の tick から動くときと、次の tick から動くときがある
-  for (const { device } of devices) if (device instanceof Boiler) device.exporting = clock >= 120
+  devices.forEach(({ device }, i) => {
+    if (device instanceof Boiler) device.exporting = clock >= 120
+    if (!(device instanceof Machine) || !device.outbox) return
+    // 自動で出し始めるのは、読み込みのあと 10 tick ほど遅れることがある
+    device.outbox.clock = (clock + i * Math.floor(clock / 5)) % 5
+    device.outbox.wait = START_DELAYS[Math.floor(clock / 5) % START_DELAYS.length]!
+  })
   // 空の明るさは、置いてから遅れて変わる。遅れは機械の速さで違うので、100 tick までを試す。その間は温まり、冷えるまでの待ちは進まない
   for (const { device, stopped } of devices) {
     if (!(device instanceof Boiler) || stopped !== 'noSky') continue
@@ -193,6 +214,8 @@ function checksFrom(r: GtRig, book: RecipeBook, snapshots: readonly number[], cl
     const total = all.reduce((n, c) => n + c.read(), 0)
     cells.push({ name: '液体の合計', pos: [0, 0, 0], path: '', terms: all.flatMap((c) => c.terms ?? [{ pos: c.pos, path: c.path }]), read: () => total, gone: () => false })
   }
+  /** 自動で出す機械に、始めから入っている物と、できる物 */
+  const moving = new Set(devices.flatMap((d) => (d.device instanceof Machine && d.device.outbox ? [...readStacks(nbtCompound(bp.blockEntityAt(d.pos), 'exportItems')).map((s) => s.id), ...(d.job?.recipe?.outputs ?? []).map((o) => o.item)] : [])))
   const checks: GtCheck[] = []
   let now = 1
   if (r.average !== undefined) {
@@ -212,7 +235,19 @@ function checksFrom(r: GtRig, book: RecipeBook, snapshots: readonly number[], cl
     // 被覆が溶ける tick は決まっていない。熱くなったあとは、終わりの形だけを比べる
     const unsure = [...cables.values()].some((c) => c.melting > 0)
     if (!unsure) for (const c of cells) checks.push({ name: `${tick} tick の${c.name}`, terms: (c.terms ?? [{ pos: c.pos, path: c.path }]).map((t) => ({ k: 1, ...t })), to: at, change: c.gone() ? 0 : c.read(), within: 0 })
+    for (const [key, store] of world.items.stores) {
+      if (!(store instanceof SlotStore)) continue
+      const pos = key.split(',').map(Number) as unknown as Vec3
+      const list = bp.get(pos)!.id.namespace === 'minecraft' ? 'Items' : 'importItems.storage.Items'
+      for (const item of moving) checks.push({ total: [pos], list, item, at, min: store.total(item), max: store.total(item) })
+    }
+    for (const { device, pos } of devices) {
+      const held = device instanceof Machine ? device.outbox?.items : undefined
+      const count = (item: string): number => held!.reduce((n, s) => n + (s?.id === item ? s.count : 0), 0)
+      if (held) for (const item of moving) checks.push({ total: [pos], list: 'exportItems.storage.Items', item, at, min: count(item), max: count(item) })
+    }
     for (const d of devices) {
+      if (d.device instanceof Machine && d.device.outbox) continue
       if (!(d.device instanceof Machine) || !d.job?.recipe || (d.block.kind !== 'machine' && d.block.kind !== 'steam')) continue
       // 量の同じ物のどちらが出るかは、ゲームの起動ごとに変わりうる
       if (tiedOutput(d.block.name, d.block.tier, d.job.recipe)) continue

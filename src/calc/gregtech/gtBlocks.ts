@@ -3,6 +3,7 @@
 
 import type { ResourceLocation } from '../../domain/resourceLocation'
 
+import type { ItemPipeSpec } from './gtItemPipes'
 import type { PipeProof, PipeSpec } from './gtPipes'
 
 export const GT_NAMESPACE = 'gtceu'
@@ -160,6 +161,23 @@ export const PIPES: Readonly<Record<string, readonly [heat: number, flow: number
 }
 /** 太さ → 流せる量の倍率と、別々に通せる本数 */
 const PIPE_SIZES: Readonly<Record<string, readonly [flow: number, channels: number]>> = { tiny: [1, 1], small: [2, 1], normal: [6, 1], large: [12, 1], huge: [24, 1], quadruple: [2, 4], nonuple: [2, 9] }
+/** 素材 → 物のパイプの優先の値と、1 秒に通せる量（64 個が 1。GT-ITEM-PIPE-VALUES） */
+const ITEM_PIPES: Readonly<Record<string, readonly [priority: number, rate: number]>> = {
+  americium: [64, 64], black_bronze: [1024, 2], brass: [2048, 1], cobalt: [2560, 2], cobalt_brass: [2048, 1], cupronickel: [2048, 1],
+  electrum: [1024, 2], magnalium: [1024, 2], nickel: [2048, 1], osmiridium: [64, 32], osmium: [256, 8], platinum: [512, 4],
+  polyvinyl_chloride: [512, 4], rose_gold: [1024, 2], sterling_silver: [1024, 2], tin: [4096, 0.5], ultimet: [128, 16],
+}
+/** 太さ → 通せる量の倍率と、優先の値の倍率。制限つきは、優先の値がさらに 100 倍 */
+const ITEM_PIPE_SIZES: Readonly<Record<string, readonly [rate: number, priority: number]>> = { small: [0.5, 1.5], normal: [1, 1], large: [2, 0.75], huge: [4, 0.5] }
+
+function itemPipeOf(path: string): GtBlock | null {
+  const m = /^(.+)_(small|normal|large|huge)(_restrictive)?_item_pipe$/.exec(path)
+  if (!m || !Object.hasOwn(ITEM_PIPES, m[1]!)) return null
+  const [priority, rate] = ITEM_PIPES[m[1]!]!
+  const [faster, farther] = ITEM_PIPE_SIZES[m[2]!]!
+  return { kind: 'itemPipe', spec: { priority: Math.trunc(priority * farther * (m[3] ? 100 : 1) + 0.5), rate: rate * faster } }
+}
+
 /** ドラムの素材 → 入る量（mB。GT-DRUM） */
 const DRUMS: Readonly<Record<string, number>> = { wood: 16_000, bronze: 32_000, gold: 32_000, steel: 64_000, aluminium: 128_000, stainless_steel: 256_000, titanium: 512_000, tungsten_steel: 1_024_000 }
 /** ドラムの名前の素材 */
@@ -183,6 +201,7 @@ function pipeOf(path: string): GtBlock | null {
 
 export type GtBlock =
   | { readonly kind: 'pipe'; readonly spec: PipeSpec }
+  | { readonly kind: 'itemPipe'; readonly spec: ItemPipeSpec }
   | { readonly kind: 'drum'; readonly capacity: number; readonly proof: PipeProof }
   | Cable
   | { readonly kind: 'machine'; readonly tier: number; readonly name: string; readonly spec: MachineSpec }
@@ -207,7 +226,7 @@ const TIERED = /^(ulv|lv|mv|hv|ev|iv|luv|zpm|uv|uhv)_(.+)$/
 function parse(path: string): GtBlock | null {
   if (path === 'creative_energy') return { kind: 'creative' }
   const m = TIERED.exec(path)
-  if (!m) return steamOf(path) ?? cableOf(path) ?? pipeOf(path)
+  if (!m) return steamOf(path) ?? cableOf(path) ?? pipeOf(path) ?? itemPipeOf(path)
   const tier = TIERS.findIndex((t) => t.toLowerCase() === m[1])
   const name = m[2]!
   if (Object.hasOwn(MACHINES, name)) return { kind: 'machine', tier, name, spec: MACHINES[name]! }

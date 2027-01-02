@@ -21,9 +21,9 @@ const BOTH = /^(coke_oven(_hatch)?|primitive_blast_furnace|(pump|reservoir|steam
 const NONE = /_(energy|substation)_|computation|_large_miner$|_bedrock_ore_miner$|^data_(receiver|transmitter)_hatch$/
 
 const STORES = /(_(crate|drum|super_chest|quantum_chest|super_tank|quantum_tank))$/
-const UNHANDLED = 'GregTech の機械と口に入れた物の行き先と、できた物の流れ。自動の搬出とカバーの設定で決まる（GT-PORTS）'
+const UNHANDLED = 'Create が GregTech の機械と口に入れた物の行き先（GT-PORTS）'
 
-function portOf(state: BlockState): ModPort | null {
+export function portOf(state: BlockState): ModPort | null {
   const { path } = state.id
   if (FLUIDS.test(path)) return { fluidBlock: state.id.toString() }
   if (path === 'rubber_leaves') return { solid: true }
@@ -48,7 +48,7 @@ export const GREGTECH_UNCALCULATED: UncalculatedTable = {
   namespace: GT_NAMESPACE,
   blocks: [
     { names: /^(tiny|small|normal|large|huge|quadruple|nonuple)_duct_pipe$|^(normal)_(laser|optical)_pipe$/, reason: '気体の排出・レーザー・計算のデータを運ぶ管' },
-    { names: /_item_pipe$|^long_distance_/, reason: '物の管と、長い距離の管の流れる量' },
+    { names: /^long_distance_/, reason: '長い距離の管の流れる量' },
     { names: /^[lh]p_steam_miner$/, reason: '蒸気の採掘機の、仕事の速さと使う蒸気' },
     { names: /_energy_converter$/, reason: 'FE と EU を変える機械' },
     { names: /_(block_breaker|fisher|item_collector|miner|bedrock_ore_miner|fluid_drilling_rig|world_accelerator|pump)$/, reason: 'この機械の仕事の速さと、使う電気' },

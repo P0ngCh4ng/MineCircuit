@@ -62,5 +62,11 @@ export const GREGTECH_RULES: Readonly<Record<string, Rule>> = {
   'GT-PIPE-SPREAD': compared('common/blockentity/FluidPipeBlockEntity.java（update・distributeFluid）'),
   'GT-PIPE-FIT': compared('common/blockentity/FluidPipeBlockEntity.java（checkAndDestroy）・api/data/chemical/material/properties/FluidPipeProperties.java'),
   'GT-DRUM': compared('common/machine/storage/DrumMachine.java'),
+  'GT-ITEM-PIPE-VALUES': compared('common/data/materials/（itemPipeProperties）・common/pipelike/item/ItemPipeType.java'),
+  'GT-ITEM-ROUTE': compared('common/pipelike/item/ItemNetWalker.java・ItemPipeNet.java・api/pipenet/PipeNetWalker.java'),
+  'GT-ITEM-RATE': compared('common/blockentity/ItemPipeBlockEntity.java（updateTransferredState）・common/pipelike/item/ItemNetHandler.java'),
+  'GT-ITEM-TWICE': compared('utils/GTTransferUtils.java（transferItemsFiltered）・common/pipelike/item/ItemNetHandler.java'),
+  'GT-ITEM-STORE': compared('api/machine/MetaMachine.java（getItemHandlerCap）'),
+  'GT-AUTO-OUTPUT': compared('api/machine/SimpleTieredMachine.java（autoOutput）'),
   'GT-PORTS': compared('（blockDump.mjs でゲームに聞いた面と、modBlocks.test.ts で比べる）'),
 }

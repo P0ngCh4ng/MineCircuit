@@ -2,7 +2,7 @@
 
 import { transformDirection, type BlockTransform } from '../../domain/blockTransform'
 import type { BlockState } from '../../domain/blockState'
-import { DIRECTIONS, isDirection } from '../../domain/direction'
+import { DIRECTIONS, isDirection, oppositeDirection } from '../../domain/direction'
 import type { NbtTag, RawNbt } from '../../domain/nbt'
 import type { Vec3 } from '../../domain/vec3'
 import type { BlockEntityTransform } from '../../edit/regionTransform'
@@ -12,7 +12,8 @@ import type { Blueprint } from '../../domain/blueprint'
 import { nbtNumber } from '../nbtValues'
 import { resolved, type Provenance } from '../provenance'
 import { gtBlockOf, GT_NAMESPACE, TIERS, tierOf, voltageOf, type SteamBlock } from './gtBlocks'
-import { chargeOf, evaluateGt, isSteam, type GtDevice, type GtEvaluation, type GtNetwork } from './gtEvaluate'
+import { chargeOf, destinations, evaluateGt, isSteam, type GtDevice, type GtEvaluation, type GtNetwork } from './gtEvaluate'
+import { itemLimit, type ItemPipe } from './gtItemPipes'
 import { BURN, MELT, posKey, type CableNode } from './gtNet'
 import { limitOutputs } from './gtRecipes'
 import { Buffer, Creative, Generator, Machine, type Work } from './gtSim'
@@ -64,14 +65,15 @@ export async function runGregtech(bp: Blueprint, ctx: CalcContext): Promise<Calc
   const networks = e.networks.filter((n) => n.devices.length > 0)
   return {
     summary: summarize(e, networks),
-    issues: [...networks.flatMap((n) => networkIssues(n, e)), ...steamIssues(e), ...pipeIssues(e), ...fuelIssues(e), ...e.devices.flatMap((d) => deviceIssues(d, e))],
+    issues: [...networks.flatMap((n) => networkIssues(n, e)), ...steamIssues(e), ...pipeIssues(e), ...fuelIssues(e), ...exitIssues(e), ...e.devices.flatMap((d) => deviceIssues(d, e))],
     assumptions: log.list(),
     probes: e.networks.flatMap((n, network): CalcProbe[] => [
       ...n.devices.map((d) => ({ pos: d.pos, network, values: deviceValues(d, e) })),
       ...n.cables.map((c) => ({ pos: c.pos, network, values: cableValues(c, e.ticks) })),
     ]).concat(e.devices.filter(isSteam).map((d) => ({ pos: d.pos, values: steamValues(d, e) })))
       .concat(e.devices.flatMap((d) => (d.device instanceof Drum ? [{ pos: d.pos, values: drumValues(d.device, e) }] : [])))
-      .concat(e.pipes.map((p) => ({ pos: p.pos, values: pipeValues(p, e) }))),
+      .concat(e.pipes.map((p) => ({ pos: p.pos, values: pipeValues(p, e) })))
+      .concat(e.itemPipes.map((p) => ({ pos: p.pos, values: itemPipeValues(p, e) }))),
   }
 }
 
@@ -176,6 +178,41 @@ function pipeIssues(e: GtEvaluation): CalcIssue[] {
     groups.set(text, [...(groups.get(text) ?? []), p])
   }
   return [...groups].map(([text, pipes]) => issueAt(pipes.map((p) => p.pos), `液体のパイプ ${pipes.length} 本を通れない液体が来ます。${text}。耐える素材のパイプに替えてください。`))
+}
+
+/** 調べた間の、1 tick の仕事の回数。電気か蒸気が足りれば、時間から決まる */
+function pace(device: Machine, e: GtEvaluation): number {
+  return keepsUp(device, device.work!) === 'enough' ? 1 / device.work!.duration : device.finished / e.ticks
+}
+
+/** 自動で出す機械の、行き先と量（GT-AUTO-OUTPUT・GT-ITEM-RATE） */
+function exitIssues(e: GtEvaluation): CalcIssue[] {
+  const issues: CalcIssue[] = []
+  for (const [what, text] of [['items', '物を受けるブロック'], ['fluids', '液体を受けるブロック']] as const) {
+    const lost = e.devices.filter((d) => d.nowhere?.includes(what))
+    if (lost.length > 0) issues.push(issueAt(lost.map((d) => d.pos), `自動で出す設定の機械 ${lost.length} 台の出す面の先に、${text}がありません。できた物がたまると止まります。出す面の向きと、パイプのつながりを確かめてください。`, 'warning'))
+  }
+  const entries = new Map<ItemPipe, { users: GtDevice[]; need: number; rate: number }>()
+  for (const d of e.devices) {
+    const side = d.device instanceof Machine ? d.device.outbox?.itemSide : null
+    if (!side || !(d.device instanceof Machine)) continue
+    const to = e.world.items.next(d.pos, side)!
+    if (!('pipe' in to)) continue
+    const routes = e.world.items.routesFrom(to.pipe, oppositeDirection(side))
+    const entry = entries.get(to.pipe) ?? { users: [], need: 0, rate: routes[0]!.rate }
+    entries.set(to.pipe, entry)
+    entry.users.push(d)
+    const { name, tier } = d.block as Extract<GtDevice['block'], { kind: 'machine' }>
+    entry.need += pace(d.device, e) * limitOutputs(name, tier, d.job!.recipe!.outputs).reduce((n, o) => n + o.count * (o.chance ?? 1), 0)
+    const spots = routes.map((r) => posKey(r.to))
+    const twice = routes.filter((r, i) => spots.indexOf(posKey(r.to)) !== i).map((r) => r.to)
+    if (twice.length > 0) issues.push(issueAt([d.pos, ...twice], '同じ入れ物に、パイプが 2 か所からつながっています。入れ物がいっぱいに近いと、入らない物が消えます。つなぐ所を 1 か所にしてください。', 'warning'))
+  }
+  for (const { users, need, rate: most } of entries.values()) {
+    const limit = itemLimit(most) / 20
+    if (need > limit) issues.push(issueAt(users.map((d) => d.pos), `物のパイプの量が足りません。できる物は 1 秒に ${number(need * 20)} 個ですが、通せるのは ${number(limit * 20)} 個までです。太いパイプか、通せる量の多い素材に替えてください。`, 'warning'))
+  }
+  return issues
 }
 
 /** パイプから届く燃料が足りない発電機 */
@@ -317,7 +354,7 @@ function steamValues(d: GtDevice, e: GtEvaluation): CalcSummaryItem[] {
   if (job.recipe.id) add('レシピ', job.recipe.id, job.source)
   add('使う蒸気', flow(work.voltage), job.source)
   if (supply) add('蒸気', supply === 'unreachable' ? '届かない' : SUPPLY_TEXT[supply])
-  if (job.recipe.id && !d.ventBlocked) products(d, device as SteamMachine, supply, e, add)
+  if (job.recipe.id && !d.ventBlocked) products(d, device as SteamMachine, e, add)
   return values
 }
 
@@ -330,16 +367,24 @@ function machineValues(d: GtDevice, device: Machine, e: GtEvaluation, add: Add):
   if (recipe.id) add('レシピ', recipe.id, source)
   add('使う電気', `${rate(work.voltage * work.amps)}${work.amps > 1 ? `（${number(work.amps)} A）` : ''}`, source)
   if (supply) add('電気', SUPPLY_TEXT[supply])
-  if (recipe.id) products(d, device, supply, e, add)
+  if (recipe.id) products(d, device, e, add)
+  const { outbox } = device
+  if (outbox?.itemSide) {
+    const ends = destinations(e.world.items, d.pos, outbox.itemSide)
+    add('物が届く先', ends.map((to, i) => `${ends.length > 1 ? `${i + 1}. ` : ''}${blockAt(e, to)}（${to.join(', ')}）`).join('、'), 'blueprint', ends.length > 1 ? '1 番目がいっぱいになると、次に届く' : undefined)
+  }
+  if (outbox?.fluidSide) add('出した液体', `平均 ${flow(outbox.fluidsOut / e.ticks)}`)
 }
 
+const blockAt = (e: GtEvaluation, pos: Vec3): string => e.bp.get(pos)!.id.toString()
+
 /** 1 回の時間と、できる物の速さ */
-function products(d: GtDevice, device: Machine, supply: Supply | null, e: GtEvaluation, add: Add): void {
+function products(d: GtDevice, device: Machine, e: GtEvaluation, add: Add): void {
   const { recipe, source } = d.job!
   const work = device.work!
   const { name, tier } = d.block as Extract<GtDevice['block'], { kind: 'machine' | 'steam' }>
   add('1 回の時間', time(work.duration), source, `${isSteam(d) ? '蒸気' : '電気'}が足りるときの時間`)
-  const perMinute = (1200 * (supply === 'enough' ? 1 / work.duration : device.finished / e.ticks))
+  const perMinute = 1200 * pace(device, e)
   const outputs = limitOutputs(name, tier, recipe!.outputs)
   const note = outputs.some((o) => o.chance !== undefined) ? '確率でできる物は平均' : undefined
   const totals = new Map<string, number>()
@@ -370,6 +415,16 @@ function pipeValues(p: FluidPipe, e: GtEvaluation): CalcSummaryItem[] {
     value('流せる量', `${flow(capacity / 20)}${channels > 1 ? '（1 本）' : ''}`),
     value('耐える温度', `${number(heat)} K`),
     ...(inside.length > 0 ? [value('中の液体', inside.join('、')), value('流れる量', `平均 ${flow(p.moved / e.ticks)}`)] : []),
+  ]
+}
+
+/** GT-ITEM-PIPE-VALUES */
+function itemPipeValues(p: ItemPipe, e: GtEvaluation): CalcSummaryItem[] {
+  const value = (label: string, text: string): CalcSummaryItem => ({ label, value: resolved(text, 'builtin') })
+  return [
+    value('通せる量', `1 秒に ${number(itemLimit(p.spec.rate))} 個`),
+    value('優先の値', `${number(p.spec.priority)}（通った合計が小さい先から届く）`),
+    ...(p.moved > 0 ? [value('通る物', `平均 1 分に ${number((p.moved * 1200) / e.ticks)} 個`)] : []),
   ]
 }
 

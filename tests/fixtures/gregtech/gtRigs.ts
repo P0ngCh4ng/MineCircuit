@@ -1,7 +1,8 @@
 // GregTech の試験台（docs/gregtech.md「ゲームと比べる」）。
 import { gtBlockOf, MACHINES, PIPES, GENERATORS, STEAM_MACHINES, TIERS, voltageOf, type MachineSpec } from '../../../src/calc/gregtech/gtBlocks'
 import { fluidNature, HEAT } from '../../../src/calc/gregtech/gtFluids'
-import { fluidOfTag, itemsOfTag } from '../../../src/calc/gregtech/gtItems'
+import { fluidOfTag, itemsOfTag, stackSize } from '../../../src/calc/gregtech/gtItems'
+import type { ItemPipeSpec } from '../../../src/calc/gregtech/gtItemPipes'
 import { DIRECTIONS, type Direction } from '../../../src/domain/direction'
 import { nbt } from '../../../src/domain/nbt'
 import { ResourceLocation } from '../../../src/domain/resourceLocation'
@@ -649,6 +650,164 @@ export function pipeRigs(): GtRig[] {
   return rigs
 }
 
+/** 材料にならない、いろいろな物 */
+const MANY = ['minecraft:cobblestone', 'minecraft:feather', 'minecraft:leather', 'minecraft:ender_pearl', 'minecraft:saddle', 'minecraft:bone']
+const auto = (items: Direction | null, fluids: Direction | null = null): NonNullable<GtOptions['data']> => ({
+  autoOutputItems: nbt.byte(items ? 1 : 0),
+  autoOutputFluids: nbt.byte(fluids ? 1 : 0),
+  ...(items ? { outputFacingItems: nbt.string(items) } : {}),
+  ...(fluids ? { outputFacingFluids: nbt.string(fluids) } : {}),
+})
+const backOf = (pos: Vec3, to: Vec3): Direction => DIRECTIONS.find((x) => firstSide(to, x).join() === pos.join())!
+/** できた物が入っていて、side の面へ自動で出す機械。前面は、出す面とその反対を避ける */
+function exporter(b: GtBuild, pos: Vec3, side: Direction, itemsOut: readonly GtItem[], data: GtOptions['data'] = {}): GtBuild {
+  const facing = (['north', 'east'] as const).find((d) => d !== side)!
+  return b.machine(pos, 'lv_centrifuge', MACHINES.centrifuge!.slots, { facing, itemsOut, data: { ...auto(side), ...data } })
+}
+
+/** 物のパイプと、自動の搬出 */
+export function itemRigs(): GtRig[] {
+  const rigs: GtRig[] = []
+  const add = (...args: Parameters<typeof rig>): void => void rigs.push(rig(...args))
+  const at: Vec3 = [1, 1, 1]
+  const stone = MANY[0]!
+  const FULL: readonly GtItem[] = MANY.map((id) => [id, stackSize(id)])
+  const LOTS: readonly GtItem[] = MANY.map(() => [stone, 64])
+  const OUT = ['GT-AUTO-OUTPUT', 'GT-ITEM-STORE']
+  for (const d of DIRECTIONS) {
+    const to = firstSide(at, d)
+    add(`exit-${d}`, OUT, (b) => {
+      exporter(b, at, d, FULL)
+      for (const x of DIRECTIONS) b.barrel(firstSide(at, x))
+    })
+    add(`exit-off-${d}`, OUT, (b) => exporter(b, at, d, FULL, { autoOutputItems: nbt.byte(0) }).barrel(to))
+    // 機械に入れる。出口の面からは、設定がなければ入らない
+    for (const allow of [0, 1]) {
+      for (const [name, side] of [['front', backOf(at, to)], ['other', DIRECTIONS.find((x) => x !== backOf(at, to))!]] as const) {
+        const facing = (['north', 'east', 'south'] as const).find((x) => x !== side && x !== backOf(at, to))!
+        add(`into-machine-${d}-${name}-${allow}`, OUT, (b) => exporter(b, at, d, FULL).machine(to, 'lv_mixer', MACHINES.mixer!.slots, { facing, items: [[stone, 10]], data: { ...auto(null), outputFacingItems: nbt.string(side), allowInputFromOutputSideItems: nbt.byte(allow) } }))
+      }
+    }
+    // 1 つの面だけがつながるパイプ、入れないパイプ、出せないパイプ
+    const back = backOf(at, to)
+    add(`item-side-${d}`, ['GT-PIPE-CONNECT', 'GT-ITEM-ROUTE'], (b) => {
+      const from = firstSide(at, back)
+      exporter(b, from, d, FULL).itemPipe(at, 'brass_normal_item_pipe', [back, d]).itemPipe(to, 'brass_normal_item_pipe', [back])
+      for (const x of DIRECTIONS) if (x !== back && x !== d) b.barrel(firstSide(at, x))
+    })
+    for (const where of ['in', 'middle', 'out', 'unlinked'] as const) {
+      add(`item-blocked-${where}-${d}`, ['GT-PIPE-CONNECT', 'GT-ITEM-ROUTE'], (b) => {
+        const line = [0, 1, 2, 3].map((i) => [0, 1, 2].map((a) => 3 + (firstSide(at, d)[a]! - 1) * i) as unknown as Vec3)
+        exporter(b, line[0]!, d, FULL)
+        b.itemPipe(line[1]!, 'brass_normal_item_pipe', where === 'unlinked' ? [d] : [back, d], where === 'in' ? [back] : where === 'out' ? [d] : [])
+        b.itemPipe(line[2]!, 'brass_normal_item_pipe', [back, d], where === 'middle' ? [back] : [])
+        b.barrel(line[3]!)
+      })
+    }
+    // 液体
+    add(`fluid-exit-${d}`, OUT, (b) => {
+      b.machine(at, 'lv_electrolyzer', MACHINES.electrolyzer!.slots, { facing: d === 'north' ? 'east' : 'north', fluidsOut: [[WATER, 20_000]], itemsOut: FULL, data: auto(back, d) })
+      if (d === 'up') b.pipe(to, 'bronze_normal_fluid_pipe', ['down', 'up']).drum(firstSide(to, 'up'), 'steel_drum')
+      else b.drum(to, 'bronze_drum')
+      b.barrel(firstSide(at, back))
+    })
+  }
+  add('exit-default', OUT, (b) => b.machine(at, 'lv_centrifuge', MACHINES.centrifuge!.slots, { facing: 'west', itemsOut: FULL, data: { autoOutputItems: nbt.byte(1) } }).barrel([2, 1, 1]).barrel([1, 2, 1]))
+  for (const id of ['minecraft:chest', 'minecraft:trapped_chest']) add(`exit-${id.slice(10)}`, OUT, (b) => exporter(b, at, 'east', FULL).barrel([2, 1, 1], [], id))
+  // 空きの少ないたる
+  for (const free of [0, 1, 3]) {
+    const packed: readonly GtItem[] = Array.from({ length: 27 - free }, (_, i) => (i % 9 === 0 ? [MANY[3]!, 5] : i % 9 === 1 ? [stone, 40] : ['minecraft:dirt', 64]))
+    add(`exit-tight-${free}`, OUT, (b) => exporter(b, at, 'east', FULL).barrel([2, 1, 1], packed))
+    add(`exit-tight-lots-${free}`, OUT, (b) => exporter(b, at, 'east', LOTS).barrel([2, 1, 1], packed))
+    // 同じたるに、1 か所と 2 か所からつなぐ
+    for (const ends of [1, 2]) {
+      add(`item-twice-${ends}-${free}`, ['GT-ITEM-TWICE', 'GT-ITEM-ROUTE'], (b) => {
+        exporter(b, [0, 0, 0], 'east', LOTS).itemPipe([1, 0, 0], 'americium_huge_item_pipe', ['west', 'east', 'south'])
+        b.itemPipe([1, 0, 1], 'americium_huge_item_pipe', ends === 2 ? ['north', 'east'] : ['north']).barrel([2, 0, 0], packed)
+        b.itemPipe([2, 0, 1], 'americium_huge_item_pipe', ['west', 'north'])
+      })
+    }
+  }
+  // パイプの量。数の多い物を流して、途中の数を比べる
+  const pipes = Object.keys(GT_CATALOG).filter((id) => id.endsWith('_item_pipe')).map((id) => id.slice(6))
+  const specOf = (path: string): ItemPipeSpec => (gtBlockOf(ResourceLocation.parse(`gtceu:${path}`)) as { spec: ItemPipeSpec }).spec
+  for (const id of pipes) add(`item-rate-${id}`, ['GT-ITEM-PIPE-VALUES', 'GT-ITEM-RATE'], (b) => exporter(b, [0, 0, 0], 'east', LOTS).itemPipe([1, 0, 0], id, ['west', 'east']).barrel([2, 0, 0]))
+  // 優先の値が隣り合う 2 つ。値の大きいほうを、先に調べる向きに置く
+  const ranked = [...new Map(pipes.map((id) => [specOf(id).priority, id]))].sort(([a], [b]) => a - b).map(([, id]) => id)
+  ranked.slice(1).forEach((id, i) => {
+    add(`item-priority-${i}`, ['GT-ITEM-PIPE-VALUES', 'GT-ITEM-ROUTE'], (b) =>
+      exporter(b, [0, 0, 1], 'east', [[stone, 5]]).itemPipe([1, 0, 1], 'brass_normal_item_pipe', ['west', 'north', 'south']).itemPipe([1, 0, 0], id, ['south', 'north', 'east']).itemPipe([1, 0, 2], ranked[i]!, ['north', 'south']).barrel([2, 0, 0]).barrel([1, 0, 3]),
+    )
+  })
+  // 通る量は、いちばん細い所で決まる。入口を分けると、別々に数える
+  add('item-narrow', ['GT-ITEM-RATE'], (b) => exporter(b, [0, 0, 0], 'east', LOTS).itemPipe([1, 0, 0], 'americium_huge_item_pipe', ['west', 'east']).itemPipe([2, 0, 0], 'tin_small_item_pipe', ['west', 'east']).itemPipe([3, 0, 0], 'americium_huge_item_pipe', ['west', 'east']).barrel([4, 0, 0]))
+  for (const shared of [true, false]) {
+    add(`item-two-${shared ? 'shared' : 'apart'}`, ['GT-ITEM-RATE'], (b) => {
+      exporter(b, [0, 0, 0], 'east', LOTS).itemPipe([1, 0, 0], 'tin_small_item_pipe', ['west', 'east', 'south'])
+      if (shared) exporter(b, [1, 0, 1], 'north', LOTS)
+      else exporter(b.itemPipe([1, 0, 1], 'tin_small_item_pipe', ['north', 'south']), [1, 0, 2], 'north', LOTS)
+      b.barrel([2, 0, 0])
+    })
+  }
+  // 動いている機械
+  const running = (b: GtBuild, side: Direction | null, itemsOut: readonly GtItem[] = []): GtBuild =>
+    b.creative([0, 1, 1], LV, 2).machine(at, 'lv_lathe', MACHINES.lathe!.slots, { items: [['minecraft:warped_button', 64]], itemsOut, energy: LV * 64, data: auto(side) })
+  const packed = (free: number): readonly GtItem[] => Array.from({ length: 27 - free }, () => ['minecraft:dirt', 64])
+  for (const free of [0, 1, 2, 27]) {
+    add(`exit-running-${free}`, OUT, (b) => running(b, 'east').barrel([2, 1, 1], packed(free)))
+    add(`exit-unblocks-${free}`, OUT, (b) => running(b, 'east', [['minecraft:lever', 64], [stone, 64]]).barrel([2, 1, 1], packed(free)))
+    add(`exit-running-pipe-${free}`, [...OUT, 'GT-ITEM-RATE'], (b) => running(b, 'east', [['minecraft:lever', 64], [stone, 64]]).itemPipe([2, 1, 1], 'tin_small_item_pipe', ['west', 'east']).barrel([3, 1, 1], packed(free)))
+  }
+  // 旋盤 8 台を 1 本のパイプにつなぎ、たる 3 つに分ける
+  add('item-plant', [...OUT, 'GT-ITEM-ROUTE', 'GT-ITEM-RATE'], (b) => {
+    for (let x = 0; x < 8; x++) {
+      b.machine([x, 0, 1], 'lv_lathe', MACHINES.lathe!.slots, { facing: 'west', items: [['minecraft:warped_button', 64]], data: auto('north') }).cable([x, 0, 2], 'tin_quadruple_cable')
+      b.itemPipe([x, 0, 0], x % 3 ? 'brass_small_item_pipe' : 'electrum_large_item_pipe', ['south', ...(x > 0 ? (['west'] as const) : []), 'east'])
+    }
+    b.creative([8, 0, 2], LV, 8).itemPipe([8, 0, 0], 'tin_normal_item_pipe', ['west', 'east', 'up', 'south'])
+    b.barrel([9, 0, 0], packed(1)).barrel([8, 1, 0], packed(1)).barrel([8, 0, 1])
+  })
+  // 機械が作った液体が、発電機の燃料になる
+  for (const pipe of [false, true]) {
+    add(`exit-fuel-${pipe ? 'pipe' : 'direct'}`, [...OUT, 'GT-GENERATOR-TANK'], (b) => {
+      b.machine([0, 0, 0], 'lv_electrolyzer', MACHINES.electrolyzer!.slots, { fluidsOut: [['gtceu:methane', 3001]], data: auto(null, 'east') })
+      if (pipe) b.pipe([1, 0, 0], 'stainless_steel_small_fluid_pipe', ['west', 'east'])
+      const x = pipe ? 2 : 1
+      sink(generator(b, [x, 0, 0], 1, 'gas_turbine', null), [x + 1, 0, 0], 1)
+    })
+  }
+  // いろいろな形
+  for (let seed = 1; seed <= 60; seed++) {
+    add(`item-random-${seed}`, ['GT-ITEM-ROUTE', 'GT-ITEM-RATE', 'GT-PIPE-CONNECT'], (b) => {
+      let state = seed * 7919
+      const next = (): number => (state = (state * 48_271) % 2_147_483_647) / 2_147_483_647
+      const any = <X>(list: readonly X[]): X => list[Math.floor(next() * list.length)]!
+      const net = new Map<string, { pos: Vec3; sides: Set<Direction>; blocked: Direction[] }>([['2,2,2', { pos: [2, 2, 2], sides: new Set(['up']), blocked: [] }]])
+      const ends = new Map<string, Vec3>()
+      for (let tries = 0; tries < 24; tries++) {
+        const from = any([...net.values()])
+        const d = any(DIRECTIONS)
+        const to = firstSide(from.pos, d)
+        const key = to.join()
+        if (key === '2,3,2' || to.some((v) => v < 0 || v > 4)) continue
+        const old = net.get(key)
+        // 同じたるに 2 か所からはつながない
+        if (ends.has(key)) continue
+        from.sides.add(d)
+        const back = backOf(from.pos, to)
+        if (old) old.sides.add(back)
+        else if (next() < 0.6) net.set(key, { pos: to, sides: new Set([back]), blocked: next() < 0.15 ? [back] : [] })
+        else ends.set(key, to)
+      }
+      exporter(b, [2, 3, 2], 'down', Array.from({ length: 6 }, () => [any(MANY.slice(0, 3)), 1 + Math.floor(next() * 64)] as const))
+      const kinds = [any(pipes), any(pipes), any(pipes)]
+      for (const { pos, sides, blocked } of net.values()) b.itemPipe(pos, any(kinds), [...sides], blocked)
+      for (const pos of ends.values()) b.barrel(pos, packed(Math.floor(next() * 3)))
+    })
+  }
+  return rigs
+}
+
 /** 液体の性質を試すもの。h は耐える温度 */
 function probesOf(heat: number): readonly string[] {
   const temperature = (f: string): number => fluidNature(f)!.temperature
@@ -771,6 +930,9 @@ export function stateRigs(): GtRig[] {
           b.drum([1, 0, 1], 'steel_drum')
         }),
       )
+    }
+    if (block.kind === 'itemPipe') {
+      return properties.waterlogged!.map((wet) => state(wet, (b) => exporter(b, west, 'east', [[MANY[0]!, 64]]).itemPipe(at, path, ['west', 'east'], [], wet === 'true').barrel(east)))
     }
     const volts = voltageOf(block.tier)
     return (properties.facing ?? []).flatMap((f) => {

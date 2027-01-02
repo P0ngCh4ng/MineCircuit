@@ -53,7 +53,7 @@ export class GtBuild {
 
   private put(pos: Vec3, id: string, props: Record<string, string>, data: Readonly<Record<string, NbtTag>>): this {
     this.used.add(pos.join())
-    this.fx.place(pos, `gtceu:${id}`, props, nbt.compound({ id: nbt.string(id.endsWith('_wire') || id.endsWith('_cable') ? 'gtceu:cable' : id.endsWith('_fluid_pipe') ? 'gtceu:fluid_pipe' : `gtceu:${id}`), ...data }))
+    this.fx.place(pos, `gtceu:${id}`, props, nbt.compound({ id: nbt.string(id.endsWith('_wire') || id.endsWith('_cable') ? 'gtceu:cable' : id.endsWith('_fluid_pipe') ? 'gtceu:fluid_pipe' : id.endsWith('_item_pipe') ? 'gtceu:item_pipe' : `gtceu:${id}`), ...data }))
     return this
   }
 
@@ -111,6 +111,20 @@ export class GtBuild {
       blockedConnections: nbt.int(bits(blocked)),
       Fluids: nbt.list('compound', fluids.map(([fluid, amount]) => nbt.compound({ FluidName: nbt.string(fluid), Amount: nbt.int(amount) }))),
     })
+  }
+
+  /** 物のパイプ。つながる面を渡す */
+  itemPipe(pos: Vec3, id: string, sides: readonly Direction[], blocked: readonly Direction[] = [], wet = false): this {
+    const bits = (list: readonly Direction[]): number => list.reduce((n, d) => n | (1 << DIRECTIONS.indexOf(d)), 0)
+    return this.put(pos, id, { waterlogged: String(wet) }, { connections: nbt.int(bits(sides)), blockedConnections: nbt.int(bits(blocked)) })
+  }
+
+  /** たる。中身を入れられる */
+  barrel(pos: Vec3, items: readonly GtItem[] = [], id = 'minecraft:barrel'): this {
+    const props: Record<string, string> = id.endsWith('barrel') ? { facing: 'up', open: 'false' } : { facing: 'north', type: 'single', waterlogged: 'false' }
+    const list = nbt.list('compound', items.map(([item, count], i) => nbt.compound({ Slot: nbt.byte(i), id: nbt.string(item), Count: nbt.byte(count ?? 1) })))
+    this.fx.place(pos, id, props, nbt.compound({ id: nbt.string(id), Items: list }))
+    return this
   }
 
   /** x の向きに並べたパイプ。端の外ともつながる */
