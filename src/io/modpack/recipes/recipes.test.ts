@@ -157,7 +157,7 @@ describe('readRecipe', () => {
       'mekanism:pigment_mixing',
       'mekanism:washing',
       'mekanism:centrifuging',
-      'mekanism:activating',
+      'mekanism:evaporating', 'mekanism:activating',
       'mekanism:oxidizing',
       'mekanism:pigment_extracting',
       'mekanism:dissolution',

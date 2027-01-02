@@ -7,6 +7,7 @@ import { evaluatePipes } from '../../src/calc/mekanism/mkPipes'
 import type { Climate, DeviceContext, MkDevice } from '../../src/calc/mekanism/mkDevices'
 import { chemicalPerRun, nbtEntries, readStacks, readTank } from '../../src/calc/mekanism/mkMachines'
 import { evaluateMk, type MkEvaluation } from '../../src/calc/mekanism/mkPower'
+import { towerRuns } from '../../src/calc/mekanism/mkThermal'
 import type { MkValues } from '../../src/calc/mekanism/mkValues'
 import type { Blueprint } from '../../src/domain/blueprint'
 import type { RawNbt } from '../../src/domain/nbt'
@@ -66,6 +67,7 @@ export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, s
   if (rig.heat) {
     for (const n of e.heat.at.values()) made.push({ name: `${n.id} の熱`, terms: [{ k: 1, pos: n.pos, path: 'HeatCapacitors[0].stored' }], from: 1, to: 3, change: 0, within: Math.max(0.5, n.over * n.capacity * 0.001) })
   }
+  if (rig.collects) made.push(thermalCheck(bp, rig.collects, e, values))
   if (rig.shapes) made.push(...shapeChecks(bp, e))
   if (rig.items) made.push(...itemChecks(bp, e))
   if (rig.flows) {
@@ -291,6 +293,37 @@ function sinkCheck(pos: Vec3, e: MkEvaluation): MkCheck {
   demand[i] = 1e9
   const met = solveFlow(e.graph.edges, e.graph.charged.map((v, k) => (k === i ? 0 : v)), demand).met[i]!
   return { name: 'キューブに入った電気', terms: [energy(1, pos)], from: 2, to: 3, change: met * (SNAPSHOTS[3] - SNAPSHOTS[2]), within: 1 }
+}
+
+/** 温まる途中の蒸発塔かボイラーを 1 tick ずつ進めて、できる量を数える */
+function thermalCheck(bp: Blueprint, pos: Vec3, e: MkEvaluation, values: MkValues): MkCheck {
+  const ambient = 300 + 25 * (VOID.temperature - 0.8)
+  const [tower] = e.thermal.towers
+  const [boiler] = e.thermal.boilers
+  let [t, pending, made] = [ambient, 0, 0]
+  const seen: number[] = []
+  for (let tick = 0; tick <= SNAPSHOTS[3]; tick++) {
+    if (tower) {
+      const height = tower.size[1]
+      const gain = tower.solars * values.get('general.thermal_evaporation.solarMultiplier') + tower.heat / (height * values.get('general.thermal_evaporation.heatCapacity'))
+      t += gain - values.get('general.thermal_evaporation.heatDissipation') * Math.sqrt(Math.max(0, t - ambient))
+      const speed = ((Math.min(3000, t) - 300) * values.get('general.thermal_evaporation.tempMultiplier') * height) / 18
+      made += towerRuns(speed)
+    } else if (boiler?.outlet) {
+      const capacity = 50 * boiler.walls.length
+      t += (boiler.heat + pending) / capacity - (t - ambient) / 110_001
+      const most = Math.min((t - 373.15) * capacity * values.get('general.boilerWaterConductivity'), values.get('general.superheatingHeatTransfer') * boiler.elements)
+      const steam = t >= 373.15 ? Math.floor((0.2 * most) / values.get('general.energy_conversion.maxEnergyPerSteam')) : 0
+      pending = (-steam * values.get('general.energy_conversion.maxEnergyPerSteam')) / 0.2
+      made += steam
+    }
+    // 塩水のタンクは、いっぱいになると止まる
+    seen.push(tower ? Math.min(made, 256_000) : made)
+  }
+  // 組み上がってつながるまでに 10 tick ほど、太陽を見つけるまでに 30 tick ほどかかる
+  const late = (n: number): number => seen[SNAPSHOTS[3] - n]! - seen[SNAPSHOTS[2] - n]!
+  const wait = tower?.solars ? 40 : 14
+  return { name: 'できた量', terms: [{ k: 1, pos, path: bp.get(pos)!.id.path.endsWith('fluid_tank') ? 'FluidTanks[0].stored.Amount' : 'GasTanks[0].stored.amount' }], from: 2, to: 3, change: (late(4) + late(wait)) / 2, within: Math.abs(late(4) - late(wait)) / 2 + 3 * (seen[SNAPSHOTS[3]]! - seen[SNAPSHOTS[3] - 1]!) }
 }
 
 /** 誘導マトリクスのセルにたまる電気と、タンクから入れ物へ出た残り。組み上がらなければ、どちらも変わらない */

@@ -4,7 +4,7 @@ import { MkBuild, PULL, type MkOptions } from './mkBuild'
 import { ready, rig, sink, source, type MkRig } from './mkRigs'
 
 const TIERS = ['basic', 'advanced', 'elite', 'ultimate'] as const
-type Blocks = Readonly<Record<string, string | readonly [id: string, o: MkOptions]>>
+export type Blocks = Readonly<Record<string, string | readonly [id: string, o: MkOptions]>>
 interface Box {
   readonly size?: Vec3
   /** 箱の一番小さい角からの位置（x,y,z）→ 壁のブロックの代わりに置くもの。空の文字は、何も置かない */

@@ -83,6 +83,7 @@ const FLUX: Readonly<Record<string, FluxShape>> = {
   pigment_mixing: { inputs: ['leftInput', 'rightInput'], outputs: ['output'] },
   washing: { inputs: ['fluidInput', 'slurryInput'], outputs: ['output'] },
   centrifuging: { inputs: ['input'], outputs: ['output'] },
+  evaporating: { inputs: ['input'], outputs: ['output'] },
   activating: { inputs: ['input'], outputs: ['output'] },
   oxidizing: { item: 'input', inputs: [], outputs: ['output'] },
   pigment_extracting: { item: 'input', inputs: [], outputs: ['output'] },
@@ -94,7 +95,7 @@ const FLUX: Readonly<Record<string, FluxShape>> = {
   rotary: { inputs: ['fluidInput'], outputs: ['gasOutput'] },
 }
 /** タグだけを書いた項目の種類。項目の名前からは分からない種類 */
-const TAG_KIND: Readonly<Record<string, Substance>> = { separating: 'fluid', pigment_mixing: 'pigment', painting: 'pigment' }
+const TAG_KIND: Readonly<Record<string, Substance>> = { separating: 'fluid', evaporating: 'fluid', pigment_mixing: 'pigment', painting: 'pigment' }
 
 const KIND_KEYS = [['fluid', 'fluid'], ['gas', 'gas'], ['infuse_type', 'infusion'], ['pigment', 'pigment'], ['slurry', 'slurry']] as const
 

@@ -58,7 +58,11 @@ const CONDUCTORS = {
   eliteInverseConduction: 5, eliteHeatCapacity: 1, eliteInsulation: 8000, ultimateInverseConduction: 5, ultimateHeatCapacity: 1, ultimateInsulation: 100_000,
 } as const
 
-const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200, maxSolarNeutronActivatorRate: 64, 'auto_eject.dumpExcessKeepRatio': 0.9, 'auto_eject.fluid': 1024, 'auto_eject.chemical': 1024, heatPerFuelTick: 400, fuelwoodTickMultiplier: 1, resistiveHeaterEfficiency: 0.6, 'dynamic_tank.fluidPerTank': 350_000, 'dynamic_tank.chemicalPerTank': 16_000_000 } as const
+const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200, maxSolarNeutronActivatorRate: 64, 'auto_eject.dumpExcessKeepRatio': 0.9, 'auto_eject.fluid': 1024, 'auto_eject.chemical': 1024, heatPerFuelTick: 400, fuelwoodTickMultiplier: 1, resistiveHeaterEfficiency: 0.6, 'dynamic_tank.fluidPerTank': 350_000, 'dynamic_tank.chemicalPerTank': 16_000_000,
+  boilerWaterConductivity: 0.7, superheatingHeatTransfer: 16_000_000, 'energy_conversion.maxEnergyPerSteam': 10, 'boiler.waterPerTank': 16_000, 'boiler.steamPerTank': 160_000,
+  'thermal_evaporation.heatDissipation': 0.02, 'thermal_evaporation.tempMultiplier': 0.4, 'thermal_evaporation.solarMultiplier': 0.2, 'thermal_evaporation.heatCapacity': 100,
+  'thermal_evaporation.fluidPerTank': 64_000,
+} as const
 
 const GENERATORS = {
   solarGeneration: 50, advancedSolarGeneration: 300, 'bio_generator.bioGeneration': 350, 'heat_generator.heatGeneration': 200,

@@ -29,6 +29,8 @@ export interface MkRig {
   readonly items?: true
   /** 組み立てる形に入る電気・液体・気体を比べる */
   readonly shapes?: true
+  /** 蒸発塔かボイラーの、できた物がたまるタンク */
+  readonly collects?: Vec3
   /** つり合いの熱が変わらないことを比べる */
   readonly heat?: true
   readonly drainKind?: 'slurry'
