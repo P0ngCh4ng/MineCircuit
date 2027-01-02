@@ -298,7 +298,7 @@ describe('ケーブルと流れ', () => {
   })
 
   it('[MK-OUTSIDE] 量の分からない電気の口につながった網は、足りるとみなす', async () => {
-    const r = await evaluate((b) => b.device([0, 0, 0], 'crusher', WORK).cable([1, 0, 0]).block([2, 0, 0], 'mekanism:induction_port'))
+    const r = await evaluate((b) => b.device([0, 0, 0], 'crusher', WORK).cable([1, 0, 0]).block([2, 0, 0], 'mekanism:laser_amplifier'))
     expect([r.supplyAt([0, 0, 0]), r.assumptions.includes('作る量の分からない')]).toEqual(['enough', true])
     expect((await evaluate((b) => b.device([0, 0, 0], 'crusher', WORK).cable([1, 0, 0]).block([2, 0, 0], 'mekanism:steel_casing'))).supplyAt([0, 0, 0])).toBe('noSource')
     const other = await evaluate((b) => {

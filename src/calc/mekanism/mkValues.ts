@@ -48,12 +48,21 @@ const TUBES = {
 
 const TRANSPORTERS = { basicPullAmount: 1, basicSpeed: 5, advancedPullAmount: 16, advancedSpeed: 10, elitePullAmount: 32, eliteSpeed: 20, ultimatePullAmount: 64, ultimateSpeed: 50 } as const
 
+const INDUCTION = {
+  basicStorage: 8e9, basicOutput: 256_000, advancedStorage: 64e9, advancedOutput: 2_048_000, eliteStorage: 512e9, eliteOutput: 16_384_000, ultimateStorage: 4e12,
+  ultimateOutput: 131_072_000,
+} as const
+
 const CONDUCTORS = {
   basicInverseConduction: 5, basicHeatCapacity: 1, basicInsulation: 10, advancedInverseConduction: 5, advancedHeatCapacity: 1, advancedInsulation: 400,
   eliteInverseConduction: 5, eliteHeatCapacity: 1, eliteInsulation: 8000, ultimateInverseConduction: 5, ultimateHeatCapacity: 1, ultimateInsulation: 100_000,
 } as const
 
-const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200, maxSolarNeutronActivatorRate: 64, 'auto_eject.dumpExcessKeepRatio': 0.9, 'auto_eject.fluid': 1024, 'auto_eject.chemical': 1024, heatPerFuelTick: 400, fuelwoodTickMultiplier: 1, resistiveHeaterEfficiency: 0.6 } as const
+const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200, maxSolarNeutronActivatorRate: 64, 'auto_eject.dumpExcessKeepRatio': 0.9, 'auto_eject.fluid': 1024, 'auto_eject.chemical': 1024, heatPerFuelTick: 400, fuelwoodTickMultiplier: 1, resistiveHeaterEfficiency: 0.6, 'dynamic_tank.fluidPerTank': 350_000, 'dynamic_tank.chemicalPerTank': 16_000_000,
+  boilerWaterConductivity: 0.7, superheatingHeatTransfer: 16_000_000, 'energy_conversion.maxEnergyPerSteam': 10, 'boiler.waterPerTank': 16_000, 'boiler.steamPerTank': 160_000,
+  'thermal_evaporation.heatDissipation': 0.02, 'thermal_evaporation.tempMultiplier': 0.4, 'thermal_evaporation.solarMultiplier': 0.2, 'thermal_evaporation.heatCapacity': 100,
+  'thermal_evaporation.fluidPerTank': 64_000,
+} as const
 
 const GENERATORS = {
   solarGeneration: 50, advancedSolarGeneration: 300, 'bio_generator.bioGeneration': 350, 'heat_generator.heatGeneration': 200,
@@ -62,7 +71,7 @@ const GENERATORS = {
   'wind_generator.generationMax': 480, 'wind_generator.minY': 24, 'wind_generator.maxY': 2031,
 } as const
 
-const TABLES = { usage: USAGE, storage: STORAGE, 'tier.energy_cubes': CUBES, 'tier.transmitters.energy': CABLES, 'tier.fluid_tanks': FLUID_TANKS, 'tier.chemical_tanks': CHEMICAL_TANKS, 'tier.transmitters.fluid': PIPES, 'tier.transmitters.chemical': TUBES, 'tier.transmitters.heat': CONDUCTORS, 'tier.transmitters.items': TRANSPORTERS, general: GENERAL, generators: GENERATORS } as const
+const TABLES = { usage: USAGE, storage: STORAGE, 'tier.energy_cubes': CUBES, 'tier.transmitters.energy': CABLES, 'tier.fluid_tanks': FLUID_TANKS, 'tier.chemical_tanks': CHEMICAL_TANKS, 'tier.transmitters.fluid': PIPES, 'tier.transmitters.chemical': TUBES, 'tier.transmitters.heat': CONDUCTORS, 'tier.transmitters.items': TRANSPORTERS, 'tier.induction': INDUCTION, general: GENERAL, generators: GENERATORS } as const
 
 type Tables = typeof TABLES
 /** 設定の名前（`usage.crusher`） */

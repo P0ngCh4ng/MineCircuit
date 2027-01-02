@@ -1415,6 +1415,8 @@
           "heat",
           "items",
           "item-sides",
+          "shapes",
+          "thermal",
           "pipes-fast",
           "random",
           "states",

@@ -53,6 +53,7 @@ export const PLAIN: Readonly<Record<string, readonly (readonly [RegExp, string])
   mekanism: [
     [/_bin$/, 'つながった輸送管か、下の入れ物があるときに計算する'],
     [/_universal_cable$/, WIRE],
+    [/_induction_(cell|provider)$|^(structural_glass|pressure_disperser|superheating_element)$/, '組み立てる形の一部。組み上がった形の中で計算する'],
     [/^bounding_block$/, '大きい機械の一部。元のブロックを計算する'],
     [/^(cardboard_box|security_desk)$/, '人が使うブロック。設計図の中で動かない'],
     [/^personal_(barrel|chest)$/, STORE],

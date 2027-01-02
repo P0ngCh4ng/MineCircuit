@@ -27,6 +27,10 @@ export interface MkRig {
   readonly drain?: Vec3
   /** 輸送管と自動の搬出で、物が着く所を比べる */
   readonly items?: true
+  /** 組み立てる形に入る電気・液体・気体を比べる */
+  readonly shapes?: true
+  /** 蒸発塔かボイラーの、できた物がたまるタンク */
+  readonly collects?: Vec3
   /** つり合いの熱が変わらないことを比べる */
   readonly heat?: true
   readonly drainKind?: 'slurry'
@@ -116,12 +120,12 @@ function filled(id: string, input: MkItem, extra?: MkItem): Record<number, MkIte
   if (extra) items[lanes === null ? slots.extra! : lanes * width] = extra
   return items
 }
-const ready = (id: string): MkOptions => {
+export const ready = (id: string): MkOptions => {
   const { process } = PROCESS_MACHINES[id]!
   return { ...READY[process], items: filled(id, [A, 64], EXTRA[process]) }
 }
 
-const rig = (id: string, rules: readonly string[], f: (b: MkBuild) => void, more: Partial<MkRig> = {}): MkRig => {
+export const rig = (id: string, rules: readonly string[], f: (b: MkBuild) => void, more: Partial<MkRig> = {}): MkRig => {
   const build = new MkBuild()
   f(build)
   return { id, rules, build, fixture: build.fx, ...more }
@@ -130,10 +134,10 @@ const rig = (id: string, rules: readonly string[], f: (b: MkBuild) => void, more
 const CHARGE = 200_000_000
 const FULL: Readonly<Record<string, number>> = { basic: 4_000_000, advanced: 16_000_000, elite: 64_000_000, ultimate: CHARGE, creative: 1000 }
 /** 電気を出すキューブ。facing の面から出す */
-const source = (b: MkBuild, pos: Vec3, facing: Direction, o: MkOptions = {}, tier = 'ultimate'): MkBuild => b.device(pos, `${tier}_energy_cube`, { facing, energy: FULL[tier]!, ...o })
+export const source = (b: MkBuild, pos: Vec3, facing: Direction, o: MkOptions = {}, tier = 'ultimate'): MkBuild => b.device(pos, `${tier}_energy_cube`, { facing, energy: FULL[tier]!, ...o })
 /** 電気を受けるだけのキューブ */
 const SINK: MkOptions = { ejects: false, sides: Object.fromEntries(SIDES.map((s) => [s, 1])) }
-const sink = (b: MkBuild, pos: Vec3, o: MkOptions = {}): MkBuild => b.device(pos, 'ultimate_energy_cube', { ...SINK, energy: 1000, ...o })
+export const sink = (b: MkBuild, pos: Vec3, o: MkOptions = {}): MkBuild => b.device(pos, 'ultimate_energy_cube', { ...SINK, energy: 1000, ...o })
 
 /** キューブの隣に機械 1 台 */
 const powered = (id: string, rules: readonly string[], machine: string, o: MkOptions, balance = true): MkRig =>
