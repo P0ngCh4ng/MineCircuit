@@ -40,6 +40,7 @@ export default mergeConfig(
           'src/calc/adastra/**/*.ts',
           'src/calc/cookingforblockheads/**/*.ts',
           'src/calc/vinery/**/*.ts',
+          'src/calc/mekanism/**/*.ts',
           'src/calc/modContact.ts',
           'src/calc/uncalculated.ts',
           'src/calc/energyFlow.ts',

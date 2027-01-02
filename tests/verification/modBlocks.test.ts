@@ -37,6 +37,9 @@ const DIFFERENT: readonly (readonly [RegExp, string])[] = [
   [/^techreborn:rubber_plank_stair$/, '階段の形は、タグ（minecraft:stairs）で決める'],
 ]
 
+/** 物の口が一部の面だけにあるブロック。計算では、口があるとだけ答え、物の行き先は計算しないと知らせる */
+const SOME_FACES = /^mekanism:(chemical_infuser|dimensional_stabilizer|electric_pump|electrolytic_separator|fluidic_plenisher|isotopic_centrifuge|logistical_sorter|pigment_mixer|solar_neutron_activator)$/
+
 describe.each(CATALOGS.map((c) => [c.namespace, c] as const))('%s のブロックの一覧', (namespace, catalog) => {
   const table = (CREATE_TABLES as readonly CreateKineticAddon[]).find((t) => t.namespace === namespace)!
   const blocks = Object.entries(catalog.blocks)
@@ -58,7 +61,7 @@ describe.each(CATALOGS.map((c) => [c.namespace, c] as const))('%s のブロッ�
         }
         // 枠が 0 個の入れ物は、口があっても物が入らない
         const items = b.slots === 0 ? '' : item[i]
-        if ((c.items ? FACES : '') !== items) wrong.add(`${id} 物 ${c.items} / ${items}`)
+        if (SOME_FACES.test(id) ? !c.items || !c.unhandled || !items : (c.items ? FACES : '') !== items) wrong.add(`${id} 物 ${c.items} / ${items}`)
         if (faces(c.fluids) !== fluid[i]) wrong.add(`${s.key} 液体 ${faces(c.fluids)} / ${fluid[i]}`)
         if (b.properties.waterlogged && faces(c.solid) !== solid[i]) wrong.add(`${s.key} 固い面 ${faces(c.solid)} / ${solid[i]}`)
         if ((c.fluidBlock !== undefined || c.replaceable === true) !== (b.replaceable ?? false)) wrong.add(`${id} 置き換えられるか`)

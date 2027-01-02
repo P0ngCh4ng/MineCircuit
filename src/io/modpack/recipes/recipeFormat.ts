@@ -75,12 +75,24 @@ export interface ProcessingRecipe {
   readonly ratio?: number
   /** 物の山 1 つにまとめて使うレシピ（Astral Additions の `shimmer_transmute`）だけが持つ（docs/astral-additions.md「レシピ」） */
   readonly batch?: StackBatch
+  /** 材料の個数と、気体・注入物を使うレシピ（Mekanism）だけが持つ（docs/mekanism.md「機械」） */
+  readonly measured?: MeasuredRecipe
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
   readonly conditions?: Readonly<Record<string, unknown>>
   /** `forge:conditional` の包みに書いた条件（なければ空）。包みの中のレシピだけが持つ */
   readonly wrapper?: Readonly<Record<string, unknown>>
   /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
   readonly otherwise?: ProcessingRecipe
+}
+
+/** 材料の個数と、気体・注入物を使うレシピの中身（Mekanism。MK-RECIPE-READ） */
+export interface MeasuredRecipe {
+  /** ingredients の並びごとの個数 */
+  readonly counts: readonly number[]
+  /** 使う気体か注入物。タグなら tag が true。物を気体か注入物に変えるレシピでは、できるもの */
+  readonly chemical?: { readonly id: string; readonly tag?: true; readonly amount: number }
+  /** 確率でできる副産物。results には入れない */
+  readonly secondary?: RecipeResult
 }
 
 /**

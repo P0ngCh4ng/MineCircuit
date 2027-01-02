@@ -28,8 +28,10 @@ if (!existsSync(join(server, 'eula.txt'))) {
 }
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
 // Hephaestus の試験台（tests/verification/hephaestusRigs.test.ts）も同じ形。worldPaths は、ワールドの座標が入っている項目
-const { rigs, recipe, snapshots, worldPaths = [] } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
-const origin = rigGrid(rigs)
+// commands は、始める前に打つ命令。y は置く高さ
+const { rigs, recipe, snapshots, worldPaths = [], commands = [], y: height } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
+const grid = rigGrid(rigs)
+const origin = (i) => (height === undefined ? grid(i) : [grid(i)[0], height, grid(i)[2]])
 const world = (i, pos) => pos.map((v, k) => v + origin(i)[k])
 
 rmSync(join(server, WORLD), { recursive: true, force: true })
@@ -114,7 +116,7 @@ try {
   await waitLine((l) => /Done \([\d.,]+s\)!/.test(l))
   const broken = log.filter((l) => /Failed to load function rigs:/.test(l))
   if (broken.length > 0) throw new Error(`データパックを読めません：${broken.join(' ')}`)
-  await ask(['gamerule randomTickSpeed 0', 'gamerule doMobSpawning false', 'gamerule maxCommandChainLength 1000000', 'forceload add 0 0 0 0'])
+  await ask(['gamerule randomTickSpeed 0', 'gamerule doMobSpawning false', 'gamerule maxCommandChainLength 1000000', 'forceload add 0 0 0 0', ...commands])
   await ask(rigs.map((r, i) => {
     const [x, , z] = origin(i)
     return `forceload add ${x - 1} ${z - 1} ${x + r.size[0]} ${z + r.size[2]}`

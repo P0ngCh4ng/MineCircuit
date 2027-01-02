@@ -1,0 +1,73 @@
+// Mekanism の設定（docs/mekanism.md「設定と生データ」。MK-CONFIG）。Modpack の config/Mekanism/*.toml → 内蔵の初期値の順。
+
+import type { CalcModpack } from '../calcPlugin'
+import type { Provenance } from '../provenance'
+import { parseTomlSubset } from '../tomlSubset'
+
+export const MK_CONFIG_FILES = ['general', 'machine-usage', 'machine-storage', 'tiers', 'generators', 'generator-storage'] as const
+export const mkConfigPath = (file: (typeof MK_CONFIG_FILES)[number]): string => `config/Mekanism/${file}.toml`
+
+const USAGE = {
+  enrichmentChamber: 50, osmiumCompressor: 100, combiner: 50, crusher: 50, metallurgicInfuser: 50, purificationChamber: 200, energizedSmelter: 50,
+  digitalMiner: 1000, electricPump: 100, chargePad: 1_024_000, rotaryCondensentrator: 50, oxidationChamber: 200, chemicalInfuser: 200,
+  chemicalInjectionChamber: 400, precisionSawmill: 50, chemicalDissolutionChamber: 400, chemicalWasher: 200, chemicalCrystallizer: 400,
+  seismicVibrator: 50, pressurizedReactionBase: 5, fluidicPlenisher: 100, laser: 10_000, formulaicAssemblicator: 100, modificationStation: 100,
+  isotopicCentrifuge: 200, nutritionalLiquifier: 200, antiprotonicNucleosynthesizer: 100_000, pigmentExtractor: 200, pigmentMixer: 200,
+  paintingMachine: 100, dimensionalStabilizer: 5000, 'teleporter.teleporterBase': 1000,
+} as const
+
+const STORAGE = {
+  enrichmentChamber: 20_000, osmiumCompressor: 80_000, combiner: 40_000, crusher: 20_000, metallurgicInfuser: 20_000, purificationChamber: 80_000,
+  energizedSmelter: 20_000, digitalMiner: 50_000, electricPump: 40_000, chargePad: 2_048_000, rotaryCondensentrator: 20_000, oxidationChamber: 80_000,
+  chemicalInfuser: 80_000, chemicalInjectionChamber: 160_000, electrolyticSeparator: 160_000, precisionSawmill: 20_000,
+  chemicalDissolutionChamber: 160_000, chemicalWasher: 80_000, chemicalCrystallizer: 160_000, seismicVibrator: 20_000, pressurizedReactionBase: 2000,
+  fluidicPlenisher: 40_000, laser: 2_000_000, formulaicAssemblicator: 40_000, teleporter: 5_000_000, modificationStation: 40_000,
+  isotopicCentrifuge: 80_000, nutritionalLiquifier: 40_000, antiprotonicNucleosynthesizer: 1_000_000_000, pigmentExtractor: 40_000,
+  pigmentMixer: 80_000, paintingMachine: 40_000, dimensionalStabilizer: 40_000,
+  // generator-storage.toml。ほかと名前が重ならない
+  heatGenerator: 160_000, bioGenerator: 160_000, solarGenerator: 96_000, advancedSolarGenerator: 200_000, windGenerator: 200_000,
+} as const
+
+const CUBES = {
+  basicStorage: 4_000_000, basicOutput: 4000, advancedStorage: 16_000_000, advancedOutput: 16_000, eliteStorage: 64_000_000, eliteOutput: 64_000,
+  ultimateStorage: 256_000_000, ultimateOutput: 256_000,
+} as const
+
+const CABLES = { basicCapacity: 8000, advancedCapacity: 128_000, eliteCapacity: 1_024_000, ultimateCapacity: 8_192_000 } as const
+
+const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200 } as const
+
+const GENERATORS = {
+  solarGeneration: 50, advancedSolarGeneration: 300, 'bio_generator.bioGeneration': 350, 'heat_generator.heatGeneration': 200,
+  'heat_generator.heatGenerationLava': 30, 'heat_generator.heatGenerationNether': 100, 'heat_generator.heatGenerationFluidRate': 10, 'gas_generator.tankCapacity': 18_000,
+  'gas_generator.ethyleneBurnTicks': 40, 'gas_generator.ethyleneDensityMultiplier': 40, 'wind_generator.windGenerationMin': 60,
+  'wind_generator.generationMax': 480, 'wind_generator.minY': 24, 'wind_generator.maxY': 2031,
+} as const
+
+const TABLES = { usage: USAGE, storage: STORAGE, 'tier.energy_cubes': CUBES, 'tier.transmitters.energy': CABLES, general: GENERAL, generators: GENERATORS } as const
+
+type Tables = typeof TABLES
+/** 設定の名前（`usage.crusher`） */
+export type MkKey = { [T in keyof Tables]: `${T}.${keyof Tables[T] & string}` }[keyof Tables]
+
+const DEFAULTS: ReadonlyMap<string, number> = new Map(Object.entries(TABLES).flatMap(([t, list]) => Object.entries(list).map(([k, v]) => [`${t}.${k}`, v as number])))
+
+export interface MkValues {
+  get(key: MkKey): number
+  /** 画面に出す値の出どころ。設定ファイルが1つでも読めれば Modpack */
+  readonly source: Provenance
+  readonly notes: readonly string[]
+}
+
+export async function loadMkValues(pack: CalcModpack | null): Promise<MkValues> {
+  const found = new Map<string, number>()
+  const missing: string[] = []
+  for (const file of MK_CONFIG_FILES) {
+    const text = pack ? await pack.config(mkConfigPath(file)) : null
+    if (text === null) missing.push(mkConfigPath(file))
+    // 電気の量は、数を文字で書いてある
+    else for (const [key, v] of parseTomlSubset(text)) if (typeof v !== 'boolean' && v !== '' && Number.isFinite(Number(v))) found.set(key, Number(v))
+  }
+  const notes = !pack ? ['Modpack がないので、Mekanism の内蔵の初期値を使った'] : missing.length > 0 ? [`${missing.join('・')} がないので、Mekanism の内蔵の初期値を使った`] : []
+  return { get: (key) => found.get(key) ?? DEFAULTS.get(key)!, source: found.size > 0 ? 'modpack' : 'builtin', notes }
+}

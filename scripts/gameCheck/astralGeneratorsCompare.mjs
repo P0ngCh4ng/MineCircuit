@@ -11,6 +11,7 @@ export const blockKey = (block) => `is_${block.replace(/[^a-z0-9]/g, '_')}`
 
 /** 比べるのに要る値の一覧。[時点, 位置, 項目] */
 export function wanted(check) {
+  if (check.terms) return [check.from, check.to].filter((t) => t !== undefined).flatMap((t) => check.terms.map(({ pos, path }) => [t, pos, path]))
   if (check.track) return [check.from, check.to].flatMap((t) => check.cells.map(([pos, path]) => [t, pos, path]))
   if (check.block) return [[check.at, check.pos, blockKey(check.block)]]
   if (check.total) return [check.at ?? [check.from, check.to]].flat().flatMap((t) => check.total.map((pos) => [t, pos, check.list ?? 'Items']))
@@ -20,6 +21,12 @@ export function wanted(check) {
 
 /** 違いがあれば、その説明。なければ null。get(時点, 位置, 項目) は、なければ null を返す */
 export function compareCheck(check, get, snapshots) {
+  if (check.terms) {
+    // いくつかの値に係数を掛けて足したもの。文字列の数（Mekanism の電気）も読む。ない値は 0。from がなければ、その時点の値
+    const sumAt = (t) => check.terms.reduce((n, { k, pos, path }) => n + k * Number(get(t, pos, path) ?? 0), 0)
+    const change = sumAt(check.to) - (check.from === undefined ? 0 : sumAt(check.from))
+    return Math.abs(change - check.change) <= (check.within ?? 1e-3) ? null : `${check.name}は、ゲーム ${Number(change.toFixed(4))}、計算 ${Number(check.change.toFixed(4))}（誤差 ${check.within ?? 0} まで）`
+  }
   if (check.track) {
     const read = (t) => check.cells.map(([pos, path]) => get(t, pos, path) ?? 0)
     const [first, last] = [read(check.from), read(check.to)]

@@ -1,0 +1,372 @@
+{
+  "source": "Mekanism Generators 10.4.16.80（Forge 1.20.1）",
+  "namespace": "mekanismgenerators",
+  "blocks": {
+    "mekanismgenerators:advanced_solar_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:advanced_solar_generator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw,de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw"
+      },
+      "solid": "d"
+    },
+    "mekanismgenerators:bio_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:bio_generator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunsw,dunsw,dunsw,duswe,duswe,duswe,dunwe,dunwe,dunwe,dunse,dunse,dunse,dunsw,dunsw,dunsw,duswe,duswe,duswe,dunwe,dunwe,dunwe,dunse,dunse,dunse",
+        "energy": "e,e,e,n,n,n,s,s,s,w,w,w,e,e,e,n,n,n,s,s,s,w,w,w"
+      },
+      "solid": "dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw,dnse,dnse,dnse,dnwe,dnwe,dnwe,dswe,dswe,dswe,dnsw,dnsw,dnsw"
+    },
+    "mekanismgenerators:bioethanol": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanismgenerators:control_rod_assembly": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:control_rod_assembly",
+      "solid": "d"
+    },
+    "mekanismgenerators:deuterium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanismgenerators:electromagnetic_coil": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:electromagnetic_coil",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:fission_fuel_assembly": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:fission_fuel_assembly",
+      "solid": "du"
+    },
+    "mekanismgenerators:fission_reactor_casing": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:fission_reactor_casing",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:fission_reactor_logic_adapter": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:fission_reactor_logic_adapter",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:fission_reactor_port": {
+      "properties": {
+        "mode": [
+          "input",
+          "output_coolant",
+          "output_waste"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:fission_reactor_port",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:fusion_fuel": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanismgenerators:fusion_reactor_controller": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:fusion_reactor_controller",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:fusion_reactor_frame": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:fusion_reactor_frame",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:fusion_reactor_logic_adapter": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:fusion_reactor_logic_adapter",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:fusion_reactor_port": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:fusion_reactor_port",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:gas_burning_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:gas_burning_generator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "e,e,e,n,n,n,s,s,s,w,w,w,e,e,e,n,n,n,s,s,s,w,w,w"
+      },
+      "solid": "d"
+    },
+    "mekanismgenerators:heat_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:heat_generator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunsw,dunsw,dunsw,duswe,duswe,duswe,dunwe,dunwe,dunwe,dunse,dunse,dunse,dunsw,dunsw,dunsw,duswe,duswe,duswe,dunwe,dunwe,dunwe,dunse,dunse,dunse",
+        "energy": "e,e,e,n,n,n,s,s,s,w,w,w,e,e,e,n,n,n,s,s,s,w,w,w"
+      },
+      "solid": "d"
+    },
+    "mekanismgenerators:laser_focus_matrix": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:laser_focus_matrix",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:reactor_glass": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:reactor_glass",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:rotational_complex": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:rotational_complex",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:saturating_condenser": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:saturating_condenser",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:solar_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:solar_generator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "d"
+      }
+    },
+    "mekanismgenerators:tritium": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "mekanismgenerators:turbine_casing": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:turbine_casing",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:turbine_rotor": {
+      "properties": {
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:turbine_rotor"
+    },
+    "mekanismgenerators:turbine_valve": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:turbine_valve",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:turbine_vent": {
+      "properties": {},
+      "blockEntityId": "mekanismgenerators:turbine_vent",
+      "solid": "dunswe"
+    },
+    "mekanismgenerators:wind_generator": {
+      "properties": {
+        "active": [
+          "false",
+          "true"
+        ],
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "fluid_logged": [
+          "empty",
+          "lava",
+          "water"
+        ]
+      },
+      "blockEntityId": "mekanismgenerators:wind_generator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw,de,de,de,dn,dn,dn,ds,ds,ds,dw,dw,dw"
+      },
+      "solid": "d"
+    }
+  }
+}

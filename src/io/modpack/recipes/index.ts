@@ -11,6 +11,7 @@ import { EXTRACTINATOR_RECIPES } from './extractinatorRecipes'
 import { ASTRAL_ADDITIONS_RECIPES } from './astralAdditionsRecipes'
 import { FARMERS_DELIGHT_RECIPES } from './farmersDelightRecipes'
 import { HEPHAESTUS_RECIPES } from './hephaestusRecipes'
+import { MEKANISM_RECIPES } from './mekanismRecipes'
 import { MINECRAFT_RECIPES } from './minecraftRecipes'
 import { TECH_REBORN_RECIPES } from './techRebornRecipes'
 import { AD_ASTRA_RECIPES } from './adAstraRecipes'
@@ -49,6 +50,7 @@ export const RECIPE_FORMATS: readonly RecipeFormat[] = [
   YTTR_RECIPES,
   AD_ASTRA_RECIPES,
   VINERY_RECIPES,
+  MEKANISM_RECIPES,
 ]
 
 const byNamespace = new Map(RECIPE_FORMATS.map((f) => [f.namespace, f]))

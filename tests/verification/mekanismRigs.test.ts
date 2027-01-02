@@ -1,0 +1,84 @@
+// Mekanism の試験台のテストと書き出し（docs/mekanism.md「ゲームと比べる」）。
+// 環境変数 MINECIRCUIT_MEKANISM_OUT（書き出すフォルダ。リポジトリの外）と MINECIRCUIT_MODPACK（サーバーのフォルダ）を渡したときだけ書き出す。
+// 比べるのは scripts/gameCheck/astralGenerators.mjs（試験台の形が同じ）。
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { UNCALCULATED_TABLES } from '../../src/calc/builtinPlugins'
+import { loadMkValues, mkConfigPath } from '../../src/calc/mekanism/mkValues'
+import { uncalculatedReason } from '../../src/calc/uncalculated'
+import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
+import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
+import { mkCatalog } from '../fixtures/mekanism/mkBuild'
+import { faceRigs, flowRigs, generatorRigs, machineRigs, otherRigs, plantRigs, randomRigs, recipeRigs, TEST_BOOK, TEST_RECIPES, type MkRig } from '../fixtures/mekanism/mkRigs'
+import type { CatalogBlock } from './createBlockCatalog'
+import { COMMANDS, mekanismChecks, RIG_HEIGHT, SNAPSHOTS } from './mekanismExpected'
+import { PLAIN } from './modBlockReasons'
+import { savedStateRigs } from './modStates'
+import { NodeFileSource } from './nodeFileSource'
+
+const OUT = process.env.MINECIRCUIT_MEKANISM_OUT ?? ''
+const MODPACK_DIR = process.env.MINECIRCUIT_MODPACK ?? ''
+const BLOCKS = { ...mkCatalog('mekanism'), ...mkCatalog('mekanismgenerators') } as Record<string, CatalogBlock>
+const rules = (): MkRig[] => [...machineRigs(), ...faceRigs(), ...flowRigs(), ...generatorRigs()]
+
+/** 溶岩に浸かった熱の発電機。溶岩が隣へ流れて、隣の溶岩の数が変わる。囲んだもの（heat-logged）で比べる */
+const flows = (r: MkRig): boolean => r.fixture.sortedBlocks().some(({ state }) => state.id.path === 'heat_generator' && state.properties.fluid_logged === 'lava')
+
+/** 初期値と違う設定 */
+const CHANGED: Readonly<Record<string, string>> = {
+  'machine-usage': '[usage]\n\tcrusher = "80"\n\tprecisionSawmill = "30.5"\n\tosmiumCompressor = "120"\n',
+  'machine-storage': '[storage]\n\tcrusher = "9000"\n\tcombiner = "60"\n',
+  tiers: '[tier]\n\t[tier.energy_cubes]\n\t\tbasicOutput = "5000"\n\t[tier.transmitters]\n\t\t[tier.transmitters.energy]\n\t\t\tbasicCapacity = "3000"\n\t\t\tultimateCapacity = "9000"\n',
+  general: '[general]\n\tmaxUpgradeMultiplier = 4\n',
+  generators: '[generators]\n\tsolarGeneration = "70"\n\tadvancedSolarGeneration = "200"\n\t[generators.bio_generator]\n\t\tbioGeneration = "500"\n\t[generators.heat_generator]\n\t\theatGeneration = "300"\n\t\theatGenerationLava = "50"\n\t[generators.wind_generator]\n\t\twindGenerationMin = "100"\n\t\tgenerationMax = "900"\n\t\tminY = 10\n\t\tmaxY = 200\n',
+}
+
+describe('Mekanism の試験台', () => {
+  it('ID が重ならず、どの試験台にも比べる値がある', async () => {
+    const values = await loadMkValues(null)
+    const rigs = [...rules(), ...randomRigs(10), ...plantRigs()]
+    expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
+    expect(rigs.filter((r) => mekanismChecks(r, values, TEST_BOOK).length === 0).map((r) => r.id)).toEqual([])
+  })
+
+  it('計算するブロックの全部の状態を、規則の試験台から作れる', () => {
+    const { noTemplate } = savedStateRigs([...rules(), ...otherRigs()], BLOCKS)
+    const left = noTemplate.filter((id) => {
+      const [ns, path] = id.split(':') as [string, string]
+      return uncalculatedReason(UNCALCULATED_TABLES, ns, path) === null && !(PLAIN[ns] ?? []).some(([r]) => r.test(path))
+    })
+    expect(left).toEqual([])
+  })
+})
+
+describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', () => {
+  it('.nbt と期待値を書き出す', { timeout: 600_000 }, async () => {
+    const pack = await new ModpackLoader(new NodeFileSource(MODPACK_DIR), { scripts: inlineScriptRunner }).load()
+    const full = await pack.recipeBook()
+    const changed = { hasNamespace: () => true, config: (path: string) => Promise.resolve(Object.entries(CHANGED).find(([f]) => mkConfigPath(f as 'general') === path)?.[1] ?? null) }
+    const changeable = (r: MkRig): boolean => !/^(gas-|out-rate|up-.*factory)/.test(r.id)
+    const sets: readonly (readonly [string, readonly MkRig[], Parameters<typeof loadMkValues>[0]])[] = [
+      ['rules', rules(), pack],
+      ['random', randomRigs(200), pack],
+      ['states', savedStateRigs([...rules(), ...otherRigs()], BLOCKS).rigs.filter((r) => !flows(r)), pack],
+      ['recipes', recipeRigs(full), pack],
+      ['plants', plantRigs(), pack],
+      ['changed', rules().filter(changeable), changed],
+    ]
+    for (const [name, rigs, config] of sets) {
+      const values = await loadMkValues(config)
+      const dir = join(OUT, name)
+      rmSync(dir, { recursive: true, force: true })
+      mkdirSync(dir, { recursive: true })
+      if (name === 'changed') for (const [file, text] of Object.entries(CHANGED)) writeFileSync(join(dir, `${file}.toml`), text)
+      const rows = []
+      for (const r of rigs) {
+        writeFileSync(join(dir, `${r.id}.nbt`), await r.fixture.toNbtBytes())
+        rows.push({ id: r.id, rules: r.rules, size: r.fixture.toBlueprint().size, checks: mekanismChecks(r, values, name === 'recipes' ? full : TEST_BOOK) })
+      }
+      writeFileSync(join(dir, 'expected.json'), JSON.stringify({ rigs: rows, snapshots: SNAPSHOTS, recipe: name === 'recipes' ? [] : TEST_RECIPES, commands: COMMANDS, y: RIG_HEIGHT }), 'utf8')
+      console.log(name, rigs.length, rows.reduce((n, r) => n + r.checks.length, 0))
+    }
+  })
+})
