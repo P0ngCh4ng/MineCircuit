@@ -27,13 +27,15 @@ function layout(loader: ModLoader, minecraft: string): { dirs: readonly string[]
 }
 
 /**
- * Modpack のローダー。NeoForge の Mod があれば NeoForge、Forge の Mod があれば Forge。ほかは null。
- * ただし、Fabric の Mod のほうが多ければ null。Fabric 用の jar に mods.toml も入れてある Mod があるため（Crafts & Additions）
+ * Modpack のローダー。Mod の数が多いほう（NeoForge か Forge）で決める。同じ数なら NeoForge。どちらもなければ null。
+ * 1 つの jar に、ほかのローダー用の情報も入れてある Mod がある（Crafts & Additions。Forge 1.20.1 の Modpack にも、NeoForge の Mod が混ざって見える）。
+ * Fabric の Mod のほうが多ければ null
  */
 export function packLoader(mods: readonly Pick<ModInfo, 'loader'>[]): ModLoader | null {
-  const fabric = mods.filter((m) => m.loader === 'fabric').length
-  if (fabric > mods.filter((m) => m.loader === 'neoforge' || m.loader === 'forge').length) return null
-  return (['neoforge', 'forge'] as const).find((loader) => mods.some((m) => m.loader === loader)) ?? null
+  const count = (loader: ModLoader): number => mods.filter((m) => m.loader === loader).length
+  const [fabric, neoforge, forge] = [count('fabric'), count('neoforge'), count('forge')]
+  if (neoforge + forge === 0 || fabric > neoforge + forge) return null
+  return neoforge >= forge ? 'neoforge' : 'forge'
 }
 
 /**

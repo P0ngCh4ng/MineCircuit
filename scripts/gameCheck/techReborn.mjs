@@ -11,6 +11,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { rigGrid } from './compare.mjs'
 import { compareTechReborn } from './techRebornCompare.mjs'
+import { serverEnd } from './serverEnd.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -153,7 +154,7 @@ try {
   process.exitCode = 2
 } finally {
   if (child.exitCode === null) send('stop')
-  await exited
+  await serverEnd(child, exited)
   clearTimeout(killer)
   rmSync(reader, { force: true })
   if (!setup.ownFiles) for (const dir of [scripts, config]) rmSync(dir, { recursive: true, force: true })

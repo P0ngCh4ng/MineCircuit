@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { compareFlow, compareItems, compareLoaded, compareMotors, compareRig, compareWater, countsIn, itemsIn, lostStates, madeFluidsIn, parseBlockData, rawBlockData, rigGrid, skipReason } from './compare.mjs'
 import { prepareCommands } from './prepare.mjs'
+import { serverEnd } from './serverEnd.mjs'
 
 const [serverArg, rigsArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !rigsArg || !reportArg) {
@@ -441,7 +442,7 @@ try {
   process.exitCode = 2
 } finally {
   if (child.exitCode === null) send('stop')
-  await exited
+  await serverEnd(child, exited)
   clearTimeout(killer)
   // 残すと、次に書き出すときに、計算がこのレシピを読む
   if (!setup.ownFiles) rmSync(scripts, { recursive: true, force: true })

@@ -666,6 +666,10 @@ KubeJS 2001 は、エラーのあと、ほかのファイルのレシピも足�
 
 1.21.1 で熱の条件に `null` か空の文字を渡すと、サーバーは起動の途中で止まる。試すスクリプトには入れていない。
 
+実物の Modpack（Desolate Planet 1.8.6.0）でも比べている。途中の結果は [modpack-coverage.md](modpack-coverage.md)「実物の Modpack で試した結果」。
+
+中身まで比べる種類は `otherRecipes.mjs` の `WITH_CONTENTS`。ほかの読む種類（Mekanism・Farmer's Delight など）は、同じ ID のレシピがあるかだけを比べる。
+
 ### 実物の Create Astral で比べる
 
 利用者の PC にある Create Astral（1.18.2。Mod・設定・KubeJS のスクリプトの全部）をサーバーに写し、レシピ・タグ・試験台を比べた（#376。2026-12-28）。PC のファイルは読むだけにした。写したものはリポジトリに入れない。
@@ -745,7 +749,6 @@ node scripts/gameCheck/recipeContents.mjs <サーバーのフォルダ> <書き�
 | `phonos` のレシピ | ゲームだけ | Mod のコードが起動のときに作る。jar にはない |
 | `yttr:crafting/screeper_nest`・`yttr:crafting/transfungus` | ゲームだけ | 生き物を材料にする |
 | `techreborn` の `uu_matter` のレシピ | ゲームだけ | まわりの空きも照合する。メカニカルクラフターでは作れないので、アプリは読まない（`TP-RECIPE-CRAFTING-KINDS`） |
-| `tconstruct` の石切りのレシピの一部 | アプリだけ | `forge:difference` の材料を、Fabric のゲームは読めずに捨てる |
 | 1.21.1 の Crafts & Additions の機械のレシピ | どちらも | 1.21.1 の版の機械は、計算に入れていない（`AD-CA-VERSION`） |
 
 2026-12-30 の結果（どれも、説明できない違いは 0 個）：

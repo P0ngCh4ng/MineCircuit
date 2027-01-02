@@ -124,6 +124,61 @@ describe('レシピの条件（#376）', () => {
     expect(fabric({ condition: 'tconstruct:config', prop: 'slime_recipe_fix' }, tconstruct)).toBe(true)
   })
 
+  it('[TP-RECIPE-CONDITIONS] Mantle・CoFH Core・PneumaticCraft・Thermal・item_exists の条件（#494）', () => {
+    const tags: Record<string, string[]> = { 'c:ores': ['a:ore', 'a:dense'], 'c:dense': ['a:dense'] }
+    const ctx = context({ loaders: new Set<ModLoader>(['forge']), itemsInTag: (tag) => (tag === 'c:unknown' ? null : (tags[tag] ?? [])) })
+    const forge = (condition: Record<string, unknown>) => meetsConditions(recipe({ conditions: [condition] }), ctx)
+    for (const type of ['mantle:tag_filled', 'cofh_core:tag_exists']) expect([forge({ type, tag: 'c:full' }), forge({ type, tag: 'c:none' })]).toEqual([true, false])
+    expect([forge({ type: 'pneumaticcraft:fluid_tag_present', tag: 'c:water' }), forge({ type: 'pneumaticcraft:fluid_tag_present', tag: 'c:full' })]).toEqual([true, false])
+    const combined = (match: unknown, ignore?: unknown) => forge({ type: 'mantle:tag_combination_filled', match, ...(ignore ? { ignore } : {}) })
+    expect([combined('c:ores', 'c:dense'), combined(['c:ores', 'c:dense']), combined('c:dense', ['c:ores']), combined(['c:ores', 'c:none']), combined([]), combined('c:unknown')]).toEqual([true, true, false, false, false, true])
+    const flag = (name: string) => forge({ type: 'thermal:flag', flag: name })
+    expect([flag('mod_create'), flag('mod_quark'), flag('beekeeper_armor'), flag('steel'), forge({ type: 'a:flag', flag: 'mod_quark' })]).toEqual([true, false, false, true, true])
+    const exists = (item: string) => forge({ type: 'forge:item_exists', item })
+    expect([exists('create:x'), exists('quark:x'), exists('stone')]).toEqual([true, false, true])
+  })
+
+  it('[TP-RECIPE-CONDITIONS] Quark の印は、分類・機能・細かい項目の全部が true のとき。oddities は Quark Oddities が要る（#494）', () => {
+    const toml = [
+      '[categories]', '\tbuilding = true', '\ttools = false', '\toddities = true', '', '[building]', '\t"Variant Chests" = false', '\t"Compressed Blocks" = true', '\t"More Brick Types" = false',
+      '\t[building.compressed_blocks]', '\t\t"Enable Charcoal Block" = true', '\t\t"Enable Apple Crate" = false', '\t\t"Enable Cocoa Bean Sack" = false',
+      '\t[building.more_brick_types]', '\t\t"Enable Dirt Bricks" = true', '[tools]', '\tTrowel = true', '[oddities]', '\tCrate = true', '[general]', '\tStray = false',
+    ].join('\n')
+    const on = (flag: string, mods = ['quark'], text: string | null = toml) => meetsConditions(recipe({ 'fabric:load_conditions': [{ type: 'quark:flag', flag }] }), context({ mods: new Set(mods), configs: text === null ? {} : { 'config/quark-common.toml': text } }))
+    expect(['variant_chests', 'compressed_blocks', 'charcoal_block', 'apple_crate', 'cocoa_beans_sack', 'dirt_bricks', 'trowel', 'crate'].map((f) => on(f))).toEqual([false, true, true, false, false, false, false, false])
+    expect(on('crate', ['quark', 'quarkoddities'])).toBe(true)
+    // 項目がないか、機能の項目でなければ、決めない
+    expect([on('unknown'), on('stray'), on('variant_chests', ['quark'], null)]).toEqual([true, true, true])
+  })
+
+  it('[TP-RECIPE-CONDITIONS] Create: Connected の機能は、機能か、copycat の分類が false なら使わない（#494）', () => {
+    const on = (feature: string, text: string) => meetsConditions(recipe({ 'fabric:load_conditions': [{ type: 'create_connected:feature_enabled', feature: `create_connected:${feature}` }] }), context({ configs: { 'config/create_connected-common.toml': text } }))
+    const toml = '[features]\n\tbrake = false\n\tcopycat_slab = true\n\tcrank_wheel = true\n[feature_categories]\n\tcopycats = false\n'
+    expect(['brake', 'copycat_slab', 'crank_wheel'].map((f) => on(f, toml))).toEqual([false, false, true])
+    expect(on('copycat_slab', toml.replace('copycats = false', 'copycats = true'))).toBe(true)
+  })
+
+  it('[TP-RECIPE-INGREDIENTS] 差の材料は、base から subtracted を除いた物。Fabric は、そのレシピを捨てる（#494）', async () => {
+    const files = {
+      'data/a/recipes/dye.json': JSON.stringify({ type: 'crafting_shapeless', ingredients: [{ type: 'forge:difference', base: { tag: 'a:all' }, subtracted: { item: 'a:red' } }], result: { item: 'a:red' } }),
+      'data/a/tags/items/all.json': JSON.stringify({ values: ['a:red', 'a:blue'] }),
+    }
+    const book = async (meta: Record<string, string>, more: [string, Uint8Array][] = []) => (await new ModpackLoader(new MemoryFileSource([['mods/a.jar', fakeJar({ files: { ...meta, ...files } })], ...more]), { scripts: inlineScriptRunner }).load()).recipeBook()
+    const forge = { 'META-INF/mods.toml': 'modLoader="javafml"\n[[mods]]\nmodId="a"\nversion="1"\n[[dependencies.a]]\nmodId="forge"\n' }
+    const { recipes, itemTags } = await book(forge)
+    const [tag] = recipes[0]!.tags
+    expect([recipes[0]!.type, tag, itemTags[tag!]]).toEqual(['minecraft:crafting_shapeless', 'difference/#a:all|a:red', ['a:blue']])
+    expect((await book({ 'fabric.mod.json': JSON.stringify({ id: 'a', version: '1' }) })).recipes).toEqual([])
+    // スクリプトの条件の input も、差の物だけに合う
+    const kube = fakeJar({ files: { 'META-INF/mods.toml': 'modLoader="javafml"\n[[mods]]\nmodId="kubejs"\nversion="2001.6.5"\n' } })
+    const removed = async (input: string) => (await book(forge, [['mods/k.jar', kube], ['kubejs/server_scripts/s.js', strToU8(`ServerEvents.recipes(e => { e.remove({ input: '${input}' }) })`)]])).recipes.length
+    expect([await removed('a:red'), await removed('a:blue')]).toEqual([1, 0])
+    const read = (base: unknown, subtracted: unknown) => readRecipe('a:x', { type: 'minecraft:stonecutting', ingredient: { type: 'neoforge:difference', base, subtracted }, result: 'a:y', count: 1 })?.tags
+    expect(read([{ item: 'a:b' }, { tag: 'a:t' }], { tag: 'a:s' })).toEqual(['difference/a:b,#a:t|#a:s'])
+    expect(read(null, { tag: 'a:s' })).toEqual([])
+    expect(read({ type: 'forge:difference', base: { tag: 'a:t' }, subtracted: { tag: 'a:s' } }, { tag: 'a:u' })).toEqual([])
+  })
+
   it('[TP-RECIPE-CONDITIONS] 入っている Mod の設定ファイルを読む', async () => {
     const coin = { type: 'create:pressing', ingredients: [{ item: 'minecraft:iron_nugget' }], results: [{ item: 'createdeco:iron_coin' }], 'fabric:load_conditions': [{ condition: 'createdeco:config', config: 'can_press_coins' }] }
     const jar = fakeJar({ files: { 'fabric.mod.json': JSON.stringify({ id: 'createdeco', version: '1' }), 'data/createdeco/recipes/coin.json': JSON.stringify(coin) } })

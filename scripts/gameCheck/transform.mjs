@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { serverEnd } from './serverEnd.mjs'
 
 const [serverArg, dataArg, reportArg] = process.argv.slice(2)
 if (!serverArg || !dataArg || !reportArg) {
@@ -201,7 +202,7 @@ async function runSheet(sheet) {
     throw new Error(`${e}\n${log.filter((l) => !l.includes('minecircuit-')).slice(-40).join('\n')}`, { cause: e })
   } finally {
     if (child.exitCode === null) send('stop')
-    await exited
+    await serverEnd(child, exited)
     clearTimeout(killer)
   }
 }

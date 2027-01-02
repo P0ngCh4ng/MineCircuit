@@ -51,6 +51,22 @@ export class ScriptItem {
     return this
   }
 
+  /** KubeJS 6 の `.weakNBT()`・`.strongNBT()`。その物だけを受け付ける材料になり、物の一覧を読める（#494） */
+  weakNBT(): ScriptItem {
+    return this.asIngredient()
+  }
+
+  strongNBT(): ScriptItem {
+    return this.asIngredient()
+  }
+
+  private asIngredient(): ScriptItem {
+    const made = new ScriptItem(this.id, this.count, this.chance, this.noChance)
+    const ids = () => [this.id]
+    const stacks = () => [this]
+    return Object.defineProperties(made, { getItemIds: { value: ids }, itemIds: { get: ids }, getStacks: { value: stacks }, stacks: { get: stacks } })
+  }
+
   getId(): string {
     return this.id
   }

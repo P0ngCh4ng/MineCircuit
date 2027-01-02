@@ -132,12 +132,14 @@ export function fanLayouts(filterOf: (item: string) => RawNbt): FanLayout[] {
   add('burnt-food', { ...KINDLED, kind: 'smoking' }, ...above({ ...KINDLED, kind: 'smoking' }, 2, 3, RPM))
   // ベルト（x = 2〜6、東へ）の x = 4〜6 の上を、東の扇風機の風が流れる。遅ければ加工され、速ければそのまま通り過ぎる。
   // 1.21.1 のホッパーは真上をふさぐと拾わないので、扇風機がホッパーをふさぐ置き方（covered）は TP-HOPPER-COVERED を確かめる。
-  // 落とした物が風で動かないよう、物は風を止めるガラスの手前に落とす
+  // 落とした物が風で動かないよう、物は風を止めるガラスの手前に落とす。
+  // ベルトの端で放り出した物は扇風機に重なり、ゲームがでたらめな向きへ押し出す。地面へ落ちないよう、ベルトの端から先をガラスで囲む
   for (const [name, rpm, end] of [['belt-8', 8, depot], ['belt-64', RPM, depot], ['belt-covered-hopper', RPM, hopper]] as const) {
     add(
       name,
       KINDLED,
       cells(...BELT, end([7, 1, 4]), fan([7, 2, 4], 'west'), { pos: [6, 2, 4], state: KINDLED.state, nbt: CREATIVE }, { pos: [3, 2, 4], state: GLASS }),
+      cells(...(end === hopper ? [[8, 1, 4] as Vec3, ...[6, 7].flatMap((x) => [1, 2].flatMap((y): Vec3[] => [[x, y, 3], [x, y, 5]]))].map((pos) => ({ pos, state: GLASS })) : [])),
       items(PRODUCTS.blasting[0], [2, 1, 4]),
       drive([2, 1, 4], -rpm),
       drive([7, 2, 4], -RPM),

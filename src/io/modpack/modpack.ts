@@ -17,7 +17,7 @@ import type { KubeJsRecipes } from './kubejsRecipes'
 import type { LangPack } from './langPacks'
 import type { ModInfo, ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
-import { asCrafting, BLOCK_TAG_PREFIX, BUILTIN_MODS, isOtherRegistered, mergeRecipes, registeredRecipe, type ConditionConfigs, type ConditionContext, type CraftingIngredient, type DataPackSummary, type OtherRecipe, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
+import { asCrafting, BLOCK_TAG_PREFIX, BUILTIN_MODS, DIFFERENCE_PREFIX, differenceItems, isOtherRegistered, mergeRecipes, registeredRecipe, type ConditionConfigs, type ConditionContext, type CraftingIngredient, type DataPackSummary, type OtherRecipe, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
 import type { LoadedDataPacks } from './dataPacks'
 import { dumpedRecipesOf } from './dumpedRecipes'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
@@ -269,6 +269,12 @@ function blockTagItems(recipes: readonly ProcessingRecipe[], blockTags: Readonly
   return Object.fromEntries([...used].map((t) => [t, blockTags[t.slice(BLOCK_TAG_PREFIX.length)] ?? []]))
 }
 
+/** 差の材料（DIFFERENCE_PREFIX）の物を、その名前のアイテムのタグにする。レシピが使うものだけ */
+function differenceTagItems(recipes: readonly ProcessingRecipe[], itemTags: Readonly<Record<string, readonly string[]>>): Record<string, readonly string[]> {
+  const used = new Set(recipes.flatMap((r) => r.tags.filter((t) => t.startsWith(DIFFERENCE_PREFIX))))
+  return Object.fromEntries([...used].map((t) => [t, differenceItems(t, (tag) => itemTags[tag] ?? [])]))
+}
+
 /** 1.21 以降の版か（レシピのフォルダが `recipe/`） */
 function isAtLeast121(version: string): boolean {
   const [major = 0, minor = 0] = version.split('.').map(Number)
@@ -393,10 +399,14 @@ export class Modpack {
     const installed = installedIds(summaries, problems, startupNamespaces)
     const itemData = modpackItemData(vanilla, summaries, kubejsRecipes?.itemData, dataPacks)
     const substitutes = itemData.substitutes && Object.assign({}, ...Object.values(itemData.substitutes)) as Record<string, string> | undefined
+    // 差の材料は、Forge と NeoForge だけが読む。Fabric は、そのレシピを捨てる
+    const readsDifference = packLoader(mods) !== null
     const recipes = conditional
+      .filter((r) => readsDifference || !r.tags.some((t) => t.startsWith(DIFFERENCE_PREFIX)))
       .filter((r) => [...r.items, ...r.results.map((x) => x.item)].every(installed))
       .map((r) => withSubstitutes(asCrafting(r), substitutes))
     const blockTags = flattenItemTags(sources.blockTags, complete)
+    const itemTags = flattenItemTags(sources.itemTags, complete)
     this.worlds = dataPacks?.worlds ?? []
     this.world = dataPacks?.world ?? null
     this.dataPacks = dataPacks?.packs.map((p) => p.id) ?? []
@@ -408,7 +418,7 @@ export class Modpack {
     this.recipes = {
       recipes,
       scriptsChangeRecipes: used ? false : (kubejsRecipes?.scriptsChangeRecipes ?? false),
-      itemTags: { ...flattenItemTags(sources.itemTags, complete), ...blockTagItems(recipes, blockTags) },
+      itemTags: { ...itemTags, ...blockTagItems(recipes, blockTags), ...differenceTagItems(recipes, itemTags) },
       fluidTags: flattenItemTags(sources.fluidTags, complete),
       blockTags,
       tagOwners: [...new Set([...(base ? ['minecraft'] : []), ...mods.map((m) => m.modId)])].sort(),

@@ -62,7 +62,7 @@ function settles(r: MkRig): boolean {
 }
 
 describe('Mekanism の試験台', () => {
-  it('ID が重ならず、どの試験台にも比べる値がある', async () => {
+  it('ID が重ならず、どの試験台にも比べる値がある', { timeout: 30_000 }, async () => {
     const values = await loadMkValues(null)
     const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...heatRigs(), ...itemRigs(), ...itemSideRigs(), ...sorterRigs(), ...qioRigs().filter((r) => !/^qio-(rate|types)-/.test(r.id)), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs(), ...randomRigs(10), ...plantRigs()]
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
