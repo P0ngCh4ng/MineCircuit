@@ -62,8 +62,8 @@
 | Create Mechanical Extruder（CX） | 13 | 13 | 0 | 0 | 0 |
 | Powah（PW） | 34 | 34 | 0 | 0 | 0 |
 | Industrial Foregoing（IF） | 62 | 62 | 0 | 0 | 0 |
-| GregTech（GT） | 44 | 44 | 0 | 0 | 0 |
-| 合計 | 886 | 886 | 0 | 0 | 57 |
+| GregTech（GT） | 50 | 50 | 0 | 0 | 0 |
+| 合計 | 892 | 892 | 0 | 0 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -246,7 +246,7 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ3> <
 - Create Mechanical Extruder（Forge 1.20.1）は、サーバーでは合った（[create-mechanical-extruder.md](create-mechanical-extruder.md)）。利用者のゲームではまだ見ていない（2027-01-02）。
 - Powah（Forge 1.20.1）は、電気とエナジャイジングオーブだけを計算する（[powah.md](powah.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Industrial Foregoing（Forge 1.20.1）は、機械と発電機とレーザードリルを計算する。コンベヤなどの物の流れは計算しない（[industrial-foregoing.md](industrial-foregoing.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
-- GregTech CEu Modern 7.5.3（Forge 1.20.1）は、電気と、1 ブロックの機械と、蒸気のボイラーと機械だけを計算する（[gregtech.md](gregtech.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
+- GregTech CEu Modern 7.5.3（Forge 1.20.1）は、電気と、1 ブロックの機械と、蒸気のボイラーと機械と、液体のパイプだけを計算する（[gregtech.md](gregtech.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Create 6.0（ATM10）は、規則と設計図と、ブロックの全部の状態をゲームと比べて合った。完了とするかは、まだ決めていない。
 - Crafts & Additions 1.3.3（Forge 1.20.1）は、サーバーでは合った（[createaddition-power.md](createaddition-power.md)・[create-addons.md](create-addons.md)）。利用者のゲームではまだ見ていない（2027-01-02）。
 - Crafts & Additions の 1.21.1 の版（ATM10）は、一部だけを計算する（[create-addons.md](create-addons.md) の `AD-CA-VERSION`）。まだ完了にしていない。

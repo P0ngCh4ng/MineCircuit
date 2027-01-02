@@ -49,6 +49,10 @@ export abstract class Device implements Port {
   abstract tick(world: GtWorld): void
   /** 受ける電圧と、1 tick に受ける電流 */
   abstract input(): readonly [voltage: number, amps: number]
+  /** face の面から液体を入れる。入る量を返す。execute でなければ、調べるだけ */
+  pour(_face: Direction, _fluid: string, _amount: number, _execute: boolean): number {
+    return 0
+  }
   /** 高い電圧で爆発するか */
   protected readonly explodes: boolean = true
 
@@ -185,6 +189,8 @@ export class Generator extends Device {
   burning = 0
   /** 燃料を使った量。1 回分を、並べた数だけ数える */
   batches = 0
+  /** 燃料が足りず、並べる数を減らしたか、止まった回数 */
+  hungry = 0
   override readonly outputs: readonly Direction[]
   private readonly chores: Chores
   /** 並べている数。0 なら、止まって燃料を調べている */
@@ -200,6 +206,8 @@ export class Generator extends Device {
     front: Direction,
     /** 燃料 1 回分が 1 tick に作る電気と、燃える時間。燃料がなければ null */
     private readonly fuel: { readonly power: number; readonly ticks: number } | null,
+    /** 燃料のタンク。来た分だけを燃やす。null なら、燃料が足りるだけ来る */
+    readonly tank: { readonly fluid: string; amount: number; readonly each: number; readonly size: number } | null = null,
   ) {
     super(pos, voltageOf(tier) * 64, stored)
     this.outputs = [front]
@@ -220,7 +228,25 @@ export class Generator extends Device {
   }
   override reset(): void {
     super.reset()
-    this.burning = this.batches = 0
+    this.burning = this.batches = this.hungry = 0
+  }
+  override pour(_face: Direction, fluid: string, amount: number, execute: boolean): number {
+    const { tank } = this
+    if (tank?.fluid !== fluid) return 0
+    const taken = Math.min(amount, tank.size - tank.amount)
+    if (execute && taken > 0) {
+      tank.amount += taken
+      this.chores.set('recipe', true)
+    }
+    return taken
+  }
+  /** 中の燃料で、並べて燃やせる数 */
+  private get fuelled(): number {
+    return this.tank ? Math.floor(this.tank.amount / this.tank.each) : Infinity
+  }
+  private use(batches: number): void {
+    this.batches += batches
+    if (this.tank) this.tank.amount -= batches * this.tank.each
   }
   tick(world: GtWorld): void {
     this.chores.run((c) => (c === 'recipe' ? this.burn() : this.give(world)))
@@ -255,18 +281,20 @@ export class Generator extends Device {
   }
   /** 止まっているとき。前と同じ数で入るなら、そのまま始める（終わると、次を始めるまでに 1 tick 余る） */
   private relight(power: number): void {
-    if (this.remembered > 0 && this.capacity - this.stored >= this.remembered * power) {
+    if (this.remembered > 0 && this.capacity - this.stored >= this.remembered * power && this.fuelled >= this.remembered) {
       this.parallel = this.remembered
-      this.batches += this.parallel
+      this.use(this.parallel)
       this.reused = true
     } else if (!this.light(power)) this.chores.set('recipe', false)
     this.remembered = 0
   }
-  /** 次の燃料を使い始める。並べる数は、空きに入るまで半分にする */
+  /** 次の燃料を使い始める。並べる数は、空きに入り、燃料が足りるまで半分にする */
   private light(power: number): boolean {
+    const room = Math.min(this.most(power), Math.floor((this.capacity - this.stored) / power))
+    if (this.fuelled < room) this.hungry++
     this.parallel = this.most(power)
-    while (this.parallel > 0 && this.capacity - this.stored < this.parallel * power) this.parallel = Math.floor(this.parallel / 2)
-    this.batches += this.parallel
+    while (this.parallel > 0 && (this.capacity - this.stored < this.parallel * power || this.fuelled < this.parallel)) this.parallel = Math.floor(this.parallel / 2)
+    this.use(this.parallel)
     return this.parallel > 0
   }
 }
@@ -474,13 +502,26 @@ export class Buffer extends Device {
   }
 }
 
+/** 液体を配るもの */
+export interface Pipe {
+  readonly pos: Vec3
+  moved: number
+  pour(face: Direction, fluid: string, amount: number, execute: boolean): number
+  tick(world: GtWorld): void
+}
+
 export class GtWorld {
+  private readonly pipeAt: ReadonlyMap<string, Pipe>
+  private readonly order: readonly (Device | Pipe)[]
   readonly net: CableNet
   private readonly byPos = new Map<string, Device>()
   constructor(
     readonly devices: readonly Device[],
     cables: readonly CableNode[],
+    readonly pipes: readonly Pipe[] = [],
   ) {
+    this.order = [...devices, ...pipes]
+    this.pipeAt = new Map(pipes.map((p) => [posKey(p.pos), p]))
     for (const d of devices) this.byPos.set(posKey(d.pos), d)
     this.net = new CableNet(cables, (key) => {
       const d = this.byPos.get(key)
@@ -488,9 +529,11 @@ export class GtWorld {
     })
   }
 
-  /** pos の side の面の隣のブロック */
-  beside(pos: Vec3, side: Direction): Device | undefined {
-    return this.byPos.get(posKey(neighbor(pos, side)))
+  /** pos の side の面から隣へ液体を出す。入った量を返す */
+  pour(pos: Vec3, side: Direction, fluid: string, amount: number, execute: boolean): number {
+    const key = posKey(neighbor(pos, side))
+    const to = this.pipeAt.get(key) ?? this.byPos.get(key)
+    return amount > 0 && to ? to.pour(oppositeDirection(side), fluid, amount, execute) : 0
   }
 
   /** pos の side の面の隣に、電線か、電気を受け渡すブロックがあるか */
@@ -509,9 +552,10 @@ export class GtWorld {
     return port?.accepts(face) && port.hasSpace() ? port.accept(face, voltage, amps) : 0
   }
 
-  tick(): void {
+  /** order は動かす順。ゲームでは、読み込む順で変わる */
+  tick(order: readonly (Device | Pipe)[] = this.order): void {
     for (const d of this.devices) d.startTick()
-    for (const d of this.devices) if (d.exploded === null) d.tick(this)
+    for (const x of order) if (!('exploded' in x) || x.exploded === null) x.tick(this)
     this.net.endTick()
   }
 
@@ -522,6 +566,7 @@ export class GtWorld {
   /** 調べた間の合計を 0 に戻す。温度と、起きたことは残す */
   reset(): void {
     for (const d of this.devices) d.reset()
+    for (const p of this.pipes) p.moved = 0
     for (const c of this.net.cables) c.totalAmps = c.totalEnergy = c.peakAmps = 0
   }
 }

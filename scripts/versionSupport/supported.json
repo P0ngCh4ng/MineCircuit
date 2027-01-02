@@ -1813,7 +1813,9 @@
           "states",
           "recipes",
           "steam",
-          "steam-recipes"
+          "steam-recipes",
+          "pipes",
+          "proofs"
         ]
       }
     }

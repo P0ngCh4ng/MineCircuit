@@ -8,6 +8,7 @@ import type { GtRecipe } from './gtRecipes'
 
 /** 蒸気・水・液体の燃料のタンク（mB） */
 export const STEAM_TANK = 16_000
+export const STEAM = 'gtceu:steam'
 /** 蒸気が出始める温度 */
 export const BOILING = 100
 /** タンクがいっぱいのときに捨てる蒸気（mB） */
@@ -114,9 +115,7 @@ export class Boiler extends Device {
   }
   private give(world: GtWorld): void {
     for (const side of this.sides) {
-      const to = world.beside(this.pos, side)
-      if (!(to instanceof SteamMachine)) continue
-      const moved = to.fill(this.stored)
+      const moved = world.pour(this.pos, side, STEAM, this.stored, true)
       this.stored -= moved
       this.sent += moved
     }
@@ -138,7 +137,11 @@ export class SteamMachine extends Machine {
   override accepts(): boolean {
     return false
   }
-  fill(amount: number): number {
+  override pour(_face: Direction, fluid: string, amount: number, execute: boolean): number {
+    if (fluid !== STEAM) return 0
+    return execute ? this.fill(amount) : Math.min(amount, this.capacity - this.stored)
+  }
+  private fill(amount: number): number {
     const moved = Math.min(amount, this.capacity - this.stored)
     if (moved <= 0) return 0
     this.stored += moved

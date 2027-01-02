@@ -17,6 +17,8 @@ import { GT_LOAD_PORT, gregtechPlugin, runGregtech, transformGtBlockEntity } fro
 import { fuelOf, pickRecipe } from './gtRecipes'
 import { GtWorld } from './gtSim'
 import { Boiler, boilerSpec, steamBatch } from './gtSteam'
+import { fluidNature } from './gtFluids'
+import { Drum, FluidPipe, misfitOf } from './gtPipes'
 import { GREGTECH_TRANSPORT, GREGTECH_UNCALCULATED } from './gtTransport'
 
 type Make = (b: GtBuild) => void
@@ -261,14 +263,14 @@ describe('蒸気', () => {
     expect(r.notes).toContain('いちばん熱くなったあとの量')
     const liquid = await run((b) => void b.boiler(B, 'lp_steam_liquid_boiler', { liquid: ['minecraft:lava', 1000] }).other([1, 1, 0], 'minecraft:stone'))
     expect(liquid.at(B).燃料).toMatch(/^minecraft:lava [\d.]+ mB\/秒$/)
-    expect(liquid.notes).toContain('ほかのブロック（パイプ・タービンなど）に流れる蒸気')
+    expect(liquid.notes).toContain('ほかのブロック（組み立てる機械の口など）に流れる蒸気')
     expect((await run((b) => void b.boiler(B, 'lp_steam_solid_boiler', { fuel: COAL }), { book: null })).at(B).燃料).toBeUndefined()
     // 生データのないボイラーは、冷えている
     const bare = blueprintFixture({ dataVersion: 3465 }).place([0, 0, 0], 'gtceu:lp_steam_solid_boiler', { facing: 'north' }).toBlueprint()
     expect(setUpGt({ bp: bare, book: null, log: new AssumptionLog(), loads: new Map() }).devices[0]!.device).toMatchObject({ temperature: 0, water: 0, stored: 0 })
   })
 
-  it('蒸気が足りない機械と、ボイラーが隣にない機械', async () => {
+  it('蒸気が足りない機械と、蒸気の届かない機械', async () => {
     const short = await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler', { fuel: COAL }), COUNTERS.quick))
     expect(short.messages).toMatch(/蒸気が足りず、機械 1 台が止まります。[\d,]+ mB\/秒 要りますが、届くのは平均 [\d.]+ mB\/秒/)
     expect(short.at(S).蒸気).toContain('ときどき止まる')
@@ -281,13 +283,13 @@ describe('蒸気', () => {
     const alone = await run((b) => void hammer(b))
     expect(alone.messages).toBe('')
     expect(alone.at(S).蒸気).toBe('足りる')
-    expect(alone.notes).toContain('隣にボイラーのない蒸気の機械')
+    expect(alone.notes).toContain('ボイラーの蒸気が届かない蒸気の機械')
     // 前面と下からは、蒸気が出ない
-    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler', { facing: 'east' })))).notes).toContain('隣にボイラーのない蒸気の機械')
-    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler'), COUNTERS.lv, {}, 'lp', [0, 0, 0]))).notes).toContain('隣にボイラーのない蒸気の機械')
+    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler', { facing: 'east' })))).notes).toContain('ボイラーの蒸気が届かない蒸気の機械')
+    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler'), COUNTERS.lv, {}, 'lp', [0, 0, 0]))).notes).toContain('ボイラーの蒸気が届かない蒸気の機械')
     // 太陽光は、どの横の面からも出る
-    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solar_boiler', { facing: 'east' })))).notes).not.toContain('隣にボイラーのない蒸気の機械')
-    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solar_boiler'), COUNTERS.lv, {}, 'lp', [0, 0, 0]))).notes).toContain('隣にボイラーのない蒸気の機械')
+    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solar_boiler', { facing: 'east' })))).notes).not.toContain('ボイラーの蒸気が届かない蒸気の機械')
+    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solar_boiler'), COUNTERS.lv, {}, 'lp', [0, 0, 0]))).notes).toContain('ボイラーの蒸気が届かない蒸気の機械')
   })
 
   it('排気の面がふさがった機械・動かないレシピ・燃料にならない物・空の見えないボイラー', async () => {
@@ -321,6 +323,88 @@ describe('蒸気', () => {
   it('電気の機械と一緒にあるときは、電気と蒸気のまとめを両方出す', async () => {
     const r = await run((b) => void hammer(machine(b.creative([0, 0, 0], 32, 1), 'extractor', counter(COUNTERS.lv)), COUNTERS.lv, { vent: 'up' }))
     expect(r.summary.map((s) => s.label)).toEqual(['作れる電気（GregTech）', '機械の使う電気', 'GregTech の電気 1', '作れる蒸気（GregTech）', '機械の使う蒸気'])
+  })
+})
+
+describe('液体のパイプとドラム', () => {
+  const WATER = 'minecraft:water'
+  const SOURCE: Vec3 = [0, 1, 0]
+  const source = (b: GtBuild, fluid = WATER, pipe = 'bronze_small_fluid_pipe'): GtBuild => b.drum(SOURCE, 'steel_drum', [fluid, 10_000], true).pipe([0, 0, 0], pipe, ['up', 'east'])
+  const turbine = (b: GtBuild, pos: Vec3, tier = 'lv'): GtBuild => b.machine(pos, `${tier}_steam_turbine`, [0, 0, 1, 1], { facing: 'east' })
+
+  it('ドラムからパイプを通ってドラムへ。流せる量と流れる量を出す', async () => {
+    const r = await run((b) => void source(b).pipe([1, 0, 0], 'bronze_small_fluid_pipe', ['west', 'east']).drum([2, 0, 0], 'steel_drum'))
+    expect(r.messages).toBe('')
+    expect(r.at([1, 0, 0])).toMatchObject({ 入る量: '800 mB', 流せる量: '800 mB/秒', 耐える温度: '1,696 K', 中の液体: WATER, 流れる量: expect.stringMatching(/^平均 [\d,.]+ mB\/秒$/) })
+    expect(r.at(SOURCE)).toMatchObject({ 中の液体: WATER, 下へ出す量: expect.stringMatching(/^平均 [1-9]/) })
+    expect(r.at([2, 0, 0])).toMatchObject({ 入る量: expect.stringMatching(/^平均 [1-9]/) })
+    expect(r.notes).toContain('ドラムは、中の液体が来続ける')
+    const empty = await run((b) => void b.pipe([0, 0, 0], 'bronze_quadruple_fluid_pipe', ['east']).drum(M, 'steel_drum'))
+    expect(empty.at([0, 0, 0])).toEqual({ 入る量: '800 mB × 4 本', 流せる量: '800 mB/秒（1 本）', 耐える温度: '1,696 K' })
+    expect(empty.at(M)).toEqual({})
+  })
+
+  it('[GT-PIPE-FIT] 通れない液体を、理由ごとに知らせる', async () => {
+    const broken = (fluid: string, pipe = 'bronze_small_fluid_pipe') => messages((b) => void source(b, fluid, pipe))
+    expect(await broken('gtceu:tungsten')).toContain('液体のパイプ 1 本を通れない液体が来ます。gtceu:tungsten は、温度がパイプの上限より高いので、燃えます')
+    expect(await broken('gtceu:oxygen', 'wood_small_fluid_pipe')).toContain('漏れて爆発')
+    expect(await broken('gtceu:sulfuric_acid')).toContain('酸なので')
+    expect(await broken('gtceu:liquid_oxygen')).toContain('低温の液体なので')
+    expect(await broken('gtceu:helium_plasma')).toContain('プラズマなので')
+    const two = (b: GtBuild) => void source(b, 'gtceu:sulfuric_acid').drum([3, 1, 0], 'steel_drum', ['gtceu:sulfuric_acid', 10], true).pipe([3, 0, 0], 'bronze_small_fluid_pipe', ['up'])
+    expect(await messages(two)).toContain('液体のパイプ 2 本')
+    // 分からない液体は、壊れないとみなす
+    expect(fluidNature('create:honey')).toBeNull()
+    expect(misfitOf({ heat: 0, gas: false, acid: false, cold: false, plasma: false }, 'create:honey')).toBeNull()
+  })
+
+  it('[GT-GENERATOR-TANK] パイプの蒸気で動く発電機。足りなければ知らせる', async () => {
+    const boiler = (b: GtBuild): GtBuild => b.boiler([0, 0, 0], 'hp_steam_solid_boiler', { fuel: ['minecraft:coal', 4] })
+    const short = await run((b) => void turbine(boiler(b).pipe(M, 'bronze_small_fluid_pipe', ['west', 'east']), [2, 0, 0], 'mv').box([3, 0, 0], 'mv_battery_buffer_4x', 4, [battery('mv_lithium_battery', 0)]))
+    expect(short.messages).toMatch(/届く燃料が足りません。作れる電気は平均 [\d.]+ EU\/t で、燃料が足りれば 128 EU\/t です/)
+    expect(short.at([2, 0, 0]).燃料).toMatch(/^gtceu:steam [\d.]+ mB\/秒$/)
+    expect(short.notes).toContain('届いた分だけで動く')
+    const enough = await run((b) => void box(turbine(source(b, 'gtceu:steam', 'bronze_normal_fluid_pipe').pipe(M, 'bronze_normal_fluid_pipe', ['west', 'east']), [2, 0, 0]), [3, 0, 0], 4, 0))
+    expect(enough.messages).toBe('')
+    expect(await messages((b) => void box(turbine(source(b), M), [2, 0, 0], 4, 0))).toContain('燃料になりません')
+    // 先に燃料でない液体が入っていると、蒸気は入らない
+    const stuck = await run((b) => void source(b, 'gtceu:steam').machine(M, 'lv_steam_turbine', [0, 0, 1, 1], { facing: 'east', fluids: [[WATER, 10]] }))
+    expect(stuck.messages).toContain('燃料になりません')
+    expect(stuck.at(SOURCE).下へ出す量).toBe('平均 0 mB/秒')
+  })
+
+  it('機械に入る液体は計算しない。蒸気の機械には、蒸気だけが入る', async () => {
+    expect((await run((b) => void machine(source(b), 'extractor'))).notes).toContain('電気の機械とボイラーに入る液体は計算していない')
+    const fedBy = (fluid: string) => run((b) => void source(b, fluid).steam(M, 'lp_steam_forge_hammer', [1, 1, 0, 0], 0, { items: [[COUNTERS.lv]] }))
+    expect((await fedBy('gtceu:steam')).at(M).蒸気).toBe('足りる')
+    expect((await fedBy('gtceu:steam')).notes).not.toContain('ボイラーの蒸気が届かない')
+    expect((await fedBy(WATER)).notes).toContain('ボイラーの蒸気が届かない')
+  })
+
+  it('[GT-PIPE-CONNECT] つながりの生データがなければ、隣の全部につながる。入れない面へは流れない', async () => {
+    const bare = blueprintFixture({ dataVersion: 3465 }).place([0, 0, 0], 'gtceu:bronze_small_fluid_pipe', { waterlogged: 'false' }).place([1, 0, 0], 'gtceu:steel_drum', {}).toBlueprint()
+    expect((await run(bare)).notes).toContain('生データのない液体のパイプ')
+    const pipes = setUpGt({ bp: bare, book: null, log: new AssumptionLog(), loads: new Map() }).pipes
+    expect([...pipes.values()][0]!.sides).toEqual(new Set(['east']))
+    // 空の本数は、生データに isNull と書かれる
+    const empty = nbt.compound({ connections: nbt.int(0), Fluids: nbt.list('compound', [nbt.compound({ isNull: nbt.byte(1) })]) })
+    const dry = blueprintFixture({ dataVersion: 3465 }).place([0, 0, 0], 'gtceu:bronze_small_fluid_pipe', { waterlogged: 'false' }, empty).toBlueprint()
+    expect([...setUpGt({ bp: dry, book: null, log: new AssumptionLog(), loads: new Map() }).pipes.values()][0]!.channels).toEqual([{ fluid: '', amount: 0 }])
+    const blocked = await run((b) => void source(b).pipe(M, 'bronze_small_fluid_pipe', ['west', 'east'], [], ['west']).drum([2, 0, 0], 'steel_drum'))
+    expect(blocked.at([2, 0, 0])).toEqual({})
+  })
+
+  it('[GT-PIPE-SPREAD] 空いた本数だけ、別の液体が入る。6 面から来たあとも配る', () => {
+    const proof = { heat: 9999, gas: true, acid: true, cold: true, plasma: true }
+    const pipe = new FluidPipe([0, 0, 0], { ...proof, capacity: 100, channels: 1 }, new Set(DIRECTIONS), new Set(), [], () => 0)
+    const world = new GtWorld([], [], [pipe])
+    expect(pipe.pour('up', WATER, 60, true)).toBe(60)
+    expect([pipe.pour('up', 'minecraft:lava', 60, true), pipe.pour('up', WATER, 60, false)]).toEqual([0, 40])
+    for (const d of DIRECTIONS) pipe.pour(d, WATER, 1, true)
+    for (let i = 0; i < 10; i++) world.tick()
+    expect(pipe.channels[0]!.amount).toBe(66)
+    const drum = new Drum([0, 0, 0], 100, proof, WATER, 90, false)
+    expect([drum.input(), drum.accepts(), drum.pour('down', WATER, 5, true), drum.pour('up', WATER, 50, true), drum.pour('up', WATER, 5, true)]).toEqual([[0, 0], false, 0, 10, 0])
   })
 })
 

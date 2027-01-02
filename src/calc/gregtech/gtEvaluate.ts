@@ -9,12 +9,13 @@ import type { RecipeBook } from '../../io/modpack/recipes'
 import type { AssumptionLog } from '../assumptionLog'
 import { nbtBoolean, nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import type { Provenance } from '../provenance'
-import { gtBlockOf, voltageOf, type GtBlock, type MachineSpec, type SteamBlock } from './gtBlocks'
+import { generatorTank, gtBlockOf, voltageOf, type GtBlock, type MachineSpec, type SteamBlock } from './gtBlocks'
 import { batteryOf, readFluids, readStacks } from './gtItems'
 import { cableNode, neighbor, posKey, COLD, type CableNode } from './gtNet'
 import { boilerFuelOf, fuelOf, overclock, pickRecipe, tiedOutput, type BoilerBurn, type Fuel, type GtRecipe } from './gtRecipes'
 import { Buffer, Converter, Creative, Device, Generator, GtWorld, Machine } from './gtSim'
-import { Boiler, boilerSpec, SteamMachine, steamWork } from './gtSteam'
+import { Drum, FluidPipe, reachedFrom, type PipeSpec } from './gtPipes'
+import { Boiler, boilerSpec, STEAM, SteamMachine, steamWork } from './gtSteam'
 
 /** 仮の入出力で決めた、機械の使う電気（EU/t） */
 export type GivenLoads = ReadonlyMap<string, number>
@@ -59,6 +60,7 @@ export interface GtEvaluation {
   readonly world: GtWorld
   readonly devices: readonly GtDevice[]
   readonly networks: readonly GtNetwork[]
+  readonly pipes: readonly FluidPipe[]
   /** 調べた tick の数 */
   readonly ticks: number
 }
@@ -80,18 +82,26 @@ export interface GtContext {
   readonly loads: GivenLoads
   /** 蒸気のボイラーが、いちばん熱くなったあとを見る。水と燃料は来続けるとみなす */
   readonly steady?: boolean
+  /** 0 から n - 1 の数を選ぶ。ゲームでは乱数 */
+  readonly pick?: (n: number) => number
   /** ボイラーの数える tick の始まり。ゲームでは決まっていないので、試験台で全部を試す */
   readonly clock?: number
 }
 
 const NO_CONNECTIONS = 'つながりの生データのない電線は、隣の電線と機械の全部につながるとみなした。ゲームで生データのない電線を置くと、どこにもつながらない'
+const NO_PIPE_CONNECTIONS = 'つながりの生データのない液体のパイプは、隣のブロックの全部につながるとみなした'
 const COVERS = 'カバーの動き（機械を止める・電気を作るなど）は数えていない'
 const FUELED = '燃料の入っていない発電機に、燃料が足りるだけ来るとみなした'
 const FED = '機械の中の材料が、使う速さで来続けるとみなした'
 const BOILED = '蒸気のボイラーは、水と燃料が来続けて、いちばん熱くなったあとの量で計算した。作る蒸気の量は、GregTech の初めの設定の値'
 const SUNNY = '太陽光のボイラーは、晴れた昼が続いて、いちばん熱くなったあとの量で計算した。夜と雨の間は冷える'
-const STEAM_AWAY = 'ボイラーから、蒸気の機械のほかのブロック（パイプ・タービンなど）に流れる蒸気は数えていない'
-const STEAMED = '隣にボイラーのない蒸気の機械は、蒸気が足りるとみなした。パイプで届く量は計算しない'
+const STEAM_USERS: ReadonlySet<string> = new Set(['steam', 'generator', 'pipe', 'drum'])
+const STEAM_AWAY = 'ボイラーから、蒸気の機械・発電機・パイプ・ドラムのほかのブロック（組み立てる機械の口など）に流れる蒸気は数えていない'
+const STEAMED = 'ボイラーの蒸気が届かない蒸気の機械は、蒸気が足りるとみなした'
+const DRUMMED = '自動の搬出があるドラムは、中の液体が来続けるとみなした。ほかのドラムは、いっぱいにならないとみなした'
+/** 届いた液体を使う計算がないもの */
+const UNUSED = 'パイプかドラムから、電気の機械とボイラーに入る液体は計算していない。機械は中に入っている物で動き、ボイラーは水と燃料が足りるとみなした'
+const FIXED_FUEL = 'パイプかボイラーから燃料が届く発電機は、届いた分だけで動くとみなした'
 const SCRUBBER = '空気清浄機は、ワールドの空気の汚れで動くので、止まっているとみなした'
 const OUTSIDE = 'ほかの Mod のブロックと、まだ計算しない GregTech のブロック（組み立てる機械の電気の口など）に流れる電気は数えていない'
 
@@ -172,14 +182,28 @@ function machineOf(block: Extract<GtBlock, { kind: 'machine' }>, pos: Vec3, data
   return { pos, block, device, job: job.recipe && !work ? { ...job, problem: 'lowTier' } : job, charge: device.battery?.charge ?? 0 }
 }
 
-function generatorOf(block: Extract<GtBlock, { kind: 'generator' }>, pos: Vec3, data: RawNbt | null, stored: number, front: Direction, { book, log }: GtContext): GtDevice {
-  const fluid = readFluids(nbtCompound(data, 'importFluids'))[0]
+function generatorOf(block: Extract<GtBlock, { kind: 'generator' }>, pos: Vec3, data: RawNbt | null, stored: number, front: Direction, { book, log, steady, supplied }: Setting): GtDevice {
+  const inside = readFluids(nbtCompound(data, 'importFluids'))[0]
+  // 燃料でない液体も入り、タンクをふさぐ
+  const coming = supplied(pos).find((id) => fuelOf(book, block.recipe, id)) ?? supplied(pos)[0]
+  const fluid = inside ?? (coming === undefined ? undefined : { id: coming, amount: 0 })
   const use = fluid ? fuelOf(book, block.recipe, fluid.id) : null
   const suspended = nbtString(nbtCompound(data, 'recipeLogic'), 'status') === 'suspend'
   const stopped = suspended ? 'suspended' : fluid && !use ? 'badFuel' : undefined
   if (!fluid && !stopped) log.add(FUELED)
-  const device = new Generator(pos, block.tier, stored, front, stopped ? null : (use ?? { power: 32, ticks: 20 }))
+  const tank = fluid && fluid.id === coming ? { fluid: coming, amount: steady ? 0 : fluid.amount, each: use?.amount ?? 1, size: generatorTank(block.name, block.tier) } : null
+  if (tank && use && steady) log.add(FIXED_FUEL)
+  const device = new Generator(pos, block.tier, stored, front, stopped ? null : (use ?? { power: 32, ticks: 20 }), tank)
   return { pos, block, device, fuel: fluid && use ? { fluid: fluid.id, use } : null, ...(stopped ? { stopped } : {}), charge: 0 }
+}
+
+function drumOf(block: Extract<GtBlock, { kind: 'drum' }>, pos: Vec3, data: RawNbt | null, { log, steady, pick }: Setting): GtDevice {
+  const inside = readFluids(nbtCompound(data, 'cache'))[0]
+  const emits = nbtBoolean(data, 'autoOutputFluids') === true && inside !== undefined
+  if (steady) log.add(DRUMMED)
+  const amount = inside?.amount ?? 0
+  const device = new Drum(pos, steady ? Infinity : block.capacity, block.proof, inside?.id ?? '', steady && emits ? Infinity : amount, emits, pick(5))
+  return { pos, block, device, charge: 0 }
 }
 
 /** 光が通り、上にあっても空が見えるもの */
@@ -215,20 +239,15 @@ function boilerOf(block: Extract<SteamBlock, { kind: 'boiler' }>, pos: Vec3, dat
     : new Boiler(pos, spec, solar ? 'up' : front, tankOf('steamTank'), nbtNumber(data, 'currentTemperature') ?? 0, tankOf('waterTank'), burning, clock)
   device.wait = steady ? 0 : (nbtNumber(data, 'timeBeforeCoolingDown') ?? 0)
   if (steady) log.add(solar ? SUNNY : BOILED)
-  if (steady && device.exits.some((d) => !isAir(bp, neighbor(pos, d)) && gtBlockOf(bp.get(neighbor(pos, d))!.id)?.kind !== 'steam')) log.add(STEAM_AWAY)
+  if (steady && device.exits.some((d) => !isAir(bp, neighbor(pos, d)) && !STEAM_USERS.has(gtBlockOf(bp.get(neighbor(pos, d))!.id)?.kind ?? ''))) log.add(STEAM_AWAY)
   return { pos, block, device, burn: known, ...(stopped ? { stopped } : {}), charge: 0 }
 }
 
-function steamOf(block: Extract<SteamBlock, { kind: 'steam' }>, pos: Vec3, data: RawNbt | null, front: Direction, ctx: GtContext): GtDevice {
-  const { bp, log, steady } = ctx
+function steamOf(block: Extract<SteamBlock, { kind: 'steam' }>, pos: Vec3, data: RawNbt | null, front: Direction, ctx: Setting): GtDevice {
+  const { bp, log, steady, supplied } = ctx
   const job = jobOf(block, pos, data, ctx)
   const work = job.recipe && steamWork(job.recipe, block.tier)
-  const heated = DIRECTIONS.some((d) => {
-    const at = neighbor(pos, d)
-    const near = bp.get(at)
-    return near !== null && gtBlockOf(near.id)?.kind === 'boiler' && d !== 'up' && (/_solar_boiler$/.test(near.id.path) ? d !== 'down' : near.properties.facing !== oppositeDirection(d))
-  })
-  const fed = steady === true && !heated
+  const fed = steady === true && !supplied(pos).includes(STEAM)
   if (fed && work) log.add(STEAMED)
   const side = nbtString(data, 'outputFacing')
   const blocked = ventBlocked(bp, neighbor(pos, side !== null && isDirection(side) ? side : oppositeDirection(front)))
@@ -238,11 +257,12 @@ function steamOf(block: Extract<SteamBlock, { kind: 'steam' }>, pos: Vec3, data:
   return { pos, block, device, ventBlocked: blocked, job: job.recipe && !work ? { ...job, problem: 'lowTier' } : job, charge: 0 }
 }
 
-function deviceOf(pos: Vec3, state: BlockState, block: GtDevice['block'], data: RawNbt | null, ctx: GtContext): GtDevice {
+function deviceOf(pos: Vec3, state: BlockState, block: Exclude<GtBlock, { kind: 'pipe' | 'cable' }>, data: RawNbt | null, ctx: Setting): GtDevice {
   const front = state.properties.facing as Direction
   const stored = nbtNumber(nbtCompound(data, 'energyContainer'), 'energyStored') ?? 0
   const others = DIRECTIONS.filter((d) => d !== front)
   const plain = (device: Device): GtDevice => ({ pos, block, device, charge: 0 })
+  if ((block.kind === 'machine' || block.kind === 'boiler') && ctx.supplied(pos).length > 0) ctx.log.add(UNUSED)
   switch (block.kind) {
     case 'machine':
       return machineOf(block, pos, data, stored, ctx)
@@ -252,6 +272,8 @@ function deviceOf(pos: Vec3, state: BlockState, block: GtDevice['block'], data: 
       return boilerOf(block, pos, data, front, ctx)
     case 'generator':
       return generatorOf(block, pos, data, stored, front, ctx)
+    case 'drum':
+      return drumOf(block, pos, data, ctx)
     case 'creative': {
       const active = nbtBoolean(data, 'active') ?? false
       return plain(new Creative(pos, nbtNumber(data, 'voltage') ?? 0, active ? (nbtNumber(data, 'amps') ?? 1) : 0, nbtBoolean(data, 'source') ?? true))
@@ -282,6 +304,8 @@ function deviceOf(pos: Vec3, state: BlockState, block: GtDevice['block'], data: 
   }
 }
 
+/** 電気を受け渡さないもの */
+const isFluid = (d: GtDevice): boolean => isSteam(d) || d.block.kind === 'drum'
 export const isSteam = (d: GtDevice): boolean => d.block.kind === 'steam' || d.block.kind === 'boiler'
 
 /** 電線と、つながったブロックのまとまり */
@@ -326,22 +350,81 @@ export interface GtSetup {
   readonly world: GtWorld
   readonly devices: readonly GtDevice[]
   readonly cables: ReadonlyMap<string, CableNode>
+  readonly pipes: ReadonlyMap<string, FluidPipe>
+}
+
+type Setting = GtContext & {
+  readonly pick: (n: number) => number
+  /** ボイラーとドラムから、その位置に届く液体 */
+  readonly supplied: (pos: Vec3) => readonly string[]
+}
+
+/** ボイラーとドラムから、直接かパイプで届く先を集める */
+function suppliesOf(bp: Blueprint, pipes: ReadonlyMap<string, FluidPipe>): Setting['supplied'] {
+  const found = new Map<string, string[]>()
+  const give = (pos: Vec3, d: Direction, fluid: string): void => {
+    for (const to of reachedFrom(pipes, pos, d)) {
+      const key = posKey(to)
+      const list = found.get(key) ?? []
+      found.set(key, list)
+      if (!list.includes(fluid)) list.push(fluid)
+    }
+  }
+  bp.forEachBlock((at, state) => {
+    const pos: Vec3 = [...at]
+    const block = gtBlockOf(state.id)
+    if (block?.kind === 'boiler') {
+      const front = block.fuel === 'solar' ? 'up' : state.properties.facing
+      for (const d of DIRECTIONS) if (d !== front && d !== 'down') give(pos, d, STEAM)
+    } else if (block?.kind === 'drum') {
+      const data = bp.blockEntityAt(pos)
+      const fluid = readFluids(nbtCompound(data, 'cache'))[0]
+      if (fluid && nbtBoolean(data, 'autoOutputFluids')) give(pos, 'down', fluid.id)
+    }
+  })
+  return (pos) => found.get(posKey(pos)) ?? []
+}
+
+/** パイプ 1 つ（GT-PIPE-CONNECT） */
+function pipeAt(bp: Blueprint, pos: Vec3, spec: PipeSpec, log: AssumptionLog, pick: (n: number) => number): FluidPipe {
+  const data = bp.blockEntityAt(pos)
+  const bits = nbtNumber(data, 'connections')
+  if (bits === null) log.add(NO_PIPE_CONNECTIONS)
+  const sides = bits === null ? new Set(DIRECTIONS.filter((d) => !isAir(bp, neighbor(pos, d)))) : sidesOf(bits)
+  const list = data?.value.get('Fluids')
+  const contents = (list?.type === 'list' ? list.value : []).filter((f) => f.type === 'compound').map((f) => ({ fluid: nbtString(f, 'FluidName') ?? '', amount: nbtNumber(f, 'Amount') ?? 0 }))
+  return new FluidPipe(pos, spec, sides, sidesOf(nbtNumber(data, 'blockedConnections') ?? 0), contents, pick)
+}
+
+/** アプリで使う、いつも同じ並びの乱数 */
+function steadyPick(): (n: number) => number {
+  let seed = 1
+  return (n) => {
+    seed = (seed * 48_271) % 2_147_483_647
+    return seed % n
+  }
 }
 
 /** 設計図に入っている始めの値で、動かす前の形を作る */
 export function setUpGt(ctx: GtContext): GtSetup {
   const { bp, log } = ctx
+  const pick = ctx.pick ?? steadyPick()
+  const pipes = new Map<string, FluidPipe>()
+  bp.forEachBlock((pos, state) => {
+    const block = gtBlockOf(state.id)
+    if (block?.kind === 'pipe') pipes.set(posKey([...pos]), pipeAt(bp, [...pos], block.spec, log, pick))
+  })
+  const setting: Setting = { ...ctx, pick, supplied: suppliesOf(bp, pipes) }
   const devices: GtDevice[] = []
   const wires: { pos: Vec3; block: Extract<GtBlock, { kind: 'cable' }>; data: RawNbt | null }[] = []
   bp.forEachBlock((pos, state) => {
     const block = gtBlockOf(state.id)
     if (!block) return
     const data = bp.blockEntityAt(pos)
+    if (nbtCompound(data, 'cover')?.value.size) log.add(COVERS)
+    if (block.kind === 'pipe') return
     if (block.kind === 'cable') wires.push({ pos: [...pos], block, data })
-    else {
-      if (nbtCompound(data, 'cover')?.value.size) log.add(COVERS)
-      devices.push(deviceOf([...pos], state, block, data, ctx))
-    }
+    else devices.push(deviceOf([...pos], state, block, data, setting))
   })
   // ゲームは、置いた順にブロックを動かす。ストラクチャーブロックと同じ、段・x・z の順とみなす（GT-TICK-ORDER）
   devices.sort((a, b) => a.pos[1] - b.pos[1] || a.pos[0] - b.pos[0] || a.pos[2] - b.pos[2])
@@ -356,17 +439,17 @@ export function setUpGt(ctx: GtContext): GtSetup {
     cables.set(posKey(pos), cableNode(pos, block, sides, nbtNumber(data, 'temperature') ?? COLD))
   }
   if (devices.some((d) => d.block.kind !== 'creative' && outside(d.pos, d.device.outputs))) log.add(OUTSIDE)
-  return { world: new GtWorld(devices.map((d) => d.device), [...cables.values()]), devices, cables }
+  return { world: new GtWorld(devices.map((d) => d.device), [...cables.values()], [...pipes.values()]), devices, cables, pipes }
 }
 
 export function evaluateGt(ctx: GtContext): GtEvaluation {
-  const { world, devices, cables } = setUpGt({ ...ctx, steady: true })
+  const { world, devices, cables, pipes } = setUpGt({ ...ctx, steady: true })
   const ticks = ticksFor(world, cables)
   world.run(Math.min(WARM_UP, ticks))
   world.reset()
   for (const d of devices) d.charge = chargeOf(d)
   world.run(ticks)
-  return { world, devices, networks: networksOf(devices.filter((d) => !isSteam(d)), cables), ticks }
+  return { world, devices, networks: networksOf(devices.filter((d) => !isFluid(d)), cables), pipes: [...pipes.values()], ticks }
 }
 
 export function chargeOf({ device }: Pick<GtDevice, 'device'>): number {
@@ -380,7 +463,7 @@ function isAir(bp: Blueprint, pos: Vec3): boolean {
 
 /** 設計図が大きいほど、調べる tick を減らす */
 function ticksFor(world: GtWorld, cables: ReadonlyMap<string, CableNode>): number {
-  let effort = world.devices.length + cables.size
+  let effort = world.devices.length + cables.size + world.pipes.length * 2
   for (const d of world.devices) {
     for (const side of d.outputs) {
       const start = world.net.at(neighbor(d.pos, side), oppositeDirection(side))

@@ -53,7 +53,7 @@ export class GtBuild {
 
   private put(pos: Vec3, id: string, props: Record<string, string>, data: Readonly<Record<string, NbtTag>>): this {
     this.used.add(pos.join())
-    this.fx.place(pos, `gtceu:${id}`, props, nbt.compound({ id: nbt.string(id.endsWith('_wire') || id.endsWith('_cable') ? 'gtceu:cable' : `gtceu:${id}`), ...data }))
+    this.fx.place(pos, `gtceu:${id}`, props, nbt.compound({ id: nbt.string(id.endsWith('_wire') || id.endsWith('_cable') ? 'gtceu:cable' : id.endsWith('_fluid_pipe') ? 'gtceu:fluid_pipe' : `gtceu:${id}`), ...data }))
     return this
   }
 
@@ -101,6 +101,27 @@ export class GtBuild {
       ...(id.endsWith('liquid_boiler') ? { fuelTank: tanks(o.liquid ? [o.liquid] : [], 1) } : {}),
       ...o.data,
     })
+  }
+
+  /** 液体のパイプ。つながる面を渡す */
+  pipe(pos: Vec3, id: string, sides: readonly Direction[], fluids: readonly GtFluid[] = [], blocked: readonly Direction[] = [], wet = false): this {
+    const bits = (list: readonly Direction[]): number => list.reduce((n, d) => n | (1 << DIRECTIONS.indexOf(d)), 0)
+    return this.put(pos, id, { waterlogged: String(wet) }, {
+      connections: nbt.int(bits(sides)),
+      blockedConnections: nbt.int(bits(blocked)),
+      Fluids: nbt.list('compound', fluids.map(([fluid, amount]) => nbt.compound({ FluidName: nbt.string(fluid), Amount: nbt.int(amount) }))),
+    })
+  }
+
+  /** x の向きに並べたパイプ。端の外ともつながる */
+  pipes(from: Vec3, count: number, id: string): this {
+    for (let i = 0; i < count; i++) this.pipe([from[0] + i, from[1], from[2]], id, ['west', 'east'])
+    return this
+  }
+
+  /** ドラム */
+  drum(pos: Vec3, id: string, fluid: GtFluid | null = null, emits = false): this {
+    return this.put(pos, id, {}, { cache: tanks(fluid ? [fluid] : [], 1), autoOutputFluids: nbt.byte(emits ? 1 : 0) })
   }
 
   /** ほかの Mod のブロック */

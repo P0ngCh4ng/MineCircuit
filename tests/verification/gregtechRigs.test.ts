@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { inlineScriptRunner } from '../../src/io/modpack/kubejsScripts/runScripts'
 import { ModpackLoader } from '../../src/io/modpack/modpackLoader'
 import type { RecipeBook } from '../../src/io/modpack/recipes'
-import { ANY_BOOK, ANY_RECIPES, ampRigs, blastRigs, boxRigs, cableRigs, generatorRigs, heatRigs, machineRigs, outputRigs, plantRigs, randomRigs, recipeRigs, stateRigs, steamRecipeRigs, steamRigs, TEST_BOOK, TEST_RECIPES, wireRigs, type GtRig } from '../fixtures/gregtech/gtRigs'
+import { ANY_BOOK, ANY_RECIPES, ampRigs, blastRigs, boxRigs, cableRigs, generatorRigs, heatRigs, machineRigs, outputRigs, pipeRigs, plantRigs, proofRigs, randomRigs, recipeRigs, stateRigs, steamRecipeRigs, steamRigs, TEST_BOOK, TEST_RECIPES, wireRigs, type GtRig } from '../fixtures/gregtech/gtRigs'
 import { EARLY_SNAPSHOTS, gregtechChecks, RIG_HEIGHT, SNAPSHOTS } from './gregtechExpected'
 import { NodeFileSource } from './nodeFileSource'
 
@@ -20,7 +20,7 @@ const early = (): GtRig[] => [...heatRigs(), ...ampRigs(), ...blastRigs()]
 
 describe('GregTech の試験台', () => {
   it('ID が重ならず、どの試験台にも比べる値がある', { timeout: 60_000 }, () => {
-    const rigs = [...rules(), ...early(), ...steamRigs(), ...wireRigs(), ...randomRigs(5), ...plantRigs()]
+    const rigs = [...rules(), ...early(), ...steamRigs(), ...wireRigs(), ...randomRigs(5), ...plantRigs(), ...pipeRigs(), ...proofRigs()]
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
     expect(rigs.filter((r) => gregtechChecks(r, TEST_BOOK, r.early ? EARLY_SNAPSHOTS : [20, 60, 100]).length === 0).map((r) => r.id)).toEqual([])
   })
@@ -42,6 +42,8 @@ describe.skipIf(!OUT || !MODPACK_DIR)('GregTech の試験台の書き出し', ()
       ['states', stateRigs(), many, ANY_BOOK, [...TEST_RECIPES, ...ANY_RECIPES], DAY],
       ['recipes', recipeRigs(full, 25), [5, 150, 700], full, []],
       ['steam', steamRigs(), SNAPSHOTS, TEST_BOOK, TEST_RECIPES, DAY],
+      ['pipes', pipeRigs()],
+      ['proofs', proofRigs(), [1260]],
       ['steam-recipes', steamRecipeRigs(full, 25), [5, 150, 700], full, []],
     ]
     for (const [name, rigs, snapshots = SNAPSHOTS, book = TEST_BOOK, recipe = TEST_RECIPES, commands = []] of sets) {
