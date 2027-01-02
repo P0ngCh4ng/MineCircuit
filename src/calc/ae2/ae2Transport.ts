@@ -27,16 +27,19 @@ const PORTS: Readonly<Record<string, ModPort>> = {
   sky_stone_chest: { items: true },
   smooth_sky_stone_chest: { items: true },
   sky_stone_tank: { fluids: true },
-  paint: { replaceable: true },
 }
 
-export const AE2_TRANSPORT = portTable('ae2', (state: BlockState) => PORTS[state.id.path] ?? null)
+/** 塗料。15 では置き換えられない。向きをブロック状態で持つのは 15 だけ */
+const paint = (state: BlockState): ModPort => (state.properties.facing === undefined ? { replaceable: true } : {})
+
+export const AE2_TRANSPORT = portTable('ae2', (state: BlockState) => (state.id.path === 'paint' ? paint(state) : (PORTS[state.id.path] ?? null)))
 
 export const AE2_UNCALCULATED: UncalculatedTable = {
   namespace: 'ae2',
   blocks: [
     { names: /^condenser$/, reason: '入れた物を消して、物質の玉や特異点を作る動き' },
     { names: /^light_detector$/, reason: '明かりを赤石の信号にする動き' },
+    { names: /^crank$/, reason: 'クランクを手で回して、充電器と刻印機に電力を送る動き' },
     { names: /^debug_/, reason: '開発用のブロックの動き' },
   ],
 }

@@ -9,6 +9,7 @@ import type { AssumptionLog } from '../assumptionLog'
 import { nbtBoolean, nbtNumber } from '../nbtValues'
 import { AE2_NAMESPACE, BLOCK_DEVICES, busPart, CABLE_BUS, openFaces, PART_DEVICES, parseCable, type DeviceDef } from './ae2Blocks'
 import { findShapes, type Shape } from './ae2Shapes'
+import { ae2VersionOf, type Ae2Version } from './ae2Version'
 
 /** 節1つ。ブロック・ケーブル・部品のどれか。ME の P2P などの部品は、内側と外側の2つの節を持つ */
 export interface AeNode {
@@ -44,6 +45,7 @@ export interface MeTunnel {
 }
 
 export interface AeGraph {
+  readonly version: Ae2Version
   readonly nodes: readonly AeNode[]
   readonly links: readonly AeLink[]
   /** 電力だけを分け合う組（quartz_fiber） */
@@ -63,6 +65,7 @@ const OUTER_DEVICE: Readonly<Record<string, DeviceDef>> = {
 const key = (pos: Vec3): string => pos.join(',')
 
 export function buildGraph(bp: Blueprint, log: AssumptionLog): AeGraph {
+  const version = ae2VersionOf(bp)
   const nodes: AeNode[] = []
   const links: AeLink[] = []
   const powerLinks: AeLink[] = []
@@ -81,7 +84,7 @@ export function buildGraph(bp: Blueprint, log: AssumptionLog): AeGraph {
 
   const blocks: { pos: Vec3; state: BlockState; data: RawNbt | null }[] = []
   forEachAeBlock(bp, (pos, state, data) => blocks.push({ pos, state, data }))
-  const shapes = findShapes(blocks)
+  const shapes = findShapes(blocks, version)
   const shapeAt = new Map(shapes.flatMap((s) => s.cells.map((c) => [key(c), s] as const)))
 
   for (const { pos, state, data } of blocks) {
@@ -91,7 +94,7 @@ export function buildGraph(bp: Blueprint, log: AssumptionLog): AeGraph {
     }
     const device = BLOCK_DEVICES[state.id.path]!
     const shape = shapeAt.get(key(pos)) ?? null
-    const faces = shape ? shape.facesAt(pos) : openFaces(state, data)
+    const faces = shape ? shape.facesAt(pos) : openFaces(state, data, version)
     add({ pos, place: null, outer: false, id: state.id.path, device, data, color: null, faces: new Set(faces), shape: shape?.formed ? shape : null })
   }
 
@@ -146,7 +149,7 @@ export function buildGraph(bp: Blueprint, log: AssumptionLog): AeGraph {
       links.push({ a: node, b: other })
     }
   }
-  return { nodes, links, powerLinks, tunnels, shapes }
+  return { version, nodes, links, powerLinks, tunnels, shapes }
 }
 
 /** 計算で扱う AE2 のブロックを順に渡す */
