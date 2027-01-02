@@ -8,7 +8,7 @@ const TYPES = [
   'air_scrubber', 'alloy_smelter', 'arc_furnace', 'assembler', 'autoclave', 'bender', 'brewery', 'canner', 'centrifuge', 'chemical_bath', 'chemical_reactor',
   'circuit_assembler', 'combustion_generator', 'compressor', 'cutter', 'distillery', 'electrolyzer', 'electromagnetic_separator', 'extractor', 'extruder', 'fermenter',
   'fluid_heater', 'fluid_solidifier', 'forge_hammer', 'forming_press', 'gas_collector', 'gas_turbine', 'laser_engraver', 'lathe', 'macerator', 'mixer', 'ore_washer',
-  'packer', 'polarizer', 'rock_breaker', 'scanner', 'sifter', 'steam_turbine', 'thermal_centrifuge', 'wiremill',
+  'packer', 'polarizer', 'rock_breaker', 'scanner', 'sifter', 'steam_boiler', 'steam_turbine', 'thermal_centrifuge', 'wiremill',
 ] as const
 
 /** 確率の母数。書いていなければ 10000 */

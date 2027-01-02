@@ -113,6 +113,19 @@ export const MACHINES: Readonly<Record<string, MachineSpec>> = {
   wiremill: spec([2, 1, 0, 0], 'wiremill'),
 }
 
+/** 蒸気で動く機械の名前 → 機械（GT-STEAM-SLOTS）。液体の枠はない */
+export const STEAM_MACHINES: Readonly<Record<string, MachineSpec>> = {
+  alloy_smelter: MACHINES.alloy_smelter!,
+  compressor: MACHINES.compressor!,
+  extractor: spec([1, 1, 0, 0], 'extractor'),
+  forge_hammer: MACHINES.forge_hammer!,
+  furnace: MACHINES.electric_furnace!,
+  macerator: MACHINES.macerator!,
+  rock_crusher: MACHINES.rock_crusher!,
+}
+
+export type BoilerFuel = 'solid' | 'liquid' | 'solar'
+
 /** 発電機の名前 → レシピの種類（GT-GENERATOR） */
 export const GENERATORS: Readonly<Record<string, string>> = { combustion: 'combustion_generator', steam_turbine: 'steam_turbine', gas_turbine: 'gas_turbine' }
 
@@ -124,6 +137,11 @@ export function tankSize(tank: MachineSpec['tank'], tier: number): number {
   return tank === 'default' && tier > 3 ? (tier === 4 ? 32_000 : 64_000) : 8000 + 4000 * step
 }
 
+/** 蒸気の機械。段は、低圧が 0、高圧が 1 */
+export type SteamBlock =
+  | { readonly kind: 'steam'; readonly tier: 0 | 1; readonly name: string; readonly spec: MachineSpec }
+  | { readonly kind: 'boiler'; readonly tier: 0 | 1; readonly fuel: BoilerFuel }
+
 export type GtBlock =
   | Cable
   | { readonly kind: 'machine'; readonly tier: number; readonly name: string; readonly spec: MachineSpec }
@@ -132,13 +150,23 @@ export type GtBlock =
   | { readonly kind: 'transformer'; readonly tier: number; readonly amps: number }
   | { readonly kind: 'diode' | 'hull'; readonly tier: number }
   | { readonly kind: 'creative' }
+  | SteamBlock
+
+function steamOf(path: string): SteamBlock | null {
+  const m = /^([lh])p_steam_(.+)$/.exec(path)
+  if (!m) return null
+  const tier = m[1] === 'h' ? 1 : 0
+  const boiler = /^(solid|liquid|solar)_boiler$/.exec(m[2]!)
+  if (boiler) return { kind: 'boiler', tier, fuel: boiler[1] as BoilerFuel }
+  return Object.hasOwn(STEAM_MACHINES, m[2]!) ? { kind: 'steam', tier, name: m[2]!, spec: STEAM_MACHINES[m[2]!]! } : null
+}
 
 const TIERED = /^(ulv|lv|mv|hv|ev|iv|luv|zpm|uv|uhv)_(.+)$/
 
 function parse(path: string): GtBlock | null {
   if (path === 'creative_energy') return { kind: 'creative' }
   const m = TIERED.exec(path)
-  if (!m) return cableOf(path)
+  if (!m) return steamOf(path) ?? cableOf(path)
   const tier = TIERS.findIndex((t) => t.toLowerCase() === m[1])
   const name = m[2]!
   if (Object.hasOwn(MACHINES, name)) return { kind: 'machine', tier, name, spec: MACHINES[name]! }

@@ -24,19 +24,26 @@ if (!profile || !dirArg) {
 const dir = resolve(dirArg)
 mkdirSync(join(dir, 'mods'), { recursive: true })
 
-/** 取り寄せる。URL は公式の配布元だけ。応答が失敗なら止める */
-async function get(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'generic-client' } })
-  if (!res.ok) throw new Error(`${url} を取り寄せられません（${res.status}）`)
-  return res
+/** 取り寄せる。URL は公式の配布元だけ。Forge の配布元は、ある物にも 404 を返すことがあるので、間を空けて tries 回まで試す */
+async function get(url, tries = 6) {
+  for (let n = 1; ; n++) {
+    try {
+      const res = await fetch(url, { headers: { 'User-Agent': 'generic-client' } })
+      if (!res.ok) throw new Error(`${url} を取り寄せられません（${res.status}）`)
+      return res
+    } catch (e) {
+      if (n >= tries) throw e
+      await new Promise((done) => setTimeout(done, n * 5000))
+    }
+  }
 }
 const json = async (url) => (await get(url)).json()
 
 /** ハッシュを確かめて保存する。同じ物がもうあれば取り寄せない */
-async function download(url, file, algorithm, want) {
+async function download(url, file, algorithm, want, tries) {
   const hash = (b) => createHash(algorithm).update(b).digest('hex')
   if (existsSync(file) && hash(readFileSync(file)) === want) return
-  const data = Buffer.from(await (await get(url)).arrayBuffer())
+  const data = Buffer.from(await (await get(url, tries)).arrayBuffer())
   if (hash(data) !== want) throw new Error(`${url} のハッシュが合いません`)
   writeFileSync(file, data)
 }
@@ -106,14 +113,16 @@ async function libraries(installer) {
     for (let a = queue.shift(); a; a = queue.shift()) {
       const file = join(dir, 'libraries', a.path)
       mkdirSync(dirname(file), { recursive: true })
-      for (let left = 7; ; left--) {
+      // Forge の配布元は、ある部品にも 404 を返すことがある。よその部品は、ほかの公式の配布元にもあるので、順に試す。中身は sha1 で確かめる
+      const urls = [a.url, `https://maven.neoforged.net/releases/${a.path}`, `https://repo1.maven.org/maven2/${a.path}`]
+      for (let n = 0; ; n++) {
         try {
-          // Forge の配布元は、よその部品に 404 を返すことがある。同じ物が Maven Central にもあるので、交互に試す
-          await download(left % 2 === 1 ? a.url : `https://repo1.maven.org/maven2/${a.path}`, file, 'sha1', a.sha1)
+          await download(urls[n % urls.length], file, 'sha1', a.sha1, 1)
           break
         } catch (e) {
-          if (left === 0) throw e
-          await new Promise((done) => setTimeout(done, 2000))
+          if (n >= 17) throw new Error(`${a.url} と、ほかの配布元から取り寄せられません`, { cause: e })
+          // 3 か所を試すごとに、待つ時間を延ばす（合わせて約 4 分）
+          if (n % urls.length === urls.length - 1) await new Promise((done) => setTimeout(done, (n + 1) * 5000))
         }
       }
     }

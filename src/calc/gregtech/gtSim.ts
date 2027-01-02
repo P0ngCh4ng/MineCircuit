@@ -297,8 +297,9 @@ export class Machine extends Device {
     stored: number,
     readonly work: Work | null,
     readonly battery: Battery | null,
+    capacity = voltageOf(tier) * 64,
   ) {
-    super(pos, voltageOf(tier) * 64, stored)
+    super(pos, capacity, stored)
     this.chores.set('battery', this.batteryMoves() !== 0)
   }
   accepts(): boolean {
@@ -317,10 +318,10 @@ export class Machine extends Device {
     super.reset()
     this.finished = this.working = this.starved = this.furthest = 0
   }
-  tick(): void {
+  tick(_world: GtWorld): void {
     this.chores.run((c) => (c === 'recipe' ? this.step() : this.useBattery()))
   }
-  private changed(): void {
+  protected changed(): void {
     this.chores.set('recipe', true)
     this.chores.set('battery', this.batteryMoves() !== 0)
   }
@@ -485,6 +486,11 @@ export class GtWorld {
       const d = this.byPos.get(key)
       return d?.exploded === null ? d : undefined
     })
+  }
+
+  /** pos の side の面の隣のブロック */
+  beside(pos: Vec3, side: Direction): Device | undefined {
+    return this.byPos.get(posKey(neighbor(pos, side)))
   }
 
   /** pos の side の面の隣に、電線か、電気を受け渡すブロックがあるか */

@@ -4,14 +4,19 @@ import { battery, GtBuild, type GtItem, type GtOptions } from '../../../tests/fi
 import { COUNTERS, TEST_BOOK } from '../../../tests/fixtures/gregtech/gtRigs'
 import { rotationAbout } from '../../domain/blockTransform'
 import { nbt, type NbtTag, type RawNbt } from '../../domain/nbt'
+import { DIRECTIONS } from '../../domain/direction'
 import { ResourceLocation } from '../../domain/resourceLocation'
 import type { Vec3 } from '../../domain/vec3'
 import { readRecipe, type RecipeBook } from '../../io/modpack/recipes'
 import { uncalculatedReason } from '../uncalculated'
 import { gtBlockOf, MACHINES, tankSize, tierOf } from './gtBlocks'
 import { batteryOf, fluidInTag, itemInTag, itemsOfTag, readFluids, readStacks, stackSize } from './gtItems'
+import { AssumptionLog } from '../assumptionLog'
+import { setUpGt } from './gtEvaluate'
 import { GT_LOAD_PORT, gregtechPlugin, runGregtech, transformGtBlockEntity } from './gtPlugin'
 import { fuelOf, pickRecipe } from './gtRecipes'
+import { GtWorld } from './gtSim'
+import { Boiler, boilerSpec, steamBatch } from './gtSteam'
 import { GREGTECH_TRANSPORT, GREGTECH_UNCALCULATED } from './gtTransport'
 
 type Make = (b: GtBuild) => void
@@ -240,6 +245,85 @@ describe('機械', () => {
   })
 })
 
+describe('蒸気', () => {
+  const COAL: GtItem = ['minecraft:coal', 4]
+  const B: Vec3 = [0, 1, 0]
+  const S: Vec3 = [1, 1, 0]
+  const hammer = (b: GtBuild, item: string | null = COUNTERS.lv, o: Parameters<GtBuild['steam']>[4] = {}, tier = 'lp', pos: Vec3 = S): GtBuild => b.steam(pos, `${tier}_steam_forge_hammer`, [1, 1, 0, 0], 0, { items: item ? [[item]] : [], ...o })
+
+  it('ボイラーから機械へ。作る蒸気・使う蒸気・燃料・温まる時間を出す', async () => {
+    const r = await run((b) => void hammer(b.boiler(B, 'hp_steam_solid_boiler', { fuel: COAL }), 'minecraft:warped_button', { items: [[COUNTERS.long]] }))
+    expect(r.messages).toBe('')
+    expect(r.summary.map((s) => s.label)).toEqual(['作れる蒸気（GregTech）', '機械の使う蒸気'])
+    expect(r.summary[0]!.value.value).toBe('300 mB/秒')
+    expect(r.at(B)).toMatchObject({ 段: '高圧', 作る蒸気: '300 mB/秒', 使う水: '2 mB/秒', 燃料: 'minecraft:coal 1 個で 40 秒', 温まる時間: '蒸気が出るまで 60 秒、いちばん熱くなるまで 約 10 分', 機械へ出した蒸気: expect.stringMatching(/^平均/) })
+    expect(r.at(S)).toMatchObject({ 段: '低圧', レシピ: 'rigs:steam_long', 使う蒸気: '40 mB/秒', 蒸気: '足りる', '1 回の時間': '90 秒', できる物: expect.stringContaining('minecraft:lever') })
+    expect(r.notes).toContain('いちばん熱くなったあとの量')
+    const liquid = await run((b) => void b.boiler(B, 'lp_steam_liquid_boiler', { liquid: ['minecraft:lava', 1000] }).other([1, 1, 0], 'minecraft:stone'))
+    expect(liquid.at(B).燃料).toMatch(/^minecraft:lava [\d.]+ mB\/秒$/)
+    expect(liquid.notes).toContain('ほかのブロック（パイプ・タービンなど）に流れる蒸気')
+    expect((await run((b) => void b.boiler(B, 'lp_steam_solid_boiler', { fuel: COAL }), { book: null })).at(B).燃料).toBeUndefined()
+    // 生データのないボイラーは、冷えている
+    const bare = blueprintFixture({ dataVersion: 3465 }).place([0, 0, 0], 'gtceu:lp_steam_solid_boiler', { facing: 'north' }).toBlueprint()
+    expect(setUpGt({ bp: bare, book: null, log: new AssumptionLog(), loads: new Map() }).devices[0]!.device).toMatchObject({ temperature: 0, water: 0, stored: 0 })
+  })
+
+  it('蒸気が足りない機械と、ボイラーが隣にない機械', async () => {
+    const short = await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler', { fuel: COAL }), COUNTERS.quick))
+    expect(short.messages).toMatch(/蒸気が足りず、機械 1 台が止まります。[\d,]+ mB\/秒 要りますが、届くのは平均 [\d.]+ mB\/秒/)
+    expect(short.at(S).蒸気).toContain('ときどき止まる')
+    const off = await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler', { fuel: COAL, data: { recipeLogic: nbt.compound({ status: nbt.string('suspend') }) } })))
+    expect(off.messages).toContain('止める設定')
+    expect(off.at(S).蒸気).toBe('届かない')
+    expect(off.summary[0]!.value.value).toBe('0 mB/秒')
+    // 電気の電源が隣にあっても、ボイラーと蒸気の機械は電気を受けない
+    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler').creative([0, 0, 0], 32, 1).creative([1, 0, 0], 32, 1), COUNTERS.long))).at([0, 0, 0]).出した電気).toMatch(/^平均 0 EU/)
+    const alone = await run((b) => void hammer(b))
+    expect(alone.messages).toBe('')
+    expect(alone.at(S).蒸気).toBe('足りる')
+    expect(alone.notes).toContain('隣にボイラーのない蒸気の機械')
+    // 前面と下からは、蒸気が出ない
+    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler', { facing: 'east' })))).notes).toContain('隣にボイラーのない蒸気の機械')
+    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solid_boiler'), COUNTERS.lv, {}, 'lp', [0, 0, 0]))).notes).toContain('隣にボイラーのない蒸気の機械')
+    // 太陽光は、どの横の面からも出る
+    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solar_boiler', { facing: 'east' })))).notes).not.toContain('隣にボイラーのない蒸気の機械')
+    expect((await run((b) => void hammer(b.boiler(B, 'lp_steam_solar_boiler'), COUNTERS.lv, {}, 'lp', [0, 0, 0]))).notes).toContain('隣にボイラーのない蒸気の機械')
+  })
+
+  it('排気の面がふさがった機械・動かないレシピ・燃料にならない物・空の見えないボイラー', async () => {
+    const blocked = await run((b) => void hammer(b).other([1, 1, 1], 'minecraft:stone'))
+    expect(blocked.messages).toContain('蒸気の機械 1 台の排気の面がふさがっています')
+    expect(blocked.at(S).できる物).toBeUndefined()
+    expect((await run((b) => void hammer(b, COUNTERS.lv, { vent: 'up' }).other([1, 1, 1], 'minecraft:stone'))).messages).toBe('')
+    expect((await run((b) => void hammer(b, COUNTERS.lv, { data: { outputFacing: nbt.string('x') } }).other([1, 1, 1], 'minecraft:snow'))).messages).toBe('')
+    expect((await run((b) => void hammer(b, null))).at(S)).toEqual({ 段: '低圧' })
+    // 仮の入出力で決めた電気の分の蒸気
+    expect((await run((b) => void hammer(b, null), { loads: [[S, 16]] })).at(S)).toEqual({ 段: '低圧', 使う蒸気: '320 mB/秒', 蒸気: '足りる' })
+    const high: RecipeBook = { ...TEST_BOOK, recipes: [readRecipe('a:b', { type: 'gtceu:forge_hammer', duration: 20, tickInputs: { eu: [{ content: 120 }] }, inputs: { item: [{ content: { item: 'a:in' } }] }, outputs: {} })!] }
+    expect(await messages((b) => void hammer(b, 'a:in'), { book: high })).toContain('蒸気の機械で動くのは、LV までのレシピです')
+    expect(await messages((b) => void b.boiler(B, 'lp_steam_solid_boiler', { fuel: ['minecraft:stone', 1] }))).toContain('このボイラーの燃料になりません')
+    expect(await messages((b) => void b.boiler(B, 'lp_steam_solar_boiler').other([0, 3, 0], 'minecraft:stone'))).toContain('空が見えないので、温まりません')
+    expect(await messages((b) => void b.boiler(B, 'lp_steam_solar_boiler').other([0, 3, 0], 'minecraft:glass'))).toBe('')
+  })
+
+  it('[GT-BOILER-HEAT] 燃料が切れると、待ってから冷える。太陽光の冷え方は速い', () => {
+    const cooled = (fuel: 'solid' | 'solar', ticks: number): number => {
+      const boiler = new Boiler([0, 0, 0], boilerSpec(fuel, 1), 'north', 0, 200, 0, 10)
+      expect(boiler.input()).toEqual([0, 0])
+      for (let i = 0; i < ticks; i++) boiler.tick(new GtWorld([boiler], []))
+      return boiler.temperature
+    }
+    expect([cooled('solid', 50), cooled('solid', 51), cooled('solid', 92)]).toEqual([200, 199, 198])
+    expect([cooled('solar', 60), cooled('solar', 61)]).toEqual([200, 197])
+    expect([99, 100, 500].map((t) => steamBatch(boilerSpec('solid', 0), t))).toEqual([0, 12, 60])
+  })
+
+  it('電気の機械と一緒にあるときは、電気と蒸気のまとめを両方出す', async () => {
+    const r = await run((b) => void hammer(machine(b.creative([0, 0, 0], 32, 1), 'extractor', counter(COUNTERS.lv)), COUNTERS.lv, { vent: 'up' }))
+    expect(r.summary.map((s) => s.label)).toEqual(['作れる電気（GregTech）', '機械の使う電気', 'GregTech の電気 1', '作れる蒸気（GregTech）', '機械の使う蒸気'])
+  })
+})
+
 describe('プラグインと表', () => {
   it('GregTech の、電気の計算で扱うブロックがあるときだけ動く', () => {
     const supports = (id: string) => gregtechPlugin().supports(blueprintFixture({ dataVersion: 3465 }).place([0, 0, 0], id, {}).toBlueprint(), null)
@@ -249,7 +333,7 @@ describe('プラグインと表', () => {
   it('[GT-BLOCKS] 名前から、段・本数・枠の数を決める', () => {
     const of = (path: string) => gtBlockOf(new ResourceLocation('gtceu', path))
     expect([of('mv_transformer_4a'), of('ev_charger_4x'), of('hv_steam_turbine')]).toMatchObject([{ kind: 'transformer', tier: 2, amps: 4 }, { kind: 'charger', tier: 4, slots: 4 }, { kind: 'generator', recipe: 'steam_turbine' }])
-    expect([of('lv_fisher'), of('steel_block'), of('unknown_single_wire'), of('iridium_single_wire')]).toEqual([null, null, null, null])
+    expect([of('lv_fisher'), of('steel_block'), of('unknown_single_wire'), of('iridium_single_wire'), of('lp_steam_miner')]).toEqual([null, null, null, null, null])
     // 超伝導の素材には、被覆のある電線がない
     expect([of('manganese_phosphide_single_cable'), of('manganese_phosphide_single_wire')]).toMatchObject([null, { loss: 0 }])
     expect(gtBlockOf(new ResourceLocation('minecraft', 'stone'))).toBeNull()
@@ -314,6 +398,8 @@ describe('プラグインと表', () => {
     expect(port('gtceu:rubber_leaves')).toBeTruthy()
     expect(port('gtceu:lv_super_chest[facing=north]')).toMatchObject({ items: true })
     expect(port('gtceu:lv_super_tank[facing=north]')?.fluids).not.toContain('north')
+    expect([port('gtceu:lp_steam_furnace[facing=north]'), port('gtceu:hp_steam_solid_boiler[facing=north]')]).toMatchObject([{ items: true, fluids: [...DIRECTIONS] }, { items: true, fluids: [...DIRECTIONS] }])
+    expect(port('gtceu:hp_steam_solar_boiler[facing=north]')?.items ?? false).toBe(false)
     expect(port('gtceu:bronze_crate')).toMatchObject({ items: true })
     expect(port('gtceu:lv_input_bus[facing=north]')).toMatchObject({ items: true })
     expect(port('gtceu:bronze_drum')?.fluids).toContain('up')

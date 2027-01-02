@@ -1,7 +1,7 @@
 // GregTech の設計図をコードで組むヘルパー。生データの形は docs/gregtech.md「生データ」。
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DIRECTIONS, directionVector, type Direction } from '../../../src/domain/direction'
+import { DIRECTIONS, directionVector, oppositeDirection, type Direction } from '../../../src/domain/direction'
 import { nbt, type NbtTag } from '../../../src/domain/nbt'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import type { CatalogBlock } from '../../verification/createBlockCatalog'
@@ -76,6 +76,37 @@ export class GtBuild {
   /** 電気を受け渡すブロック */
   device(pos: Vec3, id: string, o: Pick<GtOptions, 'facing' | 'energy' | 'data'> = {}): this {
     return this.put(pos, id, { facing: o.facing ?? 'north' }, { energyContainer: nbt.compound({ energyStored: nbt.long(BigInt(o.energy ?? 0)) }), ...o.data })
+  }
+
+  /** 蒸気で動く機械。vent は排気の面 */
+  steam(pos: Vec3, id: string, slots: Slots, steam: number, o: GtOptions & { readonly vent?: Direction; readonly venting?: boolean } = {}): this {
+    const facing = o.facing ?? 'north'
+    return this.put(pos, id, { facing }, {
+      importItems: held(o.items ?? [], slots[0]),
+      exportItems: held(o.itemsOut ?? [], slots[1]),
+      steamTank: tanks(steam > 0 ? [['gtceu:steam', steam]] : [], 1),
+      outputFacing: nbt.string(o.vent ?? oppositeDirection(facing)),
+      needsVenting: nbt.byte(o.venting ? 1 : 0),
+      ...o.data,
+    })
+  }
+
+  /** 蒸気のボイラー */
+  boiler(pos: Vec3, id: string, o: { readonly facing?: Direction; readonly temperature?: number; readonly water?: number; readonly steam?: number; readonly fuel?: GtItem; readonly liquid?: GtFluid; readonly data?: GtOptions['data'] } = {}): this {
+    return this.put(pos, id, { facing: o.facing ?? 'north' }, {
+      currentTemperature: nbt.int(o.temperature ?? 0),
+      waterTank: tanks(o.water ? [['minecraft:water', o.water]] : [], 1),
+      steamTank: tanks(o.steam ? [['gtceu:steam', o.steam]] : [], 1),
+      ...(id.endsWith('solid_boiler') ? { fuelHandler: held(o.fuel ? [o.fuel] : [], 1), ashHandler: held([], 1) } : {}),
+      ...(id.endsWith('liquid_boiler') ? { fuelTank: tanks(o.liquid ? [o.liquid] : [], 1) } : {}),
+      ...o.data,
+    })
+  }
+
+  /** ほかの Mod のブロック */
+  other(pos: Vec3, id: string, props: Record<string, string> = {}): this {
+    this.fx.place(pos, id, props)
+    return this
   }
 
   /** 電池箱・充電器 */
