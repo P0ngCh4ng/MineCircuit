@@ -88,7 +88,7 @@ const VALUES: readonly (readonly [rule: string, rig: string, values: readonly (n
   ['GT-ITEM-STORE', 'into-machine-east-front-0', [0, 10, 0, 64, 16, 1, 64]],
   ['GT-ITEM-STORE', 'into-machine-east-front-1', [0, 74, 64, 16, 1, 0, 64]],
   ['GT-AUTO-OUTPUT', 'exit-running-1', [2048, 0, 32, 0, 64]],
-  ['GT-AUTO-OUTPUT', 'exit-fuel-pipe', [0, 32, 2073, 0, 6485, 0]],
+  ['GT-AUTO-OUTPUT', 'exit-fuel-direct', [0, 32, 2071, 0, 6500, 0]],
   ['GT-CHANCE', 'chance-mv-warped_button', [247, 541, 881]],
 ]
 

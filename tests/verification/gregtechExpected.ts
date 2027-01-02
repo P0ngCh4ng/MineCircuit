@@ -127,6 +127,9 @@ function cellsOf(d: GtDevice, rig: ReturnType<GtRig['fixture']['toBlueprint']>):
   return cells
 }
 
+/** 比べる値が 1 つでもあるか。始まりを変えずに 1 回だけ動かす */
+export const hasChecks = (r: GtRig, book: RecipeBook, snapshots: readonly number[]): boolean => checksFrom(r, book, snapshots, 0).length > 0
+
 /** 試験台を動かし、各 tick の値と期待値を作る。置いた次の tick の始めが、計算の 0 tick 目 */
 export function gregtechChecks(r: GtRig, book: RecipeBook, snapshots: readonly number[] = r.early ? EARLY_SNAPSHOTS : SNAPSHOTS): GtCheck[] {
   const checks = checksFrom(r, book, snapshots, 0)
