@@ -36,6 +36,8 @@ export interface DeviceContext {
   readonly log: AssumptionLog
   /** 仮の入出力で機械に入れた物。位置 → 物 */
   readonly given: ReadonlyMap<string, GivenItems>
+  /** 仮の入出力で付けた、原子炉の速さ（mB/t）。位置 → 速さ */
+  readonly rates?: ReadonlyMap<string, number>
   readonly climate: Climate
   readonly height: number
 }

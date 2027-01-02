@@ -29,7 +29,8 @@ if (!existsSync(join(server, 'eula.txt'))) {
 const setup = JSON.parse(readFileSync(join(server, 'minecircuit-server.json'), 'utf8'))
 // Hephaestus の試験台（tests/verification/hephaestusRigs.test.ts）も同じ形。worldPaths は、ワールドの座標が入っている項目
 // commands は、始める前に打つ命令。y は置く高さ
-const { rigs, recipe, snapshots, worldPaths = [], commands = [], y: height } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
+// worldData は、始める前にワールドの data に置くファイル（名前 → base64）
+const { rigs, recipe, snapshots, worldPaths = [], commands = [], worldData = {}, y: height } = JSON.parse(readFileSync(join(rigsDir, 'expected.json'), 'utf8'))
 const grid = rigGrid(rigs)
 const origin = (i) => (height === undefined ? grid(i) : [grid(i)[0], height, grid(i)[2]])
 const world = (i, pos) => pos.map((v, k) => v + origin(i)[k])
@@ -39,6 +40,8 @@ const pack = join(server, WORLD, 'datapacks', 'rigs')
 const data = join(pack, 'data', 'rigs')
 for (const dir of ['structures', 'functions', 'recipes']) mkdirSync(join(data, dir), { recursive: true })
 writeFileSync(join(pack, 'pack.mcmeta'), JSON.stringify({ pack: { pack_format: 9, description: 'MineCircuit' } }))
+mkdirSync(join(server, WORLD, 'data'), { recursive: true })
+for (const [name, bytes] of Object.entries(worldData)) writeFileSync(join(server, WORLD, 'data', name), Buffer.from(bytes, 'base64'))
 // 足すレシピは、1 つか、その並び
 for (const r of [recipe ?? []].flat()) writeFileSync(join(data, 'recipes', `${r.id.split(':')[1]}.json`), JSON.stringify(r.json))
 for (const r of rigs) copyFileSync(join(rigsDir, `${r.id}.nbt`), join(data, 'structures', `${r.id}.nbt`))

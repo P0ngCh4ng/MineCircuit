@@ -1,16 +1,15 @@
 // 蒸気タービン（docs/mekanism.md「組み立てる形」。MK-TURBINE・MK-STEAM）。
 
 import type { Blueprint } from '../../domain/blueprint'
-import { directionVector, oppositeDirection, DIRECTIONS, type Direction } from '../../domain/direction'
-import { addVec3, type Vec3 } from '../../domain/vec3'
+import type { Vec3 } from '../../domain/vec3'
 import type { AssumptionLog } from '../assumptionLog'
 import type { CalcIssue, CalcProbe } from '../calcPlugin'
 import { nbtNumber } from '../nbtValues'
 import { resolved, type Provenance } from '../provenance'
 import { connected } from './mkBoiler'
-import { powered, type DeviceContext, type MkDevice } from './mkDevices'
+import type { DeviceContext, MkDevice } from './mkDevices'
 import { findShapes, type Shape, type ShapeProblem, type ShapeSpec } from './mkShape'
-import type { Boiling } from './mkThermal'
+import { inletsOf, reachOf, type Valve } from './mkTubes'
 import type { MkValues } from './mkValues'
 
 const TURBINE: ShapeSpec = {
@@ -42,9 +41,9 @@ export interface Turbine extends Shape {
 }
 
 export interface Spinning extends Turbine {
-  /** 1 tick に使う蒸気。ボイラーの蒸気で足りなければ、most より少ない */
+  /** 1 tick に使う蒸気。つながった形の蒸気で足りなければ、most より少ない */
   readonly used: number
-  /** つながったボイラーの蒸気だけで動く */
+  /** つながったボイラーか炉の蒸気だけで動く */
   readonly fed: boolean
   readonly device: MkDevice
 }
@@ -110,43 +109,23 @@ function turbineOf(bp: Blueprint, s: Shape, values: MkValues): Turbine | { reado
   }
 }
 
-/** 管の面の設定。1 送る、2 引き出す、3 つながない */
-const [PUSH, PULL, NONE] = [1, 2, 3]
+/** 蒸気を出す形。1 tick の量と、出す口 */
+export interface SteamSource {
+  readonly rate: number
+  readonly outlets: readonly Valve[]
+}
 
-/** ボイラーの蒸気が届くタービンは、その量を、使える量の割合で分ける。ほかは、足りるだけ来るとみなす（MK-STEAM） */
-export function evaluateTurbines(ctx: DeviceContext, turbines: readonly Turbine[], boilers: readonly Boiling[]): readonly Spinning[] {
-  const { bp } = ctx
-  const side = (pos: Vec3, d: Direction): number => {
-    const data = bp.blockEntityAt(pos)
-    return nbtNumber(data, 'redstone') === 1 && powered(ctx, pos) ? NONE : (nbtNumber(data, `connection${DIRECTIONS.indexOf(d)}`) ?? 0)
-  }
-  const isTube = (p: Vec3): boolean => /^mekanism:\w+_pressurized_tube$/.test(bp.get(p)?.id.toString() ?? '')
-  const inlets = new Map(turbines.flatMap((t, i) => t.valves.map((v) => [`${key(v.pos)} ${v.side}`, i] as const)))
-  /** ボイラーごとの、蒸気が届くタービン */
-  const reach = boilers.map((b) => {
-    const found = new Set<number>()
-    const tubes: Vec3[] = []
-    const seen = new Set<string>()
-    const visit = (from: Vec3, d: Direction, first: boolean): void => {
-      const at = addVec3(from, directionVector(d))
-      const back = oppositeDirection(d)
-      const inlet = inlets.get(`${key(at)} ${back}`)
-      if (inlet !== undefined && (first || side(from, d) !== PULL)) found.add(inlet)
-      if (!isTube(at) || seen.has(key(at)) || side(at, back) === NONE || (first && side(at, back) === PUSH)) return
-      seen.add(key(at))
-      tubes.push(at)
-    }
-    for (const v of b.valves) if (bp.get(v.pos)!.properties.mode === 'output_steam') visit(v.pos, v.side, true)
-    for (const t of tubes) for (const d of DIRECTIONS) if (side(t, d) !== NONE) visit(t, d, false)
-    return found
-  })
+/** 蒸気を作る形につながったタービンは、その量を、使える量の割合で分ける。ほかは、足りるだけ来るとみなす（MK-STEAM） */
+export function evaluateTurbines(ctx: DeviceContext, turbines: readonly Turbine[], sources: readonly SteamSource[]): readonly Spinning[] {
+  const inlets = inletsOf(turbines)
+  const reach = sources.map((s) => reachOf(ctx, s.outlets, inlets))
   const fed = new Set(reach.flatMap((r) => [...r]))
   const got = turbines.map((t, i) =>
     !fed.has(i)
       ? t.most
-      : boilers.reduce((n, b, k) => {
+      : sources.reduce((n, s, k) => {
           const all = [...reach[k]!].reduce((m, j) => m + turbines[j]!.most, 0)
-          return n + (reach[k]!.has(i) && all > 0 ? (b.rate * t.most) / all : 0)
+          return n + (reach[k]!.has(i) && all > 0 ? (s.rate * t.most) / all : 0)
         }, 0),
   )
   return turbines.map((t, i) => {
@@ -160,7 +139,7 @@ export function evaluateTurbines(ctx: DeviceContext, turbines: readonly Turbine[
 const number = (v: number): string => v.toLocaleString('ja-JP', { maximumFractionDigits: 1 })
 
 export function turbineAssumptions(list: readonly Spinning[], log: AssumptionLog): void {
-  for (const t of list) log.add(t.fed ? 'ボイラーにつながった蒸気タービンは、ボイラーの蒸気だけで動くとみなした' : 'ボイラーにつながっていない蒸気タービンには、蒸気が足りるだけ来るとみなした', t.min)
+  for (const t of list) log.add(t.fed ? 'ボイラーか炉につながった蒸気タービンは、その蒸気だけで動くとみなした' : 'ボイラーにも炉にもつながっていない蒸気タービンには、蒸気が足りるだけ来るとみなした', t.min)
 }
 
 export function turbineIssues(list: readonly Spinning[]): CalcIssue[] {
@@ -174,7 +153,7 @@ export function turbineIssues(list: readonly Spinning[]): CalcIssue[] {
       ...(t.steam > 0 && t.size[0] * t.size[2] === 9 ? ['横が 3 × 3 の蒸気タービンは、圧力分散器を置けないので動きません。5 × 5 より大きくしてください。'] : []),
     ]
     if (reasons.length > 0) return reasons.map(warn)
-    return t.used < t.most ? [warn(`ボイラーの蒸気が足りないので、蒸気タービンは一番速いときの ${number((t.used / t.most) * 100)}% で動きます。`)] : []
+    return t.used < t.most ? [warn(`つながったボイラーか炉の蒸気が足りないので、蒸気タービンは一番速いときの ${number((t.used / t.most) * 100)}% で動きます。`)] : []
   })
 }
 

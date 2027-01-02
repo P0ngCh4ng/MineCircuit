@@ -13,6 +13,8 @@ import { evaluatePipes, type PipeEvaluation } from './mkPipes'
 import { evaluateShapes, type ShapeEvaluation } from './mkMatrix'
 import { evaluateThermal, heatSinks, type ThermalEvaluation } from './mkThermal'
 import { evaluateTurbines, type Spinning } from './mkTurbine'
+import { evaluateFissions, SODIUM_HEAT, type Burning } from './mkFission'
+import { evaluateFusions, spsPower, type Fusing } from './mkFusion'
 import { doorsOf, powered, readDevice, type DeviceContext, type GivenItems, type MkDevice } from './mkDevices'
 
 /** つながったケーブルの網（MK-CABLE-NET） */
@@ -52,6 +54,10 @@ export interface MkEvaluation {
   readonly thermal: ThermalEvaluation
   /** 蒸気タービン */
   readonly turbines: readonly Spinning[]
+  readonly fissions: readonly Burning[]
+  readonly fusions: readonly Fusing[]
+  /** SPS が受ける電気 */
+  readonly sps: ReadonlyMap<MkDevice, number>
   /** 物の輸送管と自動の搬出 */
   readonly items: ItemEvaluation
   /** 1 tick に受け取れる量（平均）。使う量の分かる機械だけ */
@@ -99,9 +105,19 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
   const shapes = evaluateShapes(ctx)
   const heat = evaluateHeat(ctx, heatSinks(bp, shapes))
   const { devices: single, items } = devicesOf(ctx, heat)
-  const thermal = evaluateThermal(ctx, shapes, heat.given, single)
-  const turbines = evaluateTurbines(ctx, shapes.turbines, thermal.boilers)
-  const devices = [...single, ...shapes.matrices.map((m) => m.device), ...turbines.map((t) => t.device)]
+  const reactors = evaluateFissions(ctx, shapes.fissions, shapes.boilers.map((b) => ({ valves: b.inlets })))
+  const fissions = reactors.map((r) => r.burning)
+  // 熱いナトリウムは、つながったボイラーで等しく分ける（MK-SODIUM）
+  const hot = new Map<number, number>()
+  for (const { burning, boilers } of reactors) for (const i of boilers) hot.set(i, (hot.get(i) ?? 0) + (burning.coolant * SODIUM_HEAT) / boilers.size)
+  const thermal = evaluateThermal(ctx, shapes, heat.given, single, hot)
+  const fusions = evaluateFusions(ctx, shapes.fusions)
+  const turbines = evaluateTurbines(ctx, shapes.turbines, [
+    ...thermal.boilers,
+    ...fissions.flatMap((f) => (f.sodium ? [] : [{ rate: f.coolant, outlets: f.modes.output_coolant }])),
+    ...fusions.map((f) => ({ rate: f.steam, outlets: f.outlets })),
+  ])
+  const devices = [...single, ...shapes.matrices.map((m) => m.device), ...turbines.map((t) => t.device), ...fusions.map((f) => f.device), ...shapes.sps.map((s) => s.device)]
   const cables = new Map<string, Cable>()
   bp.forEachBlock((pos, state) => {
     if (!isMekanism(state.id.namespace)) return
@@ -211,7 +227,7 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
     else supply.set(d, best.short.has(i) || crowdedCharged(i) ? 'short' : takers(i).length > 0 ? 'filling' : 'battery')
     if (d.use > 0) received.set(d, flow.met[i]!)
   })
-  return { devices, heat, items, shapes, thermal, turbines, pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
+  return { devices, heat, items, shapes, thermal, turbines, fissions, fusions, sps: spsPower({ count, edges, charged }, devices), pipes: evaluatePipes(ctx, devices), networks: networksOf(devices, nets, group, inlet), supply, received, graph: { count, edges, charged } }
 }
 
 /**

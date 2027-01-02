@@ -15,8 +15,12 @@ export interface Boiler extends Shape {
   /** 入る量（mB） */
   readonly water: number
   readonly steam: number
-  /** 蒸気を出す口がある */
-  readonly outlet: boolean
+  /** 水と熱いナトリウムを入れる口 */
+  readonly inlets: Shape['valves']
+  /** 蒸気を出す口 */
+  readonly outlets: Shape['valves']
+  /** 冷えたナトリウムを出す口がある */
+  readonly returns: boolean
 }
 
 const key = (p: Vec3): string => p.join()
@@ -51,11 +55,14 @@ function boilerOf(bp: Blueprint, s: Shape, values: MkValues): Boiler | { readonl
   // 水の入る所は、分散器より下の、壁と、壁につながった空気
   const inside = (p: Vec3): boolean => p.every((v, a) => v >= s.min[a]! && v < s.min[a]! + s.size[a]!) && p[1] < level && !placed.has(key(p))
   const water = connected(s.min, inside).length
+  const mode = (v: Shape['valves'][number]): string | undefined => bp.get(v.pos)!.properties.mode
   return {
     ...s,
     elements: elements.length,
     water: water * values.get('general.boiler.waterPerTank'),
     steam: length * width * (s.min[1] + height - 1 - level) * values.get('general.boiler.steamPerTank'),
-    outlet: s.valves.some((v) => bp.get(v.pos)!.properties.mode === 'output_steam'),
+    inlets: s.valves.filter((v) => mode(v) === 'input'),
+    outlets: s.valves.filter((v) => mode(v) === 'output_steam'),
+    returns: s.valves.some((v) => mode(v) === 'output_coolant'),
   }
 }

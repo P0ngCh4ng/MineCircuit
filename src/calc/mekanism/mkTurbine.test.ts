@@ -90,8 +90,8 @@ describe('[MK-STEAM] ボイラーの蒸気', () => {
     expect(rate).toBeGreaterThan(100)
     expect(e.turbines.map((t) => [t.fed, t.used])).toEqual([[true, rate]])
     const r = await run(plant())
-    expect(r.issues.map((i) => i.message).join()).toContain('ボイラーの蒸気が足りない')
-    expect(r.assumptions.map((a) => a.message).join()).toContain('ボイラーの蒸気だけで動く')
+    expect(r.issues.map((i) => i.message).join()).toContain('炉の蒸気が足りない')
+    expect(r.assumptions.map((a) => a.message).join()).toContain('その蒸気だけで動く')
   })
 
   it('2 つのタービンで分ける。通気口のないタービンは使わない', () => {

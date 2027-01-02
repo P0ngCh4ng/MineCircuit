@@ -23,7 +23,7 @@ const STORAGE = {
   chemicalDissolutionChamber: 160_000, chemicalWasher: 80_000, chemicalCrystallizer: 160_000, seismicVibrator: 20_000, pressurizedReactionBase: 2000,
   fluidicPlenisher: 40_000, laser: 2_000_000, formulaicAssemblicator: 40_000, teleporter: 5_000_000, modificationStation: 40_000,
   isotopicCentrifuge: 80_000, nutritionalLiquifier: 40_000, antiprotonicNucleosynthesizer: 1_000_000_000, pigmentExtractor: 40_000,
-  pigmentMixer: 80_000, paintingMachine: 40_000, dimensionalStabilizer: 40_000,
+  pigmentMixer: 80_000, paintingMachine: 40_000, dimensionalStabilizer: 40_000, spsPort: 1_000_000_000,
   // generator-storage.toml。ほかと名前が重ならない
   heatGenerator: 160_000, bioGenerator: 160_000, solarGenerator: 96_000, advancedSolarGenerator: 200_000, windGenerator: 200_000,
 } as const
@@ -61,7 +61,7 @@ const CONDUCTORS = {
 const GENERAL = { maxUpgradeMultiplier: 10, 'energy_conversion.HydrogenEnergyDensity': 200, maxSolarNeutronActivatorRate: 64, 'auto_eject.dumpExcessKeepRatio': 0.9, 'auto_eject.fluid': 1024, 'auto_eject.chemical': 1024, heatPerFuelTick: 400, fuelwoodTickMultiplier: 1, resistiveHeaterEfficiency: 0.6, 'dynamic_tank.fluidPerTank': 350_000, 'dynamic_tank.chemicalPerTank': 16_000_000,
   boilerWaterConductivity: 0.7, superheatingHeatTransfer: 16_000_000, 'energy_conversion.maxEnergyPerSteam': 10, 'boiler.waterPerTank': 16_000, 'boiler.steamPerTank': 160_000,
   'thermal_evaporation.heatDissipation': 0.02, 'thermal_evaporation.tempMultiplier': 0.4, 'thermal_evaporation.solarMultiplier': 0.2, 'thermal_evaporation.heatCapacity': 100,
-  'thermal_evaporation.fluidPerTank': 64_000,
+  'thermal_evaporation.fluidPerTank': 64_000, 'sps.inputPerAntimatter': 1000, 'sps.energyPerInput': 1_000_000,
 } as const
 
 const GENERATORS = {
@@ -70,7 +70,9 @@ const GENERATORS = {
   'gas_generator.ethyleneBurnTicks': 40, 'gas_generator.ethyleneDensityMultiplier': 40, 'wind_generator.windGenerationMin': 60,
   'wind_generator.generationMax': 480, 'wind_generator.minY': 24, 'wind_generator.maxY': 2031,
   'turbine.turbineBladesPerCoil': 4, 'turbine.turbineVentGasFlow': 32_000, 'turbine.turbineDisperserGasFlow': 1280, 'turbine.energyCapacityPerVolume': 16_000_000, 'turbine.gasPerTank': 64_000,
-  'turbine.condenserRate': 64_000,
+  'turbine.condenserRate': 64_000, energyPerFusionFuel: 10_000_000, 'fusion_reactor.thermocoupleEfficiency': 0.05, 'fusion_reactor.casingThermalConductivity': 0.1, 'fusion_reactor.waterHeatingRatio': 0.3,
+  'fusion_reactor.energyCapacity': 1_000_000_000, 'fission_reactor.energyPerFissionFuel': 1_000_000, 'fission_reactor.casingHeatCapacity': 1000, 'fission_reactor.surfaceAreaTarget': 4, 'fission_reactor.defaultBurnRate': 0.1,
+  'fission_reactor.burnPerAssembly': 1,
 } as const
 
 const TABLES = { usage: USAGE, storage: STORAGE, 'tier.energy_cubes': CUBES, 'tier.transmitters.energy': CABLES, 'tier.fluid_tanks': FLUID_TANKS, 'tier.chemical_tanks': CHEMICAL_TANKS, 'tier.transmitters.fluid': PIPES, 'tier.transmitters.chemical': TUBES, 'tier.transmitters.heat': CONDUCTORS, 'tier.transmitters.items': TRANSPORTERS, 'tier.induction': INDUCTION, general: GENERAL, generators: GENERATORS } as const
