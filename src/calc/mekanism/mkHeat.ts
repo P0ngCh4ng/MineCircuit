@@ -9,7 +9,8 @@ import { isMekanism, type Tier } from './mkBlocks'
 import { allowed, assumeFuel, heaterUsage, PLAINS, powered, tankAmount, type DeviceContext } from './mkDevices'
 import { readStacks } from './mkMachines'
 
-export const CONDUCTOR = /^(basic|advanced|elite|ultimate)_thermodynamic_conductor$/
+export const HEAT = /^(.+_thermodynamic_conductor|fuelwood_heater|resistive_heater)$/
+const CONDUCTOR = /^(basic|advanced|elite|ultimate)_thermodynamic_conductor$/
 /** 熱を受け取るが、受け取ったあとをまだ計算しないブロック */
 const SINKS = /^(boiler_(casing|valve)|thermal_evaporation_valve|quantum_entangloporter)$/
 /** つながない面（MK-CABLE-SIDE と同じ番号） */

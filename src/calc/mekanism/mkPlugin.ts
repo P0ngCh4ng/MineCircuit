@@ -15,6 +15,8 @@ import { DEFAULT_HEIGHT, directionOf, PLAINS, type GivenItems, type MkDevice } f
 import { perSecond, usedPerSecond } from './mkFlux'
 import { chemicalPerRun, type Problem } from './mkMachines'
 import { feedValues, isFed, pipeAssumptions, pipeIssues, pipeProbes, pipeSummary, storeProbes } from './mkPipeReport'
+import { HEAT } from './mkHeat'
+import { heatAssumptions, heatIssues, heatProbes, heatSummary, heatValues } from './mkHeatReport'
 import { PIPE, STORE } from './mkPipes'
 import { evaluateMk, type MkEvaluation, type MkNetwork, type Supply } from './mkPower'
 import { loadMkValues, type MkValues } from './mkValues'
@@ -46,7 +48,7 @@ export function mekanismPlugin(): CalcPlugin {
 
 function hasPowerBlock(bp: Blueprint): boolean {
   let found = false
-  bp.forEachBlock((_pos, { id }) => (found ||= isPowerBlock(id.namespace, id.path) || (isMekanism(id.namespace) && (PIPE.test(id.path) || STORE.test(id.path)))))
+  bp.forEachBlock((_pos, { id }) => (found ||= isPowerBlock(id.namespace, id.path) || (isMekanism(id.namespace) && [PIPE, STORE, HEAT].some((r) => r.test(id.path)))))
   return found
 }
 
@@ -72,12 +74,13 @@ export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<Calc
     for (const r of unsure) log.add(`材料に合うレシピが2つ以上あり、ゲームがどれを使うか分からない。${r.id} とみなした`, d.pos)
   }
   pipeAssumptions(evaluation.pipes, log)
+  heatAssumptions(evaluation.heat, log)
   const networks = evaluation.networks.filter((n) => n.devices.length > 0)
   return {
-    summary: [...summarize(networks, values.source), ...pipeSummary(evaluation.pipes, values.source)],
-    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation)), ...pipeIssues(evaluation.pipes)],
+    summary: [...summarize(networks, values.source), ...pipeSummary(evaluation.pipes, values.source), ...heatSummary(evaluation.heat, values.source)],
+    issues: [...evaluation.devices.flatMap((d) => deviceIssues(d)), ...networks.flatMap((n) => networkIssues(n, evaluation)), ...pipeIssues(evaluation.pipes), ...heatIssues(evaluation.heat)],
     assumptions: log.list(),
-    probes: [...probes(evaluation, networks, values), ...pipeProbes(evaluation.pipes, networks.length, values.source), ...storeProbes(evaluation.pipes, values.source)],
+    probes: [...probes(evaluation, networks, values), ...pipeProbes(evaluation.pipes, networks.length, values.source), ...storeProbes(evaluation.pipes, values.source), ...heatProbes(evaluation.heat, networks.length + evaluation.pipes.nets.length, values.source)],
   }
 }
 
@@ -162,9 +165,9 @@ const SUPPLY_TEXT: Readonly<Record<Supply, string>> = {
   noSource: '出どころがない',
 }
 
-function probes({ supply, pipes }: MkEvaluation, networks: readonly MkNetwork[], values: MkValues): CalcProbe[] {
+function probes({ supply, pipes, heat }: MkEvaluation, networks: readonly MkNetwork[], values: MkValues): CalcProbe[] {
   return networks.flatMap((n, network) => [
-    ...n.devices.map((d): CalcProbe => ({ pos: d.pos, network, values: [...deviceValues(d, supply.get(d), values.source), ...feedValues(pipes, d, values.source)] })),
+    ...n.devices.map((d): CalcProbe => ({ pos: d.pos, network, values: [...deviceValues(d, supply.get(d), values.source), ...feedValues(pipes, d, values.source), ...heatValues(heat, d.pos, values.source)] })),
     ...n.cables.flatMap((c) => c.cells.map((pos): CalcProbe => ({ pos, network, values: [{ label: '網に流れる上限', value: resolved(rate(c.capacity), values.source) }] }))),
   ])
 }
