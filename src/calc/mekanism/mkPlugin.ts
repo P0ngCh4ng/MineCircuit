@@ -12,6 +12,7 @@ import type { CalcContext, CalcIssue, CalcPlugin, CalcProbe, CalcResult, CalcSum
 import { resolved, type Provenance } from '../provenance'
 import { isMekanism, isPowerBlock, SIDES } from './mkBlocks'
 import { DEFAULT_HEIGHT, directionOf, PLAINS, type GivenItems, type MkDevice } from './mkDevices'
+import { perSecond, usedPerSecond } from './mkFlux'
 import { chemicalPerRun, type Problem } from './mkMachines'
 import { evaluateMk, type MkEvaluation, type MkNetwork, type Supply } from './mkPower'
 import { loadMkValues, type MkValues } from './mkValues'
@@ -47,6 +48,10 @@ function hasPowerBlock(bp: Blueprint): boolean {
   return found
 }
 
+const NO_BOOK = 'Modpack のレシピがないので、機械が動くかは分からない。動いているときに使う電気だけを出した'
+const SUPPLIED = '気体・液体・注入物の入っていない機械に、合うものが足りるだけ来るとみなした'
+const KEEPS = '気体・液体・注入物は、使う速さで来続けるとみなした。速い機械では、物から変わる量が追いつかないことがある'
+
 export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<CalcResult> {
   const log = new AssumptionLog()
   const values = await loadMkValues(ctx.pack)
@@ -55,10 +60,15 @@ export async function runMekanism(bp: Blueprint, ctx: CalcContext): Promise<Calc
   const evaluation = evaluateMk({ bp, values, book, mode: ctx.mode ?? 'saved', log, given: givenItems(ctx), climate: PLAINS, height: DEFAULT_HEIGHT })
   for (const d of evaluation.devices) {
     const found = d.process?.found
-    if (found?.problems.includes('noBook')) log.add('Modpack のレシピがないので、機械が動くかは分からない。動いているときに使う電気だけを出した')
-    if (found?.supplied) log.add('気体か注入物の入っていない機械に、合うものが足りるだけ来るとみなした', d.pos)
-    else if (found?.jobs.some((j) => j.recipe.measured?.chemical)) log.add('気体と注入物は、使う速さで来続けるとみなした。速い機械では、物から変わる量が追いつかないことがある', d.pos)
-    for (const j of found?.jobs ?? []) if (j.uncertain) log.add(`材料に合うレシピが2つ以上あり、ゲームがどれを使うか分からない。${j.recipe.id} とみなした`, d.pos)
+    if (found?.problems.includes('noBook')) log.add(NO_BOOK)
+    if (found?.supplied) log.add(SUPPLIED, d.pos)
+    else if (found?.jobs.some((j) => j.recipe.measured?.chemical)) log.add(KEEPS, d.pos)
+    const flux = d.flux?.found
+    if (flux?.problems.includes('noBook')) log.add(NO_BOOK)
+    if (flux?.supplied) log.add(SUPPLIED, d.pos)
+    else if (flux?.inputs.length) log.add(KEEPS, d.pos)
+    const unsure = [...(found?.jobs ?? []).filter((j) => j.uncertain).map((j) => j.recipe), ...(flux?.uncertain ? [flux.recipe!] : [])]
+    for (const r of unsure) log.add(`材料に合うレシピが2つ以上あり、ゲームがどれを使うか分からない。${r.id} とみなした`, d.pos)
   }
   const networks = evaluation.networks.filter((n) => n.devices.length > 0)
   return {
@@ -102,16 +112,17 @@ function issueAt(positions: readonly Vec3[], message: string, severity?: CalcIss
 
 const PROBLEM_TEXT: Readonly<Record<Exclude<Problem, 'noBook'>, string>> = {
   noRecipe: '中の物で動くレシピがありません。材料の種類と数を確かめてください。',
-  noChemical: '要る気体か注入物が足りません。機械の入れ物に入れるか、変わる物を枠に入れてください。',
+  noChemical: '要る気体・液体・注入物が足りません。機械の入れ物に入れるか、変わる物を枠に入れてください。',
   capacity: '1 tick に使う電気が、ためられる量より多いので動きません。スピードのアップグレードを減らすか、エネルギーのアップグレードを足してください。',
-  full: 'できた物の枠がふさがっていて動きません。枠を空けてください。',
+  full: 'できた物の枠か入れ物がふさがっていて動きません。中身を出してください。',
+  noSun: '上に空が見えないので動きません。上のブロックを除いてください。',
 }
 
 function deviceIssues(d: MkDevice): CalcIssue[] {
   if (d.paused) return [issueAt([d.pos], d.kind === 'machine' ? '赤石の設定で、この機械は止まっています。' : '赤石の設定で、このブロックは電気を出しません。', 'warning')]
   if (d.idle === 'sky') return [issueAt([d.pos], '上に空が見えないので、電気を作りません。上のブロックを除いてください。')]
   if (d.idle === 'fuel') return [issueAt([d.pos], '燃料がないので、電気を作りません。燃料を入れてください。', 'warning')]
-  return [...new Set(d.process?.found.problems)].flatMap((p) => (p === 'noBook' ? [] : [issueAt([d.pos], PROBLEM_TEXT[p], 'warning')]))
+  return [...new Set((d.process ?? d.flux)?.found.problems)].flatMap((p) => (p === 'noBook' ? [] : [issueAt([d.pos], PROBLEM_TEXT[p], 'warning')]))
 }
 
 function networkIssues(net: MkNetwork, { supply, received }: MkEvaluation): CalcIssue[] {
@@ -163,8 +174,9 @@ function deviceValues(d: MkDevice, supply: Supply | undefined, source: Provenanc
   if (d.use > 0) add('使用', rate(d.use))
   else if (d.unknownUse > 0) add(d.more ? '使用（設定・距離・レシピで、さらに増える）' : '使用（動いているとき）', rate(d.unknownUse))
   if (d.kind !== 'machine') add('自分から出す上限', rate(d.ejectRate))
-  add('ためた電気', `${number(d.stored)} / ${number(d.capacity)} J`, 'blueprint')
+  if (d.capacity > 0) add('ためた電気', `${number(d.stored)} / ${number(d.capacity)} J`, 'blueprint')
   if (supply) add('電気', SUPPLY_TEXT[supply])
+  if (d.flux) fluxValues(d.flux, add)
   const { process } = d
   if (!process) return list
   const { machine, rates, found } = process
@@ -178,6 +190,16 @@ function deviceValues(d: MkDevice, supply: Supply | undefined, source: Provenanc
     if (chemical !== null) add('1 回に使う気体・注入物', `${recipe.measured!.chemical!.id} ${number(chemical)} mB`, source, machine.process === 'purifying' || machine.process === 'injecting' ? '平均。1 回ごとに変わる' : undefined)
   }
   return list
+}
+
+/** 気体・液体を使う機械の、速さと量 */
+function fluxValues({ machine, rates, found }: NonNullable<MkDevice['flux']>, add: (label: string, value: string, from?: Provenance, note?: string) => void): void {
+  if (!found.recipe) return
+  if (rates.ticks > 1) add('1 回の時間', `${number(rates.ticks / 20)} 秒`, undefined, rates.most ? `ためた電気が多いほど速い。満ちていれば ${number(rates.most)} 倍` : undefined)
+  else add('1 tick の回数', `${rates.times} 回`)
+  for (const i of found.inputs) add('使う量', `${i.id} ${number(usedPerSecond(machine, i.amount, rates))} mB/秒`, undefined, machine.perTick ? '平均。1 tick ごとに変わる' : undefined)
+  for (const o of found.outputs) add('できる量', `${o.id} ${number(perSecond(o.amount, rates))} mB/秒`)
+  for (const r of found.recipe.results) add('できる物', `${r.item} ${r.count} 個`)
 }
 
 /** ケーブル・管・輸送管・熱の導体 */

@@ -159,7 +159,8 @@ export function evaluateMk(ctx: DeviceContext): MkEvaluation {
   const supply = new Map<MkDevice, Supply>()
   const received = new Map<MkDevice, number>()
   devices.forEach((d, i) => {
-    if (d.kind !== 'machine' || d.paused) return
+    // 電気を使わない機械（太陽の光で動くもの）は入れない
+    if (d.kind !== 'machine' || d.paused || d.capacity === 0) return
     if (!sources.has(group[i]!)) supply.set(d, 'noSource')
     else if (!reached.has(i)) supply.set(d, 'unreachable')
     else if (!flow.short.has(i)) supply.set(d, crowded(i) ? 'tight' : starved(i) ? 'filling' : 'enough')
