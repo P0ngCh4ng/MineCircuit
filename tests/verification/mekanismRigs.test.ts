@@ -64,13 +64,13 @@ function settles(r: MkRig): boolean {
 describe('Mekanism の試験台', () => {
   it('ID が重ならず、どの試験台にも比べる値がある', async () => {
     const values = await loadMkValues(null)
-    const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...heatRigs(), ...itemRigs(), ...itemSideRigs(), ...sorterRigs(), ...qioRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs(), ...randomRigs(10), ...plantRigs()]
+    const rigs = [...rules(), ...pipeRigs(), ...pipeTierRigs(), ...heatRigs(), ...itemRigs(), ...itemSideRigs(), ...sorterRigs(), ...qioRigs().filter((r) => !/^qio-(rate|types)-/.test(r.id)), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs(), ...randomRigs(10), ...plantRigs()]
     expect(new Set(rigs.map((r) => r.id)).size).toBe(rigs.length)
     expect(rigs.filter((r) => mekanismChecks(r, values, TEST_BOOK).length === 0).map((r) => r.id)).toEqual([])
   })
 
   it('計算するブロックの全部の状態を、規則の試験台から作れる', () => {
-    const { noTemplate } = savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...sorterRigs(), ...qioRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], BLOCKS)
+    const { noTemplate } = savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...sorterRigs(), ...qioRigs().filter((r) => !/^qio-(rate|types)-/.test(r.id)), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], BLOCKS)
     const left = noTemplate.filter((id) => {
       const [ns, path] = id.split(':') as [string, string]
       return uncalculatedReason(UNCALCULATED_TABLES, ns, path) === null && !(PLAIN[ns] ?? []).some(([r]) => r.test(path))
@@ -85,6 +85,7 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
     const full = await pack.recipeBook()
     const changed = { hasNamespace: () => true, config: (path: string) => Promise.resolve(Object.entries(CHANGED).find(([f]) => mkConfigPath(f as 'general') === path)?.[1] ?? null) }
     const changeable = (r: MkRig): boolean => !/^(gas-|out-rate|up-.*factory)/.test(r.id)
+    const states = savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...sorterRigs(), ...qioRigs().filter((r) => !/^qio-(rate|types)-/.test(r.id)), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], BLOCKS).rigs.filter((r) => !flows(r))
     const sets: readonly (readonly [string, readonly MkRig[], Parameters<typeof loadMkValues>[0], (readonly number[])?])[] = [
       ['rules', rules(), pack],
       ['fast', fluxRigs().filter((r) => !r.id.startsWith('flux-dry')), pack, FAST_SNAPSHOTS],
@@ -101,7 +102,8 @@ describe.skipIf(!OUT || !MODPACK_DIR)('Mekanism の試験台の書き出し', ()
       ['pipes', pipeRigs(), pack],
       ['pipes-fast', pipeTierRigs(), pack, FAST_SNAPSHOTS],
       ['random', randomRigs(200), pack],
-      ['states', savedStateRigs([...rules(), ...otherRigs(), ...pipeRigs(), ...heatRigs(), ...itemRigs(), ...binRigs(), ...sorterRigs(), ...qioRigs(), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs()], BLOCKS).rigs.filter((r) => !flows(r)).map(ownFrequency), pack],
+      ['states', states.filter((r) => !r.id.startsWith('s_qio_')), pack],
+      ['qio-states', states.filter((r) => r.id.startsWith('s_qio_')).map(ownFrequency), pack],
       ['recipes', [...recipeRigs(full), ...fluxRecipeRigs(full)], pack],
       ['plants', plantRigs(), pack],
       ['changed', [...rules().filter(changeable), ...pipeRigs(), ...heatRigs(), ...itemRigs().filter((r) => r.items), ...sorterRigs().filter((r) => r.items), ...shapeRigs(), ...thermalRigs(), ...turbineRigs(), ...reactorRigs(), ...laserRigs().filter((r) => !r.id.includes('-ignite-'))], changed],

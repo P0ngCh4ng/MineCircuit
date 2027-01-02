@@ -44,7 +44,7 @@
 | 設計図の回転と反転（TF） | 19 | 19 | 0 | 0 | 6 |
 | 置き方（PL） | 15 | 15 | 0 | 0 | 6 |
 | アドオンと Custom Machinery（CA・AD・CM） | 64 | 64 | 0 | 0 | 1 |
-| AE2（AE） | 27 | 27 | 0 | 0 | 3 |
+| AE2（AE） | 32 | 32 | 0 | 0 | 3 |
 | TechReborn（TR） | 41 | 41 | 0 | 0 | 0 |
 | Astral Generators（AG） | 14 | 14 | 0 | 0 | 0 |
 | Hephaestus（HP） | 28 | 28 | 0 | 0 | 0 |
@@ -59,7 +59,7 @@
 | Cooking for Blockheads（CB） | 12 | 12 | 0 | 0 | 0 |
 | Vinery（VN） | 22 | 22 | 0 | 0 | 0 |
 | Mekanism（MK） | 87 | 87 | 0 | 0 | 0 |
-| 合計 | 700 | 700 | 0 | 0 | 57 |
+| 合計 | 705 | 705 | 0 | 0 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -95,7 +95,8 @@ node scripts/gameCheck/astralGenerators.mjs <サーバーのフォルダ> <フ�
 
 | Mod | 替えた試験台 | 違い |
 | --- | --- | --- |
-| AE2 | 77 | 0 |
+| AE2（1.18.2） | 77 | 0 |
+| AE2（Forge 1.20.1） | 403 | 0 |
 | TechReborn・GearReborn | 1409 | 0 |
 | Hephaestus | 200 | 0 |
 | Extractinator | 1 | 0 |
@@ -211,6 +212,7 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ>
 
 ### まだ足りないもの（2026-12-31）
 
+- AE2 15.4.12（Forge 1.20.1）は、チャンネルと電力の計算を画面なしのサーバーで比べ、違いは 0 個。利用者のゲームでは、まだ確かめていない（[ae2.md](ae2.md)「Forge 1.20.1 の結果」）。
 - Mekanism（Forge 1.20.1）は、電気と、物・気体・液体を作る機械と、液体と気体の管と、物の輸送管と、熱と、誘導マトリクス・ダイナミックタンク・蒸発塔・ボイラー・蒸気タービン・核分裂炉・核融合炉・SPSだけを計算する（[mekanism.md](mekanism.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Create 6.0（ATM10）は、規則と設計図と、ブロックの全部の状態をゲームと比べて合った。完了とするかは、まだ決めていない。
 - Crafts & Additions の 1.21.1 の版（ATM10）は、一部だけを計算する（[create-addons.md](create-addons.md) の `AD-CA-VERSION`）。まだ完了にしていない。
@@ -361,7 +363,7 @@ TypeScript の構文木を読んで次を調べる。
 | KubeJS | [KubeJS-Mods/KubeJS](https://github.com/KubeJS-Mods/KubeJS) のブランチ `1802`・`1902`・`2001` | 1802（`6c27b26`）・1902.6.2・2001.6.5。1802・2101 は利用者の Modpack の jar（1802.5.5・2101.7.2）のクラスファイル |
 | Architectury API | [architectury/architectury-api](https://github.com/architectury/architectury-api) のブランチ `1.18.2`・`1.19.2`・`1.20` | 4.12・6.6・9.2（ブランチの先頭。KubeJS が使う 6.5.82・9.1.12 そのものではない） |
 | Rhino | [KubeJS-Mods/Rhino](https://github.com/KubeJS-Mods/Rhino) のブランチ `1802`・`1902`・`2001`・`main` | 1802.2.1・1902.2.3・2001.2.3・2101.2.8 |
-| Applied Energistics 2 | [AppliedEnergistics/Applied-Energistics-2](https://github.com/AppliedEnergistics/Applied-Energistics-2) のタグ `fabric/v11.7.6` | commit `d47b936`（Create Astral の jar と同じ版） |
+| Applied Energistics 2 | [AppliedEnergistics/Applied-Energistics-2](https://github.com/AppliedEnergistics/Applied-Energistics-2) のタグ `fabric/v11.7.6`・`forge/v15.4.12` | commit `d47b936`（Create Astral の jar と同じ版）・`5a544ce`（Forge 1.20.1） |
 | Tech Reborn（RebornCore を含む） | [TechReborn/TechReborn](https://github.com/TechReborn/TechReborn) のタグ `5.2.1` | commit `a174509`（Create Astral の jar と同じ版） |
 | Gear Reborn | [loleq2105/gearreborn](https://github.com/loleq2105/gearreborn) の `1.18` ブランチ | commit `cf34ac1` |
 | Astral Generators | [tobynguyen27/astral-generators](https://github.com/tobynguyen27/astral-generators) のタグ `v2.0.0-alpha5` | commit `bf8e14d`（Create Astral の jar と同じ版） |

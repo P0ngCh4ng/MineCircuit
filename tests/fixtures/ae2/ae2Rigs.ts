@@ -3,10 +3,11 @@
 import { DIRECTIONS, directionVector, type Direction } from '../../../src/domain/direction'
 import { nbt } from '../../../src/domain/nbt'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
-import { BLOCK_DEVICES, PART_DEVICES } from '../../../src/calc/ae2/ae2Blocks'
+import { BLOCK_DEVICES, ONLY_IN, PART_DEVICES } from '../../../src/calc/ae2/ae2Blocks'
+import type { Ae2Version } from '../../../src/calc/ae2/ae2Version'
 import type { BlueprintFixture } from '../blueprintFixture'
 import { AE2_PLANTS } from './ae2Plants'
-import { Ae2Build, inventory, item, meTunnel, type Parts } from './ae2Build'
+import { Ae2Build, inventory, item, meTunnel, upgradeCards, type Parts } from './ae2Build'
 
 export interface Ae2Rig {
   readonly id: string
@@ -18,7 +19,8 @@ export const COLORS = ['white', 'orange', 'magenta', 'light_blue', 'yellow', 'li
 export const CABLE_KINDS = ['glass', 'covered', 'smart', 'covered_dense', 'smart_dense'] as const
 
 const at = (pos: Vec3, d: Direction): Vec3 => addVec3(pos, directionVector(d))
-const upFor = (forward: Direction): Direction => (forward === 'up' || forward === 'down' ? 'north' : 'up')
+/** その版にあるブロックか部品 */
+const inVersion = (table: Readonly<Record<string, unknown>>, version: Ae2Version): string[] => Object.keys(table).filter((id) => (ONLY_IN[id] ?? version) === version)
 
 /** 0 以上 1 未満の数を順に返す。種が同じなら同じ並び */
 export function sequence(seed: number): () => number {
@@ -29,10 +31,10 @@ export function sequence(seed: number): () => number {
   }
 }
 
-export function ae2Rigs(): Ae2Rig[] {
+export function ae2Rigs(version: Ae2Version = '11'): Ae2Rig[] {
   const rigs: Ae2Rig[] = []
   const rig = (id: string, rules: string[], build: (b: Ae2Build) => void): void => {
-    const b = new Ae2Build()
+    const b = new Ae2Build(version)
     build(b)
     rigs.push({ id, rules, fixture: b.fx })
   }
@@ -40,20 +42,16 @@ export function ae2Rigs(): Ae2Rig[] {
   // どの面でつながるか。まわりの6面に別々のケーブルを置く
   const C: Vec3 = [1, 1, 1]
   const around = (b: Ae2Build): void => DIRECTIONS.forEach((d) => b.bus(at(C, d), 'fluix_glass'))
-  for (const id of Object.keys(BLOCK_DEVICES)) {
+  const old = version === '11'
+  const accelerator = old ? 'quartz_growth_accelerator' : 'growth_accelerator'
+  for (const id of inVersion(BLOCK_DEVICES, version)) {
     rig(`face_${id}`, ['AE-NET-FACES', 'AE-PW-IDLE'], (b) => (around(b), b.block(C, id)))
   }
-  for (const id of ['charger', 'inscriber', 'drive', 'wireless_access_point', 'quartz_growth_accelerator', 'pattern_provider', 'interface', 'chest', 'crafting_monitor']) {
-    for (const forward of DIRECTIONS) {
-      const turned = id === 'pattern_provider'
-      rig(`turn_${id}_${forward}`, ['AE-NET-FACES'], (b) => {
-        around(b)
-        b.block(C, id, { forward: nbt.string(forward.toUpperCase()), up: nbt.string(upFor(forward).toUpperCase()), ...(turned ? { omniDirectional: nbt.byte(0) } : {}) }, turned ? { omnidirectional: 'false' } : {})
-      })
-    }
+  for (const id of ['charger', 'inscriber', 'drive', 'wireless_access_point', accelerator, 'pattern_provider', 'interface', 'chest', 'crafting_monitor', ...(old ? [] : ['crystal_resonance_generator', 'io_port', 'vibration_chamber', 'spatial_anchor'])]) {
+    for (const front of DIRECTIONS) rig(`turn_${id}_${front}`, ['AE-NET-FACES'], (b) => (around(b), b.turned(C, id, front)))
   }
 
-  rig('face_pattern_provider_all', ['AE-NET-FACES'], (b) => (around(b), b.block(C, 'pattern_provider', { omniDirectional: nbt.byte(1) })))
+  if (old) rig('face_pattern_provider_all', ['AE-NET-FACES'], (b) => (around(b), b.block(C, 'pattern_provider', { omniDirectional: nbt.byte(1) })))
   rig('anchor_on', ['AE-ANCHOR'], (b) => b.block([0, 0, 0], 'creative_energy_cell').block([1, 0, 0], 'spatial_anchor').line([2, 0, 0], 0, 20))
 
   // 色と太さ
@@ -68,7 +66,7 @@ export function ae2Rigs(): Ae2Rig[] {
   )
 
   // 部品：待機の消費と、部品の付いた面がふさがること
-  for (const id of [...Object.keys(PART_DEVICES), 'cable_anchor']) {
+  for (const id of [...inVersion(PART_DEVICES, version), 'cable_anchor']) {
     rig(`part_${id}`, ['AE-NET-PART', 'AE-PW-IDLE'], (b) => {
       b.block([1, 0, 0], 'creative_energy_cell').bus([1, 1, 0], 'fluix_glass', { east: id }).bus([2, 1, 0], 'fluix_glass')
       // ケーブルのない部品だけ
@@ -274,13 +272,18 @@ export function ae2Rigs(): Ae2Rig[] {
   }
   for (const n of [1, 16, 64]) {
     rig(`wireless_${n}`, ['AE-PW-IDLE'], (b) => {
-      b.bus([1, 0, 0], 'fluix_glass').block([0, 0, 0], 'creative_energy_cell').block([1, 0, 1], 'wireless_access_point', { ...inventory(item('ae2:wireless_booster', n)), forward: nbt.string('SOUTH') })
+      b.bus([1, 0, 0], 'fluix_glass').block([0, 0, 0], 'creative_energy_cell')
+      const boosters = inventory(item('ae2:wireless_booster', n))
+      if (old) b.block([1, 0, 1], 'wireless_access_point', { ...boosters, forward: nbt.string('SOUTH') })
+      else b.turned([1, 0, 1], 'wireless_access_point', 'south', boosters)
     })
   }
+  // 成長加速器は、軸の両端だけでつながる。ケーブルの上に縦に置く
+  const growth = (b: Ae2Build, pos: Vec3): Ae2Build => (old ? b.block(pos, accelerator) : b.turned(pos, accelerator, 'up'))
   for (const n of [4, 10]) {
     rig(`chamber_${n}`, ['AE-PW-CHAMBER'], (b) => {
       b.block([0, 0, 0], 'vibration_chamber', inventory(item('minecraft:coal_block', 64))).line([1, 0, 0], 0, n)
-      for (let x = 1; x <= n; x++) b.block([x, 1, 0], 'quartz_growth_accelerator')
+      for (let x = 1; x <= n; x++) growth(b, [x, 1, 0])
     })
   }
   for (const id of ['energy_cell', 'dense_energy_cell']) {
@@ -290,6 +293,7 @@ export function ae2Rigs(): Ae2Rig[] {
     })
   }
 
+  if (!old) rigsOf15(rig, growth, ring)
   for (const p of AE2_PLANTS) rig(p.id, [p.title], p.build)
   for (let seed = 1; seed <= RANDOM_RIGS; seed++) rig(`random_${seed}`, ['AE-CH-NEAR', 'AE-CH-CAPACITY', 'AE-NET-FACES'], (b) => randomNetwork(b, seed))
   return rigs
@@ -301,10 +305,11 @@ export const RANDOM_RIGS = 60
 function randomNetwork(b: Ae2Build, seed: number): void {
   const next = sequence(seed * 7919)
   const pick = <T,>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!
+  const old = b.version === '11'
   const size: Vec3 = [4 + (seed % 4), 2 + (seed % 3), 4 + (seed % 3)]
-  const blocks = ['interface', 'drive', 'chest', 'io_port', 'pattern_provider', 'molecular_assembler', 'charger', 'inscriber', 'energy_cell', 'security_station', S_BLOCK, 'crafting_unit', 'spatial_pylon', 'quartz_growth_accelerator', 'wireless_access_point']
+  const blocks = ['interface', 'drive', 'chest', 'io_port', 'pattern_provider', 'molecular_assembler', 'charger', 'inscriber', 'energy_cell', ...(old ? ['security_station'] : ['crystal_resonance_generator']), S_BLOCK, 'crafting_unit', 'spatial_pylon', old ? 'quartz_growth_accelerator' : 'growth_accelerator', 'wireless_access_point']
   // 破壊プレーンは前のブロックを壊し、レベルエミッターは中身の数でトグルバスに信号を出すので使わない
-  const parts = Object.keys(PART_DEVICES).filter((p) => !['me_p2p_tunnel', 'annihilation_plane', 'identity_annihilation_plane', 'level_emitter', 'energy_level_emitter'].includes(p))
+  const parts = inVersion(PART_DEVICES, b.version).filter((p) => !['me_p2p_tunnel', 'annihilation_plane', 'identity_annihilation_plane', 'level_emitter', 'energy_level_emitter'].includes(p))
   const colors = ['fluix', 'fluix', 'fluix', 'red', 'blue']
   const kinds = ['glass', 'covered', 'smart', 'covered_dense']
   const controllers = seed % 4 === 0 ? 0 : 1 + (seed % 3)
@@ -323,8 +328,11 @@ function randomNetwork(b: Ae2Build, seed: number): void {
         const r = next()
         if (r < 0.15) continue
         if (r < 0.4) {
-          const forward = pick(DIRECTIONS)
-          b.block(pos, pick(blocks), { forward: nbt.string(forward.toUpperCase()), up: nbt.string(upFor(forward).toUpperCase()) })
+          const front = pick(DIRECTIONS)
+          const id = pick(blocks)
+          // 11 のパターンプロバイダーは、生データの向きだけを変える（送り先は全方向のまま）
+          if (old) b.block(pos, id, { forward: nbt.string(front.toUpperCase()), up: nbt.string((front === 'up' || front === 'down' ? 'north' : 'up').toUpperCase()) })
+          else b.turned(pos, id, front)
           continue
         }
         const kind = pick(kinds)
@@ -337,3 +345,118 @@ function randomNetwork(b: Ae2Build, seed: number): void {
   }
 }
 const S_BLOCK = '1k_crafting_storage'
+
+type AddRig = (id: string, rules: string[], build: (b: Ae2Build) => void) => void
+
+/** 15 で変わった規則と、増えた規則だけの試験台 */
+function rigsOf15(add: AddRig, growth: (b: Ae2Build, pos: Vec3) => Ae2Build, ring: (b: Ae2Build, o: Vec3, freq: number | null) => void): void {
+  const rig: AddRig = (id, rules, build) => add(id, rules, (b) => ((b.origin = [1, 1, 1]), build(b)))
+  const start = (b: Ae2Build): Ae2Build => b.block([0, 0, 0], 'controller').block([0, 1, 0], 'creative_energy_cell')
+  rig('first_dense_over_near', ['AE-CH-DENSE-FIRST'], (b) => {
+    // dense の幹の先の装置 32 個が、幹の根元の枝の2つ目のケーブルに付いた装置より先にチャンネルをもらう
+    start(b).line([1, 0, 0], 0, 9, 'fluix_smart_dense')
+    for (let x = 2; x <= 9; x++) {
+      b.block([x, 1, 0], 'interface').block([x, -1, 0], 'interface').block([x, 0, 1], 'interface').block([x, 0, -1], 'interface')
+    }
+    b.bus([1, 1, 0], 'red_glass').bus([1, 2, 0], 'red_glass', { west: 'terminal', east: 'terminal' })
+  })
+  rig('first_cable_over_device', ['AE-CH-DENSE-FIRST'], (b) => {
+    // 1本の線に、装置を通り抜けた先の装置と、ケーブルだけで届く遠い装置がある。ケーブルが先
+    start(b).bus([1, 0, 0], 'fluix_glass').block([1, 0, 1], 'interface')
+    for (let z = 2; z <= 4; z++) b.bus([1, 0, z], 'red_glass', { up: 'terminal', down: 'terminal' })
+    b.line([2, 0, 0], 0, 7, 'blue_glass', { up: 'import_bus' })
+  })
+  for (const toggle of ['toggle_bus', 'inverted_toggle_bus'] as const) {
+    rig(`first_${toggle}`, ['AE-CH-DENSE-FIRST', 'AE-NET-TOGGLE'], (b) => {
+      // トグルバスは、ケーブルと同じ列
+      start(b).bus([1, 0, 0], 'fluix_glass', { south: toggle }).line([1, 0, 1], 2, 3, 'red_glass', { up: 'terminal', down: 'terminal' })
+      if (toggle === 'toggle_bus') b.fx.place([2, 0, 1], 'minecraft:redstone_block')
+      b.block([2, 0, 0], 'interface').line([3, 0, 0], 0, 5, 'blue_glass', { up: 'import_bus' })
+    })
+  }
+  rig('first_quantum', ['AE-CH-DENSE-FIRST', 'AE-QN-PAIR'], (b) => {
+    // 量子リングの先の dense は、手前の細いケーブルの先より先
+    ring(b, [0, 0, 0], 41)
+    ring(b, [6, 0, 0], 41)
+    b.block([1, 3, 0], 'controller').block([1, 4, 0], 'creative_energy_cell')
+    b.line([7, 3, 0], 1, 9, 'fluix_smart_dense')
+    for (let y = 4; y <= 11; y++) b.block([6, y, 0], 'interface').block([8, y, 0], 'interface').block([7, y, 1], 'interface').block([7, y, -1], 'interface')
+    b.bus([1, 1, 3], 'red_glass').bus([3, 1, 0], 'red_glass').bus([3, 2, 0], 'red_glass', { east: 'terminal', up: 'terminal' })
+  })
+  rig('multi_through', ['AE-CH-MULTI'], (b) => {
+    // CPU を通り抜けた先の装置。CPU の残りの節に足すチャンネルは、上限に数えない
+    start(b).bus([1, 0, 0], 'fluix_glass')
+    for (let x = 2; x <= 4; x++) b.block([x, 0, 0], x === 2 ? '1k_crafting_storage' : 'crafting_unit')
+    b.line([5, 0, 0], 0, 9, 'fluix_glass', { up: 'terminal' })
+  })
+
+  // 形ができている CPU の一部だけを写した設計図。formed=true のまま残る
+  const saved = (id: string, cells: readonly (readonly [Vec3, string])[]): void =>
+    rig(`cpu_saved_${id}`, ['AE-MB-CPU-SAVED'], (b) => {
+      b.block([0, 0, 0], 'creative_energy_cell').line([1, 0, 0], 0, 5)
+      for (const [p, block] of cells) b.block([p[0] + 1, p[1] + 1, p[2]], block, {}, { formed: 'true' })
+    })
+  saved('pair', [[[0, 0, 0], 'crafting_unit'], [[1, 0, 0], 'crafting_accelerator']])
+  saved('corner', [[[0, 0, 0], '1k_crafting_storage'], [[1, 0, 0], 'crafting_unit'], [[0, 1, 0], 'crafting_unit']])
+  saved('box', [[[0, 0, 0], '1k_crafting_storage'], [[1, 0, 0], 'crafting_unit']])
+
+  // 量子リングは、電力がなくてもつながる
+  rig('quantum_no_power', ['AE-QN-PAIR'], (b) => {
+    ring(b, [0, 0, 0], 27)
+    ring(b, [6, 0, 0], 27)
+    b.bus([1, 3, 0], 'fluix_glass', { up: 'terminal' }).bus([7, 3, 0], 'fluix_glass', { up: 'terminal' })
+  })
+
+  // クリスタル共振発電機：何台あっても1台分の 20 AE/t。正面の反対側だけでつながる
+  const resonance = (id: string, makers: number, users: number, more: (b: Ae2Build) => void = () => {}): void =>
+    rig(`resonance_${id}`, ['AE-PW-RESONANCE'], (b) => {
+      b.line([0, 0, 0], 0, Math.max(makers, users))
+      for (let x = 0; x < makers; x++) b.turned([x, -1, 0], 'crystal_resonance_generator', 'down')
+      for (let x = 0; x < users; x++) growth(b, [x, 1, 0])
+      more(b)
+    })
+  resonance('enough', 1, 2)
+  resonance('short', 1, 3)
+  resonance('two_makers', 2, 3)
+  resonance('fiber', 1, 2, (b) => {
+    // 石英の繊維で電力をもらう
+    b.bus([2, 0, 0], 'fluix_glass', { east: 'quartz_fiber' }).line([3, 0, 0], 0, 2, 'fluix_glass', { down: 'level_emitter' })
+  })
+  resonance('two_grids', 1, 3, (b) => {
+    // 2 つのネットワークに 1 台ずつ。2 台とも働くなら 40 で足りるが、1 台分の 20 では、左の 24 に足りない
+    b.bus([2, 0, 0], 'fluix_glass', { east: 'quartz_fiber' }).line([3, 0, 0], 0, 2).turned([3, -1, 0], 'crystal_resonance_generator', 'down')
+    growth(b, [3, 1, 0])
+  })
+  rig('resonance_chamber', ['AE-PW-RESONANCE', 'AE-PW-CHAMBER'], (b) => {
+    b.block([0, 0, 0], 'vibration_chamber', inventory(item('minecraft:coal_block', 64))).line([1, 0, 0], 0, 7).turned([1, -1, 0], 'crystal_resonance_generator', 'down')
+    for (let x = 1; x <= 7; x++) growth(b, [x, 1, 0])
+  })
+
+  // 振動チャンバーのカード
+  const chamber = (id: string, cards: readonly [string, number][], users: number, spare = 0): void =>
+    rig(`chamber_${id}`, ['AE-PW-CHAMBER-CARD'], (b) => {
+      const upgrades = upgradeCards(...cards.flatMap(([card, n]) => Array.from({ length: n }, () => card)))
+      b.block([0, 0, 0], 'vibration_chamber', { ...inventory(item('minecraft:coal_block', 64)), upgrades }).line([1, 0, 0], 0, users + spare)
+      for (let x = 1; x <= users; x++) growth(b, [x, 1, 0])
+    })
+  chamber('speed_1_enough', [['speed_card', 1]], 7)
+  chamber('speed_1_short', [['speed_card', 1]], 9)
+  chamber('speed_3_enough', [['speed_card', 3]], 11)
+  chamber('speed_3_short', [['speed_card', 3]], 14)
+  chamber('energy_3_enough', [['energy_card', 3]], 4)
+  chamber('energy_3_short', [['energy_card', 3]], 7)
+  chamber('mixed', [['speed_card', 2], ['energy_card', 1]], 9)
+  // ためられる量（節の数 × 25）が足りれば、止まらずに動く。節だけを増やす
+  for (const spare of [4, 8, 16, 32]) {
+    chamber(`buffer_1_${spare}`, [], 1, spare)
+    chamber(`buffer_3_${spare}`, [], 3, spare)
+    chamber(`buffer_5_${spare}`, [], 5, spare)
+    chamber(`buffer_speed_${spare}`, [['speed_card', 3]], 9, spare)
+  }
+  for (const users of [3, 5]) {
+    rig(`chamber_cell_${users}`, ['AE-PW-CHAMBER-BUFFER'], (b) => {
+      b.block([0, 0, 0], 'vibration_chamber', inventory(item('minecraft:coal_block', 64))).block([0, 1, 0], 'energy_cell').line([1, 0, 0], 0, users)
+      for (let x = 1; x <= users; x++) growth(b, [x, 1, 0])
+    })
+  }
+}
