@@ -2,7 +2,7 @@
 
 作成日: 2027-01-02 / Issue: #494 / 状態: 実装済み（サーバーでの比較は済み。利用者のゲームではまだ見ていない）
 
-Mekanism と Mekanism Generators 10.4.16（Forge 1.20.1）の、電気と、電気で物を作る機械を計算する。コードは `src/calc/mekanism/` と `src/io/modpack/recipes/mekanismRecipes.ts`。
+Mekanism と Mekanism Generators 10.4.16（Forge 1.20.1）の、電気と、物・気体・液体を作る機械を計算する。コードは `src/calc/mekanism/` と `src/io/modpack/recipes/mekanismRecipes.ts`。
 
 [ソース](https://github.com/mekanism/Mekanism)の `1.20.x` ブランチ（MIT License、Copyright (c) 2017-2023 Aidan C. Brady）を読んだ。元のコードは写さず、規則だけを書く。規則の一覧は `tests/verification/mekanismRules.ts`。
 
@@ -12,7 +12,8 @@ Mekanism と Mekanism Generators 10.4.16（Forge 1.20.1）の、電気と、電�
 
 - 発電機 6 種、エネルギーキューブ 5 種、ケーブル 4 種：作る量、出す面、届く量、足りるか。
 - レシピで動く機械 9 種と、工場 36 種：動くか、1 回の時間、使う電気、使う気体と注入物、できる物。
-- ほかの電気の機械 25 種：電気を受ける面と、動いているときに使う量だけ。
+- 気体・液体・スラリー・顔料を使う機械 14 種：動くか、1 回の時間か 1 tick の回数、使う電気、1 秒に使う量とできる量。
+- ほかの電気の機械 12 種：電気を受ける面と、動いているときに使う量だけ。
 
 ## 設定と生データ
 
@@ -21,7 +22,7 @@ Mekanism と Mekanism Generators 10.4.16（Forge 1.20.1）の、電気と、電�
 - `MK-NBT` 生データの形。
   - 電気は `EnergyContainers[0].stored`（文字列）。ケーブルは `energy`（文字列）。
   - 中の物は `Items` の `Slot` と `Item`。64 個より多いときは `SizeOverride` に数がある。
-  - 気体は `GasTanks[0].stored`（`gasName`・`amount`）、注入物は `InfusionTanks[0].stored`（`infuseTypeName`・`amount`）、液体は `FluidTanks[0].stored`（`FluidName`・`Amount`）。
+  - 気体は `GasTanks[0].stored`（`gasName`・`amount`）、注入物は `InfusionTanks[0].stored`（`infuseTypeName`・`amount`）、液体は `FluidTanks[0].stored`（`FluidName`・`Amount`）。スラリーは `SlurryTanks`（`slurryName`）、顔料は `PigmentTanks`（`pigmentName`）。入れ物が 2 つ以上ある機械では、`Tank` が入れ物の番号。
   - アップグレードは `componentUpgrade.upgrades` の `type` と `amount`。面の設定は `componentConfig`。赤石の設定は `controlType`。
 - `MK-NBT-TURN` ゲームは、設計図を回しても面の設定を変えない。アプリで回転・反転したときは、形に合わせて設定も移す。
 
@@ -71,12 +72,48 @@ Mekanism と Mekanism Generators 10.4.16（Forge 1.20.1）の、電気と、電�
 - `MK-RECIPE-READ` 読む種類は `enriching`・`crushing`・`compressing`・`purifying`・`injecting`・`metallurgic_infusing`・`combining`・`sawing` と、気体・注入物に変える `gas_conversion`・`infusion_conversion`。精錬は Minecraft の `smelting` を使う。条件の付いた材料（`forge:nbt` など）のレシピは読まない。
 - `MK-RECIPE-PICK` 材料の種類と数が合うレシピで動く。合うものが 2 つ以上あるときは、ゲームが探す順で最初のもの。順が分からなければ、仮定に載せる。
 - `MK-OUTPUT` できる物が、できた物の枠に全部入らないと止まる。製材の副産物は、出る確率に関わらず、枠に空きが要る。
-- `MK-CHEMICAL` 気体と注入物は、入れ物の中か、追加の枠の物から変わったものを使う。`mekanism:water_vapor` のタグには、水蒸気と蒸気（`mekanism:steam`）が入る。物から変わるのは 1 tick に 1 回まで。速い機械では追いつかないことがあるが、使う速さで来続けるとみなす。仮定に載せる。
+- `MK-CHEMICAL` 気体と注入物は、入れ物の中か、追加の枠の物から変わったものを使う。`mekanism:water_vapor` のタグには、水蒸気と蒸気（`mekanism:steam`）が入る。`mekanism:deuterium`・`mekanism:tritium`・`mekanism:fusion_fuel` のタグには、`mekanismgenerators` の同じ名前の気体が入る。物から変わるのは 1 tick に 1 回まで。速い機械では追いつかないことがあるが、使う速さで来続けるとみなす。仮定に載せる。
 - `MK-GAS-USE` 1 回に使う量。
   - 圧縮は、レシピの量 × 200。スピードを上げても変わらない。
   - 浄化と注入は、1 tick にレシピの量 × m^((2S − G)/8)。平均の量で、tick ごとにばらつく。工場では、どの処理も同じ tick に同じ量を使う。
   - 冶金吹き込みは、1 回にレシピの量。
 - `MK-OTHER` ほかの機械は、受ける面と、動いているときに使う量だけを出す。受ける面は、充電パッドが後ろと下、抵抗加熱器が左右、電動ポンプ・散布機・地震波発生装置・改造台・レーザーが後ろ。抵抗加熱器の使う量は、生データの `energyUsage`（初期は 100）。
+
+## 気体と液体の機械
+
+- `MK-FLUX-TANKS` 入れ物の番号と容量（mB）。
+
+| 機械 | 入るもの | できるもの |
+| --- | --- | --- |
+| 電気分解装置 | 液体 0（24,000） | 気体 0・1（2,400 ずつ） |
+| 化学注入器 | 気体 0・1 | 気体 2 |
+| 化学洗浄機 | 液体 0、スラリー 0 | スラリー 1 |
+| 回転式凝縮機 | 液体 0（逆向きは気体 0） | 気体 0（逆向きは液体 0） |
+| 同位体遠心分離機・太陽中性子活性化機 | 気体 0 | 気体 1 |
+| 顔料混合機 | 顔料 0・1（1,000 ずつ） | 顔料 2（2,000） |
+| 化学酸化機 | 枠 0 | 気体 0 |
+| 顔料抽出機 | 枠 0 | 顔料 0（20,000） |
+| 化学溶解室 | 枠 1、気体 0（枠 0 は気体になる物） | 気体 1・注入物 0・顔料 0・スラリー 0 のどれか |
+| 化学結晶化装置 | 気体 0・注入物 0・顔料 0・スラリー 0 のどれか | 枠 1 |
+| 塗装機 | 枠 1、顔料 0（15,000） | 枠 2 |
+| 加圧反応室 | 枠 0、液体 0、気体 0 | 枠 1、気体 1 |
+| 反物質核合成機 | 枠 1、気体 0 | 枠 2 |
+
+書いていない容量は 10,000。
+
+- `MK-FLUX-READ` 読む種類は `separating`・`chemical_infusing`・`pigment_mixing`・`washing`・`centrifuging`・`activating`・`oxidizing`・`pigment_extracting`・`dissolution`・`crystallizing`・`painting`・`reaction`・`nucleosynthesizing`・`rotary`。塗装の材料は、`forge:difference`（ある物の中から、ほかの物を除く）も読む。
+- `MK-FLUX-PICK` 全部の材料の種類と量が合うレシピで動く。化学注入器と顔料混合機は、左右のどちらに入れてもよい。回転式凝縮機は、生データの `mode` が 1 なら液体を気体に、0 なら気体を液体にする。液体のタグの中身が分からないときは、同じ名前の液体が入るとみなす。
+- `MK-FLUX-ROOM` できる物・気体・液体の 1 回分が、出口に全部入らないと止まる。違う種類が入っていても止まる。
+- `MK-FLUX-DUMP` 電気分解装置の `dumpLeft`・`dumpRight` は、0 が捨てない、1 があふれた分だけ捨てる、2 が全部捨てる。1 か 2 の出口は詰まらない。両方が 1 のときは、両方が容量の 9 割（設定の `dumpExcessKeepRatio`）に届くと止まる。
+- `MK-FLUX-SPEED` 速さは 3 通り。S はスピードの個数、m は `MK-UPGRADE` の m。
+  - 電気分解・化学注入・洗浄・回転式・遠心分離・顔料混合：1 tick に 2^S 回まで。ためた電気で足りる回数（ためられる量 ÷ 1 回の電気。割る前と答えの小数は切り捨て）が上限。
+  - 酸化・溶解・顔料抽出は 100 tick、結晶化・塗装は 200 tick、加圧反応はレシピの `duration` で 1 回。時間は m^(−S/8) 倍（切り捨て）。気体と液体は、1 回の終わりにまとめて減る。
+  - 溶解の気体だけは、1 tick ごとに減る。平均は、レシピの量 × m^((2S − G)/8)。
+- `MK-FLUX-POWER` 1 回の電気は `MK-UPGRADE` と同じ。1 tick に何回もする機械は、回数の分だけ使う。
+  - 電気分解は、水素 1 mB の電気（`HydrogenEnergyDensity`、初期は 200）× 2 × レシピの `energyMultiplier`。アップグレードで変わらない。
+  - 加圧反応は、設定の量にレシピの `energyRequired` を足してから倍率を掛ける。
+- `MK-FLUX-CHARGE` 反物質核合成機は、1 tick に √(ためた電気 ÷ 1 tick の電気) 回分（切り捨て。最低 1）進む。満ちていれば 100 倍。1 回に使う電気は、100,000 J × レシピの `duration` で変わらない。アップグレードは入らない。
+- `MK-FLUX-SUN` 太陽中性子活性化機は電気を使わない。1 つ上から空が見えないと止まる。1 tick の回数は、`maxSolarNeutronActivatorRate`（初期は 64）× `MK-SOLAR` の倍率（切り捨て）。1 より小さければ、その逆数（切り上げ）の tick に 1 回。
 
 ## 発電機
 
@@ -105,12 +142,13 @@ Forge 47.4.32 と Mekanism・Mekanism Generators 10.4.16.80・KubeJS のサー�
 
 | 組 | 試験台 | 比べた値 | 違い |
 | --- | --- | --- | --- |
-| `rules`（規則ごと） | 374 | 886 | 0 |
+| `rules`（規則ごと） | 547 | 1,528 | 0 |
+| `fast`（気体と液体の機械を、置いてすぐに読む） | 171 | 659 | 0 |
 | `random`（でたらめに並べた網） | 200 | 4,087 | 0 |
-| `states`（ブロックの全部の状態） | 1,561 | 7,048 | 0 |
-| `recipes`（jar の機械のレシピ） | 13 | 805 | 0 |
-| `changed`（設定を変えたもの） | 325 | 685 | 0 |
-| `plants`（実際に使う規模の設計図） | 5 | 116 | 0 |
+| `states`（ブロックの全部の状態） | 1,571 | 7,681 | 0 |
+| `recipes`（jar の機械のレシピ） | 21 | 2,061 | 0 |
+| `changed`（設定を変えたもの） | 498 | 1,323 | 0 |
+| `plants`（実際に使う規模の設計図） | 6 | 164 | 0 |
 
 `changed` を比べるときは、フォルダの中の `.toml` を、サーバーの `config/Mekanism/` に入れてから動かす。
 
@@ -122,6 +160,7 @@ Forge 47.4.32 と Mekanism・Mekanism Generators 10.4.16.80・KubeJS のサー�
 - 入力と出力に「1」「2」などの付いた種類は、電気では使えない（`MK-SIDES`）。
 - ためるだけのキューブがあると、機械の電気が足りなくなる（`MK-FILLING`）。
 - ためられる量より多く使う機械は動かない（`MK-RUN`）。
+- 1 tick の回数は、ためた電気の小数を切り捨ててから割る（`MK-FLUX-SPEED`）。
 
 試験台を置くときの注意：
 
@@ -134,7 +173,7 @@ Forge 47.4.32 と Mekanism・Mekanism Generators 10.4.16.80・KubeJS のサー�
 設計図にあると、計算しないことを画面に出す。
 
 - 物の輸送管、液体のパイプ、気体の管、熱の導体、物の自動の搬出。
-- 気体と液体を使うレシピの速さ（電気分解・洗浄・結晶化・加圧反応など）。使う電気だけを出す。
+- 栄養液化機のペーストの量。食べ物の栄養の値が、ファイルからは分からない。使う電気だけを出す。
 - 組み立てる形：誘導マトリクス、ボイラー、蒸気タービン、核分裂炉、核融合炉、蒸発塔、SPS。
 - QIO、レーザー、テレポーター、採掘機の速さ。
 - 工場の自動の仕分け（`sorting`）。入力の枠の物が、処理ごとに分け直される。

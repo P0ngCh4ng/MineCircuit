@@ -4,7 +4,7 @@ import type { NbtCompound, RawNbt } from '../../domain/nbt'
 import type { CraftingIngredient, ProcessingRecipe, RecipeBook, RecipeResult } from '../../io/modpack/recipes'
 import { nbtNumber, nbtString } from '../nbtValues'
 import { gameRecipeOrder } from '../recipeOrder'
-import { PROCESSES, UPGRADE_IDS, type ProcessMachine, type ProcessSpec, type UpgradeName } from './mkBlocks'
+import { PROCESSES, UPGRADE_IDS, type ProcessMachine, type UpgradeName } from './mkBlocks'
 import type { MkValues } from './mkValues'
 
 /** 枠1つに入っている物 */
@@ -80,9 +80,9 @@ export interface Rates {
 const BASE_TICKS = 200
 
 /** アップグレードを入れたときの、時間・1 tick の電気・ためる量（MK-UPGRADE） */
-export function upgraded(values: MkValues, up: Upgrades, usage: number, storage: number): Rates {
+export function upgraded(values: MkValues, up: Upgrades, usage: number, storage: number, base = BASE_TICKS): Rates {
   const most = values.get('general.maxUpgradeMultiplier')
-  const ticks = Math.trunc(BASE_TICKS * most ** -up.speed)
+  const ticks = Math.trunc(base * most ** -up.speed)
   return {
     ticks,
     power: times(usage, most ** (2 * up.speed - up.energy)),
@@ -122,7 +122,7 @@ export interface Job {
   readonly uncertain?: true
 }
 
-export type Problem = 'noRecipe' | 'noChemical' | 'full' | 'noBook' | 'capacity'
+export type Problem = 'noRecipe' | 'noChemical' | 'full' | 'noBook' | 'capacity' | 'noSun'
 
 export interface Jobs {
   readonly jobs: readonly Job[]
@@ -136,18 +136,23 @@ export interface Jobs {
 
 const inTags = (book: RecipeBook, tags: readonly string[], id: string): boolean => tags.some((t) => book.itemTags[t]?.includes(id))
 
-const accepts = (book: RecipeBook, want: CraftingIngredient, count: number, s: Stack | undefined): boolean =>
-  s !== undefined && s.count >= count && (want.items.includes(s.id) || inTags(book, want.tags, s.id))
+const among = (book: RecipeBook, want: CraftingIngredient, id: string): boolean => want.items.includes(id) || inTags(book, want.tags, id)
+/** except は、材料から除く物（MK-RECIPE-READ） */
+export const accepts = (book: RecipeBook, want: CraftingIngredient, count: number, s: Stack | undefined, except?: CraftingIngredient): boolean =>
+  s !== undefined && s.count >= count && among(book, want, s.id) && !(except && among(book, except, s.id))
 
 const MAX_STACK = 64
 /** できる物が、出口の枠に入るか。重ねられる数は 64 とみなす（MK-OUTPUT） */
-function fits(result: RecipeResult | undefined, s: Stack | undefined): boolean {
+export function fits(result: RecipeResult | undefined, s: Stack | undefined): boolean {
   if (!result || !s) return true
   return s.id === result.item && !s.tagged && result.nbt === undefined && s.count + result.count <= MAX_STACK
 }
 
-/** `mekanism:water_vapor` のタグに入る気体。ほかのタグは、同じ名前のもの 1 つだけが入る（MK-CHEMICAL） */
-const TAGGED: Readonly<Record<string, readonly string[]>> = { 'mekanism:water_vapor': ['mekanism:water_vapor', 'mekanism:steam'] }
+/** 気体のタグに入る気体。ほかのタグは、同じ名前のもの 1 つだけが入る（MK-CHEMICAL） */
+export const TAGGED: Readonly<Record<string, readonly string[]>> = {
+  'mekanism:water_vapor': ['mekanism:water_vapor', 'mekanism:steam'],
+  ...Object.fromEntries(['deuterium', 'tritium', 'fusion_fuel'].map((n) => [`mekanism:${n}`, [`mekanismgenerators:${n}`]])),
+}
 
 /** レシピの気体か注入物が、id を受け付けるか */
 function takes(recipe: ProcessingRecipe, id: string): boolean {
@@ -155,10 +160,14 @@ function takes(recipe: ProcessingRecipe, id: string): boolean {
   return want.id === id || (want.tag === true && (TAGGED[want.id]?.includes(id) ?? false))
 }
 
+interface ChemicalAmount {
+  readonly id: string
+  readonly amount: number
+}
+
 /** 入れ物の中か、枠の物から変わる気体・注入物 */
-function chemicalOf(spec: ProcessSpec, data: RawNbt | null, extra: Stack | undefined, book: RecipeBook): { readonly id: string; readonly amount: number } | null {
-  const tank = readTank(data, spec.tank!)
-  const from = extra && book.recipes.find((r) => r.type === spec.conversion && accepts(book, r.ingredients![0]!, r.measured!.counts[0]!, extra))
+export function chemicalOf(conversion: string, tank: ChemicalAmount | null, extra: Stack | undefined, book: RecipeBook): ChemicalAmount | null {
+  const from = extra && book.recipes.find((r) => r.type === conversion && accepts(book, r.ingredients![0]!, r.measured!.counts[0]!, extra))
   if (!from) return tank
   const made = from.measured!.chemical!
   const more = Math.floor(extra.count / from.measured!.counts[0]!) * made.amount
@@ -166,9 +175,9 @@ function chemicalOf(spec: ProcessSpec, data: RawNbt | null, extra: Stack | undef
   return { id: made.id, amount: (tank?.amount ?? 0) + more }
 }
 
-const countOf = (r: ProcessingRecipe, i: number): number => r.measured?.counts[i] ?? 1
+export const countOf = (r: ProcessingRecipe, i: number): number => r.measured?.counts[i] ?? 1
 /** 本体の精錬のレシピは、材料を items・tags に持つ */
-const ingredientOf = (r: ProcessingRecipe, i: number): CraftingIngredient => r.ingredients?.[i] ?? r
+export const ingredientOf = (r: ProcessingRecipe, i: number): CraftingIngredient => r.ingredients?.[i] ?? r
 
 /** 機械の中の物で動くレシピ（MK-RECIPE-PICK・MK-OUTPUT・MK-CHEMICAL） */
 export function findJobs(m: ProcessMachine, data: RawNbt | null, stacks: ReadonlyMap<number, Stack>, book: RecipeBook | null, assumeSupply: boolean): Jobs {
@@ -178,7 +187,7 @@ export function findJobs(m: ProcessMachine, data: RawNbt | null, stacks: Readonl
   if (used.length === 0) return { jobs: [], problems: [], empty: true, supplied: false }
   if (!book) return { jobs: [], problems: ['noBook'], empty: false, supplied: false }
   const extraStack = extra === undefined ? undefined : stacks.get(extra)
-  const chemical = spec.tank ? chemicalOf(spec, data, extraStack, book) : null
+  const chemical = spec.tank ? chemicalOf(spec.conversion!, readTank(data, spec.tank), extraStack, book) : null
   const supplied = spec.tank !== undefined && chemical === null && assumeSupply
   const recipes = book.recipes.filter((r) => r.type === spec.recipe)
   const jobs: Job[] = []

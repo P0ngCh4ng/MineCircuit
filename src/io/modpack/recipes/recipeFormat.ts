@@ -77,6 +77,8 @@ export interface ProcessingRecipe {
   readonly batch?: StackBatch
   /** 材料の個数と、気体・注入物を使うレシピ（Mekanism）だけが持つ（docs/mekanism.md「機械」） */
   readonly measured?: MeasuredRecipe
+  /** 気体・液体を使うレシピ（Mekanism）だけが持つ（docs/mekanism.md「気体と液体の機械」） */
+  readonly flux?: FluxRecipe
   /** ローダーがレシピを登録する条件。項目の名前（`fabric:load_conditions` など）→ 書いてあるままの中身。条件を書いたものだけが持つ（#376。TP-RECIPE-CONDITIONS） */
   readonly conditions?: Readonly<Record<string, unknown>>
   /** `forge:conditional` の包みに書いた条件（なければ空）。包みの中のレシピだけが持つ */
@@ -85,10 +87,37 @@ export interface ProcessingRecipe {
   readonly otherwise?: ProcessingRecipe
 }
 
+/** 気体・液体などの種類（Mekanism） */
+export type Substance = 'fluid' | 'gas' | 'infusion' | 'pigment' | 'slurry'
+
+/** 気体・液体の量 */
+export interface FluxAmount {
+  readonly kind: Substance
+  readonly id: string
+  readonly tag?: true
+  readonly amount: number
+}
+
+/** 気体・液体を使うレシピの中身（Mekanism。MK-FLUX-READ） */
+export interface FluxRecipe {
+  readonly inputs: readonly FluxAmount[]
+  readonly outputs: readonly FluxAmount[]
+  /** 逆の向き（気体を液体にする） */
+  readonly back?: { readonly inputs: readonly FluxAmount[]; readonly outputs: readonly FluxAmount[] }
+  /** 1 回の tick */
+  readonly duration?: number
+  /** 1 tick に足す電気 */
+  readonly power?: number
+  /** 電気に掛ける数 */
+  readonly factor?: number
+}
+
 /** 材料の個数と、気体・注入物を使うレシピの中身（Mekanism。MK-RECIPE-READ） */
 export interface MeasuredRecipe {
   /** ingredients の並びごとの個数 */
   readonly counts: readonly number[]
+  /** 1 つ目の材料から除く物 */
+  readonly except?: CraftingIngredient
   /** 使う気体か注入物。タグなら tag が true。物を気体か注入物に変えるレシピでは、できるもの */
   readonly chemical?: { readonly id: string; readonly tag?: true; readonly amount: number }
   /** 確率でできる副産物。results には入れない */

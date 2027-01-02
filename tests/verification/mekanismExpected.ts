@@ -1,6 +1,7 @@
 // Mekanism の試験台の、ゲームと比べる値。アプリの計算（evaluateMk）から作る（docs/mekanism.md「ゲームと比べる」）。
 import { AssumptionLog } from '../../src/calc/assumptionLog'
 import { solveFlow } from '../../src/calc/energyFlow'
+import { contentOf, usedPerSecond } from '../../src/calc/mekanism/mkFlux'
 import { PROCESSES } from '../../src/calc/mekanism/mkBlocks'
 import type { Climate, MkDevice } from '../../src/calc/mekanism/mkDevices'
 import { chemicalPerRun, readStacks, readTank } from '../../src/calc/mekanism/mkMachines'
@@ -10,10 +11,14 @@ import type { Blueprint } from '../../src/domain/blueprint'
 import type { RawNbt } from '../../src/domain/nbt'
 import type { Vec3 } from '../../src/domain/vec3'
 import type { RecipeBook } from '../../src/io/modpack/recipes'
+import { nbtNumber } from '../../src/calc/nbtValues'
+import { TANK_KEYS } from '../fixtures/mekanism/mkBuild'
 import type { MkRig } from '../fixtures/mekanism/mkRigs'
 
 /** 置いてから、生データを写す tick */
 export const SNAPSHOTS = [20, 60, 300, 400] as const
+/** 1 tick に何回もする機械は、すぐに材料がなくなる。早い tick でも比べる（組 fast） */
+export const FAST_SNAPSHOTS = [3, 5, 300, 400] as const
 /** 試験台のワールドは何もないバイオーム。高いと気温が下がるので、低い所に置く */
 export const VOID: Climate = { temperature: 0.5, downfall: 0.5, rains: false }
 export const RIG_HEIGHT = 60
@@ -44,11 +49,12 @@ const energy = (k: number, pos: Vec3): MkTerm => ({ k, pos, path: ENERGY })
 export const evaluateRig = (bp: Blueprint, values: MkValues, book: RecipeBook | null): MkEvaluation =>
   evaluateMk({ bp, values, book, mode: 'saved', log: new AssumptionLog(), given: new Map(), climate: VOID, height: RIG_HEIGHT })
 
-export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook): readonly MkCheck[] {
+export function mekanismChecks(rig: MkRig, values: MkValues, book: RecipeBook, snapshots: readonly number[] = SNAPSHOTS): readonly MkCheck[] {
   const bp = rig.fixture.toBlueprint()
   const e = evaluateRig(bp, values, book)
   const made: MkCheck[] = []
   for (const d of e.devices) {
+    if (d.flux) made.push(...fluxChecks(d, e, bp.blockEntityAt(d.pos), snapshots, rig.once === true, values.get('general.auto_eject.dumpExcessKeepRatio')))
     if (!d.process || rig.once) continue
     const supply = e.supply.get(d)
     const chemical = chemicalOf(d, bp.blockEntityAt(d.pos), book)
@@ -130,6 +136,88 @@ function chemicalChecks(d: MkDevice, chemical: Chemical | null, last: 1 | 3): Mk
   const ticks = SNAPSHOTS[last] - SNAPSHOTS[0]
   // 使う量は 1 tick に 1 度決まり、工場の全部の処理で同じ
   return [{ name: '気体の変化', terms: chemical.terms, from: 0, to: last, change: -chemical.mean * ticks, within: 6 * Math.sqrt(ticks * rates.gas) * found.jobs.length * each }]
+}
+
+/** 気体・液体を使う機械の、入れ物と枠の中身。動かないなら始めのまま、動くなら回数に合う */
+function fluxChecks(d: MkDevice, e: MkEvaluation, data: RawNbt | null, snapshots: readonly number[], once: boolean, keep: number): MkCheck[] {
+  const { machine, rates, found } = d.flux!
+  const supply = e.supply.get(d)
+  // 足りない電気を分け合う機械の速さは決まらない
+  if (supply === 'short' || supply === 'tight') return []
+  const fed = supply === undefined || supply === 'enough' || supply === 'battery' || d.stored > 0
+  const runs = !d.paused && fed && found.recipe !== null
+  const stacks = readStacks(data)
+  const back = machine.twoWay === true && found.recipe?.flux!.back?.inputs === found.inputs
+  const [ins, outs] = back ? [machine.outputs, machine.inputs] : [machine.inputs, machine.outputs]
+  const LISTS = Object.fromEntries(Object.entries(TANK_KEYS).map(([k, [list, , amount]]) => [k, (i: number): string => `${list}[{Tank:${i}b}].stored.${amount}`]))
+  const at = (pos: Vec3, path: string): MkTerm => ({ k: 1, pos, path })
+  const dumped = (i: number): boolean => machine.dumps !== undefined && (nbtNumber(data, machine.dumps[i]!) ?? 0) !== 0
+  if (!runs) {
+    const kept = [...ins, ...outs.filter((_, i) => !dumped(i))]
+    const tanks = kept.flatMap((t) => Object.entries(t.at).map(([k, i]): MkCheck => ({ name: `動かない機械の ${k} ${i}`, terms: [at(d.pos, LISTS[k]!(i))], to: 3, change: ((c) => (c?.kind === k ? c.amount : 0))(contentOf(data, { at: { [k]: i }, capacity: 0 })) })))
+    const slots = Object.entries(machine.slots ?? {}).filter(([k]) => k !== 'extra').map(([, i]): MkCheck => ({ name: `動かない機械の枠 ${i}`, terms: [at(d.pos, count(i))], to: 3, change: stacks.get(i)?.count ?? 0 }))
+    return [...tanks, ...slots]
+  }
+  const recipe = found.recipe!
+  const { slots = {} } = machine
+  interface Flow { readonly name: string; readonly path: string; readonly start: number; readonly per: number; readonly limit: number }
+  const flows: Flow[] = []
+  found.inputs.forEach((want, i) => {
+    const start = contentOf(data, ins[i]!)?.amount ?? 0
+    // 物から変わる気体・1 tick ごとに使う気体は、回数と合わない
+    if (!machine.perTick) flows.push({ name: `使う ${want.id}`, path: LISTS[want.kind]!(ins[i]!.at[want.kind]!), start, per: -want.amount, limit: start / want.amount })
+  })
+  found.outputs.forEach((made, i) => {
+    const start = contentOf(data, outs[i]!)?.amount ?? 0
+    if (!dumped(i)) flows.push({ name: `できる ${made.id}`, path: LISTS[made.kind]!(outs[i]!.at[made.kind]!), start, per: made.amount, limit: (outs[i]!.capacity - start) / made.amount })
+  })
+  if (slots.input !== undefined) {
+    const start = stacks.get(slots.input)!.count
+    flows.push({ name: '使う物', path: count(slots.input), start, per: -recipe.measured!.counts[0]!, limit: start / recipe.measured!.counts[0]! })
+  }
+  for (const r of recipe.results) {
+    const start = stacks.get(slots.output!)?.count ?? 0
+    flows.push({ name: 'できる物', path: count(slots.output!), start, per: r.count, limit: (64 - start) / r.count })
+  }
+  // 両方とも、あふれた分だけ捨てる設定（1）なら、両方が残す量に届くまで動く
+  if (machine.dumps?.every((k) => nbtNumber(data, k) === 1)) {
+    const kept = found.outputs.map((o, i) => Math.ceil((outs[i]!.capacity * keep - (contentOf(data, outs[i]!)?.amount ?? 0)) / o.amount))
+    flows[0] = { ...flows[0]!, limit: Math.min(flows[0]!.limit, Math.max(...kept)) }
+  }
+  const limit = Math.floor(Math.min(...flows.map((f) => f.limit)))
+  const perTick = rates.times / rates.ticks
+  const made: MkCheck[] = []
+  if (!once && rates.most !== undefined) {
+    // 電気がたまるほど速くなる。1 tick ずつ進めて数える。置いてから動き出すまでに 1 tick かかる
+    const income = supply === 'noSource' ? 0 : 256_000
+    let [stored, steps] = [d.stored, 0]
+    const seen = Array.from({ length: snapshots[1]! + 1 }, () => {
+      stored = Math.min(stored + income, rates.capacity)
+      const n = Math.max(Math.trunc(Math.sqrt(stored / rates.power)), 1)
+      if (stored >= n * rates.power) [stored, steps] = [stored - n * rates.power, steps + n]
+      // 材料がなくなると止まる
+      return Math.min(steps, limit * rates.ticks)
+    })
+    const f = flows.at(-1)!
+    return [{ name: '進んだ tick', terms: [at(d.pos, 'progress'), { k: rates.ticks / f.per, pos: d.pos, path: f.path }], from: 0, to: 1, change: seen[snapshots[1]! - 2]! - seen[snapshots[0]! - 2]!, within: 3 }]
+  }
+  const last = [3, 1].find((k) => perTick * (snapshots[k]! + 2) <= limit)
+  if (last !== undefined && !once) {
+    const ticks = snapshots[last]! - snapshots[0]!
+    // 1 tick より長い機械は、途中の進み具合を足す
+    const term = (f: Flow): MkTerm[] => [{ k: rates.ticks / f.per, pos: d.pos, path: f.path }, ...(rates.ticks > 1 && machine.power ? [at(d.pos, 'progress')] : [])]
+    for (const f of flows) made.push({ name: f.name, terms: term(f), from: 0, to: last, change: ticks * rates.times, ...(machine.power || rates.ticks === 1 ? {} : { within: rates.ticks }) })
+    if (machine.perTick && contentOf(data, ins[0]!)) {
+      const mean = (usedPerSecond(machine, found.inputs[0]!.amount, rates) / 20) * ticks
+      made.push({ name: '溶解の気体', terms: [at(d.pos, LISTS.gas!(0))], from: 0, to: last, change: -mean, within: 6 * Math.sqrt(mean * found.inputs[0]!.amount) + 1 })
+    }
+    if (machine.power && e.devices.length <= 2) made.push({ name: '電気の合計', terms: e.devices.map((x) => energy(1, x.pos)), from: 0, to: last, change: -d.use * ticks, within: 1 })
+  }
+  // 材料がなくなるか、出口が詰まるまで動く
+  const gas = machine.perTick ? contentOf(data, ins[0]!)?.amount ?? 0 : Infinity
+  const lasts = machine.perTick === undefined || gas >= (usedPerSecond(machine, found.inputs[0]!.amount, rates) / 20) * (limit / perTick) * 1.5
+  if (once || (perTick * (snapshots[3]! - 10) >= limit && lasts)) for (const f of flows) made.push({ name: `${f.name}（止まったあと）`, terms: [at(d.pos, f.path)], to: 3, change: f.start + f.per * limit })
+  return made
 }
 
 /** 1 つの受け手に流れ込む量 */

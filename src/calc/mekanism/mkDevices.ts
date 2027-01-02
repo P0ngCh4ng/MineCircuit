@@ -10,6 +10,8 @@ import type { AssumptionLog } from '../assumptionLog'
 import type { CalcMode } from '../calcPlugin'
 import { nbtCompound, nbtNumber, nbtString } from '../nbtValues'
 import { CUBES, GENERATORS, OTHER_MACHINES, PROCESS_MACHINES, PROCESSES, SIDES, type GeneratorSpec, type OtherMachine, type ProcessMachine, type Side } from './mkBlocks'
+import { findFlux, fluxRates, type FluxFound, type FluxRates } from './mkFlux'
+import { FLUX_MACHINES, type FluxMachine } from './mkFluxMachines'
 import { baseEnergy, findJobs, nbtEntries, readStacks, readTank, readUpgrades, slotsOf, times, upgraded, type Jobs, type Rates, type Stack } from './mkMachines'
 import type { MkValues } from './mkValues'
 
@@ -67,6 +69,7 @@ export interface MkDevice {
   /** unknownUse が、設定・距離・レシピで増える */
   readonly more?: true
   readonly process?: { readonly machine: ProcessMachine; readonly rates: Rates; readonly found: Jobs }
+  readonly flux?: { readonly machine: FluxMachine; readonly rates: FluxRates; readonly found: FluxFound }
   /** 赤石の設定で止まっている */
   readonly paused?: true
   /** 発電機が電気を作らない理由 */
@@ -140,7 +143,7 @@ const shared = (c: Common) => ({ pos: c.pos, id: c.id, stored: c.stored, make: 0
 
 export function readDevice(ctx: DeviceContext, pos: Vec3, state: BlockState, data: RawNbt | null): MkDevice | null {
   const id = state.id.path
-  const known = id in GENERATORS || id in CUBES || id in PROCESS_MACHINES || id in OTHER_MACHINES
+  const known = id in FLUX_MACHINES || id in GENERATORS || id in CUBES || id in PROCESS_MACHINES || id in OTHER_MACHINES
   if (!known) return null
   const c: Common = {
     pos,
@@ -153,6 +156,7 @@ export function readDevice(ctx: DeviceContext, pos: Vec3, state: BlockState, dat
   }
   if (id in GENERATORS) return generator(ctx, c, GENERATORS[id]!)
   if (id in CUBES) return cube(ctx, c)
+  if (id in FLUX_MACHINES) return flux(ctx, c, FLUX_MACHINES[id]!)
   return id in PROCESS_MACHINES ? machine(ctx, c, PROCESS_MACHINES[id]!) : other(ctx, c, OTHER_MACHINES[id]!)
 }
 
@@ -203,11 +207,37 @@ function machine(ctx: DeviceContext, c: Common, m: ProcessMachine): MkDevice {
   }
 }
 
+/** 気体・液体を使う機械（docs/mekanism.md「気体と液体の機械」） */
+function flux(ctx: DeviceContext, c: Common, m: FluxMachine): MkDevice {
+  const { values, climate } = ctx
+  const { input, extra } = m.slots ?? {}
+  const ready = findFlux(m, c.data, stacksOf(ctx, c, input === undefined ? [] : [{ input }], extra), ctx.book, ctx.mode === 'running', values)
+  const sun = values.get('general.maxSolarNeutronActivatorRate') * sunPeak(climate)
+  const rates = fluxRates(values, m, readUpgrades(c.data, m.upgrades), ready.recipe, sun)
+  const dark = m.speed === 'sun' && !underSky(ctx.bp, addVec3(c.pos, [0, 1, 0]))
+  if (m.speed === 'sun') ctx.log.add('太陽の光で動く機械の速さは、平原の晴れた日の正午の速さとみなした。朝と夕方は遅く、夜は止まる')
+  // 1 回の電気がたまらない機械は、動かない（MK-RUN）
+  const problem = rates.power > rates.capacity ? 'capacity' : dark ? 'noSun' : null
+  const found: FluxFound = ready.recipe && problem ? { ...ready, recipe: null, problems: [problem] } : ready
+  const power = rates.power * rates.times
+  const waiting = found.empty || found.problems.includes('noBook')
+  return {
+    ...shared(c),
+    kind: 'machine',
+    input: m.power ? energySides(c, () => 1).input : [],
+    capacity: rates.capacity,
+    flux: { machine: m, rates, found },
+    use: c.on && found.recipe ? power : 0,
+    unknownUse: waiting && c.on ? power : 0,
+    ...(m.speed === 'recipe' || m.speed === 'charge' || m.power?.usage === 'separator' ? { more: true } : {}),
+  }
+}
+
 /** 使う量だけを出す機械（MK-OTHER） */
 function other(ctx: DeviceContext, c: Common, spec: OtherMachine): MkDevice {
   const { values } = ctx
   const heater = Number(nbtString(nbtEntries(c.data, 'EnergyContainers')[0] ?? null, 'energyUsage') ?? HEATER_USAGE)
-  const usage = spec.usage === 'heater' ? heater : spec.usage === 'separator' ? values.get('general.energy_conversion.HydrogenEnergyDensity') * 2 : values.get(spec.usage)
+  const usage = spec.usage === 'heater' ? heater : values.get(spec.usage)
   const storage = spec.storage === 'heater' ? heater * HEATER_TICKS : values.get(spec.storage)
   const rates = upgraded(values, readUpgrades(c.data, spec.upgrades ?? []), usage, storage)
   return {
@@ -261,7 +291,7 @@ function generated(ctx: DeviceContext, c: Common, spec: GeneratorSpec): Made {
     case 'solar':
     case 'advancedSolar': {
       // MK-SOLAR
-      const peak = 1 + 0.3 * (0.8 - climate.temperature) - (climate.rains ? 0.3 * climate.downfall : 0)
+      const peak = sunPeak(climate)
       const advanced = spec.kind === 'advancedSolar'
       const rate = values.get(advanced ? 'generators.advancedSolarGeneration' : 'generators.solarGeneration') * peak
       const open = advanced ? PANEL.filter((o) => underSky(bp, addVec3(c.pos, o))).length / PANEL.length : Number(underSky(bp, c.pos) && c.logged === 'empty')
@@ -289,6 +319,9 @@ function generated(ctx: DeviceContext, c: Common, spec: GeneratorSpec): Made {
       return gas(ctx, c, fueled)
   }
 }
+
+/** 気候で変わる、太陽の光の強さ（MK-SOLAR） */
+const sunPeak = (c: Climate): number => 1 + 0.3 * (0.8 - c.temperature) - (c.rains ? 0.3 * c.downfall : 0)
 
 /** オーバーワールドの一番下と、一番上 */
 const WORLD_BOTTOM = -64

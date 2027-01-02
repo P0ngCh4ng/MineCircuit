@@ -1,5 +1,6 @@
 // Mekanism の電気のブロックの表（docs/mekanism.md「機械」「発電機」）。
 
+import { FLUX_MACHINES } from './mkFluxMachines'
 import type { MkKey } from './mkValues'
 
 export const MK_NAMESPACE = 'mekanism'
@@ -74,7 +75,7 @@ export const PROCESS_MACHINES: Readonly<Record<string, ProcessMachine>> = {
 
 /** 使う量だけを出す機械（MK-OTHER）。faces を書かないものは、面の設定か、全部の面で受ける */
 export interface OtherMachine {
-  readonly usage: MkKey | 'separator' | 'heater'
+  readonly usage: MkKey | 'heater'
   readonly storage: MkKey | 'heater'
   readonly faces?: readonly Side[]
   readonly upgrades?: readonly UpgradeName[]
@@ -83,29 +84,16 @@ export interface OtherMachine {
 }
 
 export const OTHER_MACHINES: Readonly<Record<string, OtherMachine>> = {
-  antiprotonic_nucleosynthesizer: { usage: 'usage.antiprotonicNucleosynthesizer', storage: 'storage.antiprotonicNucleosynthesizer' },
   chargepad: { usage: 'usage.chargePad', storage: 'storage.chargePad', faces: ['back', 'bottom'] },
-  chemical_crystallizer: { usage: 'usage.chemicalCrystallizer', storage: 'storage.chemicalCrystallizer', upgrades: TWO },
-  chemical_dissolution_chamber: { usage: 'usage.chemicalDissolutionChamber', storage: 'storage.chemicalDissolutionChamber', upgrades: THREE },
-  chemical_infuser: { usage: 'usage.chemicalInfuser', storage: 'storage.chemicalInfuser', upgrades: TWO },
-  chemical_oxidizer: { usage: 'usage.oxidationChamber', storage: 'storage.oxidationChamber', upgrades: TWO },
-  chemical_washer: { usage: 'usage.chemicalWasher', storage: 'storage.chemicalWasher', upgrades: TWO },
   digital_miner: { usage: 'usage.digitalMiner', storage: 'storage.digitalMiner', faces: ['left', 'right', 'bottom'], upgrades: TWO, more: true },
   dimensional_stabilizer: { usage: 'usage.dimensionalStabilizer', storage: 'storage.dimensionalStabilizer', upgrades: ['energy'], more: true },
   electric_pump: { usage: 'usage.electricPump', storage: 'storage.electricPump', faces: ['back'], upgrades: TWO },
-  electrolytic_separator: { usage: 'separator', storage: 'storage.electrolyticSeparator', upgrades: TWO, more: true },
   fluidic_plenisher: { usage: 'usage.fluidicPlenisher', storage: 'storage.fluidicPlenisher', faces: ['back'], upgrades: TWO },
   formulaic_assemblicator: { usage: 'usage.formulaicAssemblicator', storage: 'storage.formulaicAssemblicator', upgrades: TWO },
-  isotopic_centrifuge: { usage: 'usage.isotopicCentrifuge', storage: 'storage.isotopicCentrifuge', upgrades: TWO },
   laser: { usage: 'usage.laser', storage: 'storage.laser', faces: ['back'] },
   modification_station: { usage: 'usage.modificationStation', storage: 'storage.modificationStation', faces: ['back'] },
   nutritional_liquifier: { usage: 'usage.nutritionalLiquifier', storage: 'storage.nutritionalLiquifier', upgrades: TWO },
-  painting_machine: { usage: 'usage.paintingMachine', storage: 'storage.paintingMachine', upgrades: TWO },
-  pigment_extractor: { usage: 'usage.pigmentExtractor', storage: 'storage.pigmentExtractor', upgrades: TWO },
-  pigment_mixer: { usage: 'usage.pigmentMixer', storage: 'storage.pigmentMixer', upgrades: TWO },
-  pressurized_reaction_chamber: { usage: 'usage.pressurizedReactionBase', storage: 'storage.pressurizedReactionBase', upgrades: TWO, more: true },
   resistive_heater: { usage: 'heater', storage: 'heater', faces: ['left', 'right'] },
-  rotary_condensentrator: { usage: 'usage.rotaryCondensentrator', storage: 'storage.rotaryCondensentrator', upgrades: TWO },
   seismic_vibrator: { usage: 'usage.seismicVibrator', storage: 'storage.seismicVibrator', faces: ['back'] },
   teleporter: { usage: 'usage.teleporter.teleporterBase', storage: 'storage.teleporter', more: true },
 }
@@ -137,6 +125,6 @@ export const POWER_PORTS = /^(mekanism:(induction_port|quantum_entangloporter|la
 
 export const isMekanism = (namespace: string): boolean => namespace === MK_NAMESPACE || namespace === MKG_NAMESPACE
 
-const POWER_TABLES: readonly object[] = [GENERATORS, PROCESS_MACHINES, OTHER_MACHINES, CUBES, CABLES]
+const POWER_TABLES: readonly object[] = [GENERATORS, PROCESS_MACHINES, FLUX_MACHINES, OTHER_MACHINES, CUBES, CABLES]
 /** 電気の計算に関わるブロックか。2 つの namespace の名前は重ならない */
 export const isPowerBlock = (namespace: string, path: string): boolean => isMekanism(namespace) && POWER_TABLES.some((t) => path in t)
