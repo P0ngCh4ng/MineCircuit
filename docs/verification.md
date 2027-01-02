@@ -60,7 +60,8 @@
 | Vinery（VN） | 22 | 22 | 0 | 0 | 0 |
 | Mekanism（MK） | 87 | 87 | 0 | 0 | 0 |
 | Powah（PW） | 34 | 34 | 0 | 0 | 0 |
-| 合計 | 739 | 739 | 0 | 0 | 57 |
+| Industrial Foregoing（IF） | 62 | 62 | 0 | 0 | 0 |
+| 合計 | 801 | 801 | 0 | 0 | 57 |
 
 動くか止まるかを変えない 57 個のうち、45 個は数や動きの時間を画面に出すので、比べるまで印を付ける（design.md「ゲームで未確認の数値」）。残りの 12 個は見た目と置く操作の補助で、結果が設計図に見えているので付けない。
 
@@ -216,6 +217,7 @@ node scripts/gameCheck/plant.mjs <サーバーのフォルダ> <フォルダ>
 - AE2 15.4.12（Forge 1.20.1）は、チャンネルと電力の計算を画面なしのサーバーで比べ、違いは 0 個。利用者のゲームでは、まだ確かめていない（[ae2.md](ae2.md)「Forge 1.20.1 の結果」）。
 - Mekanism（Forge 1.20.1）は、電気と、物・気体・液体を作る機械と、液体と気体の管と、物の輸送管と、熱と、誘導マトリクス・ダイナミックタンク・蒸発塔・ボイラー・蒸気タービン・核分裂炉・核融合炉・SPSだけを計算する（[mekanism.md](mekanism.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Powah（Forge 1.20.1）は、電気とエナジャイジングオーブだけを計算する（[powah.md](powah.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
+- Industrial Foregoing（Forge 1.20.1）は、機械と発電機とレーザードリルを計算する。コンベヤなどの物の流れは計算しない（[industrial-foregoing.md](industrial-foregoing.md)）。サーバーでは合った。利用者のゲームではまだ見ていない（2027-01-02）。
 - Create 6.0（ATM10）は、規則と設計図と、ブロックの全部の状態をゲームと比べて合った。完了とするかは、まだ決めていない。
 - Crafts & Additions の 1.21.1 の版（ATM10）は、一部だけを計算する（[create-addons.md](create-addons.md) の `AD-CA-VERSION`）。まだ完了にしていない。
 
@@ -388,6 +390,8 @@ TypeScript の構文木を読んで次を調べる。
 | Vinery | [Let-s-Do-Collection/Vinery](https://github.com/Let-s-Do-Collection/Vinery) の `1.19.2` の履歴 | commit `95be6f12`（1.1.4。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | Mekanism・Mekanism Generators | [mekanism/Mekanism](https://github.com/mekanism/Mekanism) の `1.20.x` ブランチ | 10.4.16（MIT） |
 | Powah | [Technici4n/Powah](https://github.com/Technici4n/Powah) のタグ `v5.0.11` | 5.0.11（`b7343d0`。LGPL v3.0） |
+| Industrial Foregoing | [InnovativeOnlineIndustries/Industrial-Foregoing](https://github.com/InnovativeOnlineIndustries/Industrial-Foregoing) の枝 `release-1.20` | 3.5.28（`87708b8`。MIT License） |
+| Titanium | [InnovativeOnlineIndustries/Titanium](https://github.com/InnovativeOnlineIndustries/Titanium) の枝 `1.20` | 3.8.37（`a1a3166`。LGPL v3.0） |
 | FTB Quests | [FTBTeam/FTB-Quests](https://github.com/FTBTeam/FTB-Quests) の `1.18/main` | commit `432babe`（1802.3.16。All Rights Reserved。利用者が今回だけ読むことを許可した） |
 | Drink Beer | [lekavar/DrinkBeer](https://github.com/lekavar/DrinkBeer) の `1.17` | commit `0d34b54`（3.0.2。AGPL-3.0） |
 | Milk Lib | [TropheusJ/milk-lib](https://github.com/TropheusJ/milk-lib) の `1.18` ブランチ | commit `3e37af3` |

@@ -29,6 +29,7 @@
 | [docs/vinery.md](docs/vinery.md) | Vinery の計算の規則。かまど・鍋・発酵の樽・圧搾機の枠と時間、材料の減り方、入れ物、ゲームとの比べ方 |
 | [docs/mekanism.md](docs/mekanism.md) | Mekanism の計算の規則。発電機、ケーブル、エネルギーキューブ、機械と工場、液体と気体の管、物の輸送管、熱、組み立てる形、ゲームとの比べ方 |
 | [docs/powah.md](docs/powah.md) | Powah の計算の規則。発電機、原子炉、ケーブル、エンダーセル、ロッドとオーブ、ゲームとの比べ方 |
+| [docs/industrial-foregoing.md](docs/industrial-foregoing.md) | Industrial Foregoing の計算の規則。機械の時間とできる物、アドオン、範囲、発電機、レーザードリル、ゲームとの比べ方 |
 | [docs/create-astral-mods.md](docs/create-astral-mods.md) | Create Astral の全部の Mod の一覧。対応したもの、これから、計算しないものと理由 |
 | [docs/verification.md](docs/verification.md) | 機能を「完了」と呼ぶ基準と、計算の確かめ方（Mod によらない決まり）。網羅の意味、ブロック・状態・規則・分岐・数値の一覧、確かめる段階 |
 | [docs/version-support.md](docs/version-support.md) | 版ごとの対応の手順。終える基準、繰り返す理由、版の名前を渡して動かすコマンド。Mod か Modpack の版を足すときに読む |

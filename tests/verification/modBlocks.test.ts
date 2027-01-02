@@ -35,6 +35,7 @@ const DIFFERENT: readonly (readonly [RegExp, string])[] = [
   [/^ae2:debug_item_gen$/, '開発用'],
   [/^ae2:(controller|energy_acceptor|quantum_ring)$/, 'Forge 版は物の口があると答えるが、枠が 0 個なので物は入らない'],
   [/^tconstruct:(seared|scorched)_(drain|chute)$/, '口は、組み上がった炉につながったときだけある。一覧は炉のないときなので、口がない'],
+  [/^industrialforegoing:(animal_baby_separator|fluid_collector|fluid_extractor|fluid_placer|laser_drill|mechanical_dirt|mob_detector|mob_slaughter_factory|sewer|stasis_chamber|water_condensator)$/, '物の口があると答えるが、アドオンの枠しかなく、ホッパーから何も入らない。サーバーで 2 種類を試した'],
   [/^powah:reactor_(starter|basic|hardened|blazing|niotic|spirited|nitro)$/, '口は、組み上がった形の一部になったときだけある。一覧は 1 個だけのときなので、口がない'],
   [/^techreborn:rubber_plank_stair$/, '階段の形は、タグ（minecraft:stairs）で決める'],
 ]

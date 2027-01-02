@@ -829,6 +829,29 @@
         }
       ]
     },
+    "industrialforegoing": {
+      "name": "Industrial Foregoing",
+      "modrinth": [
+        "industrial-foregoing"
+      ],
+      "docs": [
+        "industrial-foregoing.md"
+      ],
+      "rules": [
+        "industrialForegoingRules.ts"
+      ],
+      "suites": [
+        "industrialforegoing"
+      ],
+      "checked": [
+        {
+          "version": "3.5.28",
+          "minecraft": "1.20.1",
+          "loader": "forge",
+          "modrinth": "1.20.1-3.5.28"
+        }
+      ]
+    },
     "mekanismgenerators": {
       "name": "Mekanism Generators",
       "modrinth": [
@@ -1484,6 +1507,25 @@
         "1.20.1": [
           "rules",
           "random",
+          "states",
+          "recipes",
+          "plants"
+        ]
+      }
+    },
+    "industrialforegoing": {
+      "title": "Industrial Foregoing の機械と発電機",
+      "test": "industrialForegoingRigs",
+      "env": "MINECIRCUIT_IF_OUT",
+      "runner": "astralGenerators.mjs",
+      "needs": [
+        "powah",
+        "industrialforegoing"
+      ],
+      "dirs": {
+        "1.20.1": [
+          "rules",
+          "addons",
           "states",
           "recipes",
           "plants"

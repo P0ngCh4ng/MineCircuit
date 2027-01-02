@@ -1,0 +1,1450 @@
+{
+  "source": "Industrial Foregoing 3.5.28（Forge 1.20.1）",
+  "namespace": "industrialforegoing",
+  "blocks": {
+    "industrialforegoing:advanced_black_hole_tank": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:advanced_black_hole_tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:advanced_black_hole_unit": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:advanced_black_hole_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:animal_baby_separator": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:animal_baby_separator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:animal_feeder": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:animal_feeder",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:animal_rancher": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:animal_rancher",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:biofuel_generator": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:biofuel_generator",
+      "ports": {
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:biofuel": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:bioreactor": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:bioreactor",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:black_hole_controller": {
+      "properties": {},
+      "blockEntityId": "industrialforegoing:black_hole_controller",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:block_breaker": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:block_breaker",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:block_placer": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:block_placer",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:common_black_hole_tank": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:common_black_hole_tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:common_black_hole_unit": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:common_black_hole_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:conveyor": {
+      "properties": {
+        "facing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ],
+        "type": [
+          "down",
+          "down_fast",
+          "flat",
+          "flat_fast",
+          "up",
+          "up_fast"
+        ],
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:conveyor",
+      "solid": "d"
+    },
+    "industrialforegoing:dissolution_chamber": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:dissolution_chamber",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:dye_mixer": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:dye_mixer",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:enchantment_applicator": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:enchantment_applicator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:enchantment_extractor": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:enchantment_extractor",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:enchantment_factory": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:enchantment_factory",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:enchantment_sorter": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:enchantment_sorter",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:essence": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:ether_gas": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:fermentation_station": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:fermentation_station",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:fermented_ore_meat": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:fluid_collector": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:fluid_collector",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:fluid_extractor": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:fluid_extractor",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:fluid_laser_base": {
+      "properties": {},
+      "blockEntityId": "industrialforegoing:fluid_laser_base",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:fluid_placer": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:fluid_placer",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:fluid_sieving_machine": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:fluid_sieving_machine",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:hydroponic_bed": {
+      "properties": {},
+      "blockEntityId": "industrialforegoing:hydroponic_bed",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:infinity_charger": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:infinity_charger",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:laser_drill": {
+      "properties": {
+        "facing": [
+          "down",
+          "east",
+          "north",
+          "south",
+          "up",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:laser_drill",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:latex_processing_unit": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:latex_processing_unit",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:latex": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:machine_frame_advanced": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "industrialforegoing:machine_frame_pity": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "industrialforegoing:machine_frame_simple": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "industrialforegoing:machine_frame_supreme": {
+      "properties": {},
+      "solid": "dunswe"
+    },
+    "industrialforegoing:marine_fisher": {
+      "properties": {},
+      "blockEntityId": "industrialforegoing:marine_fisher",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:material_stonework_factory": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:material_stonework_factory",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:meat": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:mechanical_dirt": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mechanical_dirt",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mob_crusher": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mob_crusher",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mob_detector": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mob_detector",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mob_duplicator": {
+      "properties": {},
+      "blockEntityId": "industrialforegoing:mob_duplicator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mob_slaughter_factory": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mob_slaughter_factory",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_crimed": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_crimed",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_culinary": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_culinary",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_death": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_death",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_disenchantment": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_disenchantment",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_ender": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_ender",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_explosive": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_explosive",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_frosty": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_frosty",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_furnace": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_furnace",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_halitosis": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_halitosis",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_magma": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_magma",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_meatallurgic": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_meatallurgic",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_netherstar": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_netherstar",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_pink": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_pink",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_potion": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_potion",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_reactor": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_reactor",
+      "ports": {
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_rocket": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_rocket",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:mycelial_slimey": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:mycelial_slimey",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:ore_laser_base": {
+      "properties": {},
+      "blockEntityId": "industrialforegoing:ore_laser_base",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:pink_slime": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:pitiful_generator": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:pitiful_generator",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:pity_black_hole_tank": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:pity_black_hole_tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:pity_black_hole_unit": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:pity_black_hole_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:plant_fertilizer": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:plant_fertilizer",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:plant_gatherer": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:plant_gatherer",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:plant_sower": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:plant_sower",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:potion_brewer": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:potion_brewer",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:raw_ore_meat": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:resourceful_furnace": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:resourceful_furnace",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:sewage_composter": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:sewage_composter",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:sewage": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:sewer": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:sewer",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:simple_black_hole_tank": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:simple_black_hole_tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:simple_black_hole_unit": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:simple_black_hole_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:simulated_hydroponic_bed": {
+      "properties": {},
+      "blockEntityId": "industrialforegoing:simulated_hydroponic_bed",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:sludge_refiner": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:sludge_refiner",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:sludge": {
+      "properties": {
+        "level": [
+          "0",
+          "1",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9"
+        ]
+      },
+      "replaceable": true
+    },
+    "industrialforegoing:spores_recreator": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:spores_recreator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:stasis_chamber": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:stasis_chamber",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:supreme_black_hole_tank": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:supreme_black_hole_tank",
+      "ports": {
+        "fluid": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:supreme_black_hole_unit": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:supreme_black_hole_unit",
+      "ports": {
+        "item": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:transporter": {
+      "properties": {
+        "waterlogged": [
+          "false",
+          "true"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:transporter"
+    },
+    "industrialforegoing:washing_factory": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:washing_factory",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:water_condensator": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:water_condensator",
+      "ports": {
+        "item": "dunswe",
+        "fluid": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    },
+    "industrialforegoing:wither_builder": {
+      "properties": {
+        "subfacing": [
+          "east",
+          "north",
+          "south",
+          "west"
+        ]
+      },
+      "blockEntityId": "industrialforegoing:wither_builder",
+      "ports": {
+        "item": "dunswe",
+        "energy": "dunswe"
+      },
+      "solid": "dunswe"
+    }
+  }
+}
