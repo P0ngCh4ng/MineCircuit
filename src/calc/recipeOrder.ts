@@ -318,6 +318,14 @@ function recipeTable(book: RecipeBook, candidates: readonly ProcessingRecipe[]):
   const version = recipeTableVersion(info.minecraft)
   if (version === null) return `Minecraft ${info.minecraft} の順は調べていない`
   const fileIds = info.ids ?? []
+  // Create Slice & Dice は、種類ごとの一覧を、すべてのレシピの表の並びで作り直す。数は、読んだレシピ（読まない種類が抜ける）と、
+  // ファイルと足したもの（消えたものが残る）の間にある。どちらでも同じ大きさなら、並びが分かる
+  if (info.reindexed !== undefined) {
+    if (book.scriptsChangeRecipes) return 'KubeJS のスクリプトを動かしていないので、レシピの数が分からない'
+    const capacity = hashMapCapacity(book.recipes.length)
+    if (capacity !== hashMapCapacity(info.files + (book.scripts?.added ?? 0) + info.reindexed)) return 'Create Slice & Dice が一覧を作り直すときの、レシピの数が分からない'
+    return { capacity, keys: book.recipes.map((r) => r.id), sameBucket: 'Create Slice & Dice は、すべてのレシピの表の並びで一覧を作り直すので、入れた順が分からない' }
+  }
   // 1.20.1 の KubeJS は、レシピのイベントを受け取るスクリプトがあるときだけ、表を作り直す（RecipeManagerMixin の hasListeners）
   const untouched = version === '1.20.1' && !book.scriptsChangeRecipes && !book.scripts?.recipeHandlers
   // KubeJS がなければ、すべてのレシピのファイルを読む順に1つの表に入れた並び（どの版も）

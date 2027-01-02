@@ -60,6 +60,8 @@ export interface ItemTagFile {
   readonly values: string[]
   /** 必ずなければならない入れ子のタグ（`#` 付き。`required: false` と書いていないもの）。なければ持たない */
   readonly required?: string[]
+  /** 入れ子をたどり終えたあとに足す物（Almost Unified）。このタグを入れ子にしているタグには広がらない */
+  readonly late?: string[]
 }
 
 /** タグの名前（`#` なし）→ タグのファイル */
@@ -181,6 +183,6 @@ export function flattenItemTags(files: Readonly<ItemTagFiles>, complete = false)
   }
 
   const result: Record<string, string[]> = {}
-  for (const tag of Object.keys(files).sort()) result[tag] = resolve(tag).items ?? []
+  for (const tag of Object.keys(files).sort()) result[tag] = [...new Set([...(resolve(tag).items ?? []), ...(files[tag].late ?? [])])]
   return result
 }

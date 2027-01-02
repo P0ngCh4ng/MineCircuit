@@ -2,11 +2,13 @@
 // mods/ の jar を読んだ結果をまとめ、Mod の一覧、namespace の有無、表示名、ブロック状態の定義、設定ファイルを返す。
 // Modpack がないときは、使う側が `Modpack | null` の null を扱う。
 
+import { itemChanges } from './itemChanges'
 import type { ResourceLocation } from '../../domain/resourceLocation'
 import type { AssetReader } from '../assets/assetTypes'
 import { ModpackAssetReader, type AssetLocation } from '../assets/modpackAssetReader'
 import { FileNotFoundError, normalizePath, type FileSource } from '../fileSource'
 import { LANG_CODES, type JarSummary, type JsonValue, type LangCode, type LangTable } from './jarScanner'
+import { unifyRecipes, unifyTags, type UnifyInput } from './almostUnified'
 import { emptyItemData, mergeItemData, type ItemDataFiles } from './itemData'
 import { packLoader } from './loaderJar'
 import { foldersForVersion, type DataFolders } from './dataFolders'
@@ -17,7 +19,7 @@ import type { KubeJsRecipes } from './kubejsRecipes'
 import type { LangPack } from './langPacks'
 import type { ModInfo, ModLoader } from './modMetadata'
 import { MODS_DIR } from './modpackFolder'
-import { asCrafting, BLOCK_TAG_PREFIX, BUILTIN_MODS, DIFFERENCE_PREFIX, differenceItems, isOtherRegistered, mergeRecipes, registeredRecipe, type ConditionConfigs, type ConditionContext, type CraftingIngredient, type DataPackSummary, type OtherRecipe, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
+import { asCrafting, BLOCK_TAG_PREFIX, BUILTIN_MODS, DIFFERENCE_PREFIX, differenceItems, isOtherRegistered, isReadableFile, mergeRecipes, registeredRecipe, SLICE_AND_DICE, SLICE_AND_DICE_CONFIG, sliceAndDiceRecipes, type ConditionConfigs, type ConditionContext, type CraftingIngredient, type DataPackSummary, type OtherRecipe, type ProcessingRecipe, type RecipeBook, type RecipeFileIds, type RecipeOrderInfo } from './recipes'
 import type { LoadedDataPacks } from './dataPacks'
 import { dumpedRecipesOf } from './dumpedRecipes'
 import type { VanillaLoadResult, VanillaStatus } from './vanillaAssets'
@@ -74,7 +76,7 @@ export function baseRecipeSources(
   dataPacks: (Pick<LoadedDataPacks, 'packs' | 'kubejsIndex'> & Partial<Pick<LoadedDataPacks, 'unread' | 'belowMods'>>) | null = null,
   problems: readonly ModpackProblem[] = [],
   startupNamespaces: readonly string[] = [],
-): { recipes: ProcessingRecipe[]; otherRecipes: () => OtherRecipe[] } & TagFileSet {
+): { recipes: ProcessingRecipe[]; otherRecipes: () => OtherRecipe[]; unregistered: () => OtherRecipe[] } & TagFileSet {
   const version = vanilla?.status.version ?? null
   // ゲームの版が読まないフォルダのものは使わない（TP-RECIPE-FOLDER）
   const singular = version === null ? null : isAtLeast121(version)
@@ -92,12 +94,25 @@ export function baseRecipeSources(
   const tags = { itemTags: read((t) => t.itemTags), blockTags: read((t) => t.blockTags), fluidTags: read((t) => t.fluidTags) }
   const conditions = conditionContext(summaries, tags, problems, tagsComplete(summaries, vanilla, dataPacks, problems), startupNamespaces, vanilla?.configs)
   // 同じ ID のファイルは後のものだけを使う。種類が違っても同じ（TP-RECIPE-SOURCES）
-  const files = mergeRecipes<ProcessingRecipe | OtherRecipe>(...sources.map((s) => [...(s?.recipes ?? []), ...(s?.otherRecipes ?? [])]))
+  const files = mergeRecipes<ProcessingRecipe | OtherRecipe>(...sources.map((s) => [...(s?.recipes ?? []), ...(s?.otherRecipes ?? [])])).filter(isReadableFile)
   return {
     recipes: files.flatMap((r) => ('json' in r ? [] : (registeredRecipe(r, conditions) ?? []))),
     otherRecipes: () => files.filter((r): r is OtherRecipe => 'json' in r && isOtherRegistered(r, conditions)),
+    unregistered: () =>
+      files.flatMap((r) => {
+        if ('json' in r) return isOtherRegistered(r, conditions) ? [] : [r]
+        return r.source === undefined || r.wrapper || registeredRecipe(r, conditions) ? [] : [{ id: r.id, type: r.type, json: r.source }]
+      }),
     ...tags,
   }
+}
+
+/** 素材をまとめる Mod の決まりを当てはめる（docs/almost-unified.md）。スクリプトを動かすときは、スクリプトの途中で当てはめる */
+function unified(sources: ReturnType<typeof baseRecipeSources>, unify: UnifyInput | undefined): { readonly recipes: ProcessingRecipe[] } & TagFileSet {
+  if (!unify) return sources
+  const { itemTags, blockTags, replacements } = unifyTags(unify, sources.itemTags, sources.blockTags)
+  const { recipes } = unifyRecipes(unify, replacements, { recipes: sources.recipes, otherRecipes: [], unregistered: sources.unregistered() })
+  return { recipes, itemTags, blockTags, fluidTags: sources.fluidTags }
 }
 
 /** 読めなかった jar がないか */
@@ -341,7 +356,7 @@ export class Modpack {
     langPacks: readonly LangPack[] = [],
     assetPacks: readonly AssetLocation[] = [],
     vanilla: VanillaLoadResult | null = null,
-    kubejs: Pick<KubeJsStartup, 'namespaces' | 'blocks'> | null = null,
+    kubejs: (Pick<KubeJsStartup, 'namespaces' | 'blocks'> & Partial<Pick<KubeJsStartup, 'durability'>>) | null = null,
     machines: Readonly<Record<string, string>> = {},
     kubejsRecipes:
       | (Pick<KubeJsRecipes, 'recipes' | 'scriptsChangeRecipes'> & Partial<TagFileSet> & Partial<Pick<KubeJsRecipes, 'recipeFiles' | 'itemData'>>)
@@ -392,7 +407,7 @@ export class Modpack {
     // スクリプトを動かせていれば、その結果（jar と kubejs/data/ のものにスクリプトを当てはめたもの）を使う
     const used = scripts && scripts.summary.failed === null ? scripts : null
     const startupNamespaces = kubejs?.namespaces ?? []
-    const sources = used ?? baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems, startupNamespaces)
+    const sources = used ?? unified(baseRecipeSources(summaries, vanilla, kubejsRecipes, dataPacks, problems, startupNamespaces), vanilla?.unify)
     const complete = tagsComplete(summaries, vanilla, dataPacks, problems)
     const conditional = used ? registeredAfterScripts(used, summaries, vanilla, dataPacks, problems, startupNamespaces) : sources.recipes
     // 登録にない物を書いたレシピは、ゲームが読めずに捨てる（TP-RECIPE-UNKNOWN-ITEM）。スクリプトが物を置き換えることがあるので、スクリプトのあとに調べる
@@ -401,12 +416,23 @@ export class Modpack {
     const substitutes = itemData.substitutes && Object.assign({}, ...Object.values(itemData.substitutes)) as Record<string, string> | undefined
     // 差の材料は、Forge と NeoForge だけが読む。Fabric は、そのレシピを捨てる
     const readsDifference = packLoader(mods) !== null
-    const recipes = conditional
+    const loaded = conditional
       .filter((r) => readsDifference || !r.tags.some((t) => t.startsWith(DIFFERENCE_PREFIX)))
       .filter((r) => [...r.items, ...r.results.map((x) => x.item)].every(installed))
       .map((r) => withSubstitutes(asCrafting(r), substitutes))
     const blockTags = flattenItemTags(sources.blockTags, complete)
     const itemTags = flattenItemTags(sources.itemTags, complete)
+    const order = recipeOrderInfo(
+      vanilla,
+      summaries,
+      kubejsRecipes?.recipeFiles,
+      (dataPacks?.packs ?? []).map((p) => p.recipeFiles),
+    )
+    // Create Slice & Dice は、スクリプトとタグのあとにレシピを足す。確かめたのは 1.20.1 だけ（TP-RECIPE-SLICE-DICE）
+    const slices = order.minecraft === '1.20.1' && mods.some((m) => m.modId === SLICE_AND_DICE)
+    const added = slices ? sliceAndDiceRecipes(loaded, itemTags, vanilla?.configs?.[SLICE_AND_DICE_CONFIG]) : []
+    const recipes = [...loaded, ...added]
+    const changes = itemChanges(order.minecraft, new Set(mods.map((m) => m.modId)), vanilla?.configs ?? {}, kubejs?.durability ?? [])
     this.worlds = dataPacks?.worlds ?? []
     this.world = dataPacks?.world ?? null
     this.dataPacks = dataPacks?.packs.map((p) => p.id) ?? []
@@ -422,13 +448,10 @@ export class Modpack {
       fluidTags: flattenItemTags(sources.fluidTags, complete),
       blockTags,
       tagOwners: [...new Set([...(base ? ['minecraft'] : []), ...mods.map((m) => m.modId)])].sort(),
-      order: recipeOrderInfo(
-        vanilla,
-        summaries,
-        kubejsRecipes?.recipeFiles,
-        (dataPacks?.packs ?? []).map((p) => p.recipeFiles),
-      ),
+      // まな板のレシピからは、読まない種類（スライサー）のレシピを、多くて 1 つずつ作る
+      order: slices ? { ...order, reindexed: added.length + loaded.filter((r) => r.type === 'farmersdelight:cutting').length } : order,
       itemData,
+      ...(changes ? { itemChanges: changes } : {}),
       ...(scripts ? { scripts: scripts.summary } : {}),
       ...(packSummary ? { dataPacks: packSummary } : {}),
     }

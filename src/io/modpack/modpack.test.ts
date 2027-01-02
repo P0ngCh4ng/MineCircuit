@@ -194,6 +194,32 @@ describe('Modpack', () => {
     expect(itemTags['forge:ores']).toEqual(['kubejs:iron_ore'])
   })
 
+  it('[TP-RECIPE-SLICE-DICE] 1.20.1 に Create Slice & Dice があれば、調理鍋のレシピからミキサーのレシピを作り、設定に従う（#494）', async () => {
+    const recipe = (type: string, id: string) => ({ id, type, items: [], tags: [], duration: 1, results: [], ingredients: [] })
+    const book = (version: string, configs?: Record<string, string>) => {
+      const client = summary('client.jar', {})
+      const pack = new Modpack(
+        [summary('s.jar', { mods: [{ jar: 's.jar', modId: 'sliceanddice', name: 'S', version: '3.6.0' }], recipes: [recipe('farmersdelight:cooking', 'a:x'), recipe('farmersdelight:cutting', 'a:y')].map((r) => ({ ...r, results: [{ item: 'minecraft:stone', count: 1, chance: 1 }] })) })],
+        null,
+        [],
+        [],
+        [],
+        {
+          status: { kind: 'found', version, where: 'Modpack', jarPath: 'c.jar', jaJp: false },
+          assets: { version, source: new MemoryFileSource([]), jarPath: 'c.jar', summary: client, jaJp: {} },
+          ...(configs ? { configs } : {}),
+        },
+      )
+      return pack.recipeBook()
+    }
+    const made = await book('1.20.1')
+    expect(made.recipes.map((r) => r.id)).toEqual(['a:x', 'a:y', 'sliceanddice:cooking/a/x_0'])
+    expect(made.order?.reindexed).toBe(2)
+    expect((await book('1.20.1', { 'config/sliceanddice-common.toml': '[basin_cooking]\nenabled = false' })).recipes).toHaveLength(2)
+    const other = await book('1.18.2')
+    expect([other.recipes.length, other.order?.reindexed]).toEqual([2, undefined])
+  })
+
   it('液体のタグを Minecraft 本体 → jar の順にまとめ、入れ子のタグを平らにする（#284）', async () => {
     const vanilla = summary('client.jar', { fluidTags: { 'minecraft:water': { replace: false, values: ['minecraft:water', 'minecraft:flowing_water'] } } })
     const pack = new Modpack(

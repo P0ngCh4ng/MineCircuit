@@ -103,6 +103,17 @@ describe('gameRecipeOrder', () => {
     expect(gameRecipeOrder(book(info, [a, b], { scriptsChangeRecipes: true }), [a, b]).known).toBe(false)
   })
 
+  it('[TP-RECIPE-ORDER] Create Slice & Dice があれば、すべてのレシピの表の並び。数のはばで大きさが変わるなら分からない', () => {
+    const info: RecipeOrderInfo = { minecraft: '1.20.1', kubejs: true, files: 1500, reindexed: 10 }
+    const many = Array.from({ length: 1000 }, (_, i) => recipe(`x:r${i}`))
+    expect(ids(gameRecipeOrder(book(info, many), [b, a]))).toEqual(ids(gameRecipeOrder(book({ minecraft: '1.20.1', kubejs: false, files: 1000 }), [b, a])))
+    expect(gameRecipeOrder(book(info, many), [a, b]).known).toBe(true)
+    expect(gameRecipeOrder(book({ ...info, files: 1530 }, many), [a, b]).reason).toBe('Create Slice & Dice が一覧を作り直すときの、レシピの数が分からない')
+    const scripts = { files: 1, added: 30, removed: 0, replaced: 0, unsupported: [], errors: [], failed: null }
+    expect(gameRecipeOrder(book(info, many, { scripts }), [a, b]).known).toBe(false)
+    expect(gameRecipeOrder(book(info, many, { scriptsChangeRecipes: true }), [a, b]).reason).toBe('KubeJS のスクリプトを動かしていないので、レシピの数が分からない')
+  })
+
   it('[TP-RECIPE-ORDER] 順が分からなければ名前順にして、理由を付ける', () => {
     const reason = (info: RecipeOrderInfo, list: ProcessingRecipe[], extra: Partial<RecipeBook> = {}) =>
       gameRecipeOrder(book(info, [], extra), list).reason

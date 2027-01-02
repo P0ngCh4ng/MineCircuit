@@ -39,6 +39,8 @@ const POTION_BOTTLES: Readonly<Record<string, BottleType>> = {
   'minecraft:splash_potion': 'splash',
   'minecraft:lingering_potion': 'lingering',
 }
+/** Thirst Was Taken（`thirst`）があるときの、ポンプが水源から吸った水。清潔さ（生データの `Purity`）が付く（TP-WATER-PURITY。#494） */
+export const WORLD_WATER = 'thirst:purity'
 /** 中のフィルターを読む深さの上限 */
 const MAX_DEPTH = 4
 
@@ -76,6 +78,11 @@ function test(stack: NbtCompound | null, fluid: string, variant: string | undefi
   if (emptied === 'none') return BLOCK
   if (emptied === 'unknown') return { pass: true, unknown: `スマートな液体の管のフィルター ${id} から抜く液体が決まらない（Modpack のレシピがない・レシピに液体が書いていない）` }
   if (!emptied.fluids.some((f) => stillFluid(f) === fluid)) return BLOCK
+  if (matchNbt && variant === WORLD_WATER) {
+    // 清潔さのある水と、ない水は別の液体
+    if (!nbtCompound(stack, 'tag')?.value.has('Purity')) return BLOCK
+    return { pass: true, unknown: 'スマートな液体の管のフィルターの水と、吸った水の清潔さ（Thirst Was Taken の Purity）を比べられない' }
+  }
   if (!matchNbt || fluid !== POTION_FLUID) return emptied.assumed ? { pass: true, unknown: `スマートな液体の管のフィルター ${id} の液体を ${emptied.fluids[0]} とした` } : PASS
   // 薬の液体は、区別（薬と瓶の種類）も比べる
   const mine = parsePotionFluidVariant(variant)

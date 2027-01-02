@@ -3,7 +3,7 @@
 
 import type { Blueprint } from '../../domain/blueprint'
 import { addVec3 } from '../../domain/vec3'
-import { SCRIPT_RECIPE_ID_PREFIX, type ProcessingRecipe } from '../../io/modpack/recipes'
+import { SCRIPT_RECIPE_ID_PREFIX, servingOf, type ProcessingRecipe } from '../../io/modpack/recipes'
 import { AssumptionLog } from '../assumptionLog'
 import type { CalcContext, CalcIssue, CalcPlugin, CalcProbe, CalcResult, CalcSummaryItem } from '../calcPlugin'
 import { nbtNumber } from '../nbtValues'
@@ -27,7 +27,6 @@ import {
   readFdConfig,
   readItems,
   servedStack,
-  servingOf,
   SKILLET,
   STORAGE_SLOTS,
   STOVE,

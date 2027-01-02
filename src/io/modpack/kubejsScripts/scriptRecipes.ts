@@ -1,5 +1,6 @@
 // スクリプトのレシピの関数で使う部品（Mod ごとの読み方の script から使う。recipes/<mod>Recipes.ts）。
 
+import { isFluidContainer } from '../recipes/recipeFormat'
 import { isAnyOf, toPlainJson, toScriptItems } from './scriptValues'
 
 /** スクリプトの材料1つ分を、レシピ JSON の材料（ID と `#` 付きのタグの配列）にする */
@@ -24,7 +25,7 @@ export function craftingJsonFromScript(
     // 1つの要素が1マス（`2x minecraft:stick` は2マス、配列はそのどれか）
     const slots: string[][] = []
     for (const v of Array.isArray(inputs) ? inputs : [inputs]) {
-      if (Array.isArray(v)) {
+      if (Array.isArray(v) || isFluidContainer(v)) {
         slots.push(ingredientJson(v))
         continue
       }

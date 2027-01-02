@@ -4,6 +4,7 @@
 // スクリプトを作り物の KubeJS で動かして集める（kubejsScripts/。#145）。
 // ここには Mod の名前を出さない。Mod ごとの読み方は <mod>Recipes.ts に置く。
 
+import type { ItemChanges } from '../itemChanges'
 import { formatSnbt, parseSnbtCompound } from '../../nbt/snbt'
 import type { ScriptRunSummary } from '../kubejsScripts/scriptTypes'
 import type { ItemDataFiles } from '../itemData'
@@ -91,6 +92,8 @@ export interface ProcessingRecipe {
   readonly wrapper?: Readonly<Record<string, unknown>>
   /** 条件に合わないときに、代わりに登録するレシピ（`forge:conditional` の `recipes` の次のもの）。あるものだけが持つ */
   readonly otherwise?: ProcessingRecipe
+  /** レシピの JSON の文字。素材をまとめる Mod（Almost Unified）のある Modpack を読むあいだだけ持つ */
+  readonly source?: string
 }
 
 /** レーザーの基部で出る物の中身（Industrial Foregoing。IF-RECIPE-READ） */
@@ -392,6 +395,8 @@ export interface RecipeBook {
    * Minecraft 本体の jar・jar・データパック（#334）・kubejs/data/ のものを読み込みの順にまとめたもの。Modpack がなければない
    */
   readonly itemData?: ItemDataFiles
+  /** Mod と KubeJS の起動のスクリプトが変えた、物の決まり（io/modpack/itemChanges.ts。#494）。Modpack がなければない */
+  readonly itemChanges?: ItemChanges
   /** 読んだデータパック（ワールドのものと、データパックを足す Mod のもの。TP-RECIPE-DATAPACKS。#334）。Modpack がなければない */
   readonly dataPacks?: DataPackSummary
 }
@@ -429,6 +434,11 @@ export interface RecipeOrderInfo {
   readonly ids?: readonly string[]
   /** 起動のときにたくさんのレシピを足し引きする Mod の ID（RecipeFormat の dumped）。あれば、レシピの数は分からない */
   readonly changedBy?: string
+  /**
+   * レシピを足す Mod（Create Slice & Dice）が、すべてのレシピの表の並びで、種類ごとの一覧を作り直すときの、その Mod が足すレシピの数。
+   * 作り直す Mod がなければない（TP-RECIPE-ORDER。#494）
+   */
+  readonly reindexed?: number
 }
 
 /** jar・データパックにあるレシピのファイルの ID（読まない種類のものも。TP-RECIPE-ORDER）。フォルダの名前ごと */
@@ -674,9 +684,23 @@ export function collectFluidIngredients(value: unknown, fluids: Set<string>, tag
   if (typeof value.tag === 'string') tags.add(value.tag)
 }
 
+/** PneumaticCraft の、液体を入れて持てるタンク */
+const PNEUMATIC_TANKS = ['small', 'medium', 'large', 'huge'].map((size) => `pneumaticcraft:${size}_tank`)
+
+/** 液体の入った入れ物の材料に当てはまる物。その液体のバケツとタンク */
+export const fluidContainers = (fluid: string): string[] => [`${fluid}_bucket`, ...PNEUMATIC_TANKS]
+
+/**
+ * 液体の入った入れ物の材料（PneumaticCraft の `pneumaticcraft:fluid`。TP-RECIPE-INGREDIENTS。#494）か。当てはまる物は、その液体のバケツとタンク。
+ * 液体をタグで書いたものは、当てはまる物が分からないので読まない
+ */
+export function isFluidContainer(value: unknown): value is { fluid: string } {
+  return isObject(value) && value.type === 'pneumaticcraft:fluid' && typeof value.fluid === 'string'
+}
+
 /** 液体の材料か（`amount`・`fluid`・`fluidTag` を持つもの） */
 function isFluidValue(value: unknown): value is Record<string, unknown> {
-  return isObject(value) && ('amount' in value || 'fluid' in value || 'fluidTag' in value)
+  return isObject(value) && !isFluidContainer(value) && ('amount' in value || 'fluid' in value || 'fluidTag' in value)
 }
 
 /**
@@ -795,10 +819,19 @@ export function collectIngredients(value: unknown, items: Set<string>, tags: Set
     else if (value.includes(':')) items.add(value)
     return
   }
+  if (isFluidContainer(value)) {
+    for (const id of fluidContainers(value.fluid)) items.add(id)
+    return
+  }
   // 液体の材料（1.21 は `{ type, tag, amount }`、1.18 は `{ fluid / fluidTag, amount }`）は見ない
   if (!isObject(value) || 'amount' in value || 'fluid' in value || 'fluidTag' in value) return
   if (value.type === 'neoforge:compound') {
     collectIngredients(value.ingredients ?? value.children, items, tags)
+    return
+  }
+  // 中身の入っていない入れ物だけを受け取る材料（1.20.1 の Tinkers' Construct）。中身は見ず、物だけを読む
+  if (value.type === 'tconstruct:no_container' && 'match' in value) {
+    collectIngredients(value.match, items, tags)
     return
   }
   if (DIFFERENCE_TYPES.has(value.type)) {

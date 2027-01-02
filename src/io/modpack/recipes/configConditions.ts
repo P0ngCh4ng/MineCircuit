@@ -2,6 +2,8 @@
 // 条件の種類ごとに、設定ファイルと項目の名前を持つ。項目は true か false だけなので、TOML と JSON のどちらも「名前 と 値」で読む。
 // 設定ファイルや項目がなければ、Mod の初期値が false と分かっているもの（off）は false。ほかは決められないとして null を返す（レシピは登録するとみなす）。
 
+import { SLICE_AND_DICE, SLICE_AND_DICE_CONFIG } from './sliceAndDiceRecipes'
+
 interface ConfigCondition {
   /** 設定ファイル（Modpack のフォルダからのパス） */
   readonly path: string
@@ -42,6 +44,8 @@ const QUARK_FLAGS: Readonly<Record<string, string>> = {
   charcoal_to_dye: 'charcoal_to_black_dye',
   smelt_ore_blocks: 'smelt_raw_ore_blocks',
   repeater_and_torches: 'repeater',
+  better_stone_tools: 'better_stone_tool_crafting',
+  chest_reversion: 'reverting_wooden_chests',
 }
 
 /** 設定の項目の名前を、条件の名前の書き方にする（`"Enable Charcoal Block"` → `charcoal_block`） */
@@ -62,7 +66,7 @@ function tomlFlags(text: string): { section: string; key: string; on: boolean }[
  * Quark の `quark:flag`。名前は、機能の項目（`[building]` の `"Variant Chests"`）か、その中の細かい項目（`[building.compressed_blocks]` の `"Enable Charcoal Block"`）。
  * 分類（`[categories]`）・機能・細かい項目の全部が true なら使う。oddities の分類は、別の Mod（Quark Oddities）が入っているときだけ
  */
-function quarkFlag(text: string, flag: string, mods: ReadonlySet<string>): boolean | null {
+export function quarkFlag(text: string, flag: string, mods: ReadonlySet<string>): boolean | null {
   const entries = tomlFlags(text)
   const wanted = QUARK_FLAGS[flag] ?? flag
   const enabled = (section: string, name: string) => entries.find((e) => e.section === section && flagName(e.key) === name)?.on ?? true
@@ -91,9 +95,10 @@ const NESTED_CONDITIONS: Readonly<Record<string, { readonly path: string; readon
   'create_connected:feature_enabled': { path: 'config/create_connected-common.toml', read: (text, raw) => connectedFeature(text, String(raw.feature)) },
 }
 
-/** 条件を決めるために読む設定ファイル。入っている Mod のものだけ（条件の種類の namespace が Mod の ID） */
+/** 条件と、起動のときに作るレシピを決めるために読む設定ファイル。入っている Mod のものだけ（条件の種類の namespace が Mod の ID） */
 export function conditionConfigPaths(mods: ReadonlySet<string>): string[] {
-  return Object.entries({ ...CONFIG_CONDITIONS, ...NESTED_CONDITIONS }).flatMap(([type, c]) => (mods.has(type.slice(0, type.indexOf(':'))) ? [c.path] : []))
+  const made = mods.has(SLICE_AND_DICE) ? [SLICE_AND_DICE_CONFIG] : []
+  return Object.entries({ ...CONFIG_CONDITIONS, ...NESTED_CONDITIONS }).flatMap(([type, c]) => (mods.has(type.slice(0, type.indexOf(':'))) ? [c.path] : [])).concat(made)
 }
 
 /** 設定ファイルのパス → 中身 */

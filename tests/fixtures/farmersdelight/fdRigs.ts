@@ -3,9 +3,9 @@ import { directionVector, DIRECTIONS, type Direction } from '../../../src/domain
 import { nbt, type NbtTag, type RawNbt } from '../../../src/domain/nbt'
 import { addVec3, type Vec3 } from '../../../src/domain/vec3'
 import type { CalcModpack } from '../../../src/calc/calcPlugin'
-import { boardRecipes, potRecipes, readFdConfig, servedStack, servingOf } from '../../../src/calc/farmersdelight/fdBlocks'
+import { boardRecipes, potRecipes, readFdConfig, servedStack } from '../../../src/calc/farmersdelight/fdBlocks'
 import type { RecipeOrder } from '../../../src/calc/recipeOrder'
-import { readRecipe, type CraftingIngredient, type ProcessingRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
+import { readRecipe, servingOf, type CraftingIngredient, type ProcessingRecipe, type RecipeBook } from '../../../src/io/modpack/recipes'
 import { blueprintFixture, type BlueprintFixture } from '../blueprintFixture'
 
 /** 置いてから、生データを写す tick */

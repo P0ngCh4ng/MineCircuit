@@ -9,7 +9,8 @@
 
 import type { AssetLocation } from '../assets/modpackAssetReader'
 import { FileNotFoundError, isDirectoryEntry, type FileSource, type FileStat } from '../fileSource'
-import { isWantedJarEntry, scanJarContent, type JarContent, type JarSummary } from './jarScanner'
+import { ALMOST_UNIFIED, ALMOST_UNIFIED_DIR, unifyConfigOf, type UnifyConfigFiles } from './almostUnified'
+import { isWantedJarEntry, parseLenientJson, scanJarContent, type JarContent, type JarSummary } from './jarScanner'
 import { readMachineAppearances } from './customMachinery'
 import { KUBEJS_STARTUP_DIR, readKubeJsStartup, type KubeJsStartup } from './kubejs'
 import {
@@ -235,6 +236,8 @@ export class ModpackLoader {
   private readonly gameFolders: readonly GameFolder[]
   private readonly scripts: ScriptRunner | null
   private readonly world: string | null
+  /** レシピの JSON の文字も残すか（Almost Unified のある Modpack だけ） */
+  private keepRecipeSource = false
 
   constructor(source: FileSource, options: ModpackLoaderOptions = {}) {
     this.source = source
@@ -253,6 +256,7 @@ export class ModpackLoader {
    */
   async load(): Promise<Modpack> {
     const jars = (await this.source.list(MODS_DIR)).filter(isJar).sort()
+    this.keepRecipeSource = jars.some((j) => /almost[-_ ]?unified/i.test(j)) || (await this.source.list('config').catch((): string[] => [])).includes(`${ALMOST_UNIFIED}/`)
     const packLocations = await findLangPacks(this.source)
     // 最後の 1 は Minecraft 本体
     const total = jars.length + packLocations.length + 1
@@ -294,7 +298,7 @@ export class ModpackLoader {
     this.throwIfAborted()
     const kubejs = await readKubeJsStartup(this.source)
     for (const message of kubejs.problems) problems.push({ jar: KUBEJS_STARTUP_DIR, message })
-    const kubejsRecipes = await readKubeJsRecipes(this.source)
+    const kubejsRecipes = await readKubeJsRecipes(this.source, this.keepRecipeSource)
     for (const message of kubejsRecipes.problems) problems.push({ jar: KUBEJS_DATA_DIR, message })
     const machines = await readMachineAppearances(this.source)
     for (const message of machines.problems) problems.push({ jar: 'Custom Machinery の機械', message })
@@ -307,13 +311,19 @@ export class ModpackLoader {
     // 読めない jar があっても、ほかの jar で登録にあると分かる物からは作る
     const known = scriptRegistryOf(summaries, withLoader.assets?.summary ?? null, kubejs)
     const runtime = runtimeRecipes({ modVersions: modVersionsOf(summaries), items: new Set([...known.items, ...known.blocks]) })
-    const base: VanillaLoadResult = { ...withLoader, ...(runtime.recipes.length > 0 ? { runtime } : {}), configs: await this.conditionConfigs(summaries) }
+    const registry = summaries.length === jars.length ? known : null
+    const unify = await this.unifyConfig(summaries, problems)
+    const base: VanillaLoadResult = {
+      ...withLoader,
+      ...(runtime.recipes.length > 0 ? { runtime } : {}),
+      configs: await this.conditionConfigs(summaries),
+      ...(unify ? { unify: { ...unify, registry } } : {}),
+    }
 
     this.throwIfAborted()
     const dataPacks = await this.loadDataPacks(summaries, base, problems)
 
     this.throwIfAborted()
-    const registry = summaries.length === jars.length ? known : null
     const scripts = await this.runScripts(summaries, base, kubejsRecipes, dataPacks, registry, kubejs.namespaces, problems, () =>
       this.onProgress?.({ done: total - 1, total, fromCache, current: 'KubeJS のスクリプト' }),
     )
@@ -426,11 +436,27 @@ export class ModpackLoader {
     return configs
   }
 
+  /** 素材をまとめる Mod（Almost Unified）の設定を読む。入っていないか、読めなければ null */
+  private async unifyConfig(summaries: readonly JarSummary[], problems: ModpackProblem[]): Promise<UnifyConfigFiles | null> {
+    const mod = summaries.flatMap((s) => s.mods).find((m) => m.modId === ALMOST_UNIFIED)
+    if (!mod) return null
+    const read = async (name: string): Promise<unknown> => {
+      try {
+        return parseLenientJson(new TextDecoder('utf-8').decode(await this.source.read(`${ALMOST_UNIFIED_DIR}/${name}.json`)))
+      } catch {
+        return null
+      }
+    }
+    const { config, reason } = unifyConfigOf(mod, await read('unify'), await read('duplicates'))
+    if (reason !== null) problems.push({ jar: ALMOST_UNIFIED_DIR, message: reason })
+    return config
+  }
+
   /** データパック1つを読む。データパックとして使われないものなら理由 */
   private async loadDataPack(location: DataPackLocation): Promise<LoadedDataPack | string> {
     const { id, path, zip } = location
     if (!zip) {
-      const data = await readDataFolder(this.source, path)
+      const data = await readDataFolder(this.source, path, this.keepRecipeSource)
       return { id, path, zip, ...data }
     }
     // zip は jar と同じく開いて保存する。保存の鍵はパスで jar と分ける
@@ -488,6 +514,7 @@ export class ModpackLoader {
       loader: modLoaderOf(summaries, 'kubejs'),
       modVersions: modVersionsOf(summaries),
       registry,
+      ...(vanilla?.unify ? { unify: vanilla.unify, unregistered: base.unregistered() } : {}),
     })
   }
 
@@ -648,10 +675,12 @@ export class ModpackLoader {
     source: FileSource = this.source,
   ): Promise<{ summary: JarSummary; cached: boolean }> {
     const stat = source.stat ? await source.stat(path) : null
+    // JSON の文字も残す読み方は、別に保存する
+    const cacheName = this.keepRecipeSource ? `${jar}|source` : jar
 
     // 大きさと更新時刻が分かれば、中身を読む前に保存した結果を探す
     if (stat && this.cache) {
-      const hit = await this.cache.get(jarCacheKey(jar, stat, null))
+      const hit = await this.cache.get(jarCacheKey(cacheName, stat, null))
       if (hit) return { summary: hit, cached: true }
     }
 
@@ -659,11 +688,11 @@ export class ModpackLoader {
     let content: JarContent | null = stat ? await this.readPartially(source, path, stat.size) : null
     let key: string | null
     if (content) {
-      key = this.cache ? jarCacheKey(jar, stat, null) : null
+      key = this.cache ? jarCacheKey(cacheName, stat, null) : null
     } else {
       const bytes = new Uint8Array(await source.read(path))
       this.throwIfAborted()
-      key = this.cache ? jarCacheKey(jar, stat, bytes) : null
+      key = this.cache ? jarCacheKey(cacheName, stat, bytes) : null
       if (key !== null && !stat && this.cache) {
         const hit = await this.cache.get(key)
         if (hit) return { summary: hit, cached: true }
@@ -671,7 +700,7 @@ export class ModpackLoader {
       content = { kind: 'zip', bytes }
     }
 
-    const scanned = await this.scan(jar, content)
+    const scanned = await this.scan(jar, this.keepRecipeSource ? { ...content, keepRecipeSource: true } : content)
     const summary = langOnly ? { ...scanned, mods: [], namespaces: [], blockStates: {} } : scanned
     if (key !== null && this.cache) {
       try {

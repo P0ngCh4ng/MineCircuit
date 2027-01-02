@@ -68,6 +68,31 @@ function applies(filter: NbtCompound, item: string | FilterItem, facts: Attribut
 const v1 = (e: NbtCompound, item: string | FilterItem, facts?: AttributeFacts) => applies(legacy([e]), item, facts)
 const v6 = (e: NbtCompound, item: string | FilterItem, facts?: AttributeFacts) => applies(modern([e]), item, facts)
 
+describe('属性フィルター：Mod とスクリプトが変えた物（#494）', () => {
+  const facts: AttributeFacts = {
+    ...FACTS,
+    recipes: {
+      ...BOOK,
+      order: { minecraft: '1.20.1', kubejs: true, files: null },
+      itemData: { enchantments: {}, dataMaps: {} },
+      itemChanges: { compost: { 'minecraft:hanging_roots': null, 'minecraft:rotten_flesh': 0.3 }, durability: ['minecraft:iron_axe'] },
+    },
+  }
+
+  it('[TP-COMPOSTER-MODS] 1.20.1 は data map がなく、本体の表と Mod の変えた物で決まる', () => {
+    const compostable = (item: string) => v6(entry('create:compostable'), item, facts)
+    expect(['hanging_roots', 'rotten_flesh', 'wheat_seeds', 'stone'].map((n) => compostable(`minecraft:${n}`))).toEqual([false, true, true, false])
+    expect(compostable('mod:x')).toBeNull()
+  })
+
+  it('[TP-ITEM-DURABILITY] 最大の耐久が変わったかもしれない物は、傷んでいるかだけが分かる', () => {
+    const axe = neu('minecraft:iron_axe', { 'minecraft:damage': nbt.int(5) })
+    expect(v6(entry('create:damaged'), axe, facts)).toBe(true)
+    expect(v6(entry('create:badly_damaged'), axe, facts)).toBeNull()
+    expect(v6(entry('create:badly_damaged'), neu('minecraft:iron_axe'), facts)).toBe(false)
+  })
+})
+
 describe('属性フィルター：本体の物の性質（#323）', () => {
   it('[TP-FILTER-ATTRIBUTE] 置ける・食べられる・最大の数・装備・何もしない・液体の入れ物は、本体の物なら物の ID で決まる', () => {
     expect(v1(trait('PLACEABLE'), 'minecraft:stone')).toBe(true)

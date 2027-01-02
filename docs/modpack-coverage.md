@@ -98,8 +98,9 @@ Desolate Planet 1.8.6.0（Forge 47.4.20、Mod 151 個）を、`support.mjs` で�
 
 | 比べたもの | 初めの違い | 直したあとの違い |
 | --- | --- | --- |
-| タグ | 261 個 | 38 個 |
-| レシピの中身（22,233 個） | 6,640 個 | 1,277 個 |
+| タグ | 261 個 | 18 個 |
+| レシピの中身（22,274 個） | 6,640 個 | 92 個 |
+| Create の規則の試験台（137 個。物の行き先 683 か所） | 14 か所 | 2 か所 |
 
 直したアプリの誤り：
 
@@ -108,18 +109,37 @@ Desolate Planet 1.8.6.0（Forge 47.4.20、Mod 151 個）を、`support.mjs` で�
 - `.weakNBT()` の材料の `itemIds` を読めずにエラーになり、ほかのスクリプトの変更が全部消えていた（`TP-KJS-ITEMS`・`TP-KJS-ERRORS`）。
 - Quark・Create: Connected・Thermal・CoFH Core・Mantle・PneumaticCraft の条件を読んでいなかった（`TP-RECIPE-CONDITIONS`）。
 - 差の材料と、namespace のないレシピの種類を読んでいなかった（`TP-RECIPE-INGREDIENTS`）。
+- Almost Unified（同じ素材の物を 1 つの Mod の物にまとめる Mod）の決まりを読んでいなかった。レシピ 1,000 個あまりと、タグ 20 個の違いの理由だった（[almost-unified.md](almost-unified.md)）。
+- 中身のないファイル（`{}`）でレシピを消すデータパックを、読んでいなかった（`TP-RECIPE-SOURCES`）。
+- スクリプトの `event.recipes.kubejs.shaped(…)`・`.shapeless(…)` を読んでいなかった（`TP-KJS-RECIPE-CALLS`）。
+- PneumaticCraft の、液体の入った入れ物の材料を捨てて、残りの材料だけのレシピにしていた（`TP-RECIPE-INGREDIENTS`）。
+- スクリプトの JSON で、Create のできる物を文字で書いたものを読んでいなかった（`TP-KJS-RECIPE-CALLS`）。
+- Create Slice & Dice が、調理のレシピから作るミキサーのレシピ 43 個を作っていなかった（`TP-RECIPE-SLICE-DICE`）。この Mod があると、レシピを探す順も変わる（`TP-RECIPE-ORDER`）。プレス機の 5 か所の違いの理由だった。
+- Mod が変える堆肥の決まり（`TP-COMPOSTER-MODS`）、水の清潔さ（`TP-WATER-PURITY`）、KubeJS が変える道具の耐久（`TP-ITEM-DURABILITY`）を見ていなかった。7 か所の違いの理由だった。
 
 直した道具の誤り：
 
 - Mod の名前を持たない jar（部品の jar）をサーバーに写していなかった。
 - `stop` のあとに終わらないサーバーを待ち続けていた。今は 90 秒で終わらせる（`serverEnd.mjs`）。
+- ID の中に「/」がある物を、2 つの物に分けていた。
+- KubeJS と Mantle の作業台の種類の中身を、書き出していなかった。
 - 種類を読むとエラーになるレシピ（Create Mechanical Extruder）で、書き出しが止まっていた。今は飛ばして、数を出す。
 
-残りの違い：
+残りの違い（92 個）：
 
-- Almost Unified（同じ素材の物を 1 つにまとめる Mod）が、起動のときにタグとレシピを変える。アプリはまだ読まない。残りの違いの多くはこれが理由の見込み。
-- Tinkers' Construct 3（1.20.1）の溶かすレシピ。アプリは 1.18.2 の Hephaestus の書き方だけを読む。
-- Mod のコードが起動のときに作るレシピ（Immersive Weathering の葉の山など）。
+| レシピ | 数 | 理由 |
+| --- | --- | --- |
+| Immersive Weathering の葉の山 | 78 | Mod のコードが起動のときに作る |
+| Ex Deorum の鉱石 | 7 | できる物をタグで書く独自の種類（`exdeorum:tag_result`） |
+| Sophisticated Storage | 4 | 独自の材料 |
+| PneumaticCraft の速度アップグレード | 2 | 液体の入った入れ物の材料で、液体をタグで書いたもの |
+| Immersive Weathering の樹皮のタグを使うもの | 1 | Mod のコードがタグに物を足す |
+
+試験台の残りの違い 2 か所（`recipe-1-basin-crafting`・`recipe-2-basin-water`）は、計算の決まりによる。ベイスンに足りない材料があっても、計算はあるとみなす（`TP-BASIN-SUPPLIED`）。この Modpack には、雪玉とバケツで粉雪入りバケツを作るレシピがあり、計算はそれを選ぶ。
+
+タグの残りの違い 18 個は、Mod のコードと startup のスクリプトが足すもの（Cold Sweat、Tinkers' Construct の液体など）。
+
+Tinkers' Construct 3（1.20.1）の溶かすレシピは、この比較に入れていない。アプリは 1.18.2 の Hephaestus の書き方だけを読む。
 
 ## まだしていないこと
 

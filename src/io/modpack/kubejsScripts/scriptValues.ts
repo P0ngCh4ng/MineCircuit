@@ -1,7 +1,7 @@
 // スクリプトの中の物の書き方（`"3x minecraft:stone"`、`Item.of(…).withChance(…)` など）を、レシピのデータに直す。
 // docs/create-throughput.md「KubeJS のスクリプトのレシピ」。
 
-import { resultNbt, wholeAmount, type CraftingIngredient, type FluidIngredient, type RecipeResult } from '../recipes/recipeFormat'
+import { fluidContainers, isFluidContainer, resultNbt, wholeAmount, type CraftingIngredient, type FluidIngredient, type RecipeResult } from '../recipes/recipeFormat'
 import { isSvalInternalName } from './svalNames'
 
 /** KubeJS 2101 の `.withChance(…)` のエラー（`ItemStackKJS.withChance` の文を短くしたもの） */
@@ -197,6 +197,7 @@ export function toScriptItems(value: unknown): ScriptItem[] {
     const item = parseItemString(value)
     return item ? [item] : []
   }
+  if (isFluidContainer(value)) return fluidContainers(value.fluid).map((id) => new ScriptItem(id))
   // `item` のない `amount` は液体（1.21 の `{ id, amount }`・`{ tag, amount }`）
   if (!isObject(value) || 'fluid' in value || 'fluidTag' in value || ('amount' in value && typeof value.item !== 'string')) return []
   const count = positiveInt(value.count) ?? positiveInt(value.amount) ?? 1
@@ -271,7 +272,7 @@ export function toIngredientList(value: unknown, splitCounts = true): CraftingIn
 /** 液体の1つの値（`Fluid.of(…)`・`{ fluid }`・`{ fluidTag }`）の ID とタグ。液体でなければ null */
 function fluidOf(v: unknown): FluidIngredient | null {
   if (v instanceof ScriptFluid) return { fluids: [withNamespace(v.id)], fluidTags: [] }
-  if (!isObject(v)) return null
+  if (!isObject(v) || isFluidContainer(v)) return null
   const fluids = typeof v.fluid === 'string' ? [withNamespace(v.fluid)] : []
   const fluidTags = typeof v.fluidTag === 'string' ? [withNamespace(v.fluidTag)] : []
   if (fluids.length + fluidTags.length === 0) return null

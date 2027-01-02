@@ -33,6 +33,8 @@ import {
 
 export * from './recipeFormat'
 export { conditionConfigPaths, type ConditionConfigs } from './configConditions'
+export { servingOf } from './farmersDelightRecipes'
+export { SLICE_AND_DICE, SLICE_AND_DICE_CONFIG, sliceAndDiceRecipes } from './sliceAndDiceRecipes'
 export { BUILTIN_MODS, registeredRecipe, type ConditionContext } from './recipeConditions'
 
 /** 読むレシピの Mod ごとの読み方。namespace が重ならないようにする */
@@ -129,21 +131,34 @@ export function isKnownRecipeType(typeId: string): boolean {
 
 /**
  * レシピ JSON を読む。表にない種類か、読めなければ null。
- * id は `namespace:path`
+ * id は `namespace:path`。keepSource なら、JSON の文字も持つ
  */
-export function readRecipe(id: string, data: unknown): ProcessingRecipe | null {
+export function readRecipe(id: string, data: unknown, keepSource = false): ProcessingRecipe | null {
   if (!isObject(data) || typeof data.type !== 'string') return null
-  if (data.type === CONDITIONAL) return readConditional(id, data)
+  if (data.type === CONDITIONAL) return readConditional(id, data, keepSource)
   const found = isUncraftable(data) ? null : lookup(data.type)
   const recipe = found ? withGroup(found.format.read(id, found.type, data), data) : null
   const conditions = readConditions(data)
-  return recipe && conditions ? { ...recipe, conditions } : recipe
+  return recipe && { ...recipe, ...(conditions ? { conditions } : {}), ...(keepSource ? { source: JSON.stringify(data) } : {}) }
 }
 
 /** 表にない種類のレシピ JSON を、読まずに JSON のまま持つ形にする。表にある種類か、種類が書いていなければ null */
 export function otherRecipe(id: string, data: unknown): OtherRecipe | null {
   if (!isObject(data) || typeof data.type !== 'string' || data.type === CONDITIONAL || (isKnownRecipeType(data.type) && !isUncraftable(data))) return null
   return { id, type: data.type, json: JSON.stringify(data) }
+}
+
+/** 種類の書いていないファイル（`{}` など）か、読めないファイル（TP-RECIPE-SOURCES）。ゲームは、優先度の低い同じ ID のファイルを使わない */
+const UNREADABLE = ''
+
+/** 読めないレシピのファイルの代わり。同じ ID の、優先度の低いファイルを隠す。隠したあとに捨てる（isReadableFile） */
+export function unreadableRecipe(id: string): OtherRecipe {
+  return { id, type: UNREADABLE, json: '{}' }
+}
+
+/** 読めないファイルの代わり（unreadableRecipe）でないか */
+export function isReadableFile(recipe: { readonly type: string }): boolean {
+  return recipe.type !== UNREADABLE
 }
 
 /** 表にない種類のレシピを、ローダーが登録するか（TP-RECIPE-CONDITIONS） */
@@ -156,11 +171,11 @@ export function isOtherRegistered(recipe: OtherRecipe, ctx: ConditionContext): b
 const CONDITIONAL = 'forge:conditional'
 
 /** `forge:conditional` を読む。条件は `recipes` の項目ごとに書いてある。包みにも条件があれば、両方に合うときだけ使う。読めないレシピは飛ばす */
-function readConditional(id: string, data: Record<string, unknown>): ProcessingRecipe | null {
+function readConditional(id: string, data: Record<string, unknown>, keepSource: boolean): ProcessingRecipe | null {
   const entries = Array.isArray(data.recipes) ? data.recipes.filter(isObject) : []
   const outer = readConditions(data)
   return entries.reduceRight<ProcessingRecipe | null>((otherwise, entry) => {
-    const recipe = readRecipe(id, entry.recipe)
+    const recipe = readRecipe(id, entry.recipe, keepSource)
     if (!recipe) return otherwise
     const conditions = bothConditions(outer, readConditions(entry))
     return { ...recipe, wrapper: outer ?? {}, ...(conditions ? { conditions } : {}), ...(otherwise ? { otherwise } : {}) }

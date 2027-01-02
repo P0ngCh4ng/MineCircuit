@@ -1,6 +1,7 @@
 // KubeJS のスクリプトを動かして、レシピとタグを集めるときの入れ物（docs/design.md「KubeJS のスクリプトを動かす」）。
 // Worker とやりとりするので、どれもただのデータだけにする。
 
+import type { UnifyInput } from '../almostUnified'
 import type { ItemTagFiles } from '../itemTags'
 import type { ModLoader } from '../modMetadata'
 import type { OtherRecipe, ProcessingRecipe } from '../recipes'
@@ -52,6 +53,10 @@ export interface ScriptRunInput {
    * （どの ID も除かずに、分からないものとして数える）
    */
   readonly registry?: ScriptRegistry | null
+  /** タグのイベントのあと、レシピのイベントの前に素材をまとめる設定（Almost Unified。docs/almost-unified.md）。省略は、まとめない */
+  readonly unify?: UnifyInput
+  /** 条件に合わずに登録しないレシピ。まとめるときに、重なりを比べる相手になる。省略は空と同じ */
+  readonly unregistered?: readonly OtherRecipe[]
 }
 
 /**

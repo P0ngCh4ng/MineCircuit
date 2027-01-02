@@ -11,7 +11,7 @@ import { emptyItemData, itemDataFileOf, readItemDataFile, type ItemDataFiles } f
 import { DataFolderCollector, type DataFolders } from './dataFolders'
 import { readItemTagFile, tagFileOf, type TagFileSet } from './itemTags'
 import type { ModInfo } from './modMetadata'
-import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, otherRecipe, readRecipe, type OtherRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
+import { RECIPE_PATH, addRecipeFileId, emptyRecipeFileIds, otherRecipe, unreadableRecipe, readRecipe, type OtherRecipe, type ProcessingRecipe, type RecipeFileIds } from './recipes'
 
 /** ワールドのフォルダ */
 export const SAVES_DIR = 'saves'
@@ -65,7 +65,7 @@ export interface DataFolderContent extends TagFileSet {
 }
 
 /** root/data/ のレシピ（読み方の表にある種類）とタグ（アイテム・ブロック・液体）、物のデータ（エンチャント・data map）を読む */
-export async function readDataFolder(source: FileSource, root: string): Promise<DataFolderContent> {
+export async function readDataFolder(source: FileSource, root: string, keepRecipeSource = false): Promise<DataFolderContent> {
   const collector = new DataFolderCollector()
   const recipeFiles = emptyRecipeFileIds()
   const itemData = emptyItemData()
@@ -88,14 +88,20 @@ export async function readDataFolder(source: FileSource, root: string): Promise<
       }
       const m = RECIPE_PATH.exec(relative)
       if (!m) return
-      const data = parseLenientJson(decoder.decode(await source.read(path)))
+      const id = `${m[1]}:${m[2]}`
+      let data: unknown
+      try {
+        data = parseLenientJson(decoder.decode(await source.read(path)))
+      } catch (e) {
+        // 読めないファイルも、優先度の低い同じ ID のレシピを隠す（TP-RECIPE-SOURCES）
+        collector.addOther(relative, unreadableRecipe(id))
+        throw e
+      }
       // 読めたファイルは、読まない種類のものも数える（TP-RECIPE-ORDER。読めないファイルはゲームも読まない）
       addRecipeFileId(recipeFiles, relative)
-      const id = `${m[1]}:${m[2]}`
-      const recipe = readRecipe(id, data)
-      const other = recipe ? null : otherRecipe(id, data)
+      const recipe = readRecipe(id, data, keepRecipeSource)
       if (recipe) collector.addRecipe(relative, recipe)
-      else if (other) collector.addOther(relative, other)
+      else collector.addOther(relative, otherRecipe(id, data) ?? unreadableRecipe(id))
     },
     problems,
   )
