@@ -12,7 +12,7 @@ import type { Provenance } from '../provenance'
 import { gtBlockOf, voltageOf, type GtBlock } from './gtBlocks'
 import { batteryOf, readFluids, readStacks } from './gtItems'
 import { cableNode, neighbor, posKey, COLD, type CableNode } from './gtNet'
-import { fuelOf, overclock, pickRecipe, type Fuel, type GtRecipe } from './gtRecipes'
+import { fuelOf, overclock, pickRecipe, tiedOutput, type Fuel, type GtRecipe } from './gtRecipes'
 import { Buffer, Converter, Creative, Device, Generator, GtWorld, Machine } from './gtSim'
 
 /** 仮の入出力で決めた、機械の使う電気（EU/t） */
@@ -106,6 +106,11 @@ function savedRecipe(logic: RawNbt | null, book: RecipeBook | null): GtRecipe | 
 
 const IDLE: Job = { recipe: null, problem: null, empty: true, source: 'blueprint', others: 0 }
 
+function noteTied(block: Extract<GtBlock, { kind: 'machine' }>, recipe: GtRecipe, pos: Vec3, log: AssumptionLog): void {
+  const tied = tiedOutput(block.name, block.tier, recipe)
+  if (tied) log.add(`この段の粉砕機は、できる物の一部だけを出す。量の同じ ${tied} が代わりに出ることがある。どちらが出るかは、ゲームの起動ごとに変わりうる`, pos)
+}
+
 function jobOf(block: Extract<GtBlock, { kind: 'machine' }>, pos: Vec3, data: RawNbt | null, { book, loads, log }: GtContext): Job {
   const load = loads.get(posKey(pos))
   if (load !== undefined) {
@@ -122,6 +127,7 @@ function jobOf(block: Extract<GtBlock, { kind: 'machine' }>, pos: Vec3, data: Ra
     const recipe = savedRecipe(logic, book)
     if (recipe) {
       log.add(FED)
+      noteTied(block, recipe, pos, log)
       return { ...IDLE, empty: false, recipe }
     }
   }
@@ -139,6 +145,7 @@ function jobOf(block: Extract<GtBlock, { kind: 'machine' }>, pos: Vec3, data: Ra
   if ('problem' in picked) return { ...IDLE, empty: false, problem: picked.problem }
   log.add(FED)
   if (picked.others > 0) log.add(`中の物に合うレシピが ${picked.others + 1} 個あり、ゲームがどれを使うか分からない。${picked.found.id} とみなした`, pos)
+  noteTied(block, picked.found, pos, log)
   return { ...IDLE, empty: false, source: 'modpack', recipe: picked.found, others: picked.others }
 }
 

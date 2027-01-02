@@ -3,7 +3,7 @@ import { AssumptionLog } from '../../src/calc/assumptionLog'
 import { MACHINES } from '../../src/calc/gregtech/gtBlocks'
 import { setUpGt, type GtDevice } from '../../src/calc/gregtech/gtEvaluate'
 import { fluidInTag, itemInTag, readFluids, readStacks, stackSize } from '../../src/calc/gregtech/gtItems'
-import { limitOutputs, pickRecipe } from '../../src/calc/gregtech/gtRecipes'
+import { limitOutputs, tiedOutput, pickRecipe } from '../../src/calc/gregtech/gtRecipes'
 import { Buffer, Generator, Machine } from '../../src/calc/gregtech/gtSim'
 import { nbtCompound } from '../../src/calc/nbtValues'
 import type { Vec3 } from '../../src/domain/vec3'
@@ -135,6 +135,8 @@ export function gregtechChecks(r: GtRig, book: RecipeBook, snapshots: readonly n
     if (!unsure) for (const c of cells) checks.push({ name: `${tick} tick の${c.name}`, terms: [{ k: 1, pos: c.pos, path: c.path }], to: at, change: c.gone() ? 0 : c.read(), within: 0 })
     for (const d of devices) {
       if (!(d.device instanceof Machine) || !d.job?.recipe || d.block.kind !== 'machine') continue
+      // 量の同じ物のどちらが出るかは、ゲームの起動ごとに変わりうる
+      if (tiedOutput(d.block.name, d.block.tier, d.job.recipe)) continue
       const made = limitOutputs(d.block.name, d.block.tier, d.job.recipe.outputs)
       for (const item of new Set(made.map((o) => o.item))) {
         const same = made.filter((o) => o.item === item)

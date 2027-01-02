@@ -108,6 +108,16 @@ export function limitOutputs(name: string, tier: number, outputs: readonly Tiere
   return [...sure, ...outputs.filter((o) => o.chance !== undefined)].slice(0, limit)
 }
 
+/** 粉の大きさと個数。分解のレシピでは、これが同じなら材料の量も同じ */
+const amountOf = ({ item, count }: TieredOutput): string => `${/:(tiny|small)_/.exec(item)?.[1]} ${count}`
+
+/** 出口の上限で出ない物のうち、出る物と量が同じもの。分解のレシピでは、どちらが出るかがゲームの起動ごとに変わりうる（GT-MACERATOR） */
+export function tiedOutput(name: string, tier: number, { id, outputs }: Pick<GtRecipe, 'id' | 'outputs'>): string | null {
+  if (!id.startsWith('gtceu:macerator/macerate_')) return null
+  const kept = limitOutputs(name, tier, outputs)
+  return outputs.find((o) => !kept.includes(o) && o.chance === undefined && amountOf(o) === amountOf(kept.at(-1)!))?.item ?? null
+}
+
 /** 機械の中の物で動くレシピ。last は、前に動いたレシピの ID（GT-RECIPE-PICK） */
 export function pickRecipe(book: RecipeBook, name: string, spec: MachineSpec, tier: number, c: Contents, last: string | null): Picked {
   const candidates = book.recipes.flatMap((r) => {

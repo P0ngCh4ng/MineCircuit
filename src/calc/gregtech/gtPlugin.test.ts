@@ -155,6 +155,23 @@ describe('機械', () => {
     expect(await messages(extra({ circuitInventory: nbt.compound({ storage: nbt.compound({ Items: nbt.list('compound', [nbt.compound({ id: nbt.string('gtceu:programmed_circuit') })]) }) }) }))).toBe('')
   })
 
+  it('[GT-MACERATOR] 分解のレシピで、量の同じ物の一部だけが出るときは、仮定に載せる', async () => {
+    const book = (counts: readonly number[], second = 'minecraft:bell'): RecipeBook => ({
+      ...TEST_BOOK,
+      recipes: TEST_BOOK.recipes.filter((r) => r.type === 'gtceu:macerator').map((r) => ({
+        ...r,
+        id: 'gtceu:macerator/macerate_test',
+        tiered: { ...r.tiered!, outputs: counts.map((count, i) => ({ item: i === 0 ? 'minecraft:lever' : second, count })) },
+      })),
+    })
+    const notes = async (b: RecipeBook, tier = 'lv') => (await run(fed('macerator', counter('minecraft:warped_button'), tier), { book: b })).notes
+    expect(await notes(book([2, 2]))).toContain('量の同じ minecraft:bell が代わりに出る')
+    expect(await notes(book([2, 1]))).not.toContain('代わりに出る')
+    expect(await notes(book([2, 2]), 'hv')).not.toContain('代わりに出る')
+    expect(await notes(book([2, 2], 'gtceu:tiny_bone_dust'))).not.toContain('代わりに出る')
+    expect(await notes(TEST_BOOK)).not.toContain('代わりに出る')
+  })
+
   it('できる物の速さ。確率でできる物は平均', async () => {
     const r = await run(fed('sifter', counter('minecraft:warped_button'), 'mv', 128))
     expect(r.at(M).できる物).toBe('minecraft:string 1,080 個/分')
